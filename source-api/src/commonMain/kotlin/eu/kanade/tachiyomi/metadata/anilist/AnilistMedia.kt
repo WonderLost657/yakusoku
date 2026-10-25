@@ -1,0 +1,95 @@
+/*
+ * Copyright 2026 Yakusoku Contributors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package eu.kanade.tachiyomi.metadata.anilist
+
+import eu.kanade.tachiyomi.animesource.model.SAnime
+import java.io.Serializable
+
+data class AnilistMedia(
+    val id: Int,
+    val idMal: Int?,
+    val preferredTitle: String,
+    val romajiTitle: String?,
+    val englishTitle: String?,
+    val nativeTitle: String?,
+    val synonyms: List<String>,
+    val description: String?,
+    val status: Int,
+    val episodes: Int?,
+    val seasonYear: Int?,
+    val coverImageUrl: String?,
+    val bannerImageUrl: String?,
+    val genres: List<String>,
+    val format: String?,
+    val averageScore: Int?,
+) : Serializable {
+
+    /**
+     * Returns all known titles and synonyms for candidate matching.
+     */
+    fun allTitles(): List<String> {
+        val list = mutableListOf<String>()
+        preferredTitle.takeIf { it.isNotBlank() }?.let { list.add(it) }
+        englishTitle?.takeIf { it.isNotBlank() }?.let { list.add(it) }
+        romajiTitle?.takeIf { it.isNotBlank() }?.let { list.add(it) }
+        nativeTitle?.takeIf { it.isNotBlank() }?.let { list.add(it) }
+        synonyms.forEach { synonym ->
+            synonym.takeIf { it.isNotBlank() }?.let { list.add(it) }
+        }
+        return list.distinct()
+    }
+}
+
+fun AnilistMediaDto.toDomain(): AnilistMedia {
+    val preferred = title?.english
+        ?: title?.romaji
+        ?: title?.userPreferred
+        ?: title?.native
+        ?: ""
+
+    val cover = coverImage?.extraLarge
+        ?: coverImage?.large
+        ?: coverImage?.medium
+
+    val mappedStatus = when (status?.uppercase()) {
+        "FINISHED" -> SAnime.COMPLETED
+        "RELEASING" -> SAnime.ONGOING
+        "NOT_YET_RELEASED" -> SAnime.UPCOMING
+        "CANCELLED" -> SAnime.CANCELLED
+        "HIATUS" -> SAnime.ON_HIATUS
+        else -> SAnime.UNKNOWN
+    }
+
+    return AnilistMedia(
+        id = id,
+        idMal = idMal,
+        preferredTitle = preferred,
+        romajiTitle = title?.romaji,
+        englishTitle = title?.english,
+        nativeTitle = title?.native,
+        synonyms = synonyms.orEmpty(),
+        description = description,
+        status = mappedStatus,
+        episodes = episodes,
+        seasonYear = seasonYear,
+        coverImageUrl = cover,
+        bannerImageUrl = bannerImage,
+        genres = genres.orEmpty(),
+        format = format,
+        averageScore = averageScore,
+    )
+}

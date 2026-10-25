@@ -1,0 +1,91 @@
+/*
+ * Copyright 2026 Yakusoku Contributors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package eu.kanade.tachiyomi.metadata.anilist
+
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
+
+@Serializable
+data class AnilistGraphQLRequest(
+    val query: String,
+    val variables: Map<String, JsonElement> = emptyMap(),
+)
+
+@Serializable
+data class AnilistPageResponse(
+    val data: AnilistPageDataDto? = null,
+    val errors: List<AnilistGraphQLError>? = null,
+)
+
+@Serializable
+data class AnilistPageDataDto(
+    val Page: AnilistPageDto? = null,
+)
+
+@Serializable
+data class AnilistPageDto(
+    val media: List<AnilistMediaDto> = emptyList(),
+)
+
+@Serializable
+data class AnilistMediaResponse(
+    val data: AnilistMediaDataDto? = null,
+    val errors: List<AnilistGraphQLError>? = null,
+)
+
+@Serializable
+data class AnilistMediaDataDto(
+    val Media: AnilistMediaDto? = null,
+)
+
+@Serializable
+data class AnilistMediaDto(
+    val id: Int,
+    val idMal: Int? = null,
+    val title: AnilistTitleDto? = null,
+    val synonyms: List<String>? = null,
+    val description: String? = null,
+    val status: String? = null,
+    val episodes: Int? = null,
+    val seasonYear: Int? = null,
+    val coverImage: AnilistCoverImageDto? = null,
+    val bannerImage: String? = null,
+    val genres: List<String>? = null,
+    val format: String? = null,
+    val averageScore: Int? = null,
+)
+
+@Serializable
+data class AnilistTitleDto(
+    val romaji: String? = null,
+    val english: String? = null,
+    val native: String? = null,
+    val userPreferred: String? = null,
+)
+
+@Serializable
+data class AnilistCoverImageDto(
+    val extraLarge: String? = null,
+    val large: String? = null,
+    val medium: String? = null,
+)
+
+@Serializable
+data class AnilistGraphQLError(
+    val message: String,
+    val status: Int? = null,
+)

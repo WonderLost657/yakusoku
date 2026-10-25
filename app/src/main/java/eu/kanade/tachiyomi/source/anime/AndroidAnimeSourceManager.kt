@@ -58,6 +58,7 @@ class AndroidAnimeSourceManager(
                                 Injekt.get(),
                                 Injekt.get(),
                             ),
+                            eu.kanade.tachiyomi.animesource.builtin.anidb.AniDbSource.ID to eu.kanade.tachiyomi.animesource.builtin.anidb.AniDbSource(),
                         ),
                     )
                     extensions.forEach { extension ->

@@ -1,0 +1,290 @@
+/*
+ * Copyright 2026 Yakusoku Contributors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package eu.kanade.tachiyomi.metadata.anilist
+
+import eu.kanade.tachiyomi.network.HttpException
+import eu.kanade.tachiyomi.network.POST
+import eu.kanade.tachiyomi.network.await
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import okhttp3.Headers
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.RequestBody.Companion.toRequestBody
+import java.io.IOException
+
+open class AnilistException(message: String, cause: Throwable? = null) : IOException(message, cause)
+
+class AnilistRateLimitException(
+    val retryAfterSeconds: Long?,
+    message: String = "AniList rate limit exceeded. Retry after ${retryAfterSeconds ?: "unknown"} seconds",
+) : AnilistException(message)
+
+class AnilistGraphQLException(
+    val errors: List<AnilistGraphQLError>,
+    message: String = "AniList GraphQL error: ${errors.joinToString { it.message }}",
+) : AnilistException(message)
+
+class SimpleLruCache<K : Any, V : Any>(private val maxSize: Int) {
+    private val map = object : LinkedHashMap<K, V>(maxSize, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<K, V>?): Boolean {
+            return size > maxSize
+        }
+    }
+
+    @Synchronized
+    operator fun get(key: K): V? = map[key]
+
+    @Synchronized
+    fun put(key: K, value: V) {
+        map[key] = value
+    }
+
+    @Synchronized
+    fun clear() {
+        map.clear()
+    }
+
+    val size: Int
+        @Synchronized get() = map.size
+}
+
+class AnilistMetadataService(
+    private val client: OkHttpClient,
+    private val json: Json = DEFAULT_JSON,
+    private val apiUrl: String = DEFAULT_API_URL,
+    private val headers: Headers = DEFAULT_HEADERS,
+    searchCacheSize: Int = DEFAULT_SEARCH_CACHE_SIZE,
+    detailsCacheSize: Int = DEFAULT_DETAILS_CACHE_SIZE,
+) {
+
+    private val searchCache = SimpleLruCache<String, List<AnilistMedia>>(searchCacheSize)
+    private val detailsCache = SimpleLruCache<Int, AnilistMedia>(detailsCacheSize)
+
+    suspend fun searchAnime(
+        query: String,
+        page: Int = 1,
+        perPage: Int = 10,
+    ): List<AnilistMedia> {
+        if (query.isBlank()) return emptyList()
+
+        val cacheKey = "$query:$page:$perPage"
+        searchCache[cacheKey]?.let { return it }
+
+        val variables = buildJsonObject {
+            put("search", JsonPrimitive(query))
+            put("page", JsonPrimitive(page))
+            put("perPage", JsonPrimitive(perPage))
+        }
+
+        val requestPayload = AnilistGraphQLRequest(
+            query = SEARCH_ANIME_QUERY,
+            variables = variables,
+        )
+
+        val requestBody = json.encodeToString(AnilistGraphQLRequest.serializer(), requestPayload)
+            .toRequestBody(MEDIA_TYPE_JSON)
+
+        val request = POST(
+            url = apiUrl,
+            headers = headers.newBuilder()
+                .set("Content-Type", "application/json")
+                .set("Accept", "application/json")
+                .build(),
+            body = requestBody,
+        )
+
+        val response = client.newCall(request).await()
+
+        if (response.code == 429) {
+            val retryAfter = response.header("Retry-After")?.toLongOrNull()
+            response.close()
+            throw AnilistRateLimitException(retryAfterSeconds = retryAfter)
+        }
+
+        val bodyString = response.body.string()
+
+        if (!response.isSuccessful) {
+            val errorResponse = runCatching {
+                json.decodeFromString<AnilistPageResponse>(bodyString)
+            }.getOrNull()
+
+            if (!errorResponse?.errors.isNullOrEmpty()) {
+                throw AnilistGraphQLException(errorResponse.errors)
+            }
+            throw HttpException(response.code)
+        }
+
+        val pageResponse = json.decodeFromString<AnilistPageResponse>(bodyString)
+        if (!pageResponse.errors.isNullOrEmpty()) {
+            throw AnilistGraphQLException(pageResponse.errors)
+        }
+
+        val mediaList = pageResponse.data?.Page?.media.orEmpty().map { it.toDomain() }
+        searchCache.put(cacheKey, mediaList)
+        mediaList.forEach { detailsCache.put(it.id, it) }
+        return mediaList
+    }
+
+    suspend fun getAnimeById(id: Int): AnilistMedia? {
+        detailsCache[id]?.let { return it }
+
+        val variables = buildJsonObject {
+            put("id", JsonPrimitive(id))
+        }
+
+        val requestPayload = AnilistGraphQLRequest(
+            query = MEDIA_DETAILS_QUERY,
+            variables = variables,
+        )
+
+        val requestBody = json.encodeToString(AnilistGraphQLRequest.serializer(), requestPayload)
+            .toRequestBody(MEDIA_TYPE_JSON)
+
+        val request = POST(
+            url = apiUrl,
+            headers = headers.newBuilder()
+                .set("Content-Type", "application/json")
+                .set("Accept", "application/json")
+                .build(),
+            body = requestBody,
+        )
+
+        val response = client.newCall(request).await()
+
+        if (response.code == 429) {
+            val retryAfter = response.header("Retry-After")?.toLongOrNull()
+            response.close()
+            throw AnilistRateLimitException(retryAfterSeconds = retryAfter)
+        }
+
+        val bodyString = response.body.string()
+
+        if (!response.isSuccessful) {
+            val errorResponse = runCatching {
+                json.decodeFromString<AnilistMediaResponse>(bodyString)
+            }.getOrNull()
+
+            if (!errorResponse?.errors.isNullOrEmpty()) {
+                throw AnilistGraphQLException(errorResponse.errors)
+            }
+            throw HttpException(response.code)
+        }
+
+        val mediaResponse = json.decodeFromString<AnilistMediaResponse>(bodyString)
+        if (!mediaResponse.errors.isNullOrEmpty()) {
+            throw AnilistGraphQLException(mediaResponse.errors)
+        }
+
+        val media = mediaResponse.data?.Media?.toDomain()
+        if (media != null) {
+            detailsCache.put(id, media)
+        }
+        return media
+    }
+
+    fun isSearchCached(query: String, page: Int = 1, perPage: Int = 10): Boolean {
+        return searchCache["$query:$page:$perPage"] != null
+    }
+
+    fun isMediaCached(id: Int): Boolean {
+        return detailsCache[id] != null
+    }
+
+    fun clearCache() {
+        searchCache.clear()
+        detailsCache.clear()
+    }
+
+    companion object {
+        const val DEFAULT_API_URL = "https://graphql.anilist.co"
+        const val DEFAULT_SEARCH_CACHE_SIZE = 100
+        const val DEFAULT_DETAILS_CACHE_SIZE = 250
+
+        private val MEDIA_TYPE_JSON = "application/json; charset=utf-8".toMediaType()
+
+        private val DEFAULT_HEADERS = Headers.Builder()
+            .set("User-Agent", "Yakusoku/1.0 (Android)")
+            .build()
+
+        private val DEFAULT_JSON = Json {
+            ignoreUnknownKeys = true
+            explicitNulls = false
+        }
+
+        const val SEARCH_ANIME_QUERY = """
+query (${'$'}search: String, ${'$'}page: Int, ${'$'}perPage: Int) {
+  Page(page: ${'$'}page, perPage: ${'$'}perPage) {
+    media(search: ${'$'}search, type: ANIME) {
+      id
+      idMal
+      title {
+        romaji
+        english
+        native
+        userPreferred
+      }
+      synonyms
+      description
+      status
+      episodes
+      seasonYear
+      coverImage {
+        extraLarge
+        large
+        medium
+      }
+      bannerImage
+      genres
+      format
+      averageScore
+    }
+  }
+}
+"""
+
+        const val MEDIA_DETAILS_QUERY = """
+query (${'$'}id: Int) {
+  Media(id: ${'$'}id, type: ANIME) {
+    id
+    idMal
+    title {
+      romaji
+      english
+      native
+      userPreferred
+    }
+    synonyms
+    description
+    status
+    episodes
+    seasonYear
+    coverImage {
+      extraLarge
+      large
+      medium
+    }
+    bannerImage
+    genres
+    format
+    averageScore
+  }
+}
+"""
+    }
+}

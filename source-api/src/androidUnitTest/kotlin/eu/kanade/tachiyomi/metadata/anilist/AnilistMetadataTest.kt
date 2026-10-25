@@ -1,0 +1,637 @@
+/*
+ * Copyright 2026 Yakusoku Contributors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package eu.kanade.tachiyomi.metadata.anilist
+
+import eu.kanade.tachiyomi.animesource.model.SAnime
+import eu.kanade.tachiyomi.network.HttpException
+import io.mockk.every
+import io.mockk.mockk
+import io.mockk.verify
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import okhttp3.Call
+import okhttp3.Callback
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Protocol
+import okhttp3.Request
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import java.io.IOException
+
+class AnilistMetadataTest {
+
+    private val json = Json {
+        ignoreUnknownKeys = true
+        explicitNulls = false
+    }
+
+    private lateinit var mockClient: OkHttpClient
+    private lateinit var service: AnilistMetadataService
+
+    @BeforeEach
+    fun setup() {
+        mockClient = mockk(relaxed = true)
+        service = AnilistMetadataService(
+            client = mockClient,
+            json = json,
+            searchCacheSize = 3,
+            detailsCacheSize = 3,
+        )
+    }
+
+    private fun mockResponse(
+        body: String,
+        code: Int = 200,
+        headers: Map<String, String> = emptyMap(),
+    ) {
+        every { mockClient.newCall(any()) } answers {
+            val req = firstArg<Request>()
+            val call = mockk<Call>()
+            val builder = Response.Builder()
+                .request(req)
+                .protocol(Protocol.HTTP_1_1)
+                .code(code)
+                .message(if (code in 200..299) "OK" else "Error")
+                .body(body.toResponseBody("application/json".toMediaType()))
+
+            headers.forEach { (k, v) -> builder.addHeader(k, v) }
+            val response = builder.build()
+
+            every { call.execute() } returns response
+            every { call.enqueue(any()) } answers {
+                firstArg<Callback>().onResponse(call, response)
+            }
+            call
+        }
+    }
+
+    private fun mockNetworkFailure(exception: IOException) {
+        every { mockClient.newCall(any()) } answers {
+            val call = mockk<Call>()
+            every { call.execute() } throws exception
+            every { call.enqueue(any()) } answers {
+                firstArg<Callback>().onFailure(call, exception)
+            }
+            call
+        }
+    }
+
+    // =========================================================================
+    // 1. DTO Serialization & Domain Mapping Tests
+    // =========================================================================
+
+    @Test
+    fun `test GraphQL request serialization with query and variables`() {
+        val request = AnilistGraphQLRequest(
+            query = "query (\$search: String) { Page { media(search: \$search) { id } } }",
+            variables = mapOf("search" to JsonPrimitive("Bleach")),
+        )
+        val serialized = json.encodeToString(AnilistGraphQLRequest.serializer(), request)
+        assertTrue(serialized.contains("Bleach"))
+        assertTrue(serialized.contains("variables"))
+    }
+
+    @Test
+    fun `test Page response parsing with multiple media items`() {
+        val response = json.decodeFromString<AnilistPageResponse>(BLEACH_SEARCH_JSON)
+        val mediaList = response.data?.Page?.media
+        assertNotNull(mediaList)
+        assertEquals(2, mediaList!!.size)
+
+        val first = mediaList[0]
+        assertEquals(269, first.id)
+        assertEquals(269, first.idMal)
+        assertEquals("Bleach", first.title?.english)
+        assertEquals("BLEACH", first.title?.romaji)
+        assertEquals(366, first.episodes)
+        assertEquals(2004, first.seasonYear)
+        assertEquals("FINISHED", first.status)
+        assertEquals(79, first.averageScore)
+    }
+
+    @Test
+    fun `test Media details response parsing`() {
+        val response = json.decodeFromString<AnilistMediaResponse>(BLEACH_DETAILS_JSON)
+        val media = response.data?.Media?.toDomain()
+        assertNotNull(media)
+        assertEquals(269, media!!.id)
+        assertEquals("Bleach", media.preferredTitle)
+        assertEquals("Bleach", media.englishTitle)
+        assertEquals("BLEACH", media.romajiTitle)
+        assertEquals(SAnime.COMPLETED, media.status)
+        assertEquals(366, media.episodes)
+        assertEquals(2004, media.seasonYear)
+        assertEquals("https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx269-bleach.png", media.coverImageUrl)
+        assertEquals("https://s4.anilist.co/file/anilistcdn/media/anime/banner/269.jpg", media.bannerImageUrl)
+        assertTrue(media.genres.contains("Action"))
+        assertTrue(media.synonyms.contains("The Substitute"))
+    }
+
+    @Test
+    fun `test status mapping covering all AniList states`() {
+        val dtoFinished = AnilistMediaDto(id = 1, status = "FINISHED")
+        assertEquals(SAnime.COMPLETED, dtoFinished.toDomain().status)
+
+        val dtoReleasing = AnilistMediaDto(id = 2, status = "RELEASING")
+        assertEquals(SAnime.ONGOING, dtoReleasing.toDomain().status)
+
+        val dtoUpcoming = AnilistMediaDto(id = 3, status = "NOT_YET_RELEASED")
+        assertEquals(SAnime.UPCOMING, dtoUpcoming.toDomain().status)
+
+        val dtoCancelled = AnilistMediaDto(id = 4, status = "CANCELLED")
+        assertEquals(SAnime.CANCELLED, dtoCancelled.toDomain().status)
+
+        val dtoHiatus = AnilistMediaDto(id = 5, status = "HIATUS")
+        assertEquals(SAnime.ON_HIATUS, dtoHiatus.toDomain().status)
+
+        val dtoUnknown = AnilistMediaDto(id = 6, status = "SOMETHING_ELSE")
+        assertEquals(SAnime.UNKNOWN, dtoUnknown.toDomain().status)
+    }
+
+    @Test
+    fun `test title preference order uses english then romaji then userPreferred then native`() {
+        val englishOnly = AnilistMediaDto(id = 1, title = AnilistTitleDto(english = "English Title"))
+        assertEquals("English Title", englishOnly.toDomain().preferredTitle)
+
+        val romajiFallback = AnilistMediaDto(
+            id = 2,
+            title = AnilistTitleDto(romaji = "Romaji Title", native = "Native Title"),
+        )
+        assertEquals("Romaji Title", romajiFallback.toDomain().preferredTitle)
+
+        val userPreferredFallback = AnilistMediaDto(
+            id = 3,
+            title = AnilistTitleDto(userPreferred = "Preferred Title", native = "Native Title"),
+        )
+        assertEquals("Preferred Title", userPreferredFallback.toDomain().preferredTitle)
+
+        val nativeFallback = AnilistMediaDto(
+            id = 4,
+            title = AnilistTitleDto(native = "Native Title"),
+        )
+        assertEquals("Native Title", nativeFallback.toDomain().preferredTitle)
+    }
+
+    @Test
+    fun `test cover image preference order uses extraLarge then large then medium`() {
+        val extraLarge = AnilistMediaDto(
+            id = 1,
+            coverImage = AnilistCoverImageDto(extraLarge = "xl.jpg", large = "l.jpg", medium = "m.jpg"),
+        )
+        assertEquals("xl.jpg", extraLarge.toDomain().coverImageUrl)
+
+        val largeFallback = AnilistMediaDto(
+            id = 2,
+            coverImage = AnilistCoverImageDto(large = "l.jpg", medium = "m.jpg"),
+        )
+        assertEquals("l.jpg", largeFallback.toDomain().coverImageUrl)
+
+        val mediumFallback = AnilistMediaDto(
+            id = 3,
+            coverImage = AnilistCoverImageDto(medium = "m.jpg"),
+        )
+        assertEquals("m.jpg", mediumFallback.toDomain().coverImageUrl)
+    }
+
+    // =========================================================================
+    // 2. AnilistMetadataService Operations & Caching Tests
+    // =========================================================================
+
+    @Test
+    fun `test searchAnime returns mapped domain media and populates cache`() = runBlocking {
+        mockResponse(BLEACH_SEARCH_JSON)
+
+        val results = service.searchAnime("Bleach")
+        assertEquals(2, results.size)
+        assertEquals("Bleach", results[0].preferredTitle)
+        assertEquals(269, results[0].id)
+
+        // Verifying cache hit: second call does not invoke network
+        assertTrue(service.isSearchCached("Bleach"))
+        assertTrue(service.isMediaCached(269))
+
+        val cachedResults = service.searchAnime("Bleach")
+        assertEquals(2, cachedResults.size)
+        verify(exactly = 1) { mockClient.newCall(any()) }
+    }
+
+    @Test
+    fun `test searchAnime with blank query returns empty list without network call`() = runBlocking {
+        val results = service.searchAnime("   ")
+        assertTrue(results.isEmpty())
+        verify(exactly = 0) { mockClient.newCall(any()) }
+    }
+
+    @Test
+    fun `test getAnimeById returns mapped domain media and populates cache`() = runBlocking {
+        mockResponse(BLEACH_DETAILS_JSON)
+
+        val media = service.getAnimeById(269)
+        assertNotNull(media)
+        assertEquals(269, media!!.id)
+        assertEquals("Bleach", media.preferredTitle)
+        assertTrue(service.isMediaCached(269))
+
+        val cached = service.getAnimeById(269)
+        assertEquals(269, cached!!.id)
+        verify(exactly = 1) { mockClient.newCall(any()) }
+    }
+
+    @Test
+    fun `test clearCache clears both search and details caches`() = runBlocking {
+        mockResponse(BLEACH_DETAILS_JSON)
+
+        service.getAnimeById(269)
+        assertTrue(service.isMediaCached(269))
+
+        service.clearCache()
+        assertFalse(service.isMediaCached(269))
+    }
+
+    @Test
+    fun `test bounded LRU cache evicts oldest entry upon exceeding capacity`() {
+        val cache = SimpleLruCache<Int, String>(maxSize = 2)
+        cache.put(1, "one")
+        cache.put(2, "two")
+        assertEquals(2, cache.size)
+        assertEquals("one", cache[1])
+
+        cache.put(3, "three")
+        assertEquals(2, cache.size)
+        // Since key 1 was accessed, key 2 was the eldest and gets evicted
+        assertNull(cache[2])
+        assertEquals("one", cache[1])
+        assertEquals("three", cache[3])
+    }
+
+    // =========================================================================
+    // 3. Error Handling & Rate Limiting Tests
+    // =========================================================================
+
+    @Test
+    fun `test GraphQL error throws AnilistGraphQLException`() {
+        mockResponse(GRAPHQL_ERRORS_JSON, code = 200)
+
+        val exception = assertThrows(AnilistGraphQLException::class.java) {
+            runBlocking { service.searchAnime("invalid") }
+        }
+        assertEquals(1, exception.errors.size)
+        assertTrue(exception.message!!.contains("Invalid query syntax"))
+    }
+
+    @Test
+    fun `test HTTP 429 throws AnilistRateLimitException with retryAfterSeconds`() {
+        mockResponse(RATE_LIMIT_JSON, code = 429, headers = mapOf("Retry-After" to "60"))
+
+        val exception = assertThrows(AnilistRateLimitException::class.java) {
+            runBlocking { service.searchAnime("Bleach") }
+        }
+        assertEquals(60L, exception.retryAfterSeconds)
+        assertTrue(exception.message!!.contains("60"))
+    }
+
+    @Test
+    fun `test HTTP 500 without GraphQL errors throws HttpException`() {
+        mockResponse("Internal Server Error", code = 500)
+
+        val exception = assertThrows(HttpException::class.java) {
+            runBlocking { service.searchAnime("Bleach") }
+        }
+        assertEquals(500, exception.code)
+    }
+
+    @Test
+    fun `test network failure propagates IOException`() {
+        mockNetworkFailure(IOException("Connection timed out"))
+
+        assertThrows(IOException::class.java) {
+            runBlocking { service.searchAnime("Bleach") }
+        }
+    }
+
+    // =========================================================================
+    // 4. Safe Matching Helper Tests
+    // =========================================================================
+
+    @Test
+    fun `test matching returns ExactMatch when single candidate matches normalized title`() {
+        val candidate1 = AnilistMedia(
+            id = 269,
+            idMal = 269,
+            preferredTitle = "Bleach",
+            romajiTitle = "BLEACH",
+            englishTitle = "Bleach",
+            nativeTitle = "BLEACH",
+            synonyms = emptyList(),
+            description = null,
+            status = SAnime.COMPLETED,
+            episodes = 366,
+            seasonYear = 2004,
+            coverImageUrl = null,
+            bannerImageUrl = null,
+            genres = emptyList(),
+            format = "TV",
+            averageScore = 79,
+        )
+        val candidate2 = candidate1.copy(
+            id = 1544,
+            preferredTitle = "Bleach: Memories of Nobody",
+            englishTitle = "Bleach the Movie: Memories of Nobody",
+            romajiTitle = "Bleach: Memories of Nobody",
+            nativeTitle = "劇場版 BLEACH MEMORIES OF NOBODY",
+        )
+
+        val result = AnilistMatchingHelper.findBestMatch("bleach", listOf(candidate1, candidate2))
+        assertTrue(result is AnilistMatchResult.ExactMatch)
+        assertEquals(269, (result as AnilistMatchResult.ExactMatch).media.id)
+    }
+
+    @Test
+    fun `test matching ignores punctuation, casing, and whitespace in ExactMatch`() {
+        val candidate = AnilistMedia(
+            id = 100,
+            idMal = null,
+            preferredTitle = "Steins;Gate",
+            romajiTitle = "Steins;Gate",
+            englishTitle = "Steins;Gate",
+            nativeTitle = null,
+            synonyms = emptyList(),
+            description = null,
+            status = SAnime.COMPLETED,
+            episodes = 24,
+            seasonYear = 2011,
+            coverImageUrl = null,
+            bannerImageUrl = null,
+            genres = emptyList(),
+            format = "TV",
+            averageScore = 90,
+        )
+
+        val result = AnilistMatchingHelper.findBestMatch("  steins gate!  ", listOf(candidate))
+        assertTrue(result is AnilistMatchResult.ExactMatch)
+        assertEquals(100, (result as AnilistMatchResult.ExactMatch).media.id)
+    }
+
+    @Test
+    fun `test matching matches on candidate synonym`() {
+        val candidate = AnilistMedia(
+            id = 200,
+            idMal = null,
+            preferredTitle = "Attack on Titan",
+            romajiTitle = "Shingeki no Kyojin",
+            englishTitle = "Attack on Titan",
+            nativeTitle = "進撃の巨人",
+            synonyms = listOf("SnK", "AoT"),
+            description = null,
+            status = SAnime.COMPLETED,
+            episodes = 25,
+            seasonYear = 2013,
+            coverImageUrl = null,
+            bannerImageUrl = null,
+            genres = emptyList(),
+            format = "TV",
+            averageScore = 85,
+        )
+
+        val result = AnilistMatchingHelper.findBestMatch("snk", listOf(candidate))
+        assertTrue(result is AnilistMatchResult.ExactMatch)
+        assertEquals(200, (result as AnilistMatchResult.ExactMatch).media.id)
+    }
+
+    @Test
+    fun `test matching returns Ambiguous when multiple candidates match same title`() {
+        val c1 = AnilistMedia(
+            id = 1,
+            idMal = null,
+            preferredTitle = "Fullmetal Alchemist",
+            romajiTitle = "Fullmetal Alchemist",
+            englishTitle = "Fullmetal Alchemist",
+            nativeTitle = null,
+            synonyms = emptyList(),
+            description = null,
+            status = SAnime.COMPLETED,
+            episodes = 51,
+            seasonYear = 2003,
+            coverImageUrl = null,
+            bannerImageUrl = null,
+            genres = emptyList(),
+            format = "TV",
+            averageScore = 80,
+        )
+        val c2 = c1.copy(id = 2, seasonYear = 2009)
+
+        val result = AnilistMatchingHelper.findBestMatch("Fullmetal Alchemist", listOf(c1, c2))
+        assertTrue(result is AnilistMatchResult.Ambiguous)
+        assertEquals(2, (result as AnilistMatchResult.Ambiguous).candidates.size)
+    }
+
+    @Test
+    fun `test matching returns Ambiguous when no candidate has exact title match`() {
+        val candidate = AnilistMedia(
+            id = 269,
+            idMal = 269,
+            preferredTitle = "Bleach",
+            romajiTitle = "BLEACH",
+            englishTitle = "Bleach",
+            nativeTitle = null,
+            synonyms = emptyList(),
+            description = null,
+            status = SAnime.COMPLETED,
+            episodes = 366,
+            seasonYear = 2004,
+            coverImageUrl = null,
+            bannerImageUrl = null,
+            genres = emptyList(),
+            format = "TV",
+            averageScore = 79,
+        )
+
+        val result = AnilistMatchingHelper.findBestMatch("Bleach Thousand Year Blood War", listOf(candidate))
+        assertTrue(result is AnilistMatchResult.Ambiguous)
+        assertEquals(1, (result as AnilistMatchResult.Ambiguous).candidates.size)
+    }
+
+    @Test
+    fun `test matching returns NoMatch when candidates list is empty`() {
+        val result = AnilistMatchingHelper.findBestMatch("Naruto", emptyList())
+        assertTrue(result is AnilistMatchResult.NoMatch)
+    }
+
+    // =========================================================================
+    // 5. Memo Extensions Tests
+    // =========================================================================
+
+    @Test
+    fun `test JsonObject withAnilistId sets id and preserves existing keys`() {
+        val initial = JsonObject(
+            mapOf(
+                "anidb.id" to JsonPrimitive(1234),
+                "custom_key" to JsonPrimitive("preserved_value"),
+            ),
+        )
+
+        val updated = initial.withAnilistId(9876)
+        assertEquals(9876, updated.getAnilistId())
+        assertEquals(JsonPrimitive(1234), updated["anidb.id"])
+        assertEquals(JsonPrimitive("preserved_value"), updated["custom_key"])
+        assertEquals(JsonPrimitive(9876), updated[ANILIST_ID_KEY])
+    }
+
+    @Test
+    fun `test JsonObject getAnilistId returns null when missing or non-integer`() {
+        val empty = JsonObject(emptyMap())
+        assertNull(empty.getAnilistId())
+
+        val invalid = JsonObject(mapOf(ANILIST_ID_KEY to JsonPrimitive("not_a_number")))
+        assertNull(invalid.getAnilistId())
+    }
+
+    @Test
+    fun `test SAnime withAnilistId sets id and getAnilistId retrieves it`() {
+        val anime = SAnime.create()
+        anime.memo = JsonObject(mapOf("anidb.id" to JsonPrimitive(42)))
+
+        anime.withAnilistId(269)
+        assertEquals(269, anime.getAnilistId())
+        assertEquals(JsonPrimitive(42), anime.memo["anidb.id"])
+    }
+
+    companion object {
+        private const val BLEACH_SEARCH_JSON = """
+{
+  "data": {
+    "Page": {
+      "media": [
+        {
+          "id": 269,
+          "idMal": 269,
+          "title": {
+            "romaji": "BLEACH",
+            "english": "Bleach",
+            "native": "BLEACH",
+            "userPreferred": "BLEACH"
+          },
+          "synonyms": ["The Substitute"],
+          "description": "Ichigo Kurosaki is a high schooler...",
+          "status": "FINISHED",
+          "episodes": 366,
+          "seasonYear": 2004,
+          "coverImage": {
+            "extraLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx269-bleach.png",
+            "large": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx269-bleach.png",
+            "medium": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/small/bx269-bleach.png"
+          },
+          "bannerImage": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/269.jpg",
+          "genres": ["Action", "Adventure", "Supernatural"],
+          "format": "TV",
+          "averageScore": 79
+        },
+        {
+          "id": 1544,
+          "idMal": 1544,
+          "title": {
+            "romaji": "Bleach: Memories of Nobody",
+            "english": "Bleach the Movie: Memories of Nobody",
+            "native": "劇場版 BLEACH MEMORIES OF NOBODY",
+            "userPreferred": "Bleach: Memories of Nobody"
+          },
+          "synonyms": [],
+          "description": "In Karakura Town, unidentifiable spirits...",
+          "status": "FINISHED",
+          "episodes": 1,
+          "seasonYear": 2006,
+          "coverImage": {
+            "extraLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx1544.png",
+            "large": null,
+            "medium": null
+          },
+          "bannerImage": null,
+          "genres": ["Action", "Adventure"],
+          "format": "MOVIE",
+          "averageScore": 73
+        }
+      ]
+    }
+  }
+}
+"""
+
+        private const val BLEACH_DETAILS_JSON = """
+{
+  "data": {
+    "Media": {
+      "id": 269,
+      "idMal": 269,
+      "title": {
+        "romaji": "BLEACH",
+        "english": "Bleach",
+        "native": "BLEACH",
+        "userPreferred": "BLEACH"
+      },
+      "synonyms": ["The Substitute"],
+      "description": "Ichigo Kurosaki is a high schooler...",
+      "status": "FINISHED",
+      "episodes": 366,
+      "seasonYear": 2004,
+      "coverImage": {
+        "extraLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx269-bleach.png",
+        "large": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx269-bleach.png",
+        "medium": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/small/bx269-bleach.png"
+      },
+      "bannerImage": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/269.jpg",
+      "genres": ["Action", "Adventure", "Supernatural"],
+      "format": "TV",
+      "averageScore": 79
+    }
+  }
+}
+"""
+
+        private const val GRAPHQL_ERRORS_JSON = """
+{
+  "errors": [
+    {
+      "message": "Invalid query syntax near variable",
+      "status": 400
+    }
+  ]
+}
+"""
+
+        private const val RATE_LIMIT_JSON = """
+{
+  "errors": [
+    {
+      "message": "Too Many Requests.",
+      "status": 429
+    }
+  ]
+}
+"""
+    }
+}
