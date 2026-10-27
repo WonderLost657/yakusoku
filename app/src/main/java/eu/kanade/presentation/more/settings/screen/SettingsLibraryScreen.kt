@@ -17,10 +17,12 @@ import cafe.adriel.voyager.navigator.Navigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import eu.kanade.presentation.category.visualName
 import eu.kanade.presentation.more.settings.Preference
+import eu.kanade.domain.schedule.service.AiringNotificationPreferences
 import eu.kanade.presentation.more.settings.PreferenceItem
 import eu.kanade.presentation.more.settings.widget.TriStateListDialog
 import eu.kanade.tachiyomi.data.library.anime.AnimeLibraryUpdateJob
 import eu.kanade.tachiyomi.data.library.manga.MangaLibraryUpdateJob
+import eu.kanade.tachiyomi.data.notification.airing.EpisodeAiringNotificationJob
 import eu.kanade.tachiyomi.ui.category.CategoriesTab
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentMapOf
@@ -219,9 +221,20 @@ object SettingsLibraryScreen : SearchableSettings {
             )
         }
 
+        val airingPreferences = remember { Injekt.get<AiringNotificationPreferences>() }
+
         return Preference.PreferenceGroup(
             title = stringResource(MR.strings.pref_category_library_update),
             preferenceItems = persistentListOf(
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = airingPreferences.airingNotificationsEnabled(),
+                    title = stringResource(AYMR.strings.pref_airing_notifications),
+                    subtitle = stringResource(AYMR.strings.pref_airing_notifications_summary),
+                    onValueChanged = { enabled ->
+                        EpisodeAiringNotificationJob.setupTask(context, enabled)
+                        true
+                    },
+                ),
                 Preference.PreferenceItem.ListPreference(
                     preference = autoUpdateIntervalPref,
                     entries = persistentMapOf(

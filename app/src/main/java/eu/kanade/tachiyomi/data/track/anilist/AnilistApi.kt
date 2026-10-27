@@ -138,8 +138,8 @@ class AnilistApi(val client: OkHttpClient, interceptor: AnilistInterceptor) {
     suspend fun addLibAnime(track: AnimeTrack): AnimeTrack {
         return withIOContext {
             val query = """
-            |mutation AddAnime(${'$'}animeId: Int, ${'$'}progress: Int, ${'$'}status: MediaListStatus, ${'$'}private: Boolean) {
-                |SaveMediaListEntry (mediaId: ${'$'}animeId, progress: ${'$'}progress, status: ${'$'}status, private: ${'$'}private) {
+            |mutation AddAnime(${'$'}animeId: Int, ${'$'}progress: Int, ${'$'}status: MediaListStatus, ${'$'}private: Boolean, ${'$'}score: Int) {
+                |SaveMediaListEntry (mediaId: ${'$'}animeId, progress: ${'$'}progress, status: ${'$'}status, private: ${'$'}private, scoreRaw: ${'$'}score) {
                 |   id
                 |   status
                 |}
@@ -153,6 +153,7 @@ class AnilistApi(val client: OkHttpClient, interceptor: AnilistInterceptor) {
                     put("progress", track.last_episode_seen.toInt())
                     put("status", track.toApiStatus())
                     put("private", track.private)
+                    put("score", track.score.toInt())
                 }
             }
             with(json) {
@@ -165,6 +166,10 @@ class AnilistApi(val client: OkHttpClient, interceptor: AnilistInterceptor) {
                     .awaitSuccess()
                     .parseAs<ALAddEntryResult>()
                     .let {
+                        track.library_id = it.data.entry.id
+                        if (track.tracking_url.isBlank()) {
+                            track.tracking_url = animeUrl(track.remote_id)
+                        }
                         track
                     }
             }
@@ -201,9 +206,18 @@ class AnilistApi(val client: OkHttpClient, interceptor: AnilistInterceptor) {
                     put("private", track.private)
                 }
             }
-            authClient.newCall(POST(API_URL, body = payload.toString().toRequestBody(jsonMime)))
-                .awaitSuccess()
-            track
+            with(json) {
+                authClient.newCall(POST(API_URL, body = payload.toString().toRequestBody(jsonMime)))
+                    .awaitSuccess()
+                    .parseAs<ALAddEntryResult>()
+                    .let {
+                        track.library_id = it.data.entry.id
+                        if (track.tracking_url.isBlank()) {
+                            track.tracking_url = animeUrl(track.remote_id)
+                        }
+                        track
+                    }
+            }
         }
     }
 
@@ -292,44 +306,87 @@ class AnilistApi(val client: OkHttpClient, interceptor: AnilistInterceptor) {
 
     suspend fun searchAnime(search: String): List<AnimeTrackSearch> {
         return withIOContext {
-            val query = """
-            |query Search(${'$'}query: String) {
-                |Page (perPage: 50) {
-                    |media(search: ${'$'}query, type: ANIME) {
-                        |id
-                        |studios {
-                            |edges {
-                                |isMain
-                                |node {
-                                    |name
+            if (search.isBlank()) return@withIOContext emptyList()
+            val mediaId = search.trim().toIntOrNull()
+            val query = if (mediaId != null) {
+                """
+                |query SearchById(${'$'}id: Int) {
+                    |Page (perPage: 50) {
+                        |media(id: ${'$'}id, type: ANIME) {
+                            |id
+                            |studios {
+                                |edges {
+                                    |isMain
+                                    |node {
+                                        |name
+                                    |}
                                 |}
                             |}
+                            |title {
+                                |userPreferred
+                            |}
+                            |coverImage {
+                                |large
+                            |}
+                            |format
+                            |status
+                            |episodes
+                            |description
+                            |startDate {
+                                |year
+                                |month
+                                |day
+                            |}
+                            |averageScore
                         |}
-                        |title {
-                            |userPreferred
-                        |}
-                        |coverImage {
-                            |large
-                        |}
-                        |format
-                        |status
-                        |episodes
-                        |description
-                        |startDate {
-                            |year
-                            |month
-                            |day
-                        |}
-                        |averageScore
                     |}
                 |}
-            |}
-            |
-            """.trimMargin()
+                |
+                """.trimMargin()
+            } else {
+                """
+                |query Search(${'$'}query: String) {
+                    |Page (perPage: 50) {
+                        |media(search: ${'$'}query, type: ANIME) {
+                            |id
+                            |studios {
+                                |edges {
+                                    |isMain
+                                    |node {
+                                        |name
+                                    |}
+                                |}
+                            |}
+                            |title {
+                                |userPreferred
+                            |}
+                            |coverImage {
+                                |large
+                            |}
+                            |format
+                            |status
+                            |episodes
+                            |description
+                            |startDate {
+                                |year
+                                |month
+                                |day
+                            |}
+                            |averageScore
+                        |}
+                    |}
+                |}
+                |
+                """.trimMargin()
+            }
             val payload = buildJsonObject {
                 put("query", query)
                 putJsonObject("variables") {
-                    put("query", search)
+                    if (mediaId != null) {
+                        put("id", mediaId)
+                    } else {
+                        put("query", search)
+                    }
                 }
             }
             with(json) {

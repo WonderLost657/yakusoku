@@ -82,6 +82,8 @@ class AniDbSource(
 
     // ============================== Popular ===============================
 
+    suspend fun getHomeFeed(limitPerSection: Int = 10): AniDbHomeFeed = catalogService.getHomeFeed(limitPerSection)
+
     override suspend fun getPopularAnime(page: Int): AnimesPage = catalogService.getPopularAnime(page)
 
     override fun popularAnimeRequest(page: Int): Request = catalogService.popularAnimeRequest(page)
@@ -122,22 +124,49 @@ class AniDbSource(
 
     override suspend fun getAnimeDetails(anime: SAnime): SAnime = catalogService.getAnimeDetails(anime)
 
-    // ======================== Milestone 1 Restrictions ====================
+    val playbackService: AniDbPlaybackService by lazy {
+        AniDbPlaybackService(
+            client = effectiveClient,
+            json = effectiveJson,
+            baseUrl = AniDbPlaybackService.DEFAULT_PLAY_URL,
+            headers = headers,
+        )
+    }
+
+    // ============================== Episodes ==============================
 
     override suspend fun getEpisodeList(anime: SAnime): List<SEpisode> {
-        throw UnsupportedOperationException("Milestone 1: Stream extraction not implemented")
+        return playbackService.getEpisodeList(anime)
     }
+
+    override fun episodeListRequest(anime: SAnime): Request = playbackService.episodeListRequest(anime)
+
+    override fun episodeListParse(response: Response): List<SEpisode> = playbackService.parseEpisodeList(response)
+
+    // ============================ Video Links =============================
 
     override suspend fun getHosterList(episode: SEpisode): List<Hoster> {
-        throw UnsupportedOperationException("Milestone 1: Stream extraction not implemented")
+        val hosters = playbackService.getHosterList(episode)
+        val prefLang = runCatching {
+            getSourcePreferences().getString(AniDbPlaybackService.PREF_LANG_KEY, AniDbPlaybackService.PREF_LANG_DEFAULT)
+        }.getOrNull() ?: AniDbPlaybackService.PREF_LANG_DEFAULT
+        return playbackService.sortHosters(hosters, prefLang)
     }
 
+    override fun hosterListRequest(episode: SEpisode): Request = playbackService.hosterListRequest(episode)
+
+    override fun hosterListParse(response: Response): List<Hoster> = playbackService.parseHosterList(response)
+
     override suspend fun getVideoList(hoster: Hoster): List<Video> {
-        throw UnsupportedOperationException("Milestone 1: Stream extraction not implemented")
+        val videos = playbackService.getVideoList(hoster)
+        val prefQuality = runCatching {
+            getSourcePreferences().getString(AniDbPlaybackService.PREF_QUALITY_KEY, AniDbPlaybackService.PREF_QUALITY_DEFAULT)
+        }.getOrNull() ?: AniDbPlaybackService.PREF_QUALITY_DEFAULT
+        return playbackService.sortVideos(videos, prefQuality)
     }
 
     override fun setupPreferenceScreen(screen: PreferenceScreen) {
-        // Milestone 1: Preferences will be wired with playback stream options in Milestone 2
+        setupAniDbPreferences(screen)
     }
 
     companion object {

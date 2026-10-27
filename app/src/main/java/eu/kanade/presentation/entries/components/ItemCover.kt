@@ -12,6 +12,7 @@ import androidx.compose.ui.graphics.painter.ColorPainter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import coil3.compose.AsyncImage
+import eu.kanade.presentation.theme.CinematicTokens
 import eu.kanade.presentation.util.rememberResourceBitmapPainter
 import eu.kanade.tachiyomi.R
 
@@ -26,7 +27,7 @@ enum class ItemCover(val ratio: Float) {
         data: Any?,
         modifier: Modifier = Modifier,
         contentDescription: String = "",
-        shape: Shape = MaterialTheme.shapes.extraSmall,
+        shape: Shape = CinematicTokens.ShapePoster,
         onClick: (() -> Unit)? = null,
     ) {
         AsyncImage(
@@ -52,4 +53,4 @@ enum class ItemCover(val ratio: Float) {
     }
 }
 
-private val CoverPlaceholderColor = Color(0x1F888888)
+private val CoverPlaceholderColor = Color(0xFF16171E)

@@ -39,6 +39,16 @@ data class AnilistPageDataDto(
 @Serializable
 data class AnilistPageDto(
     val media: List<AnilistMediaDto> = emptyList(),
+    val airingSchedules: List<AnilistAiringScheduleDto> = emptyList(),
+)
+
+@Serializable
+data class AnilistAiringScheduleDto(
+    val id: Int,
+    val airingAt: Long,
+    val timeUntilAiring: Long = 0L,
+    val episode: Int,
+    val media: AnilistMediaDto? = null,
 )
 
 @Serializable

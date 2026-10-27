@@ -93,3 +93,23 @@ fun AnilistMediaDto.toDomain(): AnilistMedia {
         averageScore = averageScore,
     )
 }
+
+data class AnilistAiringEpisode(
+    val id: Int,
+    val airingAtEpoch: Long,
+    val timeUntilAiringSeconds: Long,
+    val episode: Int,
+    val media: AnilistMedia,
+) : Serializable
+
+fun AnilistAiringScheduleDto.toDomain(): AnilistAiringEpisode? {
+    val domainMedia = media?.toDomain() ?: return null
+    return AnilistAiringEpisode(
+        id = id,
+        airingAtEpoch = airingAt,
+        timeUntilAiringSeconds = timeUntilAiring,
+        episode = episode,
+        media = domainMedia,
+    )
+}
+

@@ -93,6 +93,7 @@ data class AnimeTrackInfoDialogHomeScreen(
     private val animeId: Long,
     private val animeTitle: String,
     private val sourceId: Long,
+    private val anilistId: Int? = null,
 ) : Screen() {
     @Composable
     override fun Content() {
@@ -156,10 +157,15 @@ data class AnimeTrackInfoDialogHomeScreen(
                 if (it.tracker is EnhancedAnimeTracker) {
                     screenModel.registerEnhancedTracking(it)
                 } else {
+                    val initialQuery = if (it.tracker.id == TrackerManager.ANILIST && anilistId != null && anilistId > 0) {
+                        anilistId.toString()
+                    } else {
+                        it.track?.title ?: animeTitle
+                    }
                     navigator.push(
                         TrackServiceSearchScreen(
                             animeId = animeId,
-                            initialQuery = it.track?.title ?: animeTitle,
+                            initialQuery = initialQuery,
                             currentUrl = it.track?.remoteUrl,
                             serviceId = it.tracker.id,
                         ),

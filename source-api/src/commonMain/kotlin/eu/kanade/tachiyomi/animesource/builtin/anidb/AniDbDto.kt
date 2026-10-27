@@ -23,6 +23,7 @@ import kotlin.math.roundToInt
 
 @Serializable
 data class HomeDto(
+    val featured: PostDto? = null,
     val sections: List<SectionDto> = emptyList(),
 )
 
@@ -40,6 +41,8 @@ data class PostListDto(
 @Serializable
 data class PostItemDto(
     val id: Long,
+    val poster: String? = null,
+    val age: String? = null,
 )
 
 @Serializable
@@ -52,6 +55,7 @@ data class PostDto(
     val status: String? = null,
     val runtime: String? = null,
     val premiered: String? = null,
+    val rating: String? = null,
     val age: String? = null,
     val score: String? = null,
     val genres: String? = null,
@@ -82,3 +86,11 @@ data class PostDto(
         }.trim()
     }
 }
+
+data class AniDbHomeFeed(
+    val featured: SAnime? = null,
+    val spotlight: List<SAnime> = emptyList(),
+    val trending: List<SAnime> = emptyList(),
+    val popular: List<SAnime> = emptyList(),
+    val topAiring: List<SAnime> = emptyList(),
+)

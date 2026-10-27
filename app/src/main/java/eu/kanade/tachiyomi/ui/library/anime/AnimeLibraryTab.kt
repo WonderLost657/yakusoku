@@ -72,13 +72,13 @@ data object AnimeLibraryTab : Tab {
     override val options: TabOptions
         @Composable
         get() {
-            val title = AYMR.strings.label_anime_library
+            val title = MR.strings.label_library
             val isSelected = LocalTabNavigator.current.current.key == key
             val image = AnimatedImageVector.animatedVectorResource(
                 R.drawable.anim_animelibrary_leave,
             )
             return TabOptions(
-                index = 0u,
+                index = 3u,
                 title = stringResource(title),
                 icon = rememberAnimatedVectorPainter(image, isSelected),
             )

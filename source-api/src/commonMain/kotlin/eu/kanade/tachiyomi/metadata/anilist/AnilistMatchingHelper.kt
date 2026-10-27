@@ -69,7 +69,7 @@ object AnilistMatchingHelper {
 
         val normalizedQuery = normalizeTitle(queryTitle)
         if (normalizedQuery.isBlank()) {
-            return AnilistMatchResult.Ambiguous(candidates)
+            return AnilistMatchResult.NoMatch
         }
 
         val exactMatches = candidates.filter { candidate ->
@@ -81,7 +81,36 @@ object AnilistMatchingHelper {
         return when {
             exactMatches.size == 1 -> AnilistMatchResult.ExactMatch(exactMatches.first())
             exactMatches.size > 1 -> AnilistMatchResult.Ambiguous(exactMatches)
-            else -> AnilistMatchResult.Ambiguous(candidates)
+            else -> {
+                val relevantCandidates = candidates.filter { candidate ->
+                    hasClearEvidence(normalizedQuery, candidate)
+                }
+                if (relevantCandidates.isEmpty()) {
+                    AnilistMatchResult.NoMatch
+                } else {
+                    AnilistMatchResult.Ambiguous(relevantCandidates)
+                }
+            }
+        }
+    }
+
+    private fun hasClearEvidence(normalizedQuery: String, candidate: AnilistMedia): Boolean {
+        if (normalizedQuery.isBlank()) return false
+        val queryTokens = normalizedQuery.split(" ").filter { it.isNotBlank() }
+        val significantQueryTokens = queryTokens.filter { it.length > 2 }.ifEmpty { queryTokens }
+
+        return candidate.allTitles().any { title ->
+            val normTitle = normalizeTitle(title)
+            if (normTitle.isBlank()) return@any false
+
+            // Substring containment in either direction
+            if (normTitle.contains(normalizedQuery) || normalizedQuery.contains(normTitle)) {
+                return@any true
+            }
+
+            // Meaningful token overlap
+            val titleTokens = normTitle.split(" ").filter { it.isNotBlank() }.toSet()
+            significantQueryTokens.any { it in titleTokens }
         }
     }
 }

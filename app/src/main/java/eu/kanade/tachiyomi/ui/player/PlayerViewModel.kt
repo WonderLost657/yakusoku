@@ -1258,6 +1258,7 @@ class PlayerViewModel @JvmOverloads constructor(
     ): Pair<InitResult, Result<Boolean>> {
         val defaultResult = InitResult(currentHosterList, qualityIndex, null)
         if (!needsInit(animeId, initialEpisodeId)) return Pair(defaultResult, Result.success(true))
+        completedEpisodeIds.clear()
         return try {
             val anime = getAnime.await(animeId)
             if (anime != null) {
@@ -1651,6 +1652,8 @@ class PlayerViewModel @JvmOverloads constructor(
         }
     }
 
+    private val completedEpisodeIds = mutableSetOf<Long>()
+
     /**
      * Called every time a second is reached in the player. Used to mark the flag of episode being
      * seen, update tracking services, enqueue downloaded episode deletion and download next episode.
@@ -1659,7 +1662,7 @@ class PlayerViewModel @JvmOverloads constructor(
         if (isLoadingEpisode.value) return
         val currentEp = currentEpisode.value ?: return
         if (episodeId == -1L) return
-        if (duration == 0) return
+        if (duration <= 0 || position < 0) return
 
         val seconds = position * 1000L
         val totalSeconds = duration * 1000L
@@ -1669,11 +1672,16 @@ class PlayerViewModel @JvmOverloads constructor(
 
         episodePosition = seconds
 
-        val progress = playerPreferences.progressPreference().get()
+        val rawProgress = playerPreferences.progressPreference().get()
+        val progress = if (rawProgress <= 0f || rawProgress > 1f) 0.85f else rawProgress
         val shouldTrack = !incognitoMode || hasTrackers
         if (seconds >= totalSeconds * progress && shouldTrack) {
-            viewModelScope.launchNonCancellable {
-                updateEpisodeProgressOnComplete(currentEp)
+            val epId = currentEp.id
+            if (epId != null && !completedEpisodeIds.contains(epId) && !currentEp.seen) {
+                completedEpisodeIds.add(epId)
+                viewModelScope.launchNonCancellable {
+                    updateEpisodeProgressOnComplete(currentEp)
+                }
             }
         }
 
@@ -1945,8 +1953,12 @@ class PlayerViewModel @JvmOverloads constructor(
     }
 
     private fun updateTrackEpisodeSeen(episode: Episode) {
-        if (basePreferences.incognitoMode().get() || !hasTrackers) return
+        if (basePreferences.incognitoMode().get() || incognitoMode || !hasTrackers) return
         if (!trackPreferences.autoUpdateTrack().get()) return
+        if (!episode.isRecognizedNumber || episode.episode_number <= 0f) {
+            logcat(LogPriority.INFO) { "Skipping automatic tracking update: invalid episode number ${episode.episode_number}" }
+            return
+        }
 
         val anime = currentAnime.value ?: return
         val context = Injekt.get<Application>()

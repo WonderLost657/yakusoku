@@ -409,6 +409,23 @@
     <string name="backup_settings_warning">Warning: Backing up settings will store your track passwords as well, do not share this backup file!</string>
     <string name="label_manga_library">Manga</string>
     <string name="label_anime_library">Anime</string>
+    <!-- Yakusoku Streaming Redesign -->
+    <string name="label_home">Home</string>
+    <string name="label_schedule">Schedule</string>
+    <string name="home_hero_play">Play</string>
+    <string name="home_hero_resume">Resume</string>
+    <string name="home_hero_details">Details</string>
+    <string name="home_continue_watching">Continue Watching</string>
+    <string name="home_trending_now">Trending Now</string>
+    <string name="home_popular">Popular Anime</string>
+    <string name="home_new_releases">New Releases</string>
+    <string name="home_recommended">Recommended for You</string>
+    <string name="schedule_tab_today">Today</string>
+    <string name="schedule_episodes_title">Upcoming Episodes</string>
+    <string name="schedule_premieres_title">Seasonal Premieres</string>
+    <string name="schedule_empty_day">No scheduled releases for this day</string>
+    <string name="search_hint">Search anime by title, genre…</string>
+    <string name="search_no_results">No anime found</string>
     <string name="label_anime">Anime</string>
     <string name="label_manga">Manga</string>
     <string name="label_recent_anime_updates">Anime Updates</string>
@@ -612,4 +629,15 @@
     <string name="pref_download_fillermarked_items">Allow downloading of fillermarked episodes</string>
     <string name="show_episode_previews">Episode thumbnails</string>
     <string name="show_episode_summaries">Episode summaries</string>
+    <string name="channel_airing_episodes">Airing anime episodes</string>
+    <string name="pref_airing_notifications">Upcoming episode notifications</string>
+    <string name="pref_airing_notifications_summary">Notify when new episodes of anime in your library are scheduled to air</string>
+    <string name="action_select_date">Select date</string>
+    <string name="action_return_to_today">Today</string>
+    <string name="schedule_notifications_dialog_title">Episode Airing Notifications</string>
+    <string name="schedule_notifications_dialog_desc">Receive notifications when an anime in your library is scheduled to air a new episode. Periodic background checks look for upcoming releases using AniList schedule data without sharing your library.</string>
+    <string name="schedule_notifications_permission_required">System notification permission is disabled. Enable notifications in system settings to receive episode release alerts.</string>
+    <string name="schedule_notifications_permission_button">Notification Settings</string>
+    <string name="schedule_airing_notification_title">%1$s Episode %2$s</string>
+    <string name="schedule_airing_notification_body">Scheduled to air at %1$s</string>
 </resources>

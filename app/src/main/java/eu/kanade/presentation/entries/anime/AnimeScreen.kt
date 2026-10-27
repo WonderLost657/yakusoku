@@ -166,6 +166,8 @@ fun AnimeScreen(
     onRelatedAnimeClicked: (Anime) -> Unit,
     onRelatedAnimeLongClicked: (Anime) -> Unit,
     relatedAnimeDisplayMode: LibraryDisplayMode,
+    onRefreshAnilistTracking: (() -> Unit)? = null,
+    onEditAnilistTracking: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val onCopyTagToClipboard: (tag: String) -> Unit = {
@@ -223,6 +225,8 @@ fun AnimeScreen(
             onRelatedAnimeClicked = onRelatedAnimeClicked,
             onRelatedAnimeLongClicked = onRelatedAnimeLongClicked,
             relatedAnimeDisplayMode = relatedAnimeDisplayMode,
+            onRefreshAnilistTracking = onRefreshAnilistTracking,
+            onEditAnilistTracking = onEditAnilistTracking,
         )
     } else {
         AnimeScreenLargeImpl(
@@ -268,6 +272,8 @@ fun AnimeScreen(
             onRelatedAnimeClicked = onRelatedAnimeClicked,
             onRelatedAnimeLongClicked = onRelatedAnimeLongClicked,
             relatedAnimeDisplayMode = relatedAnimeDisplayMode,
+            onRefreshAnilistTracking = onRefreshAnilistTracking,
+            onEditAnilistTracking = onEditAnilistTracking,
         )
     }
 }
@@ -334,6 +340,8 @@ private fun AnimeScreenSmallImpl(
     onRelatedAnimeClicked: (Anime) -> Unit,
     onRelatedAnimeLongClicked: (Anime) -> Unit,
     relatedAnimeDisplayMode: LibraryDisplayMode,
+    onRefreshAnilistTracking: (() -> Unit)? = null,
+    onEditAnilistTracking: (() -> Unit)? = null,
 ) {
     val density = LocalDensity.current
     val offsetGridPaddingPx = with(density) { GRID_PADDING.roundToPx() }
@@ -493,6 +501,10 @@ private fun AnimeScreenSmallImpl(
                             isStubSource = remember { state.source is StubAnimeSource },
                             onCoverClick = onCoverClicked,
                             doSearch = onSearch,
+                            anilistMedia = state.anilistMedia,
+                            anilistTrackingState = state.anilistTrackingState,
+                            onRefreshAnilistTracking = onRefreshAnilistTracking,
+                            onEditAnilistTracking = onEditAnilistTracking,
                             modifier = Modifier.ignorePadding(offsetGridPaddingPx),
                         )
                     }
@@ -524,7 +536,8 @@ private fun AnimeScreenSmallImpl(
                     ) {
                         ExpandableAnimeDescription(
                             defaultExpandState = state.isFromSource,
-                            description = state.anime.description,
+                            description = state.anime.description.takeIf { !it.isNullOrBlank() }
+                                ?: state.anilistMedia?.description,
                             tagsProvider = { state.anime.genre },
                             onTagSearch = onTagSearch,
                             onCopyTagToClipboard = onCopyTagToClipboard,
@@ -688,6 +701,8 @@ fun AnimeScreenLargeImpl(
     onRelatedAnimeClicked: (Anime) -> Unit,
     onRelatedAnimeLongClicked: (Anime) -> Unit,
     relatedAnimeDisplayMode: LibraryDisplayMode,
+    onRefreshAnilistTracking: (() -> Unit)? = null,
+    onEditAnilistTracking: (() -> Unit)? = null,
 ) {
     val layoutDirection = LocalLayoutDirection.current
     val density = LocalDensity.current
@@ -832,6 +847,10 @@ fun AnimeScreenLargeImpl(
                                 isStubSource = remember { state.source is StubAnimeSource },
                                 onCoverClick = onCoverClicked,
                                 doSearch = onSearch,
+                                anilistMedia = state.anilistMedia,
+                                anilistTrackingState = state.anilistTrackingState,
+                                onRefreshAnilistTracking = onRefreshAnilistTracking,
+                                onEditAnilistTracking = onEditAnilistTracking,
                             )
                             AnimeActionRow(
                                 favorite = state.anime.favorite,
@@ -847,7 +866,8 @@ fun AnimeScreenLargeImpl(
                             )
                             ExpandableAnimeDescription(
                                 defaultExpandState = true,
-                                description = state.anime.description,
+                                description = state.anime.description.takeIf { !it.isNullOrBlank() }
+                                    ?: state.anilistMedia?.description,
                                 tagsProvider = { state.anime.genre },
                                 onTagSearch = onTagSearch,
                                 onCopyTagToClipboard = onCopyTagToClipboard,

@@ -388,28 +388,85 @@ class AniDbCatalogTest {
         assertEquals("Anime Ten", cachedPost.title)
     }
 
-    // =========================================================================
-    // 6. Milestone 1 Scope Restrictions Verification
-    // =========================================================================
-
     @Test
-    fun `test stream and playback methods are unsupported in Milestone 1`() {
-        val dummyAnime = SAnime.create().apply { url = "100" }
-        val dummyEpisode = mockk<eu.kanade.tachiyomi.animesource.model.SEpisode>()
-        val dummyHoster = mockk<eu.kanade.tachiyomi.animesource.model.Hoster>()
+    fun `test getHomeFeed parses featured and resolves sections with deduplicated caching`() = runBlocking {
+        mockOkHttpResponse(
+            "/api/home",
+            """
+            {
+                "featured": {
+                    "id": 1000004979,
+                    "title": "Featured JoJo",
+                    "status": "Currently Airing",
+                    "poster": "https://example.com/jojo.jpg"
+                },
+                "sections": [
+                    {
+                        "name": "Spotlight",
+                        "posts": [
+                            {"id": 1000004979},
+                            {"id": 1000006378}
+                        ]
+                    },
+                    {
+                        "name": "Trending",
+                        "posts": [
+                            {"id": 1000006378}
+                        ]
+                    },
+                    {
+                        "name": "Most Popular",
+                        "posts": [
+                            {"id": 1000004979}
+                        ]
+                    },
+                    {
+                        "name": "Top Airing",
+                        "posts": [
+                            {"id": 1000006550}
+                        ]
+                    }
+                ]
+            }
+            """.trimIndent(),
+        )
 
-        assertThrows(UnsupportedOperationException::class.java) {
-            runBlocking { source.getEpisodeList(dummyAnime) }
-        }
+        mockOkHttpResponse(
+            "/api/post?id=1000006378",
+            """{"id": 1000006378, "title": "Bleach TYBW", "status": "Currently Airing"}""",
+        )
+        mockOkHttpResponse(
+            "/api/post?id=1000006550",
+            """{"id": 1000006550, "title": "Chainsaw Man", "status": "Finished Airing"}""",
+        )
 
-        assertThrows(UnsupportedOperationException::class.java) {
-            runBlocking { source.getHosterList(dummyEpisode) }
-        }
+        val feed = source.getHomeFeed(limitPerSection = 5)
 
-        assertThrows(UnsupportedOperationException::class.java) {
-            runBlocking { source.getVideoList(dummyHoster) }
-        }
+        assertNotNull(feed.featured)
+        assertEquals("Featured JoJo", feed.featured?.title)
+        assertEquals("1000004979", feed.featured?.url)
+
+        // Spotlight contains both the featured JoJo (from cache) and Bleach
+        assertEquals(2, feed.spotlight.size)
+        assertEquals("Featured JoJo", feed.spotlight[0].title)
+        assertEquals("Bleach TYBW", feed.spotlight[1].title)
+
+        // Trending has Bleach
+        assertEquals(1, feed.trending.size)
+        assertEquals("Bleach TYBW", feed.trending[0].title)
+
+        // Most Popular has JoJo
+        assertEquals(1, feed.popular.size)
+        assertEquals("Featured JoJo", feed.popular[0].title)
+
+        // Top Airing has Chainsaw Man
+        assertEquals(1, feed.topAiring.size)
+        assertEquals("Chainsaw Man", feed.topAiring[0].title)
     }
+
+    // =========================================================================
+    // 6. Source Identity and Registration
+    // =========================================================================
 
     @Test
     fun `test source identity and ID constancy`() {

@@ -106,9 +106,55 @@ class AniDbCatalogService(
 
     // ============================= Utilities ==============================
 
-    suspend fun getSectionAnime(name: String): AnimesPage {
+    suspend fun getHomeDto(): HomeDto {
         val response = client.newCall(popularAnimeRequest(1)).awaitSuccess()
         val homeDto = json.decodeFromString<HomeDto>(response.body.string())
+        homeDto.featured?.let { postCache.put(it.id, it) }
+        return homeDto
+    }
+
+    suspend fun getHomeFeed(limitPerSection: Int = 10): AniDbHomeFeed = coroutineScope {
+        val homeDto = getHomeDto()
+        val featuredAnime = homeDto.featured?.toSAnime()
+
+        fun extractSectionPosts(name: String): List<PostItemDto> {
+            return homeDto.sections
+                .firstOrNull { it.name.equals(name, ignoreCase = true) }
+                ?.posts
+                ?.take(limitPerSection)
+                .orEmpty()
+        }
+
+        val spotlightPosts = extractSectionPosts(SPOTLIGHT_SECTION)
+        val trendingPosts = extractSectionPosts(TRENDING_SECTION)
+        val popularPosts = extractSectionPosts(POPULAR_SECTION)
+        val topAiringPosts = extractSectionPosts(TOP_AIRING_SECTION)
+
+        val allUniqueIds = (spotlightPosts + trendingPosts + popularPosts + topAiringPosts)
+            .map { it.id }
+            .distinct()
+
+        val resolvedPostsMap = allUniqueIds.map { id ->
+            async {
+                id to runCatching { fetchPost(id).toSAnime() }.getOrNull()
+            }
+        }.awaitAll().toMap()
+
+        fun mapSection(posts: List<PostItemDto>): List<SAnime> {
+            return posts.mapNotNull { resolvedPostsMap[it.id] }
+        }
+
+        AniDbHomeFeed(
+            featured = featuredAnime,
+            spotlight = mapSection(spotlightPosts),
+            trending = mapSection(trendingPosts),
+            popular = mapSection(popularPosts),
+            topAiring = mapSection(topAiringPosts),
+        )
+    }
+
+    suspend fun getSectionAnime(name: String): AnimesPage {
+        val homeDto = getHomeDto()
         val posts = homeDto.sections
             .firstOrNull { it.name.equals(name, ignoreCase = true) }
             ?.posts.orEmpty()
@@ -153,7 +199,12 @@ class AniDbCatalogService(
     companion object {
         const val DEFAULT_BASE_URL = "https://anilab2.amdapi.click"
         const val LEGACY_HOST = "anidb.app"
+        const val SPOTLIGHT_SECTION = "Spotlight"
+        const val TRENDING_SECTION = "Trending"
         const val POPULAR_SECTION = "Most Popular"
+        const val TOP_AIRING_SECTION = "Top Airing"
+        const val MOST_WATCHED_SECTION = "Most Watched"
+        const val MOST_FAVORITE_SECTION = "Most Favorite"
         const val POST_ID_OFFSET = 1_000_000_000L
         const val POST_CACHE_SIZE = 300
         const val PAGE_SIZE = 30

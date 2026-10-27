@@ -10,22 +10,21 @@ import androidx.compose.ui.res.vectorResource
 import dev.icerock.moko.resources.StringResource
 import eu.kanade.presentation.util.Tab
 import eu.kanade.tachiyomi.R
-import eu.kanade.tachiyomi.ui.browse.BrowseTab
-import eu.kanade.tachiyomi.ui.history.HistoriesTab
+import eu.kanade.tachiyomi.ui.home.HomeTab
 import eu.kanade.tachiyomi.ui.library.anime.AnimeLibraryTab
-import eu.kanade.tachiyomi.ui.library.manga.MangaLibraryTab
 import eu.kanade.tachiyomi.ui.more.MoreTab
-import eu.kanade.tachiyomi.ui.updates.UpdatesTab
+import eu.kanade.tachiyomi.ui.schedule.ScheduleTab
+import eu.kanade.tachiyomi.ui.search.SearchTab
 import tachiyomi.i18n.aniyomi.AYMR
 
 enum class NavStyle(
     val titleRes: StringResource,
     val moreTab: Tab,
 ) {
-    MOVE_MANGA_TO_MORE(titleRes = AYMR.strings.pref_bottom_nav_no_manga, moreTab = MangaLibraryTab),
-    MOVE_UPDATES_TO_MORE(titleRes = AYMR.strings.pref_bottom_nav_no_updates, moreTab = UpdatesTab),
-    MOVE_HISTORY_TO_MORE(titleRes = AYMR.strings.pref_bottom_nav_no_history, moreTab = HistoriesTab),
-    MOVE_BROWSE_TO_MORE(titleRes = AYMR.strings.pref_bottom_nav_no_browse, moreTab = BrowseTab),
+    MOVE_MANGA_TO_MORE(titleRes = AYMR.strings.pref_bottom_nav_no_manga, moreTab = MoreTab),
+    MOVE_UPDATES_TO_MORE(titleRes = AYMR.strings.pref_bottom_nav_no_updates, moreTab = MoreTab),
+    MOVE_HISTORY_TO_MORE(titleRes = AYMR.strings.pref_bottom_nav_no_history, moreTab = MoreTab),
+    MOVE_BROWSE_TO_MORE(titleRes = AYMR.strings.pref_bottom_nav_no_browse, moreTab = MoreTab),
     ;
 
     val moreIcon: ImageVector
@@ -38,14 +37,10 @@ enum class NavStyle(
         }
 
     val tabs: List<Tab>
-        get() {
-            return mutableListOf(
-                AnimeLibraryTab,
-                MangaLibraryTab,
-                UpdatesTab,
-                HistoriesTab,
-                BrowseTab,
-                MoreTab,
-            ).apply { remove(this@NavStyle.moreTab) }
-        }
+        get() = listOf(
+            HomeTab,
+            ScheduleTab,
+            SearchTab(),
+            AnimeLibraryTab,
+        )
 }

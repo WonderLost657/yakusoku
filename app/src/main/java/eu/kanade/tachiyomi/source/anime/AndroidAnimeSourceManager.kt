@@ -45,32 +45,22 @@ class AndroidAnimeSourceManager(
     override val sources: Flow<List<AnimeSource>> = sourcesMapFlow.map { it.values.toList() }
 
     init {
-        scope.launch {
-            extensionManager.installedExtensionsFlow
-                .collectLatest { extensions ->
-                    val mutableMap = ConcurrentHashMap<Long, AnimeSource>(
-                        mapOf(
-                            LocalAnimeSource.ID to LocalAnimeSource(
-                                context,
-                                Injekt.get(),
-                                Injekt.get(),
-                                Injekt.get(),
-                                Injekt.get(),
-                                Injekt.get(),
-                            ),
-                            eu.kanade.tachiyomi.animesource.builtin.anidb.AniDbSource.ID to eu.kanade.tachiyomi.animesource.builtin.anidb.AniDbSource(),
-                        ),
-                    )
-                    extensions.forEach { extension ->
-                        extension.sources.forEach {
-                            mutableMap[it.id] = it
-                            registerStubSource(StubAnimeSource.from(it))
-                        }
-                    }
-                    sourcesMapFlow.value = mutableMap
-                    _isInitialized.value = true
-                }
-        }
+        // Built-in sources only: Local anime and AniDB catalog/playback source
+        val builtInSources = ConcurrentHashMap<Long, AnimeSource>(
+            mapOf(
+                LocalAnimeSource.ID to LocalAnimeSource(
+                    context,
+                    Injekt.get(),
+                    Injekt.get(),
+                    Injekt.get(),
+                    Injekt.get(),
+                    Injekt.get(),
+                ),
+                eu.kanade.tachiyomi.animesource.builtin.anidb.AniDbSource.ID to eu.kanade.tachiyomi.animesource.builtin.anidb.AniDbSource(),
+            ),
+        )
+        sourcesMapFlow.value = builtInSources
+        _isInitialized.value = true
 
         scope.launch {
             sourceRepository.subscribeAllAnime()
@@ -117,10 +107,6 @@ class AndroidAnimeSourceManager(
 
     private suspend fun createStubSource(id: Long): StubAnimeSource {
         sourceRepository.getStubAnimeSource(id)?.let {
-            return it
-        }
-        extensionManager.getSourceData(id)?.let {
-            registerStubSource(it)
             return it
         }
         return StubAnimeSource(id = id, lang = "", name = "")

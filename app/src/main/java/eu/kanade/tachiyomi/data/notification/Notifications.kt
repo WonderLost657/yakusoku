@@ -47,6 +47,7 @@ object Notifications {
      * Notification channel and ids used by the library updater.
      */
     const val CHANNEL_NEW_CHAPTERS_EPISODES = "new_chapters_episodes_channel"
+    const val CHANNEL_AIRING_EPISODES = "airing_episodes_channel"
     const val ID_NEW_CHAPTERS = -301
     const val ID_NEW_EPISODES = -1301
     const val GROUP_NEW_CHAPTERS = "eu.kanade.tachiyomi.NEW_CHAPTERS"
@@ -151,6 +152,11 @@ object Notifications {
                 },
                 buildNotificationChannel(CHANNEL_NEW_CHAPTERS_EPISODES, IMPORTANCE_DEFAULT) {
                     setName(context.stringResource(AYMR.strings.channel_new_chapters_episodes))
+                },
+                buildNotificationChannel(CHANNEL_AIRING_EPISODES, IMPORTANCE_DEFAULT) {
+                    setName(context.stringResource(AYMR.strings.channel_airing_episodes))
+                    setGroup(GROUP_LIBRARY)
+                    setShowBadge(true)
                 },
                 buildNotificationChannel(CHANNEL_DOWNLOADER_PROGRESS, IMPORTANCE_LOW) {
                     setName(context.stringResource(MR.strings.channel_progress))

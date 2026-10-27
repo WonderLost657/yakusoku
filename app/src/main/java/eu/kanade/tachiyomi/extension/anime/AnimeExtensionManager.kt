@@ -75,69 +75,36 @@ class AnimeExtensionManager(
     val untrustedExtensionsFlow = untrustedExtensionsMapFlow.mapExtensions(scope)
 
     init {
-        initAnimeExtensions()
-        AnimeExtensionInstallReceiver(AnimeInstallationListener()).register(context)
+        // Milestone 5E: Third-party extensions retired. Do not discover, load, or listen for extension APKs.
+        installedExtensionsMapFlow.value = emptyMap()
+        untrustedExtensionsMapFlow.value = emptyMap()
+        availableExtensionsMapFlow.value = emptyMap()
+        _isInitialized.value = true
     }
 
     private var subLanguagesEnabledOnFirstRun = preferences.enabledLanguages().isSet()
 
-    fun getExtensionPackage(sourceId: Long): String? {
-        return installedExtensionsFlow.value.find { extension ->
-            extension.sources.any { it.id == sourceId }
-        }
-            ?.pkgName
-    }
+    fun getExtensionPackage(sourceId: Long): String? = null
 
-    fun getExtensionPackageAsFlow(sourceId: Long): Flow<String?> {
-        return installedExtensionsFlow.map { extensions ->
-            extensions.find { extension ->
-                extension.sources.any { it.id == sourceId }
-            }
-                ?.pkgName
-        }
-    }
+    fun getExtensionPackageAsFlow(sourceId: Long): Flow<String?> = kotlinx.coroutines.flow.flowOf(null)
 
-    fun getAppIconForSource(sourceId: Long): Drawable? {
-        val pkgName = installedExtensionsMapFlow.value.values
-            .find { ext ->
-                ext.sources.any { it.id == sourceId }
-            }
-            ?.pkgName
-            ?: return null
-
-        return iconMap[pkgName] ?: iconMap.getOrPut(pkgName) {
-            AnimeExtensionLoader.getAnimeExtensionPackageInfoFromPkgName(context, pkgName)!!.applicationInfo!!
-                .loadIcon(context.packageManager)
-        }
-    }
+    fun getAppIconForSource(sourceId: Long): Drawable? = null
 
     private var availableAnimeExtensionsSourcesData: Map<Long, StubAnimeSource> = emptyMap()
 
     private fun setupAvailableAnimeExtensionsSourcesDataMap(
         animeextensions: List<AnimeExtension.Available>,
     ) {
-        if (animeextensions.isEmpty()) return
-        availableAnimeExtensionsSourcesData = animeextensions
-            .flatMap { ext -> ext.sources.map { it.toStubSource() } }
-            .associateBy { it.id }
     }
 
-    fun getSourceData(id: Long) = availableAnimeExtensionsSourcesData[id]
+    fun getSourceData(id: Long): StubAnimeSource? = null
 
     /**
      * Loads and registers the installed animeextensions.
      */
     private fun initAnimeExtensions() {
-        val animeextensions = AnimeExtensionLoader.loadExtensions(context)
-
-        installedExtensionsMapFlow.value = animeextensions
-            .filterIsInstance<AnimeLoadResult.Success>()
-            .associate { it.extension.pkgName to it.extension }
-
-        untrustedExtensionsMapFlow.value = animeextensions
-            .filterIsInstance<AnimeLoadResult.Untrusted>()
-            .associate { it.extension.pkgName to it.extension }
-
+        installedExtensionsMapFlow.value = emptyMap()
+        untrustedExtensionsMapFlow.value = emptyMap()
         _isInitialized.value = true
     }
 
@@ -145,19 +112,7 @@ class AnimeExtensionManager(
      * Finds the available anime extensions in the [api] and updates [availableExtensionsMapFlow].
      */
     suspend fun findAvailableExtensions() {
-        val extensions: List<AnimeExtension.Available> = try {
-            api.findExtensions()
-        } catch (e: Exception) {
-            logcat(LogPriority.ERROR, e)
-            withUIContext { context.toast(MR.strings.extension_api_error) }
-            emptyList()
-        }
-
-        enableAdditionalSubLanguages(extensions)
-
-        availableExtensionsMapFlow.value = extensions.associateBy { it.pkgName }
-        updatedInstalledAnimeExtensionsStatuses(extensions)
-        setupAvailableAnimeExtensionsSourcesDataMap(extensions)
+        availableExtensionsMapFlow.value = emptyMap()
     }
 
     /**

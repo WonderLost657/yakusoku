@@ -482,6 +482,78 @@ class AnilistMetadataTest {
         assertTrue(result is AnilistMatchResult.NoMatch)
     }
 
+    @Test
+    fun `test matching returns NoMatch when candidates exist but none has title evidence or similarity`() {
+        val candidate = AnilistMedia(
+            id = 269,
+            idMal = 269,
+            preferredTitle = "Bleach",
+            romajiTitle = "BLEACH",
+            englishTitle = "Bleach",
+            nativeTitle = null,
+            synonyms = emptyList(),
+            description = null,
+            status = SAnime.COMPLETED,
+            episodes = 366,
+            seasonYear = 2004,
+            coverImageUrl = null,
+            bannerImageUrl = null,
+            genres = emptyList(),
+            format = "TV",
+            averageScore = 79,
+        )
+
+        // Query completely unrelated to Bleach
+        val result = AnilistMatchingHelper.findBestMatch("Naruto Shippuuden", listOf(candidate))
+        assertTrue(result is AnilistMatchResult.NoMatch)
+    }
+
+    @Test
+    fun `test matching filters out irrelevant candidates in Ambiguous results`() {
+        val relevantCandidate = AnilistMedia(
+            id = 1544,
+            idMal = 1544,
+            preferredTitle = "Bleach: Memories of Nobody",
+            romajiTitle = "Bleach: Memories of Nobody",
+            englishTitle = "Bleach the Movie: Memories of Nobody",
+            nativeTitle = null,
+            synonyms = emptyList(),
+            description = null,
+            status = SAnime.COMPLETED,
+            episodes = 1,
+            seasonYear = 2006,
+            coverImageUrl = null,
+            bannerImageUrl = null,
+            genres = emptyList(),
+            format = "MOVIE",
+            averageScore = 73,
+        )
+        val irrelevantCandidate = AnilistMedia(
+            id = 9999,
+            idMal = 9999,
+            preferredTitle = "Cowboy Bebop",
+            romajiTitle = "Cowboy Bebop",
+            englishTitle = "Cowboy Bebop",
+            nativeTitle = null,
+            synonyms = emptyList(),
+            description = null,
+            status = SAnime.COMPLETED,
+            episodes = 26,
+            seasonYear = 1998,
+            coverImageUrl = null,
+            bannerImageUrl = null,
+            genres = emptyList(),
+            format = "TV",
+            averageScore = 89,
+        )
+
+        val result = AnilistMatchingHelper.findBestMatch("Bleach", listOf(relevantCandidate, irrelevantCandidate))
+        assertTrue(result is AnilistMatchResult.Ambiguous)
+        val ambiguous = result as AnilistMatchResult.Ambiguous
+        assertEquals(1, ambiguous.candidates.size)
+        assertEquals(1544, ambiguous.candidates[0].id)
+    }
+
     // =========================================================================
     // 5. Memo Extensions Tests
     // =========================================================================
@@ -519,6 +591,50 @@ class AnilistMetadataTest {
         anime.withAnilistId(269)
         assertEquals(269, anime.getAnilistId())
         assertEquals(JsonPrimitive(42), anime.memo["anidb.id"])
+    }
+
+    // =========================================================================
+    // 6. Curated Anime & Schedule Tests
+    // =========================================================================
+
+    @Test
+    fun `test getCuratedAnime returns mapped domain media and populates cache`() = runBlocking {
+        mockResponse(BLEACH_SEARCH_JSON)
+
+        val curated = service.getCuratedAnime(sort = listOf("TRENDING_DESC"), page = 1, perPage = 10)
+
+        assertEquals(2, curated.size)
+        assertEquals(269, curated[0].id)
+        assertEquals("Bleach", curated[0].preferredTitle)
+
+        // Subsequent call should hit cache without network request
+        val cached = service.getCuratedAnime(sort = listOf("TRENDING_DESC"), page = 1, perPage = 10)
+        assertEquals(2, cached.size)
+        verify(exactly = 1) { mockClient.newCall(any()) }
+    }
+
+    @Test
+    fun `test getAiringSchedule returns mapped airing episodes with countdown and media`() = runBlocking {
+        mockResponse(AIRING_SCHEDULE_JSON)
+
+        val schedules = service.getAiringSchedule(airingAtGreater = 1729900000, airingAtLesser = 1730000000)
+
+        assertEquals(1, schedules.size)
+        val item = schedules[0]
+        assertEquals(1001, item.id)
+        assertEquals(5, item.episode)
+        assertEquals(1729958400L, item.airingAtEpoch)
+        assertEquals(3600L, item.timeUntilAiringSeconds)
+        assertEquals(269, item.media.id)
+        assertEquals("Bleach", item.media.preferredTitle)
+    }
+
+    @Test
+    fun `test getAiringSchedule with empty airingSchedules returns empty list`() = runBlocking {
+        mockResponse("""{"data":{"Page":{"airingSchedules":[]}}}""")
+
+        val schedules = service.getAiringSchedule(airingAtGreater = 0, airingAtLesser = 100)
+        assertTrue(schedules.isEmpty())
     }
 
     companion object {
@@ -631,6 +747,47 @@ class AnilistMetadataTest {
       "status": 429
     }
   ]
+}
+"""
+
+        private const val AIRING_SCHEDULE_JSON = """
+{
+  "data": {
+    "Page": {
+      "airingSchedules": [
+        {
+          "id": 1001,
+          "airingAt": 1729958400,
+          "timeUntilAiring": 3600,
+          "episode": 5,
+          "media": {
+            "id": 269,
+            "idMal": 269,
+            "title": {
+              "romaji": "BLEACH",
+              "english": "Bleach",
+              "native": "BLEACH",
+              "userPreferred": "BLEACH"
+            },
+            "synonyms": [],
+            "description": "Ichigo Kurosaki...",
+            "status": "RELEASING",
+            "episodes": 366,
+            "seasonYear": 2004,
+            "coverImage": {
+              "extraLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx269-bleach.png",
+              "large": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx269-bleach.png",
+              "medium": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/small/bx269-bleach.png"
+            },
+            "bannerImage": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/269.jpg",
+            "genres": ["Action"],
+            "format": "TV",
+            "averageScore": 79
+          }
+        }
+      ]
+    }
+  }
 }
 """
     }

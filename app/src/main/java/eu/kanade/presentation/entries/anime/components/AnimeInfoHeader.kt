@@ -40,6 +40,7 @@ import androidx.compose.material.icons.outlined.Pause
 import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Sync
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
@@ -84,7 +85,11 @@ import eu.kanade.presentation.entries.components.ItemCover
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.animesource.model.SAnime
 import eu.kanade.tachiyomi.data.coil.useBackground
+import eu.kanade.tachiyomi.data.track.anilist.Anilist
+import eu.kanade.tachiyomi.data.track.anilist.AnilistTrackRefreshResult
+import eu.kanade.tachiyomi.metadata.anilist.AnilistMedia
 import eu.kanade.tachiyomi.util.system.copyToClipboard
+import eu.kanade.tachiyomi.util.system.openInBrowser
 import tachiyomi.domain.entries.anime.model.Anime
 import tachiyomi.domain.entries.anime.model.AnimeRelationGroup
 import tachiyomi.domain.library.model.LibraryDisplayMode
@@ -113,6 +118,10 @@ fun AnimeInfoBox(
     onCoverClick: () -> Unit,
     doSearch: (query: String, global: Boolean) -> Unit,
     modifier: Modifier = Modifier,
+    anilistMedia: AnilistMedia? = null,
+    anilistTrackingState: AnilistTrackRefreshResult? = null,
+    onRefreshAnilistTracking: (() -> Unit)? = null,
+    onEditAnilistTracking: (() -> Unit)? = null,
 ) {
     Box(modifier = modifier) {
         // Backdrop
@@ -150,6 +159,10 @@ fun AnimeInfoBox(
                     isStubSource = isStubSource,
                     onCoverClick = onCoverClick,
                     doSearch = doSearch,
+                    anilistMedia = anilistMedia,
+                    anilistTrackingState = anilistTrackingState,
+                    onRefreshAnilistTracking = onRefreshAnilistTracking,
+                    onEditAnilistTracking = onEditAnilistTracking,
                 )
             } else {
                 AnimeAndSourceTitlesLarge(
@@ -159,6 +172,10 @@ fun AnimeInfoBox(
                     isStubSource = isStubSource,
                     onCoverClick = onCoverClick,
                     doSearch = doSearch,
+                    anilistMedia = anilistMedia,
+                    anilistTrackingState = anilistTrackingState,
+                    onRefreshAnilistTracking = onRefreshAnilistTracking,
+                    onEditAnilistTracking = onEditAnilistTracking,
                 )
             }
         }
@@ -357,6 +374,10 @@ private fun AnimeAndSourceTitlesLarge(
     isStubSource: Boolean,
     onCoverClick: () -> Unit,
     doSearch: (query: String, global: Boolean) -> Unit,
+    anilistMedia: AnilistMedia? = null,
+    anilistTrackingState: AnilistTrackRefreshResult? = null,
+    onRefreshAnilistTracking: (() -> Unit)? = null,
+    onEditAnilistTracking: (() -> Unit)? = null,
 ) {
     Column(
         modifier = Modifier
@@ -383,6 +404,10 @@ private fun AnimeAndSourceTitlesLarge(
             isStubSource = isStubSource,
             doSearch = doSearch,
             textAlign = TextAlign.Center,
+            anilistMedia = anilistMedia,
+            anilistTrackingState = anilistTrackingState,
+            onRefreshAnilistTracking = onRefreshAnilistTracking,
+            onEditAnilistTracking = onEditAnilistTracking,
         )
     }
 }
@@ -395,6 +420,10 @@ private fun AnimeAndSourceTitlesSmall(
     isStubSource: Boolean,
     onCoverClick: () -> Unit,
     doSearch: (query: String, global: Boolean) -> Unit,
+    anilistMedia: AnilistMedia? = null,
+    anilistTrackingState: AnilistTrackRefreshResult? = null,
+    onRefreshAnilistTracking: (() -> Unit)? = null,
+    onEditAnilistTracking: (() -> Unit)? = null,
 ) {
     Row(
         modifier = Modifier
@@ -425,6 +454,10 @@ private fun AnimeAndSourceTitlesSmall(
                 sourceName = sourceName,
                 isStubSource = isStubSource,
                 doSearch = doSearch,
+                anilistMedia = anilistMedia,
+                anilistTrackingState = anilistTrackingState,
+                onRefreshAnilistTracking = onRefreshAnilistTracking,
+                onEditAnilistTracking = onEditAnilistTracking,
             )
         }
     }
@@ -440,6 +473,10 @@ private fun ColumnScope.AnimeContentInfo(
     isStubSource: Boolean,
     doSearch: (query: String, global: Boolean) -> Unit,
     textAlign: TextAlign? = LocalTextStyle.current.textAlign,
+    anilistMedia: AnilistMedia? = null,
+    anilistTrackingState: AnilistTrackRefreshResult? = null,
+    onRefreshAnilistTracking: (() -> Unit)? = null,
+    onEditAnilistTracking: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     Text(
@@ -574,6 +611,152 @@ private fun ColumnScope.AnimeContentInfo(
                 overflow = TextOverflow.Ellipsis,
                 maxLines = 1,
             )
+        }
+    }
+
+    if (anilistMedia != null || anilistTrackingState != null) {
+        Spacer(modifier = Modifier.height(4.dp))
+        FlowRow(
+            modifier = Modifier.secondaryItemAlpha(),
+            horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.extraSmall),
+            verticalArrangement = Arrangement.spacedBy(MaterialTheme.padding.extraSmall),
+        ) {
+            if (anilistMedia != null) {
+                SuggestionChip(
+                    onClick = {
+                        context.openInBrowser("https://anilist.co/anime/${anilistMedia.id}")
+                    },
+                    label = {
+                        Text(
+                            text = buildString {
+                                append("AniList")
+                                anilistMedia.averageScore?.let { append(" • $it%") }
+                                anilistMedia.format?.let { append(" • $it") }
+                                anilistMedia.seasonYear?.let { append(" • $it") }
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                        )
+                    },
+                )
+            }
+
+            when (val state = anilistTrackingState) {
+                is AnilistTrackRefreshResult.Loading -> {
+                    SuggestionChip(
+                        onClick = {},
+                        label = {
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(12.dp),
+                                    strokeWidth = 1.5.dp,
+                                    color = MaterialTheme.colorScheme.primary,
+                                )
+                                Text(
+                                    text = "AniList Syncing...",
+                                    style = MaterialTheme.typography.labelSmall,
+                                )
+                            }
+                        },
+                    )
+                }
+                is AnilistTrackRefreshResult.Tracked -> {
+                    val track = state.track
+                    val statusText = when (track.status) {
+                        Anilist.WATCHING -> "Watching"
+                        Anilist.PLAN_TO_WATCH -> "Plan to Watch"
+                        Anilist.COMPLETED -> "Completed"
+                        Anilist.REWATCHING -> "Rewatching"
+                        Anilist.ON_HOLD -> "Paused"
+                        Anilist.DROPPED -> "Dropped"
+                        else -> "Tracked"
+                    }
+                    val progressText = if (track.totalEpisodes > 0) {
+                        "Ep. ${track.lastEpisodeSeen.toInt()}/${track.totalEpisodes}"
+                    } else if (track.lastEpisodeSeen > 0) {
+                        "Ep. ${track.lastEpisodeSeen.toInt()}"
+                    } else {
+                        null
+                    }
+                    val scoreText = if (track.score > 0) {
+                        "★ ${if (track.score % 1.0 == 0.0) track.score.toInt().toString() else track.score.toString()}"
+                    } else {
+                        null
+                    }
+                    val displayText = buildString {
+                        append(statusText)
+                        if (progressText != null) append(" • $progressText")
+                        if (scoreText != null) append(" • $scoreText")
+                    }
+
+                    SuggestionChip(
+                        onClick = {
+                            if (onEditAnilistTracking != null) {
+                                onEditAnilistTracking.invoke()
+                            } else {
+                                val url = track.remoteUrl.ifBlank { "https://anilist.co/anime/${track.remoteId}" }
+                                context.openInBrowser(url)
+                            }
+                        },
+                        label = {
+                            Text(
+                                text = displayText,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                        },
+                    )
+                }
+                is AnilistTrackRefreshResult.Untracked -> {
+                    SuggestionChip(
+                        onClick = {
+                            if (onEditAnilistTracking != null) {
+                                onEditAnilistTracking.invoke()
+                            } else {
+                                context.openInBrowser("https://anilist.co/anime/${state.mediaId}")
+                            }
+                        },
+                        label = {
+                            Text(
+                                text = "AniList: + Add to list",
+                                style = MaterialTheme.typography.labelSmall,
+                            )
+                        },
+                    )
+                }
+                is AnilistTrackRefreshResult.Error -> {
+                    SuggestionChip(
+                        onClick = {
+                            if (state.isRetryable) {
+                                onRefreshAnilistTracking?.invoke()
+                            } else {
+                                onEditAnilistTracking?.invoke()
+                            }
+                        },
+                        label = {
+                            Text(
+                                text = if (state.isRetryable) "AniList: Sync error (Tap to retry)" else "AniList: Auth required",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.error,
+                            )
+                        },
+                    )
+                }
+                is AnilistTrackRefreshResult.SignedOut -> {
+                    SuggestionChip(
+                        onClick = { onEditAnilistTracking?.invoke() },
+                        label = {
+                            Text(
+                                text = "AniList: Sign in to track",
+                                style = MaterialTheme.typography.labelSmall,
+                            )
+                        },
+                    )
+                }
+                null -> {}
+            }
         }
     }
 }

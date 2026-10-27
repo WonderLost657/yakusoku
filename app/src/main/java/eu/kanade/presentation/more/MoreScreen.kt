@@ -78,12 +78,14 @@ fun MoreScreen(
 
             item { HorizontalDivider() }
 
-            item {
-                TextPreferenceWidget(
-                    title = navStyle.moreTab.options.title,
-                    icon = navStyle.moreIcon,
-                    onPreferenceClick = onClickAlt,
-                )
+            if (navStyle.moreTab != eu.kanade.tachiyomi.ui.more.MoreTab) {
+                item {
+                    TextPreferenceWidget(
+                        title = navStyle.moreTab.options.title,
+                        icon = navStyle.moreIcon,
+                        onPreferenceClick = onClickAlt,
+                    )
+                }
             }
 
             item {

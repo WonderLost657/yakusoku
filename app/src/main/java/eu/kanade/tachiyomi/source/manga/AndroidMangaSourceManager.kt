@@ -48,28 +48,18 @@ class AndroidMangaSourceManager(
     }
 
     init {
-        scope.launch {
-            extensionManager.installedExtensionsFlow
-                .collectLatest { extensions ->
-                    val mutableMap = ConcurrentHashMap<Long, MangaSource>(
-                        mapOf(
-                            LocalMangaSource.ID to LocalMangaSource(
-                                context,
-                                Injekt.get(),
-                                Injekt.get(),
-                            ),
-                        ),
-                    )
-                    extensions.forEach { extension ->
-                        extension.sources.forEach {
-                            mutableMap[it.id] = it
-                            registerStubSource(StubMangaSource.from(it))
-                        }
-                    }
-                    sourcesMapFlow.value = mutableMap
-                    _isInitialized.value = true
-                }
-        }
+        // Built-in local manga source only
+        val builtInSources = ConcurrentHashMap<Long, MangaSource>(
+            mapOf(
+                LocalMangaSource.ID to LocalMangaSource(
+                    context,
+                    Injekt.get(),
+                    Injekt.get(),
+                ),
+            ),
+        )
+        sourcesMapFlow.value = builtInSources
+        _isInitialized.value = true
 
         scope.launch {
             sourceRepository.subscribeAllManga()
@@ -114,10 +104,6 @@ class AndroidMangaSourceManager(
 
     private suspend fun createStubSource(id: Long): StubMangaSource {
         sourceRepository.getStubMangaSource(id)?.let {
-            return it
-        }
-        extensionManager.getSourceData(id)?.let {
-            registerStubSource(it)
             return it
         }
         return StubMangaSource(id = id, lang = "", name = "")

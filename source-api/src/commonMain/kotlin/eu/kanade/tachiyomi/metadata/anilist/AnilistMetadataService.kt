@@ -71,10 +71,144 @@ class AnilistMetadataService(
     private val headers: Headers = DEFAULT_HEADERS,
     searchCacheSize: Int = DEFAULT_SEARCH_CACHE_SIZE,
     detailsCacheSize: Int = DEFAULT_DETAILS_CACHE_SIZE,
+    curatedCacheSize: Int = DEFAULT_CURATED_CACHE_SIZE,
+    scheduleCacheSize: Int = DEFAULT_SCHEDULE_CACHE_SIZE,
 ) {
 
     private val searchCache = SimpleLruCache<String, List<AnilistMedia>>(searchCacheSize)
     private val detailsCache = SimpleLruCache<Int, AnilistMedia>(detailsCacheSize)
+    private val curatedCache = SimpleLruCache<String, List<AnilistMedia>>(curatedCacheSize)
+    private val scheduleCache = SimpleLruCache<String, List<AnilistAiringEpisode>>(scheduleCacheSize)
+
+    suspend fun getCuratedAnime(
+        sort: List<String> = listOf("TRENDING_DESC", "POPULARITY_DESC"),
+        page: Int = 1,
+        perPage: Int = 20,
+    ): List<AnilistMedia> {
+        val cacheKey = "${sort.joinToString(",")}:$page:$perPage"
+        curatedCache[cacheKey]?.let { return it }
+
+        val variables = buildJsonObject {
+            put("sort", kotlinx.serialization.json.JsonArray(sort.map { JsonPrimitive(it) }))
+            put("page", JsonPrimitive(page))
+            put("perPage", JsonPrimitive(perPage))
+        }
+
+        val requestPayload = AnilistGraphQLRequest(
+            query = CURATED_ANIME_QUERY,
+            variables = variables,
+        )
+
+        val requestBody = json.encodeToString(AnilistGraphQLRequest.serializer(), requestPayload)
+            .toRequestBody(MEDIA_TYPE_JSON)
+
+        val request = POST(
+            url = apiUrl,
+            headers = headers.newBuilder()
+                .set("Content-Type", "application/json")
+                .set("Accept", "application/json")
+                .build(),
+            body = requestBody,
+        )
+
+        val response = client.newCall(request).await()
+
+        if (response.code == 429) {
+            val retryAfter = response.header("Retry-After")?.toLongOrNull()
+            response.close()
+            throw AnilistRateLimitException(retryAfterSeconds = retryAfter)
+        }
+
+        val bodyString = response.body.string()
+
+        if (!response.isSuccessful) {
+            val errorResponse = runCatching {
+                json.decodeFromString<AnilistPageResponse>(bodyString)
+            }.getOrNull()
+
+            if (!errorResponse?.errors.isNullOrEmpty()) {
+                throw AnilistGraphQLException(errorResponse.errors)
+            }
+            throw HttpException(response.code)
+        }
+
+        val pageResponse = json.decodeFromString<AnilistPageResponse>(bodyString)
+        if (!pageResponse.errors.isNullOrEmpty()) {
+            throw AnilistGraphQLException(pageResponse.errors)
+        }
+
+        val mediaList = pageResponse.data?.Page?.media.orEmpty().map { it.toDomain() }
+        curatedCache.put(cacheKey, mediaList)
+        mediaList.forEach { detailsCache.put(it.id, it) }
+        return mediaList
+    }
+
+    suspend fun getAiringSchedule(
+        airingAtGreater: Long,
+        airingAtLesser: Long,
+        page: Int = 1,
+        perPage: Int = 50,
+    ): List<AnilistAiringEpisode> {
+        val cacheKey = "$airingAtGreater:$airingAtLesser:$page:$perPage"
+        scheduleCache[cacheKey]?.let { return it }
+
+        val variables = buildJsonObject {
+            put("airingAt_greater", JsonPrimitive(airingAtGreater))
+            put("airingAt_lesser", JsonPrimitive(airingAtLesser))
+            put("page", JsonPrimitive(page))
+            put("perPage", JsonPrimitive(perPage))
+        }
+
+        val requestPayload = AnilistGraphQLRequest(
+            query = AIRING_SCHEDULE_QUERY,
+            variables = variables,
+        )
+
+        val requestBody = json.encodeToString(AnilistGraphQLRequest.serializer(), requestPayload)
+            .toRequestBody(MEDIA_TYPE_JSON)
+
+        val request = POST(
+            url = apiUrl,
+            headers = headers.newBuilder()
+                .set("Content-Type", "application/json")
+                .set("Accept", "application/json")
+                .build(),
+            body = requestBody,
+        )
+
+        val response = client.newCall(request).await()
+
+        if (response.code == 429) {
+            val retryAfter = response.header("Retry-After")?.toLongOrNull()
+            response.close()
+            throw AnilistRateLimitException(retryAfterSeconds = retryAfter)
+        }
+
+        val bodyString = response.body.string()
+
+        if (!response.isSuccessful) {
+            val errorResponse = runCatching {
+                json.decodeFromString<AnilistPageResponse>(bodyString)
+            }.getOrNull()
+
+            if (!errorResponse?.errors.isNullOrEmpty()) {
+                throw AnilistGraphQLException(errorResponse.errors)
+            }
+            throw HttpException(response.code)
+        }
+
+        val pageResponse = json.decodeFromString<AnilistPageResponse>(bodyString)
+        if (!pageResponse.errors.isNullOrEmpty()) {
+            throw AnilistGraphQLException(pageResponse.errors)
+        }
+
+        val scheduleList = pageResponse.data?.Page?.airingSchedules.orEmpty()
+            .mapNotNull { it.toDomain() }
+
+        scheduleCache.put(cacheKey, scheduleList)
+        scheduleList.forEach { detailsCache.put(it.media.id, it.media) }
+        return scheduleList
+    }
 
     suspend fun searchAnime(
         query: String,
@@ -209,12 +343,16 @@ class AnilistMetadataService(
     fun clearCache() {
         searchCache.clear()
         detailsCache.clear()
+        curatedCache.clear()
+        scheduleCache.clear()
     }
 
     companion object {
         const val DEFAULT_API_URL = "https://graphql.anilist.co"
         const val DEFAULT_SEARCH_CACHE_SIZE = 100
         const val DEFAULT_DETAILS_CACHE_SIZE = 250
+        const val DEFAULT_CURATED_CACHE_SIZE = 50
+        const val DEFAULT_SCHEDULE_CACHE_SIZE = 50
 
         private val MEDIA_TYPE_JSON = "application/json; charset=utf-8".toMediaType()
 
@@ -226,6 +364,74 @@ class AnilistMetadataService(
             ignoreUnknownKeys = true
             explicitNulls = false
         }
+
+        const val CURATED_ANIME_QUERY = """
+query (${'$'}sort: [MediaSort], ${'$'}page: Int, ${'$'}perPage: Int) {
+  Page(page: ${'$'}page, perPage: ${'$'}perPage) {
+    media(type: ANIME, sort: ${'$'}sort) {
+      id
+      idMal
+      title {
+        romaji
+        english
+        native
+        userPreferred
+      }
+      synonyms
+      description
+      status
+      episodes
+      seasonYear
+      coverImage {
+        extraLarge
+        large
+        medium
+      }
+      bannerImage
+      genres
+      format
+      averageScore
+    }
+  }
+}
+"""
+
+        const val AIRING_SCHEDULE_QUERY = """
+query (${'$'}airingAt_greater: Int, ${'$'}airingAt_lesser: Int, ${'$'}page: Int, ${'$'}perPage: Int) {
+  Page(page: ${'$'}page, perPage: ${'$'}perPage) {
+    airingSchedules(airingAt_greater: ${'$'}airingAt_greater, airingAt_lesser: ${'$'}airingAt_lesser, sort: TIME) {
+      id
+      airingAt
+      timeUntilAiring
+      episode
+      media {
+        id
+        idMal
+        title {
+          romaji
+          english
+          native
+          userPreferred
+        }
+        synonyms
+        description
+        status
+        episodes
+        seasonYear
+        coverImage {
+          extraLarge
+          large
+          medium
+        }
+        bannerImage
+        genres
+        format
+        averageScore
+      }
+    }
+  }
+}
+"""
 
         const val SEARCH_ANIME_QUERY = """
 query (${'$'}search: String, ${'$'}page: Int, ${'$'}perPage: Int) {

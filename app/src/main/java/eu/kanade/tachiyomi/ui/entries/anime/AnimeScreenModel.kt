@@ -45,6 +45,11 @@ import eu.kanade.tachiyomi.source.anime.isSourceForTorrents
 import eu.kanade.tachiyomi.ui.entries.anime.track.AnimeTrackItem
 import eu.kanade.tachiyomi.ui.player.settings.GesturePreferences
 import eu.kanade.tachiyomi.ui.player.settings.PlayerPreferences
+import eu.kanade.tachiyomi.data.track.anilist.Anilist
+import eu.kanade.tachiyomi.data.track.anilist.AnilistTrackMutationResult
+import eu.kanade.tachiyomi.data.track.anilist.AnilistTrackRefreshResult
+import eu.kanade.tachiyomi.metadata.anilist.AnilistMedia
+import eu.kanade.tachiyomi.metadata.anilist.AnilistMetadataService
 import eu.kanade.tachiyomi.util.AniChartApi
 import eu.kanade.tachiyomi.util.episode.getNextUnseen
 import eu.kanade.tachiyomi.util.removeCovers
@@ -54,6 +59,7 @@ import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.ensureActive
@@ -103,7 +109,9 @@ import tachiyomi.domain.items.season.service.getSeasonSortComparator
 import tachiyomi.domain.items.season.service.seasonSortAlphabetically
 import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.domain.source.anime.service.AnimeSourceManager
+import tachiyomi.domain.entries.anime.model.getAnilistId
 import tachiyomi.domain.track.anime.interactor.GetAnimeTracks
+import tachiyomi.domain.track.anime.interactor.InsertAnimeTrack
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.source.local.entries.anime.isLocal
@@ -142,6 +150,7 @@ class AnimeScreenModel(
     private val updateAnime: UpdateAnime = Injekt.get(),
     private val getCategories: GetAnimeCategories = Injekt.get(),
     private val getTracks: GetAnimeTracks = Injekt.get(),
+    private val insertTrack: InsertAnimeTrack = Injekt.get(),
     private val addTracks: AddAnimeTracks = Injekt.get(),
     private val setAnimeCategories: SetAnimeCategories = Injekt.get(),
     private val animeRepository: AnimeRepository = Injekt.get(),
@@ -150,6 +159,11 @@ class AnimeScreenModel(
     private val updateAnimeFromRemote: UpdateAnimeFromRemote = Injekt.get(),
     private val torrentServerUtils: TorrentServerUtils = Injekt.get(),
     internal val setAnimeViewerFlags: SetAnimeViewerFlags = Injekt.get(),
+    private val anilistMetadataService: AnilistMetadataService = Injekt.get(),
+    internal val anilistCoordinator: AnilistDetailsCoordinator = AnilistDetailsCoordinator(
+        anilistMetadataService = anilistMetadataService,
+        updateAnime = updateAnime,
+    ),
     val snackbarHostState: SnackbarHostState = SnackbarHostState(),
 ) : StateScreenModel<AnimeScreenModel.State>(State.Loading) {
 
@@ -279,6 +293,7 @@ class AnimeScreenModel(
 
             // Initial loading finished
             updateSuccessState { it.copy(isRefreshingData = false) }
+            fetchAnilistMetadata(anime)
         }
     }
 
@@ -293,6 +308,7 @@ class AnimeScreenModel(
             )
             updateSuccessState { it.copy(isRefreshingData = false) }
             successState?.let { updateAiringTime(it.anime, it.trackItems, manualFetch) }
+            successState?.let { fetchAnilistMetadata(it.anime, force = manualFetch) }
         }
     }
 
@@ -1527,6 +1543,7 @@ class AnimeScreenModel(
             }
                 .distinctUntilChanged()
                 .collectLatest { trackItems ->
+                    updateSuccessState { it.copy(trackItems = trackItems) }
                     updateAiringTime(anime, trackItems, manualFetch = false)
                 }
         }
@@ -1559,6 +1576,19 @@ class AnimeScreenModel(
         data object SeasonSettingsSheet : Dialog
         data object TrackSheet : Dialog
         data object FullImages : Dialog
+        data class SelectAnilistCandidate(val anime: Anime, val candidates: List<AnilistMedia>) : Dialog
+        data class EditAnilistTracking(
+            val anime: Anime,
+            val anilistId: Int,
+            val isTracked: Boolean,
+            val status: Long,
+            val progress: Double,
+            val totalEpisodes: Long,
+            val score: Double,
+            val isSaving: Boolean = false,
+            val errorMessage: String? = null,
+            val isRetryableError: Boolean = false,
+        ) : Dialog
     }
 
     fun dismissDialog() {
@@ -1599,6 +1629,275 @@ class AnimeScreenModel(
         updateSuccessState { it.copy(dialog = Dialog.ShowQualities(episode, it.anime, it.source)) }
     }
 
+    private var anilistJob: Job? = null
+
+    fun fetchAnilistMetadata(anime: Anime? = successState?.anime, force: Boolean = false) {
+        val targetAnime = anime ?: return
+        if (!force && anilistJob?.isActive == true) {
+            return
+        }
+        val previousJob = anilistJob
+        anilistJob = screenModelScope.launchIO {
+            if (force) {
+                previousJob?.cancel()
+            }
+            updateSuccessState { it.copy(isLoadingAnilist = true) }
+            anilistCoordinator.loadOrMatch(
+                anime = targetAnime,
+                force = force,
+                onExactMatch = { updatedAnime, media ->
+                    updateSuccessState {
+                        it.copy(
+                            anime = updatedAnime,
+                            anilistMedia = media,
+                            isLoadingAnilist = false,
+                        )
+                    }
+                    refreshAnilistTracking(updatedAnime, force = force)
+                },
+                onAmbiguous = { candidates ->
+                    updateSuccessState {
+                        it.copy(
+                            dialog = Dialog.SelectAnilistCandidate(targetAnime, candidates),
+                            isLoadingAnilist = false,
+                        )
+                    }
+                },
+                onNoMatch = {
+                    updateSuccessState { it.copy(isLoadingAnilist = false) }
+                },
+                onError = {
+                    updateSuccessState { it.copy(isLoadingAnilist = false) }
+                },
+            )
+        }
+    }
+
+    fun setAnilistCandidate(candidate: AnilistMedia) {
+        val currentAnime = successState?.anime ?: return
+        dismissDialog()
+        screenModelScope.launchIO {
+            val updatedAnime = anilistCoordinator.confirmCandidate(currentAnime, candidate)
+            updateSuccessState {
+                it.copy(
+                    anime = updatedAnime,
+                    anilistMedia = candidate,
+                )
+            }
+            refreshAnilistTracking(updatedAnime, force = true)
+        }
+    }
+
+    private var anilistTrackingJob: Job? = null
+    private var anilistTrackingRequestId: Long = 0L
+
+    fun refreshAnilistTracking(anime: Anime? = successState?.anime, force: Boolean = false) {
+        val targetAnime = anime ?: return
+        val anilistId = targetAnime.getAnilistId()
+
+        if (!trackerManager.aniList.isLoggedIn) {
+            updateSuccessState { it.copy(anilistTrackingState = AnilistTrackRefreshResult.SignedOut) }
+            return
+        }
+
+        if (anilistId == null || anilistId <= 0) {
+            return
+        }
+
+        if (!force && anilistTrackingJob?.isActive == true) {
+            return
+        }
+
+        val requestId = ++anilistTrackingRequestId
+        val previousJob = anilistTrackingJob
+        anilistTrackingJob = screenModelScope.launchIO {
+            if (force) {
+                previousJob?.cancel()
+            }
+            updateSuccessState { it.copy(anilistTrackingState = AnilistTrackRefreshResult.Loading) }
+            val result = trackerManager.aniList.refreshTrackingWithConfirmedAnilistId(
+                anime = targetAnime,
+                anilistId = anilistId,
+                getTracks = getTracks,
+                insertTrack = insertTrack,
+            )
+            if (requestId == anilistTrackingRequestId && successState?.anime?.id == targetAnime.id) {
+                updateSuccessState { currentState ->
+                    if (result is AnilistTrackRefreshResult.Error && currentState.anilistTrackingState is AnilistTrackRefreshResult.Tracked) {
+                        currentState
+                    } else {
+                        currentState.copy(anilistTrackingState = result)
+                    }
+                }
+            }
+        }
+    }
+
+    fun openAnilistTrackingEditor(anime: Anime? = successState?.anime) {
+        val targetAnime = anime ?: return
+        val anilistId = targetAnime.getAnilistId() ?: return
+
+        if (!trackerManager.aniList.isLoggedIn) {
+            updateSuccessState { it.copy(dialog = Dialog.TrackSheet) }
+            return
+        }
+
+        val currentTrack = (successState?.anilistTrackingState as? AnilistTrackRefreshResult.Tracked)?.track
+            ?: successState?.trackItems?.find { it.tracker.id == TrackerManager.ANILIST }?.track
+
+        val isTracked = currentTrack != null
+        val initialStatus = currentTrack?.status ?: Anilist.PLAN_TO_WATCH
+        val initialProgress = currentTrack?.lastEpisodeSeen ?: 0.0
+        val initialScore = currentTrack?.score ?: 0.0
+        val totalEpisodes = if (currentTrack != null && currentTrack.totalEpisodes > 0) {
+            currentTrack.totalEpisodes
+        } else {
+            successState?.anilistMedia?.episodes?.toLong() ?: 0L
+        }
+
+        updateSuccessState {
+            it.copy(
+                dialog = Dialog.EditAnilistTracking(
+                    anime = targetAnime,
+                    anilistId = anilistId,
+                    isTracked = isTracked,
+                    status = initialStatus,
+                    progress = initialProgress,
+                    totalEpisodes = totalEpisodes,
+                    score = initialScore,
+                    isSaving = false,
+                    errorMessage = null,
+                    isRetryableError = false,
+                ),
+            )
+        }
+    }
+
+    fun updateAnilistTrackingEditor(status: Long, progress: Double, score: Double) {
+        val currentDialog = successState?.dialog as? Dialog.EditAnilistTracking ?: return
+        updateSuccessState {
+            it.copy(
+                dialog = currentDialog.copy(
+                    status = status,
+                    progress = progress,
+                    score = score,
+                    errorMessage = null,
+                ),
+            )
+        }
+    }
+
+    private var anilistMutationJob: Job? = null
+    private var anilistMutationRequestId: Long = 0L
+
+    fun saveAnilistTracking(
+        status: Long,
+        progress: Double,
+        score: Double,
+    ) {
+        val currentDialog = successState?.dialog as? Dialog.EditAnilistTracking ?: return
+        val targetAnime = currentDialog.anime
+        val anilistId = currentDialog.anilistId
+        val totalEpisodes = currentDialog.totalEpisodes
+
+        if (progress < 0) {
+            updateSuccessState {
+                it.copy(
+                    dialog = currentDialog.copy(
+                        errorMessage = "Episode progress cannot be negative.",
+                        isRetryableError = false,
+                    ),
+                )
+            }
+            return
+        }
+        if (totalEpisodes > 0 && progress > totalEpisodes) {
+            updateSuccessState {
+                it.copy(
+                    dialog = currentDialog.copy(
+                        errorMessage = "Progress cannot exceed total episodes ($totalEpisodes).",
+                        isRetryableError = false,
+                    ),
+                )
+            }
+            return
+        }
+        if (score < 0.0 || score > 100.0) {
+            updateSuccessState {
+                it.copy(
+                    dialog = currentDialog.copy(
+                        errorMessage = "Score must be between 0 and 100.",
+                        isRetryableError = false,
+                    ),
+                )
+            }
+            return
+        }
+
+        if (anilistMutationJob?.isActive == true) {
+            return
+        }
+
+        updateSuccessState {
+            it.copy(
+                dialog = currentDialog.copy(
+                    status = status,
+                    progress = progress,
+                    score = score,
+                    isSaving = true,
+                    errorMessage = null,
+                ),
+            )
+        }
+
+        val currentTrack = (successState?.anilistTrackingState as? AnilistTrackRefreshResult.Tracked)?.track
+            ?: successState?.trackItems?.find { it.tracker.id == TrackerManager.ANILIST }?.track
+
+        val requestId = ++anilistMutationRequestId
+        anilistMutationJob = screenModelScope.launchIO {
+            val result = trackerManager.aniList.saveTrackingWithConfirmedAnilistId(
+                anime = targetAnime,
+                anilistId = anilistId,
+                status = status,
+                progress = progress,
+                score = score,
+                totalEpisodes = totalEpisodes,
+                existingTrack = currentTrack,
+                getTracks = getTracks,
+                insertTrack = insertTrack,
+            )
+
+            if (requestId == anilistMutationRequestId && successState?.anime?.id == targetAnime.id) {
+                when (result) {
+                    is AnilistTrackMutationResult.Success -> {
+                        updateSuccessState {
+                            it.copy(
+                                dialog = null,
+                                anilistTrackingState = AnilistTrackRefreshResult.Tracked(result.track),
+                            )
+                        }
+                    }
+                    is AnilistTrackMutationResult.Error -> {
+                        updateSuccessState { currentState ->
+                            val activeDialog = currentState.dialog as? Dialog.EditAnilistTracking
+                            if (activeDialog != null) {
+                                currentState.copy(
+                                    dialog = activeDialog.copy(
+                                        isSaving = false,
+                                        errorMessage = result.cause.message ?: "Failed to save tracking",
+                                        isRetryableError = result.isRetryable,
+                                    ),
+                                )
+                            } else {
+                                currentState
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     sealed interface State {
         @Immutable
         data object Loading : State
@@ -1616,6 +1915,9 @@ class AnimeScreenModel(
             val isLoadingRelatedAnime: Boolean = false,
             val isRefreshingData: Boolean = false,
             val dialog: Dialog? = null,
+            val anilistMedia: AnilistMedia? = null,
+            val isLoadingAnilist: Boolean = false,
+            val anilistTrackingState: AnilistTrackRefreshResult? = null,
             val hasPromptedToAddBefore: Boolean = false,
             val trackItems: List<AnimeTrackItem> = emptyList(),
             val nextAiringEpisode: Pair<Int, Long> = Pair(

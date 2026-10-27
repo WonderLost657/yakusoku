@@ -93,5 +93,8 @@ class PreferenceModule(val app: Application) : InjektModule {
         addSingletonFactory {
             BasePreferences(app, get())
         }
+        addSingletonFactory {
+            eu.kanade.domain.schedule.service.AiringNotificationPreferences(get())
+        }
     }
 }

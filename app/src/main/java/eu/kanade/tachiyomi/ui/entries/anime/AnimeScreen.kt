@@ -34,6 +34,7 @@ import eu.kanade.presentation.entries.anime.DuplicateAnimeDialog
 import eu.kanade.presentation.entries.anime.EpisodeOptionsDialogScreen
 import eu.kanade.presentation.entries.anime.EpisodeSettingsDialog
 import eu.kanade.presentation.entries.anime.SeasonSettingsDialog
+import eu.kanade.presentation.entries.anime.components.AnilistCandidatePickerDialog
 import eu.kanade.presentation.entries.anime.components.AnimeImagesDialog
 import eu.kanade.presentation.entries.components.DeleteItemsDialog
 import eu.kanade.presentation.entries.components.SetIntervalDialog
@@ -54,8 +55,10 @@ import eu.kanade.tachiyomi.ui.browse.anime.migration.search.MigrateAnimeDialogSc
 import eu.kanade.tachiyomi.ui.browse.anime.migration.search.MigrateAnimeSearchScreen
 import eu.kanade.tachiyomi.ui.browse.anime.source.browse.BrowseAnimeSourceScreen
 import eu.kanade.tachiyomi.ui.browse.anime.source.globalsearch.GlobalAnimeSearchScreen
+import eu.kanade.presentation.entries.anime.components.AnilistTrackingEditorDialog
 import eu.kanade.tachiyomi.ui.category.CategoriesTab
 import eu.kanade.tachiyomi.ui.entries.anime.track.AnimeTrackInfoDialogHomeScreen
+import tachiyomi.domain.entries.anime.model.getAnilistId
 import eu.kanade.tachiyomi.ui.home.HomeScreen
 import eu.kanade.tachiyomi.ui.library.anime.AnimeLibraryTab
 import eu.kanade.tachiyomi.ui.main.MainActivity
@@ -227,6 +230,8 @@ class AnimeScreen(
                 navigator.push(GlobalAnimeSearchScreen(relatedAnime.title))
             },
             relatedAnimeDisplayMode = screenModel.relatedAnimeDisplayMode,
+            onRefreshAnilistTracking = screenModel::refreshAnilistTracking,
+            onEditAnilistTracking = screenModel::openAnilistTrackingEditor,
         )
 
         val onDismissRequest = {
@@ -281,6 +286,13 @@ class AnimeScreen(
                     onPopScreen = { navigator.replace(AnimeScreen(dialog.newAnime.id)) },
                 )
             }
+            is AnimeScreenModel.Dialog.SelectAnilistCandidate -> {
+                AnilistCandidatePickerDialog(
+                    candidates = dialog.candidates,
+                    onDismissRequest = onDismissRequest,
+                    onSelectCandidate = screenModel::setAnilistCandidate,
+                )
+            }
             AnimeScreenModel.Dialog.EpisodeSettingsSheet -> EpisodeSettingsDialog(
                 onDismissRequest = onDismissRequest,
                 anime = successState.anime,
@@ -320,9 +332,17 @@ class AnimeScreen(
                         animeId = successState.anime.id,
                         animeTitle = successState.anime.title,
                         sourceId = successState.source.id,
+                        anilistId = successState.anime.getAnilistId(),
                     ),
                     enableSwipeDismiss = { it.lastItem is AnimeTrackInfoDialogHomeScreen },
                     onDismissRequest = onDismissRequest,
+                )
+            }
+            is AnimeScreenModel.Dialog.EditAnilistTracking -> {
+                AnilistTrackingEditorDialog(
+                    dialog = dialog,
+                    onDismissRequest = onDismissRequest,
+                    onSave = screenModel::saveAnilistTracking,
                 )
             }
             AnimeScreenModel.Dialog.FullImages -> {

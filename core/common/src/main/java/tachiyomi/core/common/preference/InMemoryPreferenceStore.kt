@@ -14,41 +14,49 @@ class InMemoryPreferenceStore(
     initialPreferences: Sequence<InMemoryPreference<*>> = sequenceOf(),
 ) : PreferenceStore {
 
-    private val preferences: Map<String, Preference<*>> =
-        initialPreferences.toList().associateBy { it.key() }
+    private val preferences: MutableMap<String, Preference<*>> =
+        initialPreferences.associateBy { it.key() }.toMutableMap()
 
+    @Suppress("UNCHECKED_CAST")
     override fun getString(key: String, defaultValue: String): Preference<String> {
-        val default = InMemoryPreference(key, null, defaultValue)
-        val data: String? = preferences[key]?.get() as? String
-        return if (data == null) default else InMemoryPreference(key, data, defaultValue)
+        return preferences.getOrPut(key) {
+            InMemoryPreference(key, null, defaultValue)
+        } as Preference<String>
     }
 
+    @Suppress("UNCHECKED_CAST")
     override fun getLong(key: String, defaultValue: Long): Preference<Long> {
-        val default = InMemoryPreference(key, null, defaultValue)
-        val data: Long? = preferences[key]?.get() as? Long
-        return if (data == null) default else InMemoryPreference(key, data, defaultValue)
+        return preferences.getOrPut(key) {
+            InMemoryPreference(key, null, defaultValue)
+        } as Preference<Long>
     }
 
+    @Suppress("UNCHECKED_CAST")
     override fun getInt(key: String, defaultValue: Int): Preference<Int> {
-        val default = InMemoryPreference(key, null, defaultValue)
-        val data: Int? = preferences[key]?.get() as? Int
-        return if (data == null) default else InMemoryPreference(key, data, defaultValue)
+        return preferences.getOrPut(key) {
+            InMemoryPreference(key, null, defaultValue)
+        } as Preference<Int>
     }
 
+    @Suppress("UNCHECKED_CAST")
     override fun getFloat(key: String, defaultValue: Float): Preference<Float> {
-        val default = InMemoryPreference(key, null, defaultValue)
-        val data: Float? = preferences[key]?.get() as? Float
-        return if (data == null) default else InMemoryPreference(key, data, defaultValue)
+        return preferences.getOrPut(key) {
+            InMemoryPreference(key, null, defaultValue)
+        } as Preference<Float>
     }
 
+    @Suppress("UNCHECKED_CAST")
     override fun getBoolean(key: String, defaultValue: Boolean): Preference<Boolean> {
-        val default = InMemoryPreference(key, null, defaultValue)
-        val data: Boolean? = preferences[key]?.get() as? Boolean
-        return if (data == null) default else InMemoryPreference(key, data, defaultValue)
+        return preferences.getOrPut(key) {
+            InMemoryPreference(key, null, defaultValue)
+        } as Preference<Boolean>
     }
 
+    @Suppress("UNCHECKED_CAST")
     override fun getStringSet(key: String, defaultValue: Set<String>): Preference<Set<String>> {
-        TODO("Not yet implemented")
+        return preferences.getOrPut(key) {
+            InMemoryPreference(key, null, defaultValue)
+        } as Preference<Set<String>>
     }
 
     @Suppress("UNCHECKED_CAST")
@@ -58,9 +66,9 @@ class InMemoryPreferenceStore(
         serializer: (T) -> String,
         deserializer: (String) -> T,
     ): Preference<T> {
-        val default = InMemoryPreference(key, null, defaultValue)
-        val data: T? = preferences[key]?.get() as? T
-        return if (data == null) default else InMemoryPreference(key, data, defaultValue)
+        return preferences.getOrPut(key) {
+            InMemoryPreference(key, null, defaultValue)
+        } as Preference<T>
     }
 
     override fun getAll(): Map<String, *> {
@@ -72,6 +80,10 @@ class InMemoryPreferenceStore(
         private var data: T?,
         private val defaultValue: T,
     ) : Preference<T> {
+        private val sharedFlow = kotlinx.coroutines.flow.MutableSharedFlow<T>(replay = 1).apply {
+            tryEmit(data ?: defaultValue)
+        }
+
         override fun key(): String = key
 
         override fun get(): T = data ?: defaultValue()
@@ -80,11 +92,12 @@ class InMemoryPreferenceStore(
 
         override fun delete() {
             data = null
+            sharedFlow.tryEmit(defaultValue())
         }
 
         override fun defaultValue(): T = defaultValue
 
-        override fun changes(): Flow<T> = flow { data }
+        override fun changes(): Flow<T> = sharedFlow
 
         override fun stateIn(scope: CoroutineScope): StateFlow<T> {
             return changes().stateIn(scope, SharingStarted.Eagerly, get())
@@ -92,6 +105,7 @@ class InMemoryPreferenceStore(
 
         override fun set(value: T) {
             data = value
+            sharedFlow.tryEmit(value)
         }
     }
 }
