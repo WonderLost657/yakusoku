@@ -1,21 +1,15 @@
 package aniyomi.core.common.torrent
 
 import aniyomi.core.common.torrent.model.Torrent
-import xyz.secozzi.torrserver.TorrServer
 import java.io.File
 import java.net.URLEncoder
-import kotlin.text.split
 
 class TorrentServerUtils(
     preferences: TorrentPreferences,
     private val api: TorrentServerApi,
 ) {
-    private val animeTrackers = preferences.torrServerTrackers().get()
-        .split("\n")
-        .joinToString(",\n")
-
     fun setTrackersList() {
-        TorrServer.addTrackers(animeTrackers)
+        // TorrServer retired in Milestone 9C
     }
 
     fun getTorrentPlayLink(torr: Torrent, index: Int): String {

@@ -122,7 +122,6 @@ android {
                 "libsqlite3x",
                 "libswresample",
                 "libswscale",
-                "libtorrserver",
                 "libxml2",
             )
                 .map { "**/$it.so" }
@@ -309,8 +308,6 @@ dependencies {
     // FFmpeg-kit
     implementation(aniyomilibs.ffmpeg.kit)
     implementation(aniyomilibs.arthenica.smartexceptions)
-    // TorrServer
-    implementation(aniyomilibs.torrserver)
     // seeker seek bar
     implementation(aniyomilibs.seeker)
     // true type parser

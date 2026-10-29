@@ -36,6 +36,7 @@ data class AnilistMedia(
     val genres: List<String>,
     val format: String?,
     val averageScore: Int?,
+    val relations: List<AnilistRelation> = emptyList(),
 ) : Serializable {
 
     /**
@@ -53,6 +54,15 @@ data class AnilistMedia(
         return list.distinct()
     }
 }
+
+data class AnilistRelation(
+    val id: Int,
+    val relationType: String,
+    val format: String?,
+    val title: String,
+    val romajiTitle: String? = null,
+    val englishTitle: String? = null,
+) : Serializable
 
 fun AnilistMediaDto.toDomain(): AnilistMedia {
     val preferred = title?.english
@@ -74,6 +84,25 @@ fun AnilistMediaDto.toDomain(): AnilistMedia {
         else -> SAnime.UNKNOWN
     }
 
+    val domainRelations = relations?.edges?.mapNotNull { edge ->
+        val node = edge.node ?: return@mapNotNull null
+        val relType = edge.relationType ?: return@mapNotNull null
+        val relTitle = node.title?.english
+            ?: node.title?.romaji
+            ?: node.title?.userPreferred
+            ?: node.title?.native
+            ?: return@mapNotNull null
+
+        AnilistRelation(
+            id = node.id,
+            relationType = relType,
+            format = node.format,
+            title = relTitle,
+            romajiTitle = node.title?.romaji,
+            englishTitle = node.title?.english,
+        )
+    }.orEmpty()
+
     return AnilistMedia(
         id = id,
         idMal = idMal,
@@ -91,6 +120,7 @@ fun AnilistMediaDto.toDomain(): AnilistMedia {
         genres = genres.orEmpty(),
         format = format,
         averageScore = averageScore,
+        relations = domainRelations,
     )
 }
 

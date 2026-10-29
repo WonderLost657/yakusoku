@@ -6,12 +6,9 @@ import eu.kanade.domain.extension.manga.interactor.TrustMangaExtension
 import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.tachiyomi.extension.ExtensionUpdateNotifier
 import eu.kanade.tachiyomi.extension.InstallStep
-import eu.kanade.tachiyomi.extension.manga.api.MangaExtensionApi
 import eu.kanade.tachiyomi.extension.manga.model.MangaExtension
 import eu.kanade.tachiyomi.extension.manga.model.MangaLoadResult
 import eu.kanade.tachiyomi.extension.manga.util.MangaExtensionInstallReceiver
-import eu.kanade.tachiyomi.extension.manga.util.MangaExtensionInstaller
-import eu.kanade.tachiyomi.extension.manga.util.MangaExtensionLoader
 import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
@@ -49,16 +46,6 @@ class MangaExtensionManager(
 
     private val _isInitialized = MutableStateFlow(false)
     val isInitialized: StateFlow<Boolean> = _isInitialized.asStateFlow()
-
-    /**
-     * API where all the available extensions can be found.
-     */
-    private val api = MangaExtensionApi()
-
-    /**
-     * The installer which installs, updates and uninstalls the extensions.
-     */
-    private val installer by lazy { MangaExtensionInstaller(context) }
 
     private val iconMap = mutableMapOf<String, Drawable>()
 
@@ -190,64 +177,22 @@ class MangaExtensionManager(
      *
      * @param extension The extension to be installed.
      */
-    fun installExtension(extension: MangaExtension.Available): Flow<InstallStep> {
-        return installer.downloadAndInstall(api.getApkUrl(extension), extension)
-    }
+    fun installExtension(extension: MangaExtension.Available): Flow<InstallStep> = emptyFlow()
 
-    /**
-     * Returns a flow of the installation process for the given extension. It will complete
-     * once the extension is updated or throws an error. The process will be canceled if
-     * unsubscribed before its completion.
-     *
-     * @param extension The extension to be updated.
-     */
-    fun updateExtension(extension: MangaExtension.Installed): Flow<InstallStep> {
-        val availableExt = availableExtensionsMapFlow.value[extension.pkgName] ?: return emptyFlow()
-        return installExtension(availableExt)
-    }
+    fun updateExtension(extension: MangaExtension.Installed): Flow<InstallStep> = emptyFlow()
 
-    fun cancelInstallUpdateExtension(extension: MangaExtension) {
-        installer.cancelInstall(extension.pkgName)
-    }
+    fun cancelInstallUpdateExtension(extension: MangaExtension) {}
 
-    /**
-     * Sets to "installing" status of an extension installation.
-     *
-     * @param downloadId The id of the download.
-     */
-    fun setInstalling(downloadId: Long) {
-        installer.updateInstallStep(downloadId, InstallStep.Installing)
-    }
+    fun setInstalling(downloadId: Long) {}
 
-    fun updateInstallStep(downloadId: Long, step: InstallStep) {
-        installer.updateInstallStep(downloadId, step)
-    }
+    fun updateInstallStep(downloadId: Long, step: InstallStep) {}
 
-    /**
-     * Uninstalls the extension that matches the given package name.
-     *
-     * @param extension The extension to uninstall.
-     */
-    fun uninstallExtension(extension: MangaExtension) {
-        installer.uninstallApk(extension.pkgName)
-    }
+    fun uninstallExtension(extension: MangaExtension) {}
 
-    /**
-     * Adds the given extension to the list of trusted extensions. It also loads in background the
-     * now trusted extensions.
-     *
-     * @param extension the extension to trust
-     */
     suspend fun trust(extension: MangaExtension.Untrusted) {
         untrustedExtensionsMapFlow.value[extension.pkgName] ?: return
-
         trustExtension.trust(extension.pkgName, extension.versionCode, extension.signatureHash)
-
         untrustedExtensionsMapFlow.value -= extension.pkgName
-
-        MangaExtensionLoader.loadMangaExtensionFromPkgName(context, extension.pkgName)
-            .let { it as? MangaLoadResult.Success }
-            ?.let { registerNewExtension(it.extension) }
     }
 
     /**
@@ -302,7 +247,6 @@ class MangaExtensionManager(
         }
 
         override fun onPackageUninstalled(pkgName: String) {
-            MangaExtensionLoader.uninstallPrivateExtension(context, pkgName)
             unregisterExtension(pkgName)
             updatePendingUpdatesCount()
         }

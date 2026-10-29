@@ -27,7 +27,6 @@ import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
-import xyz.secozzi.torrserver.TorrServer
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.time.Duration.Companion.seconds
 
@@ -61,31 +60,11 @@ class TorrentServerService : Service() {
     }
 
     private fun startServer() {
-        serviceScope.launch {
-            if (api.echo() == "") {
-                if (networkPreferences.verboseLogging().get()) {
-                    TorrServer.registerLogCallback()
-                }
-
-                val proxyMode = torrentPreferences.torrServerProxyMode().get()
-                val port = TorrServer.startServer(
-                    port = torrentPreferences.torrServerPort().get(),
-                    path = filesDir.absolutePath,
-                    proxyMode = proxyMode.value,
-                    proxyUrl = if (proxyMode == ProxyMode.None) "" else torrentPreferences.torrServerProxyUrl().get(),
-                )
-                if (port != -1) {
-                    api.setPort(port)
-                    wait(10)
-                    torrentServerUtils.setTrackersList()
-                }
-            }
-        }
+        // TorrServer retired in Milestone 9C
     }
 
     private fun stopServer() {
         serviceScope.launch {
-            TorrServer.stopServer()
             applicationContext.cancelNotification(Notifications.ID_TORRENT_SERVER)
             stopSelf()
         }

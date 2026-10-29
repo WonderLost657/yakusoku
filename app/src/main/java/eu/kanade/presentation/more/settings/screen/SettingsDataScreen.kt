@@ -339,6 +339,14 @@ object SettingsDataScreen : SearchableSettings {
                     preference = libraryPreferences.autoClearItemCache(),
                     title = stringResource(AYMR.strings.pref_auto_clear_chapter_cache),
                 ),
+                Preference.PreferenceItem.TextPreference(
+                    title = "Reset recommendation feedback",
+                    subtitle = "Clear dismissed anime and restore all recommendations",
+                    onClick = {
+                        Injekt.get<eu.kanade.domain.recommendation.service.RecommendationPreferences>().clearDismissedAnime()
+                        context.toast("Recommendation feedback reset")
+                    },
+                ),
             ),
         )
     }

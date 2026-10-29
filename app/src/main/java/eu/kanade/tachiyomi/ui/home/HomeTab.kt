@@ -16,8 +16,10 @@
 
 package eu.kanade.tachiyomi.ui.home
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -25,6 +27,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
@@ -43,6 +47,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -59,9 +64,13 @@ import eu.kanade.presentation.home.AnimeSpotlightCarousel
 import eu.kanade.presentation.home.ContinueWatchingRail
 import eu.kanade.presentation.home.HomeErrorState
 import eu.kanade.presentation.home.HomeLoadingSkeleton
+import eu.kanade.presentation.theme.CinematicTokens
 import eu.kanade.presentation.util.Tab
+import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.ui.more.MoreTab
+import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
+import tachiyomi.presentation.core.components.material.PullRefresh
 import tachiyomi.presentation.core.i18n.stringResource
 
 data object HomeTab : Tab {
@@ -94,20 +103,27 @@ data object HomeTab : Tab {
                 .fillMaxSize()
                 .background(MaterialTheme.colorScheme.background),
         ) {
-            when {
-                state.isLoading && state.heroItem == null -> {
-                    HomeLoadingSkeleton()
-                }
-                state.error != null && state.heroItem == null -> {
-                    HomeErrorState(
-                        message = state.error!!,
-                        onRetry = { screenModel.loadData(refresh = true) },
-                    )
-                }
-                else -> {
-                    LazyColumn(
-                        modifier = Modifier.fillMaxSize(),
-                    ) {
+            PullRefresh(
+                refreshing = state.isRefreshing,
+                enabled = !state.isLoading,
+                onRefresh = { screenModel.loadData(refresh = true) },
+                indicatorPadding = PaddingValues(top = 56.dp),
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                when {
+                    state.isLoading && state.heroItem == null -> {
+                        HomeLoadingSkeleton()
+                    }
+                    state.error != null && state.heroItem == null -> {
+                        HomeErrorState(
+                            message = state.error!!,
+                            onRetry = { screenModel.loadData(refresh = true) },
+                        )
+                    }
+                    else -> {
+                        LazyColumn(
+                            modifier = Modifier.fillMaxSize(),
+                        ) {
                         // 1. Featured Spotlight Carousel
                         if (state.spotlight.isNotEmpty()) {
                             item(key = "spotlight_carousel") {
@@ -150,6 +166,23 @@ data object HomeTab : Tab {
                             }
                         }
 
+                        // 2b. Library / Watchlist Shortcuts
+                        if (state.libraryShortcuts.isNotEmpty()) {
+                            item(key = "library_shortcuts") {
+                                AnimeContentRail(
+                                    title = stringResource(MR.strings.label_library),
+                                    items = state.libraryShortcuts,
+                                    onItemClick = { item ->
+                                        if (item.localAnimeId != null) {
+                                            screenModel.openAnimeDetails(item.localAnimeId, navigator)
+                                        } else {
+                                            screenModel.resolveAndOpenAnime(item, navigator)
+                                        }
+                                    },
+                                )
+                            }
+                        }
+
                         // 3. Recommended for You (Personalized or Discovery)
                         if (state.recommended.isNotEmpty()) {
                             item(key = "recommended") {
@@ -159,6 +192,10 @@ data object HomeTab : Tab {
                                     onItemClick = { item ->
                                         screenModel.resolveAndOpenAnime(item, navigator)
                                     },
+                                    onDismissClick = { item ->
+                                        screenModel.dismissRecommendation(item, context)
+                                    },
+                                    showExplanation = true,
                                 )
                             }
                         }
@@ -209,6 +246,7 @@ data object HomeTab : Tab {
                     }
                 }
             }
+        }
 
             // Cinematic Top Bar Overlay (Transparent vignette with App Brand and Settings icon)
             Row(
@@ -219,22 +257,36 @@ data object HomeTab : Tab {
                     .background(
                         Brush.verticalGradient(
                             colors = listOf(
-                                Color.Black.copy(alpha = 0.75f),
+                                Color.Black.copy(alpha = 0.85f),
                                 Color.Transparent,
                             ),
                         ),
                     )
                     .statusBarsPadding()
-                    .padding(horizontal = 16.dp, vertical = 6.dp),
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
             ) {
+                Image(
+                    painter = painterResource(R.drawable.ic_yakusoku_emblem),
+                    contentDescription = "Yakusoku",
+                    modifier = Modifier.size(30.dp),
+                )
+
+                Spacer(modifier = Modifier.width(10.dp))
+
                 Text(
                     text = "YAKUSOKU",
                     style = MaterialTheme.typography.titleLarge.copy(
-                        fontWeight = FontWeight.Black,
-                        letterSpacing = 3.sp,
-                        fontFamily = FontFamily.SansSerif,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 2.5.sp,
                     ),
-                    color = MaterialTheme.colorScheme.primary,
+                    color = CinematicTokens.WarmIvory,
+                )
+
+                Spacer(modifier = Modifier.width(8.dp))
+
+                Text(
+                    text = "約束",
+                    style = CinematicTokens.brandJapaneseSubtitleStyle(),
                 )
 
                 Spacer(modifier = Modifier.weight(1f))
@@ -245,7 +297,7 @@ data object HomeTab : Tab {
                     Icon(
                         imageVector = Icons.Outlined.Settings,
                         contentDescription = "Settings",
-                        tint = Color.White,
+                        tint = CinematicTokens.WarmIvory,
                     )
                 }
             }

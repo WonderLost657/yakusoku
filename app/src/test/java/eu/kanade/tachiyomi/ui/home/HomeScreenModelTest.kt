@@ -35,8 +35,15 @@ import io.mockk.mockk
 import io.mockk.mockkObject
 import io.mockk.slot
 import io.mockk.unmockkObject
+import io.mockk.verify
+import eu.kanade.domain.recommendation.service.RecommendationPreferences
+import eu.kanade.tachiyomi.animesource.builtin.anidb.AniDbCatalogService
+import tachiyomi.core.common.preference.Preference
+import uy.kohesive.injekt.Injekt
+import uy.kohesive.injekt.api.addSingleton
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -76,6 +83,9 @@ class HomeScreenModelTest {
     private val mockGetLibraryAnime = mockk<GetLibraryAnime>()
     private val mockGetEpisode = mockk<GetEpisode>()
     private val mockAniDbSource = mockk<AniDbSource>()
+    private val mockCatalogService = mockk<AniDbCatalogService>(relaxed = true)
+    private val mockRecommendationPreferences = mockk<RecommendationPreferences>(relaxed = true)
+    private val mockDismissedPreference = mockk<Preference<Set<String>>>(relaxed = true)
     private val mockNavigator = mockk<Navigator>(relaxed = true)
     private val mockContext = mockk<Context>(relaxed = true)
 
@@ -147,7 +157,17 @@ class HomeScreenModelTest {
         coEvery { mockGetAnimeHistory.await(any()) } returns emptyList()
         coEvery { mockGetLibraryAnime.await() } returns emptyList()
         every { mockSourceManager.get(AniDbSource.ID) } returns mockAniDbSource
+        every { mockAniDbSource.catalogService } returns mockCatalogService
+        every { mockMetadataService.clearCache() } returns Unit
         coEvery { mockAniDbSource.getHomeFeed(any()) } throws RuntimeException("AniDB feed offline in fallback tests")
+
+        every { mockRecommendationPreferences.dismissedAnimeIds() } returns mockDismissedPreference
+        every { mockDismissedPreference.get() } returns emptySet()
+        every { mockDismissedPreference.changes() } returns flowOf(emptySet())
+        every { mockRecommendationPreferences.dismissAnime(any(), any()) } returns Unit
+        every { mockRecommendationPreferences.dismissAnime(any()) } returns Unit
+        every { mockRecommendationPreferences.clearDismissedAnime() } returns Unit
+        Injekt.addSingleton<RecommendationPreferences>(mockRecommendationPreferences)
     }
 
     @AfterEach
@@ -580,5 +600,361 @@ class HomeScreenModelTest {
         coVerify(exactly = 1) { mockNavigator.push(capture(screenSlot)) }
         assertNotNull(screenSlot.captured)
         assertTrue(screenSlot.captured.fromSource)
+    }
+
+    @Test
+    fun `dismissRecommendation immediately removes item from recommended list and persists to preferences`() = runTest {
+        val mockPref = mockk<Preference<Set<String>>>(relaxed = true)
+        every { mockPref.get() } returns emptySet()
+        val mockRecPrefs = mockk<RecommendationPreferences>(relaxed = true)
+        every { mockRecPrefs.dismissedAnimeIds() } returns mockPref
+
+        val screenModel = HomeScreenModel(
+            anilistMetadataService = mockMetadataService,
+            sourceManager = mockSourceManager,
+            networkToLocalAnime = mockNetworkToLocalAnime,
+            getAnimeHistory = mockGetAnimeHistory,
+            getLibraryAnime = mockGetLibraryAnime,
+            getEpisode = mockGetEpisode,
+            recommendationPreferences = mockRecPrefs,
+            ioDispatcher = testDispatcher,
+            scope = this,
+        )
+        advanceUntilIdle()
+
+        val item1 = HomeMediaItem(
+            id = "anidb_1001",
+            title = "Recommendation 1",
+            coverUrl = null,
+            bannerUrl = null,
+            description = null,
+            score = null,
+            format = null,
+            year = null,
+            status = null,
+            explanation = "Because you like Fantasy",
+        )
+        val item2 = HomeMediaItem(
+            id = "anidb_1002",
+            title = "Recommendation 2",
+            coverUrl = null,
+            bannerUrl = null,
+            description = null,
+            score = null,
+            format = null,
+            year = null,
+            status = null,
+            explanation = "Popular in 2026",
+        )
+
+        // Prepopulate recommended list
+        screenModel.setRecommendedForTest(listOf(item1, item2))
+        assertEquals(2, screenModel.state.value.recommended.size)
+        assertEquals("Because you like Fantasy", screenModel.state.value.recommended[0].explanation)
+
+        // Dismiss item 1
+        screenModel.dismissRecommendation(item1)
+        advanceUntilIdle()
+
+        // 1. Immediately removed from UI state
+        assertEquals(1, screenModel.state.value.recommended.size)
+        assertEquals("anidb_1002", screenModel.state.value.recommended[0].id)
+
+        // 2. Persisted via preferences with title token
+        verify(exactly = 1) { mockRecPrefs.dismissAnime("anidb_1001", "Recommendation 1") }
+    }
+
+    @Test
+    fun `M7C-01 pull-to-refresh clears cache, sets isRefreshing, reloads Home data and recomputes recommendations`() = runTest {
+        val sFeatured = SAnime.create().apply {
+            title = "Refreshed Hero"
+            url = "1000009999"
+            status = SAnime.ONGOING
+        }
+        val sPopular = SAnime.create().apply {
+            title = "Refreshed Popular"
+            url = "1000008888"
+            status = SAnime.COMPLETED
+        }
+        coEvery { mockAniDbSource.getHomeFeed(any()) } returns AniDbHomeFeed(
+            featured = sFeatured,
+            spotlight = emptyList(),
+            trending = emptyList(),
+            popular = listOf(sPopular),
+            topAiring = emptyList(),
+        )
+
+        val screenModel = HomeScreenModel(
+            anilistMetadataService = mockMetadataService,
+            sourceManager = mockSourceManager,
+            networkToLocalAnime = mockNetworkToLocalAnime,
+            getAnimeHistory = mockGetAnimeHistory,
+            getLibraryAnime = mockGetLibraryAnime,
+            getEpisode = mockGetEpisode,
+            recommendationPreferences = mockRecommendationPreferences,
+            ioDispatcher = testDispatcher,
+            scope = this,
+        )
+        advanceUntilIdle()
+
+        // Trigger pull-to-refresh
+        screenModel.loadData(refresh = true)
+        advanceUntilIdle()
+
+        // Verify caches cleared on refresh
+        verify(atLeast = 1) { mockCatalogService.clearCache() }
+        verify(atLeast = 1) { mockMetadataService.clearCache() }
+
+        val state = screenModel.state.value
+        assertFalse(state.isLoading)
+        assertFalse(state.isRefreshing)
+        assertEquals("Refreshed Hero", state.heroItem?.title)
+        assertEquals(1, state.popular.size)
+        assertEquals("Refreshed Popular", state.popular[0].title)
+    }
+
+    @Test
+    fun `M7C-02 pull-to-refresh preserves existing content on error and stops isRefreshing`() = runTest {
+        val sFeatured = SAnime.create().apply {
+            title = "Initial Content"
+            url = "1000001111"
+        }
+        coEvery { mockAniDbSource.getHomeFeed(any()) } returns AniDbHomeFeed(
+            featured = sFeatured,
+            spotlight = emptyList(),
+            trending = emptyList(),
+            popular = emptyList(),
+            topAiring = emptyList(),
+        )
+
+        val screenModel = HomeScreenModel(
+            anilistMetadataService = mockMetadataService,
+            sourceManager = mockSourceManager,
+            networkToLocalAnime = mockNetworkToLocalAnime,
+            getAnimeHistory = mockGetAnimeHistory,
+            getLibraryAnime = mockGetLibraryAnime,
+            getEpisode = mockGetEpisode,
+            recommendationPreferences = mockRecommendationPreferences,
+            ioDispatcher = testDispatcher,
+            scope = this,
+        )
+        advanceUntilIdle()
+
+        assertEquals("Initial Content", screenModel.state.value.heroItem?.title)
+
+        // Make subsequent feed fail during refresh
+        coEvery { mockAniDbSource.getHomeFeed(any()) } throws IOException("Network timeout")
+        coEvery { mockMetadataService.getCuratedAnime(any(), any(), any()) } throws IOException("AniList down")
+
+        screenModel.loadData(refresh = true)
+        advanceUntilIdle()
+
+        val state = screenModel.state.value
+        // isRefreshing must stop
+        assertFalse(state.isRefreshing)
+        // Existing content preserved
+        assertEquals("Initial Content", state.heroItem?.title)
+        // Error reported
+        assertNotNull(state.error)
+    }
+
+    @Test
+    fun `M7C-03 new HomeScreenModel instance reads persisted dismissals and excludes candidate`() = runTest {
+        val mockPref = mockk<Preference<Set<String>>>(relaxed = true)
+        // Simulate persisted dismissal of "Refreshed Candidate" via canonical tokens
+        every { mockPref.get() } returns setOf("anidb_1000007777", "title:refreshedcandidate")
+        every { mockPref.changes() } returns flowOf(setOf("anidb_1000007777", "title:refreshedcandidate"))
+        val mockRecPrefs = mockk<RecommendationPreferences>(relaxed = true)
+        every { mockRecPrefs.dismissedAnimeIds() } returns mockPref
+
+        val sCandidate1 = SAnime.create().apply {
+            title = "Refreshed Candidate"
+            url = "1000007777"
+            genre = "Action"
+        }
+        val sCandidate2 = SAnime.create().apply {
+            title = "Eligible Candidate"
+            url = "1000008888"
+            genre = "Action"
+        }
+
+        coEvery { mockAniDbSource.getHomeFeed(any()) } returns AniDbHomeFeed(
+            featured = sCandidate2,
+            spotlight = emptyList(),
+            trending = emptyList(),
+            popular = listOf(sCandidate1, sCandidate2),
+            topAiring = emptyList(),
+        )
+
+        val screenModel = HomeScreenModel(
+            anilistMetadataService = mockMetadataService,
+            sourceManager = mockSourceManager,
+            networkToLocalAnime = mockNetworkToLocalAnime,
+            getAnimeHistory = mockGetAnimeHistory,
+            getLibraryAnime = mockGetLibraryAnime,
+            getEpisode = mockGetEpisode,
+            recommendationPreferences = mockRecPrefs,
+            ioDispatcher = testDispatcher,
+            scope = this,
+        )
+        advanceUntilIdle()
+
+        val recommended = screenModel.state.value.recommended
+        // Dismissed candidate must be excluded
+        assertTrue(recommended.none { it.id == "anidb_1000007777" || it.title == "Refreshed Candidate" })
+        assertTrue(recommended.any { it.title == "Eligible Candidate" })
+    }
+
+    @Test
+    fun `M7C-04 observeDismissals automatically filters recommended list when preference changes`() = runTest {
+        val dismissFlow = kotlinx.coroutines.flow.MutableSharedFlow<Set<String>>(replay = 1)
+        dismissFlow.emit(emptySet())
+
+        val mockPref = mockk<Preference<Set<String>>>(relaxed = true)
+        every { mockPref.get() } returns emptySet()
+        every { mockPref.changes() } returns dismissFlow
+        val mockRecPrefs = mockk<RecommendationPreferences>(relaxed = true)
+        every { mockRecPrefs.dismissedAnimeIds() } returns mockPref
+
+        val screenModel = HomeScreenModel(
+            anilistMetadataService = mockMetadataService,
+            sourceManager = mockSourceManager,
+            networkToLocalAnime = mockNetworkToLocalAnime,
+            getAnimeHistory = mockGetAnimeHistory,
+            getLibraryAnime = mockGetLibraryAnime,
+            getEpisode = mockGetEpisode,
+            recommendationPreferences = mockRecPrefs,
+            ioDispatcher = testDispatcher,
+            scope = this,
+        )
+        advanceUntilIdle()
+
+        val item1 = HomeMediaItem(
+            id = "anidb_1000005555",
+            title = "Title To Dismiss",
+            coverUrl = null,
+            bannerUrl = null,
+            description = null,
+            score = null,
+            format = null,
+            year = null,
+            status = null,
+        )
+        val item2 = HomeMediaItem(
+            id = "anidb_1000006666",
+            title = "Title To Keep",
+            coverUrl = null,
+            bannerUrl = null,
+            description = null,
+            score = null,
+            format = null,
+            year = null,
+            status = null,
+        )
+        screenModel.setRecommendedForTest(listOf(item1, item2))
+        assertEquals(2, screenModel.state.value.recommended.size)
+
+        // Preference changes externally (e.g. from Settings or another process)
+        dismissFlow.emit(setOf("title:titletodismiss"))
+        advanceUntilIdle()
+
+        // Recommended list automatically updated without full reload
+        val updated = screenModel.state.value.recommended
+        assertEquals(1, updated.size)
+        assertEquals("Title To Keep", updated[0].title)
+
+        coroutineContext.cancelChildren()
+    }
+
+    @Test
+    fun `M7C-05 concurrent refresh requests cancel previous in-flight job safely without state corruption`() = runTest {
+        coEvery { mockAniDbSource.getHomeFeed(any()) } returns AniDbHomeFeed(
+            featured = null,
+            spotlight = emptyList(),
+            trending = emptyList(),
+            popular = emptyList(),
+            topAiring = emptyList(),
+        )
+
+        val screenModel = HomeScreenModel(
+            anilistMetadataService = mockMetadataService,
+            sourceManager = mockSourceManager,
+            networkToLocalAnime = mockNetworkToLocalAnime,
+            getAnimeHistory = mockGetAnimeHistory,
+            getLibraryAnime = mockGetLibraryAnime,
+            getEpisode = mockGetEpisode,
+            recommendationPreferences = mockRecommendationPreferences,
+            ioDispatcher = testDispatcher,
+            scope = this,
+        )
+
+        // Multiple rapid refresh triggers
+        screenModel.loadData(refresh = true)
+        screenModel.loadData(refresh = true)
+        screenModel.loadData(refresh = true)
+        advanceUntilIdle()
+
+        val state = screenModel.state.value
+        assertFalse(state.isRefreshing)
+        assertFalse(state.isLoading)
+    }
+
+    @Test
+    fun `M7C-06 clearRecommendationFeedback resets preferences and triggers reload`() = runTest {
+        val screenModel = HomeScreenModel(
+            anilistMetadataService = mockMetadataService,
+            sourceManager = mockSourceManager,
+            networkToLocalAnime = mockNetworkToLocalAnime,
+            getAnimeHistory = mockGetAnimeHistory,
+            getLibraryAnime = mockGetLibraryAnime,
+            getEpisode = mockGetEpisode,
+            recommendationPreferences = mockRecommendationPreferences,
+            ioDispatcher = testDispatcher,
+            scope = this,
+        )
+        advanceUntilIdle()
+
+        screenModel.clearRecommendationFeedback(null)
+        advanceUntilIdle()
+
+        verify(atLeast = 1) { mockRecommendationPreferences.clearDismissedAnime() }
+    }
+
+    @Test
+    fun `M7C-07 persistence failure during dismissal does not crash and keeps in-memory state responsive`() = runTest {
+        every { mockRecommendationPreferences.dismissAnime(any(), any()) } throws RuntimeException("Disk full / SharedPreferences error")
+
+        val screenModel = HomeScreenModel(
+            anilistMetadataService = mockMetadataService,
+            sourceManager = mockSourceManager,
+            networkToLocalAnime = mockNetworkToLocalAnime,
+            getAnimeHistory = mockGetAnimeHistory,
+            getLibraryAnime = mockGetLibraryAnime,
+            getEpisode = mockGetEpisode,
+            recommendationPreferences = mockRecommendationPreferences,
+            ioDispatcher = testDispatcher,
+            scope = this,
+        )
+        advanceUntilIdle()
+
+        val item = HomeMediaItem(
+            id = "anidb_999",
+            title = "Resilient Item",
+            coverUrl = null,
+            bannerUrl = null,
+            description = null,
+            score = null,
+            format = null,
+            year = null,
+            status = null,
+        )
+        screenModel.setRecommendedForTest(listOf(item))
+
+        // Must not throw an unhandled exception
+        screenModel.dismissRecommendation(item, null)
+        advanceUntilIdle()
+
+        // UI state is still immediately responsive and removes the item
+        assertEquals(0, screenModel.state.value.recommended.size)
     }
 }

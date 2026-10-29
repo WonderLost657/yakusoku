@@ -119,6 +119,13 @@ import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import java.util.Calendar
 import kotlin.math.floor
+import eu.kanade.domain.entries.anime.model.toDomainAnime
+import eu.kanade.tachiyomi.animesource.builtin.anidb.AniDbSource
+import eu.kanade.tachiyomi.ui.entries.anime.model.AnimeSeriesGroup
+import eu.kanade.tachiyomi.ui.entries.anime.model.AnimeSeriesInstallment
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flatMapLatest
+import tachiyomi.domain.entries.anime.interactor.NetworkToLocalAnime
 
 class AnimeScreenModel(
     private val context: Context,
@@ -165,6 +172,8 @@ class AnimeScreenModel(
         updateAnime = updateAnime,
     ),
     val snackbarHostState: SnackbarHostState = SnackbarHostState(),
+    val initialSeriesGroup: AnimeSeriesGroup? = null,
+    private val networkToLocalAnime: NetworkToLocalAnime = Injekt.get(),
 ) : StateScreenModel<AnimeScreenModel.State>(State.Loading) {
 
     private val successState: State.Success?
@@ -215,21 +224,30 @@ class AnimeScreenModel(
         }
     }
 
+    private val currentAnimeId = MutableStateFlow(animeId)
+
     init {
         screenModelScope.launchIO {
-            combine(
-                getAnimeAndEpisodesAndSeasons.subscribe(animeId).distinctUntilChanged(),
-                downloadCache.changes,
-                downloadManager.queueState,
-            ) { animeAndEpisodesAndSeasons, _, _ -> animeAndEpisodesAndSeasons }
+            currentAnimeId
+                .flatMapLatest { id ->
+                    combine(
+                        getAnimeAndEpisodesAndSeasons.subscribe(id).distinctUntilChanged(),
+                        downloadCache.changes,
+                        downloadManager.queueState,
+                    ) { animeAndEpisodesAndSeasons, _, _ -> animeAndEpisodesAndSeasons }
+                }
                 .flowWithLifecycle(lifecycle)
                 .collectLatest { (anime, episodes, seasons) ->
                     updateSuccessState {
-                        it.copy(
-                            anime = anime,
-                            episodes = episodes.toEpisodeListItems(anime),
-                            seasons = seasons.toAnimeSeasonItems(),
-                        )
+                        if (anime.id == currentAnimeId.value) {
+                            it.copy(
+                                anime = anime,
+                                episodes = episodes.toEpisodeListItems(anime),
+                                seasons = seasons.toAnimeSeasonItems(),
+                            )
+                        } else {
+                            it
+                        }
                     }
                 }
         }
@@ -263,6 +281,10 @@ class AnimeScreenModel(
             val needRefreshEpisode = episodes.isEmpty() && anime.fetchType == FetchType.Episodes
             val needRefreshSeason = seasons.isEmpty() && anime.fetchType == FetchType.Seasons
 
+            val initialInstallment = initialSeriesGroup?.installments?.firstOrNull {
+                it.id == "anidb_${anime.url}" || it.id == anime.url || it.id.removePrefix("anidb_") == anime.url
+            } ?: initialSeriesGroup?.defaultInstallment ?: initialSeriesGroup?.installments?.firstOrNull()
+
             // Show what we have earlier
             mutableState.update {
                 State.Success(
@@ -273,6 +295,9 @@ class AnimeScreenModel(
                     seasons = seasons,
                     isRefreshingData = needRefreshInfo || needRefreshEpisode || needRefreshSeason,
                     dialog = null,
+                    seriesGroup = initialSeriesGroup,
+                    selectedInstallment = initialInstallment,
+                    isSwitchingSeason = false,
                 )
             }
             // Start observe tracking since it only needs animeId
@@ -309,6 +334,89 @@ class AnimeScreenModel(
             updateSuccessState { it.copy(isRefreshingData = false) }
             successState?.let { updateAiringTime(it.anime, it.trackItems, manualFetch) }
             successState?.let { fetchAnilistMetadata(it.anime, force = manualFetch) }
+        }
+    }
+
+    private var seasonSwitchJob: Job? = null
+
+    fun switchSeasonInstallment(target: AnimeSeriesInstallment) {
+        val current = successState ?: return
+        if (current.selectedInstallment?.id == target.id && current.episodes.isNotEmpty() && !current.isSwitchingSeason) return
+
+        val previousInstallment = current.selectedInstallment
+        val previousEpisodes = current.episodes
+        val previousAnime = current.anime
+
+        seasonSwitchJob?.cancel()
+        seasonSwitchJob = screenModelScope.launchIO {
+            updateSuccessState {
+                it.copy(
+                    isSwitchingSeason = true,
+                    episodes = emptyList(),
+                    selectedInstallment = target,
+                )
+            }
+            try {
+                val targetUrl = target.id.removePrefix("anidb_").trim()
+                val sAnime = SAnime.create().apply {
+                    url = targetUrl
+                    title = target.title
+                    thumbnail_url = target.coverUrl
+                    description = target.description
+                }
+                val localTargetAnime = networkToLocalAnime.await(sAnime.toDomainAnime(AniDbSource.ID))
+                val targetSource = sourceManager.getOrStub(localTargetAnime.source)
+
+                currentAnimeId.value = localTargetAnime.id
+
+                try {
+                    updateAnimeFromRemote.awaitEpisodesUpdate(
+                        source = targetSource,
+                        anime = localTargetAnime,
+                        fetchDetails = true,
+                        fetchEpisodes = true,
+                        manualFetch = true,
+                    ).getOrThrow()
+                } catch (e: Exception) {
+                    if (e is CancellationException) throw e
+                    logcat(LogPriority.WARN, e) { "Failed remote sync for season ${target.title}" }
+                }
+
+                val refreshedAnime = getAnimeAndEpisodesAndSeasons.awaitAnime(localTargetAnime.id)
+                val episodes = getAnimeAndEpisodesAndSeasons.awaitEpisodes(localTargetAnime.id)
+                    .toEpisodeListItems(refreshedAnime)
+
+                updateSuccessState {
+                    if (it.selectedInstallment?.id == target.id) {
+                        it.copy(
+                            anime = refreshedAnime,
+                            source = targetSource,
+                            episodes = episodes,
+                            selectedInstallment = target,
+                            isSwitchingSeason = false,
+                        )
+                    } else {
+                        it
+                    }
+                }
+
+                fetchAnilistMetadata(refreshedAnime)
+            } catch (e: Exception) {
+                if (e is CancellationException) {
+                    // Canceled by newer season switch; do not rollback state
+                    throw e
+                }
+                logcat(LogPriority.ERROR, e) { "Failed switching to season ${target.title}" }
+                snackbarHostState.showSnackbar("Failed to load season: ${e.message}")
+                updateSuccessState {
+                    it.copy(
+                        selectedInstallment = previousInstallment,
+                        episodes = previousEpisodes,
+                        anime = previousAnime,
+                        isSwitchingSeason = false,
+                    )
+                }
+            }
         }
     }
 
@@ -564,8 +672,9 @@ class AnimeScreenModel(
     }
 
     private fun moveAnimeToCategory(categoryIds: List<Long>) {
+        val targetId = currentAnimeId.value
         screenModelScope.launchIO {
-            setAnimeCategories.await(animeId, categoryIds)
+            setAnimeCategories.await(targetId, categoryIds)
         }
     }
 
@@ -896,14 +1005,15 @@ class AnimeScreenModel(
 
             refreshTrackers()
 
-            val tracks = getTracks.await(animeId)
+            val targetId = currentAnimeId.value
+            val tracks = getTracks.await(targetId)
             val maxEpisodeNumber = episodes.maxOf { it.episodeNumber }
             val shouldPromptTrackingUpdate = tracks.any { track -> maxEpisodeNumber > track.lastEpisodeSeen }
 
             if (!shouldPromptTrackingUpdate) return@launchIO
 
             if (autoTrackState == AutoTrackState.ALWAYS) {
-                trackEpisode.await(context, animeId, maxEpisodeNumber)
+                trackEpisode.await(context, targetId, maxEpisodeNumber)
                 withUIContext {
                     context.toast(
                         context.stringResource(AYMR.strings.trackers_updated_summary_anime, maxEpisodeNumber.toInt()),
@@ -920,7 +1030,7 @@ class AnimeScreenModel(
             )
 
             if (result == SnackbarResult.ActionPerformed) {
-                trackEpisode.await(context, animeId, maxEpisodeNumber)
+                trackEpisode.await(context, targetId, maxEpisodeNumber)
             }
         }
     }
@@ -928,11 +1038,12 @@ class AnimeScreenModel(
     private suspend fun refreshTrackers(
         refreshTracks: RefreshAnimeTracks = Injekt.get(),
     ) {
-        refreshTracks.await(animeId)
+        val targetId = currentAnimeId.value
+        refreshTracks.await(targetId)
             .filter { it.first != null }
             .forEach { (track, e) ->
                 logcat(LogPriority.ERROR, e) {
-                    "Failed to refresh track data animeId=$animeId for service ${track!!.id}"
+                    "Failed to refresh track data animeId=$targetId for service ${track!!.id}"
                 }
                 withUIContext {
                     context.toast(
@@ -1476,7 +1587,8 @@ class AnimeScreenModel(
 
     private fun observeRelatedAnime() {
         screenModelScope.launchIO {
-            getRelatedAnime.subscribe(animeId)
+            currentAnimeId
+                .flatMapLatest { id -> getRelatedAnime.subscribe(id) }
                 .flowWithLifecycle(lifecycle)
                 .distinctUntilChanged()
                 .collectLatest { relations ->
@@ -1506,21 +1618,22 @@ class AnimeScreenModel(
     // Track sheet - start
 
     private fun observeTrackers() {
-        val anime = successState?.anime ?: return
-
         screenModelScope.launchIO {
-            combine(
-                getTracks.subscribe(anime.id).catch { logcat(LogPriority.ERROR, it) },
-                trackerManager.loggedInTrackersFlow(),
-            ) { animeTracks, loggedInTrackers ->
-                // Show only if the service supports this manga's source
-                val supportedTrackers = loggedInTrackers.filter {
-                    (it as? EnhancedAnimeTracker)?.accept(source!!) ?: true
+            currentAnimeId
+                .flatMapLatest { id ->
+                    combine(
+                        getTracks.subscribe(id).catch { logcat(LogPriority.ERROR, it) },
+                        trackerManager.loggedInTrackersFlow(),
+                    ) { animeTracks, loggedInTrackers ->
+                        // Show only if the service supports this manga's source
+                        val supportedTrackers = loggedInTrackers.filter {
+                            (it as? EnhancedAnimeTracker)?.accept(source ?: return@filter true) ?: true
+                        }
+                        val supportedTrackerIds = supportedTrackers.map { it.id }.toHashSet()
+                        val supportedTrackerTracks = animeTracks.filter { it.trackerId in supportedTrackerIds }
+                        supportedTrackerTracks.size to supportedTrackers.isNotEmpty()
+                    }
                 }
-                val supportedTrackerIds = supportedTrackers.map { it.id }.toHashSet()
-                val supportedTrackerTracks = animeTracks.filter { it.trackerId in supportedTrackerIds }
-                supportedTrackerTracks.size to supportedTrackers.isNotEmpty()
-            }
                 .flowWithLifecycle(lifecycle)
                 .distinctUntilChanged()
                 .collectLatest { (trackingCount, hasLoggedInTrackers) ->
@@ -1534,17 +1647,20 @@ class AnimeScreenModel(
         }
 
         screenModelScope.launchIO {
-            combine(
-                getTracks.subscribe(anime.id).catch { logcat(LogPriority.ERROR, it) },
-                trackerManager.loggedInTrackersFlow(),
-            ) { animeTracks, loggedInTrackers ->
-                loggedInTrackers
-                    .map { service -> AnimeTrackItem(animeTracks.find { it.trackerId == service.id }, service) }
-            }
+            currentAnimeId
+                .flatMapLatest { id ->
+                    combine(
+                        getTracks.subscribe(id).catch { logcat(LogPriority.ERROR, it) },
+                        trackerManager.loggedInTrackersFlow(),
+                    ) { animeTracks, loggedInTrackers ->
+                        loggedInTrackers
+                            .map { service -> AnimeTrackItem(animeTracks.find { it.trackerId == service.id }, service) }
+                    }
+                }
                 .distinctUntilChanged()
                 .collectLatest { trackItems ->
                     updateSuccessState { it.copy(trackItems = trackItems) }
-                    updateAiringTime(anime, trackItems, manualFetch = false)
+                    successState?.anime?.let { updateAiringTime(it, trackItems, manualFetch = false) }
                 }
         }
     }
@@ -1924,6 +2040,9 @@ class AnimeScreenModel(
                 anime.nextEpisodeToAir,
                 anime.nextEpisodeAiringAt,
             ),
+            val seriesGroup: AnimeSeriesGroup? = null,
+            val selectedInstallment: AnimeSeriesInstallment? = null,
+            val isSwitchingSeason: Boolean = false,
         ) : State {
 
             val processedSeasons by lazy {

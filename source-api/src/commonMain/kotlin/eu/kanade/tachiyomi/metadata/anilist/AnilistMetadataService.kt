@@ -459,6 +459,21 @@ query (${'$'}search: String, ${'$'}page: Int, ${'$'}perPage: Int) {
       genres
       format
       averageScore
+      relations {
+        edges {
+          relationType
+          node {
+            id
+            format
+            title {
+              romaji
+              english
+              native
+              userPreferred
+            }
+          }
+        }
+      }
     }
   }
 }
@@ -489,6 +504,21 @@ query (${'$'}id: Int) {
     genres
     format
     averageScore
+    relations {
+      edges {
+        relationType
+        node {
+          id
+          format
+          title {
+            romaji
+            english
+            native
+            userPreferred
+          }
+        }
+      }
+    }
   }
 }
 """

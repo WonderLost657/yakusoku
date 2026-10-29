@@ -30,12 +30,15 @@ import eu.kanade.tachiyomi.metadata.anilist.AnilistMetadataService
 import eu.kanade.tachiyomi.ui.entries.anime.AnimeScreen
 import eu.kanade.tachiyomi.ui.player.PlayerActivity
 import eu.kanade.tachiyomi.ui.search.SearchTab
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import logcat.LogPriority
@@ -46,6 +49,8 @@ import tachiyomi.domain.history.anime.interactor.GetAnimeHistory
 import tachiyomi.domain.history.anime.model.AnimeHistoryWithRelations
 import tachiyomi.domain.items.episode.interactor.GetEpisode
 import tachiyomi.domain.source.anime.service.AnimeSourceManager
+import eu.kanade.domain.recommendation.service.RecommendationPreferences
+import eu.kanade.tachiyomi.util.system.toast
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 
@@ -57,6 +62,7 @@ data class HomeState(
     val spotlight: List<HomeMediaItem> = emptyList(),
     val heroItem: HomeMediaItem? = null,
     val continueWatching: List<ContinueWatchingItem> = emptyList(),
+    val libraryShortcuts: List<HomeMediaItem> = emptyList(),
     val trending: List<HomeMediaItem> = emptyList(),
     val popular: List<HomeMediaItem> = emptyList(),
     val newReleases: List<HomeMediaItem> = emptyList(),
@@ -76,7 +82,10 @@ data class HomeMediaItem(
     val status: String?,
     val localAnimeId: Long? = null,
     val genres: List<String> = emptyList(),
-)
+    val explanation: String? = null,
+    val alternateTitles: List<String> = emptyList(),
+    val seriesGroup: eu.kanade.tachiyomi.ui.entries.anime.model.AnimeSeriesGroup? = null,
+) : java.io.Serializable
 
 data class ContinueWatchingItem(
     val animeId: Long,
@@ -97,20 +106,29 @@ class HomeScreenModel(
     private val networkToLocalAnime: NetworkToLocalAnime = Injekt.get(),
     private val sourceManager: AnimeSourceManager = Injekt.get(),
     private val recommendationEngine: LocalAnimeRecommendationEngine = LocalAnimeRecommendationEngine(),
+    private val recommendationPreferences: RecommendationPreferences = Injekt.get(),
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     scope: CoroutineScope? = null,
 ) : StateScreenModel<HomeState>(HomeState()) {
 
     private val modelScope = scope ?: screenModelScope
     private var currentHistory: List<AnimeHistoryWithRelations> = emptyList()
+    private var loadDataJob: Job? = null
 
     init {
         loadData()
         observeContinueWatching()
+        observeDismissals()
     }
 
     fun loadData(refresh: Boolean = false) {
-        modelScope.launch {
+        if (!refresh && loadDataJob?.isActive == true) {
+            return
+        }
+        if (refresh) {
+            loadDataJob?.cancel()
+        }
+        loadDataJob = modelScope.launch {
             mutableState.update {
                 it.copy(
                     isLoading = if (!refresh) true else it.isLoading,
@@ -120,10 +138,19 @@ class HomeScreenModel(
             }
 
             try {
+                if (refresh) {
+                    val aniDb = sourceManager.get(AniDbSource.ID) as? AniDbSource
+                    aniDb?.catalogService?.clearCache()
+                    anilistMetadataService.clearCache()
+                }
+
                 // Fetch local library concurrently for recommendation filtering
                 val libraryDeferred = async(ioDispatcher) {
                     runCatching { getLibraryAnime.await() }.getOrDefault(emptyList())
                 }
+                val dismissedIds = runCatching {
+                    recommendationPreferences.dismissedAnimeIds().get()
+                }.getOrNull() ?: emptySet()
 
                 // 1. Primary: Fetch structured AniDB home feed
                 val aniDb = sourceManager.get(AniDbSource.ID) as? AniDbSource ?: AniDbSource()
@@ -158,33 +185,86 @@ class HomeScreenModel(
                         emptyList()
                     }
 
+                    // Deduplicate across sections so the same anime doesn't repeat down the page
+                    val spotlightIds = finalSpotlight.map { it.id }.toSet()
+                    val distinctTrending = if (trendingList.size > 2) {
+                        trendingList.filter { it.id !in spotlightIds }
+                    } else {
+                        trendingList
+                    }
+                    val trendingIds = spotlightIds + distinctTrending.map { it.id }.toSet()
+                    val distinctPopular = if (popularList.size > 2) {
+                        popularList.filter { it.id !in trendingIds }
+                    } else {
+                        popularList
+                    }
+                    val popularIds = trendingIds + distinctPopular.map { it.id }.toSet()
+                    val distinctNewReleases = if (newReleasesList.size > 2) {
+                        newReleasesList.filter { it.id !in popularIds }
+                    } else {
+                        newReleasesList
+                    }
+
                     val allCatalogCandidates = (spotlightList + trendingList + popularList + newReleasesList)
                         .distinctBy { it.id }
                     val libraryList = libraryDeferred.await()
+                    val libraryShortcuts = libraryList.take(10).map { lib ->
+                        HomeMediaItem(
+                            id = "local_${lib.anime.id}",
+                            title = lib.anime.title,
+                            coverUrl = lib.anime.thumbnailUrl,
+                            bannerUrl = null,
+                            description = lib.anime.description,
+                            score = null,
+                            format = "In Library",
+                            year = null,
+                            status = when (lib.anime.status.toInt()) {
+                                SAnime.COMPLETED -> "Completed"
+                                SAnime.ONGOING -> "Ongoing"
+                                else -> null
+                            },
+                            localAnimeId = lib.anime.id,
+                        )
+                    }
                     val localAnimeMap = libraryList.associate { it.anime.id to it.anime }
 
-                    val recommendationResult = recommendationEngine.computeRecommendations(
-                        candidates = allCatalogCandidates,
-                        library = libraryList,
-                        history = currentHistory,
-                        localAnimeById = localAnimeMap,
-                        fallbackPool = popularList,
-                        limit = 15,
-                    )
-
+                    // Emit parsed Home feed immediately for fast first-frame rendering
                     mutableState.update {
                         it.copy(
                             isLoading = false,
                             isRefreshing = false,
                             spotlight = finalSpotlight,
                             heroItem = hero,
-                            trending = trendingList,
-                            popular = popularList,
-                            newReleases = newReleasesList,
-                            recommended = recommendationResult.items,
-                            isPersonalizedRecommendation = recommendationResult.isPersonalized,
+                            libraryShortcuts = libraryShortcuts,
+                            trending = distinctTrending.ifEmpty { trendingList },
+                            popular = distinctPopular.ifEmpty { popularList },
+                            newReleases = distinctNewReleases.ifEmpty { newReleasesList },
                             error = null,
                         )
+                    }
+
+                    // Compute recommendations asynchronously on Default dispatcher without blocking UI
+                    val defaultDispatcher = if (ioDispatcher == Dispatchers.IO) Dispatchers.Default else ioDispatcher
+                    val recommendationResult = withContext(defaultDispatcher) {
+                        recommendationEngine.computeRecommendations(
+                            candidates = allCatalogCandidates,
+                            library = libraryList,
+                            history = currentHistory,
+                            localAnimeById = localAnimeMap,
+                            fallbackPool = popularList,
+                            dismissedAnimeIds = dismissedIds,
+                            limit = 15,
+                        )
+                    }
+
+                    // Guard: skip if a newer loadData (e.g. a refresh) has superseded this job
+                    if (isActive) {
+                        mutableState.update {
+                            it.copy(
+                                recommended = recommendationResult.items,
+                                isPersonalizedRecommendation = recommendationResult.isPersonalized,
+                            )
+                        }
                     }
                     return@launch
                 }
@@ -259,36 +339,72 @@ class HomeScreenModel(
 
                 val allCatalogCandidates = (trendingList + popularList + newReleasesList + scoreList)
                     .distinctBy { it.id }
+                val libraryShortcuts = libraryList.take(10).map { lib ->
+                    HomeMediaItem(
+                        id = "local_${lib.anime.id}",
+                        title = lib.anime.title,
+                        coverUrl = lib.anime.thumbnailUrl,
+                        bannerUrl = null,
+                        description = lib.anime.description,
+                        score = null,
+                        format = "In Library",
+                        year = null,
+                        status = when (lib.anime.status.toInt()) {
+                            SAnime.COMPLETED -> "Completed"
+                            SAnime.ONGOING -> "Ongoing"
+                            else -> null
+                        },
+                        localAnimeId = lib.anime.id,
+                    )
+                }
                 val localAnimeMap = libraryList.associate { it.anime.id to it.anime }
 
-                val recommendationResult = recommendationEngine.computeRecommendations(
-                    candidates = allCatalogCandidates,
-                    library = libraryList,
-                    history = currentHistory,
-                    localAnimeById = localAnimeMap,
-                    fallbackPool = scoreList.ifEmpty { finalPopular },
-                    limit = 15,
-                )
-
+                val isTotalFailure = trendingList.isEmpty() && finalPopular.isEmpty()
+                // Emit curated catalog immediately
                 mutableState.update {
                     it.copy(
                         isLoading = false,
                         isRefreshing = false,
-                        spotlight = finalSpotlight,
-                        heroItem = hero,
-                        trending = trendingList,
-                        popular = finalPopular,
-                        newReleases = newReleasesList,
-                        recommended = recommendationResult.items,
-                        isPersonalizedRecommendation = recommendationResult.isPersonalized,
-                        error = if (trendingList.isEmpty() && finalPopular.isEmpty()) {
+                        spotlight = if (isTotalFailure && it.spotlight.isNotEmpty()) it.spotlight else finalSpotlight,
+                        heroItem = if (isTotalFailure && it.heroItem != null) it.heroItem else hero,
+                        libraryShortcuts = if (isTotalFailure && it.libraryShortcuts.isNotEmpty()) it.libraryShortcuts else libraryShortcuts,
+                        trending = if (isTotalFailure && it.trending.isNotEmpty()) it.trending else trendingList,
+                        popular = if (isTotalFailure && it.popular.isNotEmpty()) it.popular else finalPopular,
+                        newReleases = if (isTotalFailure && it.newReleases.isNotEmpty()) it.newReleases else newReleasesList,
+                        error = if (isTotalFailure) {
                             "Unable to load anime catalog. Check your connection."
                         } else {
                             null
                         },
                     )
                 }
+
+                if (!isTotalFailure) {
+                    val defaultDispatcher = if (ioDispatcher == Dispatchers.IO) Dispatchers.Default else ioDispatcher
+                    val recommendationResult = withContext(defaultDispatcher) {
+                        recommendationEngine.computeRecommendations(
+                            candidates = allCatalogCandidates,
+                            library = libraryList,
+                            history = currentHistory,
+                            localAnimeById = localAnimeMap,
+                            fallbackPool = scoreList.ifEmpty { finalPopular },
+                            dismissedAnimeIds = dismissedIds,
+                            limit = 15,
+                        )
+                    }
+
+                    // Guard: skip if a newer loadData has superseded this job
+                    if (isActive) {
+                        mutableState.update {
+                            it.copy(
+                                recommended = recommendationResult.items,
+                                isPersonalizedRecommendation = recommendationResult.isPersonalized,
+                            )
+                        }
+                    }
+                }
             } catch (e: Exception) {
+                if (e is CancellationException) throw e
                 logcat(LogPriority.ERROR, e) { "Failed to load Home data" }
                 mutableState.update {
                     it.copy(
@@ -412,7 +528,11 @@ class HomeScreenModel(
                     aniDb.getSearchAnime(1, item.title, aniDb.getFilterList())
                 }
 
-                val matchedAnime = searchResult.animes.firstOrNull()
+                val normTarget = recommendationEngine.normalizeTitle(item.title)
+                val matchedAnime = searchResult.animes.firstOrNull { sAnime ->
+                    val normCandidate = recommendationEngine.normalizeTitle(sAnime.title)
+                    normTarget.isNotEmpty() && (normTarget == normCandidate || normCandidate.contains(normTarget) || normTarget.contains(normCandidate))
+                }
                 if (matchedAnime != null) {
                     val localAnime = networkToLocalAnime.await(matchedAnime.toDomainAnime(AniDbSource.ID))
                     navigator.push(AnimeScreen(localAnime.id, fromSource = true))
@@ -448,13 +568,17 @@ class HomeScreenModel(
                     return@launch
                 }
 
-                // Fallback: Search built-in AniDB for the title
+                // Fallback: Search built-in AniDB for the title with verified match check
                 val aniDb = sourceManager.get(AniDbSource.ID) as? AniDbSource ?: AniDbSource()
                 val searchResult = withContext(ioDispatcher) {
                     aniDb.getSearchAnime(1, item.title, aniDb.getFilterList())
                 }
 
-                val matchedAnime = searchResult.animes.firstOrNull()
+                val normTarget = recommendationEngine.normalizeTitle(item.title)
+                val matchedAnime = searchResult.animes.firstOrNull { sAnime ->
+                    val normCandidate = recommendationEngine.normalizeTitle(sAnime.title)
+                    normTarget.isNotEmpty() && (normTarget == normCandidate || normCandidate.contains(normTarget) || normTarget.contains(normCandidate))
+                }
                 if (matchedAnime != null) {
                     val localAnime = networkToLocalAnime.await(matchedAnime.toDomainAnime(AniDbSource.ID))
                     navigator.push(AnimeScreen(localAnime.id, fromSource = true))
@@ -467,6 +591,68 @@ class HomeScreenModel(
                 navigator.push(SearchTab(initialQuery = item.title))
             }
         }
+    }
+
+    /**
+     * Dismisses an anime from recommendations ("Not Interested").
+     * Immediately updates in-memory UI state to remove the dismissed title,
+     * persists the dismissal across app restarts, and confirms via toast.
+     */
+    fun dismissRecommendation(item: HomeMediaItem, context: Context? = null) {
+        // 1. Instant in-memory removal from current UI state
+        mutableState.update { currentState ->
+            val updatedRecommended = currentState.recommended.filterNot { rec ->
+                recommendationEngine.isItemDismissed(rec, setOf(item.id, "title:${recommendationEngine.normalizeTitle(item.title)}")) ||
+                    rec.id == item.id ||
+                    (rec.localAnimeId != null && item.localAnimeId != null && rec.localAnimeId == item.localAnimeId) ||
+                    recommendationEngine.normalizeTitle(rec.title) == recommendationEngine.normalizeTitle(item.title)
+            }
+            currentState.copy(recommended = updatedRecommended)
+        }
+
+        // 2. Persist dismissal synchronously and durably with canonical tokens
+        runCatching {
+            recommendationPreferences.dismissAnime(item.id, item.title)
+        }.onFailure { e ->
+            logcat(LogPriority.ERROR, e) { "Failed to persist recommendation dismissal for ${item.title} (${item.id})" }
+        }
+
+        // 3. User confirmation
+        context?.toast("Removed from recommendations")
+    }
+
+    private fun observeDismissals() {
+        modelScope.launch {
+            recommendationPreferences.dismissedAnimeIds().changes()
+                .collectLatest { dismissedTokens ->
+                    mutableState.update { currentState ->
+                        if (currentState.recommended.isEmpty()) return@update currentState
+                        val filtered = currentState.recommended.filterNot { item ->
+                            recommendationEngine.isItemDismissed(item, dismissedTokens)
+                        }
+                        currentState.copy(recommended = filtered)
+                    }
+                }
+        }
+    }
+
+    /**
+     * Clears all dismissed anime IDs and refreshes recommendations.
+     */
+    fun clearRecommendationFeedback(context: Context? = null) {
+        modelScope.launch(ioDispatcher) {
+            runCatching {
+                recommendationPreferences?.clearDismissedAnime()
+            }
+            withContext(Dispatchers.Main) {
+                context?.toast("Recommendations reset")
+            }
+            loadData(refresh = true)
+        }
+    }
+
+    internal fun setRecommendedForTest(items: List<HomeMediaItem>) {
+        mutableState.update { it.copy(recommended = items) }
     }
 }
 

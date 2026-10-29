@@ -33,10 +33,12 @@ class OnboardingScreen : Screen() {
 
         val restoreSettingKey = stringResource(SettingsDataScreen.restorePreferenceKeyString)
 
+        val context = androidx.compose.ui.platform.LocalContext.current
         BackHandler(
             enabled = !shownOnboardingFlow,
             onBack = {
-                // Prevent exiting if onboarding hasn't been completed
+                // Allow user to exit the activity gracefully instead of being trapped in a dead end
+                (context as? android.app.Activity)?.finish()
             },
         )
 

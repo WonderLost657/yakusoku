@@ -6,12 +6,9 @@ import eu.kanade.domain.extension.anime.interactor.TrustAnimeExtension
 import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.tachiyomi.extension.ExtensionUpdateNotifier
 import eu.kanade.tachiyomi.extension.InstallStep
-import eu.kanade.tachiyomi.extension.anime.api.AnimeExtensionApi
 import eu.kanade.tachiyomi.extension.anime.model.AnimeExtension
 import eu.kanade.tachiyomi.extension.anime.model.AnimeLoadResult
 import eu.kanade.tachiyomi.extension.anime.util.AnimeExtensionInstallReceiver
-import eu.kanade.tachiyomi.extension.anime.util.AnimeExtensionInstaller
-import eu.kanade.tachiyomi.extension.anime.util.AnimeExtensionLoader
 import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
@@ -52,16 +49,6 @@ class AnimeExtensionManager(
 
     private val _isInitialized = MutableStateFlow(false)
     val isInitialized: StateFlow<Boolean> = _isInitialized.asStateFlow()
-
-    /**
-     * API where all the available anime extensions can be found.
-     */
-    private val api = AnimeExtensionApi()
-
-    /**
-     * The installer which installs, updates and uninstalls the anime extensions.
-     */
-    private val installer by lazy { AnimeExtensionInstaller(context) }
 
     private val iconMap = mutableMapOf<String, Drawable>()
 
@@ -195,99 +182,37 @@ class AnimeExtensionManager(
      *
      * @param extension The anime extension to be installed.
      */
-    fun installExtension(extension: AnimeExtension.Available): Flow<InstallStep> {
-        return installer.downloadAndInstall(extension.apkUrl, extension)
-    }
+    fun installExtension(extension: AnimeExtension.Available): Flow<InstallStep> = emptyFlow()
 
-    /**
-     * Returns a flow of the installation process for the given anime extension. It will complete
-     * once the anime extension is updated or throws an error. The process will be canceled if
-     * unsubscribed before its completion.
-     *
-     * @param extension The anime extension to be updated.
-     */
-    fun updateExtension(extension: AnimeExtension.Installed): Flow<InstallStep> {
-        val availableExt = availableExtensionsMapFlow.value[extension.pkgName] ?: return emptyFlow()
-        return installExtension(availableExt)
-    }
+    fun updateExtension(extension: AnimeExtension.Installed): Flow<InstallStep> = emptyFlow()
 
-    fun cancelInstallUpdateExtension(extension: AnimeExtension) {
-        installer.cancelInstall(extension.pkgName)
-    }
+    fun cancelInstallUpdateExtension(extension: AnimeExtension) {}
 
-    /**
-     * Sets to "installing" status of an anime extension installation.
-     *
-     * @param downloadId The id of the download.
-     */
-    fun setInstalling(downloadId: Long) {
-        installer.updateInstallStep(downloadId, InstallStep.Installing)
-    }
+    fun setInstalling(downloadId: Long) {}
 
-    fun updateInstallStep(downloadId: Long, step: InstallStep) {
-        installer.updateInstallStep(downloadId, step)
-    }
+    fun updateInstallStep(downloadId: Long, step: InstallStep) {}
 
-    /**
-     * Uninstalls the anime extension that matches the given package name.
-     *
-     * @param extension The extension to uninstall.
-     */
-    fun uninstallExtension(extension: AnimeExtension) {
-        installer.uninstallApk(extension.pkgName)
-    }
+    fun uninstallExtension(extension: AnimeExtension) {}
 
-    /**
-     * Adds the given extension to the list of trusted extensions. It also loads in background the
-     * now trusted extensions.
-     *
-     * @param extension the extension to trust
-     */
     suspend fun trust(extension: AnimeExtension.Untrusted) {
         untrustedExtensionsMapFlow.value[extension.pkgName] ?: return
-
         trustExtension.trust(extension.pkgName, extension.versionCode, extension.signatureHash)
-
         untrustedExtensionsMapFlow.value -= extension.pkgName
-
-        AnimeExtensionLoader.loadExtensionFromPkgName(context, extension.pkgName)
-            .let { it as? AnimeLoadResult.Success }
-            ?.let { registerNewExtension(it.extension) }
     }
 
-    /**
-     * Registers the given anime extension in this and the source managers.
-     *
-     * @param extension The anime extension to be registered.
-     */
     private fun registerNewExtension(extension: AnimeExtension.Installed) {
         installedExtensionsMapFlow.value += extension
     }
 
-    /**
-     * Registers the given updated anime extension in this and the source managers previously removing
-     * the outdated ones.
-     *
-     * @param extension The anime extension to be registered.
-     */
     private fun registerUpdatedExtension(extension: AnimeExtension.Installed) {
         installedExtensionsMapFlow.value += extension
     }
 
-    /**
-     * Unregisters the animeextension in this and the source managers given its package name. Note this
-     * method is called for every uninstalled application in the system.
-     *
-     * @param pkgName The package name of the uninstalled application.
-     */
     private fun unregisterAnimeExtension(pkgName: String) {
         installedExtensionsMapFlow.value -= pkgName
         untrustedExtensionsMapFlow.value -= pkgName
     }
 
-    /**
-     * Listener which receives events of the anime extensions being installed, updated or removed.
-     */
     private inner class AnimeInstallationListener : AnimeExtensionInstallReceiver.Listener {
 
         override fun onExtensionInstalled(extension: AnimeExtension.Installed) {
@@ -307,7 +232,6 @@ class AnimeExtensionManager(
         }
 
         override fun onPackageUninstalled(pkgName: String) {
-            AnimeExtensionLoader.uninstallPrivateExtension(context, pkgName)
             unregisterAnimeExtension(pkgName)
             updatePendingUpdatesCount()
         }

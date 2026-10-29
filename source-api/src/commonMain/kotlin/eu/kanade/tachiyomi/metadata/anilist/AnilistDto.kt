@@ -77,6 +77,25 @@ data class AnilistMediaDto(
     val genres: List<String>? = null,
     val format: String? = null,
     val averageScore: Int? = null,
+    val relations: AnilistRelationConnectionDto? = null,
+)
+
+@Serializable
+data class AnilistRelationConnectionDto(
+    val edges: List<AnilistRelationEdgeDto>? = null,
+)
+
+@Serializable
+data class AnilistRelationEdgeDto(
+    val relationType: String? = null,
+    val node: AnilistRelationNodeDto? = null,
+)
+
+@Serializable
+data class AnilistRelationNodeDto(
+    val id: Int,
+    val format: String? = null,
+    val title: AnilistTitleDto? = null,
 )
 
 @Serializable

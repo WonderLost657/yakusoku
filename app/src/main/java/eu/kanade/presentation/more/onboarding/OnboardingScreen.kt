@@ -34,10 +34,9 @@ fun OnboardingScreen(
     var currentStep by rememberSaveable { mutableIntStateOf(0) }
     val steps = remember {
         listOf(
+            WelcomeStep(onRestoreBackup = onRestoreBackup),
             ThemeStep(),
-            StorageStep(),
             PermissionStep(),
-            GuidesStep(onRestoreBackup = onRestoreBackup),
         )
     }
     val isLastStep = currentStep == steps.lastIndex
@@ -63,6 +62,8 @@ fun OnboardingScreen(
                 currentStep++
             }
         },
+        rejectText = if (!isLastStep) stringResource(MR.strings.onboarding_action_skip) else null,
+        onRejectClick = if (!isLastStep) onComplete else null,
     ) {
         Box(
             modifier = Modifier

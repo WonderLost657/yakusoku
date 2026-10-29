@@ -69,7 +69,7 @@ class SearchScreenModelTest {
             romajiTitle = "Hagane no Renkinjutsushi: Fullmetal Alchemist",
             englishTitle = "Fullmetal Alchemist: Brotherhood",
             nativeTitle = "鋼の錬金術師 FULLMETAL ALCHEMIST",
-            synonyms = listOf("FMA:B"),
+            synonyms = listOf("FMA:B", "test"),
             description = "Brothers search for philosopher stone",
             status = SAnime.COMPLETED,
             episodes = 64,
@@ -369,4 +369,255 @@ class SearchScreenModelTest {
         assertTrue(state.results.isEmpty())
         assertNull(state.error) // runCatching in search treats individual source failures gracefully
     }
+
+    @Test
+    fun `M8A-15 SearchScreenModel ranks exact title match first and filters unrelated upstream results`() = runTest {
+        val sExact = SAnime.create().apply {
+            title = "Naruto"
+            url = "1000003686"
+        }
+        val sMovie = SAnime.create().apply {
+            title = "Naruto the Movie: Ninja Clash in the Land of Snow"
+            url = "1000003696"
+            description = "**Type:** Movie"
+        }
+        val sUnrelated = SAnime.create().apply {
+            title = "Bleach"
+            url = "1000000675"
+        }
+
+        coEvery { mockAniDbSource.getSearchAnime(1, "Naruto", any()) } returns AnimesPage(
+            listOf(sMovie, sUnrelated, sExact),
+            false,
+        )
+        coEvery { mockMetadataService.searchAnime(query = "Naruto", page = 1, perPage = 20) } returns emptyList()
+
+        val screenModel = SearchScreenModel(
+            initialQuery = "Naruto",
+            anilistMetadataService = mockMetadataService,
+            sourceManager = mockSourceManager,
+            networkToLocalAnime = mockNetworkToLocalAnime,
+            ioDispatcher = testDispatcher,
+            scope = this,
+        )
+        advanceUntilIdle()
+
+        val state = screenModel.state.value
+        assertFalse(state.isLoading)
+        // Bleach is filtered out!
+        assertEquals(2, state.results.size)
+        // Exact canonical match "Naruto" is placed first
+        assertEquals("Naruto", state.results[0].title)
+        assertEquals("anidb_1000003686", state.results[0].id)
+        assertEquals("Naruto the Movie: Ninja Clash in the Land of Snow", state.results[1].title)
+    }
+
+    @Test
+    fun `M8A-16 SearchScreenModel recognizes alternate titles and enriches AniDB items`() = runTest {
+        val sAot = SAnime.create().apply {
+            title = "Attack on Titan"
+            url = "1000000457"
+        }
+        val anilistAot = AnilistMedia(
+            id = 16498,
+            idMal = 16498,
+            preferredTitle = "Attack on Titan",
+            romajiTitle = "Shingeki no Kyojin",
+            englishTitle = "Attack on Titan",
+            nativeTitle = "進撃の巨人",
+            synonyms = listOf("AoT", "SnK"),
+            description = "Eren Yeager fights titans",
+            status = SAnime.COMPLETED,
+            episodes = 25,
+            seasonYear = 2013,
+            coverImageUrl = "https://example.com/aot.jpg",
+            bannerImageUrl = "https://example.com/aot_banner.jpg",
+            genres = listOf("Action", "Drama"),
+            format = "TV",
+            averageScore = 85,
+        )
+
+        // Querying for romanized alternate title "Shingeki no Kyojin"
+        coEvery { mockAniDbSource.getSearchAnime(1, "Shingeki no Kyojin", any()) } returns AnimesPage(
+            listOf(sAot),
+            false,
+        )
+        coEvery { mockMetadataService.searchAnime(query = "Shingeki no Kyojin", page = 1, perPage = 20) } returns listOf(anilistAot)
+
+        val screenModel = SearchScreenModel(
+            initialQuery = "Shingeki no Kyojin",
+            anilistMetadataService = mockMetadataService,
+            sourceManager = mockSourceManager,
+            networkToLocalAnime = mockNetworkToLocalAnime,
+            ioDispatcher = testDispatcher,
+            scope = this,
+        )
+        advanceUntilIdle()
+
+        val state = screenModel.state.value
+        assertEquals(1, state.results.size)
+        // Enriched AniDB item preserved with playable ID
+        assertEquals("anidb_1000000457", state.results[0].id)
+        assertEquals("Attack on Titan", state.results[0].title)
+        // Alternate titles include romaji title
+        assertTrue(state.results[0].alternateTitles.contains("Shingeki no Kyojin"))
+    }
+
+    @Test
+    fun `M8A-17 SearchScreenModel produces empty state when all candidates are filtered out`() = runTest {
+        val sUnrelated = SAnime.create().apply {
+            title = "Unrelated Show"
+            url = "1000009999"
+        }
+        coEvery { mockAniDbSource.getSearchAnime(1, "xyznotfound", any()) } returns AnimesPage(
+            listOf(sUnrelated),
+            false,
+        )
+        coEvery { mockMetadataService.searchAnime(query = "xyznotfound", page = 1, perPage = 20) } returns emptyList()
+
+        val screenModel = SearchScreenModel(
+            initialQuery = "xyznotfound",
+            anilistMetadataService = mockMetadataService,
+            sourceManager = mockSourceManager,
+            networkToLocalAnime = mockNetworkToLocalAnime,
+            ioDispatcher = testDispatcher,
+            scope = this,
+        )
+        advanceUntilIdle()
+
+        val state = screenModel.state.value
+        assertTrue(state.results.isEmpty())
+        assertNull(state.error)
+    }
+
+    @Test
+    fun `M8A-18 SearchScreenModel handles minor typos with high confidence`() = runTest {
+        val sNaruto = SAnime.create().apply {
+            title = "Naruto"
+            url = "1000003686"
+        }
+        val sUnrelated = SAnime.create().apply {
+            title = "One Piece"
+            url = "1000003921"
+        }
+        coEvery { mockAniDbSource.getSearchAnime(1, "nartuo", any()) } returns AnimesPage(
+            listOf(sUnrelated, sNaruto),
+            false,
+        )
+        coEvery { mockMetadataService.searchAnime(query = "nartuo", page = 1, perPage = 20) } returns emptyList()
+
+        val screenModel = SearchScreenModel(
+            initialQuery = "nartuo",
+            anilistMetadataService = mockMetadataService,
+            sourceManager = mockSourceManager,
+            networkToLocalAnime = mockNetworkToLocalAnime,
+            ioDispatcher = testDispatcher,
+            scope = this,
+        )
+        advanceUntilIdle()
+
+        val state = screenModel.state.value
+        assertEquals(1, state.results.size)
+        assertEquals("Naruto", state.results[0].title)
+        assertEquals("anidb_1000003686", state.results[0].id)
+    }
+
+    @Test
+    fun `M8B-18 SearchScreenModel groups verified seasons into single parent entry`() = runTest {
+        val s1 = SAnime.create().apply {
+            title = "Jujutsu Kaisen"
+            url = "10001"
+        }
+        val s2 = SAnime.create().apply {
+            title = "Jujutsu Kaisen Season 2"
+            url = "10002"
+        }
+        coEvery { mockAniDbSource.getSearchAnime(1, "jujutsu kaisen", any()) } returns AnimesPage(
+            listOf(s1, s2),
+            false,
+        )
+        coEvery { mockMetadataService.searchAnime(query = "jujutsu kaisen", page = 1, perPage = 20) } returns emptyList()
+
+        val screenModel = SearchScreenModel(
+            initialQuery = "jujutsu kaisen",
+            anilistMetadataService = mockMetadataService,
+            sourceManager = mockSourceManager,
+            networkToLocalAnime = mockNetworkToLocalAnime,
+            ioDispatcher = testDispatcher,
+            scope = this,
+        )
+        advanceUntilIdle()
+
+        val state = screenModel.state.value
+        assertEquals(1, state.results.size, "Both seasons should be grouped under 1 parent entry in search results")
+        val primary = state.results[0]
+        assertEquals("anidb_10001", primary.id)
+        assertNotNull(primary.seriesGroup)
+        assertEquals(2, primary.seriesGroup!!.installments.size)
+    }
+
+    @Test
+    fun `M8B-19 SearchScreenModel resolveAndOpenAnime with seriesGroup targets default installment and preserves group`() = runTest {
+        val screenModel = SearchScreenModel(
+            initialQuery = "",
+            anilistMetadataService = mockMetadataService,
+            sourceManager = mockSourceManager,
+            networkToLocalAnime = mockNetworkToLocalAnime,
+            ioDispatcher = testDispatcher,
+            scope = this,
+        )
+        advanceUntilIdle()
+
+        val inst1 = eu.kanade.tachiyomi.ui.entries.anime.model.AnimeSeriesInstallment(
+            id = "anidb_1001",
+            title = "Jujutsu Kaisen",
+            displayLabel = "Season 1",
+            seasonNumber = 1.0f,
+            isPrimary = true,
+        )
+        val inst2 = eu.kanade.tachiyomi.ui.entries.anime.model.AnimeSeriesInstallment(
+            id = "anidb_1002",
+            title = "Jujutsu Kaisen Season 2",
+            displayLabel = "Season 2",
+            seasonNumber = 2.0f,
+            isPrimary = false,
+        )
+        val group = eu.kanade.tachiyomi.ui.entries.anime.model.AnimeSeriesGroup(
+            seriesId = "series_anidb_1001",
+            displayTitle = "Jujutsu Kaisen",
+            primaryEntryId = "anidb_1001",
+            installments = listOf(inst1, inst2),
+            defaultInstallmentId = "anidb_1002", // Target season 2
+        )
+
+        val item = HomeMediaItem(
+            id = "anidb_1001",
+            title = "Jujutsu Kaisen",
+            coverUrl = "https://example.com/s1.jpg",
+            bannerUrl = null,
+            description = "Desc",
+            score = "85%",
+            format = "TV",
+            year = "2020",
+            status = "Completed",
+            seriesGroup = group,
+        )
+
+        val localAnime = mockk<Anime>()
+        every { localAnime.id } returns 2002L
+        coEvery { mockNetworkToLocalAnime.await(any()) } returns localAnime
+
+        val mockNavigator = mockk<Navigator>(relaxed = true)
+        screenModel.resolveAndOpenAnime(item, mockNavigator)
+        advanceUntilIdle()
+
+        // SAnime URL resolved should be the default installment's URL (1002)
+        coVerify(exactly = 1) { mockNetworkToLocalAnime.await(match { it.url == "1002" }) }
+        val screenSlot = slot<AnimeScreen>()
+        coVerify(exactly = 1) { mockNavigator.push(capture(screenSlot)) }
+        assertNotNull(screenSlot.captured)
+        assertTrue(screenSlot.captured.fromSource)
+    }
 }
+
+

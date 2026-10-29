@@ -83,6 +83,7 @@ import tachiyomi.presentation.core.screens.LoadingScreen
 class AnimeScreen(
     private val animeId: Long,
     val fromSource: Boolean = false,
+    private val seriesGroup: eu.kanade.tachiyomi.ui.entries.anime.model.AnimeSeriesGroup? = null,
 ) : Screen(), AssistContentScreen {
 
     private var assistUrl: String? = null
@@ -102,7 +103,7 @@ class AnimeScreen(
         val scope = rememberCoroutineScope()
         val lifecycleOwner = LocalLifecycleOwner.current
         val screenModel =
-            rememberScreenModel { AnimeScreenModel(context, lifecycleOwner.lifecycle, animeId, fromSource) }
+            rememberScreenModel { AnimeScreenModel(context, lifecycleOwner.lifecycle, animeId, fromSource, initialSeriesGroup = seriesGroup) }
 
         val state by screenModel.state.collectAsStateWithLifecycle()
 
@@ -232,6 +233,7 @@ class AnimeScreen(
             relatedAnimeDisplayMode = screenModel.relatedAnimeDisplayMode,
             onRefreshAnilistTracking = screenModel::refreshAnilistTracking,
             onEditAnilistTracking = screenModel::openAnilistTrackingEditor,
+            onSelectSeasonInstallment = screenModel::switchSeasonInstallment,
         )
 
         val onDismissRequest = {
@@ -388,7 +390,7 @@ class AnimeScreen(
             AnimeScreenModel.Dialog.ChangeAnimeSkipIntro -> {
                 fun updateSkipIntroLength(newLength: Long) {
                     scope.launchIO {
-                        screenModel.setAnimeViewerFlags.awaitSetSkipIntroLength(animeId, newLength)
+                        screenModel.setAnimeViewerFlags.awaitSetSkipIntroLength(successState.anime.id, newLength)
                     }
                 }
                 SkipIntroLengthDialog(

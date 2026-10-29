@@ -30,6 +30,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -67,13 +68,16 @@ import eu.kanade.presentation.entries.EntryScreenItem
 import eu.kanade.presentation.entries.anime.components.AnimeActionRow
 import eu.kanade.presentation.entries.anime.components.AnimeEpisodeListItem
 import eu.kanade.presentation.entries.anime.components.AnimeInfoBox
+import eu.kanade.presentation.entries.anime.components.AnimePlayResumeHeroButton
 import eu.kanade.presentation.entries.anime.components.AnimeSeasonListItem
+import eu.kanade.presentation.entries.anime.components.AnimeSeasonSelector
 import eu.kanade.presentation.entries.anime.components.EpisodeDownloadAction
 import eu.kanade.presentation.entries.anime.components.ExpandableAnimeDescription
 import eu.kanade.presentation.entries.anime.components.NextEpisodeAiringListItem
 import eu.kanade.presentation.entries.components.EntryBottomActionMenu
 import eu.kanade.presentation.entries.components.EntryToolbar
 import eu.kanade.presentation.entries.components.ItemHeader
+import eu.kanade.tachiyomi.ui.entries.anime.model.AnimeSeriesInstallment
 import eu.kanade.presentation.entries.components.MissingItemCountListItem
 import eu.kanade.presentation.util.formatEpisodeNumber
 import eu.kanade.tachiyomi.animesource.ConfigurableAnimeSource
@@ -168,6 +172,7 @@ fun AnimeScreen(
     relatedAnimeDisplayMode: LibraryDisplayMode,
     onRefreshAnilistTracking: (() -> Unit)? = null,
     onEditAnilistTracking: (() -> Unit)? = null,
+    onSelectSeasonInstallment: ((AnimeSeriesInstallment) -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val onCopyTagToClipboard: (tag: String) -> Unit = {
@@ -227,6 +232,7 @@ fun AnimeScreen(
             relatedAnimeDisplayMode = relatedAnimeDisplayMode,
             onRefreshAnilistTracking = onRefreshAnilistTracking,
             onEditAnilistTracking = onEditAnilistTracking,
+            onSelectSeasonInstallment = onSelectSeasonInstallment,
         )
     } else {
         AnimeScreenLargeImpl(
@@ -274,6 +280,7 @@ fun AnimeScreen(
             relatedAnimeDisplayMode = relatedAnimeDisplayMode,
             onRefreshAnilistTracking = onRefreshAnilistTracking,
             onEditAnilistTracking = onEditAnilistTracking,
+            onSelectSeasonInstallment = onSelectSeasonInstallment,
         )
     }
 }
@@ -342,6 +349,7 @@ private fun AnimeScreenSmallImpl(
     relatedAnimeDisplayMode: LibraryDisplayMode,
     onRefreshAnilistTracking: (() -> Unit)? = null,
     onEditAnilistTracking: (() -> Unit)? = null,
+    onSelectSeasonInstallment: ((AnimeSeriesInstallment) -> Unit)? = null,
 ) {
     val density = LocalDensity.current
     val offsetGridPaddingPx = with(density) { GRID_PADDING.roundToPx() }
@@ -465,6 +473,8 @@ private fun AnimeScreenSmallImpl(
                         },
                         onClick = onContinueWatching,
                         expanded = itemListState.shouldExpandFAB(),
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
                     )
                 }
             },
@@ -529,6 +539,37 @@ private fun AnimeScreenSmallImpl(
                         )
                     }
 
+                    if (state.anime.fetchType == FetchType.Episodes && episodes.isNotEmpty()) {
+                        item(
+                            key = "play_resume_cta",
+                            contentType = "play_resume_cta",
+                            span = { GridItemSpan(maxLineSpan) },
+                        ) {
+                            val isWatching = remember(episodes) {
+                                episodes.fastAny { it.episode.seen }
+                            }
+                            val nextEpisode = remember(episodes) {
+                                episodes.firstOrNull { !it.episode.seen } ?: episodes.firstOrNull()
+                            }
+                            val nextLabel = remember(nextEpisode) {
+                                nextEpisode?.let { ep ->
+                                    val num = ep.episode.episodeNumber
+                                    if (num > 0) {
+                                        if (num % 1.0 == 0.0) "Ep. ${num.toInt()}" else "Ep. $num"
+                                    } else {
+                                        null
+                                    }
+                                }
+                            }
+                            AnimePlayResumeHeroButton(
+                                isWatching = isWatching,
+                                nextEpisodeLabel = nextLabel,
+                                onClick = onContinueWatching,
+                                modifier = Modifier.ignorePadding(offsetGridPaddingPx),
+                            )
+                        }
+                    }
+
                     item(
                         key = EntryScreenItem.DESCRIPTION_WITH_TAG,
                         contentType = EntryScreenItem.DESCRIPTION_WITH_TAG,
@@ -547,6 +588,22 @@ private fun AnimeScreenSmallImpl(
                             relatedDisplayMode = relatedAnimeDisplayMode,
                             modifier = Modifier.ignorePadding(offsetGridPaddingPx),
                         )
+                    }
+
+                    if (state.seriesGroup != null && state.seriesGroup.installments.size > 1 && onSelectSeasonInstallment != null) {
+                        item(
+                            key = "season_selector",
+                            contentType = "season_selector",
+                            span = { GridItemSpan(maxLineSpan) },
+                        ) {
+                            AnimeSeasonSelector(
+                                seriesGroup = state.seriesGroup,
+                                selectedInstallment = state.selectedInstallment ?: state.seriesGroup.defaultInstallment,
+                                isSwitchingSeason = state.isSwitchingSeason,
+                                onSelectInstallment = onSelectSeasonInstallment,
+                                modifier = Modifier.ignorePadding(offsetGridPaddingPx),
+                            )
+                        }
                     }
 
                     item(
@@ -703,6 +760,7 @@ fun AnimeScreenLargeImpl(
     relatedAnimeDisplayMode: LibraryDisplayMode,
     onRefreshAnilistTracking: (() -> Unit)? = null,
     onEditAnilistTracking: (() -> Unit)? = null,
+    onSelectSeasonInstallment: ((AnimeSeriesInstallment) -> Unit)? = null,
 ) {
     val layoutDirection = LocalLayoutDirection.current
     val density = LocalDensity.current
@@ -814,6 +872,8 @@ fun AnimeScreenLargeImpl(
                         icon = { Icon(imageVector = Icons.Filled.PlayArrow, contentDescription = null) },
                         onClick = onContinueWatching,
                         expanded = itemListState.shouldExpandFAB(),
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
                     )
                 }
             },
@@ -864,6 +924,29 @@ fun AnimeScreenLargeImpl(
                                 onEditIntervalClicked = onEditIntervalClicked,
                                 onEditCategory = onEditCategoryClicked,
                             )
+                            if (state.anime.fetchType == FetchType.Episodes && episodes.isNotEmpty()) {
+                                val isWatching = remember(episodes) {
+                                    episodes.fastAny { it.episode.seen }
+                                }
+                                val nextEpisode = remember(episodes) {
+                                    episodes.firstOrNull { !it.episode.seen } ?: episodes.firstOrNull()
+                                }
+                                val nextLabel = remember(nextEpisode) {
+                                    nextEpisode?.let { ep ->
+                                        val num = ep.episode.episodeNumber
+                                        if (num > 0) {
+                                            if (num % 1.0 == 0.0) "Ep. ${num.toInt()}" else "Ep. $num"
+                                        } else {
+                                            null
+                                        }
+                                    }
+                                }
+                                AnimePlayResumeHeroButton(
+                                    isWatching = isWatching,
+                                    nextEpisodeLabel = nextLabel,
+                                    onClick = onContinueWatching,
+                                )
+                            }
                             ExpandableAnimeDescription(
                                 defaultExpandState = true,
                                 description = state.anime.description.takeIf { !it.isNullOrBlank() }
@@ -890,6 +973,22 @@ fun AnimeScreenLargeImpl(
                                 bottom = contentPadding.calculateBottomPadding(),
                             ),
                         ) {
+                            if (state.seriesGroup != null && state.seriesGroup.installments.size > 1 && onSelectSeasonInstallment != null) {
+                                item(
+                                    key = "season_selector",
+                                    contentType = "season_selector",
+                                    span = { GridItemSpan(maxLineSpan) },
+                                ) {
+                                    AnimeSeasonSelector(
+                                        seriesGroup = state.seriesGroup,
+                                        selectedInstallment = state.selectedInstallment ?: state.seriesGroup.defaultInstallment,
+                                        isSwitchingSeason = state.isSwitchingSeason,
+                                        onSelectInstallment = onSelectSeasonInstallment,
+                                        modifier = Modifier.ignorePadding(offsetGridPaddingPx),
+                                    )
+                                }
+                            }
+
                             item(
                                 key = EntryScreenItem.ITEM_HEADER,
                                 contentType = EntryScreenItem.ITEM_HEADER,

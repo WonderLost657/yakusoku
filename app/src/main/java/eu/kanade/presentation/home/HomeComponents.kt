@@ -60,11 +60,16 @@ import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.PlayCircle
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Star
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -403,6 +408,8 @@ fun AnimeContentRail(
     items: List<HomeMediaItem>,
     onItemClick: (HomeMediaItem) -> Unit,
     modifier: Modifier = Modifier,
+    onDismissClick: ((HomeMediaItem) -> Unit)? = null,
+    showExplanation: Boolean = false,
 ) {
     if (items.isEmpty()) return
 
@@ -419,6 +426,8 @@ fun AnimeContentRail(
                 AnimePosterCard(
                     item = item,
                     onClick = { onItemClick(item) },
+                    onDismissClick = onDismissClick?.let { { it(item) } },
+                    showExplanation = showExplanation,
                 )
             }
         }
@@ -434,7 +443,11 @@ fun AnimePosterCard(
     item: HomeMediaItem,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    onDismissClick: (() -> Unit)? = null,
+    showExplanation: Boolean = false,
 ) {
+    var menuExpanded by remember { mutableStateOf(false) }
+
     Column(
         modifier = modifier
             .width(CinematicTokens.PosterWidth)
@@ -454,7 +467,7 @@ fun AnimePosterCard(
                 modifier = Modifier.fillMaxSize(),
             )
 
-            // Rating badge overlay
+            // Rating badge overlay (TopEnd)
             item.score?.let { score ->
                 Surface(
                     color = Color.Black.copy(alpha = 0.78f),
@@ -482,6 +495,51 @@ fun AnimePosterCard(
                     }
                 }
             }
+
+            // Recommendation dismissal action (TopStart)
+            if (onDismissClick != null) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(4.dp),
+                ) {
+                    IconButton(
+                        onClick = { menuExpanded = true },
+                        modifier = Modifier
+                            .size(26.dp)
+                            .background(
+                                color = Color.Black.copy(alpha = 0.65f),
+                                shape = CircleShape,
+                            ),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.MoreVert,
+                            contentDescription = "Options",
+                            tint = Color.White,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
+
+                    DropdownMenu(
+                        expanded = menuExpanded,
+                        onDismissRequest = { menuExpanded = false },
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text("Not Interested") },
+                            onClick = {
+                                menuExpanded = false
+                                onDismissClick()
+                            },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Outlined.VisibilityOff,
+                                    contentDescription = null,
+                                )
+                            },
+                        )
+                    }
+                }
+            }
         }
 
         Spacer(modifier = Modifier.height(6.dp))
@@ -494,12 +552,32 @@ fun AnimePosterCard(
             overflow = TextOverflow.Ellipsis,
         )
 
-        // Subtitle (format / year)
-        val subtitle = listOfNotNull(item.format, item.year).joinToString(" • ")
+        // Subtitle (seasons count / format / year)
+        val seriesLabel = if (item.seriesGroup != null && item.seriesGroup.installments.size > 1) {
+            "${item.seriesGroup.installments.size} Seasons"
+        } else {
+            null
+        }
+        val subtitle = listOfNotNull(seriesLabel, item.format, item.year).joinToString(" • ")
         if (subtitle.isNotBlank()) {
             Text(
                 text = subtitle,
                 style = CinematicTokens.cardSubtitleStyle(),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+
+        // Recommendation explanation badge / caption
+        if (showExplanation && !item.explanation.isNullOrBlank()) {
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = item.explanation,
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.primary,
+                ),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
