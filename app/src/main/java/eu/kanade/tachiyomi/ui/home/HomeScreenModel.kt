@@ -22,8 +22,8 @@ import cafe.adriel.voyager.core.model.StateScreenModel
 import cafe.adriel.voyager.core.model.screenModelScope
 import cafe.adriel.voyager.navigator.Navigator
 import eu.kanade.domain.entries.anime.model.toDomainAnime
-import eu.kanade.tachiyomi.animesource.builtin.anidb.AniDbHomeFeed
-import eu.kanade.tachiyomi.animesource.builtin.anidb.AniDbSource
+import eu.kanade.tachiyomi.animesource.builtin.animekai.AnimeKaiHomeFeed
+import eu.kanade.tachiyomi.animesource.builtin.animekai.AnimeKaiSource
 import eu.kanade.tachiyomi.animesource.model.SAnime
 import eu.kanade.tachiyomi.metadata.anilist.AnilistMedia
 import eu.kanade.tachiyomi.metadata.anilist.AnilistMetadataService
@@ -85,6 +85,8 @@ data class HomeMediaItem(
     val explanation: String? = null,
     val alternateTitles: List<String> = emptyList(),
     val seriesGroup: eu.kanade.tachiyomi.ui.entries.anime.model.AnimeSeriesGroup? = null,
+    val relatedIds: List<String> = emptyList(),
+    val anilistId: Int? = null,
 ) : java.io.Serializable
 
 data class ContinueWatchingItem(
@@ -139,8 +141,6 @@ class HomeScreenModel(
 
             try {
                 if (refresh) {
-                    val aniDb = sourceManager.get(AniDbSource.ID) as? AniDbSource
-                    aniDb?.catalogService?.clearCache()
                     anilistMetadataService.clearCache()
                 }
 
@@ -152,22 +152,22 @@ class HomeScreenModel(
                     recommendationPreferences.dismissedAnimeIds().get()
                 }.getOrNull() ?: emptySet()
 
-                // 1. Primary: Fetch structured AniDB home feed
-                val aniDb = sourceManager.get(AniDbSource.ID) as? AniDbSource ?: AniDbSource()
-                val aniDbFeed = withContext(ioDispatcher) {
-                    runCatching { aniDb.getHomeFeed(12) }.getOrNull()
+                // 1. Primary: Fetch structured AnimeKai home feed
+                val animeKai = sourceManager.get(AnimeKaiSource.ID) as? AnimeKaiSource ?: AnimeKaiSource()
+                val animeKaiFeed = withContext(ioDispatcher) {
+                    runCatching { animeKai.getHomeFeed(12) }.getOrNull()
                 }
 
-                val hasAniDbContent = aniDbFeed != null && (
-                    aniDbFeed.spotlight.isNotEmpty() ||
-                        aniDbFeed.trending.isNotEmpty() ||
-                        aniDbFeed.popular.isNotEmpty() ||
-                        aniDbFeed.topAiring.isNotEmpty() ||
-                        aniDbFeed.featured != null
+                val hasAnimeKaiContent = animeKaiFeed != null && (
+                    animeKaiFeed.spotlight.isNotEmpty() ||
+                        animeKaiFeed.trending.isNotEmpty() ||
+                        animeKaiFeed.popular.isNotEmpty() ||
+                        animeKaiFeed.topAiring.isNotEmpty() ||
+                        animeKaiFeed.featured != null
                 )
 
-                if (hasAniDbContent) {
-                    val feed = aniDbFeed!!
+                if (hasAnimeKaiContent) {
+                    val feed = animeKaiFeed!!
                     val spotlightList = feed.spotlight.map { it.toHomeMediaItem() }
                     val trendingList = feed.trending.map { it.toHomeMediaItem() }
                     val popularList = feed.popular.map { it.toHomeMediaItem() }
@@ -317,7 +317,7 @@ class HomeScreenModel(
                 val libraryList = libraryDeferred.await()
 
                 val finalPopular = if (popularList.isEmpty()) {
-                    loadAniDbPopularFallback()
+                    loadAnimeKaiPopularFallback()
                 } else {
                     popularList
                 }
@@ -417,13 +417,13 @@ class HomeScreenModel(
         }
     }
 
-    private suspend fun loadAniDbPopularFallback(): List<HomeMediaItem> = withContext(ioDispatcher) {
+    private suspend fun loadAnimeKaiPopularFallback(): List<HomeMediaItem> = withContext(ioDispatcher) {
         try {
-            val aniDb = sourceManager.get(AniDbSource.ID) as? AniDbSource ?: AniDbSource()
-            val page = aniDb.getPopularAnime(1)
+            val animeKai = sourceManager.get(AnimeKaiSource.ID) as? AnimeKaiSource ?: AnimeKaiSource()
+            val page = animeKai.getPopularAnime(1)
             page.animes.map { it.toHomeMediaItem() }
         } catch (e: Exception) {
-            logcat(LogPriority.WARN, e) { "AniDB popular fallback also failed" }
+            logcat(LogPriority.WARN, e) { "AnimeKai popular fallback also failed" }
             emptyList()
         }
     }
@@ -509,23 +509,23 @@ class HomeScreenModel(
                     return@launch
                 }
 
-                // If item has a direct AniDB post ID or URL, resolve directly without title search
-                val aniDbUrl = item.toAniDbUrlOrNull()
-                if (aniDbUrl != null) {
+                // If item has a direct AnimeKai/source URL, resolve directly without title search
+                val sourceUrl = item.toSourceUrlOrNull()
+                if (sourceUrl != null) {
                     val sAnime = SAnime.create().apply {
-                        url = aniDbUrl
+                        url = sourceUrl
                         title = item.title
                         thumbnail_url = item.coverUrl
                         description = item.description
                     }
-                    val localAnime = networkToLocalAnime.await(sAnime.toDomainAnime(AniDbSource.ID))
+                    val localAnime = networkToLocalAnime.await(sAnime.toDomainAnime(AnimeKaiSource.ID))
                     navigator.push(AnimeScreen(localAnime.id, fromSource = true))
                     return@launch
                 }
 
-                val aniDb = sourceManager.get(AniDbSource.ID) as? AniDbSource ?: AniDbSource()
+                val animeKai = sourceManager.get(AnimeKaiSource.ID) as? AnimeKaiSource ?: AnimeKaiSource()
                 val searchResult = withContext(ioDispatcher) {
-                    aniDb.getSearchAnime(1, item.title, aniDb.getFilterList())
+                    animeKai.getSearchAnime(1, item.title, animeKai.getFilterList())
                 }
 
                 val normTarget = recommendationEngine.normalizeTitle(item.title)
@@ -534,7 +534,7 @@ class HomeScreenModel(
                     normTarget.isNotEmpty() && (normTarget == normCandidate || normCandidate.contains(normTarget) || normTarget.contains(normCandidate))
                 }
                 if (matchedAnime != null) {
-                    val localAnime = networkToLocalAnime.await(matchedAnime.toDomainAnime(AniDbSource.ID))
+                    val localAnime = networkToLocalAnime.await(matchedAnime.toDomainAnime(AnimeKaiSource.ID))
                     navigator.push(AnimeScreen(localAnime.id, fromSource = true))
                 } else {
                     navigator.push(SearchTab(initialQuery = item.title))
@@ -554,24 +554,24 @@ class HomeScreenModel(
 
         modelScope.launch {
             try {
-                // If item has a direct AniDB post ID or URL, resolve directly without title search
-                val aniDbUrl = item.toAniDbUrlOrNull()
-                if (aniDbUrl != null) {
+                // If item has a direct AnimeKai/source URL, resolve directly without title search
+                val sourceUrl = item.toSourceUrlOrNull()
+                if (sourceUrl != null) {
                     val sAnime = SAnime.create().apply {
-                        url = aniDbUrl
+                        url = sourceUrl
                         title = item.title
                         thumbnail_url = item.coverUrl
                         description = item.description
                     }
-                    val localAnime = networkToLocalAnime.await(sAnime.toDomainAnime(AniDbSource.ID))
+                    val localAnime = networkToLocalAnime.await(sAnime.toDomainAnime(AnimeKaiSource.ID))
                     navigator.push(AnimeScreen(localAnime.id, fromSource = true))
                     return@launch
                 }
 
-                // Fallback: Search built-in AniDB for the title with verified match check
-                val aniDb = sourceManager.get(AniDbSource.ID) as? AniDbSource ?: AniDbSource()
+                // Fallback: Search built-in AnimeKai for the title with verified match check
+                val animeKai = sourceManager.get(AnimeKaiSource.ID) as? AnimeKaiSource ?: AnimeKaiSource()
                 val searchResult = withContext(ioDispatcher) {
-                    aniDb.getSearchAnime(1, item.title, aniDb.getFilterList())
+                    animeKai.getSearchAnime(1, item.title, animeKai.getFilterList())
                 }
 
                 val normTarget = recommendationEngine.normalizeTitle(item.title)
@@ -580,14 +580,14 @@ class HomeScreenModel(
                     normTarget.isNotEmpty() && (normTarget == normCandidate || normCandidate.contains(normTarget) || normTarget.contains(normCandidate))
                 }
                 if (matchedAnime != null) {
-                    val localAnime = networkToLocalAnime.await(matchedAnime.toDomainAnime(AniDbSource.ID))
+                    val localAnime = networkToLocalAnime.await(matchedAnime.toDomainAnime(AnimeKaiSource.ID))
                     navigator.push(AnimeScreen(localAnime.id, fromSource = true))
                 } else {
                     // Fallback: Open search tab with query prefilled
                     navigator.push(SearchTab(initialQuery = item.title))
                 }
             } catch (e: Exception) {
-                logcat(LogPriority.ERROR, e) { "Failed to resolve anime from AniDB" }
+                logcat(LogPriority.ERROR, e) { "Failed to resolve anime from AnimeKai" }
                 navigator.push(SearchTab(initialQuery = item.title))
             }
         }
@@ -656,7 +656,11 @@ class HomeScreenModel(
     }
 }
 
-private fun HomeMediaItem.toAniDbUrlOrNull(): String? {
+private fun HomeMediaItem.toSourceUrlOrNull(): String? {
+    if (id.startsWith("animekai_")) {
+        val raw = id.removePrefix("animekai_").trim()
+        if (raw.isNotEmpty()) return raw
+    }
     if (id.startsWith("anidb_")) {
         val raw = id.removePrefix("anidb_").trim()
         if (raw.isNotEmpty()) return raw
@@ -676,7 +680,7 @@ private fun SAnime.toHomeMediaItem(): HomeMediaItem {
     }
 
     return HomeMediaItem(
-        id = "anidb_${url.trim()}",
+        id = "animekai_${url.trim()}",
         title = title,
         coverUrl = thumbnail_url,
         bannerUrl = null,

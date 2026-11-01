@@ -99,5 +99,14 @@ class PreferenceModule(val app: Application) : InjektModule {
         addSingletonFactory {
             eu.kanade.domain.recommendation.service.RecommendationPreferences(get())
         }
+        addSingletonFactory {
+            eu.kanade.domain.auth.service.AuthPreferences(get())
+        }
+        addSingletonFactory {
+            eu.kanade.tachiyomi.data.playback.PlaybackPreferences(get())
+        }
+        addSingletonFactory {
+            eu.kanade.domain.sync.SyncPreferences(get())
+        }
     }
 }

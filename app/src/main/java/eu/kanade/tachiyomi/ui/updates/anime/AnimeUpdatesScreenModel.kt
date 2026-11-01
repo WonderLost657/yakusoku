@@ -162,16 +162,9 @@ class AnimeUpdatesScreenModel(
         if (items.isEmpty()) return
         screenModelScope.launch {
             when (action) {
-                EpisodeDownloadAction.START -> {
-                    downloadEpisodes(items)
-                    if (items.any { it.downloadStateProvider() == AnimeDownload.State.ERROR }) {
-                        downloadManager.startDownloads()
-                    }
-                }
-                EpisodeDownloadAction.START_NOW -> {
-                    val episodeId = items.singleOrNull()?.update?.episodeId ?: return@launch
-                    startDownloadingNow(episodeId)
-                }
+                EpisodeDownloadAction.START,
+                EpisodeDownloadAction.START_NOW,
+                EpisodeDownloadAction.SHOW_QUALITIES -> Unit
                 EpisodeDownloadAction.CANCEL -> {
                     val episodeId = items.singleOrNull()?.update?.episodeId ?: return@launch
                     cancelDownload(episodeId)

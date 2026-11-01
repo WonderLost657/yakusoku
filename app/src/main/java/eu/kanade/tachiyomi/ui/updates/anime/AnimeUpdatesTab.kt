@@ -78,7 +78,7 @@ fun Screen.animeUpdatesTab(
                 onSelectAll = screenModel::toggleAllSelection,
                 onInvertSelection = screenModel::invertSelection,
                 onUpdateLibrary = screenModel::updateLibrary,
-                onDownloadEpisode = screenModel::downloadEpisodes,
+                onDownloadEpisode = { _, _ -> },
                 onMultiBookmarkClicked = screenModel::bookmarkUpdates,
                 onMultiFillermarkClicked = screenModel::fillermarkUpdates,
                 onMultiMarkAsSeenClicked = screenModel::markUpdatesSeen,

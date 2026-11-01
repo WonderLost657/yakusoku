@@ -9,6 +9,7 @@ import eu.kanade.tachiyomi.animesource.model.SAnimeEpisodeUpdate
 import eu.kanade.tachiyomi.animesource.model.SAnimeSeasonUpdate
 import eu.kanade.tachiyomi.animesource.model.SEpisode
 import eu.kanade.tachiyomi.animesource.model.Video
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.supervisorScope
 import rx.Observable
@@ -43,7 +44,19 @@ interface AnimeCatalogueSource : AnimeSource {
     ): SAnimeEpisodeUpdate = supervisorScope {
         val asyncAnime = if (fetchDetails) async { getAnimeDetails(anime) } else null
         val asyncEpisodes = if (fetchEpisodes) async { getEpisodeList(anime) } else null
-        SAnimeEpisodeUpdate(asyncAnime?.await() ?: anime, asyncEpisodes?.await() ?: episodes)
+        val updatedAnime = try {
+            asyncAnime?.await() ?: anime
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            anime
+        }
+        val updatedEpisodes = try {
+            asyncEpisodes?.await() ?: episodes
+        } catch (e: CancellationException) {
+            throw e
+        }
+        SAnimeEpisodeUpdate(updatedAnime, updatedEpisodes)
     }
 
     @Suppress("DEPRECATION")
@@ -55,7 +68,19 @@ interface AnimeCatalogueSource : AnimeSource {
     ): SAnimeSeasonUpdate = supervisorScope {
         val asyncAnime = if (fetchDetails) async { getAnimeDetails(anime) } else null
         val asyncSeasons = if (fetchSeasons) async { getSeasonList(anime) } else null
-        SAnimeSeasonUpdate(asyncAnime?.await() ?: anime, asyncSeasons?.await() ?: seasons)
+        val updatedAnime = try {
+            asyncAnime?.await() ?: anime
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            anime
+        }
+        val updatedSeasons = try {
+            asyncSeasons?.await() ?: seasons
+        } catch (e: CancellationException) {
+            throw e
+        }
+        SAnimeSeasonUpdate(updatedAnime, updatedSeasons)
     }
 
     override suspend fun getRelatedAnimeList(anime: SAnime): List<AnimeRelation> {

@@ -18,22 +18,20 @@ package eu.kanade.presentation.schedule
 
 import android.content.Intent
 import android.provider.Settings
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -47,39 +45,46 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ArrowForwardIos
 import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Schedule
-import androidx.compose.material.icons.outlined.Star
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.core.app.NotificationManagerCompat
 import coil3.compose.AsyncImage
+import eu.kanade.presentation.theme.CinematicDialogContainer
+import eu.kanade.presentation.theme.CinematicIconButton
+import eu.kanade.presentation.theme.CinematicPrimaryButton
+import eu.kanade.presentation.theme.CinematicSecondaryButton
+import eu.kanade.presentation.theme.CinematicShimmerBox
+import eu.kanade.presentation.theme.CinematicSurface
+import eu.kanade.presentation.theme.CinematicTag
 import eu.kanade.presentation.theme.CinematicTokens
+import eu.kanade.presentation.theme.RatingBadge
 import eu.kanade.tachiyomi.ui.schedule.ScheduleDay
 import eu.kanade.tachiyomi.ui.schedule.ScheduleEpisodeItem
 import tachiyomi.i18n.MR
@@ -88,9 +93,15 @@ import tachiyomi.presentation.core.components.material.AlertDialogContent
 import tachiyomi.presentation.core.i18n.stringResource
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+
+// =============================================================================
+// 1. Day of Week Horizontal Selector
+// =============================================================================
 
 @Composable
 fun ScheduleDayTabs(
@@ -120,64 +131,375 @@ fun ScheduleDayTabs(
     }
 
     LazyRow(
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         modifier = modifier.fillMaxWidth(),
     ) {
         items(displayedDays, key = { it.date.toString() }) { day ->
             val isSelected = (day.date == selectedDate)
+            val isToday = (day.date == LocalDate.now(ZoneId.systemDefault()))
             val hasEpisodes = (day.date in knownDatesWithEpisodes)
 
-            FilterChip(
-                selected = isSelected,
-                onClick = { onSelectDate(day.date) },
-                label = {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier.padding(vertical = 4.dp, horizontal = 4.dp),
-                    ) {
-                        Text(
-                            text = day.label,
-                            style = MaterialTheme.typography.labelLarge.copy(
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                            ),
-                        )
-                        Text(
-                            text = day.sublabel,
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontSize = 10.sp,
-                            ),
-                        )
-                        if (hasEpisodes) {
-                            Spacer(modifier = Modifier.height(2.dp))
-                            Box(
-                                modifier = Modifier
-                                    .size(4.dp)
-                                    .clip(CircleShape)
-                                    .background(
-                                        if (isSelected) MaterialTheme.colorScheme.onPrimary
-                                        else MaterialTheme.colorScheme.primary,
-                                    ),
+            val containerColor = if (isSelected) {
+                MaterialTheme.colorScheme.primaryContainer
+            } else {
+                CinematicTokens.SurfaceContainer
+            }
+            val contentColor = if (isSelected) {
+                MaterialTheme.colorScheme.onPrimaryContainer
+            } else {
+                CinematicTokens.TextPrimary
+            }
+            val borderStroke = if (isSelected) {
+                BorderStroke(1.dp, MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f))
+            } else {
+                BorderStroke(1.dp, CinematicTokens.SubtleBorder)
+            }
+            val minWidth = if (isSelected) 84.dp else 62.dp
+            val shape16 = RoundedCornerShape(16.dp)
+
+            Surface(
+                modifier = Modifier
+                    .defaultMinSize(minWidth = minWidth)
+                    .clip(shape16)
+                    .clickable { onSelectDate(day.date) }
+                    .then(
+                        if (isSelected) {
+                            Modifier.shadow(
+                                elevation = 8.dp,
+                                shape = shape16,
+                                ambientColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f),
+                                spotColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f),
                             )
-                        }
+                        } else {
+                            Modifier
+                        },
+                    ),
+                shape = shape16,
+                color = containerColor,
+                border = borderStroke,
+            ) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                    modifier = Modifier.padding(
+                        horizontal = if (isSelected) 14.dp else 10.dp,
+                        vertical = 8.dp,
+                    ),
+                ) {
+                    val labelText = if (isToday) "Today" else day.label.uppercase()
+                    Text(
+                        text = labelText,
+                        style = CinematicTokens.LabelTagStyle.copy(
+                            fontSize = 10.sp,
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                            letterSpacing = 1.sp,
+                            color = if (isSelected) contentColor.copy(alpha = 0.85f) else CinematicTokens.TextSecondary,
+                        ),
+                    )
+
+                    Spacer(modifier = Modifier.height(2.dp))
+
+                    val dayText = if (isSelected && isToday) "${day.date.dayOfMonth} ${day.date.month.name.take(3)}" else day.date.dayOfMonth.toString()
+                    Text(
+                        text = dayText,
+                        style = CinematicTokens.AnimeTitleMediumStyle.copy(
+                            fontSize = if (isSelected && isToday) 14.sp else 15.sp,
+                            fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.Bold,
+                            color = contentColor,
+                        ),
+                    )
+
+                    if (hasEpisodes) {
+                        Spacer(modifier = Modifier.height(3.dp))
+                        Box(
+                            modifier = Modifier
+                                .size(4.dp)
+                                .clip(CircleShape)
+                                .background(if (isSelected) contentColor else MaterialTheme.colorScheme.primaryContainer),
+                        )
                     }
-                },
-                shape = CinematicTokens.ShapePill,
-                border = if (!isSelected) {
-                    androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
-                } else {
-                    null
-                },
-                colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = MaterialTheme.colorScheme.primary,
-                    selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                    labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                }
+            }
+        }
+    }
+}
+
+// =============================================================================
+// 2. Timezone & Preference Status Pill Bar
+// =============================================================================
+
+@Composable
+fun ScheduleTimezoneBar(
+    zoneId: ZoneId,
+    is24Hour: Boolean = false,
+    modifier: Modifier = Modifier,
+) {
+    val localTime = remember {
+        val formatter = DateTimeFormatter.ofPattern(
+            if (is24Hour) "HH:mm" else "hh:mm a",
+            Locale.getDefault(),
+        )
+        LocalTime.now(zoneId).format(formatter)
+    }
+    val zoneName = remember {
+        zoneId.getDisplayName(java.time.format.TextStyle.SHORT, Locale.getDefault())
+    }
+
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        // Local Time Pill
+        Surface(
+            shape = CinematicTokens.ShapePill,
+            color = CinematicTokens.ElevatedSurface,
+            border = BorderStroke(1.dp, CinematicTokens.SubtleBorder),
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Schedule,
+                    contentDescription = null,
+                    tint = CinematicTokens.AccentGold,
+                    modifier = Modifier.size(13.dp),
+                )
+                Text(
+                    text = "Local Time: $localTime $zoneName",
+                    style = CinematicTokens.LabelTagStyle.copy(
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = CinematicTokens.TextPrimary,
+                    ),
+                )
+            }
+        }
+
+        // Sub & Dub / Broadcast source pill
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Text(
+                text = "SUB & DUB",
+                style = CinematicTokens.LabelTagStyle.copy(
+                    fontSize = 10.sp,
+                    color = CinematicTokens.TextSecondary,
                 ),
+            )
+            Box(
+                modifier = Modifier
+                    .size(6.dp)
+                    .clip(CircleShape)
+                    .background(CinematicTokens.AccentGold),
             )
         }
     }
 }
+
+// =============================================================================
+// 3. Section Header
+// =============================================================================
+
+@Composable
+fun ScheduleSectionHeader(
+    title: String,
+    modifier: Modifier = Modifier,
+) {
+    Text(
+        text = title,
+        style = CinematicTokens.sectionTitleStyle(),
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+    )
+}
+
+// =============================================================================
+// 4. Airing Timeline Card
+// =============================================================================
+
+@Composable
+fun ScheduleEpisodeCard(
+    item: ScheduleEpisodeItem,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val nowEpoch = remember { System.currentTimeMillis() / 1000L }
+    val isImminent = remember(item.airingAtEpoch, nowEpoch) {
+        // Highlight episodes airing within next 2 hours or within last 30 minutes
+        item.airingAtEpoch in (nowEpoch - 1800L)..(nowEpoch + 7200L)
+    }
+
+    CinematicSurface(
+        shape = RoundedCornerShape(16.dp),
+        backgroundColor = CinematicTokens.SurfaceContainer,
+        borderColor = if (isImminent) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f) else CinematicTokens.SubtleBorder,
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 5.dp)
+            .clickable(onClick = onClick),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(IntrinsicSize.Min),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            // Live Accent left bar
+            if (isImminent) {
+                Box(
+                    modifier = Modifier
+                        .width(4.dp)
+                        .fillMaxHeight()
+                        .padding(vertical = 8.dp)
+                        .background(
+                            MaterialTheme.colorScheme.primaryContainer,
+                            RoundedCornerShape(topEnd = 2.dp, bottomEnd = 2.dp),
+                        ),
+                )
+            }
+
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                // 80x112 Thumbnail
+                Box(
+                    modifier = Modifier
+                        .size(width = 80.dp, height = 112.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(CinematicTokens.SurfaceContainerHighest),
+                ) {
+                    AsyncImage(
+                        model = item.coverUrl,
+                        contentDescription = item.title,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+
+                    // 24m Duration tag in bottom-right
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .padding(4.dp),
+                    ) {
+                        CinematicTag(
+                            text = "24m",
+                            backgroundColor = CinematicTokens.SurfaceContainerLowest.copy(alpha = 0.85f),
+                            textColor = CinematicTokens.TextPrimary,
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.width(12.dp))
+
+                // Info Column with Airing Status, Title, Subtitle, and Progress Bar
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight(),
+                    verticalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        // Top Airing Status Row + Notification Bell
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(6.dp)
+                                        .clip(CircleShape)
+                                        .background(MaterialTheme.colorScheme.primaryContainer),
+                                )
+                                Text(
+                                    text = "${item.formattedTime} • ${item.countdownText}",
+                                    style = CinematicTokens.BodySmallStyle.copy(
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.primaryContainer,
+                                    ),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+
+                            CinematicIconButton(
+                                icon = Icons.Outlined.Notifications,
+                                contentDescription = "Notify",
+                                onClick = onClick,
+                                size = 28.dp,
+                                iconSize = 15.dp,
+                                containerColor = CinematicTokens.SurfaceContainerHighest.copy(alpha = 0.6f),
+                                border = BorderStroke(1.dp, CinematicTokens.SubtleBorder),
+                                tint = CinematicTokens.TextSecondary,
+                            )
+                        }
+
+                        // Title
+                        Text(
+                            text = item.title,
+                            style = CinematicTokens.AnimeTitleMediumStyle.copy(
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold,
+                            ),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+
+                        // Episode / Subtitle
+                        Text(
+                            text = "Episode ${item.episode}",
+                            style = CinematicTokens.BodySmallStyle.copy(
+                                fontSize = 11.sp,
+                                color = CinematicTokens.TextSecondary,
+                            ),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+
+                    // Countdown progress micro bar
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(4.dp)
+                            .clip(CircleShape)
+                            .background(CinematicTokens.SurfaceContainerHighest),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth(if (isImminent) 0.85f else 0.35f)
+                                .fillMaxHeight()
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.primaryContainer),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+// =============================================================================
+// 5. Dialogs (Calendar Picker & Airing Notifications)
+// =============================================================================
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -194,51 +516,49 @@ fun ScheduleDatePickerDialog(
     )
 
     Dialog(onDismissRequest = onDismissRequest) {
-        AlertDialogContent(
+        CinematicDialogContainer(
             modifier = Modifier.windowInsetsPadding(WindowInsets.systemBars),
-            title = {
+        ) {
+            Column(modifier = Modifier.padding(16.dp)) {
                 Text(
                     text = stringResource(AYMR.strings.action_select_date),
-                    style = MaterialTheme.typography.titleLarge,
+                    style = CinematicTokens.ScreenHeadingStyle.copy(fontSize = 20.sp),
+                    modifier = Modifier.padding(bottom = 12.dp),
                 )
-            },
-            content = {
-                Column {
-                    DatePicker(
-                        state = pickerState,
-                        title = null,
-                        headline = null,
-                        showModeToggle = false,
+
+                DatePicker(
+                    state = pickerState,
+                    title = null,
+                    headline = null,
+                    showModeToggle = false,
+                )
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                ) {
+                    CinematicSecondaryButton(
+                        text = stringResource(MR.strings.action_cancel),
+                        onClick = onDismissRequest,
                     )
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(start = 12.dp, top = 8.dp, end = 12.dp, bottom = 16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(
-                            8.dp,
-                            Alignment.End,
-                        ),
-                    ) {
-                        TextButton(onClick = onDismissRequest) {
-                            Text(text = stringResource(MR.strings.action_cancel))
-                        }
-                        TextButton(
-                            onClick = {
-                                pickerState.selectedDateMillis?.let { millis ->
-                                    val date = Instant.ofEpochMilli(millis)
-                                        .atZone(ZoneOffset.UTC)
-                                        .toLocalDate()
-                                    onDateSelected(date)
-                                }
-                                onDismissRequest()
-                            },
-                        ) {
-                            Text(text = stringResource(MR.strings.action_ok))
-                        }
-                    }
+
+                    CinematicPrimaryButton(
+                        text = stringResource(MR.strings.action_ok),
+                        onClick = {
+                            pickerState.selectedDateMillis?.let { millis ->
+                                val date = Instant.ofEpochMilli(millis)
+                                    .atZone(ZoneOffset.UTC)
+                                    .toLocalDate()
+                                onDateSelected(date)
+                            }
+                            onDismissRequest()
+                        },
+                    )
                 }
-            },
-        )
+            }
+        }
     }
 }
 
@@ -254,258 +574,134 @@ fun ScheduleNotificationDialog(
     }
 
     Dialog(onDismissRequest = onDismissRequest) {
-        AlertDialogContent(
-            title = {
+        CinematicDialogContainer {
+            Column(
+                modifier = Modifier.padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
                 Text(
                     text = stringResource(AYMR.strings.schedule_notifications_dialog_title),
-                    style = MaterialTheme.typography.titleLarge,
-                )
-            },
-            content = {
-                Column(
-                    modifier = Modifier.padding(horizontal = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
-                ) {
-                    Text(
-                        text = stringResource(AYMR.strings.schedule_notifications_dialog_desc),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-
-                    // Master toggle switch
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(CinematicTokens.ShapeCard)
-                            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
-                            .padding(horizontal = 14.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        Text(
-                            text = stringResource(AYMR.strings.pref_airing_notifications),
-                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                        Switch(
-                            checked = notificationsEnabled,
-                            onCheckedChange = { onToggleNotifications(it) },
-                        )
-                    }
-
-                    // System permission warning if disabled
-                    if (!systemNotificationsEnabled && notificationsEnabled) {
-                        Card(
-                            colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.4f),
-                            ),
-                            shape = CinematicTokens.ShapeCard,
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(12.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                Text(
-                                    text = stringResource(AYMR.strings.schedule_notifications_permission_required),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.error,
-                                )
-                                TextButton(
-                                    onClick = {
-                                        val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
-                                            putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
-                                        }
-                                        context.startActivity(intent)
-                                    },
-                                ) {
-                                    Text(
-                                        text = stringResource(AYMR.strings.schedule_notifications_permission_button),
-                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.End,
-                    ) {
-                        TextButton(onClick = onDismissRequest) {
-                            Text(text = stringResource(MR.strings.action_ok))
-                        }
-                    }
-                }
-            },
-        )
-    }
-}
-
-@Composable
-fun ScheduleEpisodeCard(
-    item: ScheduleEpisodeItem,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Card(
-        shape = CinematicTokens.ShapeCard,
-        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
-        ),
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 6.dp)
-            .clickable(onClick = onClick),
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            // Poster thumbnail
-            Box(
-                modifier = Modifier
-                    .width(CinematicTokens.ScheduleThumbnailWidth)
-                    .aspectRatio(CinematicTokens.PosterAspectRatio)
-                    .clip(CinematicTokens.ShapePoster)
-                    .background(MaterialTheme.colorScheme.surfaceVariant),
-            ) {
-                AsyncImage(
-                    model = item.coverUrl,
-                    contentDescription = item.title,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize(),
+                    style = CinematicTokens.ScreenHeadingStyle.copy(fontSize = 20.sp),
                 )
 
-                // Badge (Premiere or Episode)
-                Surface(
-                    color = if (item.isPremiere) MaterialTheme.colorScheme.primary else Color.Black.copy(alpha = 0.8f),
-                    shape = RoundedCornerShape(topStart = 4.dp, bottomEnd = CinematicTokens.RadiusSmall),
-                    modifier = Modifier.align(Alignment.TopStart),
-                ) {
-                    Text(
-                        text = if (item.isPremiere) "PREMIERE" else "EP ${item.episode}",
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 9.sp,
-                        ),
-                        color = Color.White,
-                        modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp),
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.width(14.dp))
-
-            // Metadata Column
-            Column(
-                modifier = Modifier.weight(1f),
-            ) {
-                // Title
                 Text(
-                    text = item.title,
-                    style = MaterialTheme.typography.titleMedium.copy(
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 15.sp,
-                    ),
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    text = stringResource(AYMR.strings.schedule_notifications_dialog_desc),
+                    style = CinematicTokens.BodyMediumStyle,
                 )
 
-                Spacer(modifier = Modifier.height(4.dp))
-
-                // Airing time & Countdown row
+                // Master toggle switch
                 Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(CinematicTokens.ShapeMedium)
+                        .background(CinematicTokens.SurfaceContainerHighest)
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Schedule,
-                        contentDescription = null,
-                        modifier = Modifier.size(13.dp),
-                        tint = MaterialTheme.colorScheme.primary,
-                    )
                     Text(
-                        text = item.formattedTime,
-                        style = MaterialTheme.typography.bodySmall.copy(
-                            fontWeight = FontWeight.SemiBold,
+                        text = stringResource(AYMR.strings.pref_airing_notifications),
+                        style = CinematicTokens.LabelLargeStyle.copy(fontWeight = FontWeight.SemiBold),
+                    )
+                    Switch(
+                        checked = notificationsEnabled,
+                        onCheckedChange = { onToggleNotifications(it) },
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = Color.White,
+                            checkedTrackColor = CinematicTokens.PrimaryCoral,
+                            uncheckedThumbColor = CinematicTokens.TextSecondary,
+                            uncheckedTrackColor = CinematicTokens.SurfaceContainer,
                         ),
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                    Text(
-                        text = "•",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Text(
-                        text = item.countdownText,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
 
-                Spacer(modifier = Modifier.height(4.dp))
-
-                // Genres & Rating
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    if (item.genres.isNotEmpty()) {
-                        Text(
-                            text = item.genres.take(2).joinToString(", "),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false),
-                        )
-                    }
-                    item.score?.let { score ->
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                imageVector = Icons.Outlined.Star,
-                                contentDescription = null,
-                                tint = CinematicTokens.StarGold,
-                                modifier = Modifier.size(12.dp),
-                            )
-                            Spacer(modifier = Modifier.width(2.dp))
+                // System permission warning if disabled
+                if (!systemNotificationsEnabled && notificationsEnabled) {
+                    Surface(
+                        color = CinematicTokens.CoralContainer,
+                        shape = CinematicTokens.ShapeMedium,
+                        border = BorderStroke(1.dp, CinematicTokens.PrimaryCoral.copy(alpha = 0.5f)),
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
                             Text(
-                                text = score,
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 11.sp,
-                                ),
-                                color = CinematicTokens.StarGold,
+                                text = stringResource(AYMR.strings.schedule_notifications_permission_required),
+                                style = CinematicTokens.BodySmallStyle.copy(color = CinematicTokens.PrimaryCoral),
+                            )
+                            CinematicSecondaryButton(
+                                text = stringResource(AYMR.strings.schedule_notifications_permission_button),
+                                onClick = {
+                                    val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+                                        putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                                    }
+                                    context.startActivity(intent)
+                                },
                             )
                         }
                     }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                ) {
+                    CinematicPrimaryButton(
+                        text = stringResource(MR.strings.action_ok),
+                        onClick = onDismissRequest,
+                    )
                 }
             }
         }
     }
 }
 
+// =============================================================================
+// 6. Loading Skeleton & Empty States
+// =============================================================================
+
 @Composable
-fun ScheduleSectionHeader(
-    title: String,
-    modifier: Modifier = Modifier,
-) {
-    Text(
-        text = title,
-        style = MaterialTheme.typography.titleMedium.copy(
-            fontWeight = FontWeight.Bold,
-            fontSize = 16.sp,
-            letterSpacing = (-0.1).sp,
-        ),
-        color = MaterialTheme.colorScheme.primary,
+fun ScheduleLoadingSkeleton(modifier: Modifier = Modifier) {
+    Column(
         modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-    )
+            .fillMaxSize()
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        // Day tabs shimmer
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            repeat(5) {
+                CinematicShimmerBox(
+                    modifier = Modifier
+                        .size(width = 62.dp, height = 56.dp),
+                    shape = CinematicTokens.ShapePill,
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        // Timezone pill shimmer
+        CinematicShimmerBox(
+            modifier = Modifier
+                .width(200.dp)
+                .height(24.dp),
+            shape = CinematicTokens.ShapePill,
+        )
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        // Episode cards shimmer
+        repeat(4) {
+            CinematicShimmerBox(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(96.dp),
+                shape = CinematicTokens.ShapeCard,
+            )
+        }
+    }
 }
 
 @Composable
@@ -518,45 +714,37 @@ fun ScheduleEmptyState(
             .fillMaxSize()
             .padding(32.dp),
     ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
+        CinematicSurface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = CinematicTokens.ShapeLarge,
+            backgroundColor = CinematicTokens.SurfaceContainer,
         ) {
-            Icon(
-                imageVector = Icons.Outlined.CalendarMonth,
-                contentDescription = null,
-                modifier = Modifier.size(56.dp),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-            )
-            Spacer(modifier = Modifier.height(16.dp))
-            Text(
-                text = "No scheduled releases for this day",
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-    }
-}
+            Column(
+                modifier = Modifier.padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.CalendarMonth,
+                    contentDescription = null,
+                    tint = CinematicTokens.PrimaryCoral,
+                    modifier = Modifier.size(44.dp),
+                )
 
-@Composable
-fun ScheduleLoadingSkeleton(modifier: Modifier = Modifier) {
-    val brush = CinematicTokens.shimmerBrush()
+                Text(
+                    text = stringResource(AYMR.strings.schedule_empty_day),
+                    style = CinematicTokens.AnimeTitleMediumStyle,
+                    color = CinematicTokens.TextPrimary,
+                    textAlign = TextAlign.Center,
+                )
 
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .padding(vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        repeat(5) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp)
-                    .height(96.dp)
-                    .clip(CinematicTokens.ShapeCard)
-                    .background(brush),
-            )
+                Text(
+                    text = "No television broadcast episodes scheduled for this date in your local timezone.",
+                    style = CinematicTokens.BodySmallStyle,
+                    color = CinematicTokens.TextSecondary,
+                    textAlign = TextAlign.Center,
+                )
+            }
         }
     }
 }

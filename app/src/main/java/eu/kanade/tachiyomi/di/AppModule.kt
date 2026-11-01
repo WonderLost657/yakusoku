@@ -13,7 +13,15 @@ import data.Mangas
 import dataanime.Animehistory
 import dataanime.Animes
 import dataanime.Episodes
+import eu.kanade.domain.auth.service.AuthManager
+import eu.kanade.domain.auth.service.AuthPreferences
 import eu.kanade.domain.track.anime.store.DelayedAnimeTrackingStore
+import eu.kanade.tachiyomi.data.auth.AuthClient
+import eu.kanade.tachiyomi.data.auth.AuthInterceptor
+import eu.kanade.tachiyomi.data.auth.NetworkAuthClient
+import eu.kanade.tachiyomi.data.auth.SupabaseAuthClient
+import eu.kanade.tachiyomi.data.auth.storage.AndroidKeystoreTokenStorage
+import eu.kanade.tachiyomi.data.auth.storage.TokenStorage
 import eu.kanade.domain.track.manga.store.DelayedMangaTrackingStore
 import eu.kanade.tachiyomi.BuildConfig
 import eu.kanade.tachiyomi.data.cache.AnimeBackgroundCache
@@ -239,6 +247,75 @@ class AppModule(val app: Application) : InjektModule {
 
         addSingletonFactory { TorrentServerApi(get(), get()) }
         addSingletonFactory { TorrentServerUtils(get(), get()) }
+
+        addSingletonFactory<TokenStorage> { AndroidKeystoreTokenStorage(preferenceStore = get(), json = get()) }
+        addSingletonFactory {
+            AuthInterceptor(
+                tokenStorage = get(),
+                authHostProvider = { get<AuthPreferences>().authApiHost().get() },
+            )
+        }
+        addSingletonFactory<AuthClient> {
+            SupabaseAuthClient(
+                okHttpClient = get<NetworkHelper>().client,
+                authPreferences = get(),
+                json = get(),
+            )
+        }
+        addSingletonFactory {
+            AuthManager(
+                authClient = get(),
+                tokenStorage = get(),
+                authPreferences = get(),
+                syncPreferences = get(),
+            )
+        }
+        addSingletonFactory {
+            eu.kanade.tachiyomi.data.sync.SyncClient(
+                okHttpClient = get<NetworkHelper>().client,
+                authPreferences = get(),
+                json = get(),
+            )
+        }
+        addSingletonFactory {
+            eu.kanade.tachiyomi.data.sync.SyncManager(
+                syncClient = get(),
+                syncPreferences = get(),
+                authManager = get(),
+                tokenStorage = get(),
+                animeRepository = get(),
+                episodeRepository = get(),
+                uiPreferences = get(),
+                playerPreferences = get(),
+                audioPreferences = get(),
+            )
+        }
+
+        addSingletonFactory<eu.kanade.tachiyomi.data.playback.jellyfin.JellyfinTokenStorage> {
+            eu.kanade.tachiyomi.data.playback.jellyfin.AndroidKeystoreJellyfinTokenStorage(
+                preferenceStore = get(),
+            )
+        }
+        addSingletonFactory {
+            eu.kanade.tachiyomi.data.playback.jellyfin.JellyfinApiClient(
+                client = get<NetworkHelper>().client,
+                json = get(),
+            )
+        }
+        addSingletonFactory {
+            eu.kanade.tachiyomi.data.playback.jellyfin.JellyfinPlaybackResolver(
+                apiClient = get(),
+                preferences = get(),
+                tokenStorage = get(),
+                json = get(),
+            )
+        }
+        addSingletonFactory {
+            eu.kanade.tachiyomi.data.playback.PlaybackManager(
+                playbackPreferences = get(),
+                resolvers = listOf(get<eu.kanade.tachiyomi.data.playback.jellyfin.JellyfinPlaybackResolver>()),
+            )
+        }
 
         // Asynchronously init expensive components for a faster cold start
         ContextCompat.getMainExecutor(app).execute {

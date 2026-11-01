@@ -40,6 +40,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.font.FontWeight
+import eu.kanade.presentation.theme.CinematicTokens
 import dev.vivvvek.seeker.Seeker
 import dev.vivvvek.seeker.SeekerDefaults
 import dev.vivvvek.seeker.Segment
@@ -103,7 +105,7 @@ fun SeekbarWithTimers(
                 clickEvent()
                 positionTimerOnClick()
             },
-            modifier = Modifier.width(92.dp),
+            modifier = Modifier.width(80.dp),
         )
         Seeker(
             value = position.coerceIn(0f, duration),
@@ -129,10 +131,10 @@ fun SeekbarWithTimers(
                 },
             modifier = Modifier.weight(1f),
             colors = SeekerDefaults.seekerColors(
-                progressColor = MaterialTheme.colorScheme.primary,
-                thumbColor = MaterialTheme.colorScheme.primary,
-                trackColor = MaterialTheme.colorScheme.background,
-                readAheadColor = MaterialTheme.colorScheme.inversePrimary,
+                progressColor = CinematicTokens.PrimaryCoral,
+                thumbColor = CinematicTokens.PrimaryCoral,
+                trackColor = Color.White.copy(alpha = 0.20f),
+                readAheadColor = Color.White.copy(alpha = 0.35f),
             ),
         )
         VideoTimer(
@@ -142,7 +144,7 @@ fun SeekbarWithTimers(
                 clickEvent()
                 durationTimerOnCLick()
             },
-            modifier = Modifier.width(92.dp),
+            modifier = Modifier.width(80.dp),
         )
     }
 }
@@ -165,7 +167,10 @@ fun VideoTimer(
             )
             .wrapContentHeight(Alignment.CenterVertically),
         text = Utils.prettyTime(value.toInt(), isInverted),
-        color = Color.White,
+        style = CinematicTokens.LabelMediumStyle.copy(
+            color = CinematicTokens.TextPrimary,
+            fontWeight = FontWeight.SemiBold,
+        ),
         textAlign = TextAlign.Center,
     )
 }

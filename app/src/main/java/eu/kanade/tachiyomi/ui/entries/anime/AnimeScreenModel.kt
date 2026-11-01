@@ -120,7 +120,7 @@ import uy.kohesive.injekt.api.get
 import java.util.Calendar
 import kotlin.math.floor
 import eu.kanade.domain.entries.anime.model.toDomainAnime
-import eu.kanade.tachiyomi.animesource.builtin.anidb.AniDbSource
+import eu.kanade.tachiyomi.animesource.builtin.animekai.AnimeKaiSource
 import eu.kanade.tachiyomi.ui.entries.anime.model.AnimeSeriesGroup
 import eu.kanade.tachiyomi.ui.entries.anime.model.AnimeSeriesInstallment
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -282,7 +282,11 @@ class AnimeScreenModel(
             val needRefreshSeason = seasons.isEmpty() && anime.fetchType == FetchType.Seasons
 
             val initialInstallment = initialSeriesGroup?.installments?.firstOrNull {
-                it.id == "anidb_${anime.url}" || it.id == anime.url || it.id.removePrefix("anidb_") == anime.url
+                it.id == "animekai_${anime.url}" ||
+                    it.id.removePrefix("animekai_") == anime.url ||
+                    it.id == "anidb_${anime.url}" ||
+                    it.id.removePrefix("anidb_") == anime.url ||
+                    it.id == anime.url
             } ?: initialSeriesGroup?.defaultInstallment ?: initialSeriesGroup?.installments?.firstOrNull()
 
             // Show what we have earlier
@@ -357,14 +361,14 @@ class AnimeScreenModel(
                 )
             }
             try {
-                val targetUrl = target.id.removePrefix("anidb_").trim()
+                val targetUrl = target.id.removePrefix("animekai_").removePrefix("anidb_").trim()
                 val sAnime = SAnime.create().apply {
                     url = targetUrl
                     title = target.title
                     thumbnail_url = target.coverUrl
                     description = target.description
                 }
-                val localTargetAnime = networkToLocalAnime.await(sAnime.toDomainAnime(AniDbSource.ID))
+                val localTargetAnime = networkToLocalAnime.await(sAnime.toDomainAnime(AnimeKaiSource.ID))
                 val targetSource = sourceManager.getOrStub(localTargetAnime.source)
 
                 currentAnimeId.value = localTargetAnime.id
@@ -472,9 +476,11 @@ class AnimeScreenModel(
         } catch (e: Exception) {
             val message = when (e) {
                 is NoEpisodesException -> {
+                    if (!manualFetch) return
                     context.stringResource(AYMR.strings.no_episodes_error)
                 }
                 is NoSeasonsException -> {
+                    if (!manualFetch) return
                     context.stringResource(AYMR.strings.no_seasons_error)
                 }
                 else -> {
@@ -484,7 +490,19 @@ class AnimeScreenModel(
             }
 
             screenModelScope.launch {
-                snackbarHostState.showSnackbar(message = message)
+                val actionLabel = if (e !is NoEpisodesException && e !is NoSeasonsException) {
+                    context.stringResource(MR.strings.action_retry)
+                } else {
+                    null
+                }
+                val result = snackbarHostState.showSnackbar(
+                    message = message,
+                    actionLabel = actionLabel,
+                    withDismissAction = true,
+                )
+                if (result == SnackbarResult.ActionPerformed) {
+                    fetchAllFromSource(manualFetch = true)
+                }
             }
         }
     }
@@ -933,16 +951,9 @@ class AnimeScreenModel(
         action: EpisodeDownloadAction,
     ) {
         when (action) {
-            EpisodeDownloadAction.START -> {
-                startDownload(items.map { it.episode }, false)
-                if (items.any { it.downloadState == AnimeDownload.State.ERROR }) {
-                    downloadManager.startDownloads()
-                }
-            }
-            EpisodeDownloadAction.START_NOW -> {
-                val episode = items.singleOrNull()?.episode ?: return
-                startDownload(listOf(episode), true)
-            }
+            EpisodeDownloadAction.START,
+            EpisodeDownloadAction.START_NOW,
+            EpisodeDownloadAction.SHOW_QUALITIES -> Unit
             EpisodeDownloadAction.CANCEL -> {
                 val episodeId = items.singleOrNull()?.id ?: return
                 cancelDownload(episodeId)
@@ -950,25 +961,10 @@ class AnimeScreenModel(
             EpisodeDownloadAction.DELETE -> {
                 deleteEpisodes(items.map { it.episode })
             }
-            EpisodeDownloadAction.SHOW_QUALITIES -> {
-                val episode = items.singleOrNull()?.episode ?: return
-                showQualitiesDialog(episode)
-            }
         }
     }
 
     fun runDownloadAction(action: DownloadAction) {
-        val episodesToDownload = when (action) {
-            DownloadAction.NEXT_1_ITEM -> getUnseenEpisodesSorted().take(1)
-            DownloadAction.NEXT_5_ITEMS -> getUnseenEpisodesSorted().take(5)
-            DownloadAction.NEXT_10_ITEMS -> getUnseenEpisodesSorted().take(10)
-            DownloadAction.NEXT_25_ITEMS -> getUnseenEpisodesSorted().take(25)
-
-            DownloadAction.UNVIEWED_ITEMS -> getUnseenEpisodes()
-        }
-        if (episodesToDownload.isNotEmpty()) {
-            startDownload(episodesToDownload, false)
-        }
     }
 
     private fun cancelDownload(episodeId: Long) {

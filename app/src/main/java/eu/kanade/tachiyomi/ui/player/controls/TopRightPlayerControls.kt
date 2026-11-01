@@ -17,23 +17,36 @@
 
 package eu.kanade.tachiyomi.ui.player.controls
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Audiotrack
+import androidx.compose.material.icons.filled.AspectRatio
+import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.HighQuality
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Subtitles
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material.icons.filled.VideoLibrary
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import eu.kanade.presentation.theme.CinematicIconButton
+import eu.kanade.presentation.theme.CinematicTokens
 import eu.kanade.tachiyomi.ui.player.controls.components.AutoPlaySwitch
-import eu.kanade.tachiyomi.ui.player.controls.components.ControlsButton
-import tachiyomi.presentation.core.components.material.padding
 
 @Composable
 fun TopRightPlayerControls(
@@ -44,14 +57,27 @@ fun TopRightPlayerControls(
     // subtitles
     onSubtitlesClick: () -> Unit,
     onSubtitlesLongClick: () -> Unit,
+    currentSubtitleTrackText: String? = null,
 
     // audio
     onAudioClick: () -> Unit,
     onAudioLongClick: () -> Unit,
+    currentAudioTrackText: String? = null,
 
     // video
     onQualityClick: () -> Unit,
     isEpisodeOnline: Boolean?,
+
+    // aspect ratio
+    onAspectClick: (() -> Unit)? = null,
+
+    // playback speed
+    playbackSpeed: Float? = null,
+    onPlaybackSpeedClick: (() -> Unit)? = null,
+    onPlaybackSpeedLongClick: (() -> Unit)? = null,
+
+    // episodes drawer trigger
+    onEpisodesClick: (() -> Unit)? = null,
 
     // more
     onMoreClick: () -> Unit,
@@ -59,43 +85,185 @@ fun TopRightPlayerControls(
 
     modifier: Modifier = Modifier,
 ) {
+    val clickEvent = LocalPlayerButtonsClickEvent.current
+
     Row(
-        modifier,
+        modifier = modifier,
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.Absolute.SpaceEvenly,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         AutoPlaySwitch(
             isChecked = autoPlayEnabled,
             onToggleAutoPlay = onToggleAutoPlay,
             modifier = Modifier
-                .padding(vertical = MaterialTheme.padding.medium, horizontal = MaterialTheme.padding.mediumSmall)
-                .size(width = 48.dp, height = 24.dp),
+                .padding(end = 4.dp)
+                .size(width = 44.dp, height = 24.dp),
         )
-        ControlsButton(
-            icon = Icons.Default.Subtitles,
-            onClick = onSubtitlesClick,
-            onLongClick = onSubtitlesLongClick,
-            horizontalSpacing = MaterialTheme.padding.mediumSmall,
-        )
-        ControlsButton(
-            icon = Icons.Default.Audiotrack,
+
+        // Authoritative Stitch Audio Selector Pill
+        FrostedTrackPill(
+            icon = Icons.Filled.GraphicEq,
+            iconTint = CinematicTokens.AccentGold,
+            text = currentAudioTrackText ?: "Audio",
             onClick = onAudioClick,
             onLongClick = onAudioLongClick,
-            horizontalSpacing = MaterialTheme.padding.mediumSmall,
         )
+
+        // Authoritative Stitch Subtitles Selector Pill
+        FrostedTrackPill(
+            icon = Icons.Filled.Subtitles,
+            iconTint = CinematicTokens.PrimaryCoral,
+            text = currentSubtitleTrackText ?: "Subtitles",
+            onClick = onSubtitlesClick,
+            onLongClick = onSubtitlesLongClick,
+        )
+
+        // Authoritative Stitch Playback Speed Pill
+        if (playbackSpeed != null && onPlaybackSpeedClick != null) {
+            Surface(
+                modifier = Modifier
+                    .clip(CinematicTokens.ShapePill)
+                    .combinedClickable(
+                        onClick = {
+                            clickEvent()
+                            onPlaybackSpeedClick()
+                        },
+                        onLongClick = onPlaybackSpeedLongClick,
+                    ),
+                shape = CinematicTokens.ShapePill,
+                color = CinematicTokens.SurfaceContainerLowest.copy(alpha = 0.60f),
+                border = BorderStroke(1.dp, CinematicTokens.SubtleBorder.copy(alpha = 0.6f)),
+            ) {
+                Text(
+                    text = "${playbackSpeed}x",
+                    style = CinematicTokens.LabelMediumStyle.copy(
+                        fontWeight = FontWeight.SemiBold,
+                        color = CinematicTokens.TextPrimary,
+                    ),
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+                )
+            }
+        }
+
+        // Authoritative Stitch Episodes Drawer Trigger Pill
+        if (onEpisodesClick != null) {
+            Surface(
+                modifier = Modifier
+                    .clip(CinematicTokens.ShapePill)
+                    .clickable {
+                        clickEvent()
+                        onEpisodesClick()
+                    },
+                shape = CinematicTokens.ShapePill,
+                color = CinematicTokens.SurfaceContainerLowest.copy(alpha = 0.60f),
+                border = BorderStroke(1.dp, CinematicTokens.SubtleBorder.copy(alpha = 0.6f)),
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.VideoLibrary,
+                        contentDescription = null,
+                        tint = CinematicTokens.PrimaryCoral,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Text(
+                        text = "Episodes",
+                        style = CinematicTokens.LabelMediumStyle.copy(
+                            fontWeight = FontWeight.Medium,
+                            color = CinematicTokens.TextPrimary,
+                        ),
+                    )
+                }
+            }
+        }
+
         if (isEpisodeOnline == true) {
-            ControlsButton(
+            CinematicIconButton(
                 icon = Icons.Default.HighQuality,
+                contentDescription = "Quality",
                 onClick = onQualityClick,
-                onLongClick = onQualityClick,
-                horizontalSpacing = MaterialTheme.padding.mediumSmall,
+                size = 40.dp,
+                iconSize = 20.dp,
+                tint = CinematicTokens.TextPrimary,
+                containerColor = CinematicTokens.SurfaceContainerLowest.copy(alpha = 0.60f),
+                border = BorderStroke(1.dp, CinematicTokens.SubtleBorder.copy(alpha = 0.6f)),
             )
         }
-        ControlsButton(
+
+        if (onAspectClick != null) {
+            CinematicIconButton(
+                icon = Icons.Default.AspectRatio,
+                contentDescription = "Aspect Ratio",
+                onClick = onAspectClick,
+                size = 40.dp,
+                iconSize = 20.dp,
+                tint = CinematicTokens.TextPrimary,
+                containerColor = CinematicTokens.SurfaceContainerLowest.copy(alpha = 0.60f),
+                border = BorderStroke(1.dp, CinematicTokens.SubtleBorder.copy(alpha = 0.6f)),
+            )
+        }
+
+        CinematicIconButton(
             icon = Icons.Default.MoreVert,
+            contentDescription = "More Options",
             onClick = onMoreClick,
-            onLongClick = onMoreLongClick,
-            horizontalSpacing = MaterialTheme.padding.mediumSmall,
+            size = 40.dp,
+            iconSize = 20.dp,
+            tint = CinematicTokens.TextPrimary,
+            containerColor = CinematicTokens.SurfaceContainerLowest.copy(alpha = 0.60f),
+            border = BorderStroke(1.dp, CinematicTokens.SubtleBorder.copy(alpha = 0.6f)),
         )
+    }
+}
+
+@Composable
+private fun FrostedTrackPill(
+    icon: ImageVector,
+    iconTint: Color,
+    text: String,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit = {},
+    modifier: Modifier = Modifier,
+) {
+    val clickEvent = LocalPlayerButtonsClickEvent.current
+    Surface(
+        modifier = modifier
+            .clip(CinematicTokens.ShapePill)
+            .combinedClickable(
+                onClick = {
+                    clickEvent()
+                    onClick()
+                },
+                onLongClick = onLongClick,
+            ),
+        shape = CinematicTokens.ShapePill,
+        color = CinematicTokens.SurfaceContainerLowest.copy(alpha = 0.60f),
+        border = BorderStroke(1.dp, CinematicTokens.SubtleBorder.copy(alpha = 0.6f)),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = iconTint,
+                modifier = Modifier.size(16.dp),
+            )
+            Text(
+                text = text,
+                style = CinematicTokens.LabelMediumStyle.copy(
+                    fontWeight = FontWeight.SemiBold,
+                    color = CinematicTokens.TextPrimary,
+                ),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.widthIn(max = 120.dp),
+            )
+        }
     }
 }

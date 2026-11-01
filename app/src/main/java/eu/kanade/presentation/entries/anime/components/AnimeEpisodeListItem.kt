@@ -1,67 +1,83 @@
+/*
+ * Copyright 2026 Yakusoku Contributors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
 package eu.kanade.presentation.entries.anime.components
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Label
-import androidx.compose.material.icons.automirrored.outlined.LabelOff
 import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.outlined.BookmarkAdd
 import androidx.compose.material.icons.outlined.BookmarkRemove
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Done
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.FileDownloadOff
-import androidx.compose.material.icons.outlined.NewLabel
 import androidx.compose.material.icons.outlined.RemoveDone
+import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LocalContentColor
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ProvideTextStyle
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.contentColorFor
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.crossfade
-import eu.kanade.presentation.entries.components.DotSeparatorText
-import eu.kanade.presentation.entries.components.ItemCover
+import eu.kanade.presentation.theme.CinematicLinearProgressIndicator
+import eu.kanade.presentation.theme.CinematicTag
+import eu.kanade.presentation.theme.CinematicTokens
 import eu.kanade.tachiyomi.data.download.anime.model.AnimeDownload
 import me.saket.swipe.SwipeableActionsBox
 import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
-import tachiyomi.presentation.core.components.material.DISABLED_ALPHA
-import tachiyomi.presentation.core.components.material.SECONDARY_ALPHA
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.util.secondaryItemAlpha
-import tachiyomi.presentation.core.util.selectedBackground
 
+/**
+ * Authoritative 16:9 cinematic episode card adhering to Google Stitch specifications.
+ */
 @Composable
 fun AnimeEpisodeListItem(
     title: String,
@@ -85,6 +101,10 @@ fun AnimeEpisodeListItem(
     onDownloadClick: ((EpisodeDownloadAction) -> Unit)?,
     onEpisodeSwipe: (LibraryPreferences.EpisodeSwipeAction) -> Unit,
     modifier: Modifier = Modifier,
+    episodeNumber: Double = 0.0,
+    totalSeconds: Long = 0L,
+    lastSecondSeen: Long = 0L,
+    fallbackCoverUrl: String? = null,
 ) {
     val start = getSwipeAction(
         action = episodeSwipeStartAction,
@@ -92,7 +112,7 @@ fun AnimeEpisodeListItem(
         bookmark = bookmark,
         fillermark = fillermark,
         downloadState = downloadStateProvider(),
-        background = MaterialTheme.colorScheme.primaryContainer,
+        background = CinematicTokens.SecondaryContainer,
         onSwipe = { onEpisodeSwipe(episodeSwipeStartAction) },
     )
     val end = getSwipeAction(
@@ -101,101 +121,95 @@ fun AnimeEpisodeListItem(
         bookmark = bookmark,
         fillermark = fillermark,
         downloadState = downloadStateProvider(),
-        background = MaterialTheme.colorScheme.primaryContainer,
+        background = CinematicTokens.SecondaryContainer,
         onSwipe = { onEpisodeSwipe(episodeSwipeEndAction) },
     )
+
+    val cardShape = RoundedCornerShape(16.dp)
+    val cardBackground = if (selected) {
+        CinematicTokens.SecondaryContainer
+    } else {
+        CinematicTokens.SurfaceContainer
+    }
+    val cardBorder = if (selected) {
+        BorderStroke(1.dp, CinematicTokens.PrimaryCoral)
+    } else {
+        BorderStroke(1.dp, CinematicTokens.SubtleBorder)
+    }
 
     SwipeableActionsBox(
         modifier = modifier.clipToBounds(),
         startActions = listOfNotNull(start),
         endActions = listOfNotNull(end),
         swipeThreshold = swipeActionThreshold,
-        backgroundUntilSwipeThreshold = MaterialTheme.colorScheme.surfaceContainerLowest,
+        backgroundUntilSwipeThreshold = CinematicTokens.SurfaceContainerLowest,
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
+        Surface(
+            shape = cardShape,
+            color = cardBackground,
+            border = cardBorder,
             modifier = Modifier
-                .selectedBackground(selected)
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 4.dp)
                 .combinedClickable(
                     onClick = onClick,
                     onLongClick = onLongClick,
-                )
-                .padding(start = 16.dp, top = 12.dp, end = 8.dp, bottom = 12.dp),
+                ),
         ) {
-            if (previewUrl.isNullOrBlank() && summary.isNullOrBlank()) {
-                SimpleEpisodeListItemImpl(
-                    title = title,
-                    date = date,
-                    watchProgress = watchProgress,
-                    fillermark = fillermark,
-                    scanlator = scanlator,
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                // 16:9 Thumbnail Container
+                Episode169Thumbnail(
+                    previewUrl = previewUrl ?: fallbackCoverUrl,
                     seen = seen,
-                    bookmark = bookmark,
-                    downloadIndicatorEnabled = downloadIndicatorEnabled,
-                    downloadStateProvider = downloadStateProvider,
-                    downloadProgressProvider = downloadProgressProvider,
-                    onDownloadClick = onDownloadClick,
+                    inProgress = (!seen && lastSecondSeen > 0L),
+                    progressFraction = if (seen) {
+                        1f
+                    } else if (totalSeconds > 0L && lastSecondSeen > 0L) {
+                        (lastSecondSeen.toFloat() / totalSeconds.toFloat()).coerceIn(0f, 1f)
+                    } else {
+                        null
+                    },
+                    durationText = if (totalSeconds > 0L) {
+                        "${totalSeconds / 60}m"
+                    } else {
+                        null
+                    },
                 )
-                return@Row
-            }
 
-            Column {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(2.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                // Metadata Column
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
-                    EpisodeThumbnail(previewUrl = previewUrl)
-
-                    Column {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            val titleLines = if (previewUrl == null) 1 else 2
-                            Text(
-                                text = title,
-                                style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 14.sp),
-                                modifier = Modifier.weight(1f),
-                                maxLines = titleLines,
-                                minLines = titleLines,
-                                overflow = TextOverflow.Ellipsis,
-                                color = LocalContentColor.current.copy(alpha = if (seen) DISABLED_ALPHA else 1f),
-                            )
-
-                            if (previewUrl == null) {
-                                BookmarkDownloadIcons(
-                                    bookmark = bookmark,
-                                    downloadIndicatorEnabled = downloadIndicatorEnabled,
-                                    downloadStateProvider = downloadStateProvider,
-                                    downloadProgressProvider = downloadProgressProvider,
-                                    onDownloadClick = onDownloadClick,
-                                )
+                    // Top row: EPISODE 01 + Download / Bookmark icons
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        val episodeLabel = if (episodeNumber > 0.0) {
+                            if (episodeNumber % 1.0 == 0.0) {
+                                String.format(java.util.Locale.US, "EPISODE %02d", episodeNumber.toInt())
+                            } else {
+                                "EPISODE $episodeNumber"
                             }
+                        } else {
+                            "EPISODE"
                         }
-
-                        EpisodeSummary(
-                            seen = seen,
-                            isAnyEpisodeSelected = isAnyEpisodeSelected,
-                            summary = summary,
+                        Text(
+                            text = episodeLabel,
+                            style = CinematicTokens.LabelTagStyle.copy(
+                                color = if (seen) CinematicTokens.TextSecondary else CinematicTokens.PrimaryCoral,
+                                fontWeight = FontWeight.Bold,
+                            ),
                         )
-                    }
-                }
 
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    EpisodeInformation(
-                        seen = seen,
-                        date = date,
-                        watchProgress = watchProgress,
-                        fillermark = fillermark,
-                        scanlator = scanlator,
-                    )
-
-                    if (previewUrl != null) {
                         BookmarkDownloadIcons(
                             bookmark = bookmark,
                             downloadIndicatorEnabled = downloadIndicatorEnabled,
@@ -204,6 +218,79 @@ fun AnimeEpisodeListItem(
                             onDownloadClick = onDownloadClick,
                         )
                     }
+
+                    // Episode Title
+                    Text(
+                        text = title,
+                        style = CinematicTokens.LabelLargeStyle.copy(
+                            fontWeight = FontWeight.Bold,
+                            color = if (seen) CinematicTokens.TextSecondary else CinematicTokens.TextPrimary,
+                        ),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+
+                    // Episode Summary (1 line)
+                    if (!summary.isNullOrBlank()) {
+                        Text(
+                            text = summary,
+                            style = CinematicTokens.BodySmallStyle.copy(
+                                color = CinematicTokens.TextSecondary.copy(alpha = 0.7f),
+                                fontSize = 11.sp,
+                                lineHeight = 14.sp,
+                            ),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+
+                    // Bottom Status Row: Finished • Watched ... or in progress or date
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 2.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        val statusText = when {
+                            seen -> if (date != null) "Watched • $date" else "Watched"
+                            watchProgress != null -> if (date != null) "$watchProgress • $date" else watchProgress
+                            date != null -> date
+                            else -> "Unwatched"
+                        }
+                        val statusColor = when {
+                            seen -> CinematicTokens.AccentGold
+                            watchProgress != null -> CinematicTokens.PrimaryCoral
+                            else -> CinematicTokens.TextSecondary
+                        }
+                        Text(
+                            text = statusText,
+                            style = CinematicTokens.LabelTagStyle.copy(
+                                color = statusColor,
+                                fontWeight = FontWeight.Medium,
+                            ),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false),
+                        )
+
+                        if (fillermark) {
+                            CinematicTag(
+                                text = stringResource(AYMR.strings.filler),
+                                backgroundColor = CinematicTokens.SecondaryContainer,
+                                textColor = CinematicTokens.PrimaryCoral,
+                            )
+                        } else if (scanlator != null) {
+                            Text(
+                                text = scanlator,
+                                style = CinematicTokens.LabelTagStyle.copy(
+                                    color = CinematicTokens.TextSecondary.copy(alpha = 0.7f),
+                                ),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -211,48 +298,161 @@ fun AnimeEpisodeListItem(
 }
 
 @Composable
-private fun RowScope.SimpleEpisodeListItemImpl(
-    title: String,
-    date: String?,
-    watchProgress: String?,
-    fillermark: Boolean,
-    scanlator: String?,
+private fun Episode169Thumbnail(
+    previewUrl: String?,
     seen: Boolean,
-    bookmark: Boolean,
-    downloadIndicatorEnabled: Boolean,
-    downloadStateProvider: () -> AnimeDownload.State,
-    downloadProgressProvider: () -> Int,
-    onDownloadClick: ((EpisodeDownloadAction) -> Unit)?,
+    inProgress: Boolean,
+    progressFraction: Float?,
+    durationText: String?,
+) {
+    Box(
+        modifier = Modifier
+            .width(132.dp)
+            .aspectRatio(16f / 9f)
+            .clip(RoundedCornerShape(8.dp))
+            .background(CinematicTokens.SurfaceContainerHighest),
+    ) {
+        if (!previewUrl.isNullOrBlank()) {
+            AsyncImage(
+                model = ImageRequest.Builder(LocalContext.current)
+                    .data(previewUrl)
+                    .crossfade(true)
+                    .build(),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.matchParentSize(),
+            )
+        }
+
+        // Dark dimming overlay if seen
+        if (seen) {
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .background(Color.Black.copy(alpha = 0.35f)),
+            )
+        }
+
+        // Top-left watched checkmark badge
+        if (seen) {
+            Box(
+                modifier = Modifier
+                    .padding(4.dp)
+                    .size(20.dp)
+                    .clip(CircleShape)
+                    .background(CinematicTokens.Surface.copy(alpha = 0.85f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.CheckCircle,
+                    contentDescription = null,
+                    tint = CinematicTokens.PrimaryCoral,
+                    modifier = Modifier.size(16.dp),
+                )
+            }
+        }
+
+        // In-progress center play icon
+        if (inProgress) {
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .background(Color.Black.copy(alpha = 0.25f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(28.dp)
+                        .clip(CircleShape)
+                        .background(CinematicTokens.PrimaryCoral.copy(alpha = 0.9f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.PlayArrow,
+                        contentDescription = null,
+                        tint = CinematicTokens.OnPrimaryCoral,
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
+            }
+        }
+
+        // Bottom-right duration badge
+        if (durationText != null) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(end = 4.dp, bottom = if (progressFraction != null) 6.dp else 4.dp),
+            ) {
+                CinematicTag(
+                    text = durationText,
+                    backgroundColor = CinematicTokens.SurfaceContainerLowest.copy(alpha = 0.85f),
+                    textColor = CinematicTokens.AccentGold,
+                )
+            }
+        }
+
+        // Bottom progress bar
+        if (progressFraction != null && progressFraction > 0f) {
+            CinematicLinearProgressIndicator(
+                progress = progressFraction.coerceIn(0f, 1f),
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .height(3.dp),
+            )
+        }
+    }
+}
+
+@Composable
+fun NextEpisodeAiringListItem(
+    title: String,
+    date: String,
     modifier: Modifier = Modifier,
 ) {
-    Column(
-        modifier = modifier.weight(1f),
-        verticalArrangement = Arrangement.spacedBy(if (fillermark) 0.dp else 6.dp),
+    Surface(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 4.dp),
+        shape = RoundedCornerShape(12.dp),
+        color = CinematicTokens.SurfaceContainer,
+        border = BorderStroke(1.dp, CinematicTokens.SubtleBorder),
     ) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.bodyMedium,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            color = LocalContentColor.current.copy(alpha = if (seen) DISABLED_ALPHA else 1f),
-        )
-
-        EpisodeInformation(
-            seen = seen,
-            date = date,
-            watchProgress = watchProgress,
-            fillermark = fillermark,
-            scanlator = scanlator,
-        )
+        Row(
+            modifier = Modifier.padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Schedule,
+                    contentDescription = null,
+                    tint = CinematicTokens.PrimaryCoral,
+                    modifier = Modifier.size(18.dp),
+                )
+                Text(
+                    text = title,
+                    style = CinematicTokens.LabelMediumStyle.copy(
+                        fontWeight = FontWeight.Bold,
+                        color = CinematicTokens.TextPrimary,
+                    ),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Text(
+                text = date,
+                style = CinematicTokens.LabelTagStyle.copy(
+                    color = CinematicTokens.AccentGold,
+                    fontWeight = FontWeight.SemiBold,
+                ),
+            )
+        }
     }
-
-    BookmarkDownloadIcons(
-        bookmark = bookmark,
-        downloadIndicatorEnabled = downloadIndicatorEnabled,
-        downloadStateProvider = downloadStateProvider,
-        downloadProgressProvider = downloadProgressProvider,
-        onDownloadClick = onDownloadClick,
-    )
 }
 
 private fun getSwipeAction(
@@ -278,7 +478,7 @@ private fun getSwipeAction(
             onSwipe = onSwipe,
         )
         LibraryPreferences.EpisodeSwipeAction.ToggleFillermark -> swipeAction(
-            icon = if (!fillermark) Icons.Outlined.NewLabel else Icons.AutoMirrored.Outlined.LabelOff,
+            icon = Icons.Outlined.Done,
             background = background,
             isUndo = fillermark,
             onSwipe = onSwipe,
@@ -293,43 +493,6 @@ private fun getSwipeAction(
             onSwipe = onSwipe,
         )
         LibraryPreferences.EpisodeSwipeAction.Disabled -> null
-    }
-}
-
-@Composable
-fun NextEpisodeAiringListItem(
-    title: String,
-    date: String,
-    modifier: Modifier = Modifier,
-) {
-    Row(
-        modifier = modifier.padding(start = 16.dp, top = 12.dp, end = 8.dp, bottom = 12.dp),
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 14.sp),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.alpha(SECONDARY_ALPHA),
-                    color = MaterialTheme.colorScheme.primary,
-                )
-            }
-            Spacer(modifier = Modifier.height(6.dp))
-            Row(modifier = Modifier.alpha(SECONDARY_ALPHA)) {
-                ProvideTextStyle(
-                    value = MaterialTheme.typography.bodySmall,
-                ) {
-                    Text(
-                        text = date,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                }
-            }
-        }
     }
 }
 
@@ -357,110 +520,6 @@ private fun swipeAction(
 private val swipeActionThreshold = 56.dp
 
 @Composable
-private fun EpisodeThumbnail(
-    previewUrl: String?,
-) {
-    val targetWidth = ((LocalConfiguration.current.screenWidthDp * 0.4f).coerceAtMost(250f))
-    if (previewUrl != null) {
-        ItemCover.Thumb(
-            modifier = Modifier
-                .width(targetWidth.dp)
-                .padding(end = 8.dp),
-            data = ImageRequest.Builder(LocalContext.current)
-                .data(previewUrl)
-                .crossfade(true)
-                .build(),
-        )
-    }
-}
-
-@Composable
-private fun EpisodeSummary(
-    seen: Boolean,
-    isAnyEpisodeSelected: Boolean,
-    summary: String?,
-) {
-    var expandSummary by remember { mutableStateOf(false) }
-    if (summary != null) {
-        Text(
-            text = summary,
-            style = MaterialTheme.typography.labelMedium,
-            maxLines = if (expandSummary) Int.MAX_VALUE else 3,
-            minLines = 3,
-            fontWeight = FontWeight.Normal,
-            fontSize = 10.sp,
-            lineHeight = 11.sp,
-            overflow = TextOverflow.Ellipsis,
-            color = LocalContentColor.current.copy(
-                alpha = if (seen) DISABLED_ALPHA else SECONDARY_ALPHA,
-            ),
-            modifier = Modifier.padding(bottom = 4.dp, start = 4.dp, end = 4.dp)
-                .then(
-                    if (isAnyEpisodeSelected) {
-                        Modifier
-                    } else {
-                        Modifier.clickable { expandSummary = !expandSummary }
-                    },
-                ),
-        )
-    }
-}
-
-@Composable
-private fun EpisodeInformation(
-    seen: Boolean,
-    date: String?,
-    watchProgress: String?,
-    fillermark: Boolean,
-    scanlator: String?,
-) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        val subtitleStyle = MaterialTheme.typography.bodySmall
-            .merge(color = LocalContentColor.current.copy(alpha = if (seen) DISABLED_ALPHA else SECONDARY_ALPHA))
-        ProvideTextStyle(value = subtitleStyle) {
-            if (fillermark) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.Label,
-                    contentDescription = stringResource(AYMR.strings.filler),
-                    tint = MaterialTheme.colorScheme.tertiary.copy(alpha = subtitleStyle.alpha),
-                    modifier = Modifier.padding(end = 4.dp),
-                )
-                Text(
-                    text = stringResource(AYMR.strings.filler),
-                    maxLines = 1,
-                    color = MaterialTheme.colorScheme.tertiary.copy(alpha = subtitleStyle.alpha),
-                    modifier = Modifier.padding(end = 4.dp),
-                )
-            }
-            if (date != null) {
-                Text(
-                    text = date,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                if (watchProgress != null || scanlator != null) DotSeparatorText()
-            }
-            if (watchProgress != null) {
-                Text(
-                    text = watchProgress,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    color = LocalContentColor.current.copy(alpha = DISABLED_ALPHA),
-                )
-                if (scanlator != null) DotSeparatorText()
-            }
-            if (scanlator != null) {
-                Text(
-                    text = scanlator,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-    }
-}
-
-@Composable
 private fun BookmarkDownloadIcons(
     bookmark: Boolean,
     downloadIndicatorEnabled: Boolean,
@@ -476,7 +535,7 @@ private fun BookmarkDownloadIcons(
                 modifier = Modifier
                     .secondaryItemAlpha()
                     .padding(start = 4.dp),
-                tint = MaterialTheme.colorScheme.primary,
+                tint = CinematicTokens.PrimaryCoral,
             )
         }
 
@@ -495,16 +554,15 @@ private fun BookmarkDownloadIcons(
 @Composable
 fun AnimeEpisodeListItemPreview() {
     AnimeEpisodeListItem(
-        title = "Ep. 1 - To You, 2000 Years in the Future: The Fall of Zhiganshina (1)",
-        date = "7/4/13",
+        title = "To Defeat Muzan Kibutsuji",
+        date = "May 12",
         watchProgress = null,
         scanlator = null,
-        summary = "As Titans continue to rampage, the townspeople gather at the inner gate. But a new Titan breaks " +
-            "through and this one is unlike the others. Source: crunchyroll",
+        summary = "Wind and Serpent Hashira embark on a rescue mission before the urgent Hashira emergency conclave.",
         previewUrl = null,
         seen = false,
         bookmark = false,
-        fillermark = true,
+        fillermark = false,
         selected = false,
         isAnyEpisodeSelected = false,
         downloadIndicatorEnabled = true,
@@ -516,5 +574,7 @@ fun AnimeEpisodeListItemPreview() {
         onClick = {},
         onDownloadClick = {},
         onEpisodeSwipe = {},
+        episodeNumber = 1.0,
+        totalSeconds = 2940L,
     )
 }

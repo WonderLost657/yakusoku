@@ -78,20 +78,59 @@ object AnilistMatchingHelper {
             }
         }
 
-        return when {
-            exactMatches.size == 1 -> AnilistMatchResult.ExactMatch(exactMatches.first())
-            exactMatches.size > 1 -> AnilistMatchResult.Ambiguous(exactMatches)
-            else -> {
-                val relevantCandidates = candidates.filter { candidate ->
-                    hasClearEvidence(normalizedQuery, candidate)
-                }
-                if (relevantCandidates.isEmpty()) {
-                    AnilistMatchResult.NoMatch
-                } else {
-                    AnilistMatchResult.Ambiguous(relevantCandidates)
-                }
-            }
+        if (exactMatches.size == 1) {
+            return AnilistMatchResult.ExactMatch(exactMatches.first())
         }
+        if (exactMatches.size > 1) {
+            return AnilistMatchResult.Ambiguous(exactMatches)
+        }
+
+        val queryLower = queryTitle.lowercase()
+        val queryIsMovie = queryLower.contains("movie") || queryLower.contains("film") || queryLower.contains("gekijouban") ||
+            Regex("""(?i)(?:^|[\s:\-–])0(?=$|[\s:\-–])""").containsMatchIn(queryLower)
+
+        val querySeasonNum = when {
+            queryLower.contains("season 2") || queryLower.contains("2nd season") || queryLower.contains("second season") || queryLower.contains("arise from the shadow") -> 2
+            queryLower.contains("season 3") || queryLower.contains("3rd season") || queryLower.contains("third season") -> 3
+            queryLower.contains("season 4") || queryLower.contains("4th season") || queryLower.contains("fourth season") -> 4
+            else -> null
+        }
+
+        val relevantCandidates = candidates.filter { candidate ->
+            hasClearEvidence(normalizedQuery, candidate)
+        }
+        if (relevantCandidates.isEmpty()) {
+            return AnilistMatchResult.NoMatch
+        }
+
+        val alignedCandidates = relevantCandidates.filter { candidate ->
+            val allTitles = candidate.allTitles().map { it.lowercase() }
+            val candidateIsMovie = candidate.format.equals("MOVIE", ignoreCase = true) ||
+                allTitles.any { it.contains("movie") || it.contains("gekijouban") || it.contains("film") }
+
+            if (queryIsMovie && !candidateIsMovie) return@filter false
+
+            if (querySeasonNum != null) {
+                val candidateHasSeason = allTitles.any { t ->
+                    t.contains("season $querySeasonNum") ||
+                        t.contains("${querySeasonNum}nd season") ||
+                        t.contains("${querySeasonNum}rd season") ||
+                        t.contains("${querySeasonNum}th season") ||
+                        (querySeasonNum == 2 && t.contains("arise from the shadow"))
+                }
+                if (!candidateHasSeason) return@filter false
+            } else if (!queryIsMovie) {
+                val candidateIsLaterSeason = allTitles.any { t ->
+                    t.contains("season 2") || t.contains("season 3") || t.contains("season 4") ||
+                        t.contains("2nd season") || t.contains("3rd season") || t.contains("4th season")
+                }
+                if (candidateIsLaterSeason) return@filter false
+            }
+            true
+        }
+
+        val finalCandidates = alignedCandidates.ifEmpty { relevantCandidates }
+        return AnilistMatchResult.Ambiguous(finalCandidates)
     }
 
     private fun hasClearEvidence(normalizedQuery: String, candidate: AnilistMedia): Boolean {

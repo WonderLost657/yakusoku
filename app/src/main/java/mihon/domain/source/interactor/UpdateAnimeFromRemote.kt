@@ -10,13 +10,17 @@ import eu.kanade.tachiyomi.animesource.AnimeSource
 import eu.kanade.tachiyomi.animesource.model.SAnime
 import eu.kanade.tachiyomi.data.cache.AnimeBackgroundCache
 import eu.kanade.tachiyomi.data.cache.AnimeCoverCache
+import eu.kanade.tachiyomi.metadata.kitsu.getKitsuId
 import logcat.LogPriority
 import mihon.domain.source.models.RemoteAnimeEpisodeUpdate
 import mihon.domain.source.models.RemoteAnimeSeasonUpdate
+import kotlinx.coroutines.CancellationException
 import tachiyomi.core.common.util.lang.withIOContext
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.entries.anime.model.Anime
 import tachiyomi.domain.entries.anime.model.AnimeUpdate
+import tachiyomi.domain.entries.anime.model.getKitsuId
+import tachiyomi.domain.entries.anime.model.withKitsuId
 import tachiyomi.domain.entries.anime.repository.AnimeRepository
 import tachiyomi.domain.items.episode.model.Episode
 import tachiyomi.domain.items.episode.repository.EpisodeRepository
@@ -62,24 +66,58 @@ class UpdateAnimeFromRemote(
         return try {
             val episodes = episodeRepository.getEpisodeByAnimeId(anime.id)
                 .sortedBy { it.sourceOrder }
-            val update = withIOContext {
-                source.getAnimeEpisodeUpdate(
-                    anime = anime.toSAnime(),
-                    episodes = episodes.map(Episode::toSEpisode),
-                    fetchDetails = fetchDetails,
-                    fetchEpisodes = fetchEpisodes,
-                )
+
+            var currentAnime = anime
+            var detailsFailure: Throwable? = null
+
+            if (fetchDetails) {
+                try {
+                    val sAnime = withIOContext { source.getAnimeDetails(anime.toSAnime()) }
+                    awaitUpdateFromSource(anime, sAnime, manualFetch)
+                    currentAnime = animeRepository.getAnimeById(anime.id)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    logcat(LogPriority.WARN, e) { "Failed to update anime details from remote" }
+                    detailsFailure = e
+                }
             }
-            awaitUpdateFromSource(anime, update.anime, manualFetch)
-            val newEpisodes = syncEpisodesWithSource.await(
-                rawSourceEpisodes = update.episodes,
-                anime = anime,
-                source = source,
-                manualFetch = manualFetch,
-                fetchWindow = fetchWindow,
-            )
+
+            var episodesFailure: Throwable? = null
+            var newEpisodes: List<Episode> = emptyList()
+
+            if (fetchEpisodes) {
+                try {
+                    val sAnime = currentAnime.toSAnime()
+                    val rawSourceEpisodes = withIOContext { source.getEpisodeList(sAnime) }
+                    val resolvedKitsuId = sAnime.getKitsuId()
+                    if (resolvedKitsuId != null && currentAnime.getKitsuId() != resolvedKitsuId) {
+                        currentAnime = currentAnime.withKitsuId(resolvedKitsuId)
+                        animeRepository.updateAnime(AnimeUpdate(id = currentAnime.id, memo = currentAnime.memo))
+                    }
+                    newEpisodes = syncEpisodesWithSource.await(
+                        rawSourceEpisodes = rawSourceEpisodes,
+                        anime = currentAnime,
+                        source = source,
+                        manualFetch = manualFetch,
+                        fetchWindow = fetchWindow,
+                    )
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    logcat(LogPriority.ERROR, e) { "Failed to update episodes from remote" }
+                    episodesFailure = e
+                }
+            }
+
             val updatedAnime = animeRepository.getAnimeById(anime.id)
-            Result.success(RemoteAnimeEpisodeUpdate(anime = updatedAnime, newEpisodes = newEpisodes))
+            when {
+                episodesFailure != null -> Result.failure(episodesFailure)
+                detailsFailure != null && !fetchEpisodes -> Result.failure(detailsFailure)
+                else -> Result.success(RemoteAnimeEpisodeUpdate(anime = updatedAnime, newEpisodes = newEpisodes))
+            }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             logcat(LogPriority.ERROR, e)
             Result.failure(e)
@@ -115,24 +153,52 @@ class UpdateAnimeFromRemote(
         return try {
             val seasons = animeRepository.getAnimeSeasonsById(anime.id)
                 .sortedBy { it.anime.seasonSourceOrder }
-            val update = withIOContext {
-                source.getAnimeSeasonUpdate(
-                    anime = anime.toSAnime(),
-                    seasons = seasons.map { it.anime.toSAnime() },
-                    fetchDetails = fetchDetails,
-                    fetchSeasons = fetchSeasons,
-                )
+
+            var currentAnime = anime
+            var detailsFailure: Throwable? = null
+
+            if (fetchDetails) {
+                try {
+                    val sAnime = withIOContext { source.getAnimeDetails(anime.toSAnime()) }
+                    awaitUpdateFromSource(anime, sAnime, manualFetch)
+                    currentAnime = animeRepository.getAnimeById(anime.id)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    logcat(LogPriority.WARN, e) { "Failed to update anime details from remote" }
+                    detailsFailure = e
+                }
             }
-            awaitUpdateFromSource(anime, update.anime, manualFetch)
-            val newSeasons = syncSeasonsWithSource.await(
-                rawSourceSeasons = update.seasons,
-                anime = anime,
-                source = source,
-                manualFetch = manualFetch,
-                fetchWindow = fetchWindow,
-            )
+
+            var seasonsFailure: Throwable? = null
+            var newSeasons: List<Anime> = emptyList()
+
+            if (fetchSeasons) {
+                try {
+                    val rawSourceSeasons = withIOContext { source.getSeasonList(anime.toSAnime()) }
+                    newSeasons = syncSeasonsWithSource.await(
+                        rawSourceSeasons = rawSourceSeasons,
+                        anime = currentAnime,
+                        source = source,
+                        manualFetch = manualFetch,
+                        fetchWindow = fetchWindow,
+                    )
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    logcat(LogPriority.ERROR, e) { "Failed to update seasons from remote" }
+                    seasonsFailure = e
+                }
+            }
+
             val updatedAnime = animeRepository.getAnimeById(anime.id)
-            Result.success(RemoteAnimeSeasonUpdate(anime = updatedAnime, newSeasons = newSeasons))
+            when {
+                seasonsFailure != null -> Result.failure(seasonsFailure)
+                detailsFailure != null && !fetchSeasons -> Result.failure(detailsFailure)
+                else -> Result.success(RemoteAnimeSeasonUpdate(anime = updatedAnime, newSeasons = newSeasons))
+            }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             logcat(LogPriority.ERROR, e)
             Result.failure(e)

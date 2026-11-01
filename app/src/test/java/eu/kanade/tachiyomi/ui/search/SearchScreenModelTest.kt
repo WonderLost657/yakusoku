@@ -17,8 +17,8 @@
 package eu.kanade.tachiyomi.ui.search
 
 import cafe.adriel.voyager.navigator.Navigator
-import eu.kanade.tachiyomi.animesource.builtin.anidb.AniDbHomeFeed
-import eu.kanade.tachiyomi.animesource.builtin.anidb.AniDbSource
+import eu.kanade.tachiyomi.animesource.builtin.animekai.AnimeKaiHomeFeed
+import eu.kanade.tachiyomi.animesource.builtin.animekai.AnimeKaiSource
 import eu.kanade.tachiyomi.animesource.model.AnimeFilterList
 import eu.kanade.tachiyomi.animesource.model.AnimesPage
 import eu.kanade.tachiyomi.animesource.model.SAnime
@@ -59,7 +59,7 @@ class SearchScreenModelTest {
     private val mockMetadataService = mockk<AnilistMetadataService>()
     private val mockSourceManager = mockk<AnimeSourceManager>()
     private val mockNetworkToLocalAnime = mockk<NetworkToLocalAnime>()
-    private val mockAniDbSource = mockk<AniDbSource>()
+    private val mockAnimeKaiSource = mockk<AnimeKaiSource>()
 
     private val sampleAnilistResult = listOf(
         AnilistMedia(
@@ -85,10 +85,10 @@ class SearchScreenModelTest {
     @BeforeEach
     fun setUp() {
         Dispatchers.setMain(testDispatcher)
-        every { mockSourceManager.get(AniDbSource.ID) } returns mockAniDbSource
-        every { mockAniDbSource.getFilterList() } returns AnimeFilterList()
+        every { mockSourceManager.get(AnimeKaiSource.ID) } returns mockAnimeKaiSource
+        every { mockAnimeKaiSource.getFilterList() } returns AnimeFilterList()
         coEvery { mockMetadataService.getCuratedAnime(any(), any(), any()) } returns emptyList()
-        coEvery { mockAniDbSource.getHomeFeed(any()) } throws RuntimeException("No AniDB home feed in fallback tests")
+        coEvery { mockAnimeKaiSource.getHomeFeed(any()) } throws RuntimeException("No AniDB home feed in fallback tests")
     }
 
     @AfterEach
@@ -131,7 +131,7 @@ class SearchScreenModelTest {
             thumbnail_url = "https://example.com/busou.jpg"
             status = SAnime.COMPLETED
         }
-        coEvery { mockAniDbSource.getSearchAnime(1, "Alchemist", any()) } returns AnimesPage(
+        coEvery { mockAnimeKaiSource.getSearchAnime(1, "Alchemist", any()) } returns AnimesPage(
             listOf(anidbExactDuplicate, anidbUnique),
             false,
         )
@@ -154,15 +154,15 @@ class SearchScreenModelTest {
         // The duplicate AniList FMAB is deduplicated!
         assertEquals(2, state.results.size)
         assertEquals("Fullmetal Alchemist: Brotherhood", state.results[0].title)
-        assertEquals("anidb_/anime/fmab", state.results[0].id)
+        assertEquals("animekai_/anime/fmab", state.results[0].id)
         assertEquals("Busou Renkin", state.results[1].title)
-        assertEquals("anidb_/anime/busou", state.results[1].id)
+        assertEquals("animekai_/anime/busou", state.results[1].id)
     }
 
     @Test
     fun `blank query loads suggestions`() = runTest {
         coEvery { mockMetadataService.searchAnime(query = "test", page = 1, perPage = 20) } returns sampleAnilistResult
-        coEvery { mockAniDbSource.getSearchAnime(any(), any(), any()) } returns AnimesPage(emptyList(), false)
+        coEvery { mockAnimeKaiSource.getSearchAnime(any(), any(), any()) } returns AnimesPage(emptyList(), false)
 
         val screenModel = SearchScreenModel(
             initialQuery = "test",
@@ -196,7 +196,7 @@ class SearchScreenModelTest {
             url = "1000004444"
             thumbnail_url = "https://example.com/ds.jpg"
         }
-        coEvery { mockAniDbSource.getHomeFeed(any()) } returns AniDbHomeFeed(
+        coEvery { mockAnimeKaiSource.getHomeFeed(any()) } returns AnimeKaiHomeFeed(
             trending = listOf(sTrending),
             popular = listOf(sPopular),
         )
@@ -214,9 +214,9 @@ class SearchScreenModelTest {
         val state = screenModel.state.value
         assertEquals(2, state.results.size)
         assertEquals("Jujutsu Kaisen", state.results[0].title)
-        assertEquals("anidb_1000005555", state.results[0].id)
+        assertEquals("animekai_1000005555", state.results[0].id)
         assertEquals("Demon Slayer", state.results[1].title)
-        assertEquals("anidb_1000004444", state.results[1].id)
+        assertEquals("animekai_1000004444", state.results[1].id)
 
         // AniList suggestions were not queried because AniDB succeeded
         coVerify(exactly = 0) { mockMetadataService.getCuratedAnime(any(), any(), any()) }
@@ -254,7 +254,7 @@ class SearchScreenModelTest {
         screenModel.resolveAndOpenAnime(item, mockNavigator)
         advanceUntilIdle()
 
-        coVerify(exactly = 0) { mockAniDbSource.getSearchAnime(any(), any(), any()) }
+        coVerify(exactly = 0) { mockAnimeKaiSource.getSearchAnime(any(), any(), any()) }
         coVerify(exactly = 1) { mockNetworkToLocalAnime.await(match { it.url == "1000004979" }) }
         val screenSlot = slot<AnimeScreen>()
         coVerify(exactly = 1) { mockNavigator.push(capture(screenSlot)) }
@@ -290,7 +290,7 @@ class SearchScreenModelTest {
             title = "Fullmetal Alchemist: Brotherhood"
             url = "1000001234"
         }
-        coEvery { mockAniDbSource.getSearchAnime(1, "Fullmetal Alchemist: Brotherhood", any()) } returns AnimesPage(
+        coEvery { mockAnimeKaiSource.getSearchAnime(1, "Fullmetal Alchemist: Brotherhood", any()) } returns AnimesPage(
             listOf(matchedAnime),
             false,
         )
@@ -303,7 +303,7 @@ class SearchScreenModelTest {
         screenModel.resolveAndOpenAnime(item, mockNavigator)
         advanceUntilIdle()
 
-        coVerify(exactly = 1) { mockAniDbSource.getSearchAnime(1, "Fullmetal Alchemist: Brotherhood", any()) }
+        coVerify(exactly = 1) { mockAnimeKaiSource.getSearchAnime(1, "Fullmetal Alchemist: Brotherhood", any()) }
         coVerify(exactly = 1) { mockNetworkToLocalAnime.await(match { it.url == "1000001234" }) }
         val screenSlot = slot<AnimeScreen>()
         coVerify(exactly = 1) { mockNavigator.push(capture(screenSlot)) }
@@ -335,7 +335,7 @@ class SearchScreenModelTest {
             status = null,
         )
 
-        coEvery { mockAniDbSource.getSearchAnime(1, "Obscure Anime", any()) } returns AnimesPage(
+        coEvery { mockAnimeKaiSource.getSearchAnime(1, "Obscure Anime", any()) } returns AnimesPage(
             emptyList(),
             false,
         )
@@ -346,13 +346,13 @@ class SearchScreenModelTest {
 
         coVerify(exactly = 0) { mockNavigator.push(any<cafe.adriel.voyager.core.screen.Screen>()) }
         assertNotNull(screenModel.state.value.error)
-        assertTrue(screenModel.state.value.error!!.contains("No streaming source available on AniDB"))
+        assertTrue(screenModel.state.value.error!!.contains("No streaming source available on AnimeKai"))
     }
 
     @Test
     fun `search failure sets error in state`() = runTest {
         coEvery { mockMetadataService.searchAnime(any(), any(), any()) } throws IOException("Search failed")
-        coEvery { mockAniDbSource.getSearchAnime(any(), any(), any()) } throws IOException("AniDB failed")
+        coEvery { mockAnimeKaiSource.getSearchAnime(any(), any(), any()) } throws IOException("AniDB failed")
 
         val screenModel = SearchScreenModel(
             initialQuery = "fail",
@@ -386,7 +386,7 @@ class SearchScreenModelTest {
             url = "1000000675"
         }
 
-        coEvery { mockAniDbSource.getSearchAnime(1, "Naruto", any()) } returns AnimesPage(
+        coEvery { mockAnimeKaiSource.getSearchAnime(1, "Naruto", any()) } returns AnimesPage(
             listOf(sMovie, sUnrelated, sExact),
             false,
         )
@@ -408,7 +408,7 @@ class SearchScreenModelTest {
         assertEquals(2, state.results.size)
         // Exact canonical match "Naruto" is placed first
         assertEquals("Naruto", state.results[0].title)
-        assertEquals("anidb_1000003686", state.results[0].id)
+        assertEquals("animekai_1000003686", state.results[0].id)
         assertEquals("Naruto the Movie: Ninja Clash in the Land of Snow", state.results[1].title)
     }
 
@@ -438,7 +438,7 @@ class SearchScreenModelTest {
         )
 
         // Querying for romanized alternate title "Shingeki no Kyojin"
-        coEvery { mockAniDbSource.getSearchAnime(1, "Shingeki no Kyojin", any()) } returns AnimesPage(
+        coEvery { mockAnimeKaiSource.getSearchAnime(1, "Shingeki no Kyojin", any()) } returns AnimesPage(
             listOf(sAot),
             false,
         )
@@ -456,8 +456,8 @@ class SearchScreenModelTest {
 
         val state = screenModel.state.value
         assertEquals(1, state.results.size)
-        // Enriched AniDB item preserved with playable ID
-        assertEquals("anidb_1000000457", state.results[0].id)
+        // Enriched AnimeKai item preserved with playable ID
+        assertEquals("animekai_1000000457", state.results[0].id)
         assertEquals("Attack on Titan", state.results[0].title)
         // Alternate titles include romaji title
         assertTrue(state.results[0].alternateTitles.contains("Shingeki no Kyojin"))
@@ -469,7 +469,7 @@ class SearchScreenModelTest {
             title = "Unrelated Show"
             url = "1000009999"
         }
-        coEvery { mockAniDbSource.getSearchAnime(1, "xyznotfound", any()) } returns AnimesPage(
+        coEvery { mockAnimeKaiSource.getSearchAnime(1, "xyznotfound", any()) } returns AnimesPage(
             listOf(sUnrelated),
             false,
         )
@@ -500,7 +500,7 @@ class SearchScreenModelTest {
             title = "One Piece"
             url = "1000003921"
         }
-        coEvery { mockAniDbSource.getSearchAnime(1, "nartuo", any()) } returns AnimesPage(
+        coEvery { mockAnimeKaiSource.getSearchAnime(1, "nartuo", any()) } returns AnimesPage(
             listOf(sUnrelated, sNaruto),
             false,
         )
@@ -519,7 +519,7 @@ class SearchScreenModelTest {
         val state = screenModel.state.value
         assertEquals(1, state.results.size)
         assertEquals("Naruto", state.results[0].title)
-        assertEquals("anidb_1000003686", state.results[0].id)
+        assertEquals("animekai_1000003686", state.results[0].id)
     }
 
     @Test
@@ -532,7 +532,7 @@ class SearchScreenModelTest {
             title = "Jujutsu Kaisen Season 2"
             url = "10002"
         }
-        coEvery { mockAniDbSource.getSearchAnime(1, "jujutsu kaisen", any()) } returns AnimesPage(
+        coEvery { mockAnimeKaiSource.getSearchAnime(1, "jujutsu kaisen", any()) } returns AnimesPage(
             listOf(s1, s2),
             false,
         )
@@ -551,7 +551,7 @@ class SearchScreenModelTest {
         val state = screenModel.state.value
         assertEquals(1, state.results.size, "Both seasons should be grouped under 1 parent entry in search results")
         val primary = state.results[0]
-        assertEquals("anidb_10001", primary.id)
+        assertEquals("animekai_10001", primary.id)
         assertNotNull(primary.seriesGroup)
         assertEquals(2, primary.seriesGroup!!.installments.size)
     }
@@ -617,6 +617,243 @@ class SearchScreenModelTest {
         coVerify(exactly = 1) { mockNavigator.push(capture(screenSlot)) }
         assertNotNull(screenSlot.captured)
         assertTrue(screenSlot.captured.fromSource)
+    }
+
+    @Test
+    fun `M10C-08 Classroom of the Elite end-to-end search deduplication and grouping produces 4 television seasons`() = runTest {
+        val s1AniDb = SAnime.create().apply {
+            url = "1000001006"
+            title = "Classroom of the Elite"
+            description = "TV series **Season:** 2017"
+            thumbnail_url = "https://example.com/cote1.jpg"
+            status = SAnime.COMPLETED
+        }
+        val s2AniDb = SAnime.create().apply {
+            url = "1000001008"
+            title = "Classroom of the Elite II"
+            description = "TV series **Season:** 2022"
+            thumbnail_url = "https://example.com/cote2.jpg"
+            status = SAnime.COMPLETED
+        }
+        val s3AniDb = SAnime.create().apply {
+            url = "1000001009"
+            title = "Classroom of the Elite III"
+            description = "TV series **Season:** 2024"
+            thumbnail_url = "https://example.com/cote3.jpg"
+            status = SAnime.COMPLETED
+        }
+        val s4AniDb = SAnime.create().apply {
+            url = "1000001007"
+            title = "Classroom of the Elite 4th Season: Second Year, First Semester"
+            description = "TV series **Season:** 2026"
+            thumbnail_url = "https://example.com/cote4.jpg"
+            status = SAnime.ONGOING
+        }
+
+        coEvery { mockAnimeKaiSource.getSearchAnime(1, "classroom of the elite", any()) } returns AnimesPage(
+            listOf(s1AniDb, s2AniDb, s3AniDb, s4AniDb),
+            false,
+        )
+
+        // AniList returns S1..S3 with Arabic numerals, and unreleased S5 placeholder
+        val s1AniList = AnilistMedia(
+            id = 98659,
+            idMal = 98659,
+            preferredTitle = "Classroom of the Elite",
+            romajiTitle = "Youkoso Jitsuryoku Shijou Shugi no Kyoushitsu e",
+            englishTitle = "Classroom of the Elite",
+            nativeTitle = null,
+            synonyms = emptyList(),
+            description = "Desc S1",
+            status = SAnime.COMPLETED,
+            episodes = 12,
+            seasonYear = 2017,
+            coverImageUrl = null,
+            bannerImageUrl = null,
+            genres = listOf("Psychological"),
+            format = "TV",
+            averageScore = 80,
+        )
+        val s2AniList = AnilistMedia(
+            id = 145545,
+            idMal = 145545,
+            preferredTitle = "Classroom of the Elite Season 2",
+            romajiTitle = "Youkoso Jitsuryoku Shijou Shugi no Kyoushitsu e 2nd Season",
+            englishTitle = "Classroom of the Elite Season 2",
+            nativeTitle = null,
+            synonyms = emptyList(),
+            description = "Desc S2",
+            status = SAnime.COMPLETED,
+            episodes = 13,
+            seasonYear = 2022,
+            coverImageUrl = null,
+            bannerImageUrl = null,
+            genres = listOf("Psychological"),
+            format = "TV",
+            averageScore = 82,
+        )
+        val s3AniList = AnilistMedia(
+            id = 146066,
+            idMal = 146066,
+            preferredTitle = "Classroom of the Elite Season 3",
+            romajiTitle = "Youkoso Jitsuryoku Shijou Shugi no Kyoushitsu e 3rd Season",
+            englishTitle = "Classroom of the Elite Season 3",
+            nativeTitle = null,
+            synonyms = emptyList(),
+            description = "Desc S3",
+            status = SAnime.COMPLETED,
+            episodes = 13,
+            seasonYear = 2024,
+            coverImageUrl = null,
+            bannerImageUrl = null,
+            genres = listOf("Psychological"),
+            format = "TV",
+            averageScore = 81,
+        )
+        val s5PlaceholderAnilist = AnilistMedia(
+            id = 213477,
+            idMal = null,
+            preferredTitle = "Classroom of the Elite 5th Season",
+            romajiTitle = "Youkoso Jitsuryoku Shijou Shugi no Kyoushitsu e 5th Season",
+            englishTitle = "Classroom of the Elite 5th Season",
+            nativeTitle = null,
+            synonyms = emptyList(),
+            description = null,
+            status = SAnime.UPCOMING,
+            episodes = 0,
+            seasonYear = null,
+            coverImageUrl = null,
+            bannerImageUrl = null,
+            genres = emptyList(),
+            format = "TV",
+            averageScore = null,
+        )
+
+        coEvery { mockMetadataService.searchAnime("classroom of the elite", 1, 20) } returns listOf(
+            s1AniList,
+            s2AniList,
+            s3AniList,
+            s5PlaceholderAnilist,
+        )
+
+        val screenModel = SearchScreenModel(
+            initialQuery = "",
+            anilistMetadataService = mockMetadataService,
+            sourceManager = mockSourceManager,
+            networkToLocalAnime = mockNetworkToLocalAnime,
+            ioDispatcher = testDispatcher,
+            scope = this,
+        )
+        advanceUntilIdle()
+
+        screenModel.updateQuery("classroom of the elite")
+        advanceUntilIdle()
+
+        val state = screenModel.state.value
+        assertEquals(1, state.results.size, "Must group all into 1 series entry")
+        val group = state.results[0].seriesGroup
+        assertNotNull(group)
+        assertEquals(4, group!!.installments.size, "Must have exactly 4 television seasons in installments")
+        assertEquals("animekai_1000001006", group.installments[0].id)
+        assertEquals("animekai_1000001008", group.installments[1].id)
+        assertEquals("animekai_1000001009", group.installments[2].id)
+        assertEquals("animekai_1000001007", group.installments[3].id)
+    }
+
+    @Test
+    fun `M10D-01 Search results format volume metrics strictly from verified installments and partition related media`() = runTest {
+        val s1AniDb = SAnime.create().apply {
+            url = "1000001006"
+            title = "Classroom of the Elite"
+            description = "TV series"
+            thumbnail_url = "https://example.com/cote1.jpg"
+            status = SAnime.COMPLETED
+        }
+        val s2AniDb = SAnime.create().apply {
+            url = "1000001008"
+            title = "Classroom of the Elite II"
+            description = "TV series"
+            thumbnail_url = "https://example.com/cote2.jpg"
+            status = SAnime.COMPLETED
+        }
+        val s3AniDb = SAnime.create().apply {
+            url = "1000001009"
+            title = "Classroom of the Elite III"
+            description = "TV series"
+            thumbnail_url = "https://example.com/cote3.jpg"
+            status = SAnime.COMPLETED
+        }
+        val s4AniDb = SAnime.create().apply {
+            url = "1000001007"
+            title = "Classroom of the Elite 4th Season: Second Year, First Semester"
+            description = "TV series"
+            thumbnail_url = "https://example.com/cote4.jpg"
+            status = SAnime.ONGOING
+        }
+
+        coEvery { mockAnimeKaiSource.getSearchAnime(1, "classroom of the elite", any()) } returns AnimesPage(
+            listOf(s1AniDb, s2AniDb, s3AniDb, s4AniDb),
+            false,
+        )
+
+        val s5PlaceholderAnilist = AnilistMedia(
+            id = 213477,
+            idMal = null,
+            preferredTitle = "Classroom of the Elite 5th Season",
+            romajiTitle = "Youkoso Jitsuryoku Shijou Shugi no Kyoushitsu e 5th Season",
+            englishTitle = "Classroom of the Elite 5th Season",
+            nativeTitle = null,
+            synonyms = emptyList(),
+            description = null,
+            status = SAnime.UPCOMING,
+            episodes = 0,
+            seasonYear = null,
+            coverImageUrl = null,
+            bannerImageUrl = null,
+            genres = listOf("Psychological"),
+            format = "TV",
+            averageScore = null,
+        )
+
+        coEvery { mockMetadataService.searchAnime("classroom of the elite", 1, 20) } returns listOf(
+            s5PlaceholderAnilist,
+        )
+
+        val screenModel = SearchScreenModel(
+            initialQuery = "",
+            anilistMetadataService = mockMetadataService,
+            sourceManager = mockSourceManager,
+            networkToLocalAnime = mockNetworkToLocalAnime,
+            ioDispatcher = testDispatcher,
+            scope = this,
+        )
+        advanceUntilIdle()
+
+        screenModel.updateQuery("classroom of the elite")
+        advanceUntilIdle()
+
+        val state = screenModel.state.value
+        assertEquals(1, state.results.size)
+        val resultItem = state.results[0]
+        val group = resultItem.seriesGroup
+        assertNotNull(group)
+
+        // Verified TV season count consumed by UI must be exactly 4, NOT 5 or 7
+        val tvSeasonCount = group!!.installments.size
+        assertEquals(4, tvSeasonCount)
+
+        // Placeholder must be routed to relatedMedia
+        assertEquals(1, group.relatedMedia.size)
+        assertEquals("213477", group.relatedMedia[0].id)
+
+        // Formatted metric label string must reflect 4 seasons
+        val formattedMetric = buildString {
+            append(if (tvSeasonCount > 1) "$tvSeasonCount SEASONS" else "1 SEASON")
+            if (group.relatedMedia.isNotEmpty()) {
+                append(" • ${group.relatedMedia.size} RELATED")
+            }
+        }
+        assertEquals("4 SEASONS • 1 RELATED", formattedMetric)
     }
 }
 

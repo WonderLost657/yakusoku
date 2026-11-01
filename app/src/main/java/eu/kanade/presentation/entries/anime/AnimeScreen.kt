@@ -1249,6 +1249,10 @@ private fun LazyGridScope.sharedEpisodeItems(
                     onEpisodeSwipe = {
                         onEpisodeSwipe(episodeItem, it)
                     },
+                    episodeNumber = episodeItem.episode.episodeNumber,
+                    totalSeconds = episodeItem.episode.totalSeconds,
+                    lastSecondSeen = episodeItem.episode.lastSecondSeen,
+                    fallbackCoverUrl = anime.thumbnailUrl,
                     modifier = itemModifier,
                 )
             }

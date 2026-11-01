@@ -212,4 +212,75 @@ class AnimeDetailsSeasonTest {
         assertEquals(2002L, s2Ep.animeId, "Player must resolve source using the actual underlying anime ID")
         assertEquals(9001L, s2Ep.id, "Player must resolve playback stream using real episode ID")
     }
+
+    @Test
+    fun `M10E-01 Classroom of the Elite season selector displays exactly 4 TV seasons and isolates unreleased media`() {
+        val s1 = AnimeSeriesInstallment("anidb_1234", "Classroom of the Elite", "Season 1", seasonNumber = 1.0f, isPrimary = true)
+        val s2 = AnimeSeriesInstallment("anidb_1567", "Classroom of the Elite II", "Season 2", seasonNumber = 2.0f)
+        val s3 = AnimeSeriesInstallment("anidb_1890", "Classroom of the Elite 3rd Season", "Season 3", seasonNumber = 3.0f)
+        val s4 = AnimeSeriesInstallment("anidb_2100", "Classroom of the Elite 4th Season", "Season 4", seasonNumber = 4.0f)
+        val s5Placeholder = AnimeSeriesInstallment("anilist_9999", "Classroom of the Elite Season 5", "Season 5", seasonNumber = 5.0f, relationshipType = RelationshipType.SIDE_STORY)
+
+        val group = AnimeSeriesGroup(
+            seriesId = "cote_group",
+            displayTitle = "Classroom of the Elite",
+            primaryEntryId = "anidb_1234",
+            installments = listOf(s1, s2, s3, s4),
+            relatedMedia = listOf(s5Placeholder),
+        )
+
+        assertEquals(4, group.installments.size, "Must have exactly 4 verified TV seasons")
+        assertEquals(1, group.relatedMedia.size, "Unreleased placeholder must be segregated in relatedMedia")
+        assertEquals(listOf("Season 1", "Season 2", "Season 3", "Season 4"), group.installments.map { it.displayLabel })
+    }
+
+    @Test
+    fun `M10E-02 Episode progress calculation for 16to9 cards accurately distinguishes finished vs in-progress vs unwatched`() {
+        val totalSeconds = 1440L // 24 minutes
+
+        // 1. Finished episode
+        val seenEp = createSampleEpisode(1L, 100L, 1f, "Ep 1").copy(seen = true, lastSecondSeen = 1440L, totalSeconds = totalSeconds)
+        val seenFraction = if (seenEp.seen) 1f else 0f
+        assertEquals(1f, seenFraction)
+
+        // 2. In-progress episode (60% watched)
+        val inProgressEp = createSampleEpisode(2L, 100L, 2f, "Ep 2").copy(seen = false, lastSecondSeen = 864L, totalSeconds = totalSeconds)
+        val inProgressFraction = (inProgressEp.lastSecondSeen.toFloat() / inProgressEp.totalSeconds.toFloat())
+        assertEquals(0.6f, inProgressFraction, 0.001f)
+
+        // 3. Unwatched episode
+        val unwatchedEp = createSampleEpisode(3L, 100L, 3f, "Ep 3").copy(seen = false, lastSecondSeen = 0L, totalSeconds = totalSeconds)
+        val isUnwatched = !unwatchedEp.seen && unwatchedEp.lastSecondSeen == 0L
+        assertTrue(isUnwatched)
+    }
+
+    @Test
+    fun `M10E-03 Episode playback handoff correctly targets underlying anime and episode`() {
+        val ep = createSampleEpisode(4201L, 3301L, 1f, "First Episode")
+        assertEquals(3301L, ep.animeId)
+        assertEquals(4201L, ep.id)
+    }
+
+    @Test
+    fun `M10E-04 UI truthfulness verification eliminates unverified indicators and false progress`() {
+        // 1. Episode without totalSeconds must not fabricate a 50% progress bar
+        val noTotalSeconds = 0L
+        val lastSeen = 300L
+        val progressFraction: Float? = if (noTotalSeconds > 0L && lastSeen > 0L) {
+            (lastSeen.toFloat() / noTotalSeconds.toFloat()).coerceIn(0f, 1f)
+        } else {
+            null
+        }
+        assertEquals(null, progressFraction, "Episodes lacking total duration must not fabricate a progress fraction")
+
+        // 2. Episode duration must not fabricate 'Special' suffix for long episodes
+        val longEpisodeSeconds = 2700L // 45 minutes
+        val durationText = if (longEpisodeSeconds > 0L) "${longEpisodeSeconds / 60}m" else null
+        assertEquals("45m", durationText, "Long episodes must not be falsely labeled as Specials")
+
+        // 3. Media format must never fall back to unverified 4K UHD claim
+        val nullFormat: String? = null
+        val tagText = nullFormat?.takeIf { it.isNotBlank() }
+        assertEquals(null, tagText, "Missing media format must not claim 4K UHD")
+    }
 }

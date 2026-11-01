@@ -10,10 +10,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.CollectionsBookmark
 import androidx.compose.material.icons.outlined.Storage
 import androidx.compose.material.icons.outlined.VideoLibrary
+import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -26,6 +28,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
+import cafe.adriel.voyager.navigator.LocalNavigator
+import cafe.adriel.voyager.navigator.currentOrThrow
+import eu.kanade.presentation.more.settings.screen.account.AuthScreen
 import eu.kanade.presentation.theme.CinematicTokens
 import eu.kanade.tachiyomi.R
 import tachiyomi.i18n.MR
@@ -76,7 +81,7 @@ internal class WelcomeStep(
             }
 
             Text(
-                text = "Your standalone anime streaming application featuring full AniDB catalog integration, AniList metadata tracking, and personal library management.",
+                text = "Your standalone cinematic anime streaming application featuring native AnimeKai catalog, AniList tracking, and local library management.",
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.secondaryItemAlpha(),
             )
@@ -88,7 +93,7 @@ internal class WelcomeStep(
             FeatureItem(
                 icon = Icons.Outlined.VideoLibrary,
                 title = "High-Quality Anime Streaming",
-                description = "Direct HLS and MP4 streaming powered by AniDB catalog and native MPV hardware acceleration.",
+                description = "Direct streaming powered by AnimeKai with native MPV hardware-accelerated playback.",
             )
 
             FeatureItem(
@@ -102,6 +107,41 @@ internal class WelcomeStep(
                 title = "Personal Library & History",
                 description = "Track watch progress, organize favorites into categories, and receive smart local recommendations.",
             )
+
+            HorizontalDivider(
+                color = MaterialTheme.colorScheme.outlineVariant,
+            )
+
+            val navigator = LocalNavigator.currentOrThrow
+            Column(
+                verticalArrangement = Arrangement.spacedBy(MaterialTheme.padding.extraSmall),
+            ) {
+                Text(
+                    text = "Yakusoku Account",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    text = "Sign in or create an account to sync your profile, or continue as a guest with full local capabilities.",
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.secondaryItemAlpha(),
+                )
+                Button(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = MaterialTheme.padding.extraSmall),
+                    onClick = { navigator.push(AuthScreen()) },
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.AccountCircle,
+                        contentDescription = null,
+                        modifier = Modifier
+                            .size(18.dp)
+                            .padding(end = MaterialTheme.padding.extraSmall),
+                    )
+                    Text("Sign In or Register")
+                }
+            }
 
             HorizontalDivider(
                 color = MaterialTheme.colorScheme.outlineVariant,

@@ -14,3 +14,16 @@ local.properties
 
 # macOS specific files
 .DS_Store
+
+# Graphify
+graphify-out/
+
+# Python & Environment
+.env
+*.env
+backend/.env
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+

@@ -1,3 +1,4 @@
+import java.util.Properties
 import mihon.buildlogic.Config
 import mihon.buildlogic.getBuildTime
 import mihon.buildlogic.getCommitCount
@@ -26,6 +27,38 @@ android {
         buildConfigField("String", "COMMIT_SHA", "\"${getGitSha()}\"")
         buildConfigField("String", "BUILD_TIME", "\"${getBuildTime(useLastCommitTime = false)}\"")
         buildConfigField("boolean", "UPDATER_ENABLED", "${Config.enableUpdater}")
+
+        val envProperties = Properties()
+        listOf(
+            rootProject.file(".env"),
+            rootProject.file("backend/.env"),
+        ).firstOrNull { it.exists() }?.let { file ->
+            file.bufferedReader().use { reader ->
+                reader.lines().forEach { line ->
+                    val trimmed = line.trim()
+                    if (trimmed.isNotEmpty() && !trimmed.startsWith("#")) {
+                        val sep = if (trimmed.contains("=")) "=" else if (trimmed.contains(":")) ":" else null
+                        if (sep != null) {
+                            val parts = trimmed.split(sep, limit = 2)
+                            val key = parts[0].trim()
+                            val value = parts[1].trim().trim('\"', '\'')
+                            if (key == "SUPABASE_URL" || key == "SUPABASE_ANON_KEY" || key == "SUPABSE_ANON_KEY") {
+                                envProperties.setProperty(key, value)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        val supabaseUrl = System.getenv("SUPABASE_URL")
+            ?: envProperties.getProperty("SUPABASE_URL", "")
+        val supabaseAnonKey = System.getenv("SUPABASE_ANON_KEY")
+            ?: System.getenv("SUPABSE_ANON_KEY")
+            ?: envProperties.getProperty("SUPABASE_ANON_KEY", envProperties.getProperty("SUPABSE_ANON_KEY", ""))
+
+        buildConfigField("String", "SUPABASE_URL", "\"${supabaseUrl.trimEnd('/')}\"")
+        buildConfigField("String", "SUPABASE_ANON_KEY", "\"$supabaseAnonKey\"")
 
         // Put these fields in acra.properties
         // val acraProperties = Properties()

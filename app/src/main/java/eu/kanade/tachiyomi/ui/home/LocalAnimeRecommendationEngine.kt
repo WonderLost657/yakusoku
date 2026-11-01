@@ -17,6 +17,7 @@
 package eu.kanade.tachiyomi.ui.home
 
 import eu.kanade.tachiyomi.animesource.model.SAnime
+import eu.kanade.tachiyomi.ui.search.AnimeSeriesGrouper
 import tachiyomi.domain.entries.anime.model.Anime
 import tachiyomi.domain.history.anime.model.AnimeHistoryWithRelations
 import tachiyomi.domain.library.anime.LibraryAnime
@@ -477,7 +478,14 @@ class LocalAnimeRecommendationEngine {
             0.0
         }
 
-        // Final Weighted Score (with negative preference reduction)
+        // Final Weighted Score (with negative preference reduction and next-season prioritization)
+        val franchiseRoot = extractFranchiseRoot(candidate.title)
+        val parsedSeason = AnimeSeriesGrouper.parseTitleSeason(candidate.title)
+        val isNextSeason = if (parsedSeason?.seasonNumber != null && (parsedSeason.seasonNumber ?: 0f) > 1f) {
+            profile.completedTitles.any { it.contains(franchiseRoot) }
+        } else false
+        val sequelBonus = if (isNextSeason) 0.35 else 0.0
+
         val baseScore = (
             WEIGHT_TASTE_SIMILARITY * tasteSimilarity +
                 WEIGHT_GENRE_THEME * genreThemeMatch +
@@ -485,10 +493,10 @@ class LocalAnimeRecommendationEngine {
                 WEIGHT_FRESHNESS * freshness +
                 WEIGHT_DISCOVERY * discovery
             )
-        val totalScore = (baseScore - (negPenalty * 0.20)).coerceIn(0.0, 1.0)
+        val totalScore = (baseScore - (negPenalty * 0.20) + sequelBonus).coerceIn(0.0, 1.0)
 
         // Evidence-grounded explanation
-        val explanation = buildExplanation(candidate, candidateGenres, profile, tasteSimilarity, behaviorAffinity, freshness, discovery)
+        val explanation = buildExplanation(candidate, candidateGenres, profile, tasteSimilarity, behaviorAffinity, freshness, discovery, isNextSeason)
 
         return CandidateScore(
             item = candidate.copy(explanation = explanation),
@@ -513,7 +521,11 @@ class LocalAnimeRecommendationEngine {
         behaviorAffinity: Double,
         freshness: Double,
         discovery: Double,
+        isNextSeason: Boolean = false,
     ): String {
+        if (isNextSeason) {
+            return "Next season of an anime you completed."
+        }
         val matchedGenres = candidateGenres
             .filter { (profile.positiveGenreWeights[it] ?: 0.0) > 0.0 }
             .sortedByDescending { profile.positiveGenreWeights[it] ?: 0.0 }
@@ -663,6 +675,21 @@ class LocalAnimeRecommendationEngine {
             if (excludeLibrary) {
                 if (profile.libraryTitles.contains(normTitle)) return@filter false
                 if (localId != null && profile.libraryAnimeIds.contains(localId)) return@filter false
+            }
+
+            // Season-aware: Do not recommend Season 2+ if user has not watched Season 1
+            if (!profile.isEmpty) {
+                val franchiseRoot = extractFranchiseRoot(item.title)
+                val parsedSeason = AnimeSeriesGrouper.parseTitleSeason(item.title)
+                val seasonNum = parsedSeason?.seasonNumber
+                if (seasonNum != null && (seasonNum ?: 0f) > 1f) {
+                    val hasWatchedRoot = profile.libraryTitles.any { it.contains(franchiseRoot) } ||
+                        profile.completedTitles.any { it.contains(franchiseRoot) } ||
+                        history.any { normalizeTitle(it.title).contains(franchiseRoot) }
+                    if (!hasWatchedRoot) {
+                        return@filter false
+                    }
+                }
             }
 
             true

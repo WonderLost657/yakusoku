@@ -34,6 +34,10 @@ import eu.kanade.presentation.theme.colorscheme.YotsubaColorScheme
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 
+import androidx.compose.runtime.getValue
+import eu.kanade.domain.ui.model.ThemeMode
+import tachiyomi.presentation.core.util.collectAsState
+
 @Composable
 fun TachiyomiTheme(
     appTheme: AppTheme? = null,
@@ -41,8 +45,15 @@ fun TachiyomiTheme(
     content: @Composable () -> Unit,
 ) {
     val uiPreferences = Injekt.get<UiPreferences>()
+    val themeMode by uiPreferences.themeMode().collectAsState()
+    val isDark = when (themeMode) {
+        ThemeMode.SYSTEM -> isSystemInDarkTheme()
+        ThemeMode.DARK -> true
+        ThemeMode.LIGHT -> false
+    }
     BaseTachiyomiTheme(
         appTheme = appTheme ?: uiPreferences.appTheme().get(),
+        isDark = isDark,
         isAmoled = amoled ?: uiPreferences.themeDarkAmoled().get(),
         content = content,
     )
@@ -51,18 +62,21 @@ fun TachiyomiTheme(
 @Composable
 fun TachiyomiPreviewTheme(
     appTheme: AppTheme = AppTheme.DEFAULT,
+    isDark: Boolean = false,
     isAmoled: Boolean = false,
     content: @Composable () -> Unit,
-) = BaseTachiyomiTheme(appTheme, isAmoled, content)
+) = BaseTachiyomiTheme(appTheme, isDark, isAmoled, content)
 
 @Composable
 private fun BaseTachiyomiTheme(
     appTheme: AppTheme,
+    isDark: Boolean,
     isAmoled: Boolean,
     content: @Composable () -> Unit,
 ) {
     MaterialTheme(
-        colorScheme = getThemeColorScheme(appTheme, isAmoled),
+        colorScheme = getThemeColorScheme(appTheme, isDark, isAmoled),
+        typography = CinematicTypography,
         content = content,
     )
 }
@@ -71,16 +85,16 @@ private fun BaseTachiyomiTheme(
 @ReadOnlyComposable
 private fun getThemeColorScheme(
     appTheme: AppTheme,
+    isDark: Boolean,
     isAmoled: Boolean,
 ): ColorScheme {
-    val uiPreferences = Injekt.get<UiPreferences>()
     val colorScheme = if (appTheme == AppTheme.MONET) {
         MonetColorScheme(LocalContext.current)
     } else {
         colorSchemes.getOrDefault(appTheme, TachiyomiColorScheme)
     }
     return colorScheme.getColorScheme(
-        isSystemInDarkTheme(),
+        isDark,
         isAmoled,
     )
 }

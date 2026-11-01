@@ -18,15 +18,17 @@
 package eu.kanade.tachiyomi.ui.player.controls.components
 
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.VolumeDown
@@ -38,7 +40,7 @@ import androidx.compose.material.icons.filled.BrightnessLow
 import androidx.compose.material.icons.filled.BrightnessMedium
 import androidx.compose.material.icons.filled.ModeNight
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -46,12 +48,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import tachiyomi.presentation.core.components.material.padding
+import eu.kanade.presentation.theme.CinematicTokens
 import java.text.NumberFormat
 import kotlin.math.roundToInt
 
@@ -68,12 +72,14 @@ fun VerticalSlider(
     value: Float,
     range: ClosedFloatingPointRange<Float>,
     modifier: Modifier = Modifier,
+    fillColor: Color = CinematicTokens.AccentGold,
     overflowValue: Float? = null,
     overflowRange: ClosedFloatingPointRange<Float>? = null,
 ) {
     require(range.contains(value)) { "Value must be within the provided range" }
     VerticalSliderInternal(
         percentage = percentage(value, range),
+        fillColor = fillColor,
         overflowPercentage = overflowValue?.let { ov -> overflowRange?.let { or -> percentage(ov, or) } },
         modifier = modifier,
     )
@@ -84,12 +90,14 @@ fun VerticalSlider(
     value: Int,
     range: ClosedRange<Int>,
     modifier: Modifier = Modifier,
+    fillColor: Color = CinematicTokens.PrimaryCoral,
     overflowValue: Int? = null,
     overflowRange: ClosedRange<Int>? = null,
 ) {
     require(range.contains(value)) { "Value must be within the provided range" }
     VerticalSliderInternal(
         percentage = percentage(value, range),
+        fillColor = fillColor,
         overflowPercentage = overflowValue?.let { ov -> overflowRange?.let { or -> percentage(ov, or) } },
         modifier = modifier,
     )
@@ -98,40 +106,38 @@ fun VerticalSlider(
 @Composable
 private fun VerticalSliderInternal(
     percentage: Float,
+    fillColor: Color,
     modifier: Modifier = Modifier,
     overflowPercentage: Float? = null,
 ) {
     Box(
-        modifier = modifier.height(120.dp).aspectRatio(0.45f),
+        modifier = modifier
+            .width(6.dp)
+            .height(112.dp)
+            .clip(RoundedCornerShape(3.dp))
+            .background(CinematicTokens.SurfaceContainerHighest.copy(alpha = 0.6f)),
         contentAlignment = Alignment.BottomCenter,
     ) {
+        val targetHeight by animateFloatAsState(percentage, label = "vsliderheight")
         Box(
-            modifier = modifier
-                .fillMaxWidth(fraction = 0.5f)
-                .fillMaxHeight()
-                .clip(RoundedCornerShape(16.dp))
-                .background(MaterialTheme.colorScheme.background),
-            contentAlignment = Alignment.BottomCenter,
-        ) {
-            val targetHeight by animateFloatAsState(percentage, label = "vsliderheight")
+            modifier = Modifier
+                .fillMaxWidth()
+                .fillMaxHeight(targetHeight)
+                .clip(RoundedCornerShape(3.dp))
+                .background(fillColor),
+        )
+        if (overflowPercentage != null) {
+            val overflowHeight by animateFloatAsState(
+                targetValue = overflowPercentage,
+                label = "vslideroverflowheight",
+            )
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .fillMaxHeight(targetHeight)
-                    .background(MaterialTheme.colorScheme.tertiary),
+                    .fillMaxHeight(overflowHeight)
+                    .clip(RoundedCornerShape(3.dp))
+                    .background(Color(0xFFE53935)),
             )
-            if (overflowPercentage != null) {
-                val overflowHeight by animateFloatAsState(
-                    targetValue = overflowPercentage,
-                    label = "vslideroverflowheight",
-                )
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .fillMaxHeight(overflowHeight)
-                        .background(MaterialTheme.colorScheme.errorContainer),
-                )
-            }
         }
     }
 }
@@ -143,32 +149,45 @@ fun BrightnessSlider(
     negativeRange: ClosedFloatingPointRange<Float>,
     modifier: Modifier = Modifier,
 ) {
-    Column(
-        modifier = modifier,
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(MaterialTheme.padding.extraSmall),
+    Surface(
+        modifier = modifier.shadow(elevation = 16.dp, shape = RoundedCornerShape(16.dp)),
+        shape = RoundedCornerShape(16.dp),
+        color = CinematicTokens.SurfaceContainerLowest.copy(alpha = 0.85f),
+        border = BorderStroke(1.dp, CinematicTokens.SubtleBorder),
     ) {
-        Text(
-            text = (brightness * 100).toInt().toString(),
-            style = MaterialTheme.typography.bodySmall,
-            textAlign = TextAlign.Center,
-        )
-        VerticalSlider(
-            value = brightness.coerceIn(0f, 1f),
-            range = positiveRange,
-            overflowRange = negativeRange,
-            overflowValue = (-brightness).coerceIn(0f..0.75f),
-        )
-        Icon(
-            imageVector = when (percentage(brightness, positiveRange)) {
-                in -1f..0f -> Icons.Default.ModeNight
-                in 0f..0.3f -> Icons.Default.BrightnessLow
-                in 0.3f..0.6f -> Icons.Default.BrightnessMedium
-                in 0.6f..1f -> Icons.Default.BrightnessHigh
-                else -> Icons.Default.BrightnessMedium
-            },
-            contentDescription = null,
-        )
+        Column(
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Icon(
+                imageVector = when (percentage(brightness, positiveRange)) {
+                    in -1f..0f -> Icons.Default.ModeNight
+                    in 0f..0.3f -> Icons.Default.BrightnessLow
+                    in 0.3f..0.6f -> Icons.Default.BrightnessMedium
+                    in 0.6f..1f -> Icons.Default.BrightnessHigh
+                    else -> Icons.Default.BrightnessMedium
+                },
+                contentDescription = null,
+                tint = CinematicTokens.AccentGold,
+                modifier = Modifier.size(20.dp),
+            )
+            VerticalSlider(
+                value = brightness.coerceIn(0f, 1f),
+                range = positiveRange,
+                fillColor = CinematicTokens.AccentGold,
+                overflowRange = negativeRange,
+                overflowValue = (-brightness).coerceIn(0f..0.75f),
+            )
+            Text(
+                text = "${(brightness * 100).toInt()}%",
+                style = CinematicTokens.LabelTagStyle.copy(
+                    fontWeight = FontWeight.Bold,
+                    color = CinematicTokens.TextSecondary,
+                ),
+                textAlign = TextAlign.Center,
+            )
+        }
     }
 }
 
@@ -182,55 +201,73 @@ fun VolumeSlider(
     displayAsPercentage: Boolean = false,
 ) {
     val percentage = (percentage(volume, range) * 100).roundToInt()
-    Column(
-        modifier = modifier,
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(MaterialTheme.padding.extraSmall),
-    ) {
-        val boostVolume = mpvVolume - 100
-        val (deviceVolumeString, boostVolumeString) = getVolumeSliderText(
-            volume,
-            boostVolume,
-            percentage,
-            displayAsPercentage,
-        )
-        Text(
-            text = deviceVolumeString,
-            style = MaterialTheme.typography.bodySmall,
-            textAlign = TextAlign.Center,
-        )
-        Box {
-            VerticalSlider(
-                value = if (displayAsPercentage) percentage else volume,
-                range = if (displayAsPercentage) 0..100 else range,
-                overflowValue = boostVolume,
-                overflowRange = boostRange,
-            )
+    val boostVolume = mpvVolume - 100
+    val (deviceVolumeString, boostVolumeString) = getVolumeSliderText(
+        volume,
+        boostVolume,
+        percentage,
+        displayAsPercentage,
+    )
 
+    Surface(
+        modifier = modifier.shadow(elevation = 16.dp, shape = RoundedCornerShape(16.dp)),
+        shape = RoundedCornerShape(16.dp),
+        color = CinematicTokens.SurfaceContainerLowest.copy(alpha = 0.85f),
+        border = BorderStroke(1.dp, CinematicTokens.SubtleBorder),
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Icon(
+                imageVector = when (percentage) {
+                    0 -> Icons.AutoMirrored.Default.VolumeOff
+                    in 0..30 -> Icons.AutoMirrored.Default.VolumeMute
+                    in 30..60 -> Icons.AutoMirrored.Default.VolumeDown
+                    in 60..100 -> Icons.AutoMirrored.Default.VolumeUp
+                    else -> Icons.AutoMirrored.Default.VolumeOff
+                },
+                contentDescription = null,
+                tint = CinematicTokens.PrimaryCoral,
+                modifier = Modifier.size(20.dp),
+            )
+            Box {
+                VerticalSlider(
+                    value = if (displayAsPercentage) percentage else volume,
+                    range = if (displayAsPercentage) 0..100 else range,
+                    fillColor = CinematicTokens.PrimaryCoral,
+                    overflowValue = boostVolume,
+                    overflowRange = boostRange,
+                )
+
+                if (boostVolumeString.isNotBlank()) {
+                    Text(
+                        text = boostVolumeString,
+                        style = CinematicTokens.LabelTagStyle.copy(
+                            color = Color(0xFFE53935),
+                            fontWeight = FontWeight.Bold,
+                            shadow = Shadow(
+                                color = Color.Black,
+                                offset = Offset(1f, 1f),
+                                blurRadius = 4f,
+                            ),
+                        ),
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .padding(vertical = 2.dp),
+                    )
+                }
+            }
             Text(
-                text = boostVolumeString,
-                style = MaterialTheme.typography.labelSmall.copy(
-                    shadow = Shadow(
-                        color = Color.Black,
-                        offset = Offset(1f, 1f),
-                        blurRadius = 4f,
-                    ),
+                text = deviceVolumeString,
+                style = CinematicTokens.LabelTagStyle.copy(
+                    fontWeight = FontWeight.Bold,
+                    color = CinematicTokens.TextSecondary,
                 ),
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .padding(horizontal = 4.dp, vertical = 4.dp),
+                textAlign = TextAlign.Center,
             )
         }
-        Icon(
-            imageVector = when (percentage) {
-                0 -> Icons.AutoMirrored.Default.VolumeOff
-                in 0..30 -> Icons.AutoMirrored.Default.VolumeMute
-                in 30..60 -> Icons.AutoMirrored.Default.VolumeDown
-                in 60..100 -> Icons.AutoMirrored.Default.VolumeUp
-                else -> Icons.AutoMirrored.Default.VolumeOff
-            },
-            contentDescription = null,
-        )
     }
 }
 
@@ -243,7 +280,7 @@ val getVolumeSliderText: @Composable (Int, Int, Int, Boolean) -> Pair<String, St
         val deviceVolumeString = if (displayAsPercentage) {
             percentFormat.format(percentage)
         } else {
-            integerFormat.format(volume)
+            "${percentageInt}%"
         }
 
         val boostVolumeString = when (boostVolume) {

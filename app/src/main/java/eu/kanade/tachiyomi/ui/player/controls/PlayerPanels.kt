@@ -33,6 +33,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import eu.kanade.presentation.theme.CinematicTokens
 import eu.kanade.tachiyomi.ui.player.Panels
 import eu.kanade.tachiyomi.ui.player.controls.components.panels.AudioDelayPanel
 import eu.kanade.tachiyomi.ui.player.controls.components.panels.SubtitleDelayPanel
@@ -84,8 +85,8 @@ val panelCardsColors: @Composable () -> CardColors = {
 
     val colors = CardDefaults.cardColors()
     colors.copy(
-        containerColor = MaterialTheme.colorScheme.surface.copy(playerPreferences.panelOpacity().get() / 100f),
-        disabledContainerColor = MaterialTheme.colorScheme.surfaceDim.copy(
+        containerColor = CinematicTokens.ElevatedSurface.copy(playerPreferences.panelOpacity().get() / 100f),
+        disabledContainerColor = CinematicTokens.Surface.copy(
             playerPreferences.panelOpacity().get() / 100f,
         ),
     )

@@ -1,0 +1,290 @@
+package eu.kanade.tachiyomi.data.auth
+
+import eu.kanade.domain.auth.model.AuthErrorType
+import eu.kanade.domain.auth.model.AuthTokens
+import eu.kanade.domain.auth.model.AuthUser
+import eu.kanade.domain.auth.model.LoginCredentials
+import eu.kanade.domain.auth.model.RegisterCredentials
+import eu.kanade.domain.auth.service.AuthPreferences
+import eu.kanade.tachiyomi.network.GET
+import eu.kanade.tachiyomi.network.POST
+import eu.kanade.tachiyomi.network.await
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.longOrNull
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonObject
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import java.io.IOException
+
+class SupabaseAuthClient(
+    private val okHttpClient: OkHttpClient,
+    private val authPreferences: AuthPreferences? = null,
+    private val json: Json = Json { ignoreUnknownKeys = true },
+) : AuthClient {
+
+    private val jsonMediaType = "application/json; charset=utf-8".toMediaType()
+
+    private fun baseUrl(): String = SupabaseConfig.getUrl(authPreferences)
+    private fun anonKey(): String = SupabaseConfig.getAnonKey()
+
+    private fun checkConfigured() {
+        if (!SupabaseConfig.isConfigured(authPreferences)) {
+            throw AuthException(
+                AuthErrorType.UNCONFIGURED,
+                "Supabase is not configured. Running in local/guest mode.",
+            )
+        }
+    }
+
+    private fun buildRequest(url: String, method: String = "GET", body: okhttp3.RequestBody? = null, token: String? = null): Request {
+        val authHeader = if (!token.isNullOrBlank()) "Bearer $token" else "Bearer ${anonKey()}"
+        val builder = Request.Builder()
+            .url(url)
+            .header("apikey", anonKey())
+            .header("Authorization", authHeader)
+
+        return when (method.uppercase()) {
+            "POST" -> builder.post(body ?: "".toRequestBody(jsonMediaType)).build()
+            "GET" -> builder.get().build()
+            else -> builder.method(method, body).build()
+        }
+    }
+
+    override suspend fun login(credentials: LoginCredentials): Result<AuthResponse> {
+        return runCatching {
+            checkConfigured()
+            val payload = buildJsonObject {
+                put("email", credentials.emailOrUsername)
+                put("password", credentials.password.toString())
+            }
+            val request = buildRequest(
+                url = "${baseUrl()}/auth/v1/token?grant_type=password",
+                method = "POST",
+                body = payload.toString().toRequestBody(jsonMediaType),
+            )
+            executeAuthTokenRequest(request)
+        }
+    }
+
+    override suspend fun register(credentials: RegisterCredentials): Result<AuthResponse> {
+        return runCatching {
+            checkConfigured()
+            val payload = buildJsonObject {
+                put("email", credentials.email)
+                put("password", credentials.password.toString())
+                putJsonObject("data") {
+                    put("username", credentials.username)
+                    put("display_name", credentials.displayName ?: credentials.username)
+                }
+            }
+            val request = buildRequest(
+                url = "${baseUrl()}/auth/v1/signup",
+                method = "POST",
+                body = payload.toString().toRequestBody(jsonMediaType),
+            )
+            executeSignUpRequest(request, credentials.username, credentials.email)
+        }
+    }
+
+    override suspend fun refresh(refreshToken: String): Result<AuthResponse> {
+        return runCatching {
+            checkConfigured()
+            val payload = buildJsonObject {
+                put("refresh_token", refreshToken)
+            }
+            val request = buildRequest(
+                url = "${baseUrl()}/auth/v1/token?grant_type=refresh_token",
+                method = "POST",
+                body = payload.toString().toRequestBody(jsonMediaType),
+            )
+            executeAuthTokenRequest(request)
+        }
+    }
+
+    override suspend fun logout(accessToken: String): Result<Unit> {
+        return runCatching {
+            if (!SupabaseConfig.isConfigured(authPreferences)) return@runCatching
+            val request = buildRequest(
+                url = "${baseUrl()}/auth/v1/logout",
+                method = "POST",
+                token = accessToken,
+            )
+            try {
+                okHttpClient.newCall(request).await().close()
+            } catch (e: IOException) {
+                // Network error during logout should not fail local logout
+            }
+        }
+    }
+
+    override suspend fun recoverPassword(email: String): Result<Unit> {
+        return runCatching {
+            checkConfigured()
+            val payload = buildJsonObject {
+                put("email", email)
+            }
+            val request = buildRequest(
+                url = "${baseUrl()}/auth/v1/recover",
+                method = "POST",
+                body = payload.toString().toRequestBody(jsonMediaType),
+            )
+            val response = okHttpClient.newCall(request).await()
+            if (!response.isSuccessful) {
+                val errorMsg = parseErrorMessage(response.body.string())
+                throw AuthException(AuthErrorType.NETWORK_ERROR, errorMsg)
+            }
+        }
+    }
+
+    override suspend fun getCurrentUser(accessToken: String): Result<AuthUser> {
+        return runCatching {
+            checkConfigured()
+            val request = buildRequest(
+                url = "${baseUrl()}/auth/v1/user",
+                method = "GET",
+                token = accessToken,
+            )
+            val response = okHttpClient.newCall(request).await()
+            if (!response.isSuccessful) {
+                if (response.code == 401) {
+                    throw AuthException(AuthErrorType.SESSION_EXPIRED, "Session expired.")
+                }
+                throw AuthException(AuthErrorType.NETWORK_ERROR, "Failed to fetch user.")
+            }
+            val jsonTree = json.parseToJsonElement(response.body.string()).jsonObject
+            parseAuthUser(jsonTree)
+        }
+    }
+
+    override suspend fun checkHealth(): Result<Boolean> {
+        return runCatching {
+            if (!SupabaseConfig.isConfigured(authPreferences)) return@runCatching false
+            val request = buildRequest(url = "${baseUrl()}/auth/v1/health")
+            val response = okHttpClient.newCall(request).await()
+            response.isSuccessful
+        }
+    }
+
+    private suspend fun executeAuthTokenRequest(request: Request): AuthResponse {
+        val response = try {
+            okHttpClient.newCall(request).await()
+        } catch (e: IOException) {
+            throw AuthException(AuthErrorType.NETWORK_ERROR, "Network connection error.", e)
+        }
+
+        val bodyString = response.body.string()
+        if (!response.isSuccessful) {
+            val errorMsg = parseErrorMessage(bodyString)
+            val errorType = when (response.code) {
+                400 -> if (errorMsg.contains("invalid", ignoreCase = true) || errorMsg.contains("grant", ignoreCase = true)) {
+                    AuthErrorType.INVALID_CREDENTIALS
+                } else if (errorMsg.contains("confirm", ignoreCase = true)) {
+                    AuthErrorType.EMAIL_NOT_CONFIRMED
+                } else {
+                    AuthErrorType.VALIDATION_ERROR
+                }
+                401 -> AuthErrorType.INVALID_CREDENTIALS
+                429 -> AuthErrorType.NETWORK_ERROR
+                else -> AuthErrorType.UNKNOWN
+            }
+            throw AuthException(errorType, errorMsg)
+        }
+
+        val jsonTree = json.parseToJsonElement(bodyString).jsonObject
+        val accessToken = jsonTree["access_token"]?.jsonPrimitive?.contentOrNull.orEmpty()
+        val refreshToken = jsonTree["refresh_token"]?.jsonPrimitive?.contentOrNull
+        val expiresIn = jsonTree["expires_in"]?.jsonPrimitive?.longOrNull ?: 3600L
+        val expiresAt = System.currentTimeMillis() + (expiresIn * 1000L)
+
+        val userObj = jsonTree["user"]?.jsonObject
+            ?: throw AuthException(AuthErrorType.UNKNOWN, "User object missing in token response.")
+
+        val user = parseAuthUser(userObj)
+        val tokens = AuthTokens(accessToken = accessToken, refreshToken = refreshToken, expiresAt = expiresAt)
+
+        return AuthResponse(user = user, tokens = tokens)
+    }
+
+    private suspend fun executeSignUpRequest(request: Request, fallbackUsername: String, fallbackEmail: String): AuthResponse {
+        val response = try {
+            okHttpClient.newCall(request).await()
+        } catch (e: IOException) {
+            throw AuthException(AuthErrorType.NETWORK_ERROR, "Network connection error.", e)
+        }
+
+        val bodyString = response.body.string()
+        if (!response.isSuccessful) {
+            val errorMsg = parseErrorMessage(bodyString)
+            val errorType = if (errorMsg.contains("already registered", ignoreCase = true) || response.code == 422) {
+                AuthErrorType.USER_ALREADY_EXISTS
+            } else {
+                AuthErrorType.VALIDATION_ERROR
+            }
+            throw AuthException(errorType, errorMsg)
+        }
+
+        val jsonTree = json.parseToJsonElement(bodyString).jsonObject
+        val accessToken = jsonTree["access_token"]?.jsonPrimitive?.contentOrNull
+        val refreshToken = jsonTree["refresh_token"]?.jsonPrimitive?.contentOrNull
+
+        val userObj = if (jsonTree.containsKey("id")) jsonTree else jsonTree["user"]?.jsonObject
+        val user = if (userObj != null) {
+            parseAuthUser(userObj)
+        } else {
+            AuthUser(
+                id = "",
+                username = fallbackUsername,
+                email = fallbackEmail,
+            )
+        }
+
+        val tokens = if (!accessToken.isNullOrBlank()) {
+            val expiresIn = jsonTree["expires_in"]?.jsonPrimitive?.longOrNull ?: 3600L
+            AuthTokens(
+                accessToken = accessToken,
+                refreshToken = refreshToken,
+                expiresAt = System.currentTimeMillis() + (expiresIn * 1000L),
+            )
+        } else {
+            AuthTokens(accessToken = "", refreshToken = null, expiresAt = 0L)
+        }
+
+        return AuthResponse(user = user, tokens = tokens)
+    }
+
+    private fun parseAuthUser(userObj: JsonObject): AuthUser {
+        val id = userObj["id"]?.jsonPrimitive?.contentOrNull.orEmpty()
+        val email = userObj["email"]?.jsonPrimitive?.contentOrNull.orEmpty()
+        val metadata = userObj["user_metadata"]?.jsonObject
+        val username = metadata?.get("username")?.jsonPrimitive?.contentOrNull
+            ?: email.substringBefore('@').ifEmpty { "AnimeVoyager" }
+        val avatarUrl = metadata?.get("avatar_url")?.jsonPrimitive?.contentOrNull
+
+        return AuthUser(
+            id = id,
+            username = username,
+            email = email,
+            avatarUrl = avatarUrl,
+        )
+    }
+
+    private fun parseErrorMessage(body: String): String {
+        return try {
+            val tree = json.parseToJsonElement(body).jsonObject
+            tree["msg"]?.jsonPrimitive?.contentOrNull
+                ?: tree["error_description"]?.jsonPrimitive?.contentOrNull
+                ?: tree["message"]?.jsonPrimitive?.contentOrNull
+                ?: "Authentication request failed."
+        } catch (e: Exception) {
+            "Authentication request failed."
+        }
+    }
+}

@@ -70,9 +70,9 @@ class AnimeSearchRanker {
             val scoreCmp = other.tierScore.compareTo(this.tierScore)
             if (scoreCmp != 0) return scoreCmp
 
-            // 4. Primary streaming source bonus (AniDB before AniList-only)
-            val primaryThis = if (this.item.id.startsWith("anidb_")) 1 else 0
-            val primaryOther = if (other.item.id.startsWith("anidb_")) 1 else 0
+            // 4. Primary streaming source bonus (AnimeKai / AniDB before AniList-only)
+            val primaryThis = if (this.item.id.startsWith("animekai_") || this.item.id.startsWith("anidb_")) 1 else 0
+            val primaryOther = if (other.item.id.startsWith("animekai_") || other.item.id.startsWith("anidb_")) 1 else 0
             val primaryCmp = primaryOther.compareTo(primaryThis)
             if (primaryCmp != 0) return primaryCmp
 
@@ -380,5 +380,9 @@ class AnimeSearchRanker {
         } else {
             0.50
         }
+    }
+
+    fun getSeasonIdentityKey(title: String): String? {
+        return AnimeSeriesGrouper.getSeasonIdentityKey(title)
     }
 }

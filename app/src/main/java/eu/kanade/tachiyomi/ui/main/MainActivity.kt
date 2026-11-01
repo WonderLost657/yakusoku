@@ -58,7 +58,12 @@ import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.Navigator
 import cafe.adriel.voyager.navigator.NavigatorDisposeBehavior
 import cafe.adriel.voyager.navigator.currentOrThrow
+import eu.kanade.domain.auth.service.AuthPreferences
 import eu.kanade.domain.base.BasePreferences
+import eu.kanade.presentation.more.settings.screen.account.AuthMode
+import eu.kanade.presentation.more.settings.screen.account.AuthScreen
+import uy.kohesive.injekt.Injekt
+import uy.kohesive.injekt.api.get
 import eu.kanade.domain.source.anime.interactor.GetAnimeIncognitoState
 import eu.kanade.domain.source.manga.interactor.GetMangaIncognitoState
 import eu.kanade.presentation.components.AppStateBanners
@@ -195,8 +200,12 @@ class MainActivity : BaseActivity() {
                 )
             }
 
+            val authPreferences = remember { Injekt.get<AuthPreferences>() }
+            val hasValidSession = authPreferences.isLoggedIn().get() || authPreferences.isGuestMode().get()
+            val initialScreen = if (hasValidSession) HomeScreen else AuthScreen(initialMode = AuthMode.WELCOME)
+
             Navigator(
-                screen = HomeScreen,
+                screen = initialScreen,
                 disposeBehavior = NavigatorDisposeBehavior(
                     disposeNestedNavigators = false,
                     disposeSteps = true,
@@ -393,12 +402,10 @@ class MainActivity : BaseActivity() {
 
     @Composable
     private fun ShowOnboarding() {
-        val navigator = LocalNavigator.currentOrThrow
-
+        // Obsolete legacy Aniyomi onboarding replaced by Yakusoku AuthScreen.
+        // Ensure legacy preference is marked so it never triggers.
         LaunchedEffect(Unit) {
-            if (!preferences.shownOnboardingFlow().get() && navigator.lastItem !is OnboardingScreen) {
-                navigator.push(OnboardingScreen())
-            }
+            preferences.shownOnboardingFlow().set(true)
         }
     }
 

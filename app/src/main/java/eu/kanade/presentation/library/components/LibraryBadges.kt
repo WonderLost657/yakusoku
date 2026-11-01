@@ -5,7 +5,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.PreviewLightDark
+import eu.kanade.presentation.theme.CinematicTokens
 import eu.kanade.presentation.theme.TachiyomiPreviewTheme
 import tachiyomi.presentation.core.components.Badge
 
@@ -14,8 +16,8 @@ internal fun DownloadsBadge(count: Long) {
     if (count > 0) {
         Badge(
             text = "$count",
-            color = MaterialTheme.colorScheme.tertiary,
-            textColor = MaterialTheme.colorScheme.onTertiary,
+            color = CinematicTokens.AccentGold,
+            textColor = Color.Black,
         )
     }
 }
@@ -23,7 +25,11 @@ internal fun DownloadsBadge(count: Long) {
 @Composable
 internal fun UnviewedBadge(count: Long) {
     if (count > 0) {
-        Badge(text = "$count")
+        Badge(
+            text = "$count NEW",
+            color = MaterialTheme.colorScheme.primaryContainer,
+            textColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        )
     }
 }
 

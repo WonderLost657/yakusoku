@@ -396,8 +396,8 @@ private fun ContinueViewingButton(
             onClick = onClick,
             shape = MaterialTheme.shapes.small,
             colors = IconButtonDefaults.filledIconButtonColors(
-                containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.9f),
-                contentColor = contentColorFor(MaterialTheme.colorScheme.primaryContainer),
+                containerColor = CinematicTokens.PrimaryCoral.copy(alpha = 0.92f),
+                contentColor = Color.White,
             ),
             modifier = Modifier.size(size),
         ) {

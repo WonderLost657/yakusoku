@@ -1,20 +1,25 @@
 package eu.kanade.tachiyomi.ui.player.controls.components.dialogs
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.BasicAlertDialog
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
+import eu.kanade.presentation.theme.CinematicTokens
 import tachiyomi.i18n.MR
-import tachiyomi.presentation.core.components.material.TextButton
 import tachiyomi.presentation.core.i18n.stringResource
 
 @Composable
@@ -41,30 +46,45 @@ fun PlayerDialog(
         ),
     ) {
         Surface(
-            shape = MaterialTheme.shapes.large,
+            shape = CinematicTokens.ShapeLarge,
+            color = CinematicTokens.ElevatedSurface,
+            border = BorderStroke(1.dp, CinematicTokens.SubtleBorder),
             modifier = Modifier.fillMaxWidth(),
-            tonalElevation = 1.dp,
+            tonalElevation = 6.dp,
         ) {
-            Column(modifier = Modifier.padding(16.dp)) {
+            Column(modifier = Modifier.padding(20.dp)) {
                 Text(
                     text = title,
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    style = CinematicTokens.SectionHeadingStyle.copy(
+                        fontWeight = FontWeight.Bold,
+                        color = CinematicTokens.TextPrimary,
+                    ),
                 )
+                Spacer(modifier = Modifier.height(12.dp))
 
                 content?.invoke()
 
                 if (onConfirmRequest != null) {
+                    Spacer(modifier = Modifier.height(16.dp))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                        horizontalArrangement = Arrangement.End,
                     ) {
-                        TextButton(onClick = onDismissRequest) {
+                        TextButton(
+                            onClick = onDismissRequest,
+                            colors = ButtonDefaults.textButtonColors(contentColor = CinematicTokens.TextSecondary),
+                        ) {
                             Text(stringResource(MR.strings.action_cancel))
                         }
 
-                        TextButton(onClick = onConfirm) {
-                            Text(stringResource(MR.strings.action_ok))
+                        TextButton(
+                            onClick = onConfirm,
+                            colors = ButtonDefaults.textButtonColors(contentColor = CinematicTokens.PrimaryCoral),
+                        ) {
+                            Text(
+                                text = stringResource(MR.strings.action_ok),
+                                fontWeight = FontWeight.Bold,
+                            )
                         }
                     }
                 }

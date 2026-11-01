@@ -8,6 +8,9 @@ import eu.kanade.tachiyomi.animesource.model.Video
 import eu.kanade.tachiyomi.animesource.online.AnimeHttpSource
 import eu.kanade.tachiyomi.animesource.online.ParsedAnimeHttpSource
 import eu.kanade.tachiyomi.data.download.anime.AnimeDownloadManager
+import eu.kanade.tachiyomi.data.playback.PlaybackException
+import eu.kanade.tachiyomi.data.playback.PlaybackManager
+import eu.kanade.tachiyomi.data.playback.PlaybackNotFoundException
 import eu.kanade.tachiyomi.ui.player.controls.components.sheets.HosterState
 import kotlinx.coroutines.CancellationException
 import tachiyomi.domain.entries.anime.model.Anime
@@ -32,8 +35,22 @@ class EpisodeLoader {
          */
         suspend fun getHosters(episode: Episode, anime: Anime, source: AnimeSource): List<Hoster> {
             val isDownloaded = isDownload(episode, anime)
+            if (isDownloaded) {
+                return getHostersOnDownloaded(episode, anime, source)
+            }
+
+            val playbackManager: PlaybackManager? = runCatching { Injekt.get<PlaybackManager>() }.getOrNull()
+            if (playbackManager != null && playbackManager.isCustomResolverActive()) {
+                val customHosters = playbackManager.getHosters(anime, episode)
+                if (!customHosters.isNullOrEmpty()) {
+                    return customHosters
+                }
+                throw PlaybackNotFoundException(
+                    "No streams available from ${playbackManager.getActiveResolver()?.displayName ?: "playback provider"}",
+                )
+            }
+
             return when {
-                isDownloaded -> getHostersOnDownloaded(episode, anime, source)
                 source is AnimeHttpSource -> getHostersOnHttp(episode, source)
                 source is LocalAnimeSource -> getHostersOnLocal(episode)
                 else -> error("source not supported")
@@ -151,6 +168,15 @@ class EpisodeLoader {
          * @param hoster the hoster.
          */
         private suspend fun getVideos(source: AnimeSource, hoster: Hoster): List<Video> {
+            val playbackManager: PlaybackManager? = runCatching { Injekt.get<PlaybackManager>() }.getOrNull()
+            if (playbackManager != null && playbackManager.supportsHoster(hoster)) {
+                val resolverVideos = playbackManager.getVideos(hoster)
+                if (!resolverVideos.isNullOrEmpty()) {
+                    return resolverVideos
+                }
+                throw PlaybackException("No playable video streams found for hoster: ${hoster.hosterName}")
+            }
+
             val videos = when {
                 hoster.videoList != null && source is AnimeHttpSource -> hoster.videoList!!.parseVideoUrls(source)
                 hoster.videoList != null -> hoster.videoList!!

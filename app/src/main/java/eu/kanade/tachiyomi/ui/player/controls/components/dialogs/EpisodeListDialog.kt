@@ -1,23 +1,31 @@
 package eu.kanade.tachiyomi.ui.player.controls.components.dialogs
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Label
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -27,6 +35,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontStyle
@@ -34,6 +43,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.entries.components.DotSeparatorText
+import eu.kanade.presentation.theme.CinematicTag
+import eu.kanade.presentation.theme.CinematicTokens
 import eu.kanade.presentation.util.formatEpisodeNumber
 import eu.kanade.tachiyomi.data.database.models.anime.Episode
 import eu.kanade.tachiyomi.util.lang.toRelativeString
@@ -133,23 +144,9 @@ private fun EpisodeListItem(
 ) {
     var isBookmarked by remember { mutableStateOf(episode.bookmark) }
     var isFillermarked by remember { mutableStateOf(episode.fillermark) }
-    var textHeight by remember { mutableStateOf(0) }
 
-    val defaultColor = MaterialTheme.colorScheme.onSurface
-    val bookmarkAlpha = if (isBookmarked) 1f else DISABLED_ALPHA
-    val bookmarkColor = if (isBookmarked) MaterialTheme.colorScheme.primary else defaultColor
-    val fillermarkAlpha = if (isFillermarked) 1f else DISABLED_ALPHA
-    val fillermarkColor = if (isFillermarked) MaterialTheme.colorScheme.tertiary else defaultColor
-    val episodeColor = if (isBookmarked) {
-        bookmarkColor
-    } else if (isFillermarked) {
-        fillermarkColor
-    } else {
-        defaultColor
-    }
-    val textAlpha = if (episode.seen) DISABLED_ALPHA else 1f
-    val textWeight = if (isCurrentEpisode) FontWeight.Bold else FontWeight.Normal
-    val textStyle = if (isCurrentEpisode) FontStyle.Italic else FontStyle.Normal
+    val bookmarkColor = if (isBookmarked) CinematicTokens.PrimaryCoral else CinematicTokens.TextSecondary
+    val fillermarkColor = if (isFillermarked) CinematicTokens.AccentGold else CinematicTokens.TextSecondary
 
     val clickBookmark: (Boolean) -> Unit = { bookmarked ->
         episode.bookmark = bookmarked
@@ -163,79 +160,101 @@ private fun EpisodeListItem(
         onFillermarkClicked(episode.id, fillermarked)
     }
 
-    Row(
+    Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = { onEpisodeClicked(episode.id) })
-            .padding(vertical = MaterialTheme.padding.extraSmall),
+            .padding(vertical = 3.dp, horizontal = 2.dp)
+            .clickable(onClick = { onEpisodeClicked(episode.id) }),
+        shape = RoundedCornerShape(12.dp),
+        color = if (isCurrentEpisode) {
+            CinematicTokens.CoralContainer.copy(alpha = 0.5f)
+        } else {
+            CinematicTokens.SurfaceContainer.copy(alpha = 0.5f)
+        },
+        border = BorderStroke(
+            1.dp,
+            if (isCurrentEpisode) CinematicTokens.PrimaryCoral.copy(alpha = 0.8f) else CinematicTokens.SubtleBorder,
+        ),
     ) {
-        IconButton(onClick = { clickBookmark(!isBookmarked) }) {
-            Icon(
-                imageVector = Icons.Filled.Bookmark,
-                contentDescription = null,
-                tint = bookmarkColor,
-                modifier = Modifier
-                    .sizeIn(maxHeight = with(LocalDensity.current) { textHeight.toDp() - 2.dp })
-                    .alpha(bookmarkAlpha),
-            )
-        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            if (isCurrentEpisode) {
+                Box(
+                    modifier = Modifier
+                        .size(8.dp)
+                        .clip(CircleShape)
+                        .background(CinematicTokens.PrimaryCoral),
+                )
+            }
 
-        IconButton(onClick = { clickFillermark(!isFillermarked) }) {
-            Icon(
-                imageVector = Icons.AutoMirrored.Filled.Label,
-                contentDescription = null,
-                tint = fillermarkColor,
-                modifier = Modifier
-                    .sizeIn(maxHeight = with(LocalDensity.current) { textHeight.toDp() - 2.dp })
-                    .alpha(fillermarkAlpha),
-            )
-        }
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    if (isCurrentEpisode) {
+                        CinematicTag(
+                            text = "PLAYING",
+                            backgroundColor = CinematicTokens.PrimaryCoral,
+                            textColor = androidx.compose.ui.graphics.Color.White,
+                        )
+                    }
+                    Text(
+                        text = title,
+                        style = CinematicTokens.LabelLargeStyle.copy(
+                            fontWeight = if (isCurrentEpisode) FontWeight.Bold else FontWeight.Medium,
+                            color = CinematicTokens.TextPrimary,
+                        ),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
 
-        Spacer(modifier = Modifier.width(2.dp))
-
-        Column {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.bodyMedium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                color = episodeColor,
-                modifier = Modifier.alpha(textAlpha),
-                onTextLayout = { textHeight = it.size.height },
-                fontWeight = textWeight,
-                fontStyle = textStyle,
-            )
+                if (!date.isNullOrBlank()) {
+                    Text(
+                        text = date,
+                        style = CinematicTokens.BodySmallStyle.copy(
+                            color = CinematicTokens.TextSecondary,
+                        ),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
 
             Row(
                 verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
             ) {
-                if (date != null) {
-                    Text(
-                        text = date,
-                        style = MaterialTheme.typography.labelMedium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        color = episodeColor,
-                        modifier = Modifier.alpha(textAlpha),
-                        fontWeight = textWeight,
-                        fontStyle = textStyle,
+                IconButton(
+                    onClick = { clickFillermark(!isFillermarked) },
+                    modifier = Modifier.size(32.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.Label,
+                        contentDescription = "Fillermark",
+                        tint = fillermarkColor,
+                        modifier = Modifier.size(16.dp),
                     )
-                    if (episode.scanlator != null) {
-                        DotSeparatorText(
-                            modifier = Modifier.alpha(textAlpha),
-                        )
-                    }
                 }
-                if (episode.scanlator != null) {
-                    Text(
-                        text = episode.scanlator!!,
-                        style = MaterialTheme.typography.labelMedium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        color = episodeColor,
-                        modifier = Modifier.alpha(textAlpha),
-                        fontWeight = textWeight,
-                        fontStyle = textStyle,
+
+                IconButton(
+                    onClick = { clickBookmark(!isBookmarked) },
+                    modifier = Modifier.size(32.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Bookmark,
+                        contentDescription = "Bookmark",
+                        tint = bookmarkColor,
+                        modifier = Modifier.size(16.dp),
                     )
                 }
             }

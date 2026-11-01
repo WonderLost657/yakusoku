@@ -29,6 +29,7 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.fillMaxSize
@@ -54,9 +55,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
 import androidx.constraintlayout.compose.ConstraintLayout
 import androidx.constraintlayout.compose.Dimension
 import eu.kanade.presentation.more.settings.screen.player.custombutton.getButtons
+import eu.kanade.presentation.theme.CinematicIconButton
+import eu.kanade.presentation.theme.CinematicTokens
 import eu.kanade.presentation.theme.playerRippleConfiguration
 import eu.kanade.tachiyomi.ui.player.Dialogs
 import eu.kanade.tachiyomi.ui.player.Panels
@@ -125,7 +129,6 @@ fun PlayerControls(
     var resetControls by remember { mutableStateOf(true) }
 
     val customButtons by viewModel.customButtons.collectAsState()
-    val customButton by viewModel.primaryButton.collectAsState()
 
     val chapters = remember(indexedChapters) {
         indexedChapters.map { it.toSegment() }.toImmutableList()
@@ -166,10 +169,12 @@ fun PlayerControls(
                     .fillMaxSize()
                     .background(
                         Brush.verticalGradient(
-                            Pair(0f, Color.Black),
-                            Pair(.2f, Color.Transparent),
-                            Pair(.7f, Color.Transparent),
-                            Pair(1f, Color.Black),
+                            0f to Color(0xFF08090B).copy(alpha = 0.90f),
+                            0.15f to Color(0xFF08090B).copy(alpha = 0.40f),
+                            0.30f to Color.Transparent,
+                            0.70f to Color.Transparent,
+                            0.85f to Color(0xFF08090B).copy(alpha = 0.50f),
+                            1f to Color(0xFF08090B).copy(alpha = 0.95f),
                         ),
                         alpha = transparentOverlay,
                     )
@@ -328,9 +333,15 @@ fun PlayerControls(
                         start.linkTo(parent.start, spacing.medium)
                     },
                 ) {
-                    ControlsButton(
-                        Icons.Filled.Lock,
+                    CinematicIconButton(
+                        icon = Icons.Filled.Lock,
+                        contentDescription = "Unlock Controls",
                         onClick = { viewModel.unlockControls() },
+                        size = 40.dp,
+                        iconSize = 20.dp,
+                        tint = CinematicTokens.TextPrimary,
+                        containerColor = CinematicTokens.SurfaceContainerHighest.copy(alpha = 0.6f),
+                        border = BorderStroke(1.dp, CinematicTokens.SubtleBorder.copy(alpha = 0.7f)),
                     )
                 }
                 AnimatedVisibility(
@@ -361,6 +372,8 @@ fun PlayerControls(
                         paused = paused,
                         gestureSeekAmount = gestureSeekAmount,
                         onPlayPauseClick = viewModel::pauseUnpause,
+                        onRewind10 = { viewModel.seekBy(-10) },
+                        onForward10 = { viewModel.seekBy(10) },
                         enter = fadeIn(playerControlsEnterAnimationSpec()),
                         exit = fadeOut(playerControlsExitAnimationSpec()),
                     )
@@ -443,6 +456,7 @@ fun PlayerControls(
                 // Top right controls
                 val autoPlayEnabled by playerPreferences.autoplayEnabled().collectAsState()
                 val isEpisodeOnline by viewModel.isEpisodeOnline.collectAsState()
+                val playbackSpeed by viewModel.playbackSpeed.collectAsState()
                 AnimatedVisibility(
                     controlsShown && !areControlsLocked,
                     enter = if (!reduceMotion) {
@@ -462,22 +476,60 @@ fun PlayerControls(
                         end.linkTo(parent.end)
                     },
                 ) {
+                    val audioTracks by viewModel.audioTracks.collectAsState()
+                    val selectedAudio by viewModel.selectedAudio.collectAsState()
+                    val subtitleTracks by viewModel.subtitleTracks.collectAsState()
+                    val selectedSubtitles by viewModel.selectedSubtitles.collectAsState()
+
+                    val currentAudioText = remember(audioTracks, selectedAudio) {
+                        audioTracks.find { it.id == selectedAudio }?.let {
+                            it.language?.takeIf { l -> l.isNotBlank() }?.uppercase() ?: it.name
+                        }
+                    }
+                    val currentSubtitleText = remember(subtitleTracks, selectedSubtitles) {
+                        if (selectedSubtitles.first == -1) {
+                            "Off"
+                        } else {
+                            subtitleTracks.find { it.id == selectedSubtitles.first }?.let {
+                                it.language?.takeIf { l -> l.isNotBlank() }?.uppercase() ?: it.name
+                            }
+                        }
+                    }
+
                     TopRightPlayerControls(
                         autoPlayEnabled = autoPlayEnabled,
                         onToggleAutoPlay = { viewModel.setAutoPlay(it) },
                         onSubtitlesClick = { viewModel.showSheet(Sheets.SubtitleTracks) },
                         onSubtitlesLongClick = { viewModel.showPanel(Panels.SubtitleSettings) },
+                        currentSubtitleTrackText = currentSubtitleText,
                         onAudioClick = { viewModel.showSheet(Sheets.AudioTracks) },
                         onAudioLongClick = { viewModel.showPanel(Panels.AudioDelay) },
+                        currentAudioTrackText = currentAudioText,
                         onQualityClick = { viewModel.showSheet(Sheets.QualityTracks) },
                         isEpisodeOnline = isEpisodeOnline,
+                        onAspectClick = {
+                            viewModel.changeVideoAspect(
+                                when (aspectRatio) {
+                                    VideoAspect.Fit -> VideoAspect.Stretch
+                                    VideoAspect.Stretch -> VideoAspect.Crop
+                                    VideoAspect.Crop -> VideoAspect.Fit
+                                },
+                            )
+                        },
+                        playbackSpeed = playbackSpeed,
+                        onPlaybackSpeedClick = {
+                            val newSpeed = if (playbackSpeed >= 2) 0.25f else playbackSpeed + 0.25f
+                            MPVLib.setPropertyDouble("speed", newSpeed.toDouble())
+                            playerPreferences.playerSpeed().set(newSpeed)
+                        },
+                        onPlaybackSpeedLongClick = { viewModel.showSheet(Sheets.PlaybackSpeed) },
+                        onEpisodesClick = { viewModel.showEpisodeListDialog() },
                         onMoreClick = { viewModel.showSheet(Sheets.More) },
                         onMoreLongClick = { viewModel.showPanel(Panels.VideoFilters) },
                     )
                 }
                 // Bottom right controls
                 val skipIntroButton by viewModel.skipIntroText.collectAsState()
-                val customButtonTitle by viewModel.primaryButtonTitle.collectAsState()
                 AnimatedVisibility(
                     controlsShown && !areControlsLocked,
                     enter = if (!reduceMotion) {
@@ -499,8 +551,6 @@ fun PlayerControls(
                 ) {
                     val activity = LocalContext.current as PlayerActivity
                     BottomRightPlayerControls(
-                        customButton = customButton,
-                        customButtonTitle = customButtonTitle,
                         skipIntroButton = skipIntroButton,
                         onPressSkipIntroButton = viewModel::onSkipIntro,
                         isPipAvailable = activity.isPipSupportedAndEnabled,
@@ -518,10 +568,10 @@ fun PlayerControls(
                                 },
                             )
                         },
+                        onEpisodesClick = { viewModel.showEpisodeListDialog() },
                     )
                 }
                 // Bottom left controls
-                val playbackSpeed by viewModel.playbackSpeed.collectAsState()
                 AnimatedVisibility(
                     controlsShown && !areControlsLocked,
                     enter = if (!reduceMotion) {

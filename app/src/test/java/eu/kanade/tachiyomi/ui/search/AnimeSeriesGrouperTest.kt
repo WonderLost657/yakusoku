@@ -653,4 +653,409 @@ class AnimeSeriesGrouperTest {
         assertNull(results[0].seriesGroup)
         assertNull(results[1].seriesGroup)
     }
+
+    // ==========================================
+    // 7. Milestone 10C Franchise Identity & Season Grouping Accuracy
+    // ==========================================
+
+    @Test
+    fun `M10C-01 Classroom of the Elite verified regression test produces exactly 4 television seasons and 1 upcoming related media`() {
+        // 4 AniDB items
+        val s1AniDb = createMediaItem(
+            id = "anidb_1000001006",
+            title = "Classroom of the Elite",
+            year = "2017",
+            score = "81%",
+        )
+        val s2AniDb = createMediaItem(
+            id = "anidb_1000001008",
+            title = "Classroom of the Elite II",
+            year = "2022",
+            score = "83%",
+        )
+        val s3AniDb = createMediaItem(
+            id = "anidb_1000001009",
+            title = "Classroom of the Elite III",
+            year = "2024",
+            score = "82%",
+        )
+        val s4AniDb = createMediaItem(
+            id = "anidb_1000001007",
+            title = "Classroom of the Elite 4th Season: Second Year, First Semester",
+            year = "2026",
+            score = "85%",
+        )
+
+        // 5 AniList items (including unreleased S5 placeholder)
+        val s1AniList = createAnilistMedia(
+            id = 98659,
+            romaji = "Youkoso Jitsuryoku Shijou Shugi no Kyoushitsu e",
+            english = "Classroom of the Elite",
+            format = "TV",
+            relations = listOf(
+                AnilistRelation(id = 145545, relationType = "SEQUEL", format = "TV", title = "Classroom of the Elite Season 2"),
+            ),
+        )
+        val s2AniList = createAnilistMedia(
+            id = 145545,
+            romaji = "Youkoso Jitsuryoku Shijou Shugi no Kyoushitsu e 2nd Season",
+            english = "Classroom of the Elite Season 2",
+            format = "TV",
+            relations = listOf(
+                AnilistRelation(id = 98659, relationType = "PREQUEL", format = "TV", title = "Classroom of the Elite"),
+                AnilistRelation(id = 146066, relationType = "SEQUEL", format = "TV", title = "Classroom of the Elite Season 3"),
+            ),
+        )
+        val s3AniList = createAnilistMedia(
+            id = 146066,
+            romaji = "Youkoso Jitsuryoku Shijou Shugi no Kyoushitsu e 3rd Season",
+            english = "Classroom of the Elite Season 3",
+            format = "TV",
+            relations = listOf(
+                AnilistRelation(id = 145545, relationType = "PREQUEL", format = "TV", title = "Classroom of the Elite Season 2"),
+                AnilistRelation(id = 180745, relationType = "SEQUEL", format = "TV", title = "Classroom of the Elite Season 4"),
+            ),
+        )
+        val s4AniList = createAnilistMedia(
+            id = 180745,
+            romaji = "Youkoso Jitsuryoku Shijou Shugi no Kyoushitsu e 4th Season 2-nensei-hen Ichi Gakki",
+            english = "Classroom of the Elite Season 4",
+            format = "TV",
+            relations = listOf(
+                AnilistRelation(id = 146066, relationType = "PREQUEL", format = "TV", title = "Classroom of the Elite Season 3"),
+                AnilistRelation(id = 213477, relationType = "SEQUEL", format = "TV", title = "Classroom of the Elite 5th Season"),
+            ),
+        )
+        // S5 unreleased placeholder (status UPCOMING, 0 episodes, null year)
+        val s5PlaceholderAnilist = AnilistMedia(
+            id = 213477,
+            idMal = null,
+            preferredTitle = "Classroom of the Elite 5th Season",
+            romajiTitle = "Youkoso Jitsuryoku Shijou Shugi no Kyoushitsu e 5th Season",
+            englishTitle = "Classroom of the Elite 5th Season",
+            nativeTitle = null,
+            synonyms = emptyList(),
+            description = null,
+            status = SAnime.UPCOMING,
+            episodes = 0,
+            seasonYear = null,
+            coverImageUrl = null,
+            bannerImageUrl = null,
+            genres = emptyList(),
+            format = "TV",
+            averageScore = null,
+            relations = listOf(
+                AnilistRelation(id = 180745, relationType = "PREQUEL", format = "TV", title = "Classroom of the Elite Season 4"),
+            ),
+        )
+
+        // Raw items simulating search candidates before grouping:
+        // 4 AniDB items + 3 duplicate AniList items (S2, S3, S4) + S5 unreleased placeholder
+        val s2AniListItem = createMediaItem("145545", "Classroom of the Elite Season 2", year = "2022")
+        val s3AniListItem = createMediaItem("146066", "Classroom of the Elite Season 3", year = "2024")
+        val s4AniListItem = createMediaItem("180745", "Classroom of the Elite Season 4", year = "2026")
+        val s5PlaceholderItem = HomeMediaItem(
+            id = "213477",
+            title = "Classroom of the Elite 5th Season",
+            coverUrl = null,
+            bannerUrl = null,
+            description = null,
+            score = null,
+            format = "TV",
+            year = null,
+            status = "Upcoming",
+        )
+
+        val allCandidates = listOf(
+            s1AniDb,
+            s2AniDb,
+            s2AniListItem,
+            s3AniDb,
+            s3AniListItem,
+            s4AniDb,
+            s4AniListItem,
+            s5PlaceholderItem,
+        )
+
+        val anilistMap = mapOf(
+            "anidb_1000001006" to s1AniList,
+            "anidb_1000001008" to s2AniList,
+            "145545" to s2AniList,
+            "anidb_1000001009" to s3AniList,
+            "146066" to s3AniList,
+            "anidb_1000001007" to s4AniList,
+            "180745" to s4AniList,
+            "213477" to s5PlaceholderAnilist,
+        )
+
+        val results = grouper.groupSeries("classroom of the elite", allCandidates, anilistMap)
+
+        assertEquals(1, results.size, "All Classroom of the Elite entries must group into a single series entry")
+        val group = results.first().seriesGroup
+        assertNotNull(group, "Group must not be null")
+
+        // Crucial validation: exactly 4 TV seasons in installments
+        assertEquals(4, group!!.installments.size, "Must have exactly 4 television seasons in installments, not 7")
+        val installmentIds = group.installments.map { it.id }
+        assertEquals("anidb_1000001006", installmentIds[0], "First installment must be Season 1 AniDB")
+        assertEquals("anidb_1000001008", installmentIds[1], "Second installment must be Season 2 AniDB")
+        assertEquals("anidb_1000001009", installmentIds[2], "Third installment must be Season 3 AniDB")
+        assertEquals("anidb_1000001007", installmentIds[3], "Fourth installment must be Season 4 AniDB")
+
+        // S5 placeholder must be routed to relatedMedia with UPCOMING
+        assertEquals(1, group.relatedMedia.size, "Related media must hold the unreleased S5 placeholder")
+        val related = group.relatedMedia.first()
+        assertEquals("213477", related.id)
+        assertEquals(RelationshipType.UPCOMING, related.relationshipType)
+    }
+
+    @Test
+    fun `M10C-02 Roman numeral vs Arabic numeral season titles deduplicate correctly`() {
+        val s1 = createMediaItem("anidb_101", "Mob Psycho 100", year = "2016")
+        val s2Roman = createMediaItem("anidb_102", "Mob Psycho 100 II", year = "2019")
+        val s2Arabic = createMediaItem("anilist_202", "Mob Psycho 100 Season 2", year = "2019")
+
+        val results = grouper.groupSeries("mob psycho 100", listOf(s1, s2Roman, s2Arabic), emptyMap())
+        assertEquals(1, results.size)
+        val group = results.first().seriesGroup
+        assertNotNull(group)
+        assertEquals(2, group!!.installments.size, "Season 2 collision must resolve to 1 installment")
+        assertEquals("anidb_102", group.installments[1].id, "Playable AniDB item must be preferred")
+    }
+
+    @Test
+    fun `M10C-03 Split-cour anime preserves sequential cours without false collision`() {
+        val s1 = createMediaItem("anidb_S001", "That Time I Got Reincarnated as a Slime", year = "2018")
+        val s2p1 = createMediaItem("anidb_S002", "That Time I Got Reincarnated as a Slime Season 2 Part 1", year = "2021")
+        val s2p1Dup = createMediaItem("anilist_S002", "That Time I Got Reincarnated as a Slime Season 2 Part 1", year = "2021")
+        val s2p2 = createMediaItem("anidb_S003", "That Time I Got Reincarnated as a Slime Season 2 Part 2", year = "2021")
+
+        val results = grouper.groupSeries("slime", listOf(s1, s2p1, s2p1Dup, s2p2), emptyMap())
+        assertEquals(1, results.size)
+        val group = results.first().seriesGroup
+        assertNotNull(group)
+
+        val ids = group!!.installments.map { it.id }
+        assertEquals(3, ids.size, "Must have Season 1, Season 2 Part 1, Season 2 Part 2 (duplicate Part 1 merged)")
+        assertEquals("anidb_S001", ids[0])
+        assertEquals("anidb_S002", ids[1])
+        assertEquals("anidb_S003", ids[2])
+    }
+
+    @Test
+    fun `M10C-04 Non-season media like movies in candidate list route to relatedMedia`() {
+        val tv1 = createMediaItem("anidb_DS1", "Demon Slayer: Kimetsu no Yaiba", format = "TV", year = "2019")
+        val tv2 = createMediaItem("anidb_DS2", "Demon Slayer: Kimetsu no Yaiba Season 2", format = "TV", year = "2021")
+
+        val results = grouper.groupSeries("demon slayer", listOf(tv1, tv2), emptyMap())
+        assertEquals(1, results.size)
+        assertEquals(2, results.first().seriesGroup!!.installments.size)
+    }
+
+    @Test
+    fun `M10C-05 Standalone unconfirmed placeholder is excluded from search results`() {
+        val placeholder = HomeMediaItem(
+            id = "99999",
+            title = "Unannounced Fantasy Series Season 3",
+            coverUrl = null,
+            bannerUrl = null,
+            description = null,
+            score = null,
+            format = "TV",
+            year = null,
+            status = "Upcoming",
+        )
+
+        val results = grouper.groupSeries("unannounced", listOf(placeholder), emptyMap())
+        assertEquals(0, results.size, "Standalone unconfirmed placeholder with no year/episodes must be filtered out")
+    }
+
+    @Test
+    fun `M10C-06 Regression protection for non-season designator titles`() {
+        assertNull(AnimeSeriesGrouper.getSeasonIdentityKey("86 - Eighty Six"))
+        assertNull(AnimeSeriesGrouper.getSeasonIdentityKey("Mob Psycho 100"))
+        assertNull(AnimeSeriesGrouper.getSeasonIdentityKey("Tokyo 24th Ward"))
+        assertNull(AnimeSeriesGrouper.getSeasonIdentityKey("Lupin III"))
+    }
+
+    @Test
+    fun `M10C-07 AniDB-only operation with empty AniList metadata map`() {
+        val s1 = createMediaItem("anidb_1000001006", "Classroom of the Elite", year = "2017")
+        val s2 = createMediaItem("anidb_1000001008", "Classroom of the Elite II", year = "2022")
+        val s3 = createMediaItem("anidb_1000001009", "Classroom of the Elite III", year = "2024")
+        val s4 = createMediaItem("anidb_1000001007", "Classroom of the Elite 4th Season: Second Year, First Semester", year = "2026")
+
+        val results = grouper.groupSeries("classroom of the elite", listOf(s1, s2, s3, s4), emptyMap())
+        assertEquals(1, results.size)
+        val group = results.first().seriesGroup
+        assertNotNull(group)
+        assertEquals(4, group!!.installments.size)
+        assertEquals(GroupingConfidence.TITLE_INFERRED, group.confidence)
+    }
+
+    // ==========================================
+    // Milestone 19 Regression Fixtures & Tests
+    // ==========================================
+
+    @Test
+    fun `M19-01 Solo Leveling Season 1 and Season 2 group correctly with separate installments`() {
+        val s1 = createMediaItem(
+            id = "animekai_solo-leveling-18718",
+            title = "Solo Leveling",
+            format = "TV",
+            year = "2024",
+        )
+        val s2 = createMediaItem(
+            id = "animekai_solo-leveling-season-2-arise-from-the-shadow-19343",
+            title = "Solo Leveling Season 2 - Arise from the Shadow",
+            format = "TV",
+            year = "2025",
+        )
+
+        val results = grouper.groupSeries("solo leveling", listOf(s1, s2), emptyMap())
+        assertEquals(1, results.size, "Both seasons must group under the Solo Leveling franchise")
+        val group = results.first().seriesGroup
+        assertNotNull(group)
+        assertEquals(2, group!!.installments.size, "Must have exactly 2 installments")
+        assertEquals("animekai_solo-leveling-18718", group.installments[0].id)
+        assertEquals("animekai_solo-leveling-season-2-arise-from-the-shadow-19343", group.installments[1].id)
+        assertEquals(1.0f, group.installments[0].seasonNumber)
+        assertEquals(2.0f, group.installments[1].seasonNumber)
+    }
+
+    @Test
+    fun `M19-02 Jujutsu Kaisen TV Season 1 and Jujutsu Kaisen 0 movie maintain format separation`() {
+        val tv1 = createMediaItem(
+            id = "animekai_jujutsu-kaisen-tv-534",
+            title = "Jujutsu Kaisen",
+            format = "TV",
+            year = "2020",
+        )
+        val movie0 = createMediaItem(
+            id = "animekai_jujutsu-kaisen-0-movie-1755",
+            title = "Jujutsu Kaisen 0",
+            format = "MOVIE",
+            year = "2021",
+        )
+        val tv2 = createMediaItem(
+            id = "animekai_jujutsu-kaisen-season-2-18012",
+            title = "Jujutsu Kaisen Season 2",
+            format = "TV",
+            year = "2023",
+        )
+
+        val anilistTv1 = createAnilistMedia(
+            id = 113415,
+            romaji = "Jujutsu Kaisen",
+            format = "TV",
+            relations = listOf(
+                AnilistRelation(
+                    id = 131573,
+                    relationType = "PREQUEL",
+                    format = "MOVIE",
+                    title = "Jujutsu Kaisen 0",
+                ),
+                AnilistRelation(
+                    id = 145064,
+                    relationType = "SEQUEL",
+                    format = "TV",
+                    title = "Jujutsu Kaisen Season 2",
+                ),
+            ),
+        )
+
+        val metadataMap = mapOf("animekai_jujutsu-kaisen-tv-534" to anilistTv1)
+        val results = grouper.groupSeries("jujutsu kaisen", listOf(tv1, movie0, tv2), metadataMap)
+
+        assertEquals(2, results.size, "Jujutsu Kaisen TV series and Movie 0 must be returned as separate search entries")
+        val tvGroup = results.first { it.seriesGroup != null }.seriesGroup
+        assertNotNull(tvGroup)
+        assertEquals(2, tvGroup!!.installments.size, "Only TV installments must be in the main television sequence")
+        assertEquals("animekai_jujutsu-kaisen-tv-534", tvGroup.installments[0].id)
+        assertEquals("animekai_jujutsu-kaisen-season-2-18012", tvGroup.installments[1].id)
+        assertFalse(tvGroup.installments.any { it.title.contains("0") }, "Movie 0 must not be collapsed into the TV series")
+
+        val standaloneMovie = results.first { it.id == "animekai_jujutsu-kaisen-0-movie-1755" }
+        assertEquals("MOVIE", standaloneMovie.format)
+    }
+
+    @Test
+    fun `M19-03 Franchise spin-off is separated from main television sequence`() {
+        val tv1 = createMediaItem("anidb_aot1", "Attack on Titan", format = "TV", year = "2013")
+        val tv2 = createMediaItem("anidb_aot2", "Attack on Titan Season 2", format = "TV", year = "2017")
+        val spinoff = createMediaItem("anidb_aot_jh", "Attack on Titan: Junior High", format = "TV", year = "2015")
+
+        val results = grouper.groupSeries("attack on titan", listOf(tv1, tv2, spinoff), emptyMap())
+        val mainGroup = results.firstOrNull { it.seriesGroup?.displayTitle?.contains("attack on titan", ignoreCase = true) == true }
+        assertNotNull(mainGroup)
+        val installments = mainGroup!!.seriesGroup!!.installments
+        assertEquals(2, installments.size, "Main group must only have Season 1 and Season 2")
+        assertFalse(installments.any { it.title.contains("Junior High") })
+    }
+
+    @Test
+    fun `M19-04 Anime with OVA is separated from television seasons`() {
+        val tv1 = createMediaItem("anidb_kono1", "KonoSuba: God's Blessing on this Wonderful World!", format = "TV", year = "2016")
+        val tv2 = createMediaItem("anidb_kono2", "KonoSuba: God's Blessing on this Wonderful World! Season 2", format = "TV", year = "2017")
+        val ova = createMediaItem("anidb_kono_ova", "KonoSuba: God's Blessing on this Wonderful World! OVA", format = "OVA", year = "2016")
+
+        val results = grouper.groupSeries("konosuba", listOf(tv1, tv2, ova), emptyMap())
+        val mainItem = results.firstOrNull { it.seriesGroup != null }
+        assertNotNull(mainItem)
+        val mainGroup = mainItem!!.seriesGroup
+        assertNotNull(mainGroup)
+        assertEquals(2, mainGroup!!.installments.size, "OVA must not be grouped as a TV season")
+        assertFalse(mainGroup.installments.any { it.format.equals("OVA", ignoreCase = true) })
+    }
+
+    @Test
+    fun `M19-05 Recap movie is separated from main series installments`() {
+        val tv1 = createMediaItem("anidb_mia1", "Made in Abyss", format = "TV", year = "2017")
+        val tv2 = createMediaItem("anidb_mia2", "Made in Abyss: The Golden City of the Scorching Sun Season 2", format = "TV", year = "2022")
+        val recap = createMediaItem("anidb_mia_recap", "Made in Abyss: Journey's Dawn - Recap Movie", format = "MOVIE", year = "2019")
+
+        val results = grouper.groupSeries("made in abyss", listOf(tv1, tv2, recap), emptyMap())
+        val mainItem = results.firstOrNull { it.seriesGroup != null }
+        assertNotNull(mainItem)
+        val mainGroup = mainItem!!.seriesGroup
+        assertNotNull(mainGroup)
+        assertEquals(2, mainGroup!!.installments.size, "Recap movie must not be in the TV seasons list")
+        assertFalse(mainGroup.installments.any { it.title.contains("Recap") || it.format.equals("MOVIE", ignoreCase = true) })
+    }
+
+    @Test
+    fun `M19-06 Two unrelated anime with similar titles do not merge`() {
+        val tg = createMediaItem("anidb_tg", "Tokyo Ghoul", format = "TV", year = "2014")
+        val tr = createMediaItem("anidb_tr", "Tokyo Revengers", format = "TV", year = "2021")
+
+        val results = grouper.groupSeries("tokyo", listOf(tg, tr), emptyMap())
+        assertEquals(2, results.size, "Unrelated anime must never be merged into one group")
+        assertNull(results[0].seriesGroup)
+        assertNull(results[1].seriesGroup)
+    }
+
+    @Test
+    fun `M19-07 Two seasons with different external IDs preserve their IDs and order`() {
+        val s1 = createMediaItem("animekai_101", "Frieren: Beyond Journey's End", format = "TV", year = "2023")
+        val s2 = createMediaItem("animekai_102", "Frieren: Beyond Journey's End Season 2", format = "TV", year = "2026")
+
+        val results = grouper.groupSeries("frieren", listOf(s1, s2), emptyMap())
+        assertEquals(1, results.size)
+        val group = results.first().seriesGroup
+        assertNotNull(group)
+        assertEquals("animekai_101", group!!.installments[0].id)
+        assertEquals("animekai_102", group.installments[1].id)
+    }
+
+    @Test
+    fun `M19-08 Missing or conflicting metadata handles gracefully without data loss`() {
+        val s1 = createMediaItem("animekai_unk1", "Unknown Anime Without Format", format = null, year = null)
+        val s2 = createMediaItem("animekai_unk2", "Unknown Anime Without Format Season 2", format = null, year = null)
+
+        val results = grouper.groupSeries("unknown", listOf(s1, s2), emptyMap())
+        assertEquals(1, results.size)
+        val group = results.first().seriesGroup
+        assertNotNull(group)
+        assertEquals(2, group!!.installments.size)
+    }
 }

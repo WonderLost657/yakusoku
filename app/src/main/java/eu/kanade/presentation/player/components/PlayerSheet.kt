@@ -39,10 +39,14 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.shape.ZeroCornerSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import eu.kanade.presentation.theme.CinematicBottomSheetDragHandle
+import eu.kanade.presentation.theme.CinematicTokens
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -175,13 +179,18 @@ fun PlayerSheet(
                         .only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
                 ),
             shape = MaterialTheme.shapes.extraLarge.copy(bottomEnd = ZeroCornerSize, bottomStart = ZeroCornerSize),
+            color = CinematicTokens.ElevatedSurface,
+            border = BorderStroke(1.dp, CinematicTokens.SubtleBorder),
             tonalElevation = tonalElevation,
             content = {
                 BackHandler(
                     enabled = anchoredDraggableState.targetValue == 0,
                     onBack = internalOnDismissRequest,
                 )
-                content()
+                Column {
+                    CinematicBottomSheetDragHandle(modifier = Modifier.align(Alignment.CenterHorizontally))
+                    content()
+                }
             },
         )
 

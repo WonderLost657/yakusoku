@@ -19,8 +19,8 @@ package eu.kanade.tachiyomi.ui.home
 import android.content.Context
 import android.content.Intent
 import cafe.adriel.voyager.navigator.Navigator
-import eu.kanade.tachiyomi.animesource.builtin.anidb.AniDbHomeFeed
-import eu.kanade.tachiyomi.animesource.builtin.anidb.AniDbSource
+import eu.kanade.tachiyomi.animesource.builtin.animekai.AnimeKaiHomeFeed
+import eu.kanade.tachiyomi.animesource.builtin.animekai.AnimeKaiSource
 import eu.kanade.tachiyomi.animesource.model.AnimesPage
 import eu.kanade.tachiyomi.animesource.model.SAnime
 import eu.kanade.tachiyomi.metadata.anilist.AnilistMedia
@@ -37,7 +37,6 @@ import io.mockk.slot
 import io.mockk.unmockkObject
 import io.mockk.verify
 import eu.kanade.domain.recommendation.service.RecommendationPreferences
-import eu.kanade.tachiyomi.animesource.builtin.anidb.AniDbCatalogService
 import tachiyomi.core.common.preference.Preference
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.addSingleton
@@ -82,8 +81,7 @@ class HomeScreenModelTest {
     private val mockGetAnimeHistory = mockk<GetAnimeHistory>()
     private val mockGetLibraryAnime = mockk<GetLibraryAnime>()
     private val mockGetEpisode = mockk<GetEpisode>()
-    private val mockAniDbSource = mockk<AniDbSource>()
-    private val mockCatalogService = mockk<AniDbCatalogService>(relaxed = true)
+    private val mockAnimeKaiSource = mockk<AnimeKaiSource>()
     private val mockRecommendationPreferences = mockk<RecommendationPreferences>(relaxed = true)
     private val mockDismissedPreference = mockk<Preference<Set<String>>>(relaxed = true)
     private val mockNavigator = mockk<Navigator>(relaxed = true)
@@ -156,10 +154,9 @@ class HomeScreenModelTest {
         every { mockGetAnimeHistory.subscribe("") } returns flowOf(emptyList())
         coEvery { mockGetAnimeHistory.await(any()) } returns emptyList()
         coEvery { mockGetLibraryAnime.await() } returns emptyList()
-        every { mockSourceManager.get(AniDbSource.ID) } returns mockAniDbSource
-        every { mockAniDbSource.catalogService } returns mockCatalogService
+        every { mockSourceManager.get(AnimeKaiSource.ID) } returns mockAnimeKaiSource
         every { mockMetadataService.clearCache() } returns Unit
-        coEvery { mockAniDbSource.getHomeFeed(any()) } throws RuntimeException("AniDB feed offline in fallback tests")
+        coEvery { mockAnimeKaiSource.getHomeFeed(any()) } throws RuntimeException("AnimeKai feed offline in fallback tests")
 
         every { mockRecommendationPreferences.dismissedAnimeIds() } returns mockDismissedPreference
         every { mockDismissedPreference.get() } returns emptySet()
@@ -202,7 +199,7 @@ class HomeScreenModelTest {
             status = SAnime.COMPLETED
         }
 
-        coEvery { mockAniDbSource.getHomeFeed(any()) } returns AniDbHomeFeed(
+        coEvery { mockAnimeKaiSource.getHomeFeed(any()) } returns AnimeKaiHomeFeed(
             featured = sFeatured,
             spotlight = listOf(sSpotlight),
             trending = listOf(sTrending),
@@ -228,7 +225,7 @@ class HomeScreenModelTest {
 
         assertNotNull(state.heroItem)
         assertEquals("Steel Ball Run", state.heroItem?.title)
-        assertEquals("anidb_1000004979", state.heroItem?.id)
+        assertEquals("animekai_1000004979", state.heroItem?.id)
 
         assertEquals(1, state.spotlight.size)
         assertEquals("Bleach TYBW", state.spotlight[0].title)
@@ -318,7 +315,7 @@ class HomeScreenModelTest {
             thumbnail_url = "https://example.com/sg.jpg"
             status = SAnime.COMPLETED
         }
-        coEvery { mockAniDbSource.getPopularAnime(1) } returns AnimesPage(listOf(sAnime), false)
+        coEvery { mockAnimeKaiSource.getPopularAnime(1) } returns AnimesPage(listOf(sAnime), false)
 
         val screenModel = HomeScreenModel(
             anilistMetadataService = mockMetadataService,
@@ -345,7 +342,7 @@ class HomeScreenModelTest {
     @Test
     fun `AniList and AniDB both fail sets error message in state`() = runTest {
         coEvery { mockMetadataService.getCuratedAnime(any(), any(), any()) } throws IOException("AniList down")
-        coEvery { mockAniDbSource.getPopularAnime(any()) } throws RuntimeException("AniDB catalog error")
+        coEvery { mockAnimeKaiSource.getPopularAnime(any()) } throws RuntimeException("AniDB catalog error")
 
         val screenModel = HomeScreenModel(
             anilistMetadataService = mockMetadataService,
@@ -416,7 +413,7 @@ class HomeScreenModelTest {
     @Test
     fun `playOrResolveAnime with existing watch history resumes in PlayerActivity`() = runTest {
         coEvery { mockMetadataService.getCuratedAnime(any(), any(), any()) } returns emptyList()
-        coEvery { mockAniDbSource.getPopularAnime(any()) } returns AnimesPage(emptyList(), false)
+        coEvery { mockAnimeKaiSource.getPopularAnime(any()) } returns AnimesPage(emptyList(), false)
 
         val localAnime = mockk<Anime>()
         every { localAnime.id } returns 55L
@@ -475,7 +472,7 @@ class HomeScreenModelTest {
     @Test
     fun `playOrResolveAnime with no watch history opens AnimeScreen`() = runTest {
         coEvery { mockMetadataService.getCuratedAnime(any(), any(), any()) } returns emptyList()
-        coEvery { mockAniDbSource.getPopularAnime(any()) } returns AnimesPage(emptyList(), false)
+        coEvery { mockAnimeKaiSource.getPopularAnime(any()) } returns AnimesPage(emptyList(), false)
 
         val localAnime = mockk<Anime>()
         every { localAnime.id } returns 66L
@@ -524,9 +521,9 @@ class HomeScreenModelTest {
     @Test
     fun `playOrResolveAnime with unresolvable anime falls back to SearchTab`() = runTest {
         coEvery { mockMetadataService.getCuratedAnime(any(), any(), any()) } returns emptyList()
-        coEvery { mockAniDbSource.getPopularAnime(any()) } returns AnimesPage(emptyList(), false)
-        coEvery { mockAniDbSource.getFilterList() } returns mockk(relaxed = true)
-        coEvery { mockAniDbSource.getSearchAnime(1, "Unknown Anime", any()) } returns AnimesPage(emptyList(), false)
+        coEvery { mockAnimeKaiSource.getPopularAnime(any()) } returns AnimesPage(emptyList(), false)
+        coEvery { mockAnimeKaiSource.getFilterList() } returns mockk(relaxed = true)
+        coEvery { mockAnimeKaiSource.getSearchAnime(1, "Unknown Anime", any()) } returns AnimesPage(emptyList(), false)
 
         val screenModel = HomeScreenModel(
             anilistMetadataService = mockMetadataService,
@@ -594,7 +591,7 @@ class HomeScreenModelTest {
         advanceUntilIdle()
 
         // Should resolve directly to AnimeScreen backed by AniDB without any fuzzy title search
-        coVerify(exactly = 0) { mockAniDbSource.getSearchAnime(any(), any(), any()) }
+        coVerify(exactly = 0) { mockAnimeKaiSource.getSearchAnime(any(), any(), any()) }
         coVerify(exactly = 1) { mockNetworkToLocalAnime.await(match { it.url == "1000004979" }) }
         val screenSlot = slot<AnimeScreen>()
         coVerify(exactly = 1) { mockNavigator.push(capture(screenSlot)) }
@@ -676,7 +673,7 @@ class HomeScreenModelTest {
             url = "1000008888"
             status = SAnime.COMPLETED
         }
-        coEvery { mockAniDbSource.getHomeFeed(any()) } returns AniDbHomeFeed(
+        coEvery { mockAnimeKaiSource.getHomeFeed(any()) } returns AnimeKaiHomeFeed(
             featured = sFeatured,
             spotlight = emptyList(),
             trending = emptyList(),
@@ -702,7 +699,6 @@ class HomeScreenModelTest {
         advanceUntilIdle()
 
         // Verify caches cleared on refresh
-        verify(atLeast = 1) { mockCatalogService.clearCache() }
         verify(atLeast = 1) { mockMetadataService.clearCache() }
 
         val state = screenModel.state.value
@@ -719,7 +715,7 @@ class HomeScreenModelTest {
             title = "Initial Content"
             url = "1000001111"
         }
-        coEvery { mockAniDbSource.getHomeFeed(any()) } returns AniDbHomeFeed(
+        coEvery { mockAnimeKaiSource.getHomeFeed(any()) } returns AnimeKaiHomeFeed(
             featured = sFeatured,
             spotlight = emptyList(),
             trending = emptyList(),
@@ -743,7 +739,7 @@ class HomeScreenModelTest {
         assertEquals("Initial Content", screenModel.state.value.heroItem?.title)
 
         // Make subsequent feed fail during refresh
-        coEvery { mockAniDbSource.getHomeFeed(any()) } throws IOException("Network timeout")
+        coEvery { mockAnimeKaiSource.getHomeFeed(any()) } throws IOException("Network timeout")
         coEvery { mockMetadataService.getCuratedAnime(any(), any(), any()) } throws IOException("AniList down")
 
         screenModel.loadData(refresh = true)
@@ -778,7 +774,7 @@ class HomeScreenModelTest {
             genre = "Action"
         }
 
-        coEvery { mockAniDbSource.getHomeFeed(any()) } returns AniDbHomeFeed(
+        coEvery { mockAnimeKaiSource.getHomeFeed(any()) } returns AnimeKaiHomeFeed(
             featured = sCandidate2,
             spotlight = emptyList(),
             trending = emptyList(),
@@ -868,7 +864,7 @@ class HomeScreenModelTest {
 
     @Test
     fun `M7C-05 concurrent refresh requests cancel previous in-flight job safely without state corruption`() = runTest {
-        coEvery { mockAniDbSource.getHomeFeed(any()) } returns AniDbHomeFeed(
+        coEvery { mockAnimeKaiSource.getHomeFeed(any()) } returns AnimeKaiHomeFeed(
             featured = null,
             spotlight = emptyList(),
             trending = emptyList(),

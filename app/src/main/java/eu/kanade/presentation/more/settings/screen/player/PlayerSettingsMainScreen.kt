@@ -10,6 +10,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Audiotrack
 import androidx.compose.material.icons.outlined.Code
+import androidx.compose.material.icons.outlined.Dns
 import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.Gesture
 import androidx.compose.material.icons.outlined.Memory
@@ -229,6 +230,12 @@ class PlayerSettingsMainScreen(private val mainSettings: Boolean) : Screen() {
             subtitleRes = AYMR.strings.pref_player_advanced_summary,
             icon = Icons.Outlined.Code,
             screen = PlayerSettingsAdvancedScreen,
+        ),
+        Item(
+            titleRes = MR.strings.label_sources,
+            formatSubtitle = { "Jellyfin & playback provider configuration" },
+            icon = Icons.Outlined.Dns,
+            screen = PlayerSettingsPlaybackScreen,
         ),
     )
 }

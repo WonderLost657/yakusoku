@@ -16,12 +16,14 @@
 
 package eu.kanade.tachiyomi.ui.search
 
+import eu.kanade.tachiyomi.animesource.model.SAnime
 import eu.kanade.tachiyomi.metadata.anilist.AnilistMedia
 import eu.kanade.tachiyomi.ui.entries.anime.model.AnimeSeriesGroup
 import eu.kanade.tachiyomi.ui.entries.anime.model.AnimeSeriesInstallment
 import eu.kanade.tachiyomi.ui.entries.anime.model.GroupingConfidence
 import eu.kanade.tachiyomi.ui.entries.anime.model.RelationshipType
 import eu.kanade.tachiyomi.ui.home.HomeMediaItem
+import kotlin.math.roundToInt
 
 /**
  * Conservative series grouping engine that consolidates verified seasons/installments
@@ -29,44 +31,275 @@ import eu.kanade.tachiyomi.ui.home.HomeMediaItem
  *
  * Priority:
  * 1. Verified AniList relationship metadata (SEQUEL, PREQUEL).
- * 2. Conservative title-based fallback with explicit season structure.
+ * 2. Explicit AniDB related series identifiers.
+ * 3. Conservative title-based fallback with explicit season structure.
  *
  * Non-season media (Movies, OVAs, ONAs, Specials, Spin-offs, Remakes) and ambiguous
- * titles are preserved as independent entries.
+ * titles are preserved as independent entries or routed to relatedMedia.
  */
 class AnimeSeriesGrouper {
 
     companion object {
         // Explicit season designators: e.g. "Season 2", "2nd Season", "Part 2", "Cour 2"
-        // Also captures compound "Season N Part M" and "Season N Cour M" suffixes.
-        private val SEASON_SUFFIX_REGEX = Regex(
-            """(?i)^(.+?)(?:\s*[:\-–]\s*|\s+)(?:Season\s+(\d+)|(\d+)(?:nd|rd|th|st)\s+Season|Part\s+(\d+)|Cour\s+(\d+))$"""
+        // Also captures compound "Season N Part M" and "Season N Cour M" suffixes and subtitles.
+        val SEASON_SUFFIX_REGEX = Regex(
+            """(?i)^(.+?)(?:\s*[:\-–]\s*|\s+)(?:Season\s+(\d+)|(\d+)(?:nd|rd|th|st)\s+Season|Part\s+(\d+)|Cour\s+(\d+))(?:\s*[:\-–]\s*(.*)|\s+(.*))?$"""
         )
 
         // Compound season+part suffix: "Season N Part M" or "Season N Cour M"
         // Used to assign a fine-grained ordering key that prevents S2P2 before S2P1.
-        private val COMPOUND_SEASON_PART_REGEX = Regex(
-            """(?i)^(.+?)(?:\s*[:\-–]\s*|\s+)Season\s+(\d+)(?:\s+(?:Part|Cour)\s+(\d+))?$"""
+        val COMPOUND_SEASON_PART_REGEX = Regex(
+            """(?i)^(.+?)(?:\s*[:\-–]\s*|\s+)Season\s+(\d+)(?:\s+(?:Part|Cour)\s+(\d+))?(?:\s*[:\-–]\s*(.*)|\s+(.*))?$"""
         )
 
         // Roman numerals following root title: e.g. "Mob Psycho 100 II", "Sword Art Online II"
-        private val ROMAN_NUMERAL_REGEX = Regex(
-            """(?i)^(.+?)(?:\s*[:\-–]\s*|\s+)(II|III|IV|V|VI|VII|VIII|IX|X)$"""
+        val ROMAN_NUMERAL_REGEX = Regex(
+            """(?i)^(.+?)(?:\s*[:\-–]\s*|\s+)(II|III|IV|V|VI|VII|VIII|IX|X)(?:\s*[:\-–]\s*(.*))?$"""
         )
 
         // Keywords that disqualify an item from being treated as a main series season
-        private val EXCLUDED_FORMAT_KEYWORDS = listOf(
-            "movie", "gekijouban", "ova", "ona", "special", "specials", "music",
-            "picture drama", "chibi", "junior high", "brotherhood", "alternative",
-            "spin off", "spinoff"
+        val EXCLUDED_FORMAT_KEYWORDS = listOf(
+            "movie", "gekijouban", "film", "the movie", "ova", "oad", "ona", "special", "specials", "music",
+            "mv", "picture drama", "chibi", "junior high", "brotherhood", "alternative",
+            "spin off", "spinoff", "recap", "summary", "digest", "remake"
+        )
+
+        // Word ordinals for seasons: e.g. "Second Season", "Third Season", "Final Season"
+        val WORD_ORDINAL_SEASON_REGEX = Regex(
+            """(?i)^(.+?)(?:\s*[:\-–]\s*|\s+)(First|Second|Third|Fourth|Final)\s+Season(?:\s*[:\-–]\s*(.*)|\s+(.*))?$"""
         )
 
         /**
          * Minimum normalized title length for title-based season grouping to avoid short-token
          * false positives (e.g. "Fate" matching unrelated franchise entries via prefix).
          */
-        private const val MIN_ROOT_TITLE_LENGTH_FOR_GROUPING = 6
+        const val MIN_ROOT_TITLE_LENGTH_FOR_GROUPING = 6
+
+        data class ParsedSeason(
+            val rootTitle: String,
+            /** Primary season number (e.g. 2 for Season 2, 2 for Season 2 Part 1) */
+            val seasonNumber: Float?,
+            /**
+             * Fine-grained sort key that encodes compound season+part ordering.
+             * For "Season 2 Part 1": 2.01, for "Season 2 Part 2": 2.02, for "Season 2": 2.0.
+             * This ensures Part 1 always sorts before Part 2 within the same season.
+             */
+            val sortKey: Float,
+            val suffixLabel: String,
+            val subtitle: String? = null,
+        )
+
+        fun parseTitleSeason(title: String): ParsedSeason? {
+            val trimmed = title.trim()
+            if (isExcludedTitle(trimmed)) return null
+
+            // 1. Try compound "Season N Part M" / "Season N Cour M" first (more specific)
+            val compoundMatch = COMPOUND_SEASON_PART_REGEX.find(trimmed)
+            if (compoundMatch != null) {
+                val root = compoundMatch.groupValues[1].trim()
+                val seasonNum = compoundMatch.groupValues[2].toIntOrNull()
+                val partNum = compoundMatch.groupValues[3].toIntOrNull()
+                val subtitle = compoundMatch.groupValues[4].ifEmpty { compoundMatch.groupValues[5] }.trim().takeIf { it.isNotEmpty() }
+                if (seasonNum != null) {
+                    val label = trimmed.substring(root.length).replace(Regex("""^[\s:\-–]+"""), "").trim()
+                    val sortKey = if (partNum != null) {
+                        // e.g. Season 2 Part 1 → 2.01, Season 2 Part 2 → 2.02
+                        seasonNum.toFloat() + (partNum.toFloat() / 100f)
+                    } else {
+                        seasonNum.toFloat()
+                    }
+                    return ParsedSeason(
+                        rootTitle = root,
+                        seasonNumber = seasonNum.toFloat(),
+                        sortKey = sortKey,
+                        suffixLabel = label,
+                        subtitle = subtitle,
+                    )
+                }
+            }
+
+            // 2. Try the standard single-suffix regex
+            val suffixMatch = SEASON_SUFFIX_REGEX.find(trimmed)
+            if (suffixMatch != null) {
+                val root = suffixMatch.groupValues[1].trim()
+                val numStr = suffixMatch.groupValues[2].ifEmpty {
+                    suffixMatch.groupValues[3].ifEmpty {
+                        suffixMatch.groupValues[4].ifEmpty {
+                            suffixMatch.groupValues[5]
+                        }
+                    }
+                }
+                val subtitle = suffixMatch.groupValues[6].ifEmpty { suffixMatch.groupValues[7] }.trim().takeIf { it.isNotEmpty() }
+                val num = numStr.toFloatOrNull()
+                val label = trimmed.substring(root.length).replace(Regex("""^[\s:\-–]+"""), "").trim()
+                return ParsedSeason(
+                    rootTitle = root,
+                    seasonNumber = num,
+                    sortKey = num ?: 0f,
+                    suffixLabel = label,
+                    subtitle = subtitle,
+                )
+            }
+
+            // 3. Roman numeral suffix
+            val romanMatch = ROMAN_NUMERAL_REGEX.find(trimmed)
+            if (romanMatch != null) {
+                val root = romanMatch.groupValues[1].trim()
+                val roman = romanMatch.groupValues[2].trim()
+                val subtitle = romanMatch.groupValues[3].trim().takeIf { it.isNotEmpty() }
+                val num = parseRomanNumeral(roman)
+                if (num != null && num > 1) {
+                    val label = if (subtitle != null) "Season $num: $subtitle" else "Season $num"
+                    return ParsedSeason(
+                        rootTitle = root,
+                        seasonNumber = num.toFloat(),
+                        sortKey = num.toFloat(),
+                        suffixLabel = label,
+                        subtitle = subtitle,
+                    )
+                }
+            }
+
+            // 4. Word ordinal suffix ("Second Season", "Third Season", "Final Season")
+            val wordMatch = WORD_ORDINAL_SEASON_REGEX.find(trimmed)
+            if (wordMatch != null) {
+                val root = wordMatch.groupValues[1].trim()
+                val ordinalWord = wordMatch.groupValues[2].lowercase()
+                val subtitle = wordMatch.groupValues[3].ifEmpty { wordMatch.groupValues[4] }.trim().takeIf { it.isNotEmpty() }
+                val num = when (ordinalWord) {
+                    "first" -> 1
+                    "second" -> 2
+                    "third" -> 3
+                    "fourth" -> 4
+                    "final" -> 4
+                    else -> null
+                }
+                if (num != null) {
+                    val label = trimmed.substring(root.length).replace(Regex("""^[\s:\-–]+"""), "").trim()
+                    return ParsedSeason(
+                        rootTitle = root,
+                        seasonNumber = num.toFloat(),
+                        sortKey = num.toFloat(),
+                        suffixLabel = label,
+                        subtitle = subtitle,
+                    )
+                }
+            }
+
+            return null
+        }
+
+        fun parseRomanNumeral(roman: String): Int? {
+            return when (roman.uppercase()) {
+                "II" -> 2
+                "III" -> 3
+                "IV" -> 4
+                "V" -> 5
+                "VI" -> 6
+                "VII" -> 7
+                "VIII" -> 8
+                "IX" -> 9
+                "X" -> 10
+                else -> null
+            }
+        }
+
+        /**
+         * Computes a canonical season identity key for cross-source deduplication and season matching.
+         * Examples:
+         * - "Classroom of the Elite II" -> "classroomoftheelite_s2"
+         * - "Classroom of the Elite Season 2" -> "classroomoftheelite_s2"
+         * - "Classroom of the Elite 2nd Season" -> "classroomoftheelite_s2"
+         * - "Classroom of the Elite 4th Season: Second Year, First Semester" -> "classroomoftheelite_s4"
+         * - "Slime Season 2 Part 1" -> "slime_s2_p1"
+         */
+        fun getSeasonIdentityKey(title: String): String? {
+            val trimmed = title.trim()
+            if (isExcludedTitle(trimmed)) return null
+            val parsed = parseTitleSeason(trimmed)
+            if (parsed != null && parsed.seasonNumber != null) {
+                val rootNorm = normalize(parsed.rootTitle)
+                if (rootNorm.length >= MIN_ROOT_TITLE_LENGTH_FOR_GROUPING) {
+                    val sNum = parsed.seasonNumber.toInt()
+                    val partNum = ((parsed.sortKey - sNum) * 100).roundToInt()
+                    return if (partNum > 0) {
+                        "${rootNorm}_s${sNum}_p${partNum}"
+                    } else {
+                        "${rootNorm}_s${sNum}"
+                    }
+                }
+            }
+            return null
+        }
+
+        fun isUnconfirmedPlaceholder(item: HomeMediaItem, anilist: AnilistMedia? = null): Boolean {
+            if (anilist != null && isUnconfirmedPlaceholder(anilist)) return true
+            val isUpcomingStatus = item.status.equals("Upcoming", ignoreCase = true) ||
+                item.status.equals("NOT_YET_RELEASED", ignoreCase = true)
+            val hasNoYear = item.year.isNullOrBlank()
+            return isUpcomingStatus && hasNoYear
+        }
+
+        fun isUnconfirmedPlaceholder(media: AnilistMedia): Boolean {
+            val isNotYetReleased = media.status == SAnime.UPCOMING || media.status == SAnime.UNKNOWN
+            val hasNoEpisodes = (media.episodes ?: 0) <= 0
+            val hasNoYear = media.seasonYear == null
+            return isNotYetReleased && hasNoEpisodes && hasNoYear
+        }
+
+        fun isNonSeasonMedia(item: HomeMediaItem, anilist: AnilistMedia? = null): Boolean {
+            val f = (item.format ?: anilist?.format ?: "").lowercase()
+            if (f.contains("movie") || f.contains("film") || f.contains("ova") || f.contains("ona") || f.contains("special") || f.contains("music")) {
+                return true
+            }
+            return isExcludedTitle(item.title)
+        }
+
+        fun classifyNonSeasonRelationship(item: HomeMediaItem, anilist: AnilistMedia? = null): RelationshipType {
+            if (isUnconfirmedPlaceholder(item, anilist)) return RelationshipType.UPCOMING
+            val f = (item.format ?: anilist?.format ?: "").lowercase()
+            val t = item.title.lowercase()
+            return when {
+                f.contains("movie") || t.contains("movie") || t.contains("gekijouban") || t.contains("film") ||
+                    Regex("""(?i)(?:^|[\s:\-–])0(?=$|[\s:\-–])""").containsMatchIn(t) -> RelationshipType.MOVIE
+                f.contains("ova") || t.contains("ova") || t.contains("oad") -> RelationshipType.OVA
+                f.contains("ona") || t.contains("ona") -> RelationshipType.ONA
+                f.contains("special") || t.contains("special") -> RelationshipType.SPECIAL
+                t.contains("recap") || t.contains("summary") || t.contains("digest") -> RelationshipType.RECAP
+                t.contains("spin off") || t.contains("spinoff") -> RelationshipType.SPIN_OFF
+                t.contains("remake") -> RelationshipType.REMAKE
+                else -> RelationshipType.SIDE_STORY
+            }
+        }
+
+        fun isExcludedFormat(item: HomeMediaItem): Boolean {
+            val f = item.format?.lowercase() ?: ""
+            if (f.contains("movie") || f.contains("film") || f.contains("ova") || f.contains("ona") || f.contains("special") || f.contains("music")) {
+                return true
+            }
+            return isExcludedTitle(item.title)
+        }
+
+        fun isExcludedTitle(title: String): Boolean {
+            val lower = title.lowercase()
+            if (EXCLUDED_FORMAT_KEYWORDS.any { lower.contains(it) }) return true
+            // Disqualify standalone 0 movie suffixes like "Jujutsu Kaisen 0" while avoiding numbers inside words
+            if (Regex("""(?i)(?:^|[\s:\-–])0(?=$|[\s:\-–])""").containsMatchIn(lower) && !lower.contains("100")) return true
+            return false
+        }
+
+        fun normalize(text: String): String {
+            return text.lowercase().replace(Regex("[^a-z0-9]"), "")
+        }
     }
+
+    fun getSeasonIdentityKey(title: String): String? = Companion.getSeasonIdentityKey(title)
+
+    fun isUnconfirmedPlaceholder(item: HomeMediaItem, anilist: AnilistMedia? = null): Boolean =
+        Companion.isUnconfirmedPlaceholder(item, anilist)
+
+    fun isUnconfirmedPlaceholder(media: AnilistMedia): Boolean =
+        Companion.isUnconfirmedPlaceholder(media)
 
     /**
      * Groups verified seasons/installments among the ranked search candidates.
@@ -82,7 +315,14 @@ class AnimeSeriesGrouper {
         anilistMediaMap: Map<String, AnilistMedia> = emptyMap(),
     ): List<HomeMediaItem> {
         val uniqueCandidates = candidates.distinctBy { it.id }
-        if (uniqueCandidates.size <= 1) return uniqueCandidates
+        if (uniqueCandidates.size <= 1) {
+            val single = uniqueCandidates.firstOrNull() ?: return emptyList()
+            return if (isUnconfirmedPlaceholder(single, anilistMediaMap[single.id])) {
+                emptyList()
+            } else {
+                uniqueCandidates
+            }
+        }
 
         val n = uniqueCandidates.size
         // Adjacency list for connected components
@@ -134,7 +374,10 @@ class AnimeSeriesGrouper {
 
             if (componentIndices.size == 1) {
                 // Standalone entry, not grouped
-                result.add(uniqueCandidates[i])
+                val single = uniqueCandidates[i]
+                if (!isUnconfirmedPlaceholder(single, anilistMediaMap[single.id])) {
+                    result.add(single)
+                }
             } else {
                 // Group verified installments
                 val groupItems = componentIndices.map { uniqueCandidates[it] }
@@ -159,6 +402,14 @@ class AnimeSeriesGrouper {
         // Disqualify if format is non-episodic (Movies, Specials, OVAs)
         if (isExcludedFormat(a) || isExcludedFormat(b)) return false
 
+        // 0. Primary streaming source explicit relation IDs
+        val aCleanId = a.id.removePrefix("animekai_").removePrefix("anidb_")
+        val bCleanId = b.id.removePrefix("animekai_").removePrefix("anidb_")
+        if (a.relatedIds.contains(bCleanId) || b.relatedIds.contains(aCleanId) ||
+            a.relatedIds.contains(b.id) || b.relatedIds.contains(a.id)) {
+            return true
+        }
+
         // 1. Check AniList verified relations
         if (aAnilist != null) {
             val hasRelation = aAnilist.relations.any { rel ->
@@ -178,7 +429,17 @@ class AnimeSeriesGrouper {
             if (hasRelation) return true
         }
 
-        // 2. Conservative title-based grouping
+        // 2. Season identity key match or title-based grouping
+        val aKey = getSeasonIdentityKey(a.title)
+        val bKey = getSeasonIdentityKey(b.title)
+        if (aKey != null && bKey != null) {
+            val aRoot = parseTitleSeason(a.title)?.rootTitle ?: ""
+            val bRoot = parseTitleSeason(b.title)?.rootTitle ?: ""
+            if (normalize(aRoot) == normalize(bRoot) && normalize(aRoot).length >= MIN_ROOT_TITLE_LENGTH_FOR_GROUPING) {
+                return true
+            }
+        }
+
         return areTitleBasedSeasons(a, b)
     }
 
@@ -226,92 +487,6 @@ class AnimeSeriesGrouper {
         return false
     }
 
-    private data class ParsedSeason(
-        val rootTitle: String,
-        /** Primary season number (e.g. 2 for Season 2, 2 for Season 2 Part 1) */
-        val seasonNumber: Float?,
-        /**
-         * Fine-grained sort key that encodes compound season+part ordering.
-         * For "Season 2 Part 1": 2.1, for "Season 2 Part 2": 2.2, for "Season 2": 2.0.
-         * This ensures Part 1 always sorts before Part 2 within the same season.
-         */
-        val sortKey: Float,
-        val suffixLabel: String,
-    )
-
-    private fun parseTitleSeason(title: String): ParsedSeason? {
-        val trimmed = title.trim()
-        if (isExcludedTitle(trimmed)) return null
-
-        // 1. Try compound "Season N Part M" / "Season N Cour M" first (more specific)
-        val compoundMatch = COMPOUND_SEASON_PART_REGEX.find(trimmed)
-        if (compoundMatch != null) {
-            val root = compoundMatch.groupValues[1].trim()
-            val seasonNum = compoundMatch.groupValues[2].toIntOrNull()
-            val partNum = compoundMatch.groupValues[3].toIntOrNull()
-            if (seasonNum != null) {
-                val label = trimmed.substring(root.length).replace(Regex("""^[\s:\-–]+"""), "").trim()
-                val sortKey = if (partNum != null) {
-                    // e.g. Season 2 Part 1 → 2.1, Season 2 Part 2 → 2.2
-                    seasonNum.toFloat() + (partNum.toFloat() / 100f)
-                } else {
-                    seasonNum.toFloat()
-                }
-                return ParsedSeason(
-                    rootTitle = root,
-                    seasonNumber = seasonNum.toFloat(),
-                    sortKey = sortKey,
-                    suffixLabel = label,
-                )
-            }
-        }
-
-        // 2. Try the standard single-suffix regex
-        val suffixMatch = SEASON_SUFFIX_REGEX.find(trimmed)
-        if (suffixMatch != null) {
-            val root = suffixMatch.groupValues[1].trim()
-            val numStr = suffixMatch.groupValues[2].ifEmpty {
-                suffixMatch.groupValues[3].ifEmpty {
-                    suffixMatch.groupValues[4].ifEmpty {
-                        suffixMatch.groupValues[5]
-                    }
-                }
-            }
-            val num = numStr.toFloatOrNull()
-            // Suffix label: e.g. "Season 2" or "Part 2"
-            val label = trimmed.substring(root.length).replace(Regex("""^[\s:\-–]+"""), "").trim()
-            return ParsedSeason(rootTitle = root, seasonNumber = num, sortKey = num ?: 0f, suffixLabel = label)
-        }
-
-        // 3. Roman numeral suffix
-        val romanMatch = ROMAN_NUMERAL_REGEX.find(trimmed)
-        if (romanMatch != null) {
-            val root = romanMatch.groupValues[1].trim()
-            val roman = romanMatch.groupValues[2].trim()
-            val num = parseRomanNumeral(roman)
-            if (num != null && num > 1) {
-                return ParsedSeason(rootTitle = root, seasonNumber = num.toFloat(), sortKey = num.toFloat(), suffixLabel = "Season $num")
-            }
-        }
-
-        return null
-    }
-
-    private fun parseRomanNumeral(roman: String): Int? {
-        return when (roman.uppercase()) {
-            "II" -> 2
-            "III" -> 3
-            "IV" -> 4
-            "V" -> 5
-            "VI" -> 6
-            "VII" -> 7
-            "VIII" -> 8
-            "IX" -> 9
-            "X" -> 10
-            else -> null
-        }
-    }
-
     private fun isSeasonRelationType(type: String): Boolean {
         return when (type.uppercase()) {
             "SEQUEL", "PREQUEL" -> true
@@ -322,20 +497,7 @@ class AnimeSeriesGrouper {
     private fun isCompatibleFormat(format: String?): Boolean {
         if (format == null) return true
         val upper = format.uppercase()
-        return upper.contains("TV")
-    }
-
-    private fun isExcludedFormat(item: HomeMediaItem): Boolean {
-        val f = item.format?.lowercase() ?: ""
-        if (f.contains("movie") || f.contains("ova") || f.contains("ona") || f.contains("special") || f.contains("music")) {
-            return true
-        }
-        return isExcludedTitle(item.title)
-    }
-
-    private fun isExcludedTitle(title: String): Boolean {
-        val lower = title.lowercase()
-        return EXCLUDED_FORMAT_KEYWORDS.any { lower.contains(it) }
+        return upper.contains("TV") && !upper.contains("MOVIE") && !upper.contains("SPECIAL")
     }
 
     private fun matchesTarget(
@@ -348,16 +510,12 @@ class AnimeSeriesGrouper {
     ): Boolean {
         if (relId != null) {
             if (targetAnilist != null && targetAnilist.id == relId) return true
-            if (target.id == relId.toString() || target.id == "anidb_$relId") return true
+            if (target.id == relId.toString() || target.id == "anidb_$relId" || target.id == "animekai_$relId") return true
         }
         val candidateTitles = (listOf(target.title) + target.alternateTitles).map { normalize(it) }
         val checkTitles = listOfNotNull(title, romaji, english).map { normalize(it) }
 
         return checkTitles.any { it in candidateTitles }
-    }
-
-    private fun normalize(text: String): String {
-        return text.lowercase().replace(Regex("[^a-z0-9]"), "")
     }
 
     private fun buildSeriesGroup(
@@ -374,15 +532,68 @@ class AnimeSeriesGrouper {
             Triple(item, p, anilist)
         }
 
-        val hasExplicitNumberedSeason = parsedList.any { (_, p, _) ->
+        // Partition unconfirmed placeholders and non-season media
+        val (nonSeasonOrPlaceholders, candidateSeasonsRaw) = parsedList.partition { (item, _, anilist) ->
+            isNonSeasonMedia(item, anilist) || isUnconfirmedPlaceholder(item, anilist)
+        }
+        val candidateSeasons = if (candidateSeasonsRaw.isEmpty()) parsedList else candidateSeasonsRaw
+
+        val hasExplicitNumberedSeason = candidateSeasons.any { (_, p, _) ->
             p?.seasonNumber != null && p.seasonNumber > 1.0f
         }
 
+        val rootTitle = candidateSeasons.firstOrNull { it.second == null }?.first?.title
+            ?: candidateSeasons.mapNotNull { it.second?.rootTitle }.firstOrNull()
+            ?: items.first().title
+
+        // Collision resolution: resolve duplicate season representations (e.g. Roman vs Arabic numeral seasons)
+        // Prefer playable AnimeKai / AniDB items, merging metadata from duplicates
+        val resolvedSeasons = candidateSeasons
+            .groupBy { (item, p, _) ->
+                if (p != null) {
+                    "${normalize(p.rootTitle)}_s${p.sortKey}"
+                } else if (normalize(item.title) == normalize(rootTitle)) {
+                    "${normalize(rootTitle)}_s1.0"
+                } else {
+                    normalize(item.title)
+                }
+            }
+            .values
+            .map { group ->
+                if (group.size == 1) {
+                    group.first()
+                } else {
+                    val preferred = group.sortedWith(
+                        compareByDescending<Triple<HomeMediaItem, ParsedSeason?, AnilistMedia?>> { (item, _, _) ->
+                            if (item.id.startsWith("animekai_") || item.id.startsWith("anidb_")) 1 else 0
+                        }
+                            .thenByDescending { (item, _, anilist) ->
+                                (anilist?.episodes ?: 0) + (if (item.score != null) 1 else 0)
+                            }
+                            .thenBy { (item, _, _) -> item.id }
+                    ).first()
+
+                    val allAltTitles = group.flatMap { it.first.alternateTitles }.distinct()
+                    val mergedItem = preferred.first.copy(
+                        alternateTitles = (preferred.first.alternateTitles + allAltTitles).distinct(),
+                        description = preferred.first.description ?: group.firstNotNullOfOrNull { it.first.description },
+                        score = preferred.first.score ?: group.firstNotNullOfOrNull { it.first.score },
+                        coverUrl = preferred.first.coverUrl ?: group.firstNotNullOfOrNull { it.first.coverUrl },
+                    )
+                    val mergedAnilist = preferred.third ?: group.firstNotNullOfOrNull { it.third }
+                    Triple(mergedItem, preferred.second, mergedAnilist)
+                }
+            }
+
         // Determine chronological order to establish primary parent entry.
         // Use sortKey (encodes compound Season N Part M ordering) for fine-grained correctness.
-        val sortedByChronology = parsedList.sortedWith(
-            compareBy<Triple<HomeMediaItem, ParsedSeason?, AnilistMedia?>> { (_, p, _) ->
-                p?.sortKey ?: 1.0f
+        val sortedByChronology = resolvedSeasons.sortedWith(
+            compareBy<Triple<HomeMediaItem, ParsedSeason?, AnilistMedia?>> { (item, p, _) ->
+                if (normalize(item.title) == normalize(rootTitle) && p == null) {
+                    0.5f // Ensure canonical base television title is always first as primary Season 1
+                } else {
+                    p?.sortKey ?: 1.0f
+                }
             }
                 .thenBy { (item, _, _) -> item.year ?: "9999" }
                 .thenBy { (item, _, _) -> item.title.length }
@@ -390,7 +601,6 @@ class AnimeSeriesGrouper {
         )
         val primaryItem = sortedByChronology.first().first
         val primaryAnilist = sortedByChronology.first().third
-        val rootTitle = parseTitleSeason(primaryItem.title)?.rootTitle ?: primaryItem.title
 
         val installments = sortedByChronology.map { (item, p, itemAnilist) ->
             val isPrimary = item.id == primaryItem.id
@@ -440,7 +650,7 @@ class AnimeSeriesGrouper {
                     score = item.score,
                     coverUrl = item.coverUrl,
                     description = item.description,
-                    source = if (item.id.startsWith("anidb_")) "AniDB" else "AniList",
+                    source = if (item.id.startsWith("animekai_")) "AnimeKai" else if (item.id.startsWith("anidb_")) "AniDB" else "AniList",
                 ),
                 sortKey,
             )
@@ -461,6 +671,31 @@ class AnimeSeriesGrouper {
                 .thenBy { (inst, _) -> inst.year ?: "9999" }
                 .thenBy { (inst, _) -> inst.title }
         ).map { it.first }
+
+        // Route non-season media and unconfirmed placeholders to relatedMedia
+        val relatedMediaInstallments = nonSeasonOrPlaceholders.map { (item, p, itemAnilist) ->
+            val relType = classifyNonSeasonRelationship(item, itemAnilist)
+            val displayLabel = if (relType == RelationshipType.UPCOMING) {
+                p?.suffixLabel ?: extractInstallmentLabel(item.title, rootTitle)
+            } else {
+                extractInstallmentLabel(item.title, rootTitle)
+            }
+
+            AnimeSeriesInstallment(
+                id = item.id,
+                title = item.title,
+                displayLabel = displayLabel,
+                seasonNumber = p?.seasonNumber,
+                relationshipType = relType,
+                isPrimary = false,
+                format = item.format,
+                year = item.year,
+                score = item.score,
+                coverUrl = item.coverUrl,
+                description = item.description,
+                source = if (item.id.startsWith("animekai_")) "AnimeKai" else if (item.id.startsWith("anidb_")) "AniDB" else "AniList",
+            )
+        }
 
         // Determine default installment based on user query
         val normalizedQuery = normalize(query)
@@ -493,6 +728,7 @@ class AnimeSeriesGrouper {
             defaultInstallmentId = defaultInstallment.id,
             aliases = allAliases,
             confidence = if (hasVerifiedMetadata) GroupingConfidence.VERIFIED else GroupingConfidence.TITLE_INFERRED,
+            relatedMedia = relatedMediaInstallments,
         )
     }
 
@@ -543,4 +779,3 @@ class AnimeSeriesGrouper {
         return title
     }
 }
-

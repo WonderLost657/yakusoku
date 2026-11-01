@@ -16,26 +16,34 @@
 
 package eu.kanade.tachiyomi.ui.home
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.PersonOutline
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -43,12 +51,12 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -60,14 +68,17 @@ import cafe.adriel.voyager.navigator.tab.LocalTabNavigator
 import cafe.adriel.voyager.navigator.tab.TabOptions
 import eu.kanade.presentation.home.AnimeContentRail
 import eu.kanade.presentation.home.AnimeHeroBanner
+import eu.kanade.presentation.home.AnimeRankedContentRail
 import eu.kanade.presentation.home.AnimeSpotlightCarousel
 import eu.kanade.presentation.home.ContinueWatchingRail
 import eu.kanade.presentation.home.HomeErrorState
 import eu.kanade.presentation.home.HomeLoadingSkeleton
+import eu.kanade.presentation.theme.CinematicIconButton
 import eu.kanade.presentation.theme.CinematicTokens
 import eu.kanade.presentation.util.Tab
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.ui.more.MoreTab
+import eu.kanade.tachiyomi.ui.search.SearchTab
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.presentation.core.components.material.PullRefresh
@@ -121,134 +132,131 @@ data object HomeTab : Tab {
                         )
                     }
                     else -> {
+                        val bottomClearance = 128.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
                         LazyColumn(
                             modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(bottom = bottomClearance),
                         ) {
-                        // 1. Featured Spotlight Carousel
-                        if (state.spotlight.isNotEmpty()) {
-                            item(key = "spotlight_carousel") {
-                                AnimeSpotlightCarousel(
-                                    items = state.spotlight,
-                                    onPlayClick = { item ->
-                                        screenModel.playOrResolveAnime(item, context, navigator)
-                                    },
-                                    onDetailsClick = { item ->
-                                        screenModel.resolveAndOpenAnime(item, navigator)
-                                    },
-                                )
-                            }
-                        } else if (state.heroItem != null) {
-                            item(key = "hero") {
-                                AnimeHeroBanner(
-                                    item = state.heroItem!!,
-                                    onPlayClick = {
-                                        screenModel.playOrResolveAnime(state.heroItem!!, context, navigator)
-                                    },
-                                    onDetailsClick = {
-                                        screenModel.resolveAndOpenAnime(state.heroItem!!, navigator)
-                                    },
-                                )
-                            }
-                        }
-
-                        // 2. Continue Watching
-                        if (state.continueWatching.isNotEmpty()) {
-                            item(key = "continue_watching") {
-                                ContinueWatchingRail(
-                                    items = state.continueWatching,
-                                    onItemClick = { item ->
-                                        screenModel.openAnimeDetails(item.animeId, navigator)
-                                    },
-                                    onResumeClick = { item ->
-                                        screenModel.resumePlayback(item, context)
-                                    },
-                                )
-                            }
-                        }
-
-                        // 2b. Library / Watchlist Shortcuts
-                        if (state.libraryShortcuts.isNotEmpty()) {
-                            item(key = "library_shortcuts") {
-                                AnimeContentRail(
-                                    title = stringResource(MR.strings.label_library),
-                                    items = state.libraryShortcuts,
-                                    onItemClick = { item ->
-                                        if (item.localAnimeId != null) {
-                                            screenModel.openAnimeDetails(item.localAnimeId, navigator)
-                                        } else {
+                            // 1. Featured Spotlight Carousel
+                            if (state.spotlight.isNotEmpty()) {
+                                item(key = "spotlight_carousel") {
+                                    AnimeSpotlightCarousel(
+                                        items = state.spotlight,
+                                        onPlayClick = { item ->
+                                            screenModel.playOrResolveAnime(item, context, navigator)
+                                        },
+                                        onDetailsClick = { item ->
                                             screenModel.resolveAndOpenAnime(item, navigator)
-                                        }
-                                    },
-                                )
+                                        },
+                                    )
+                                }
+                            } else if (state.heroItem != null) {
+                                item(key = "hero") {
+                                    AnimeHeroBanner(
+                                        item = state.heroItem!!,
+                                        onPlayClick = {
+                                            screenModel.playOrResolveAnime(state.heroItem!!, context, navigator)
+                                        },
+                                        onDetailsClick = {
+                                            screenModel.resolveAndOpenAnime(state.heroItem!!, navigator)
+                                        },
+                                    )
+                                }
                             }
-                        }
 
-                        // 3. Recommended for You (Personalized or Discovery)
-                        if (state.recommended.isNotEmpty()) {
-                            item(key = "recommended") {
-                                AnimeContentRail(
-                                    title = stringResource(AYMR.strings.home_recommended),
-                                    items = state.recommended,
-                                    onItemClick = { item ->
-                                        screenModel.resolveAndOpenAnime(item, navigator)
-                                    },
-                                    onDismissClick = { item ->
-                                        screenModel.dismissRecommendation(item, context)
-                                    },
-                                    showExplanation = true,
-                                )
+                            // 2. Continue Watching
+                            if (state.continueWatching.isNotEmpty()) {
+                                item(key = "continue_watching") {
+                                    ContinueWatchingRail(
+                                        items = state.continueWatching,
+                                        onItemClick = { item ->
+                                            screenModel.openAnimeDetails(item.animeId, navigator)
+                                        },
+                                        onResumeClick = { item ->
+                                            screenModel.resumePlayback(item, context)
+                                        },
+                                    )
+                                }
                             }
-                        }
 
-                        // 4. Trending Now
-                        if (state.trending.isNotEmpty()) {
-                            item(key = "trending") {
-                                AnimeContentRail(
-                                    title = stringResource(AYMR.strings.home_trending_now),
-                                    items = state.trending,
-                                    onItemClick = { item ->
-                                        screenModel.resolveAndOpenAnime(item, navigator)
-                                    },
-                                )
+                            // 2b. Library / Watchlist Shortcuts
+                            if (state.libraryShortcuts.isNotEmpty()) {
+                                item(key = "library_shortcuts") {
+                                    AnimeContentRail(
+                                        title = stringResource(MR.strings.label_library),
+                                        items = state.libraryShortcuts,
+                                        onItemClick = { item ->
+                                            if (item.localAnimeId != null) {
+                                                screenModel.openAnimeDetails(item.localAnimeId, navigator)
+                                            } else {
+                                                screenModel.resolveAndOpenAnime(item, navigator)
+                                            }
+                                        },
+                                    )
+                                }
                             }
-                        }
 
-                        // 5. Popular Anime
-                        if (state.popular.isNotEmpty()) {
-                            item(key = "popular") {
-                                AnimeContentRail(
-                                    title = stringResource(AYMR.strings.home_popular),
-                                    items = state.popular,
-                                    onItemClick = { item ->
-                                        screenModel.resolveAndOpenAnime(item, navigator)
-                                    },
-                                )
+                            // 3. Recommended for You (Personalized or Discovery)
+                            if (state.recommended.isNotEmpty()) {
+                                item(key = "recommended") {
+                                    AnimeContentRail(
+                                        title = stringResource(AYMR.strings.home_recommended),
+                                        items = state.recommended,
+                                        onItemClick = { item ->
+                                            screenModel.resolveAndOpenAnime(item, navigator)
+                                        },
+                                        onDismissClick = { item ->
+                                            screenModel.dismissRecommendation(item, context)
+                                        },
+                                        showExplanation = true,
+                                    )
+                                }
                             }
-                        }
 
-                        // 6. New Releases
-                        if (state.newReleases.isNotEmpty()) {
-                            item(key = "new_releases") {
-                                AnimeContentRail(
-                                    title = stringResource(AYMR.strings.home_new_releases),
-                                    items = state.newReleases,
-                                    onItemClick = { item ->
-                                        screenModel.resolveAndOpenAnime(item, navigator)
-                                    },
-                                )
+                            // 4. Trending This Season
+                            if (state.trending.isNotEmpty()) {
+                                item(key = "trending") {
+                                    AnimeContentRail(
+                                        title = stringResource(AYMR.strings.home_trending_now),
+                                        items = state.trending,
+                                        onItemClick = { item ->
+                                            screenModel.resolveAndOpenAnime(item, navigator)
+                                        },
+                                    )
+                                }
                             }
-                        }
 
-                        // Bottom spacing for navigation bar
-                        item(key = "bottom_spacer") {
-                            Spacer(modifier = Modifier.height(96.dp))
+                            // 5. Top Rated / Popular Anime (Ranked numbers)
+                            if (state.popular.isNotEmpty()) {
+                                item(key = "popular") {
+                                    AnimeRankedContentRail(
+                                        title = stringResource(AYMR.strings.home_popular),
+                                        items = state.popular,
+                                        onItemClick = { item ->
+                                            screenModel.resolveAndOpenAnime(item, navigator)
+                                        },
+                                    )
+                                }
+                            }
+
+                            // 6. New Releases
+                            if (state.newReleases.isNotEmpty()) {
+                                item(key = "new_releases") {
+                                    AnimeContentRail(
+                                        title = stringResource(AYMR.strings.home_new_releases),
+                                        items = state.newReleases,
+                                        onItemClick = { item ->
+                                            screenModel.resolveAndOpenAnime(item, navigator)
+                                        },
+                                    )
+                                }
+                            }
                         }
                     }
                 }
             }
-        }
 
-            // Cinematic Top Bar Overlay (Transparent vignette with App Brand and Settings icon)
+            // Stitch Header Brand Lockup Overlay
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
@@ -265,39 +273,86 @@ data object HomeTab : Tab {
                     .statusBarsPadding()
                     .padding(horizontal = 16.dp, vertical = 8.dp),
             ) {
-                Image(
-                    painter = painterResource(R.drawable.ic_yakusoku_emblem),
-                    contentDescription = "Yakusoku",
-                    modifier = Modifier.size(30.dp),
-                )
+                // 32dp Squircle Logo Container
+                Box(
+                    modifier = Modifier
+                        .size(32.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(CinematicTokens.SurfaceContainer)
+                        .border(BorderStroke(1.dp, CinematicTokens.SubtleBorder), RoundedCornerShape(8.dp))
+                        .padding(3.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Image(
+                        painter = painterResource(R.drawable.ic_yakusoku_emblem),
+                        contentDescription = "Yakusoku Logo",
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
 
                 Spacer(modifier = Modifier.width(10.dp))
 
-                Text(
-                    text = "YAKUSOKU",
-                    style = MaterialTheme.typography.titleLarge.copy(
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 2.5.sp,
-                    ),
-                    color = CinematicTokens.WarmIvory,
-                )
-
-                Spacer(modifier = Modifier.width(8.dp))
-
-                Text(
-                    text = "約束",
-                    style = CinematicTokens.brandJapaneseSubtitleStyle(),
-                )
+                // Brand Lockup Text Column
+                Column {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "YAKUSOKU",
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontWeight = FontWeight.Black,
+                                letterSpacing = 1.2.sp,
+                            ),
+                            color = MaterialTheme.colorScheme.primaryContainer,
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "約束",
+                            style = CinematicTokens.JapaneseSubtitleStyle.copy(
+                                fontSize = 11.sp,
+                                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.75f),
+                            ),
+                        )
+                    }
+                    Text(
+                        text = "ANIME STREAMING",
+                        style = CinematicTokens.LabelTagStyle.copy(
+                            fontSize = 8.5.sp,
+                            fontWeight = FontWeight.Medium,
+                            letterSpacing = 2.sp,
+                            color = CinematicTokens.TextSecondary,
+                        ),
+                    )
+                }
 
                 Spacer(modifier = Modifier.weight(1f))
 
-                IconButton(
-                    onClick = { navigator.push(MoreTab) },
+                // Action Buttons: Search & Profile/Settings
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Settings,
+                    CinematicIconButton(
+                        icon = Icons.Outlined.Search,
+                        contentDescription = "Search",
+                        onClick = { navigator.push(SearchTab()) },
+                        size = 36.dp,
+                        iconSize = 20.dp,
+                        containerColor = CinematicTokens.Surface.copy(alpha = 0.8f),
+                        border = BorderStroke(1.dp, CinematicTokens.SubtleBorder),
+                        tint = CinematicTokens.TextPrimary,
+                    )
+
+                    Spacer(modifier = Modifier.width(8.dp))
+
+                    CinematicIconButton(
+                        icon = Icons.Outlined.PersonOutline,
                         contentDescription = "Settings",
-                        tint = CinematicTokens.WarmIvory,
+                        onClick = { navigator.push(MoreTab) },
+                        size = 36.dp,
+                        iconSize = 20.dp,
+                        containerColor = CinematicTokens.Surface.copy(alpha = 0.8f),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f)),
+                        tint = CinematicTokens.TextPrimary,
                     )
                 }
             }

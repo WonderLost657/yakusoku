@@ -18,7 +18,7 @@ package eu.kanade.tachiyomi.source.anime
 
 import android.content.Context
 import eu.kanade.tachiyomi.animesource.AnimeSource
-import eu.kanade.tachiyomi.animesource.builtin.anidb.AniDbSource
+import eu.kanade.tachiyomi.animesource.builtin.animekai.AnimeKaiSource
 import eu.kanade.tachiyomi.data.download.anime.AnimeDownloadManager
 import eu.kanade.tachiyomi.extension.anime.AnimeExtensionManager
 import io.mockk.coEvery
@@ -81,14 +81,14 @@ class AndroidAnimeSourceManagerTest {
         assertNotNull(localSource, "LocalAnimeSource must be registered")
         assertTrue(localSource is LocalAnimeSource)
 
-        val anidbSource = manager.get(AniDbSource.ID)
-        assertNotNull(anidbSource, "AniDbSource must be registered")
-        assertTrue(anidbSource is AniDbSource)
+        val animeKaiSource = manager.get(AnimeKaiSource.ID)
+        assertNotNull(animeKaiSource, "AnimeKaiSource must be registered")
+        assertTrue(animeKaiSource is AnimeKaiSource)
 
         val allSources = manager.getAll()
-        assertEquals(2, allSources.size, "Only built-in Local and AniDB sources should be registered")
+        assertEquals(2, allSources.size, "Only built-in Local and AnimeKai sources should be registered")
         assertTrue(allSources.any { it.id == LocalAnimeSource.ID })
-        assertTrue(allSources.any { it.id == AniDbSource.ID })
+        assertTrue(allSources.any { it.id == AnimeKaiSource.ID })
     }
 
     @Test

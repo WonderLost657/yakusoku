@@ -20,22 +20,33 @@ package eu.kanade.tachiyomi.ui.player.controls
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.ScreenRotation
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import dev.vivvvek.seeker.Segment
+import eu.kanade.presentation.theme.CinematicIconButton
+import eu.kanade.presentation.theme.CinematicTokens
 import eu.kanade.tachiyomi.ui.player.Sheets
-import eu.kanade.tachiyomi.ui.player.controls.components.ControlsButton
 import eu.kanade.tachiyomi.ui.player.controls.components.CurrentChapter
 import eu.kanade.tachiyomi.ui.player.settings.PlayerPreferences
-import tachiyomi.i18n.aniyomi.AYMR
-import tachiyomi.presentation.core.i18n.stringResource
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 
@@ -50,30 +61,89 @@ fun BottomLeftPlayerControls(
     modifier: Modifier = Modifier,
 ) {
     val playerPreferences = remember { Injekt.get<PlayerPreferences>() }
+    val clickEvent = LocalPlayerButtonsClickEvent.current
 
     Row(
         modifier = modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        ControlsButton(
-            Icons.Default.LockOpen,
-            onClick = onLockControls,
-        )
-        ControlsButton(
+        // Authoritative Stitch Lock Screen Pill
+        Surface(
+            modifier = Modifier
+                .clip(CinematicTokens.ShapePill)
+                .clickable {
+                    clickEvent()
+                    onLockControls()
+                },
+            shape = CinematicTokens.ShapePill,
+            color = CinematicTokens.SurfaceContainerLowest.copy(alpha = 0.70f),
+            border = BorderStroke(1.dp, CinematicTokens.SubtleBorder.copy(alpha = 0.6f)),
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Default.LockOpen,
+                    contentDescription = "Lock",
+                    tint = CinematicTokens.TextSecondary,
+                    modifier = Modifier.size(17.dp),
+                )
+                Text(
+                    text = "Lock",
+                    style = CinematicTokens.LabelMediumStyle.copy(
+                        fontWeight = FontWeight.Medium,
+                        color = CinematicTokens.TextPrimary,
+                    ),
+                )
+            }
+        }
+
+        CinematicIconButton(
             icon = Icons.Default.ScreenRotation,
+            contentDescription = "Cycle Rotation",
             onClick = onCycleRotation,
+            size = 36.dp,
+            iconSize = 18.dp,
+            tint = CinematicTokens.TextPrimary,
+            containerColor = CinematicTokens.SurfaceContainerHighest.copy(alpha = 0.5f),
+            border = BorderStroke(1.dp, CinematicTokens.SubtleBorder.copy(alpha = 0.7f)),
         )
-        ControlsButton(
-            text = stringResource(AYMR.strings.player_speed, playbackSpeed),
-            onClick = {
-                val newSpeed = if (playbackSpeed >= 2) 0.25f else playbackSpeed + 0.25f
-                onPlaybackSpeedChange(newSpeed)
-                playerPreferences.playerSpeed().set(newSpeed)
-            },
-            onLongClick = { onOpenSheet(Sheets.PlaybackSpeed) },
-        )
+
+        // Authoritative Stitch Playback Speed Chip
+        Surface(
+            modifier = Modifier
+                .clip(CinematicTokens.ShapePill)
+                .combinedClickable(
+                    onClick = {
+                        clickEvent()
+                        val newSpeed = if (playbackSpeed >= 2) 0.25f else playbackSpeed + 0.25f
+                        onPlaybackSpeedChange(newSpeed)
+                        playerPreferences.playerSpeed().set(newSpeed)
+                    },
+                    onLongClick = {
+                        clickEvent()
+                        onOpenSheet(Sheets.PlaybackSpeed)
+                    },
+                ),
+            shape = CinematicTokens.ShapePill,
+            color = CinematicTokens.SurfaceContainerHighest.copy(alpha = 0.65f),
+            border = BorderStroke(1.dp, CinematicTokens.SubtleBorder.copy(alpha = 0.7f)),
+        ) {
+            Text(
+                text = "${playbackSpeed}x",
+                style = CinematicTokens.LabelMediumStyle.copy(
+                    fontWeight = FontWeight.Bold,
+                    color = CinematicTokens.TextPrimary,
+                ),
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+            )
+        }
+
         AnimatedVisibility(
-            currentChapter != null && playerPreferences.showCurrentChapter().get(),
+            visible = currentChapter != null && playerPreferences.showCurrentChapter().get(),
             enter = fadeIn(),
             exit = fadeOut(),
         ) {

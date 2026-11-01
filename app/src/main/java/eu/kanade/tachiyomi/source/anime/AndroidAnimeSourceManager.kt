@@ -45,7 +45,7 @@ class AndroidAnimeSourceManager(
     override val sources: Flow<List<AnimeSource>> = sourcesMapFlow.map { it.values.toList() }
 
     init {
-        // Built-in sources only: Local anime and AniDB catalog/playback source
+        // Built-in sources only: Local anime and AnimeKai (Unoriginal) anime source
         val builtInSources = ConcurrentHashMap<Long, AnimeSource>(
             mapOf(
                 LocalAnimeSource.ID to LocalAnimeSource(
@@ -56,7 +56,7 @@ class AndroidAnimeSourceManager(
                     Injekt.get(),
                     Injekt.get(),
                 ),
-                eu.kanade.tachiyomi.animesource.builtin.anidb.AniDbSource.ID to eu.kanade.tachiyomi.animesource.builtin.anidb.AniDbSource(),
+                eu.kanade.tachiyomi.animesource.builtin.animekai.AnimeKaiSource.ID to eu.kanade.tachiyomi.animesource.builtin.animekai.AnimeKaiSource(),
             ),
         )
         sourcesMapFlow.value = builtInSources

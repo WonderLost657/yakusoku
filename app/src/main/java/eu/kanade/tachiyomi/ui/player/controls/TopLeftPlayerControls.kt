@@ -17,24 +17,29 @@
 
 package eu.kanade.tachiyomi.ui.player.controls
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import eu.kanade.presentation.theme.CinematicIconButton
+import eu.kanade.presentation.theme.CinematicTag
+import eu.kanade.presentation.theme.CinematicTokens
+
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.sp
-import eu.kanade.tachiyomi.ui.player.controls.components.ControlsButton
-import tachiyomi.presentation.core.components.material.padding
 
 @Composable
 fun TopLeftPlayerControls(
@@ -42,39 +47,82 @@ fun TopLeftPlayerControls(
     mediaTitle: String,
     onTitleClick: () -> Unit,
     onBackClick: () -> Unit,
+    qualityTag: String? = null,
     modifier: Modifier = Modifier,
 ) {
     Row(
         modifier = modifier,
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.mediumSmall),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        ControlsButton(
-            icon = Icons.AutoMirrored.Default.ArrowBack,
+        CinematicIconButton(
+            icon = Icons.AutoMirrored.Filled.ArrowBack,
+            contentDescription = "Back",
             onClick = onBackClick,
+            size = 44.dp,
+            iconSize = 24.dp,
+            tint = CinematicTokens.TextPrimary,
+            containerColor = CinematicTokens.SurfaceContainerLowest.copy(alpha = 0.60f),
+            border = BorderStroke(1.dp, CinematicTokens.SubtleBorder.copy(alpha = 0.7f)),
         )
         Column(
-            verticalArrangement = Arrangement.spacedBy(-MaterialTheme.padding.extraSmall),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
             modifier = Modifier
+                .weight(1f, fill = false)
                 .clickable(onClick = onTitleClick),
         ) {
-            Text(
-                animeTitle,
-                fontSize = 16.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                color = Color.White,
-                style = MaterialTheme.typography.bodyLarge,
-            )
-            Text(
-                mediaTitle,
-                fontSize = 14.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                color = Color.White.copy(alpha = 0.5f),
-                style = MaterialTheme.typography.bodyLarge,
-                fontStyle = FontStyle.Italic,
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    text = animeTitle.ifBlank { "Yakusoku Cinema" },
+                    style = CinematicTokens.AnimeTitleMediumStyle.copy(
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFFF5F0EB),
+                        letterSpacing = (-0.02).sp,
+                    ),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                CinematicTag(
+                    text = "SUB",
+                    backgroundColor = CinematicTokens.CoralContainer.copy(alpha = 0.20f),
+                    textColor = CinematicTokens.PrimaryCoral,
+                    shape = CinematicTokens.ShapePill,
+                )
+            }
+            if (mediaTitle.isNotBlank()) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text(
+                        text = mediaTitle,
+                        style = CinematicTokens.LabelMediumStyle.copy(
+                            fontWeight = FontWeight.Medium,
+                            color = Color(0xFFC4B5B5),
+                        ),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    if (qualityTag != null) {
+                        Text(
+                            text = "•",
+                            style = CinematicTokens.LabelMediumStyle.copy(
+                                color = CinematicTokens.TextSecondary.copy(alpha = 0.4f),
+                            ),
+                        )
+                        CinematicTag(
+                            text = qualityTag,
+                            backgroundColor = CinematicTokens.SurfaceContainerLowest.copy(alpha = 0.70f),
+                            textColor = CinematicTokens.PrimaryCoral,
+                        )
+                    }
+                }
+            }
         }
     }
 }
@@ -83,8 +131,8 @@ fun TopLeftPlayerControls(
 @Composable
 fun TopLeftPlayerControlsPreview() {
     TopLeftPlayerControls(
-        animeTitle = "Bleach",
-        mediaTitle = "Episode 1 - A Shinigami is born",
+        animeTitle = "Frieren: Beyond Journey's End",
+        mediaTitle = "E14 • Privilege of the Young",
         onTitleClick = {},
         onBackClick = {},
     )

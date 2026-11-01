@@ -16,7 +16,10 @@
 
 package eu.kanade.tachiyomi.ui.schedule
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -31,16 +34,13 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Today
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -51,8 +51,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -70,8 +72,12 @@ import eu.kanade.presentation.schedule.ScheduleEpisodeCard
 import eu.kanade.presentation.schedule.ScheduleLoadingSkeleton
 import eu.kanade.presentation.schedule.ScheduleNotificationDialog
 import eu.kanade.presentation.schedule.ScheduleSectionHeader
+import eu.kanade.presentation.schedule.ScheduleTimezoneBar
+import eu.kanade.presentation.theme.CinematicIconButton
+import eu.kanade.presentation.theme.CinematicSecondaryButton
 import eu.kanade.presentation.theme.CinematicTokens
 import eu.kanade.presentation.util.Tab
+import eu.kanade.tachiyomi.R
 import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.presentation.core.i18n.stringResource
 
@@ -109,7 +115,7 @@ data object ScheduleTab : Tab {
                 .background(MaterialTheme.colorScheme.background)
                 .statusBarsPadding(),
         ) {
-            // Header with title and actions
+            // Stitch Brand Header Lockup
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -117,61 +123,95 @@ data object ScheduleTab : Tab {
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 8.dp),
             ) {
-                Text(
-                    text = stringResource(AYMR.strings.label_schedule),
-                    style = MaterialTheme.typography.headlineMedium.copy(
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 24.sp,
-                    ),
-                    color = MaterialTheme.colorScheme.onBackground,
-                )
-
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    // "Return to Today" button when a different date is selected
-                    if (!state.isToday) {
-                        FilledTonalButton(
-                            onClick = { screenModel.selectToday() },
-                            shape = CinematicTokens.ShapePill,
-                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                            colors = ButtonDefaults.filledTonalButtonColors(
-                                containerColor = MaterialTheme.colorScheme.primaryContainer,
-                                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                            ),
-                            modifier = Modifier.height(36.dp),
+                    // 32dp Squircle Logo Container
+                    Box(
+                        modifier = Modifier
+                            .size(32.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(CinematicTokens.SurfaceContainer)
+                            .border(BorderStroke(1.dp, CinematicTokens.SubtleBorder), RoundedCornerShape(8.dp))
+                            .padding(3.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Image(
+                            painter = painterResource(R.drawable.ic_yakusoku_emblem),
+                            contentDescription = "Yakusoku Logo",
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.width(10.dp))
+
+                    // Brand Lockup Text Column
+                    Column {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Today,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp),
+                            Text(
+                                text = "YAKUSOKU",
+                                style = MaterialTheme.typography.titleMedium.copy(
+                                    fontWeight = FontWeight.Black,
+                                    letterSpacing = 1.2.sp,
+                                ),
+                                color = MaterialTheme.colorScheme.primaryContainer,
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = stringResource(AYMR.strings.action_return_to_today),
-                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                text = "約束",
+                                style = CinematicTokens.JapaneseSubtitleStyle.copy(
+                                    fontSize = 11.sp,
+                                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.75f),
+                                ),
                             )
                         }
+                        Text(
+                            text = "BROADCAST SCHEDULE",
+                            style = CinematicTokens.LabelTagStyle.copy(
+                                fontSize = 8.5.sp,
+                                fontWeight = FontWeight.Medium,
+                                letterSpacing = 2.sp,
+                                color = CinematicTokens.TextSecondary,
+                            ),
+                        )
+                    }
+                }
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    // "Return to Today" button when a different date is selected
+                    if (!state.isToday) {
+                        CinematicSecondaryButton(
+                            text = stringResource(AYMR.strings.action_return_to_today),
+                            icon = Icons.Outlined.Today,
+                            onClick = { screenModel.selectToday() },
+                            shape = CinematicTokens.ShapePill,
+                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                        )
                     }
 
                     // Calendar date picker dialog launcher
-                    IconButton(onClick = { showDatePicker = true }) {
-                        Icon(
-                            imageVector = Icons.Outlined.CalendarMonth,
-                            contentDescription = stringResource(AYMR.strings.action_select_date),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
+                    CinematicIconButton(
+                        icon = Icons.Outlined.CalendarMonth,
+                        contentDescription = stringResource(AYMR.strings.action_select_date),
+                        onClick = { showDatePicker = true },
+                        size = 38.dp,
+                        iconSize = 18.dp,
+                    )
 
                     // Notification preference & info dialog launcher
-                    IconButton(onClick = { showNotificationDialog = true }) {
-                        Icon(
-                            imageVector = if (state.notificationsEnabled) Icons.Filled.NotificationsActive else Icons.Outlined.Notifications,
-                            contentDescription = stringResource(AYMR.strings.pref_airing_notifications),
-                            tint = if (state.notificationsEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
+                    CinematicIconButton(
+                        icon = if (state.notificationsEnabled) Icons.Filled.NotificationsActive else Icons.Outlined.Notifications,
+                        contentDescription = stringResource(AYMR.strings.pref_airing_notifications),
+                        onClick = { showNotificationDialog = true },
+                        tint = if (state.notificationsEnabled) MaterialTheme.colorScheme.primaryContainer else CinematicTokens.TextSecondary,
+                        size = 38.dp,
+                        iconSize = 18.dp,
+                    )
                 }
             }
 
@@ -184,6 +224,12 @@ data object ScheduleTab : Tab {
                     onSelectDate = { screenModel.selectDate(it) },
                 )
             }
+
+            // Timezone & Preference Pill Bar
+            ScheduleTimezoneBar(
+                zoneId = screenModel.zoneId,
+                is24Hour = screenModel.is24Hour,
+            )
 
             // Main Content Area
             Box(modifier = Modifier.fillMaxSize()) {

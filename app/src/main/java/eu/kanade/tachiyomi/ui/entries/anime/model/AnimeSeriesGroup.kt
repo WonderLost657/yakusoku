@@ -31,6 +31,7 @@ data class AnimeSeriesGroup(
     val defaultInstallmentId: String? = null,
     val aliases: List<String> = emptyList(),
     val confidence: GroupingConfidence = GroupingConfidence.VERIFIED,
+    val relatedMedia: List<AnimeSeriesInstallment> = emptyList(),
 ) : Serializable {
 
     val defaultInstallment: AnimeSeriesInstallment?
@@ -69,10 +70,26 @@ enum class RelationshipType {
     PREQUEL,
     ALTERNATIVE,
     SIDE_STORY,
+    SPLIT_COUR,
+    MOVIE,
+    OVA,
+    ONA,
+    SPECIAL,
+    RECAP,
+    SPIN_OFF,
+    REMAKE,
+    UPCOMING,
 }
 
 enum class GroupingConfidence {
     VERIFIED,
     TITLE_INFERRED,
+    HIGH,
+    MEDIUM,
+    LOW;
+
+    val isHigh: Boolean get() = this == HIGH || this == VERIFIED
+    val isMedium: Boolean get() = this == MEDIUM || this == TITLE_INFERRED
+    val isLow: Boolean get() = this == LOW
 }
 
