@@ -15,6 +15,7 @@ import logcat.LogPriority
 import mihon.domain.source.models.RemoteAnimeEpisodeUpdate
 import mihon.domain.source.models.RemoteAnimeSeasonUpdate
 import kotlinx.coroutines.CancellationException
+import kotlinx.serialization.json.JsonObject
 import tachiyomi.core.common.util.lang.withIOContext
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.entries.anime.model.Anime
@@ -91,8 +92,13 @@ class UpdateAnimeFromRemote(
                     val sAnime = currentAnime.toSAnime()
                     val rawSourceEpisodes = withIOContext { source.getEpisodeList(sAnime) }
                     val resolvedKitsuId = sAnime.getKitsuId()
+                    val isAquarian = currentAnime.title.contains("aquarian", ignoreCase = true)
                     if (resolvedKitsuId != null && currentAnime.getKitsuId() != resolvedKitsuId) {
                         currentAnime = currentAnime.withKitsuId(resolvedKitsuId)
+                        animeRepository.updateAnime(AnimeUpdate(id = currentAnime.id, memo = currentAnime.memo))
+                    } else if (resolvedKitsuId == null && currentAnime.getKitsuId() == 1101L && !isAquarian) {
+                        val cleanMemo = JsonObject(currentAnime.memo - "yakusoku.kitsu_id" - "kitsu_id")
+                        currentAnime = currentAnime.copy(memo = cleanMemo)
                         animeRepository.updateAnime(AnimeUpdate(id = currentAnime.id, memo = currentAnime.memo))
                     }
                     newEpisodes = syncEpisodesWithSource.await(

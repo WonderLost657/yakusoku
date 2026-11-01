@@ -12,6 +12,8 @@ import eu.kanade.tachiyomi.data.download.anime.AnimeDownloadManager
 import eu.kanade.tachiyomi.data.download.anime.AnimeDownloadProvider
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonPrimitive
 import tachiyomi.data.items.episode.EpisodeSanitizer
 import tachiyomi.domain.entries.anime.model.Anime
 import tachiyomi.domain.items.episode.interactor.GetEpisodesByAnimeId
@@ -160,7 +162,31 @@ class SyncEpisodesWithSource(
                     else -> episode.url
                 }
 
-                if (dbEpisode.url != resolvedUrl || shouldUpdateDbEpisode.await(dbEpisode, episode)) {
+                val isAquarianAnime = anime.title.contains("aquarian", ignoreCase = true)
+                val contaminatedAquarianTitles = setOf(
+                    "Deep Blue Prelude",
+                    "Burning Premonition of Destiny",
+                    "Tainted Crimson Melody",
+                    "Preemptive Dark Offering",
+                    "Inevitable Flash of White",
+                    "False Sense of Relief",
+                    "Deep Crimson Offshoot",
+                    "Soft Indigo Awakening",
+                    "Burning Silver Remains of Shadows",
+                    "A Yellow and Green Reality",
+                    "Indigo Blue Vortex",
+                    "Fading Red Conflict",
+                    "Pure White Embrace",
+                )
+                val isDbContaminated = !isAquarianAnime && (
+                    dbEpisode.name in contaminatedAquarianTitles ||
+                        dbEpisode.previewUrl?.contains("/episodes/thumbnails/2089") == true ||
+                        dbEpisode.previewUrl?.contains("/episodes/thumbnails/2090") == true ||
+                        dbEpisode.memo["yakusoku.kitsu_episode_id"]?.jsonPrimitive?.contentOrNull?.toLongOrNull() in 20896L..20908L ||
+                        dbEpisode.memo["kitsu_episode_id"]?.jsonPrimitive?.contentOrNull?.toLongOrNull() in 20896L..20908L
+                )
+
+                if (isDbContaminated || dbEpisode.url != resolvedUrl || shouldUpdateDbEpisode.await(dbEpisode, episode)) {
                     val shouldRenameEpisode = downloadProvider.isEpisodeDirNameChanged(
                         dbEpisode,
                         episode,
@@ -175,13 +201,24 @@ class SyncEpisodesWithSource(
                     if (shouldRenameEpisode) {
                         downloadManager.renameEpisode(source, anime, dbEpisode, episode)
                     }
-                    val mergedMemo = JsonObject(dbEpisode.memo + episode.memo)
+                    val baseDbMemo = if (isDbContaminated) {
+                        JsonObject(
+                            dbEpisode.memo.filterNot { (k, v) ->
+                                (k == "yakusoku.kitsu_episode_id" || k == "kitsu_episode_id") &&
+                                    v.jsonPrimitive.contentOrNull?.toLongOrNull() in 20896L..20908L
+                            },
+                        )
+                    } else {
+                        dbEpisode.memo
+                    }
+                    val mergedMemo = JsonObject(baseDbMemo + episode.memo)
                     val incomingKitsuId = if (episode.url.startsWith("kitsu:episode:")) {
                         episode.url.removePrefix("kitsu:episode:").trim()
                     } else null
 
                     val legacyDbKitsuId = if (dbEpisode.url.startsWith("kitsu:episode:")) {
-                        dbEpisode.url.removePrefix("kitsu:episode:").trim()
+                        val legacyId = dbEpisode.url.removePrefix("kitsu:episode:").trim()
+                        if (isDbContaminated && legacyId.toLongOrNull() in 20896L..20908L) null else legacyId
                     } else null
 
                     val kitsuIdToStore = incomingKitsuId?.takeIf { it.isNotEmpty() }
@@ -219,9 +256,9 @@ class SyncEpisodesWithSource(
                             fillermark = sourceEpisode.fillermark,
                         )
                     }
-                    if (toChangeEpisode.previewUrl.isNullOrBlank()) {
+                    if (toChangeEpisode.previewUrl.isNullOrBlank() || isDbContaminated) {
                         toChangeEpisode = toChangeEpisode.copy(
-                            previewUrl = sourceEpisode.previewUrl,
+                            previewUrl = sourceEpisode.previewUrl?.ifBlank { null },
                         )
                     }
                     updatedEpisodes.add(toChangeEpisode)

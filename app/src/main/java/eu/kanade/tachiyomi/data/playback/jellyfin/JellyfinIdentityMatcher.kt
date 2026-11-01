@@ -13,7 +13,11 @@ object JellyfinIdentityMatcher {
     private val YEAR_REGEX = Regex("""\b(19\d{2}|20\d{2})\b""")
 
     fun extractAniDbId(url: String): String? {
-        return POST_ID_REGEX.find(url.trimEnd('/'))?.value
+        val trimmed = url.trimEnd('/')
+        // Never treat streaming provider URLs (such as AnimeKai) as AniDB IDs
+        if (trimmed.contains("/watch/") || trimmed.contains("animekai") || trimmed.contains("#")) return null
+        val clean = trimmed.substringBefore("#")
+        return POST_ID_REGEX.find(clean)?.value
     }
 
     fun normalizeTitle(title: String): String {

@@ -394,7 +394,18 @@ class AnimeKaiSource(
             emptyList()
         }
 
-        if (kitsuEpisodes.isEmpty()) {
+        val isAquarian = anime.title.contains("aquarian", ignoreCase = true)
+        val isContaminatedAquarian = kitsuEpisodes.any { ep ->
+            val epId = ep.url.removePrefix("kitsu:episode:").toLongOrNull()
+            epId in 20896L..20908L ||
+                ep.name.contains("Deep Blue Prelude", ignoreCase = true) ||
+                ep.name.contains("Burning Premonition", ignoreCase = true)
+        }
+
+        if (kitsuEpisodes.isEmpty() || (!isAquarian && isContaminatedAquarian)) {
+            if (!isAquarian && isContaminatedAquarian) {
+                logcat(LogPriority.ERROR) { "Rejected contaminated Aquarian Age metadata for anime ${anime.title}" }
+            }
             return providerEpisodes.map { ep ->
                 val memo = buildJsonObject {
                     ep.memo.forEach { (k, v) -> put(k, v) }

@@ -177,10 +177,18 @@ class KitsuEpisodeService(
      * 4. Manual selection required when multiple plausible candidates remain.
      */
     suspend fun resolveKitsuId(anime: SAnime): Long {
+        val title = runCatching { anime.title }.getOrNull()?.trim().orEmpty()
+        val isAquarian = title.contains("aquarian", ignoreCase = true)
+
         // Priority 1: Confirmed Kitsu ID in memo
         val confirmedId = anime.getKitsuId()
         if (confirmedId != null && confirmedId > 0) {
-            return confirmedId
+            if (confirmedId == 1101L && !isAquarian) {
+                // Invalidate contaminated Aquarian Age ID on unrelated anime
+                anime.memo = JsonObject(anime.memo - KITSU_ID_KEY - "kitsu_id")
+            } else {
+                return confirmedId
+            }
         }
 
         // Priority 2: Verified cross-reference mapping
@@ -188,18 +196,24 @@ class KitsuEpisodeService(
         val anilistId = anime.getAnilistId()
         val mappedId = mappingService.resolveCrossReference(anidbId, anilistId)
         if (mappedId != null && mappedId > 0) {
-            anime.withKitsuId(mappedId)
-            return mappedId
+            if (mappedId == 1101L && !isAquarian) {
+                // Reject invalid cross-reference mapping to Aquarian Age
+            } else {
+                anime.withKitsuId(mappedId)
+                return mappedId
+            }
         }
 
         // Priority 3: High-confidence, unambiguous title match
-        val title = runCatching { anime.title }.getOrNull()?.trim().orEmpty()
         if (title.isNotBlank()) {
             val candidates = searchAnime(title)
             when (val matchResult = KitsuMatchingHelper.findBestMatch(title, candidates)) {
                 is KitsuMatchResult.ExactMatch -> {
                     val candidateId = matchResult.anime.id.toLongOrNull()
                         ?: throw KitsuPaginationException("Invalid Kitsu anime ID: ${matchResult.anime.id}")
+                    if (candidateId == 1101L && !isAquarian) {
+                        throw KitsuNoMatchException("Rejected corrupted candidate 1101 for \"$title\"")
+                    }
                     anime.withKitsuId(candidateId)
                     return candidateId
                 }
@@ -274,10 +288,16 @@ class KitsuEpisodeService(
     }
 
     private fun extractAnidbId(anime: SAnime): Long? {
-        val memoAid = runCatching { anime.memo["anidb.id"]?.toString()?.trim('"')?.toLongOrNull() }.getOrNull()
+        val memoAid = runCatching {
+            anime.memo["anidb.id"]?.toString()?.trim('"')?.toLongOrNull()
+                ?: anime.memo["anidb_id"]?.toString()?.trim('"')?.toLongOrNull()
+        }.getOrNull()
         if (memoAid != null) return memoAid
         val url = runCatching { anime.url }.getOrNull() ?: return null
-        val digits = POST_ID_REGEX.find(url)?.value?.toLongOrNull() ?: return null
+        // AniDB ID must only be extracted from explicit AniDB URLs, never streaming providers
+        if (!url.startsWith("/anime/") && !url.contains("anidb.net")) return null
+        val cleanUrl = url.substringBefore("#").trimEnd('/')
+        val digits = POST_ID_REGEX.find(cleanUrl)?.value?.toLongOrNull() ?: return null
         return if (digits >= 1_000_000_000L) digits - 1_000_000_000L else digits
     }
 

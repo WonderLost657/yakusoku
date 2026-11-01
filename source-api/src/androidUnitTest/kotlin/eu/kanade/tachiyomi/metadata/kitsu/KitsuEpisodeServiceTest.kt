@@ -449,4 +449,86 @@ class KitsuEpisodeServiceTest {
         }
         assertTrue(ex.candidateTitles.any { it.contains("Fullmetal Alchemist") })
     }
+
+    @Test
+    fun `AnimeKai URL slug ending in digits does not extract AniDB ID or resolve to Aquarian Age`() = runBlocking {
+        val anime = SAnime.create().apply {
+            title = "Solo Leveling"
+            url = "https://animekaitv.to/watch/solo-leveling#8"
+        }
+
+        val searchResponse = """
+            {
+              "data": [
+                {
+                  "id": "46231",
+                  "attributes": {
+                    "canonicalTitle": "Ore Dake Level Up na Ken",
+                    "titles": { "en": "Solo Leveling" }
+                  }
+                }
+              ]
+            }
+        """.trimIndent()
+
+        val epResponse = """
+            {
+              "data": [ { "id": "9991", "attributes": { "number": 1, "canonicalTitle": "I'm Used to It." } } ]
+            }
+        """.trimIndent()
+
+        val searchCall = mockk<Call>()
+        val epCall = mockk<Call>()
+        every { client.newCall(match { it.url.encodedPath.endsWith("/anime") }) } returns searchCall
+        every { client.newCall(match { it.url.encodedPath.contains("/anime/46231/episodes") }) } returns epCall
+        every { searchCall.execute() } returns mockOkHttpResponse(200, searchResponse)
+        every { epCall.execute() } returns mockOkHttpResponse(200, epResponse)
+
+        val episodes = service.getEpisodeListForAnime(anime)
+        assertEquals(1, episodes.size)
+        assertEquals(46231L, anime.getKitsuId())
+        assertEquals("kitsu:episode:9991", episodes.first().url)
+        assertEquals("I'm Used to It.", episodes.first().name)
+    }
+
+    @Test
+    fun `Contaminated Kitsu ID 1101 on non-Aquarian anime is discarded and re-resolved`() = runBlocking {
+        val anime = SAnime.create().apply {
+            title = "Solo Leveling"
+            url = "/watch/solo-leveling-0248"
+            withKitsuId(1101L) // Contaminated Aquarian Age ID
+        }
+
+        val searchResponse = """
+            {
+              "data": [
+                {
+                  "id": "46231",
+                  "attributes": {
+                    "canonicalTitle": "Ore Dake Level Up na Ken",
+                    "titles": { "en": "Solo Leveling" }
+                  }
+                }
+              ]
+            }
+        """.trimIndent()
+
+        val epResponse = """
+            {
+              "data": [ { "id": "9991", "attributes": { "number": 1, "canonicalTitle": "I'm Used to It." } } ]
+            }
+        """.trimIndent()
+
+        val searchCall = mockk<Call>()
+        val epCall = mockk<Call>()
+        every { client.newCall(match { it.url.encodedPath.endsWith("/anime") }) } returns searchCall
+        every { client.newCall(match { it.url.encodedPath.contains("/anime/46231/episodes") }) } returns epCall
+        every { searchCall.execute() } returns mockOkHttpResponse(200, searchResponse)
+        every { epCall.execute() } returns mockOkHttpResponse(200, epResponse)
+
+        val episodes = service.getEpisodeListForAnime(anime)
+        assertEquals(1, episodes.size)
+        assertEquals(46231L, anime.getKitsuId())
+        assertEquals("I'm Used to It.", episodes.first().name)
+    }
 }
