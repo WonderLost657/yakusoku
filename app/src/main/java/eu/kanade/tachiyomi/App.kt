@@ -161,6 +161,7 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
         }
 
         eu.kanade.tachiyomi.data.notification.airing.EpisodeAiringNotificationJob.setupTask(this)
+        eu.kanade.tachiyomi.data.notification.smart.SmartNotificationPollWorker.setupPeriodicWork(this)
 
         if (!LogcatLogger.isInstalled && networkPreferences.verboseLogging().get()) {
             LogcatLogger.install(AndroidLogcatLogger(LogPriority.VERBOSE))

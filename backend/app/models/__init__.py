@@ -23,6 +23,11 @@ from app.models.sync import (
     UserPreferencesRecord,
     SyncStateRecord,
 )
+from app.models.notifications import (
+    NotificationDevice,
+    NotificationPreference,
+    NotificationRecord,
+)
 
 __all__ = [
     "Base",
@@ -44,4 +49,7 @@ __all__ = [
     "WatchProgressRecord",
     "UserPreferencesRecord",
     "SyncStateRecord",
+    "NotificationDevice",
+    "NotificationPreference",
+    "NotificationRecord",
 ]
