@@ -150,7 +150,7 @@ class RecommendationEngine:
                 positive_genre_score += dim.weight * dim.confidence
                 matched_genres.append(dim.name.title())
 
-        taste_sim = min(1.0, positive_genre_score / max(1, len(anime.genres))) if anime.genres else 0.5
+        taste_sim = min(1.0, positive_genre_score / max(1, min(len(anime.genres), 3))) if anime.genres else 0.5
         if matched_genres:
             explanation_factors.append(f"Genres: {', '.join(matched_genres[:2])}")
 
@@ -163,7 +163,8 @@ class RecommendationEngine:
                 theme_score += dim.weight * dim.confidence
                 matched_themes.append(dim.name.title())
 
-        genre_theme_match = min(1.0, 0.6 * taste_sim + 0.4 * (theme_score / max(1, len(anime.themes))))
+        theme_match = (theme_score / max(1, min(len(anime.themes), 3))) if anime.themes else 0.0
+        genre_theme_match = min(1.0, 0.6 * taste_sim + 0.4 * theme_match)
         if matched_themes:
             explanation_factors.append(f"Themes: {', '.join(matched_themes[:2])}")
 
@@ -278,7 +279,7 @@ class RecommendationEngine:
                     best_idx = idx
 
             if best_idx == -1:
-                # If all remaining candidates violate franchise cap, break or relax
+                # If all remaining candidates violate franchise cap, relax in second pass
                 break
 
             chosen_cand, chosen_score, chosen_reason, chosen_factors = candidates_pool.pop(best_idx)
@@ -287,6 +288,39 @@ class RecommendationEngine:
             seen_franchises.add(franchise_root)
             selected_anime.append(chosen_cand)
 
+            selected.append(
+                RecommendationItem(
+                    anime_id=chosen_cand.id,
+                    title=chosen_cand.title,
+                    poster_url=chosen_cand.poster_url,
+                    format=chosen_cand.format,
+                    release_year=chosen_cand.release_year,
+                    score=round(chosen_score, 4),
+                    rank=len(selected) + 1,
+                    primary_reason=chosen_reason,
+                    explanation_factors=chosen_factors,
+                    metadata_confidence=chosen_cand.metadata_confidence,
+                    franchise_root=franchise_root,
+                )
+            )
+
+        # Pass 2: If target k not reached due to strict franchise cap, backfill with remaining best candidates
+        while candidates_pool and len(selected) < k:
+            best_idx = -1
+            best_mmr_score = -float("inf")
+            for idx, (cand, score, reason, factors) in enumerate(candidates_pool):
+                max_sim = max(self.compute_anime_similarity(cand, s) for s in selected_anime) if selected_anime else 0.0
+                mmr_score = self.config.mmr_lambda * score - (1.0 - self.config.mmr_lambda) * max_sim
+                if mmr_score > best_mmr_score:
+                    best_mmr_score = mmr_score
+                    best_idx = idx
+
+            if best_idx == -1:
+                break
+
+            chosen_cand, chosen_score, chosen_reason, chosen_factors = candidates_pool.pop(best_idx)
+            franchise_root = chosen_cand.franchise.root_id if chosen_cand.franchise else chosen_cand.id
+            selected_anime.append(chosen_cand)
             selected.append(
                 RecommendationItem(
                     anime_id=chosen_cand.id,

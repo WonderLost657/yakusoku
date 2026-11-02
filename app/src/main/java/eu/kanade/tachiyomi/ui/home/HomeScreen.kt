@@ -278,7 +278,7 @@ object HomeScreen : Screen() {
                 .background(pillBackground)
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
+                    indication = androidx.compose.material3.ripple(bounded = true, color = activeColor),
                     onClick = onClick,
                 )
                 .padding(vertical = 4.dp),

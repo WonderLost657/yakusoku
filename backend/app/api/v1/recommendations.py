@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+import time
 from typing import Any, List, Optional
 import uuid
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
@@ -53,7 +54,16 @@ async def get_repo(
     return get_recommendation_repository(db)
 
 
+_cached_catalog_features: Optional[List[AnimeFeatures]] = None
+_cached_catalog_expiry: float = 0.0
+
+
 async def get_catalog_features(db: AsyncSession) -> List[AnimeFeatures]:
+    global _cached_catalog_features, _cached_catalog_expiry
+    now = time.time()
+    if _cached_catalog_features is not None and now < _cached_catalog_expiry:
+        return _cached_catalog_features
+
     stmt = select(CanonicalAnime).limit(200)
     res = await db.execute(stmt)
     records = res.scalars().all()
@@ -87,6 +97,8 @@ async def get_catalog_features(db: AsyncSession) -> List[AnimeFeatures]:
                 franchise=bm.franchise if bm else None,
             )
         )
+    _cached_catalog_features = features_list
+    _cached_catalog_expiry = now + 60.0  # 60s cache
     return features_list
 
 

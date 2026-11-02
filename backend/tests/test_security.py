@@ -4,7 +4,7 @@ Verifies Argon2id parameters, JWT claims and tampering resilience,
 and refresh token entropy and hashing.
 """
 
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 import pytest
 import jwt
 from app.core.config import settings
@@ -81,3 +81,39 @@ def test_expired_jwt_rejected():
 
     with pytest.raises(jwt.ExpiredSignatureError):
         decode_access_token(expired_token)
+
+
+def test_missing_sub_rejected():
+    payload = {
+        "aud": settings.JWT_AUDIENCE,
+        "iss": settings.JWT_ISSUER,
+        "exp": (datetime.now(timezone.utc) + timedelta(minutes=15)).timestamp(),
+    }
+    token = jwt.encode(payload, settings.JWT_SECRET_KEY, algorithm="HS256")
+    with pytest.raises(jwt.InvalidTokenError):
+        decode_access_token(token)
+
+
+def test_invalid_audience_rejected():
+    payload = {
+        "sub": "user-123",
+        "aud": "rogue-client",
+        "iss": settings.JWT_ISSUER,
+        "exp": (datetime.now(timezone.utc) + timedelta(minutes=15)).timestamp(),
+    }
+    token = jwt.encode(payload, settings.JWT_SECRET_KEY, algorithm="HS256")
+    with pytest.raises(jwt.InvalidAudienceError):
+        decode_access_token(token)
+
+
+def test_invalid_issuer_rejected():
+    payload = {
+        "sub": "user-123",
+        "aud": settings.JWT_AUDIENCE,
+        "iss": "untrusted-issuer",
+        "exp": (datetime.now(timezone.utc) + timedelta(minutes=15)).timestamp(),
+    }
+    token = jwt.encode(payload, settings.JWT_SECRET_KEY, algorithm="HS256")
+    with pytest.raises(jwt.InvalidIssuerError):
+        decode_access_token(token)
+

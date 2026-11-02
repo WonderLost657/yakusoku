@@ -4,6 +4,8 @@ Standalone FastAPI service providing secure user accounts, Argon2id password ver
 transactional refresh token rotation with reuse detection, and PostgreSQL-backed rate limiting.
 """
 
+import logging
+import time
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request, status
 from fastapi.exceptions import RequestValidationError
@@ -15,6 +17,8 @@ from app.core.config import settings
 from app.crawler.registry import provider_registry
 from app.crawler.scheduler import crawler_scheduler
 from app.db.session import engine
+
+logger = logging.getLogger("yakusoku.api")
 
 
 @asynccontextmanager
@@ -49,6 +53,18 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.middleware("http")
+async def add_process_time_and_logging(request: Request, call_next):
+    start_time = time.perf_counter()
+    response = await call_next(request)
+    process_time = time.perf_counter() - start_time
+    response.headers["X-Process-Time"] = f"{process_time * 1000:.2f}ms"
+    logger.info(
+        f"{request.method} {request.url.path} - {response.status_code} ({process_time * 1000:.2f}ms)"
+    )
+    return response
 
 
 @app.exception_handler(RequestValidationError)

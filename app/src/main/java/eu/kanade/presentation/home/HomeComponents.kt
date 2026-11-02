@@ -736,6 +736,50 @@ fun HomeLoadingSkeleton(modifier: Modifier = Modifier) {
 }
 
 @Composable
+fun AnimeContentRailSkeleton(
+    title: String? = null,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier = modifier.fillMaxWidth()) {
+        if (title != null) {
+            SectionHeader(title = title)
+        } else {
+            CinematicShimmerBox(
+                modifier = Modifier
+                    .padding(horizontal = 16.dp, vertical = 12.dp)
+                    .width(140.dp)
+                    .height(20.dp),
+            )
+        }
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.padding(horizontal = 16.dp),
+        ) {
+            repeat(4) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    CinematicShimmerBox(
+                        modifier = Modifier
+                            .width(CinematicTokens.PosterWidth)
+                            .aspectRatio(CinematicTokens.PosterAspectRatio),
+                        shape = CinematicTokens.ShapePoster,
+                    )
+                    CinematicShimmerBox(
+                        modifier = Modifier
+                            .width(100.dp)
+                            .height(14.dp),
+                    )
+                    CinematicShimmerBox(
+                        modifier = Modifier
+                            .width(60.dp)
+                            .height(12.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
 fun HomeErrorState(
     message: String,
     onRetry: () -> Unit,

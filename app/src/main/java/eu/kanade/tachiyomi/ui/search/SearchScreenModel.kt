@@ -73,6 +73,8 @@ class SearchScreenModel(
 
     private val modelScope = scope ?: screenModelScope
     private var searchJob: Job? = null
+    private var lastExecutedQuery: String? = null
+    private var lastExecutedFilters: SearchFilterState? = null
 
     init {
         if (initialQuery.isNotBlank()) {
@@ -151,9 +153,14 @@ class SearchScreenModel(
         applyFilters(updated)
     }
 
-    private suspend fun performSearch(query: String) {
-        mutableState.update { it.copy(isLoading = true, error = null) }
+    private suspend fun performSearch(query: String, force: Boolean = false) {
         val currentFilters = state.value.filters
+        if (!force && query == lastExecutedQuery && currentFilters == lastExecutedFilters && state.value.results.isNotEmpty()) {
+            return
+        }
+        lastExecutedQuery = query
+        lastExecutedFilters = currentFilters
+        mutableState.update { it.copy(isLoading = true, error = null) }
 
         try {
             val filterList = currentFilters.toAnimeFilterList()
@@ -314,6 +321,8 @@ class SearchScreenModel(
     }
 
     private fun loadSuggestions() {
+        lastExecutedQuery = null
+        lastExecutedFilters = null
         searchJob?.cancel()
         searchJob = modelScope.launch {
             mutableState.update { it.copy(isLoading = true, error = null) }

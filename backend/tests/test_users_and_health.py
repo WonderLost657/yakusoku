@@ -13,6 +13,19 @@ async def test_health_check_endpoint(client: AsyncClient):
     data = resp.json()
     assert data["status"] == "healthy"
     assert data["database"] == "connected"
+    assert "X-Process-Time" in resp.headers
+
+
+@pytest.mark.asyncio
+async def test_liveness_and_readiness_probes(client: AsyncClient):
+    live_resp = await client.get("/health/live")
+    assert live_resp.status_code == 200
+    assert live_resp.json() == {"status": "alive"}
+
+    ready_resp = await client.get("/health/ready")
+    assert ready_resp.status_code == 200
+    assert ready_resp.json() == {"status": "ready", "database": "connected"}
+
 
 
 @pytest.mark.asyncio

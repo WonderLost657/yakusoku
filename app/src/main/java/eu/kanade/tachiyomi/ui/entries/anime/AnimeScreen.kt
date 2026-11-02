@@ -78,6 +78,7 @@ import tachiyomi.domain.items.episode.model.Episode
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.presentation.core.i18n.stringResource
+import eu.kanade.presentation.entries.anime.components.AnimeDetailsLoadingSkeleton
 import tachiyomi.presentation.core.screens.LoadingScreen
 
 class AnimeScreen(
@@ -108,7 +109,7 @@ class AnimeScreen(
         val state by screenModel.state.collectAsStateWithLifecycle()
 
         if (state is AnimeScreenModel.State.Loading) {
-            LoadingScreen()
+            AnimeDetailsLoadingSkeleton()
             return
         }
 

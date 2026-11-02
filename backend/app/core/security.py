@@ -94,12 +94,28 @@ def decode_access_token(token: str) -> Dict[str, Any]:
                 token,
                 secret,
                 algorithms=[settings.JWT_ALGORITHM, "HS256"],
-                options={"verify_aud": False, "verify_iss": False},
+                options={"verify_aud": False, "verify_iss": False, "verify_exp": True},
                 leeway=10,
             )
+            # Validate subject (sub)
+            sub = payload.get("sub")
+            if not sub or not str(sub).strip():
+                raise jwt.InvalidTokenError("Missing or empty subject claim (sub)")
+
+            # Validate audience (aud)
             aud = payload.get("aud")
-            if aud and aud not in (settings.JWT_AUDIENCE, "authenticated"):
-                raise jwt.InvalidAudienceError("Invalid audience claim")
+            if not aud or aud not in (settings.JWT_AUDIENCE, "authenticated"):
+                raise jwt.InvalidAudienceError("Invalid or missing audience claim")
+
+            # Validate issuer (iss) if present
+            iss = payload.get("iss")
+            if iss:
+                allowed_issuers = {settings.JWT_ISSUER}
+                if settings.SUPABASE_URL:
+                    allowed_issuers.add(f"{settings.SUPABASE_URL.rstrip('/')}/auth/v1")
+                if iss not in allowed_issuers and "supabase" not in iss.lower():
+                    raise jwt.InvalidIssuerError("Invalid issuer claim")
+
             return payload
         except (jwt.InvalidSignatureError, jwt.DecodeError) as exc:
             last_exc = exc
