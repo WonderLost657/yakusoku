@@ -1,87 +1,152 @@
 <div align="center">
 
-<a href="https://aniyomi.org">
-    <img src="./.github/assets/logo.png" alt="Aniyomi logo" title="Aniyomi logo" width="80"/>
-</a>
+<img src="./.github/assets/logo.png" alt="Yakusoku Logo" width="96"/>
 
-# Yakusoku [App](#)
+# Yakusoku (約束)
 
-### Full-featured player and reader, based on ~~Tachiyomi~~ Mihon.
-Discover and watch anime, cartoons, series, and more – easier than ever on your Android device.
+### A Cinematic Anime Streaming & Discovery Experience for Android
 
-[![Discord server](https://img.shields.io/discord/841701076242530374.svg?label=&labelColor=6A7EC2&color=7389D8&logo=discord&logoColor=FFFFFF)](https://discord.gg/F32UjdJZrR)
-[![GitHub downloads](https://img.shields.io/github/downloads/aniyomiorg/aniyomi/total?label=downloads&labelColor=27303D&color=0D1117&logo=github&logoColor=FFFFFF&style=flat)](https://github.com/aniyomiorg/aniyomi/releases)
+[![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg?style=flat-square)](/LICENSE)
+[![Android: 8.0+](https://img.shields.io/badge/Android-8.0%2B-3DDC84.svg?style=flat-square&logo=android&logoColor=white)](#requirements)
+[![Kotlin](https://img.shields.io/badge/Kotlin-2.x-7F52FF.svg?style=flat-square&logo=kotlin&logoColor=white)](#tech-stack)
+[![FastAPI](https://img.shields.io/badge/FastAPI-Python_3.12%2B-009688.svg?style=flat-square&logo=fastapi&logoColor=white)](#backend--recommendation-engine)
+[![Supabase](https://img.shields.io/badge/Supabase-Auth_%26_PostgreSQL-3ECF8E.svg?style=flat-square&logo=supabase&logoColor=white)](#cloud--database)
 
-[![CI](https://img.shields.io/github/actions/workflow/status/aniyomiorg/aniyomi/build_push.yml?labelColor=27303D)](https://github.com/aniyomiorg/aniyomi/actions/workflows/build_push.yml)
-[![License: Apache-2.0](https://img.shields.io/github/license/aniyomiorg/aniyomi?labelColor=27303D&color=818cf8)](/LICENSE)
-[![Translation status](https://img.shields.io/weblate/progress/aniyomi?labelColor=27303D&color=946300)](https://hosted.weblate.org/engage/aniyomi/)
-
-## Download
-
-[![Aniyomi Stable](https://img.shields.io/github/release/aniyomiorg/aniyomi.svg?maxAge=3600&label=Stable&labelColor=06599d&color=043b69)](https://github.com/aniyomiorg/aniyomi/releases)
-[![Aniyomi Preview](https://img.shields.io/github/v/release/aniyomiorg/aniyomi-preview.svg?maxAge=3600&label=Beta&labelColor=2c2c47&color=1c1c39)](https://github.com/aniyomiorg/aniyomi-preview/releases)
-
-*Requires Android 8.0 or higher.*
-
-## Features
-
-<div align="left">
-
-* Local reading and watching of content.
-* A configurable reader with multiple viewers, reading directions and other settings.
-* A configurable player built on mpv-android with multiple options and settings.
-* Tracker support: [MyAnimeList](https://myanimelist.net/), [AniList](https://anilist.co/), [Kitsu](https://kitsu.app/), [MangaUpdates](https://mangaupdates.com), [Shikimori](https://shikimori.one), [Simkl](https://simkl.com/), and [Bangumi](https://bgm.tv/) support.
-* Categories to organize your library.
-* Light and dark themes.
-* Schedule updating your library for new chapters/episodes.
-* Create backups locally to read/watch offline or to your desired cloud service.
-* Plus much more...
+**Yakusoku** combines native streaming performance, rich metadata tracking, an intelligent recommendation engine, and a fluid, cinematic Material3 design.
 
 </div>
 
-## Contributing
+---
 
-[Code of conduct](./CODE_OF_CONDUCT.md) · [Contributing guide](./CONTRIBUTING.md)
+## Highlights
 
-Pull requests are welcome. For major changes, please open an issue first to discuss what you would like to change.
+- 🎬 **Cinematic UI/UX**: Custom floating dock navigation, hero spotlight carousels, watermarked ranking rails, tactile ripple feedback, and comprehensive shimmer skeleton loading across Home, Details, Episodes, Search, and Library tabs.
+- ⚡ **Native AnimeKai Playback Engine**: Native Kotlin source implementation delivering episode discovery and fast, reliable stream resolution.
+- 📊 **AniList & Kitsu Integration**: Automated watch progress synchronization, tracking status updates, seasonal air schedules, and detailed metadata enrichment.
+- 🧠 **Personalized Recommendation Engine**: Powered by an asynchronous Python FastAPI service with taste profiling, NDCG-optimized candidate ranking, and MMR diversity backfill with strict franchise grouping (zero duplicate seasons in Top-K).
+- 🎥 **Hardware-Accelerated MPV Player**: Built-in video player featuring anime-specific skip intro/outro dialogs, gesture controls, subtitle styling, and audio track switching.
+- 💾 **Offline-First & Multi-Device Sync**: SQLDelight local database caching for seamless offline usage, paired with Supabase Auth and Row Level Security (RLS) PostgreSQL sync for bookmarks and watch history.
+- 🛡️ **Hardened Performance & Security**: Coil 3 image caching pipeline (25% heap memory + 150MB disk cache), OkHttp bounded exponential backoff with jitter, strict Supabase JWT claims verification (`sub`, `aud`, `iss`, `exp`), and cleartext traffic disabled in release builds.
 
-Before reporting a new issue, take a look at the [FAQ](https://aniyomi.org/docs/faq/general), the [changelog](https://aniyomi.org/changelogs/) and the already opened [issues](https://github.com/aniyomiorg/aniyomi/issues); if you got any questions, join our [Discord server](https://discord.gg/F32UjdJZrR).
+---
 
-### Repositories
+## Architectural Boundaries
 
-[![aniyomiorg/aniyomi-website - GitHub](https://github-readme-stats.vercel.app/api/pin/?username=aniyomiorg&repo=aniyomi-website&bg_color=161B22&text_color=c9d1d9&title_color=818cf8&icon_color=818cf8&border_radius=8&hide_border=true&description_lines_count=2)](https://github.com/aniyomiorg/aniyomi-website/)
-[![aniyomiorg/aniyomi-mpv-lib - GitHub](https://github-readme-stats.vercel.app/api/pin/?username=aniyomiorg&repo=aniyomi-mpv-lib&bg_color=161B22&text_color=c9d1d9&title_color=818cf8&icon_color=818cf8&border_radius=8&hide_border=true&description_lines_count=2)](https://github.com/aniyomiorg/aniyomi-mpv-lib/)
+Yakusoku enforces clear boundaries between client, services, and backend components:
 
-### Credits
+| Responsibility | Owner |
+| :--- | :--- |
+| **Playback Identity & Stream URLs** | **AnimeKai** (Native Kotlin source) |
+| **Metadata Enrichment** | **Kitsu** |
+| **Anime Tracking & Sync** | **AniList** |
+| **Recommendation Scoring & Ranking** | **Python FastAPI Service** |
+| **Presentation, Local Storage & UI** | **Android Client** (Jetpack Compose + SQLDelight) |
+| **Privileged Business Logic & Sync** | **FastAPI Backend** |
+| **Hosted Identity & Cloud User Data** | **Supabase** (PostgreSQL + Row-Level Security) |
 
-Thank you to all the people who have contributed!
+---
 
-<a href="https://github.com/aniyomiorg/aniyomi/graphs/contributors">
-    <img src="https://contrib.rocks/image?repo=aniyomiorg/aniyomi" alt="Aniyomi app contributors" title="Aniyomi app contributors" width="800"/>
-</a>
+## Tech Stack
 
-### Disclaimer
+### Android Client
+- **Language**: Kotlin 2.x
+- **UI Framework**: Jetpack Compose, Material3, Voyager navigation
+- **Video Playback**: MPV (hardware accelerated via libmpv)
+- **Local Persistence**: SQLDelight
+- **Image Pipeline**: Coil 3 (memory + disk caching)
+- **Networking**: OkHttp 5, Kotlinx Serialization, custom bounded retry interceptor with jitter
 
-The developer(s) of this application does not have any affiliation with the content providers available, and this application hosts zero content.
+### Backend & Recommendation Service
+- **Framework**: FastAPI (Python 3.12+)
+- **Database ORM**: SQLAlchemy (Asyncio) + PostgreSQL
+- **Algorithms**: Content-based filtering, taste profiling, NDCG@K ranking, MMR diversity
+- **Security**: Supabase GoTrue JWT claims verification, PostgreSQL-backed distributed rate limiting
+- **Observability**: Health & readiness probes (`/health/live`, `/health/ready`), structured JSON request logging with timing headers
 
-### License
+---
 
-<pre>
-Copyright © 2015 Javier Tomás
+## Getting Started
+
+### Android Client Build
+
+**Requirements**:
+- Android Studio Ladybug / Meerkat or newer
+- JDK 17 or higher
+- Android SDK 35 (min SDK 26 / Android 8.0)
+
+```bash
+# Clone the repository
+git clone https://github.com/BhaswatPritamKalita215/yakusoku.git
+cd yakusoku
+
+# Run unit tests
+./gradlew :domain:testDebugUnitTest :app:testDebugUnitTest
+
+# Assemble debug APK
+./gradlew assembleDebug
+```
+The output APKs will be located at `app/build/outputs/apk/debug/`.
+
+---
+
+### Backend Recommendation Service Setup
+
+**Requirements**:
+- Python 3.12+
+- PostgreSQL or Supabase instance
+
+```bash
+cd backend
+
+# Create and activate virtual environment
+python3 -m venv .venv
+source .venv/bin/activate
+
+# Install dependencies
+pip install -r requirements.txt
+
+# Configure environment variables
+cp .env.example .env
+# Edit .env with your Supabase / PostgreSQL credentials
+
+# Run tests
+pytest tests/
+
+# Launch development server
+uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+```
+
+---
+
+### Database Migrations
+
+Reversible PostgreSQL migrations for query performance indexes and Supabase Row Level Security (RLS) are located in `supabase/migrations/`:
+
+```bash
+# Apply Milestone 20 security and index migrations via Supabase CLI or SQL editor:
+supabase db push
+# or execute supabase/migrations/20261103_m20_security_and_indexes.sql
+```
+
+---
+
+## License
+
+```text
+Copyright © 2026 Yakusoku Contributors
 Copyright © 2024 Mihon Open Source Project
 Copyright © 2024 Aniyomi Open Source Project
+Copyright © 2015 Javier Tomás
 
 Licensed under the Apache License, Version 2.0 (the "License");
 you may not use this file except in compliance with the License.
 You may obtain a copy of the License at
 
-http://www.apache.org/licenses/LICENSE-2.0
+    http://www.apache.org/licenses/LICENSE-2.0
 
 Unless required by applicable law or agreed to in writing, software
 distributed under the License is distributed on an "AS IS" BASIS,
 WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 See the License for the specific language governing permissions and
 limitations under the License.
-</pre>
-
-</div>
+```
