@@ -1,6 +1,7 @@
 package eu.kanade.presentation.library.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -144,8 +145,8 @@ private fun BoxScope.CoverTextOverlay(
                 .weight(1f)
                 .padding(8.dp),
             title = title,
-            style = MaterialTheme.typography.titleSmall.copy(
-                color = Color.White,
+            style = CinematicTokens.AnimeTitleSmallStyle.copy(
+                color = CinematicTokens.TextPrimary,
                 shadow = Shadow(
                     color = Color.Black,
                     blurRadius = 4f,
@@ -296,6 +297,8 @@ private fun GridItemSelectable(
     Box(
         modifier = modifier
             .clip(CinematicTokens.ShapeCard)
+            .background(CinematicTokens.Surface)
+            .border(1.dp, CinematicTokens.SubtleBorder, CinematicTokens.ShapeCard)
             .combinedClickable(
                 onClick = onClick,
                 onLongClick = onLongClick,

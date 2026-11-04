@@ -67,7 +67,6 @@ import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
@@ -149,25 +148,8 @@ fun AnimeInfoBox(
                     .matchParentSize()
                     .drawWithContent {
                         drawContent()
-                        // Top directional scrim
-                        drawRect(
-                            brush = Brush.verticalGradient(
-                                colors = listOf(
-                                    scrimColor.copy(alpha = 0.75f),
-                                    Color.Transparent,
-                                ),
-                            ),
-                        )
-                        // Bottom multi-stop ground surface scrim
-                        drawRect(
-                            brush = Brush.verticalGradient(
-                                colors = listOf(
-                                    Color.Transparent,
-                                    scrimColor.copy(alpha = 0.65f),
-                                    scrimColor,
-                                ),
-                            ),
-                        )
+                        // Cinematic hero scrim: top dark → transparent → bottom surface fade
+                        drawRect(brush = CinematicTokens.heroScrim(scrimColor))
                     }
                     .blur(1.dp)
                     .alpha(0.45f),

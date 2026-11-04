@@ -534,11 +534,6 @@ object SettingsMainScreen : Screen() {
             items = listOf(accountItem),
         ),
         Section(
-            title = "Library & Sync",
-            icon = Icons.Outlined.CollectionsBookmark,
-            items = listOf(libraryItem, trackingItem),
-        ),
-        Section(
             title = "Interface & Security",
             icon = Icons.Outlined.Palette,
             items = listOf(appearanceItem, securityItem),
