@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import timber.log.Timber
+package eu.kanade.tachiyomi.metadata.anilist
 
 sealed class AnilistMatchResult {
     /**
@@ -39,6 +39,7 @@ sealed class AnilistMatchResult {
  * Scored candidate produced by [AnilistMatchingHelper.scoreCandidate].
  * All component scores are in [0.0, 1.0]; [confidence] is their weighted sum.
  */
+
 data class ScoredCandidate(
     val media: AnilistMedia,
     val confidence: Float,
@@ -63,16 +64,19 @@ object AnilistMatchingHelper {
      * "Part II" is treated as season 2 to cover split-cour conventions.
      */
     private val SEASON_PATTERNS = listOf(
-        Regex("""(?i)season\s*([1-9])"""),
-        Regex("""(?i)([1-9])(?:st|nd|rd|th)\s+season"""),
-        Regex("""(?i)([1-9])(?:st|nd|rd|th)\s+cour"""),
-        Regex("""(?i)part\s*([1-9])"""),
+        Regex("""(?i)season\\s*([1-9])"""),
+        Regex("""(?i)([1-9])(?:st|nd|rd|th)\\s+season"""),
+        Regex("""(?i)([1-9])(?:st|nd|rd|th)\\s+cour"""),
+        Regex("""(?i)part\\s*([1-9])"""),
         // Roman numerals II..IX at word boundary
-        Regex("""(?i)\b(II|III|IV|V|VI|VII|VIII|IX)\b"""),
+        Regex("""(?i)\\b(II|III|IV|V|VI|VII|VIII|IX)\\b""")
     )
 
     /** Roman numeral → int for season ordinal detection. */
-    private val ROMAN = mapOf("II" to 2, "III" to 3, "IV" to 4, "V" to 5, "VI" to 6, "VII" to 7, "VIII" to 8, "IX" to 9)
+    private val ROMAN = mapOf(
+        "II" to 2, "III" to 3, "IV" to 4, "V" to 5,
+        "VI" to 6, "VII" to 7, "VIII" to 8, "IX" to 9
+    )
 
     // ── Confidence weights ────────────────────────────────────────────────────
 
@@ -82,7 +86,15 @@ object AnilistMatchingHelper {
     private const val W_EPISODE = 0.10f
     private const val W_SEQUEL = 0.10f // applied as a bonus/penalty inside titleScore slot
 
-    
+    // ── Confidence thresholds ────────────────────────────────────────────────
+    // These thresholds govern auto‑accept and ambiguous handling.
+    // Values are tuned to prefer high‑confidence exact matches while avoiding
+    // premature auto‑selection on borderline cases.
+    private const val THRESHOLD_AUTO = 0.85f          // confidence required for unconditional auto‑accept
+    private const val THRESHOLD_GAP = 0.70f           // minimum confidence for candidate to be considered
+    private const val THRESHOLD_GAP_DELTA = 0.15f    // confidence must exceed the next best by at least this margin
+    private const val THRESHOLD_AMBIGUOUS_MIN = 0.40f // lowest confidence to keep a candidate in the list
+
     /**
      * Determines whether the best candidate should be auto‑accepted as an [AnilistMatchResult.ExactMatch].
      * Mirrors the original inline decision logic used in [findBestMatch].
@@ -96,7 +108,6 @@ object AnilistMatchingHelper {
         }
         return false
     }
-
 
     // =========================================================================
     // Public API
@@ -129,7 +140,6 @@ object AnilistMatchingHelper {
      */
     fun findBestMatch(queryTitle: String, candidates: List<AnilistMedia>): AnilistMatchResult {
         if (candidates.isEmpty()) return AnilistMatchResult.NoMatch
-
         val normalizedQuery = normalizeTitle(queryTitle)
         if (normalizedQuery.isBlank()) return AnilistMatchResult.NoMatch
 
@@ -152,13 +162,10 @@ object AnilistMatchingHelper {
         val second = scored.getOrNull(1)
 
         return when {
-            // Single high-confidence hit (auto‑accept)
             shouldAutoAccept(best, second) -> {
-                // Log confidence for auditability
-                Timber.d("Auto‑accepted ExactMatch with confidence %.3f", best.confidence)
+                println("Auto‑accepted ExactMatch with confidence ${best.confidence}")
                 AnilistMatchResult.ExactMatch(best.media)
             }
-            // Otherwise ambiguous
             else -> AnilistMatchResult.Ambiguous(scored.map { it.media })
         }
     }
@@ -215,12 +222,10 @@ object AnilistMatchingHelper {
      */
     private fun computeTitleScore(normalizedQuery: String, candidate: AnilistMedia): Float {
         val queryTokens = wordTokens(normalizedQuery)
-
         var best = 0f
         for (title in candidate.allTitles()) {
             val normTitle = normalizeTitle(title)
             if (normTitle.isBlank()) continue
-
             val score = when {
                 normTitle == normalizedQuery -> 1.0f
                 normTitle.contains(normalizedQuery) || normalizedQuery.contains(normTitle) -> 0.75f
@@ -245,8 +250,8 @@ object AnilistMatchingHelper {
      * - Larger difference → 0.0
      */
     private fun computeYearScore(queryLower: String, candidate: AnilistMedia): Float {
-        val queryYear = extractYear(queryLower) ?: return 0.5f // neutral when unknown
-        val candidateYear = candidate.seasonYear ?: return 0.5f // neutral when unknown
+        val queryYear = extractYear(queryLower) ?: return 0.5f
+        val candidateYear = candidate.seasonYear ?: return 0.5f
         return when (Math.abs(queryYear - candidateYear)) {
             0 -> 1.0f
             1 -> 0.5f
@@ -301,14 +306,11 @@ object AnilistMatchingHelper {
      */
     private fun computeSequelScore(normalizedQuery: String, queryLower: String, candidate: AnilistMedia): Float {
         val queryOrdinal = extractSeasonOrdinal(queryLower) ?: extractSeasonOrdinal(normalizedQuery) ?: return 0.5f
-
-        // Check if any candidate title contains the same ordinal
         for (title in candidate.allTitles()) {
             val normTitle = normalizeTitle(title)
             val candidateOrdinal = extractSeasonOrdinal(title.lowercase()) ?: extractSeasonOrdinal(normTitle) ?: continue
             return if (candidateOrdinal == queryOrdinal) 1.0f else 0.0f
         }
-        // Query has an ordinal but candidate has none
         return 0.2f
     }
 
@@ -331,8 +333,7 @@ object AnilistMatchingHelper {
         YEAR_REGEX.find(text)?.groupValues?.get(1)?.toIntOrNull()
 
     private fun extractEpisodeCount(queryLower: String): Int? {
-        // e.g. "12 episodes", "24ep", "26 eps"
-        val pattern = Regex("""(\d{1,3})\s*ep(?:isode)?s?""")
+        val pattern = Regex("""(\\d{1,3})\\s*ep(?:isode)?s?""")
         return pattern.find(queryLower)?.groupValues?.get(1)?.toIntOrNull()
     }
 
@@ -346,7 +347,7 @@ object AnilistMatchingHelper {
         queryLower.contains(" ova") ||
             queryLower.startsWith("ova") ||
             queryLower.contains("special") ||
-            Regex("""\bsp\b""").containsMatchIn(queryLower) -> "OVA"
+            Regex("""\\bsp\\b""").containsMatchIn(queryLower) -> "OVA"
         else -> null
     }
 
@@ -364,7 +365,6 @@ object AnilistMatchingHelper {
         for (pattern in SEASON_PATTERNS) {
             val match = pattern.find(text) ?: continue
             val raw = match.groupValues[1]
-            // Try direct int parse first, then roman numeral
             val ordinal = raw.toIntOrNull() ?: ROMAN[raw.uppercase()]
             if (ordinal != null && ordinal in 1..9) return ordinal
         }
