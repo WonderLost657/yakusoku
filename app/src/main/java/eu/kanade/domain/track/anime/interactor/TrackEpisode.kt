@@ -23,6 +23,7 @@ import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 
 import tachiyomi.domain.entries.anime.model.getAnilistId
+import tachiyomi.domain.entries.anime.model.franchise.getCachedCatalogLayout
 
 class TrackEpisode(
     private val getTracks: GetAnimeTracks,

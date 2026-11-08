@@ -1093,4 +1093,43 @@ class AnimeSeriesGrouperTest {
         val orderedIds = ordered.map { it.id }
         assertEquals(listOf("10", "20", "30", "40", "99"), orderedIds)
     }
+
+    @Test
+    fun `buildGroupFromGraph constructs valid AnimeSeriesGroup from verified FranchiseGraph`() {
+        val graph = FranchiseGraph(
+            franchiseId = "anilist:100",
+            rootAnilistId = 100,
+            primaryAnilistId = 100,
+            canonSeasons = listOf(
+                FranchiseNode(anilistId = 100, title = "Attack on Titan", format = "TV", episodes = 25),
+                FranchiseNode(anilistId = 101, title = "Attack on Titan Season 2", format = "TV", episodes = 12),
+                FranchiseNode(anilistId = 102, title = "Attack on Titan Season 3 Part 1", format = "TV", episodes = 12),
+                FranchiseNode(anilistId = 103, title = "Attack on Titan Season 3 Part 2", format = "TV", episodes = 10),
+            ),
+            relatedMedia = listOf(
+                FranchiseNode(anilistId = 104, title = "Attack on Titan OVA", format = "OVA", episodes = 3),
+            ),
+            integrity = GraphIntegrity.VALID,
+            lastUpdatedEpoch = System.currentTimeMillis(),
+        )
+
+        val group = AnimeSeriesGrouper.buildGroupFromGraph(graph, currentAnilistId = 103)
+        assertEquals("Attack on Titan", group.displayTitle)
+        assertEquals(4, group.installments.size)
+        assertEquals(1, group.relatedMedia.size)
+
+        // Verify default installment is set to the requested currentAnilistId (103)
+        assertEquals("anilist_103", group.defaultInstallment?.id)
+        assertEquals("Attack on Titan Season 3 Part 2", group.defaultInstallment?.title)
+
+        // Verify installments ordering and properties
+        assertEquals("anilist_100", group.installments[0].id)
+        assertEquals("anilist_101", group.installments[1].id)
+        assertEquals("anilist_102", group.installments[2].id)
+        assertEquals("anilist_103", group.installments[3].id)
+
+        // Verify related media
+        assertEquals("anilist_104", group.relatedMedia[0].id)
+        assertEquals("Attack on Titan OVA", group.relatedMedia[0].title)
+    }
 }

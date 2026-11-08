@@ -22,6 +22,7 @@ import tachiyomi.domain.entries.anime.model.getAnilistId
 import tachiyomi.domain.entries.anime.model.franchise.CachedCatalogLayout
 import tachiyomi.domain.entries.anime.model.franchise.EpisodeResolutionEngine
 import tachiyomi.domain.entries.anime.model.franchise.FranchiseOffsetCalculator
+import tachiyomi.domain.entries.anime.model.franchise.LayoutConfidence
 import tachiyomi.domain.entries.anime.model.franchise.ProviderCatalogEntry
 import tachiyomi.domain.entries.anime.model.franchise.ProviderEpisode
 import tachiyomi.domain.entries.anime.model.franchise.ResolutionStatus
@@ -114,7 +115,9 @@ class EpisodeLoader {
             )
 
             val cachedLayout = anime.getCachedCatalogLayout(source.id.toString())
-            if (cachedLayout == null && resolution.detectedLayout != null && resolution.confidence.isUsable) {
+            val isConfident = resolution.confidence == LayoutConfidence.HIGH_CONFIDENCE ||
+                resolution.confidence == LayoutConfidence.MEDIUM_CONFIDENCE
+            if (cachedLayout == null && resolution.detectedLayout != null && isConfident) {
                 val offsets = offsetTable.getOffsets(anilistId)
                 val newCached = CachedCatalogLayout(
                     providerId = source.id.toString(),
@@ -134,7 +137,7 @@ class EpisodeLoader {
                 )
             }
 
-            if (resolution.status == ResolutionStatus.MATCHED && resolution.resolvedProviderEpisodeId != null) {
+            if (resolution.status == ResolutionStatus.RESOLVED && resolution.resolvedProviderEpisodeId != null) {
                 val matched = localEpisodes.firstOrNull { it.url == resolution.resolvedProviderEpisodeId }
                 if (matched != null) return matched
             }

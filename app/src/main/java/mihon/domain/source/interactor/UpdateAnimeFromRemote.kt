@@ -30,12 +30,13 @@ import tachiyomi.source.local.entries.anime.isLocal
 import tachiyomi.domain.entries.anime.model.getAnilistId
 import tachiyomi.domain.entries.anime.model.franchise.CachedCatalogLayout
 import tachiyomi.domain.entries.anime.model.franchise.FranchiseOffsetCalculator
+import tachiyomi.domain.entries.anime.model.franchise.LayoutConfidence
 import tachiyomi.domain.entries.anime.model.franchise.ProviderCatalogEntry
 import tachiyomi.domain.entries.anime.model.franchise.ProviderCatalogLayoutResolver
 import tachiyomi.domain.entries.anime.model.franchise.ProviderEpisode
 import tachiyomi.domain.entries.anime.model.franchise.getFranchiseGraph
 import tachiyomi.domain.entries.anime.model.franchise.withCachedCatalogLayout
-import eu.kanade.tachiyomi.util.EpisodeRecognition
+import tachiyomi.domain.items.episode.service.EpisodeRecognition
 import java.time.Instant
 
 class UpdateAnimeFromRemote(
@@ -145,7 +146,9 @@ class UpdateAnimeFromRemote(
                             catalogEntry = catalogEntry,
                             providerEpisodes = providerEpisodes,
                         )
-                        if (layoutResult.layout != null && layoutResult.confidence.isUsable) {
+                        val isConfident = layoutResult.confidence == LayoutConfidence.HIGH_CONFIDENCE ||
+                            layoutResult.confidence == LayoutConfidence.MEDIUM_CONFIDENCE
+                        if (layoutResult.layout != null && isConfident) {
                             val offsets = offsetTable.getOffsets(anilistId)
                             val cached = CachedCatalogLayout(
                                 providerId = source.id.toString(),
