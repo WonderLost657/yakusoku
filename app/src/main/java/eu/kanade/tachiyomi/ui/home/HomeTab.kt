@@ -286,7 +286,7 @@ data object HomeTab : Tab {
                 ) {
                     Image(
                         painter = painterResource(R.drawable.ic_yakusoku_emblem),
-                        contentDescription = "Yakusoku Logo",
+                        contentDescription = null,
                         modifier = Modifier.fillMaxSize(),
                     )
                 }

@@ -390,7 +390,7 @@ object HomeScreen : Screen() {
         ) {
             Icon(
                 painter = tab.options.icon!!,
-                contentDescription = tab.options.title,
+                contentDescription = null,
                 tint = LocalContentColor.current,
             )
         }

@@ -34,7 +34,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -505,11 +507,14 @@ fun AnimePosterCard(
                     }
 
                     if (onDismissClick != null) {
-                        Box {
+                        Box(
+                            modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
                             IconButton(
                                 onClick = { menuExpanded = true },
                                 modifier = Modifier
-                                    .size(24.dp)
+                                    .size(28.dp)
                                     .clip(CircleShape)
                                     .background(Color.Black.copy(alpha = 0.65f)),
                             ) {
@@ -517,7 +522,7 @@ fun AnimePosterCard(
                                     imageVector = Icons.Default.MoreVert,
                                     contentDescription = "Options",
                                     tint = CinematicTokens.TextPrimary,
-                                    modifier = Modifier.size(15.dp),
+                                    modifier = Modifier.size(16.dp),
                                 )
                             }
 
@@ -553,7 +558,7 @@ fun AnimePosterCard(
         ) {
             AsyncImage(
                 model = item.coverUrl,
-                contentDescription = item.title,
+                contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
             )
@@ -655,25 +660,34 @@ fun ContinueWatchingCard(
             centerOverlay = {
                 Box(
                     modifier = Modifier
-                        .size(42.dp)
-                        .clip(CircleShape)
-                        .background(CinematicTokens.SurfaceContainerLowest.copy(alpha = 0.85f))
-                        .border(BorderStroke(1.dp, CinematicTokens.SubtleBorder), CircleShape)
-                        .clickable(onClick = onResumeClick),
+                        .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                        .clickable(
+                            role = Role.Button,
+                            onClick = onResumeClick,
+                        ),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.PlayArrow,
-                        contentDescription = "Resume",
-                        tint = CinematicTokens.PrimaryCoral,
-                        modifier = Modifier.size(22.dp),
-                    )
+                    Box(
+                        modifier = Modifier
+                            .size(42.dp)
+                            .clip(CircleShape)
+                            .background(CinematicTokens.SurfaceContainerLowest.copy(alpha = 0.85f))
+                            .border(BorderStroke(1.dp, CinematicTokens.SubtleBorder), CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.PlayArrow,
+                            contentDescription = "Resume",
+                            tint = CinematicTokens.PrimaryCoral,
+                            modifier = Modifier.size(22.dp),
+                        )
+                    }
                 }
             },
         ) {
             AsyncImage(
                 model = item.coverData,
-                contentDescription = item.animeTitle,
+                contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
             )
