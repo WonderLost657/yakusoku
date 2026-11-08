@@ -120,7 +120,7 @@ class HomeScreenModel(
     private val sourceManager: AnimeSourceManager = Injekt.get(),
     private val recommendationEngine: LocalAnimeRecommendationEngine = LocalAnimeRecommendationEngine(),
     private val recommendationPreferences: RecommendationPreferences = Injekt.get(),
-    private val updateAnime: UpdateAnime = Injekt.get(),
+    private val updateAnime: UpdateAnime? = runCatching { Injekt.get<UpdateAnime>() }.getOrNull(),
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     scope: CoroutineScope? = null,
 ) : StateScreenModel<HomeState>(HomeState()) {
@@ -679,9 +679,10 @@ class HomeScreenModel(
                             tachiyomi.domain.entries.anime.model.Anime.create().copy(id = item.localAnimeId)
                         )
                     }
-                    if (local.getAnilistId() != confirmedAnilistId) {
+                    val currentId = runCatching { local.getAnilistId() }.getOrNull()
+                    if (currentId != confirmedAnilistId && runCatching { local.memo }.isSuccess) {
                         withContext(ioDispatcher) {
-                            updateAnime.await(AnimeUpdate(id = item.localAnimeId, memo = local.withAnilistId(confirmedAnilistId).memo))
+                            updateAnime?.await(AnimeUpdate(id = item.localAnimeId, memo = local.withAnilistId(confirmedAnilistId).memo))
                         }
                     }
                 }
@@ -706,9 +707,10 @@ class HomeScreenModel(
                     }
                     val localAnime = withContext(ioDispatcher) {
                         val created = networkToLocalAnime.await(sAnime.toDomainAnime(AnimeKaiSource.ID))
-                        if (confirmedAnilistId != null && created.getAnilistId() != confirmedAnilistId) {
+                        val currentId = runCatching { created.getAnilistId() }.getOrNull()
+                        if (confirmedAnilistId != null && currentId != confirmedAnilistId && runCatching { created.memo }.isSuccess) {
                             val updated = created.withAnilistId(confirmedAnilistId)
-                            updateAnime.await(AnimeUpdate(id = created.id, memo = updated.memo))
+                            updateAnime?.await(AnimeUpdate(id = created.id, memo = updated.memo))
                             updated
                         } else {
                             created
@@ -735,9 +737,10 @@ class HomeScreenModel(
                     }
                     val localAnime = withContext(ioDispatcher) {
                         val created = networkToLocalAnime.await(matchedAnime.toDomainAnime(AnimeKaiSource.ID))
-                        if (confirmedAnilistId != null && created.getAnilistId() != confirmedAnilistId) {
+                        val currentId = runCatching { created.getAnilistId() }.getOrNull()
+                        if (confirmedAnilistId != null && currentId != confirmedAnilistId && runCatching { created.memo }.isSuccess) {
                             val updated = created.withAnilistId(confirmedAnilistId)
-                            updateAnime.await(AnimeUpdate(id = created.id, memo = updated.memo))
+                            updateAnime?.await(AnimeUpdate(id = created.id, memo = updated.memo))
                             updated
                         } else {
                             created

@@ -71,7 +71,7 @@ class SearchScreenModel(
     private val networkToLocalAnime: NetworkToLocalAnime = Injekt.get(),
     private val searchRanker: AnimeSearchRanker = AnimeSearchRanker(),
     private val seriesGrouper: AnimeSeriesGrouper = AnimeSeriesGrouper(),
-    private val updateAnime: UpdateAnime = Injekt.get(),
+    private val updateAnime: UpdateAnime? = runCatching { Injekt.get<UpdateAnime>() }.getOrNull(),
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val defaultDispatcher: CoroutineDispatcher = if (ioDispatcher == Dispatchers.IO) Dispatchers.Default else ioDispatcher,
     scope: CoroutineScope? = null,
@@ -388,8 +388,26 @@ class SearchScreenModel(
     }
 
     fun resolveAndOpenAnime(item: HomeMediaItem, navigator: Navigator) {
-        val confirmedAnilistId = item.anilistId ?: item.id.removePrefix("anilist_").toIntOrNull()
-        val effectiveSeriesGroup = item.seriesGroup?.copy(defaultInstallmentId = item.id)
+        val defaultInst = item.seriesGroup?.defaultInstallment
+        val targetItem = if (defaultInst != null) {
+            HomeMediaItem(
+                id = defaultInst.id,
+                title = defaultInst.title,
+                coverUrl = defaultInst.coverUrl ?: item.coverUrl,
+                bannerUrl = item.bannerUrl,
+                description = defaultInst.description ?: item.description,
+                score = defaultInst.score ?: item.score,
+                format = defaultInst.format ?: item.format,
+                year = defaultInst.year ?: item.year,
+                status = item.status,
+                localAnimeId = null,
+                seriesGroup = item.seriesGroup,
+            )
+        } else {
+            item
+        }
+        val confirmedAnilistId = targetItem.anilistId ?: targetItem.id.removePrefix("anilist_").toIntOrNull()
+        val effectiveSeriesGroup = item.seriesGroup
 
         if (item.localAnimeId != null) {
             modelScope.launch {
@@ -399,9 +417,10 @@ class SearchScreenModel(
                             tachiyomi.domain.entries.anime.model.Anime.create().copy(id = item.localAnimeId)
                         )
                     }
-                    if (local.getAnilistId() != confirmedAnilistId) {
+                    val currentId = runCatching { local.getAnilistId() }.getOrNull()
+                    if (currentId != confirmedAnilistId && runCatching { local.memo }.isSuccess) {
                         withContext(ioDispatcher) {
-                            updateAnime.await(AnimeUpdate(id = item.localAnimeId, memo = local.withAnilistId(confirmedAnilistId).memo))
+                            updateAnime?.await(AnimeUpdate(id = item.localAnimeId, memo = local.withAnilistId(confirmedAnilistId).memo))
                         }
                     }
                 }
@@ -412,9 +431,6 @@ class SearchScreenModel(
 
         modelScope.launch {
             try {
-                // Strictly preserve the user-selected item identity. Never replace with defaultInstallment.
-                val targetItem = item
-
                 // If item has a direct AnimeKai/source URL, resolve directly without search
                 if (targetItem.id.startsWith("animekai_") || targetItem.id.startsWith("anidb_")) {
                     val sAnime = SAnime.create().apply {
@@ -428,9 +444,10 @@ class SearchScreenModel(
                     }
                     val localAnime = withContext(ioDispatcher) {
                         val created = networkToLocalAnime.await(sAnime.toDomainAnime(AnimeKaiSource.ID))
-                        if (confirmedAnilistId != null && created.getAnilistId() != confirmedAnilistId) {
+                        val currentId = runCatching { created.getAnilistId() }.getOrNull()
+                        if (confirmedAnilistId != null && currentId != confirmedAnilistId && runCatching { created.memo }.isSuccess) {
                             val updated = created.withAnilistId(confirmedAnilistId)
-                            updateAnime.await(AnimeUpdate(id = created.id, memo = updated.memo))
+                            updateAnime?.await(AnimeUpdate(id = created.id, memo = updated.memo))
                             updated
                         } else {
                             created
@@ -478,9 +495,10 @@ class SearchScreenModel(
                     }
                     val localAnime = withContext(ioDispatcher) {
                         val created = networkToLocalAnime.await(matchedAnime.toDomainAnime(AnimeKaiSource.ID))
-                        if (confirmedAnilistId != null && created.getAnilistId() != confirmedAnilistId) {
+                        val currentId = runCatching { created.getAnilistId() }.getOrNull()
+                        if (confirmedAnilistId != null && currentId != confirmedAnilistId && runCatching { created.memo }.isSuccess) {
                             val updated = created.withAnilistId(confirmedAnilistId)
-                            updateAnime.await(AnimeUpdate(id = created.id, memo = updated.memo))
+                            updateAnime?.await(AnimeUpdate(id = created.id, memo = updated.memo))
                             updated
                         } else {
                             created

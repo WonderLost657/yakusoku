@@ -402,8 +402,8 @@ class Milestone27AnimeMetadataIdentityTest {
         )
         val candidate2 = createAnilistMedia(
             id = 5114,
-            title = "Fullmetal Alchemist: Brotherhood",
-            englishTitle = "Fullmetal Alchemist: Brotherhood",
+            title = "Fullmetal Alchemist",
+            englishTitle = "Fullmetal Alchemist",
             romajiTitle = "Hagane no Renkinjutsushi: Fullmetal Alchemist",
             format = "TV",
             seasonYear = 2009,
