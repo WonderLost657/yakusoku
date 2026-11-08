@@ -29,6 +29,7 @@ import tachiyomi.domain.source.anime.service.AnimeSourceManager
 import tachiyomi.source.local.entries.anime.isLocal
 import tachiyomi.domain.entries.anime.model.getAnilistId
 import tachiyomi.domain.entries.anime.model.franchise.CachedCatalogLayout
+import tachiyomi.domain.entries.anime.model.franchise.CatalogLayout
 import tachiyomi.domain.entries.anime.model.franchise.FranchiseOffsetCalculator
 import tachiyomi.domain.entries.anime.model.franchise.LayoutConfidence
 import tachiyomi.domain.entries.anime.model.franchise.ProviderCatalogEntry
@@ -148,15 +149,40 @@ class UpdateAnimeFromRemote(
                         )
                         val isConfident = layoutResult.confidence == LayoutConfidence.HIGH_CONFIDENCE ||
                             layoutResult.confidence == LayoutConfidence.MEDIUM_CONFIDENCE
-                        if (layoutResult.layout != null && isConfident) {
+                        val isVerifiedForLayout = when (layoutResult.layout) {
+                            CatalogLayout.EXACT_PART -> layoutResult.isOffsetVerified
+                            CatalogLayout.CONTINUOUS_PART -> layoutResult.isOffsetVerified && layoutResult.appliedCourOffset != null
+                            CatalogLayout.MERGED_SEASON -> layoutResult.isOffsetVerified && (layoutResult.appliedMergedSeasonOffset > 0 || layoutResult.appliedAbsoluteOffset != null)
+                            CatalogLayout.ABSOLUTE_ROOT -> layoutResult.isOffsetVerified && layoutResult.appliedAbsoluteOffset != null
+                            null -> false
+                        }
+
+                        if (layoutResult.layout != null && isConfident && isVerifiedForLayout) {
                             val offsets = offsetTable.getOffsets(anilistId)
+                            val courOffsetToPersist = when (layoutResult.layout) {
+                                CatalogLayout.EXACT_PART -> 0
+                                CatalogLayout.CONTINUOUS_PART -> layoutResult.appliedCourOffset
+                                else -> null
+                            }
+                            val mergedOffsetToPersist = when (layoutResult.layout) {
+                                CatalogLayout.MERGED_SEASON -> layoutResult.appliedMergedSeasonOffset.takeIf { it > 0 }
+                                    ?: layoutResult.appliedAbsoluteOffset
+                                    ?: offsets?.absoluteOffset
+                                else -> null
+                            }
+                            val absoluteOffsetToPersist = when (layoutResult.layout) {
+                                CatalogLayout.ABSOLUTE_ROOT -> layoutResult.appliedAbsoluteOffset ?: offsets?.absoluteOffset
+                                else -> null
+                            }
+
                             val cached = CachedCatalogLayout(
                                 providerId = source.id.toString(),
                                 providerEntryId = currentAnime.url,
                                 anilistId = anilistId,
                                 layout = layoutResult.layout!!,
-                                appliedCourOffset = offsets?.courOffset ?: 0,
-                                appliedAbsoluteOffset = offsets?.absoluteOffset,
+                                appliedCourOffset = courOffsetToPersist,
+                                appliedAbsoluteOffset = absoluteOffsetToPersist,
+                                appliedMergedOffset = mergedOffsetToPersist,
                                 timestamp = System.currentTimeMillis(),
                             )
                             currentAnime = currentAnime.withCachedCatalogLayout(cached)

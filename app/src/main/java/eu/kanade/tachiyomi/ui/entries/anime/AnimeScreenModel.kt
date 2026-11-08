@@ -395,15 +395,12 @@ class AnimeScreenModel(
                         val parsed = AnimeSeriesGrouper.parseTitleSeason(s.title)
                         parsed?.seasonNumber == target.seasonNumber ||
                             s.title.equals(target.title, ignoreCase = true)
-                    } ?: searchResult?.firstOrNull()
-
-                    val targetSAnime = matchedSAnime ?: SAnime.create().apply {
-                        url = target.id
-                        title = target.title
-                        thumbnail_url = target.coverUrl
-                        description = target.description
                     }
-                    networkToLocalAnime.await(targetSAnime.toDomainAnime(effectiveSourceId))
+
+                    if (matchedSAnime == null) {
+                        throw IllegalStateException("No verified provider catalog match found for season ${target.title}")
+                    }
+                    networkToLocalAnime.await(matchedSAnime.toDomainAnime(effectiveSourceId))
                 } else {
                     val targetUrl = target.id.removePrefix("animekai_").removePrefix("anidb_").trim()
                     val sAnime = SAnime.create().apply {
@@ -1869,9 +1866,15 @@ class AnimeScreenModel(
                             it.id == anime.url
                     } ?: seriesGroup.defaultInstallment ?: seriesGroup.installments.firstOrNull()
 
+                    val matchingInstallment = seriesGroup.installments.firstOrNull { inst ->
+                        currentState.selectedInstallment?.let { prev ->
+                            inst.id == prev.id || (inst.seasonNumber != null && inst.seasonNumber == prev.seasonNumber)
+                        } == true
+                    } ?: initialInstallment
+
                     currentState.copy(
                         seriesGroup = seriesGroup,
-                        selectedInstallment = currentState.selectedInstallment ?: initialInstallment,
+                        selectedInstallment = matchingInstallment,
                     )
                 } else {
                     currentState
@@ -1906,10 +1909,16 @@ class AnimeScreenModel(
                                 it.id == updatedAnime.url
                         } ?: seriesGroup.defaultInstallment ?: seriesGroup.installments.firstOrNull()
 
+                        val matchingInstallment = seriesGroup.installments.firstOrNull { inst ->
+                            currentState.selectedInstallment?.let { prev ->
+                                inst.id == prev.id || (inst.seasonNumber != null && inst.seasonNumber == prev.seasonNumber)
+                            } == true
+                        } ?: initialInstallment
+
                         currentState.copy(
                             anime = updatedAnime,
                             seriesGroup = seriesGroup,
-                            selectedInstallment = currentState.selectedInstallment ?: initialInstallment,
+                            selectedInstallment = matchingInstallment,
                         )
                     } else {
                         currentState

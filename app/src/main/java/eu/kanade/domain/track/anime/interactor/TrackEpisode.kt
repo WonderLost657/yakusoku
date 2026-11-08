@@ -23,6 +23,8 @@ import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 
 import tachiyomi.domain.entries.anime.model.getAnilistId
+import tachiyomi.domain.entries.anime.model.franchise.CachedCatalogLayout
+import tachiyomi.domain.entries.anime.model.franchise.CatalogLayout
 import tachiyomi.domain.entries.anime.model.franchise.getCachedCatalogLayout
 
 class TrackEpisode(
@@ -34,6 +36,31 @@ class TrackEpisode(
     private val basePreferences: BasePreferences = Injekt.get(),
     private val trackPreferences: TrackPreferences = Injekt.get(),
 ) {
+
+    companion object {
+        fun computeCanonicalEpisodeNumber(
+            episodeNumber: Double,
+            cachedLayout: CachedCatalogLayout?,
+            targetAnilistId: Int?,
+        ): Double {
+            if (cachedLayout == null || targetAnilistId == null || cachedLayout.anilistId != targetAnilistId) {
+                return episodeNumber
+            }
+
+            val offset = when (cachedLayout.layout) {
+                CatalogLayout.EXACT_PART -> 0
+                CatalogLayout.CONTINUOUS_PART -> cachedLayout.appliedCourOffset
+                CatalogLayout.MERGED_SEASON -> cachedLayout.appliedMergedOffset ?: cachedLayout.appliedAbsoluteOffset
+                CatalogLayout.ABSOLUTE_ROOT -> cachedLayout.appliedAbsoluteOffset
+            }
+
+            return if (offset != null && offset > 0 && episodeNumber > offset) {
+                episodeNumber - offset
+            } else {
+                episodeNumber
+            }
+        }
+    }
 
     suspend fun await(context: Context, animeId: Long, episodeNumber: Double, setupJobOnFailure: Boolean = true) {
         withNonCancellableContext {
@@ -60,30 +87,11 @@ class TrackEpisode(
                                     expectedAnilistId = anilistId ?: -1,
                                 )
 
-                                val canonicalEpisodeNumber = if (cachedLayout != null && cachedLayout.anilistId == anilistId) {
-                                    when (cachedLayout.layout) {
-                                        tachiyomi.domain.entries.anime.model.franchise.CatalogLayout.CONTINUOUS_PART,
-                                        tachiyomi.domain.entries.anime.model.franchise.CatalogLayout.MERGED_SEASON -> {
-                                            val offset = cachedLayout.appliedCourOffset
-                                            if (offset > 0 && episodeNumber > offset) {
-                                                episodeNumber - offset
-                                            } else {
-                                                episodeNumber
-                                            }
-                                        }
-                                        tachiyomi.domain.entries.anime.model.franchise.CatalogLayout.ABSOLUTE_ROOT -> {
-                                            val offset = cachedLayout.appliedAbsoluteOffset ?: 0
-                                            if (offset > 0 && episodeNumber > offset) {
-                                                episodeNumber - offset
-                                            } else {
-                                                episodeNumber
-                                            }
-                                        }
-                                        else -> episodeNumber
-                                    }
-                                } else {
-                                    episodeNumber
-                                }
+                                val canonicalEpisodeNumber = computeCanonicalEpisodeNumber(
+                                    episodeNumber = episodeNumber,
+                                    cachedLayout = cachedLayout,
+                                    targetAnilistId = anilistId,
+                                )
 
                                 val result = service.updateProgressFromPlayback(
                                     anime = anime,
@@ -123,30 +131,11 @@ class TrackEpisode(
                                     expectedAnilistId = anilistId ?: -1,
                                 )
 
-                                val canonicalEpisodeNumber = if (cachedLayout != null && cachedLayout.anilistId == anilistId) {
-                                    when (cachedLayout.layout) {
-                                        tachiyomi.domain.entries.anime.model.franchise.CatalogLayout.CONTINUOUS_PART,
-                                        tachiyomi.domain.entries.anime.model.franchise.CatalogLayout.MERGED_SEASON -> {
-                                            val offset = cachedLayout.appliedCourOffset
-                                            if (offset > 0 && episodeNumber > offset) {
-                                                episodeNumber - offset
-                                            } else {
-                                                episodeNumber
-                                            }
-                                        }
-                                        tachiyomi.domain.entries.anime.model.franchise.CatalogLayout.ABSOLUTE_ROOT -> {
-                                            val offset = cachedLayout.appliedAbsoluteOffset ?: 0
-                                            if (offset > 0 && episodeNumber > offset) {
-                                                episodeNumber - offset
-                                            } else {
-                                                episodeNumber
-                                            }
-                                        }
-                                        else -> episodeNumber
-                                    }
-                                } else {
-                                    episodeNumber
-                                }
+                                val canonicalEpisodeNumber = computeCanonicalEpisodeNumber(
+                                    episodeNumber = episodeNumber,
+                                    cachedLayout = cachedLayout,
+                                    targetAnilistId = anilistId,
+                                )
 
                                 if (anilistId != null && anilistId > 0 && track.remoteId > 0 && canonicalEpisodeNumber > 0) {
                                     delayedTrackingStore.addAnime(

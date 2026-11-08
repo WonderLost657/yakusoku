@@ -47,8 +47,9 @@ data class CachedCatalogLayout(
     val providerEntryId: String,
     val anilistId: Int,
     val layout: CatalogLayout,
-    val appliedCourOffset: Int,
-    val appliedAbsoluteOffset: Int?,
+    val appliedCourOffset: Int? = null,
+    val appliedAbsoluteOffset: Int? = null,
+    val appliedMergedOffset: Int? = null,
     val timestamp: Long,
 )
 
@@ -80,6 +81,7 @@ fun JsonObject.withCachedCatalogLayout(cached: CachedCatalogLayout): JsonObject 
  * 1. Schema version compatibility.
  * 2. Provider ID and AniList ID match expected identity.
  * 3. Freshness against [maxAgeMs].
+ * 4. Required layout offsets are verified and non-null.
  */
 fun JsonObject.getCachedCatalogLayout(
     expectedProviderId: String,
@@ -117,9 +119,28 @@ fun JsonObject.getCachedCatalogLayout(
     }
 
     val rawJson = container["payload"]?.jsonPrimitive?.contentOrNull ?: return null
-    return runCatching {
+    val decoded = runCatching {
         resolutionJson.decodeFromString(CachedCatalogLayout.serializer(), rawJson)
-    }.getOrNull()
+    }.getOrNull() ?: return null
+
+    // Layout-specific integrity validation
+    if (decoded.layout == CatalogLayout.CONTINUOUS_PART && decoded.appliedCourOffset == null) {
+        return null
+    }
+    if (decoded.layout == CatalogLayout.ABSOLUTE_ROOT && decoded.appliedAbsoluteOffset == null) {
+        return null
+    }
+    if (decoded.layout == CatalogLayout.MERGED_SEASON && decoded.appliedMergedOffset == null && decoded.appliedAbsoluteOffset == null) {
+        return null
+    }
+    if (decoded.anilistId != expectedAnilistId || decoded.providerId != expectedProviderId) {
+        return null
+    }
+    if (expectedProviderEntryId != null && decoded.providerEntryId != expectedProviderEntryId) {
+        return null
+    }
+
+    return decoded
 }
 
 /**

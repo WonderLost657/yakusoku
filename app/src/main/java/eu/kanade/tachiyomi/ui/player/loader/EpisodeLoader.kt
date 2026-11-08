@@ -20,6 +20,7 @@ import tachiyomi.source.local.io.anime.LocalAnimeSourceFileSystem
 import tachiyomi.domain.entries.anime.model.AnimeUpdate
 import tachiyomi.domain.entries.anime.model.getAnilistId
 import tachiyomi.domain.entries.anime.model.franchise.CachedCatalogLayout
+import tachiyomi.domain.entries.anime.model.franchise.CatalogLayout
 import tachiyomi.domain.entries.anime.model.franchise.EpisodeResolutionEngine
 import tachiyomi.domain.entries.anime.model.franchise.FranchiseOffsetCalculator
 import tachiyomi.domain.entries.anime.model.franchise.LayoutConfidence
@@ -77,22 +78,64 @@ class EpisodeLoader {
             }
         }
 
-        private suspend fun resolvePlaybackEpisode(
+        internal suspend fun resolvePlaybackEpisode(
             episode: Episode,
             anime: Anime,
             source: AnimeSource,
         ): Episode {
-            val anilistId = anime.getAnilistId() ?: return episode
-            val franchiseGraph = anime.getFranchiseGraph() ?: return episode
-
             val getEpisodesByAnimeId: GetEpisodesByAnimeId = runCatching { Injekt.get<GetEpisodesByAnimeId>() }.getOrNull() ?: return episode
             val localEpisodes = runCatching { getEpisodesByAnimeId.await(anime.id) }.getOrNull() ?: return episode
+            val updateAnime: UpdateAnime? = runCatching { Injekt.get<UpdateAnime>() }.getOrNull()
+            return resolvePlaybackEpisodeInternal(
+                episode = episode,
+                anime = anime,
+                sourceId = source.id.toString(),
+                localEpisodes = localEpisodes,
+                updateAnime = updateAnime,
+            )
+        }
+
+        internal suspend fun resolvePlaybackEpisodeInternal(
+            episode: Episode,
+            anime: Anime,
+            sourceId: String,
+            localEpisodes: List<Episode>,
+            updateAnime: UpdateAnime? = null,
+        ): Episode {
+            val anilistId = anime.getAnilistId() ?: return episode
+            val franchiseGraph = anime.getFranchiseGraph() ?: return episode
             if (localEpisodes.isEmpty()) return episode
 
+            val cachedLayout = anime.getCachedCatalogLayout(sourceId)
+            if (cachedLayout != null && cachedLayout.anilistId == anilistId) {
+                val targetProviderEp = when (cachedLayout.layout) {
+                    CatalogLayout.EXACT_PART -> episode.episodeNumber
+                    CatalogLayout.CONTINUOUS_PART -> {
+                        val offset = cachedLayout.appliedCourOffset
+                        if (offset != null && offset > 0) episode.episodeNumber + offset else episode.episodeNumber
+                    }
+                    CatalogLayout.MERGED_SEASON -> {
+                        val offset = cachedLayout.appliedMergedOffset ?: cachedLayout.appliedAbsoluteOffset
+                        if (offset != null && offset > 0) episode.episodeNumber + offset else episode.episodeNumber
+                    }
+                    CatalogLayout.ABSOLUTE_ROOT -> {
+                        val offset = cachedLayout.appliedAbsoluteOffset
+                        if (offset != null && offset > 0) episode.episodeNumber + offset else episode.episodeNumber
+                    }
+                }
+                val matched = localEpisodes.firstOrNull {
+                    kotlin.math.abs(it.episodeNumber - targetProviderEp) < 0.001
+                }
+                if (matched != null) return matched
+            }
+
+            val rootNode = franchiseGraph.canonSeasons.find { it.anilistId == franchiseGraph.rootAnilistId }
+            val isRootTitle = rootNode != null && anime.title.equals(rootNode.title, ignoreCase = true)
             val catalogEntry = ProviderCatalogEntry(
-                providerId = source.id.toString(),
+                providerId = sourceId,
                 entryId = anime.url,
                 title = anime.title,
+                isFranchiseRoot = isRootTitle && franchiseGraph.canonSeasons.size > 1,
             )
 
             val providerEpisodes = localEpisodes.map { ep ->
@@ -114,21 +157,42 @@ class EpisodeLoader {
                 providerEpisodes = providerEpisodes,
             )
 
-            val cachedLayout = anime.getCachedCatalogLayout(source.id.toString())
             val isConfident = resolution.confidence == LayoutConfidence.HIGH_CONFIDENCE ||
                 resolution.confidence == LayoutConfidence.MEDIUM_CONFIDENCE
-            if (cachedLayout == null && resolution.detectedLayout != null && isConfident) {
+            val isVerifiedForLayout = when (resolution.detectedLayout) {
+                CatalogLayout.EXACT_PART -> true
+                CatalogLayout.CONTINUOUS_PART -> resolution.appliedCourOffset != null
+                CatalogLayout.MERGED_SEASON -> resolution.appliedAbsoluteOffset != null || offsetTable.getOffsets(anilistId)?.absoluteOffset != null
+                CatalogLayout.ABSOLUTE_ROOT -> resolution.appliedAbsoluteOffset != null
+                null -> false
+            }
+
+            if (cachedLayout == null && resolution.detectedLayout != null && isConfident && isVerifiedForLayout) {
                 val offsets = offsetTable.getOffsets(anilistId)
+                val courOffsetToPersist = when (resolution.detectedLayout) {
+                    CatalogLayout.EXACT_PART -> 0
+                    CatalogLayout.CONTINUOUS_PART -> resolution.appliedCourOffset
+                    else -> null
+                }
+                val mergedOffsetToPersist = when (resolution.detectedLayout) {
+                    CatalogLayout.MERGED_SEASON -> resolution.appliedAbsoluteOffset ?: offsets?.absoluteOffset
+                    else -> null
+                }
+                val absoluteOffsetToPersist = when (resolution.detectedLayout) {
+                    CatalogLayout.ABSOLUTE_ROOT -> resolution.appliedAbsoluteOffset ?: offsets?.absoluteOffset
+                    else -> null
+                }
+
                 val newCached = CachedCatalogLayout(
-                    providerId = source.id.toString(),
+                    providerId = sourceId,
                     providerEntryId = anime.url,
                     anilistId = anilistId,
                     layout = resolution.detectedLayout!!,
-                    appliedCourOffset = resolution.appliedCourOffset ?: (offsets?.courOffset ?: 0),
-                    appliedAbsoluteOffset = resolution.appliedAbsoluteOffset ?: offsets?.absoluteOffset,
+                    appliedCourOffset = courOffsetToPersist,
+                    appliedAbsoluteOffset = absoluteOffsetToPersist,
+                    appliedMergedOffset = mergedOffsetToPersist,
                     timestamp = System.currentTimeMillis(),
                 )
-                val updateAnime: UpdateAnime? = runCatching { Injekt.get<UpdateAnime>() }.getOrNull()
                 updateAnime?.await(
                     AnimeUpdate(
                         id = anime.id,

@@ -64,4 +64,61 @@ class EpisodeResolutionCacheExtensionsTest {
         val changedAnime = updatedAnime.withAnilistId(99999)
         assertNull(changedAnime.getCachedCatalogLayout("animekai"))
     }
+
+    @Test
+    fun `CachedCatalogLayout rejects unverified null offsets for layouts requiring them`() {
+        val anime = Anime.create().copy(id = 100L).withAnilistId(12345)
+
+        // Continuous part with null cour offset must be rejected
+        val invalidContinuous = CachedCatalogLayout(
+            providerId = "provider1",
+            providerEntryId = "entry1",
+            anilistId = 12345,
+            layout = CatalogLayout.CONTINUOUS_PART,
+            appliedCourOffset = null,
+            timestamp = System.currentTimeMillis(),
+        )
+        assertNull(anime.withCachedCatalogLayout(invalidContinuous).getCachedCatalogLayout("provider1"))
+
+        // Absolute root with null absolute offset must be rejected
+        val invalidAbsolute = CachedCatalogLayout(
+            providerId = "provider1",
+            providerEntryId = "entry1",
+            anilistId = 12345,
+            layout = CatalogLayout.ABSOLUTE_ROOT,
+            appliedAbsoluteOffset = null,
+            timestamp = System.currentTimeMillis(),
+        )
+        assertNull(anime.withCachedCatalogLayout(invalidAbsolute).getCachedCatalogLayout("provider1"))
+
+        // Merged season with both null merged and absolute offset must be rejected
+        val invalidMerged = CachedCatalogLayout(
+            providerId = "provider1",
+            providerEntryId = "entry1",
+            anilistId = 12345,
+            layout = CatalogLayout.MERGED_SEASON,
+            appliedMergedOffset = null,
+            appliedAbsoluteOffset = null,
+            timestamp = System.currentTimeMillis(),
+        )
+        assertNull(anime.withCachedCatalogLayout(invalidMerged).getCachedCatalogLayout("provider1"))
+
+        // Exact part does not require offsets
+        val validExact = CachedCatalogLayout(
+            providerId = "provider1",
+            providerEntryId = "entry1",
+            anilistId = 12345,
+            layout = CatalogLayout.EXACT_PART,
+            timestamp = System.currentTimeMillis(),
+        )
+        assertNotNull(anime.withCachedCatalogLayout(validExact).getCachedCatalogLayout("provider1"))
+
+        // Provider entry ID mismatch must be rejected
+        assertNull(
+            anime.withCachedCatalogLayout(validExact).getCachedCatalogLayout(
+                expectedProviderId = "provider1",
+                expectedProviderEntryId = "different_entry",
+            )
+        )
+    }
 }
