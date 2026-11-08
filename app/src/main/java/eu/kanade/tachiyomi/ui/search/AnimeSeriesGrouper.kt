@@ -362,6 +362,12 @@ class AnimeSeriesGrouper {
         fun normalize(text: String): String {
             return text.lowercase().replace(Regex("[^a-z0-9]"), "")
         }
+
+        fun isValidGroupingKey(key: String?): Boolean {
+            if (key.isNullOrBlank()) return false
+            val trimmed = key.trim().lowercase()
+            return trimmed != "0" && trimmed != "null" && trimmed != "undefined" && trimmed != "none" && trimmed != "-1"
+        }
     }
 
     fun getSeasonIdentityKey(title: String): String? = Companion.getSeasonIdentityKey(title)
@@ -476,8 +482,18 @@ class AnimeSeriesGrouper {
         // 0. Primary streaming source explicit relation IDs
         val aCleanId = a.id.removePrefix("animekai_").removePrefix("anidb_")
         val bCleanId = b.id.removePrefix("animekai_").removePrefix("anidb_")
-        if (a.relatedIds.contains(bCleanId) || b.relatedIds.contains(aCleanId) ||
-            a.relatedIds.contains(b.id) || b.relatedIds.contains(a.id)) {
+        val aValidClean = isValidGroupingKey(aCleanId)
+        val bValidClean = isValidGroupingKey(bCleanId)
+        val aValidId = isValidGroupingKey(a.id)
+        val bValidId = isValidGroupingKey(b.id)
+
+        val aValidRelated = a.relatedIds.filter { isValidGroupingKey(it) }
+        val bValidRelated = b.relatedIds.filter { isValidGroupingKey(it) }
+
+        if ((bValidClean && aValidRelated.contains(bCleanId)) ||
+            (aValidClean && bValidRelated.contains(aCleanId)) ||
+            (bValidId && aValidRelated.contains(b.id)) ||
+            (aValidId && bValidRelated.contains(a.id))) {
             return true
         }
 
@@ -579,7 +595,7 @@ class AnimeSeriesGrouper {
         target: HomeMediaItem,
         targetAnilist: AnilistMedia? = null,
     ): Boolean {
-        if (relId != null) {
+        if (relId != null && relId > 0) {
             if (targetAnilist != null && targetAnilist.id == relId) return true
             if (target.id == relId.toString() || target.id == "anidb_$relId" || target.id == "animekai_$relId") return true
         }

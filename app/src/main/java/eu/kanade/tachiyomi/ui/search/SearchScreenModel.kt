@@ -20,13 +20,18 @@ import androidx.compose.runtime.Immutable
 import cafe.adriel.voyager.core.model.StateScreenModel
 import cafe.adriel.voyager.core.model.screenModelScope
 import cafe.adriel.voyager.navigator.Navigator
+import eu.kanade.domain.entries.anime.interactor.UpdateAnime
 import eu.kanade.domain.entries.anime.model.toDomainAnime
 import eu.kanade.tachiyomi.animesource.builtin.animekai.AnimeKaiSource
 import eu.kanade.tachiyomi.animesource.model.SAnime
 import eu.kanade.tachiyomi.metadata.anilist.AnilistMedia
 import eu.kanade.tachiyomi.metadata.anilist.AnilistMetadataService
+import eu.kanade.tachiyomi.metadata.anilist.withAnilistId
 import eu.kanade.tachiyomi.ui.entries.anime.AnimeScreen
 import eu.kanade.tachiyomi.ui.home.HomeMediaItem
+import tachiyomi.domain.entries.anime.model.AnimeUpdate
+import tachiyomi.domain.entries.anime.model.getAnilistId
+import tachiyomi.domain.entries.anime.model.withAnilistId
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -66,6 +71,7 @@ class SearchScreenModel(
     private val networkToLocalAnime: NetworkToLocalAnime = Injekt.get(),
     private val searchRanker: AnimeSearchRanker = AnimeSearchRanker(),
     private val seriesGrouper: AnimeSeriesGrouper = AnimeSeriesGrouper(),
+    private val updateAnime: UpdateAnime = Injekt.get(),
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val defaultDispatcher: CoroutineDispatcher = if (ioDispatcher == Dispatchers.IO) Dispatchers.Default else ioDispatcher,
     scope: CoroutineScope? = null,
@@ -382,25 +388,32 @@ class SearchScreenModel(
     }
 
     fun resolveAndOpenAnime(item: HomeMediaItem, navigator: Navigator) {
+        val confirmedAnilistId = item.anilistId ?: item.id.removePrefix("anilist_").toIntOrNull()
+        val effectiveSeriesGroup = item.seriesGroup?.copy(defaultInstallmentId = item.id)
+
         if (item.localAnimeId != null) {
-            navigator.push(AnimeScreen(item.localAnimeId, seriesGroup = item.seriesGroup))
+            modelScope.launch {
+                if (confirmedAnilistId != null) {
+                    val local = withContext(ioDispatcher) {
+                        networkToLocalAnime.await(
+                            tachiyomi.domain.entries.anime.model.Anime.create().copy(id = item.localAnimeId)
+                        )
+                    }
+                    if (local.getAnilistId() != confirmedAnilistId) {
+                        withContext(ioDispatcher) {
+                            updateAnime.await(AnimeUpdate(id = item.localAnimeId, memo = local.withAnilistId(confirmedAnilistId).memo))
+                        }
+                    }
+                }
+                navigator.push(AnimeScreen(item.localAnimeId, seriesGroup = effectiveSeriesGroup))
+            }
             return
         }
 
         modelScope.launch {
             try {
-                // If item has a seriesGroup, select the default installment to open initially
-                val targetItem = if (item.seriesGroup != null && item.seriesGroup.defaultInstallment != null) {
-                    val defaultInst = item.seriesGroup.defaultInstallment!!
-                    item.copy(
-                        id = defaultInst.id,
-                        title = defaultInst.title,
-                        coverUrl = defaultInst.coverUrl ?: item.coverUrl,
-                        description = defaultInst.description ?: item.description,
-                    )
-                } else {
-                    item
-                }
+                // Strictly preserve the user-selected item identity. Never replace with defaultInstallment.
+                val targetItem = item
 
                 // If item has a direct AnimeKai/source URL, resolve directly without search
                 if (targetItem.id.startsWith("animekai_") || targetItem.id.startsWith("anidb_")) {
@@ -410,10 +423,20 @@ class SearchScreenModel(
                         thumbnail_url = targetItem.coverUrl
                         description = targetItem.description
                     }
-                    val localAnime = withContext(ioDispatcher) {
-                        networkToLocalAnime.await(sAnime.toDomainAnime(AnimeKaiSource.ID))
+                    if (confirmedAnilistId != null) {
+                        sAnime.withAnilistId(confirmedAnilistId)
                     }
-                    navigator.push(AnimeScreen(localAnime.id, fromSource = true, seriesGroup = item.seriesGroup))
+                    val localAnime = withContext(ioDispatcher) {
+                        val created = networkToLocalAnime.await(sAnime.toDomainAnime(AnimeKaiSource.ID))
+                        if (confirmedAnilistId != null && created.getAnilistId() != confirmedAnilistId) {
+                            val updated = created.withAnilistId(confirmedAnilistId)
+                            updateAnime.await(AnimeUpdate(id = created.id, memo = updated.memo))
+                            updated
+                        } else {
+                            created
+                        }
+                    }
+                    navigator.push(AnimeScreen(localAnime.id, fromSource = true, seriesGroup = effectiveSeriesGroup))
                     return@launch
                 }
 
@@ -450,10 +473,20 @@ class SearchScreenModel(
                 }
 
                 if (matchedAnime != null) {
-                    val localAnime = withContext(ioDispatcher) {
-                        networkToLocalAnime.await(matchedAnime.toDomainAnime(AnimeKaiSource.ID))
+                    if (confirmedAnilistId != null) {
+                        matchedAnime.withAnilistId(confirmedAnilistId)
                     }
-                    navigator.push(AnimeScreen(localAnime.id, fromSource = true, seriesGroup = item.seriesGroup))
+                    val localAnime = withContext(ioDispatcher) {
+                        val created = networkToLocalAnime.await(matchedAnime.toDomainAnime(AnimeKaiSource.ID))
+                        if (confirmedAnilistId != null && created.getAnilistId() != confirmedAnilistId) {
+                            val updated = created.withAnilistId(confirmedAnilistId)
+                            updateAnime.await(AnimeUpdate(id = created.id, memo = updated.memo))
+                            updated
+                        } else {
+                            created
+                        }
+                    }
+                    navigator.push(AnimeScreen(localAnime.id, fromSource = true, seriesGroup = effectiveSeriesGroup))
                 } else {
                     mutableState.update {
                         it.copy(error = "No streaming source available on AnimeKai for \"${targetItem.title}\"")

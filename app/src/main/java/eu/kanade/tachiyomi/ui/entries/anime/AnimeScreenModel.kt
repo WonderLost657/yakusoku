@@ -50,6 +50,8 @@ import eu.kanade.tachiyomi.data.track.anilist.AnilistTrackMutationResult
 import eu.kanade.tachiyomi.data.track.anilist.AnilistTrackRefreshResult
 import eu.kanade.tachiyomi.metadata.anilist.AnilistMedia
 import eu.kanade.tachiyomi.metadata.anilist.AnilistMetadataService
+import eu.kanade.tachiyomi.metadata.anilist.withAnilistId
+import tachiyomi.domain.entries.anime.model.withAnilistId
 import eu.kanade.tachiyomi.util.AniChartApi
 import eu.kanade.tachiyomi.util.episode.getNextUnseen
 import eu.kanade.tachiyomi.util.removeCovers
@@ -299,7 +301,8 @@ class AnimeScreenModel(
                 null
             }
 
-            val anilistIdStr = anime.getAnilistId()?.let { "anilist_$it" }
+            val confirmedAnilistId = anime.getAnilistId()
+            val anilistIdStr = confirmedAnilistId?.let { "anilist_$it" }
             val initialInstallment = effectiveSeriesGroup?.installments?.firstOrNull {
                 it.id == "animekai_${anime.url}" ||
                     it.id.removePrefix("animekai_") == anime.url ||
@@ -307,6 +310,11 @@ class AnimeScreenModel(
                     it.id.removePrefix("anidb_") == anime.url ||
                     (anilistIdStr != null && it.id == anilistIdStr) ||
                     it.id == anime.url
+            } ?: if (anilistIdStr != null) {
+                effectiveSeriesGroup?.installments?.firstOrNull { it.id == anilistIdStr }
+                    ?: effectiveSeriesGroup?.relatedMedia?.firstOrNull { it.id == anilistIdStr }
+            } else {
+                null
             } ?: effectiveSeriesGroup?.defaultInstallment ?: effectiveSeriesGroup?.installments?.firstOrNull()
 
             // Show what we have earlier
@@ -384,7 +392,8 @@ class AnimeScreenModel(
                 val effectiveSourceId = previousAnime.source
                 val currentSource = current.source ?: sourceManager.getOrStub(effectiveSourceId)
                 val isAnilistId = target.id.startsWith("anilist_")
-                val localTargetAnime = if (isAnilistId) {
+                val targetAnilistId = if (isAnilistId) target.id.removePrefix("anilist_").toIntOrNull() else null
+                var localTargetAnime = if (isAnilistId) {
                     val searchResult = if (currentSource is AnimeHttpSource) {
                         runCatching {
                             currentSource.getSearchAnime(1, target.title, currentSource.getFilterList()).animes
@@ -400,7 +409,17 @@ class AnimeScreenModel(
                     if (matchedSAnime == null) {
                         throw IllegalStateException("No verified provider catalog match found for season ${target.title}")
                     }
-                    networkToLocalAnime.await(matchedSAnime.toDomainAnime(effectiveSourceId))
+                    if (targetAnilistId != null) {
+                        matchedSAnime.withAnilistId(targetAnilistId)
+                    }
+                    val created = networkToLocalAnime.await(matchedSAnime.toDomainAnime(effectiveSourceId))
+                    if (targetAnilistId != null && created.getAnilistId() != targetAnilistId) {
+                        val updated = created.withAnilistId(targetAnilistId)
+                        updateAnime.await(AnimeUpdate(id = created.id, memo = updated.memo))
+                        updated
+                    } else {
+                        created
+                    }
                 } else {
                     val targetUrl = target.id.removePrefix("animekai_").removePrefix("anidb_").trim()
                     val sAnime = SAnime.create().apply {
@@ -446,7 +465,7 @@ class AnimeScreenModel(
                     }
                 }
 
-                fetchAnilistMetadata(refreshedAnime)
+                fetchAnilistMetadata(refreshedAnime, force = true)
             } catch (e: Exception) {
                 if (e is CancellationException) {
                     // Canceled by newer season switch; do not rollback state
@@ -1784,45 +1803,77 @@ class AnimeScreenModel(
     }
 
     private var anilistJob: Job? = null
+    private var anilistMetadataRequestId: Long = 0L
 
     fun fetchAnilistMetadata(anime: Anime? = successState?.anime, force: Boolean = false) {
         val targetAnime = anime ?: return
-        if (!force && anilistJob?.isActive == true) {
-            return
-        }
-        val previousJob = anilistJob
+        val requestId = ++anilistMetadataRequestId
+        anilistJob?.cancel()
         anilistJob = screenModelScope.launchIO {
-            if (force) {
-                previousJob?.cancel()
+            updateSuccessState { currentState ->
+                if (currentState.anime.id == targetAnime.id) {
+                    currentState.copy(isLoadingAnilist = true)
+                } else {
+                    currentState
+                }
             }
-            updateSuccessState { it.copy(isLoadingAnilist = true) }
             anilistCoordinator.loadOrMatch(
                 anime = targetAnime,
                 force = force,
                 onExactMatch = { updatedAnime, media ->
-                    updateSuccessState {
-                        it.copy(
-                            anime = updatedAnime,
-                            anilistMedia = media,
-                            isLoadingAnilist = false,
-                        )
+                    if (requestId == anilistMetadataRequestId) {
+                        updateSuccessState { currentState ->
+                            if (currentState.anime.id == targetAnime.id) {
+                                currentState.copy(
+                                    anime = updatedAnime,
+                                    anilistMedia = media,
+                                    isLoadingAnilist = false,
+                                )
+                            } else {
+                                currentState
+                            }
+                        }
+                        if (successState?.anime?.id == targetAnime.id) {
+                            refreshAnilistTracking(updatedAnime, force = force)
+                            discoverFranchiseGraph(updatedAnime, media.id, seedMedia = media, force = force)
+                        }
                     }
-                    refreshAnilistTracking(updatedAnime, force = force)
-                    discoverFranchiseGraph(updatedAnime, media.id, seedMedia = media, force = force)
                 },
                 onAmbiguous = { candidates ->
-                    updateSuccessState {
-                        it.copy(
-                            dialog = Dialog.SelectAnilistCandidate(targetAnime, candidates),
-                            isLoadingAnilist = false,
-                        )
+                    if (requestId == anilistMetadataRequestId) {
+                        updateSuccessState { currentState ->
+                            if (currentState.anime.id == targetAnime.id) {
+                                currentState.copy(
+                                    dialog = Dialog.SelectAnilistCandidate(targetAnime, candidates),
+                                    isLoadingAnilist = false,
+                                )
+                            } else {
+                                currentState
+                            }
+                        }
                     }
                 },
                 onNoMatch = {
-                    updateSuccessState { it.copy(isLoadingAnilist = false) }
+                    if (requestId == anilistMetadataRequestId) {
+                        updateSuccessState { currentState ->
+                            if (currentState.anime.id == targetAnime.id) {
+                                currentState.copy(isLoadingAnilist = false)
+                            } else {
+                                currentState
+                            }
+                        }
+                    }
                 },
                 onError = {
-                    updateSuccessState { it.copy(isLoadingAnilist = false) }
+                    if (requestId == anilistMetadataRequestId) {
+                        updateSuccessState { currentState ->
+                            if (currentState.anime.id == targetAnime.id) {
+                                currentState.copy(isLoadingAnilist = false)
+                            } else {
+                                currentState
+                            }
+                        }
+                    }
                 },
             )
         }
@@ -1830,17 +1881,24 @@ class AnimeScreenModel(
 
     fun setAnilistCandidate(candidate: AnilistMedia) {
         val currentAnime = successState?.anime ?: return
+        val targetId = currentAnime.id
         dismissDialog()
         screenModelScope.launchIO {
             val updatedAnime = anilistCoordinator.confirmCandidate(currentAnime, candidate)
-            updateSuccessState {
-                it.copy(
-                    anime = updatedAnime,
-                    anilistMedia = candidate,
-                )
+            updateSuccessState { currentState ->
+                if (currentState.anime.id == targetId) {
+                    currentState.copy(
+                        anime = updatedAnime,
+                        anilistMedia = candidate,
+                    )
+                } else {
+                    currentState
+                }
             }
-            refreshAnilistTracking(updatedAnime, force = true)
-            discoverFranchiseGraph(updatedAnime, candidate.id, seedMedia = candidate, force = true)
+            if (successState?.anime?.id == targetId) {
+                refreshAnilistTracking(updatedAnime, force = true)
+                discoverFranchiseGraph(updatedAnime, candidate.id, seedMedia = candidate, force = true)
+            }
         }
     }
 

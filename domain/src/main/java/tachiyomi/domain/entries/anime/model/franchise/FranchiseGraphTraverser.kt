@@ -155,6 +155,7 @@ class FranchiseGraphTraverser(
             seedAnilistId = seedAnilistId,
             isIncomplete = hasErrorsOrMissing,
             additionalNotes = notes,
+            canonCandidateIds = discoveredNodes.keys,
         )
     }
 }

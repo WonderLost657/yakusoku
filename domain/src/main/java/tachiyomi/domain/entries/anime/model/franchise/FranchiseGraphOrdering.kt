@@ -49,6 +49,7 @@ object FranchiseGraphOrdering {
         seedAnilistId: Int = primaryAnilistId,
         isIncomplete: Boolean = false,
         additionalNotes: List<String> = emptyList(),
+        canonCandidateIds: Set<Int>? = null,
     ): FranchiseGraph {
         val notes = additionalNotes.toMutableList()
         val now = System.currentTimeMillis()
@@ -86,8 +87,13 @@ object FranchiseGraphOrdering {
             }
         }
 
-        // Partition nodes into canon season candidates vs related media
-        val (initialCanon, initialRelated) = nodes.partition { isCanonFormat(it.format, it.title) }
+        // Partition nodes into canon season candidates vs related media.
+        // If canonCandidateIds is specified, only nodes discovered via mainline prequel/sequel
+        // relationships may be considered for canonSeasons.
+        val (initialCanon, initialRelated) = nodes.partition { node ->
+            (canonCandidateIds == null || canonCandidateIds.contains(node.anilistId)) &&
+                isCanonFormat(node.format, node.title)
+        }
 
         // If no nodes qualified as canon seasons (e.g. standalone movie or movie-only set),
         // include the primary node in canonSeasons to maintain root identity.
