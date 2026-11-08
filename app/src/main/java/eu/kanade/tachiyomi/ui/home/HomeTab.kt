@@ -304,14 +304,14 @@ data object HomeTab : Tab {
                                 fontWeight = FontWeight.Black,
                                 letterSpacing = 1.2.sp,
                             ),
-                            color = MaterialTheme.colorScheme.primaryContainer,
+                            color = CinematicTokens.PrimaryCoral,
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             text = "約束",
                             style = CinematicTokens.JapaneseSubtitleStyle.copy(
                                 fontSize = 11.sp,
-                                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.75f),
+                                color = CinematicTokens.PrimaryCoral.copy(alpha = 0.75f),
                             ),
                         )
                     }
@@ -352,7 +352,7 @@ data object HomeTab : Tab {
                         size = 36.dp,
                         iconSize = 20.dp,
                         containerColor = CinematicTokens.Surface.copy(alpha = 0.8f),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f)),
+                        border = BorderStroke(1.dp, CinematicTokens.PrimaryCoral.copy(alpha = 0.4f)),
                         tint = CinematicTokens.TextPrimary,
                     )
                 }

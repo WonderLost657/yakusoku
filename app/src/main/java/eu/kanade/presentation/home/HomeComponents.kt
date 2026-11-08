@@ -310,7 +310,7 @@ fun AnimeHeroSlide(
                 Text(
                     text = subtitleGenre,
                     style = CinematicTokens.JapaneseSubtitleStyle.copy(
-                        color = MaterialTheme.colorScheme.primaryContainer,
+                        color = CinematicTokens.PrimaryCoral,
                         fontSize = 11.5.sp,
                         letterSpacing = 1.sp,
                     ),

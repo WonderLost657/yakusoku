@@ -48,7 +48,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -111,7 +114,10 @@ object HomeScreen : Screen() {
                 Scaffold(
                     startBar = {
                         if (isTabletUi()) {
-                            NavigationRail {
+                            NavigationRail(
+                                containerColor = CinematicTokens.Surface,
+                                contentColor = CinematicTokens.TextPrimary,
+                            ) {
                                 navStyle.tabs.fastForEach {
                                     NavigationRailItem(it)
                                 }
@@ -260,6 +266,7 @@ object HomeScreen : Screen() {
         onClick: () -> Unit,
         modifier: Modifier = Modifier,
     ) {
+        val tabTitle = tab.options.title
         val activeColor = CinematicTokens.PrimaryCoral
         val inactiveColor = CinematicTokens.TextSecondary.copy(alpha = 0.65f)
         val contentColor by animateColorAsState(
@@ -279,8 +286,13 @@ object HomeScreen : Screen() {
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = androidx.compose.material3.ripple(bounded = true, color = activeColor),
+                    role = Role.Tab,
                     onClick = onClick,
                 )
+                .semantics {
+                    this.selected = selected
+                    this.contentDescription = tabTitle
+                }
                 .padding(vertical = 4.dp),
             contentAlignment = Alignment.Center,
         ) {
@@ -293,7 +305,7 @@ object HomeScreen : Screen() {
                 }
                 Spacer(modifier = Modifier.height(3.dp))
                 Text(
-                    text = tab.options.title,
+                    text = tabTitle,
                     style = MaterialTheme.typography.labelSmall.copy(
                         fontSize = 10.5.sp,
                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
@@ -336,12 +348,15 @@ object HomeScreen : Screen() {
                 )
             },
             alwaysShowLabel = true,
+            modifier = Modifier.semantics {
+                this.role = Role.Tab
+            },
             colors = NavigationRailItemDefaults.colors(
-                indicatorColor = Color.Transparent,
-                selectedIconColor = MaterialTheme.colorScheme.primaryContainer,
-                selectedTextColor = MaterialTheme.colorScheme.primaryContainer,
-                unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                indicatorColor = CinematicTokens.PrimaryCoral.copy(alpha = 0.16f),
+                selectedIconColor = CinematicTokens.PrimaryCoral,
+                selectedTextColor = CinematicTokens.PrimaryCoral,
+                unselectedIconColor = CinematicTokens.TextSecondary,
+                unselectedTextColor = CinematicTokens.TextSecondary,
             ),
         )
     }

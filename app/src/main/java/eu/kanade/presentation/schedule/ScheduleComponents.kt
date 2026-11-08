@@ -69,6 +69,9 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -167,9 +170,15 @@ fun ScheduleDayTabs(
 
             Surface(
                 modifier = Modifier
-                    .defaultMinSize(minWidth = minWidth)
+                    .defaultMinSize(minWidth = minWidth, minHeight = 48.dp)
                     .clip(shape16)
-                    .clickable { onSelectDate(day.date) }
+                    .clickable(
+                        role = Role.Tab,
+                        onClick = { onSelectDate(day.date) },
+                    )
+                    .semantics {
+                        this.selected = isSelected
+                    }
                     .then(
                         if (isSelected) {
                             Modifier.shadow(

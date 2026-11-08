@@ -11,6 +11,9 @@ import androidx.compose.ui.unit.dp
 import tachiyomi.presentation.core.util.plus
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.HelpOutline
+import androidx.compose.material.icons.outlined.CollectionsBookmark
+import eu.kanade.presentation.theme.CinematicEmptyState
+import eu.kanade.tachiyomi.ui.search.SearchTab
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -182,8 +185,12 @@ data object AnimeLibraryTab : Tab {
             when {
                 state.isLoading -> AnimeLibraryLoadingSkeleton(modifier = Modifier.padding(contentPadding))
                 state.searchQuery.isNullOrEmpty() && !state.hasActiveFilters && state.isLibraryEmpty -> {
-                    EmptyScreen(
-                        stringRes = MR.strings.information_empty_library,
+                    CinematicEmptyState(
+                        title = stringResource(MR.strings.information_empty_library),
+                        subtitle = "Search and bookmark anime series to curate your personal streaming watchlist.",
+                        icon = Icons.Outlined.CollectionsBookmark,
+                        actionText = stringResource(MR.strings.action_search),
+                        onActionClick = { navigator.push(SearchTab()) },
                         modifier = Modifier.padding(contentPadding),
                     )
                 }

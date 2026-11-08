@@ -156,14 +156,14 @@ data object ScheduleTab : Tab {
                                     fontWeight = FontWeight.Black,
                                     letterSpacing = 1.2.sp,
                                 ),
-                                color = MaterialTheme.colorScheme.primaryContainer,
+                                color = CinematicTokens.PrimaryCoral,
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
                                 text = "約束",
                                 style = CinematicTokens.JapaneseSubtitleStyle.copy(
                                     fontSize = 11.sp,
-                                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.75f),
+                                    color = CinematicTokens.PrimaryCoral.copy(alpha = 0.75f),
                                 ),
                             )
                         }
