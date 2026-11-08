@@ -33,6 +33,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -318,9 +319,9 @@ data object HomeTab : Tab {
                     Text(
                         text = "ANIME STREAMING",
                         style = CinematicTokens.LabelTagStyle.copy(
-                            fontSize = 8.5.sp,
-                            fontWeight = FontWeight.Medium,
-                            letterSpacing = 2.sp,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            letterSpacing = 1.2.sp,
                             color = CinematicTokens.TextSecondary,
                         ),
                     )
@@ -328,7 +329,7 @@ data object HomeTab : Tab {
 
                 Spacer(modifier = Modifier.weight(1f))
 
-                // Action Buttons: Search & Profile/Settings
+                // Action Buttons: Search & Profile/Settings with 48dp touch bounds
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -336,11 +337,12 @@ data object HomeTab : Tab {
                         icon = Icons.Outlined.Search,
                         contentDescription = "Search",
                         onClick = { navigator.push(SearchTab()) },
-                        size = 36.dp,
+                        size = 38.dp,
                         iconSize = 20.dp,
-                        containerColor = CinematicTokens.Surface.copy(alpha = 0.8f),
+                        containerColor = CinematicTokens.Surface.copy(alpha = 0.85f),
                         border = BorderStroke(1.dp, CinematicTokens.SubtleBorder),
                         tint = CinematicTokens.TextPrimary,
+                        modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp),
                     )
 
                     Spacer(modifier = Modifier.width(8.dp))
@@ -349,11 +351,12 @@ data object HomeTab : Tab {
                         icon = Icons.Outlined.PersonOutline,
                         contentDescription = "Settings",
                         onClick = { navigator.push(MoreTab) },
-                        size = 36.dp,
+                        size = 38.dp,
                         iconSize = 20.dp,
-                        containerColor = CinematicTokens.Surface.copy(alpha = 0.8f),
+                        containerColor = CinematicTokens.Surface.copy(alpha = 0.85f),
                         border = BorderStroke(1.dp, CinematicTokens.PrimaryCoral.copy(alpha = 0.4f)),
                         tint = CinematicTokens.TextPrimary,
+                        modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp),
                     )
                 }
             }

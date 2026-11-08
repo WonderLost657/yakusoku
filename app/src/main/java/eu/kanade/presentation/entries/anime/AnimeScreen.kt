@@ -446,9 +446,14 @@ private fun AnimeScreenSmallImpl(
             },
             snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
             floatingActionButton = {
+                val hasScrolledPastHero by remember {
+                    derivedStateOf {
+                        itemListState.firstVisibleItemIndex >= 2
+                    }
+                }
                 val isFABVisible = remember(episodes) {
                     episodes.fastAny { !it.episode.seen } && !isAnySelected
-                }
+                } && hasScrolledPastHero
                 AnimatedVisibility(
                     visible = isFABVisible,
                     enter = fadeIn(),
@@ -850,9 +855,14 @@ fun AnimeScreenLargeImpl(
             },
             snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
             floatingActionButton = {
+                val hasScrolledPastHero by remember {
+                    derivedStateOf {
+                        itemListState.firstVisibleItemIndex >= 1
+                    }
+                }
                 val isFABVisible = remember(episodes) {
                     episodes.fastAny { !it.episode.seen } && !isAnySelected
-                }
+                } && hasScrolledPastHero
                 AnimatedVisibility(
                     visible = isFABVisible,
                     enter = fadeIn(),

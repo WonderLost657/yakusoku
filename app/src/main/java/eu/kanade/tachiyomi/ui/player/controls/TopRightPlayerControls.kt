@@ -21,9 +21,11 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AspectRatio
@@ -97,7 +99,7 @@ fun TopRightPlayerControls(
             onToggleAutoPlay = onToggleAutoPlay,
             modifier = Modifier
                 .padding(end = 4.dp)
-                .size(width = 44.dp, height = 24.dp),
+                .sizeIn(minWidth = 48.dp, minHeight = 48.dp),
         )
 
         // Authoritative Stitch Audio Selector Pill
@@ -122,6 +124,7 @@ fun TopRightPlayerControls(
         if (playbackSpeed != null && onPlaybackSpeedClick != null) {
             Surface(
                 modifier = Modifier
+                    .sizeIn(minHeight = 48.dp)
                     .clip(CinematicTokens.ShapePill)
                     .combinedClickable(
                         onClick = {
@@ -134,14 +137,18 @@ fun TopRightPlayerControls(
                 color = CinematicTokens.SurfaceContainerLowest.copy(alpha = 0.60f),
                 border = BorderStroke(1.dp, CinematicTokens.SubtleBorder.copy(alpha = 0.6f)),
             ) {
-                Text(
-                    text = "${playbackSpeed}x",
-                    style = CinematicTokens.LabelMediumStyle.copy(
-                        fontWeight = FontWeight.SemiBold,
-                        color = CinematicTokens.TextPrimary,
-                    ),
+                Box(
+                    contentAlignment = Alignment.Center,
                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
-                )
+                ) {
+                    Text(
+                        text = "${playbackSpeed}x",
+                        style = CinematicTokens.LabelMediumStyle.copy(
+                            fontWeight = FontWeight.SemiBold,
+                            color = CinematicTokens.TextPrimary,
+                        ),
+                    )
+                }
             }
         }
 
@@ -149,6 +156,7 @@ fun TopRightPlayerControls(
         if (onEpisodesClick != null) {
             Surface(
                 modifier = Modifier
+                    .sizeIn(minHeight = 48.dp)
                     .clip(CinematicTokens.ShapePill)
                     .clickable {
                         clickEvent()
@@ -231,6 +239,7 @@ private fun FrostedTrackPill(
     val clickEvent = LocalPlayerButtonsClickEvent.current
     Surface(
         modifier = modifier
+            .sizeIn(minHeight = 48.dp)
             .clip(CinematicTokens.ShapePill)
             .combinedClickable(
                 onClick = {

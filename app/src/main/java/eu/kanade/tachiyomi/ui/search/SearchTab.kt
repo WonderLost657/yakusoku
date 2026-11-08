@@ -108,61 +108,53 @@ data class SearchTab(
                 .background(MaterialTheme.colorScheme.background)
                 .statusBarsPadding(),
         ) {
-            // Stitch Brand Header Lockup
+            // Streamlined Streaming Header
             Row(
                 verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 8.dp),
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(32.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(CinematicTokens.SurfaceContainer)
-                        .border(BorderStroke(1.dp, CinematicTokens.SubtleBorder), RoundedCornerShape(8.dp))
-                        .padding(3.dp),
-                    contentAlignment = Alignment.Center,
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Image(
-                        painter = painterResource(R.drawable.ic_yakusoku_emblem),
-                        contentDescription = "Yakusoku Logo",
-                        modifier = Modifier.fillMaxSize(),
+                    Text(
+                        text = "Explore",
+                        style = MaterialTheme.typography.titleLarge.copy(
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = (-0.3).sp,
+                        ),
+                        color = MaterialTheme.colorScheme.onBackground,
+                    )
+                    Text(
+                        text = "探す",
+                        style = CinematicTokens.JapaneseSubtitleStyle.copy(
+                            fontSize = 12.sp,
+                            color = CinematicTokens.PrimaryCoral.copy(alpha = 0.85f),
+                        ),
                     )
                 }
 
-                Spacer(modifier = Modifier.width(10.dp))
-
-                Column {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
+                if (!state.filters.isEmpty) {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(CinematicTokens.CoralContainer)
+                            .border(BorderStroke(1.dp, CinematicTokens.PrimaryCoral.copy(alpha = 0.5f)), RoundedCornerShape(12.dp))
+                            .padding(horizontal = 10.dp, vertical = 4.dp),
                     ) {
                         Text(
-                            text = "YAKUSOKU",
-                            style = MaterialTheme.typography.titleMedium.copy(
-                                fontWeight = FontWeight.Black,
-                                letterSpacing = 1.2.sp,
-                            ),
-                            color = CinematicTokens.PrimaryCoral,
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = "約束",
-                            style = CinematicTokens.JapaneseSubtitleStyle.copy(
-                                fontSize = 11.sp,
-                                color = CinematicTokens.PrimaryCoral.copy(alpha = 0.75f),
+                            text = "FILTER ACTIVE",
+                            style = CinematicTokens.LabelTagStyle.copy(
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = CinematicTokens.PrimaryCoral,
+                                letterSpacing = 0.8.sp,
                             ),
                         )
                     }
-                    Text(
-                        text = "SEARCH & DISCOVERY",
-                        style = CinematicTokens.LabelTagStyle.copy(
-                            fontSize = 8.5.sp,
-                            fontWeight = FontWeight.Medium,
-                            letterSpacing = 2.sp,
-                            color = CinematicTokens.TextSecondary,
-                        ),
-                    )
                 }
             }
 

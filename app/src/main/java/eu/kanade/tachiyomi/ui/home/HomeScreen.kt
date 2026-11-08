@@ -233,8 +233,8 @@ object HomeScreen : Screen() {
         ) {
             Surface(
                 shape = RoundedCornerShape(26.dp),
-                color = Color(0xF2121316),
-                border = BorderStroke(1.dp, CinematicTokens.SubtleBorder),
+                color = CinematicTokens.Surface.copy(alpha = 0.94f),
+                border = BorderStroke(1.dp, CinematicTokens.SubtleBorder.copy(alpha = 0.7f)),
                 shadowElevation = 8.dp,
                 modifier = Modifier.fillMaxWidth(),
             ) {
@@ -270,13 +270,13 @@ object HomeScreen : Screen() {
     ) {
         val tabTitle = tab.options.title
         val activeColor = CinematicTokens.PrimaryCoral
-        val inactiveColor = CinematicTokens.TextSecondary.copy(alpha = 0.65f)
+        val inactiveColor = CinematicTokens.TextSecondary.copy(alpha = 0.75f)
         val contentColor by animateColorAsState(
             targetValue = if (selected) activeColor else inactiveColor,
             label = "dockItemColor",
         )
         val pillBackground by animateColorAsState(
-            targetValue = if (selected) activeColor.copy(alpha = 0.14f) else Color.Transparent,
+            targetValue = if (selected) activeColor.copy(alpha = 0.15f) else Color.Transparent,
             label = "dockItemPill",
         )
 
@@ -305,13 +305,13 @@ object HomeScreen : Screen() {
                 CompositionLocalProvider(LocalContentColor provides contentColor) {
                     NavigationIconItem(tab)
                 }
-                Spacer(modifier = Modifier.height(3.dp))
+                Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = tabTitle,
                     style = MaterialTheme.typography.labelSmall.copy(
-                        fontSize = 10.5.sp,
+                        fontSize = 11.sp,
                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                        letterSpacing = 0.4.sp,
+                        letterSpacing = 0.3.sp,
                     ),
                     color = contentColor,
                     maxLines = 1,

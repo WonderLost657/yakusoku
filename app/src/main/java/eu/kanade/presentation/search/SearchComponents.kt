@@ -36,6 +36,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -171,12 +172,13 @@ fun SearchInputField(
             if (query.isNotEmpty()) {
                 CinematicIconButton(
                     icon = Icons.Outlined.Close,
-                    contentDescription = "Clear",
+                    contentDescription = "Clear search",
                     onClick = { onQueryChange("") },
-                    size = 28.dp,
-                    iconSize = 16.dp,
+                    size = 36.dp,
+                    iconSize = 18.dp,
                     containerColor = Color.Transparent,
                     tint = CinematicTokens.TextSecondary,
+                    modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp),
                 )
             }
 
@@ -188,15 +190,16 @@ fun SearchInputField(
                     .background(CinematicTokens.SurfaceContainerHighest),
             )
 
-            // Filter button
+            // Filter button with guaranteed 48dp touch target
             CinematicIconButton(
                 icon = Icons.Outlined.Tune,
-                contentDescription = "Filter",
+                contentDescription = "Filter options",
                 onClick = onFilterClick,
-                size = 32.dp,
-                iconSize = 17.dp,
+                size = 36.dp,
+                iconSize = 18.dp,
                 containerColor = if (isFilterActive) CinematicTokens.CoralContainer else CinematicTokens.SurfaceContainerHighest,
                 tint = if (isFilterActive) CinematicTokens.PrimaryCoral else CinematicTokens.TextSecondary,
+                modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp),
             )
         }
     }
@@ -233,7 +236,7 @@ fun SearchGenreFilterRow(
 }
 
 // =============================================================================
-// 3. Consolidated Franchise State Banner & Explainer Box
+// 3. Compact Consolidated Franchise Indicator
 // =============================================================================
 
 @Composable
@@ -242,63 +245,38 @@ fun ConsolidatedFranchiseBanner(
     franchiseCount: Int,
     modifier: Modifier = Modifier,
 ) {
-    Column(
+    Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 6.dp),
+            .padding(horizontal = 16.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        // Stitch Consolidated Clean View Banner
-        Surface(
-            shape = RoundedCornerShape(16.dp),
-            color = CinematicTokens.SurfaceContainer,
-            border = BorderStroke(1.dp, CinematicTokens.SubtleBorder),
-            modifier = Modifier.fillMaxWidth(),
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Column(
+            Box(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(8.dp)
-                                .clip(CircleShape)
-                                .background(CinematicTokens.PrimaryCoral),
-                        )
-                        Text(
-                            text = "Live Match",
-                            style = CinematicTokens.LabelMediumStyle.copy(
-                                fontWeight = FontWeight.Bold,
-                                color = CinematicTokens.TextPrimary,
-                            ),
-                        )
-                        CinematicTag(
-                            text = "$franchiseCount FRANCHISES",
-                            backgroundColor = CinematicTokens.CoralContainer,
-                            textColor = CinematicTokens.PrimaryCoral,
-                        )
-                    }
-                }
-
-                Text(
-                    text = "Catalog Clean View is active. Sequels, movies, and spin-offs are grouped into unified series hubs.",
-                    style = CinematicTokens.BodySmallStyle.copy(
-                        fontSize = 11.5.sp,
-                        color = CinematicTokens.TextSecondary,
-                        lineHeight = 16.sp,
-                    ),
-                )
-            }
+                    .size(6.dp)
+                    .clip(CircleShape)
+                    .background(CinematicTokens.PrimaryCoral),
+            )
+            Text(
+                text = "Clean View",
+                style = CinematicTokens.LabelMediumStyle.copy(
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 12.sp,
+                    color = CinematicTokens.TextPrimary,
+                ),
+            )
+            Text(
+                text = "• $franchiseCount Series Hubs ($groupedCount seasons)",
+                style = CinematicTokens.BodySmallStyle.copy(
+                    fontSize = 12.sp,
+                    color = CinematicTokens.TextSecondary,
+                ),
+            )
         }
     }
 }

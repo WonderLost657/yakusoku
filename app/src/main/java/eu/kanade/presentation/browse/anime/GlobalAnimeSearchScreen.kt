@@ -18,6 +18,9 @@ import eu.kanade.tachiyomi.util.system.LocaleHelper
 import tachiyomi.domain.entries.anime.model.Anime
 import tachiyomi.presentation.core.components.material.Scaffold
 
+import androidx.compose.ui.unit.dp
+import tachiyomi.presentation.core.util.plus
+
 @Composable
 fun GlobalAnimeSearchScreen(
     state: AnimeSearchScreenModel.State,
@@ -48,9 +51,10 @@ fun GlobalAnimeSearchScreen(
             )
         },
     ) { paddingValues ->
+        val safePadding = paddingValues + PaddingValues(bottom = 96.dp)
         GlobalSearchContent(
             items = state.filteredItems,
-            contentPadding = paddingValues,
+            contentPadding = safePadding,
             getAnime = getAnime,
             onClickSource = onClickSource,
             onClickItem = onClickItem,

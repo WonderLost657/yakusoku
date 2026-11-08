@@ -19,10 +19,15 @@ import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.presentation.core.components.FastScrollLazyColumn
 import tachiyomi.presentation.core.components.ListGroupHeader
-import tachiyomi.presentation.core.components.material.Scaffold
-import tachiyomi.presentation.core.screens.EmptyScreen
-import tachiyomi.presentation.core.screens.LoadingScreen
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.History
+import androidx.compose.ui.unit.dp
 import java.time.LocalDate
+import tachiyomi.presentation.core.i18n.stringResource
+import tachiyomi.presentation.core.components.material.Scaffold
+import eu.kanade.presentation.theme.CinematicEmptyState
+import tachiyomi.presentation.core.screens.LoadingScreen
+import tachiyomi.presentation.core.util.plus
 
 @Composable
 fun AnimeHistoryScreen(
@@ -37,23 +42,31 @@ fun AnimeHistoryScreen(
     Scaffold(
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
     ) { contentPadding ->
+        val safePadding = contentPadding + PaddingValues(bottom = 96.dp)
         state.list.let {
             if (it == null) {
-                LoadingScreen(Modifier.padding(contentPadding))
+                LoadingScreen(Modifier.padding(safePadding))
             } else if (it.isEmpty()) {
-                val msg = if (!searchQuery.isNullOrEmpty()) {
-                    MR.strings.no_results_found
+                val title = if (!searchQuery.isNullOrEmpty()) {
+                    stringResource(MR.strings.no_results_found)
                 } else {
-                    AYMR.strings.information_no_recent_anime
+                    stringResource(AYMR.strings.information_no_recent_anime)
                 }
-                EmptyScreen(
-                    stringRes = msg,
-                    modifier = Modifier.padding(contentPadding),
+                val subtitle = if (!searchQuery.isNullOrEmpty()) {
+                    null
+                } else {
+                    "Episodes you watch will appear here so you can easily jump back into the action."
+                }
+                CinematicEmptyState(
+                    title = title,
+                    subtitle = subtitle,
+                    icon = Icons.Outlined.History,
+                    modifier = Modifier.padding(safePadding),
                 )
             } else {
                 AnimeHistoryScreenContent(
                     history = it,
-                    contentPadding = contentPadding,
+                    contentPadding = safePadding,
                     onClickCover = { history -> onClickCover(history.animeId) },
                     onClickResume = { history -> onClickResume(history.animeId, history.episodeId) },
                     onClickDelete = { item -> onDialogChange(AnimeHistoryScreenModel.Dialog.Delete(item)) },
