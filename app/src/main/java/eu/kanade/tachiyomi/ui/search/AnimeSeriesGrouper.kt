@@ -23,6 +23,7 @@ import eu.kanade.tachiyomi.ui.entries.anime.model.AnimeSeriesInstallment
 import eu.kanade.tachiyomi.ui.entries.anime.model.GroupingConfidence
 import eu.kanade.tachiyomi.ui.entries.anime.model.RelationshipType
 import eu.kanade.tachiyomi.ui.home.HomeMediaItem
+import tachiyomi.domain.entries.anime.model.franchise.FranchiseGraph
 import kotlin.math.roundToInt
 
 /**
@@ -777,5 +778,30 @@ class AnimeSeriesGrouper {
             return parts.last().trim()
         }
         return title
+    }
+
+    /**
+     * Orders a list of [HomeMediaItem]s using the deterministic canonical sequence established
+     * by a validated [FranchiseGraph]. Items without a graph entry are sorted last.
+     */
+    fun orderByFranchiseGraph(
+        items: List<HomeMediaItem>,
+        graph: FranchiseGraph,
+        anilistIdResolver: (HomeMediaItem) -> Int?,
+    ): List<HomeMediaItem> {
+        val canonOrder = graph.canonSeasons.mapIndexed { index, node -> node.anilistId to index }.toMap()
+        val relatedOrder = graph.relatedMedia.mapIndexed { index, node -> node.anilistId to (index + graph.canonSeasons.size) }.toMap()
+
+        return items.sortedWith(
+            compareBy<HomeMediaItem> { item ->
+                val anilistId = anilistIdResolver(item)
+                when {
+                    anilistId != null && anilistId in canonOrder -> canonOrder[anilistId]!!
+                    anilistId != null && anilistId in relatedOrder -> relatedOrder[anilistId]!!
+                    else -> Int.MAX_VALUE
+                }
+            }.thenBy { it.year ?: "9999" }
+                .thenBy { it.title }
+        )
     }
 }

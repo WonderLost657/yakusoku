@@ -64,7 +64,7 @@ class SimpleLruCache<K : Any, V : Any>(private val maxSize: Int) {
         @Synchronized get() = map.size
 }
 
-class AnilistMetadataService(
+open class AnilistMetadataService(
     private val client: OkHttpClient,
     private val json: Json = DEFAULT_JSON,
     private val apiUrl: String = DEFAULT_API_URL,
@@ -350,7 +350,7 @@ class AnilistMetadataService(
         return mediaList
     }
 
-    suspend fun getAnimeById(id: Int): AnilistMedia? {
+    open suspend fun getAnimeById(id: Int): AnilistMedia? {
         detailsCache[id]?.let { return it }
 
         val variables = buildJsonObject {
@@ -556,6 +556,11 @@ query (${'$'}search: String, ${'$'}page: Int, ${'$'}perPage: Int) {
       status
       episodes
       seasonYear
+      startDate {
+        year
+        month
+        day
+      }
       coverImage {
         extraLarge
         large
@@ -567,16 +572,29 @@ query (${'$'}search: String, ${'$'}page: Int, ${'$'}perPage: Int) {
       averageScore
       relations {
         edges {
-          relationType
+          relationType(version: 2)
           node {
             id
             format
+            status
+            episodes
+            startDate {
+              year
+              month
+              day
+            }
             title {
               romaji
               english
               native
               userPreferred
             }
+            coverImage {
+              extraLarge
+              large
+              medium
+            }
+            bannerImage
           }
         }
       }
@@ -601,6 +619,11 @@ query (${'$'}id: Int) {
     status
     episodes
     seasonYear
+    startDate {
+      year
+      month
+      day
+    }
     coverImage {
       extraLarge
       large
@@ -612,16 +635,29 @@ query (${'$'}id: Int) {
     averageScore
     relations {
       edges {
-        relationType
+        relationType(version: 2)
         node {
           id
           format
+          status
+          episodes
+          startDate {
+            year
+            month
+            day
+          }
           title {
             romaji
             english
             native
             userPreferred
           }
+          coverImage {
+            extraLarge
+            large
+            medium
+          }
+          bannerImage
         }
       }
     }

@@ -37,6 +37,7 @@ data class AnilistMedia(
     val format: String?,
     val averageScore: Int?,
     val relations: List<AnilistRelation> = emptyList(),
+    val startDate: AnilistDateDto? = null,
 ) : Serializable {
 
     /**
@@ -62,6 +63,11 @@ data class AnilistRelation(
     val title: String,
     val romajiTitle: String? = null,
     val englishTitle: String? = null,
+    val status: Int? = null,
+    val episodes: Int? = null,
+    val startDate: AnilistDateDto? = null,
+    val coverImageUrl: String? = null,
+    val bannerImageUrl: String? = null,
 ) : Serializable
 
 fun AnilistMediaDto.toDomain(): AnilistMedia {
@@ -93,6 +99,19 @@ fun AnilistMediaDto.toDomain(): AnilistMedia {
             ?: node.title?.native
             ?: return@mapNotNull null
 
+        val nodeMappedStatus = when (node.status?.uppercase()) {
+            "FINISHED" -> SAnime.COMPLETED
+            "RELEASING" -> SAnime.ONGOING
+            "NOT_YET_RELEASED" -> SAnime.UPCOMING
+            "CANCELLED" -> SAnime.CANCELLED
+            "HIATUS" -> SAnime.ON_HIATUS
+            else -> null
+        }
+
+        val nodeCover = node.coverImage?.extraLarge
+            ?: node.coverImage?.large
+            ?: node.coverImage?.medium
+
         AnilistRelation(
             id = node.id,
             relationType = relType,
@@ -100,6 +119,11 @@ fun AnilistMediaDto.toDomain(): AnilistMedia {
             title = relTitle,
             romajiTitle = node.title?.romaji,
             englishTitle = node.title?.english,
+            status = nodeMappedStatus,
+            episodes = node.episodes,
+            startDate = node.startDate,
+            coverImageUrl = nodeCover,
+            bannerImageUrl = node.bannerImage,
         )
     }.orEmpty()
 
@@ -121,6 +145,7 @@ fun AnilistMediaDto.toDomain(): AnilistMedia {
         format = format,
         averageScore = averageScore,
         relations = domainRelations,
+        startDate = startDate,
     )
 }
 

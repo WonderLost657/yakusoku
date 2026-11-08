@@ -637,6 +637,78 @@ class AnilistMetadataTest {
         assertTrue(schedules.isEmpty())
     }
 
+    @Test
+    fun `test GraphQL media details with v2 relations and startDate parses correctly`() {
+        val jsonPayload = """
+        {
+          "data": {
+            "Media": {
+              "id": 16498,
+              "title": { "romaji": "Shingeki no Kyojin", "english": "Attack on Titan" },
+              "format": "TV",
+              "status": "FINISHED",
+              "episodes": 25,
+              "seasonYear": 2013,
+              "startDate": { "year": 2013, "month": 4, "day": 7 },
+              "relations": {
+                "edges": [
+                  {
+                    "relationType": "SEQUEL",
+                    "node": {
+                      "id": 20958,
+                      "format": "TV",
+                      "status": "FINISHED",
+                      "episodes": 12,
+                      "startDate": { "year": 2017, "month": 4, "day": 1 },
+                      "title": { "english": "Attack on Titan Season 2", "romaji": "Shingeki no Kyojin Season 2" },
+                      "coverImage": { "extraLarge": "https://example.com/s2.jpg" },
+                      "bannerImage": "https://example.com/s2_banner.jpg"
+                    }
+                  },
+                  {
+                    "relationType": "SIDE_STORY",
+                    "node": {
+                      "id": 99999,
+                      "format": "OVA",
+                      "status": "FINISHED",
+                      "episodes": 1,
+                      "title": { "english": "Ilse's Notebook" }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        }
+        """.trimIndent()
+
+        val response = json.decodeFromString<AnilistMediaResponse>(jsonPayload)
+        val media = response.data?.Media?.toDomain()
+        assertNotNull(media)
+        assertEquals(16498, media!!.id)
+        assertEquals(2013, media.startDate?.year)
+        assertEquals(4, media.startDate?.month)
+        assertEquals(7, media.startDate?.day)
+
+        assertEquals(2, media.relations.size)
+        val sequel = media.relations[0]
+        assertEquals(20958, sequel.id)
+        assertEquals("SEQUEL", sequel.relationType)
+        assertEquals("TV", sequel.format)
+        assertEquals("Attack on Titan Season 2", sequel.title)
+        assertEquals(SAnime.COMPLETED, sequel.status)
+        assertEquals(12, sequel.episodes)
+        assertEquals(2017, sequel.startDate?.year)
+        assertEquals("https://example.com/s2.jpg", sequel.coverImageUrl)
+        assertEquals("https://example.com/s2_banner.jpg", sequel.bannerImageUrl)
+
+        val sideStory = media.relations[1]
+        assertEquals(99999, sideStory.id)
+        assertEquals("SIDE_STORY", sideStory.relationType)
+        assertEquals("OVA", sideStory.format)
+        assertNull(sideStory.startDate)
+    }
+
     companion object {
         private const val BLEACH_SEARCH_JSON = """
 {

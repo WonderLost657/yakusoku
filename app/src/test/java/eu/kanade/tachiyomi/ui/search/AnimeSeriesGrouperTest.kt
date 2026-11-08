@@ -22,6 +22,9 @@ import eu.kanade.tachiyomi.metadata.anilist.AnilistRelation
 import eu.kanade.tachiyomi.ui.entries.anime.model.GroupingConfidence
 import eu.kanade.tachiyomi.ui.entries.anime.model.RelationshipType
 import eu.kanade.tachiyomi.ui.home.HomeMediaItem
+import tachiyomi.domain.entries.anime.model.franchise.FranchiseGraph
+import tachiyomi.domain.entries.anime.model.franchise.FranchiseNode
+import tachiyomi.domain.entries.anime.model.franchise.GraphIntegrity
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
@@ -1057,5 +1060,37 @@ class AnimeSeriesGrouperTest {
         val group = results.first().seriesGroup
         assertNotNull(group)
         assertEquals(2, group!!.installments.size)
+    }
+
+    @Test
+    fun `orderByFranchiseGraph orders items strictly according to canon seasons then related media`() {
+        val graph = FranchiseGraph(
+            franchiseId = "anilist:10",
+            rootAnilistId = 10,
+            primaryAnilistId = 10,
+            canonSeasons = listOf(
+                FranchiseNode(anilistId = 10, title = "Season 1"),
+                FranchiseNode(anilistId = 20, title = "Season 2"),
+                FranchiseNode(anilistId = 30, title = "Season 3"),
+            ),
+            relatedMedia = listOf(
+                FranchiseNode(anilistId = 40, title = "Movie 1"),
+            ),
+            integrity = GraphIntegrity.VALID,
+            lastUpdatedEpoch = System.currentTimeMillis(),
+        )
+
+        val item1 = createMediaItem("10", "Season 1")
+        val item2 = createMediaItem("20", "Season 2")
+        val item3 = createMediaItem("30", "Season 3")
+        val itemMovie = createMediaItem("40", "Movie 1")
+        val itemUnrelated = createMediaItem("99", "Unrelated Anime")
+
+        // Input in shuffled order
+        val input = listOf(itemMovie, item3, itemUnrelated, item1, item2)
+        val ordered = grouper.orderByFranchiseGraph(input, graph) { item -> item.id.toIntOrNull() }
+
+        val orderedIds = ordered.map { it.id }
+        assertEquals(listOf("10", "20", "30", "40", "99"), orderedIds)
     }
 }
