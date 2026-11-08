@@ -380,7 +380,10 @@ fun ExpandableAnimeDescription(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 6.dp)
-                .clickableNoIndication { onExpanded(!expanded) },
+                .clickable(
+                    role = Role.Button,
+                    onClick = { onExpanded(!expanded) },
+                ),
         ) {
             Column(modifier = Modifier.padding(14.dp)) {
                 Row(

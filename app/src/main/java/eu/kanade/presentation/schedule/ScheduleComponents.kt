@@ -376,7 +376,10 @@ fun ScheduleEpisodeCard(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 5.dp)
-            .clickable(onClick = onClick),
+            .clickable(
+                role = Role.Button,
+                onClick = onClick,
+            ),
     ) {
         Row(
             modifier = Modifier
@@ -425,7 +428,7 @@ fun ScheduleEpisodeCard(
                 ) {
                     AsyncImage(
                         model = item.coverUrl,
-                        contentDescription = item.title,
+                        contentDescription = null,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize(),
                     )
@@ -495,7 +498,7 @@ fun ScheduleEpisodeCard(
 
                             CinematicIconButton(
                                 icon = Icons.Outlined.Notifications,
-                                contentDescription = "Notify",
+                                contentDescription = null,
                                 onClick = onClick,
                                 size = 28.dp,
                                 iconSize = 15.dp,
