@@ -248,6 +248,8 @@ class SearchScreenModel(
                                 alternateTitles = altTitles,
                                 relatedIds = relIds,
                                 anilistId = matchedAnilist?.id,
+                                genres = sAnime.genre?.split(",")?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty().ifEmpty { matchedAnilist?.genres.orEmpty() },
+                                studio = sAnime.author?.takeIf { it.isNotBlank() },
                             ),
                         )
                     }

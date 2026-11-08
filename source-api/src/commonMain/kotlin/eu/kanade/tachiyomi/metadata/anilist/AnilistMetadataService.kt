@@ -143,6 +143,81 @@ class AnilistMetadataService(
         return mediaList
     }
 
+    suspend fun getExploreAnime(
+        sort: List<String> = listOf("POPULARITY_DESC"),
+        genre: String? = null,
+        season: String? = null,
+        seasonYear: Int? = null,
+        page: Int = 1,
+        perPage: Int = 20,
+    ): List<AnilistMedia> {
+        val cacheKey = "explore:${sort.joinToString(",")}:$genre:$season:$seasonYear:$page:$perPage"
+        curatedCache[cacheKey]?.let { return it }
+
+        val variables = buildJsonObject {
+            put("sort", kotlinx.serialization.json.JsonArray(sort.map { JsonPrimitive(it) }))
+            if (!genre.isNullOrBlank()) {
+                put("genre", JsonPrimitive(genre))
+            }
+            if (!season.isNullOrBlank()) {
+                put("season", JsonPrimitive(season.uppercase()))
+            }
+            if (seasonYear != null && seasonYear > 0) {
+                put("seasonYear", JsonPrimitive(seasonYear))
+            }
+            put("page", JsonPrimitive(page))
+            put("perPage", JsonPrimitive(perPage))
+        }
+
+        val requestPayload = AnilistGraphQLRequest(
+            query = EXPLORE_ANIME_QUERY,
+            variables = variables,
+        )
+
+        val requestBody = json.encodeToString(AnilistGraphQLRequest.serializer(), requestPayload)
+            .toRequestBody(MEDIA_TYPE_JSON)
+
+        val request = POST(
+            url = apiUrl,
+            headers = headers.newBuilder()
+                .set("Content-Type", "application/json")
+                .set("Accept", "application/json")
+                .build(),
+            body = requestBody,
+        )
+
+        val response = client.newCall(request).await()
+
+        if (response.code == 429) {
+            val retryAfter = response.header("Retry-After")?.toLongOrNull()
+            response.close()
+            throw AnilistRateLimitException(retryAfterSeconds = retryAfter)
+        }
+
+        val bodyString = response.body.string()
+
+        if (!response.isSuccessful) {
+            val errorResponse = runCatching {
+                json.decodeFromString<AnilistPageResponse>(bodyString)
+            }.getOrNull()
+
+            if (!errorResponse?.errors.isNullOrEmpty()) {
+                throw AnilistGraphQLException(errorResponse.errors)
+            }
+            throw HttpException(response.code)
+        }
+
+        val pageResponse = json.decodeFromString<AnilistPageResponse>(bodyString)
+        if (!pageResponse.errors.isNullOrEmpty()) {
+            throw AnilistGraphQLException(pageResponse.errors)
+        }
+
+        val mediaList = pageResponse.data?.Page?.media.orEmpty().map { it.toDomain() }
+        curatedCache.put(cacheKey, mediaList)
+        mediaList.forEach { detailsCache.put(it.id, it) }
+        return mediaList
+    }
+
     suspend fun getAiringSchedule(
         airingAtGreater: Long,
         airingAtLesser: Long,
@@ -364,6 +439,37 @@ class AnilistMetadataService(
             ignoreUnknownKeys = true
             explicitNulls = false
         }
+
+        const val EXPLORE_ANIME_QUERY = """
+query (${'$'}sort: [MediaSort], ${'$'}page: Int, ${'$'}perPage: Int, ${'$'}genre: String, ${'$'}season: MediaSeason, ${'$'}seasonYear: Int) {
+  Page(page: ${'$'}page, perPage: ${'$'}perPage) {
+    media(type: ANIME, sort: ${'$'}sort, genre: ${'$'}genre, season: ${'$'}season, seasonYear: ${'$'}seasonYear) {
+      id
+      idMal
+      title {
+        romaji
+        english
+        native
+        userPreferred
+      }
+      synonyms
+      description
+      status
+      episodes
+      seasonYear
+      coverImage {
+        extraLarge
+        large
+        medium
+      }
+      bannerImage
+      genres
+      format
+      averageScore
+    }
+  }
+}
+"""
 
         const val CURATED_ANIME_QUERY = """
 query (${'$'}sort: [MediaSort], ${'$'}page: Int, ${'$'}perPage: Int) {

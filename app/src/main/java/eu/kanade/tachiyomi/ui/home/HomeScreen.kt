@@ -66,6 +66,7 @@ import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.presentation.theme.CinematicTokens
 import eu.kanade.presentation.util.Screen
 import eu.kanade.presentation.util.isTabletUi
+import eu.kanade.tachiyomi.ui.discovery.DiscoveryTab
 import eu.kanade.tachiyomi.ui.download.DownloadsTab
 import eu.kanade.tachiyomi.ui.entries.anime.AnimeScreen
 import eu.kanade.tachiyomi.ui.library.anime.AnimeLibraryTab
@@ -199,7 +200,8 @@ object HomeScreen : Screen() {
                             is Tab.Library -> AnimeLibraryTab
                             is Tab.Updates -> ScheduleTab
                             is Tab.History -> HomeTab
-                            is Tab.Browse -> SearchTab()
+                            is Tab.Browse -> DiscoveryTab
+                            is Tab.Discovery -> DiscoveryTab
                             is Tab.More -> MoreTab
                         }
 
@@ -416,6 +418,7 @@ object HomeScreen : Screen() {
         data class Library(val mangaIdToOpen: Long? = null) : Tab
         data object Updates : Tab
         data object History : Tab
+        data object Discovery : Tab
         data class Browse(val toExtensions: Boolean = false, val anime: Boolean = false) : Tab
         data class More(val toDownloads: Boolean) : Tab
     }

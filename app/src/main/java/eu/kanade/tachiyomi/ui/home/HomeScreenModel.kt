@@ -27,6 +27,7 @@ import eu.kanade.tachiyomi.animesource.builtin.animekai.AnimeKaiSource
 import eu.kanade.tachiyomi.animesource.model.SAnime
 import eu.kanade.tachiyomi.metadata.anilist.AnilistMedia
 import eu.kanade.tachiyomi.metadata.anilist.AnilistMetadataService
+import eu.kanade.tachiyomi.ui.discovery.CandidateCatalogRepository
 import eu.kanade.tachiyomi.ui.entries.anime.AnimeScreen
 import eu.kanade.tachiyomi.ui.player.PlayerActivity
 import eu.kanade.tachiyomi.ui.search.SearchTab
@@ -91,6 +92,7 @@ data class HomeMediaItem(
     val seriesGroup: eu.kanade.tachiyomi.ui.entries.anime.model.AnimeSeriesGroup? = null,
     val relatedIds: List<String> = emptyList(),
     val anilistId: Int? = null,
+    val studio: String? = null,
 ) : java.io.Serializable
 
 data class ContinueWatchingItem(
@@ -234,6 +236,7 @@ class HomeScreenModel(
 
                     val allCatalogCandidates = (spotlightList + trendingList + popularList + newReleasesList)
                         .distinctBy { it.id }
+                    runCatching { CandidateCatalogRepository.SHARED_INSTANCE.addCandidates(allCatalogCandidates) }
                     val libraryList = libraryDeferred.await()
                     val libraryShortcuts = libraryList.take(10).map { lib ->
                         HomeMediaItem(
@@ -360,6 +363,7 @@ class HomeScreenModel(
 
                 val allCatalogCandidates = (trendingList + popularList + newReleasesList + scoreList)
                     .distinctBy { it.id }
+                runCatching { CandidateCatalogRepository.SHARED_INSTANCE.addCandidates(allCatalogCandidates) }
                 val libraryShortcuts = libraryList.take(10).map { lib ->
                     HomeMediaItem(
                         id = "local_${lib.anime.id}",
@@ -551,9 +555,11 @@ class HomeScreenModel(
             }.getOrNull() ?: emptySet()
 
             val defaultDispatcher = if (ioDispatcher == Dispatchers.IO) Dispatchers.Default else ioDispatcher
+            val pooled = runCatching { CandidateCatalogRepository.SHARED_INSTANCE.getCandidates() }.getOrDefault(emptyList())
+            val candidatePool = if (pooled.isEmpty()) candidates else (candidates + pooled).distinctBy { it.id }
             val recommendationResult = withContext(defaultDispatcher) {
                 recommendationEngine.computeRecommendations(
-                    candidates = candidates,
+                    candidates = candidatePool,
                     library = library,
                     history = history,
                     localAnimeById = localAnimeMap,
@@ -778,7 +784,7 @@ class HomeScreenModel(
     }
 }
 
-private fun HomeMediaItem.toSourceUrlOrNull(): String? {
+internal fun HomeMediaItem.toSourceUrlOrNull(): String? {
     if (id.startsWith("animekai_")) {
         val raw = id.removePrefix("animekai_").trim()
         if (raw.isNotEmpty()) return raw
@@ -812,6 +818,7 @@ private fun SAnime.toHomeMediaItem(): HomeMediaItem {
         year = extractYearFromDescription(description),
         status = statusText,
         genres = genre?.split(",")?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty(),
+        studio = author?.takeIf { it.isNotBlank() },
     )
 }
 

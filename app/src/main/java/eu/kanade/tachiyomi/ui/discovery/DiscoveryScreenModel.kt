@@ -1,0 +1,542 @@
+/*
+ * Copyright 2026 Yakusoku Contributors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package eu.kanade.tachiyomi.ui.discovery
+
+import android.content.Context
+import cafe.adriel.voyager.core.model.StateScreenModel
+import cafe.adriel.voyager.core.model.screenModelScope
+import cafe.adriel.voyager.navigator.Navigator
+import eu.kanade.domain.entries.anime.model.toDomainAnime
+import eu.kanade.domain.recommendation.service.RecommendationPreferences
+import eu.kanade.tachiyomi.animesource.builtin.animekai.AnimeKaiSource
+import eu.kanade.tachiyomi.animesource.model.SAnime
+import eu.kanade.tachiyomi.ui.entries.anime.AnimeScreen
+import eu.kanade.tachiyomi.ui.home.HomeMediaItem
+import eu.kanade.tachiyomi.ui.home.LocalAnimeRecommendationEngine
+import eu.kanade.tachiyomi.ui.home.toSourceUrlOrNull
+import eu.kanade.tachiyomi.ui.player.PlayerActivity
+import eu.kanade.tachiyomi.ui.search.AnimeSeriesGrouper
+import eu.kanade.tachiyomi.ui.search.SearchTab
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import logcat.LogPriority
+import tachiyomi.core.common.util.system.logcat
+import tachiyomi.domain.entries.anime.interactor.GetLibraryAnime
+import tachiyomi.domain.entries.anime.interactor.NetworkToLocalAnime
+import tachiyomi.domain.entries.anime.model.Anime
+import tachiyomi.domain.history.anime.interactor.GetAnimeHistory
+import tachiyomi.domain.history.anime.model.AnimeHistoryWithRelations
+import tachiyomi.domain.library.anime.LibraryAnime
+import tachiyomi.domain.source.anime.service.AnimeSourceManager
+import uy.kohesive.injekt.Injekt
+import uy.kohesive.injekt.api.get
+import java.util.Calendar
+
+class DiscoveryScreenModel(
+    private val candidateCatalogRepository: CandidateCatalogRepository = CandidateCatalogRepository.SHARED_INSTANCE,
+    private val recommendationEngine: LocalAnimeRecommendationEngine = LocalAnimeRecommendationEngine(),
+    private val getAnimeHistory: GetAnimeHistory = Injekt.get(),
+    private val getLibraryAnime: GetLibraryAnime = Injekt.get(),
+    private val recommendationPreferences: RecommendationPreferences = Injekt.get(),
+    private val seriesGrouper: AnimeSeriesGrouper = AnimeSeriesGrouper(),
+    private val networkToLocalAnime: NetworkToLocalAnime = Injekt.get(),
+    private val sourceManager: AnimeSourceManager = Injekt.get(),
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    scope: CoroutineScope? = null,
+) : StateScreenModel<DiscoveryState>(DiscoveryState()) {
+
+    private val modelScope = scope ?: screenModelScope
+    private var activeJob: Job? = null
+
+    init {
+        selectCategory(DiscoveryCategory.RECOMMENDED)
+    }
+
+    fun selectCategory(category: DiscoveryCategory) {
+        activeJob?.cancel()
+        val defaultGenre = if (category == DiscoveryCategory.GENRES) {
+            state.value.selectedGenre ?: DiscoveryDefaults.GENRES.first()
+        } else {
+            null
+        }
+        val defaultSeason = if (category == DiscoveryCategory.SEASONAL) {
+            state.value.selectedSeason ?: getCurrentSeason()
+        } else {
+            null
+        }
+        val defaultYear = if (category == DiscoveryCategory.SEASONAL) {
+            state.value.selectedYear ?: Calendar.getInstance().get(Calendar.YEAR)
+        } else {
+            null
+        }
+        val defaultStudio = if (category == DiscoveryCategory.STUDIOS) {
+            state.value.selectedStudio ?: DiscoveryDefaults.STUDIOS.first()
+        } else {
+            null
+        }
+
+        mutableState.update {
+            it.copy(
+                selectedCategory = category,
+                selectedGenre = defaultGenre,
+                selectedSeason = defaultSeason,
+                selectedYear = defaultYear,
+                selectedStudio = defaultStudio,
+                currentPage = 1,
+                hasNextPage = true,
+                isLoading = true,
+                error = null,
+                items = emptyList(),
+                spotlightHero = null,
+            )
+        }
+
+        activeJob = modelScope.launch {
+            loadCurrentCategoryData(refresh = false)
+        }
+    }
+
+    fun selectGenre(genre: String) {
+        if (state.value.selectedGenre == genre && state.value.items.isNotEmpty()) return
+        activeJob?.cancel()
+        mutableState.update {
+            it.copy(
+                selectedGenre = genre,
+                currentPage = 1,
+                hasNextPage = true,
+                isLoading = true,
+                error = null,
+                items = emptyList(),
+            )
+        }
+        activeJob = modelScope.launch {
+            loadGenreData(genre, page = 1)
+        }
+    }
+
+    fun selectSeason(season: AnimeSeason, year: Int) {
+        if (state.value.selectedSeason == season && state.value.selectedYear == year && state.value.items.isNotEmpty()) return
+        activeJob?.cancel()
+        mutableState.update {
+            it.copy(
+                selectedSeason = season,
+                selectedYear = year,
+                currentPage = 1,
+                hasNextPage = true,
+                isLoading = true,
+                error = null,
+                items = emptyList(),
+            )
+        }
+        activeJob = modelScope.launch {
+            loadSeasonalData(season, year, page = 1)
+        }
+    }
+
+    fun selectStudio(studio: String) {
+        if (state.value.selectedStudio == studio && state.value.items.isNotEmpty()) return
+        activeJob?.cancel()
+        mutableState.update {
+            it.copy(
+                selectedStudio = studio,
+                currentPage = 1,
+                hasNextPage = false,
+                isLoading = true,
+                error = null,
+                items = emptyList(),
+            )
+        }
+        activeJob = modelScope.launch {
+            loadStudioData(studio)
+        }
+    }
+
+    fun loadMore() {
+        val current = state.value
+        if (current.isLoading || current.isPaginating || !current.hasNextPage) return
+
+        val nextPage = current.currentPage + 1
+        mutableState.update { it.copy(isPaginating = true) }
+
+        modelScope.launch {
+            try {
+                val newItems = when (current.selectedCategory) {
+                    DiscoveryCategory.RECOMMENDED -> emptyList()
+                    DiscoveryCategory.TRENDING -> candidateCatalogRepository.fetchCuratedCollection("TRENDING", page = nextPage)
+                    DiscoveryCategory.POPULAR -> candidateCatalogRepository.fetchCuratedCollection("POPULARITY", page = nextPage)
+                    DiscoveryCategory.GENRES -> {
+                        val genre = current.selectedGenre ?: DiscoveryDefaults.GENRES.first()
+                        candidateCatalogRepository.fetchGenreCandidates(genre, page = nextPage)
+                    }
+                    DiscoveryCategory.SEASONAL -> {
+                        val season = current.selectedSeason ?: getCurrentSeason()
+                        val year = current.selectedYear ?: Calendar.getInstance().get(Calendar.YEAR)
+                        candidateCatalogRepository.fetchSeasonalCandidates(season.apiValue, year, page = nextPage)
+                    }
+                    DiscoveryCategory.STUDIOS -> emptyList()
+                    DiscoveryCategory.FRANCHISES -> emptyList()
+                }
+
+                mutableState.update {
+                    val combined = (it.items + newItems).distinctBy { item -> item.id }
+                    it.copy(
+                        items = combined,
+                        currentPage = nextPage,
+                        hasNextPage = newItems.isNotEmpty(),
+                        isPaginating = false,
+                        totalCatalogCandidates = candidateCatalogRepository.getCandidatesCount(),
+                    )
+                }
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                logcat(LogPriority.WARN, e) { "Discovery loadMore failed" }
+                mutableState.update { it.copy(isPaginating = false) }
+            }
+        }
+    }
+
+    fun refresh() {
+        mutableState.update { it.copy(isLoading = true, error = null) }
+        activeJob?.cancel()
+        activeJob = modelScope.launch {
+            loadCurrentCategoryData(refresh = true)
+        }
+    }
+
+    private suspend fun loadCurrentCategoryData(refresh: Boolean) {
+        val category = state.value.selectedCategory
+        when (category) {
+            DiscoveryCategory.RECOMMENDED -> loadRecommendedData(refresh)
+            DiscoveryCategory.TRENDING -> loadCuratedData("TRENDING")
+            DiscoveryCategory.POPULAR -> loadCuratedData("POPULARITY")
+            DiscoveryCategory.GENRES -> {
+                val genre = state.value.selectedGenre ?: DiscoveryDefaults.GENRES.first()
+                loadGenreData(genre, page = 1)
+            }
+            DiscoveryCategory.SEASONAL -> {
+                val season = state.value.selectedSeason ?: getCurrentSeason()
+                val year = state.value.selectedYear ?: Calendar.getInstance().get(Calendar.YEAR)
+                loadSeasonalData(season, year, page = 1)
+            }
+            DiscoveryCategory.STUDIOS -> {
+                val studio = state.value.selectedStudio ?: DiscoveryDefaults.STUDIOS.first()
+                loadStudioData(studio)
+            }
+            DiscoveryCategory.FRANCHISES -> loadFranchisesData()
+        }
+    }
+
+    private suspend fun loadRecommendedData(refresh: Boolean) {
+        try {
+            if (candidateCatalogRepository.getCandidatesCount() < 15 || refresh) {
+                val trending = candidateCatalogRepository.fetchCuratedCollection("TRENDING", page = 1, perPage = 25)
+                val popular = candidateCatalogRepository.fetchCuratedCollection("POPULARITY", page = 1, perPage = 25)
+                candidateCatalogRepository.addCandidates(trending + popular)
+            }
+
+            val allCandidates = candidateCatalogRepository.getCandidates()
+            val libraryList: List<LibraryAnime> = runCatching { getLibraryAnime.await() }.getOrDefault(emptyList())
+            val historyList: List<AnimeHistoryWithRelations> = runCatching { getAnimeHistory.subscribe("").first() }.getOrDefault(emptyList())
+            val dismissedIds: Set<String> = runCatching { recommendationPreferences.dismissedAnimeIds().get() }.getOrDefault(emptySet())
+            val localAnimeMap: Map<Long, Anime> = libraryList.associate { it.anime.id to it.anime }
+
+            val defaultDispatcher = if (ioDispatcher == Dispatchers.IO) Dispatchers.Default else ioDispatcher
+            val result = withContext(defaultDispatcher) {
+                recommendationEngine.computeRecommendations(
+                    candidates = allCandidates,
+                    library = libraryList,
+                    history = historyList,
+                    localAnimeById = localAnimeMap,
+                    fallbackPool = allCandidates.take(20),
+                    dismissedAnimeIds = dismissedIds,
+                    limit = 30,
+                )
+            }
+
+            mutableState.update {
+                it.copy(
+                    isLoading = false,
+                    recommendedRail = result.items,
+                    isPersonalized = result.isPersonalized,
+                    items = result.items,
+                    spotlightHero = result.items.firstOrNull(),
+                    totalCatalogCandidates = candidateCatalogRepository.getCandidatesCount(),
+                    hasNextPage = false,
+                )
+            }
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e
+            logcat(LogPriority.ERROR, e) { "Failed to compute recommended discovery" }
+            mutableState.update {
+                it.copy(
+                    isLoading = false,
+                    error = "Unable to load recommendations. Tap to retry.",
+                )
+            }
+        }
+    }
+
+    private suspend fun loadCuratedData(sortType: String) {
+        try {
+            val results = candidateCatalogRepository.fetchCuratedCollection(sortType, page = 1, perPage = 20)
+            mutableState.update {
+                it.copy(
+                    isLoading = false,
+                    items = results,
+                    spotlightHero = results.firstOrNull(),
+                    hasNextPage = results.isNotEmpty(),
+                    totalCatalogCandidates = candidateCatalogRepository.getCandidatesCount(),
+                )
+            }
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e
+            logcat(LogPriority.WARN, e) { "Failed to load curated collection $sortType" }
+            mutableState.update {
+                it.copy(
+                    isLoading = false,
+                    error = "Failed to load ${sortType.lowercase()}. Check connection.",
+                )
+            }
+        }
+    }
+
+    private suspend fun loadGenreData(genre: String, page: Int) {
+        try {
+            val results = candidateCatalogRepository.fetchGenreCandidates(genre, page = page, perPage = 20)
+            mutableState.update {
+                it.copy(
+                    isLoading = false,
+                    items = results,
+                    spotlightHero = results.firstOrNull(),
+                    hasNextPage = results.isNotEmpty(),
+                    totalCatalogCandidates = candidateCatalogRepository.getCandidatesCount(),
+                )
+            }
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e
+            logcat(LogPriority.WARN, e) { "Failed to load genre: $genre" }
+            mutableState.update {
+                it.copy(
+                    isLoading = false,
+                    error = "Failed to load $genre anime.",
+                )
+            }
+        }
+    }
+
+    private suspend fun loadSeasonalData(season: AnimeSeason, year: Int, page: Int) {
+        try {
+            val results = candidateCatalogRepository.fetchSeasonalCandidates(
+                season = season.apiValue,
+                year = year,
+                page = page,
+                perPage = 20,
+            )
+            mutableState.update {
+                it.copy(
+                    isLoading = false,
+                    items = results,
+                    spotlightHero = results.firstOrNull(),
+                    hasNextPage = results.isNotEmpty(),
+                    totalCatalogCandidates = candidateCatalogRepository.getCandidatesCount(),
+                )
+            }
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e
+            logcat(LogPriority.WARN, e) { "Failed to load season $season $year" }
+            mutableState.update {
+                it.copy(
+                    isLoading = false,
+                    error = "Failed to load ${season.displayName} $year anime.",
+                )
+            }
+        }
+    }
+
+    private suspend fun loadStudioData(studio: String) {
+        try {
+            var studioItems = candidateCatalogRepository.getStudioCandidates(studio)
+            if (studioItems.isEmpty()) {
+                val animeKai = sourceManager.get(AnimeKaiSource.ID) as? AnimeKaiSource
+                if (animeKai != null) {
+                    val searchResult = withContext(ioDispatcher) {
+                        runCatching { animeKai.getSearchAnime(1, studio, animeKai.getFilterList()) }.getOrNull()
+                    }
+                    if (searchResult != null) {
+                        val mapped = searchResult.animes.map { sAnime ->
+                            HomeMediaItem(
+                                id = "animekai_${sAnime.url.trim()}",
+                                title = sAnime.title,
+                                coverUrl = sAnime.thumbnail_url,
+                                bannerUrl = null,
+                                description = sAnime.description,
+                                score = null,
+                                format = "Anime",
+                                year = null,
+                                status = null,
+                                genres = sAnime.genre?.split(",")?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty(),
+                                studio = sAnime.author?.takeIf { it.isNotBlank() } ?: studio,
+                            )
+                        }
+                        candidateCatalogRepository.addCandidates(mapped)
+                        studioItems = mapped
+                    }
+                }
+            }
+
+            mutableState.update {
+                it.copy(
+                    isLoading = false,
+                    items = studioItems,
+                    spotlightHero = studioItems.firstOrNull(),
+                    hasNextPage = false,
+                    totalCatalogCandidates = candidateCatalogRepository.getCandidatesCount(),
+                )
+            }
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e
+            logcat(LogPriority.WARN, e) { "Failed to load studio: $studio" }
+            mutableState.update {
+                it.copy(
+                    isLoading = false,
+                    error = "Failed to load anime from $studio.",
+                )
+            }
+        }
+    }
+
+    private suspend fun loadFranchisesData() {
+        try {
+            var candidates = candidateCatalogRepository.getCandidates()
+            if (candidates.isEmpty()) {
+                val trending = candidateCatalogRepository.fetchCuratedCollection("TRENDING", page = 1, perPage = 30)
+                val popular = candidateCatalogRepository.fetchCuratedCollection("POPULARITY", page = 1, perPage = 30)
+                candidates = (trending + popular).distinctBy { it.id }
+                candidateCatalogRepository.addCandidates(candidates)
+            }
+
+            val defaultDispatcher = if (ioDispatcher == Dispatchers.IO) Dispatchers.Default else ioDispatcher
+            val grouped = withContext(defaultDispatcher) {
+                seriesGrouper.groupSeries(query = "", candidates = candidates)
+            }
+            val franchises = grouped.filter { it.seriesGroup != null && it.seriesGroup.installments.size > 1 }
+            val displayItems = franchises.ifEmpty { grouped }
+
+            mutableState.update {
+                it.copy(
+                    isLoading = false,
+                    items = displayItems,
+                    franchiseGroups = displayItems,
+                    spotlightHero = displayItems.firstOrNull(),
+                    hasNextPage = false,
+                    totalCatalogCandidates = candidateCatalogRepository.getCandidatesCount(),
+                )
+            }
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e
+            logcat(LogPriority.WARN, e) { "Failed to load franchise groups" }
+            mutableState.update {
+                it.copy(
+                    isLoading = false,
+                    error = "Failed to organize franchise collections.",
+                )
+            }
+        }
+    }
+
+    private fun getCurrentSeason(): AnimeSeason {
+        val month = Calendar.getInstance().get(Calendar.MONTH)
+        return when (month) {
+            11, 0, 1 -> AnimeSeason.WINTER
+            2, 3, 4 -> AnimeSeason.SPRING
+            5, 6, 7 -> AnimeSeason.SUMMER
+            else -> AnimeSeason.FALL
+        }
+    }
+
+    fun playOrResolveAnime(item: HomeMediaItem, context: Context, navigator: Navigator) {
+        modelScope.launch {
+            try {
+                var localId = item.localAnimeId
+                if (localId == null) {
+                    val library = runCatching { getLibraryAnime.await() }.getOrDefault(emptyList())
+                    val matchingLib = library.firstOrNull {
+                        it.anime.title.equals(item.title, ignoreCase = true) ||
+                            recommendationEngine.normalizeTitle(it.anime.title) == recommendationEngine.normalizeTitle(item.title)
+                    }
+                    localId = matchingLib?.anime?.id
+                }
+
+                if (localId != null) {
+                    val history = runCatching { getAnimeHistory.await(localId) }.getOrNull()
+                    val lastHistory = history?.maxByOrNull { it.seenAt?.time ?: 0L }
+                    if (lastHistory != null) {
+                        val intent = PlayerActivity.newIntent(context, localId, lastHistory.episodeId)
+                        context.startActivity(intent)
+                        return@launch
+                    }
+                    navigator.push(AnimeScreen(localId))
+                    return@launch
+                }
+
+                val sourceUrl = item.toSourceUrlOrNull()
+                if (sourceUrl != null) {
+                    val sAnime = SAnime.create().apply {
+                        url = sourceUrl
+                        title = item.title
+                        thumbnail_url = item.coverUrl
+                        description = item.description
+                    }
+                    val localAnime = networkToLocalAnime.await(sAnime.toDomainAnime(AnimeKaiSource.ID))
+                    navigator.push(AnimeScreen(localAnime.id, fromSource = true))
+                    return@launch
+                }
+
+                val animeKai = sourceManager.get(AnimeKaiSource.ID) as? AnimeKaiSource ?: AnimeKaiSource()
+                val searchResult = withContext(ioDispatcher) {
+                    animeKai.getSearchAnime(1, item.title, animeKai.getFilterList())
+                }
+
+                val normTarget = recommendationEngine.normalizeTitle(item.title)
+                val matchedAnime = searchResult.animes.firstOrNull { sAnime ->
+                    val normCandidate = recommendationEngine.normalizeTitle(sAnime.title)
+                    normTarget.isNotEmpty() && (normTarget == normCandidate || normCandidate.contains(normTarget) || normTarget.contains(normCandidate))
+                }
+                if (matchedAnime != null) {
+                    val localAnime = networkToLocalAnime.await(matchedAnime.toDomainAnime(AnimeKaiSource.ID))
+                    navigator.push(AnimeScreen(localAnime.id, fromSource = true))
+                } else {
+                    navigator.push(SearchTab(initialQuery = item.title))
+                }
+            } catch (e: Exception) {
+                logcat(LogPriority.ERROR, e) { "DiscoveryScreenModel failed to play/resolve: ${item.title}" }
+                navigator.push(SearchTab(initialQuery = item.title))
+            }
+        }
+    }
+
+    fun openAnimeDetails(animeId: Long, navigator: Navigator) {
+        navigator.push(AnimeScreen(animeId))
+    }
+}

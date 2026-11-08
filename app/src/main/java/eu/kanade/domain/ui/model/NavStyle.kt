@@ -10,6 +10,7 @@ import androidx.compose.ui.res.vectorResource
 import dev.icerock.moko.resources.StringResource
 import eu.kanade.presentation.util.Tab
 import eu.kanade.tachiyomi.R
+import eu.kanade.tachiyomi.ui.discovery.DiscoveryTab
 import eu.kanade.tachiyomi.ui.home.HomeTab
 import eu.kanade.tachiyomi.ui.library.anime.AnimeLibraryTab
 import eu.kanade.tachiyomi.ui.more.MoreTab
@@ -39,6 +40,7 @@ enum class NavStyle(
     val tabs: List<Tab>
         get() = listOf(
             HomeTab,
+            DiscoveryTab,
             ScheduleTab,
             SearchTab(),
             AnimeLibraryTab,
