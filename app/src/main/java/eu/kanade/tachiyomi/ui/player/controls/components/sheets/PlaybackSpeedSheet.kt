@@ -36,6 +36,7 @@ import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.InputChip
+import androidx.compose.material3.InputChipDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -46,6 +47,7 @@ import androidx.compose.ui.Modifier
 import eu.kanade.presentation.player.components.PlayerSheet
 import eu.kanade.presentation.player.components.SliderItem
 import eu.kanade.presentation.player.components.SwitchPreference
+import eu.kanade.presentation.theme.CinematicTokens
 import eu.kanade.tachiyomi.ui.player.settings.AudioPreferences
 import eu.kanade.tachiyomi.ui.player.settings.PlayerPreferences
 import `is`.xyz.mpv.MPVLib
@@ -107,6 +109,14 @@ fun PlaybackSpeedSheet(
                             selected = speed == it,
                             onClick = { onSpeedChange(it) },
                             label = { Text(stringResource(AYMR.strings.player_speed, it)) },
+                            colors = InputChipDefaults.inputChipColors(
+                                selectedContainerColor = CinematicTokens.CoralContainer.copy(alpha = 0.5f),
+                                selectedLabelColor = CinematicTokens.PrimaryCoral,
+                                selectedTrailingIconColor = CinematicTokens.PrimaryCoral,
+                                containerColor = CinematicTokens.SurfaceContainerHighest.copy(alpha = 0.5f),
+                                labelColor = CinematicTokens.TextPrimary,
+                                trailingIconColor = CinematicTokens.TextSecondary,
+                            ),
                             modifier = Modifier
                                 .animateItem(),
                             trailingIcon = {

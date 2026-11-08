@@ -24,9 +24,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreTime
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -34,6 +36,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import eu.kanade.presentation.theme.CinematicTokens
 import eu.kanade.tachiyomi.ui.player.PlayerViewModel.VideoTrack
 import kotlinx.collections.immutable.ImmutableList
 import tachiyomi.i18n.aniyomi.AYMR
@@ -57,7 +60,10 @@ fun AudioTracksSheet(
             TrackSheetTitle(
                 title = stringResource(AYMR.strings.pref_player_audio),
                 actions = {
-                    TextButton(onClick = onOpenDelayPanel) {
+                    TextButton(
+                        onClick = onOpenDelayPanel,
+                        colors = ButtonDefaults.textButtonColors(contentColor = CinematicTokens.PrimaryCoral),
+                    ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.extraSmall),
@@ -103,11 +109,16 @@ fun AudioTrackRow(
         RadioButton(
             selected = isSelected,
             onClick = onClick,
+            colors = RadioButtonDefaults.colors(
+                selectedColor = CinematicTokens.PrimaryCoral,
+                unselectedColor = CinematicTokens.TextSecondary,
+            ),
         )
         Text(
             title,
             fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.Normal,
             fontStyle = if (isSelected) FontStyle.Italic else FontStyle.Normal,
+            color = if (isSelected) CinematicTokens.PrimaryCoral else CinematicTokens.TextPrimary,
         )
     }
 }

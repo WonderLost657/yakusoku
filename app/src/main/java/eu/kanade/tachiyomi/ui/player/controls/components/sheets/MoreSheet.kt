@@ -40,8 +40,10 @@ import androidx.compose.material.icons.filled.KeyboardAlt
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Timer
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -60,10 +62,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import eu.kanade.presentation.player.components.PlayerSheet
+import eu.kanade.presentation.theme.CinematicTokens
 import eu.kanade.tachiyomi.ui.player.Decoder
 import eu.kanade.tachiyomi.ui.player.execute
 import eu.kanade.tachiyomi.ui.player.executeLongPress
@@ -96,6 +100,13 @@ fun MoreSheet(
     val audioPreferences = remember { Injekt.get<AudioPreferences>() }
     val statisticsPage by advancedPreferences.playerStatisticsPage().collectAsState()
 
+    val chipColors = FilterChipDefaults.filterChipColors(
+        selectedContainerColor = CinematicTokens.CoralContainer.copy(alpha = 0.5f),
+        selectedLabelColor = CinematicTokens.PrimaryCoral,
+        containerColor = CinematicTokens.SurfaceContainerHighest.copy(alpha = 0.5f),
+        labelColor = CinematicTokens.TextPrimary,
+    )
+
     PlayerSheet(
         onDismissRequest = onDismissRequest,
         modifier = modifier,
@@ -114,14 +125,20 @@ fun MoreSheet(
             ) {
                 Text(
                     text = stringResource(AYMR.strings.player_sheets_more_title),
-                    style = MaterialTheme.typography.headlineMedium,
+                    style = CinematicTokens.SectionHeadingStyle.copy(
+                        fontWeight = FontWeight.Bold,
+                        color = CinematicTokens.TextPrimary,
+                    ),
                 )
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.extraSmall),
                 ) {
                     var isSleepTimerDialogShown by remember { mutableStateOf(false) }
-                    TextButton(onClick = { isSleepTimerDialogShown = true }) {
+                    TextButton(
+                        onClick = { isSleepTimerDialogShown = true },
+                        colors = ButtonDefaults.textButtonColors(contentColor = CinematicTokens.PrimaryCoral),
+                    ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.extraSmall),
@@ -147,7 +164,10 @@ fun MoreSheet(
                             }
                         }
                     }
-                    TextButton(onClick = onEnterFiltersPanel) {
+                    TextButton(
+                        onClick = onEnterFiltersPanel,
+                        colors = ButtonDefaults.textButtonColors(contentColor = CinematicTokens.PrimaryCoral),
+                    ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.extraSmall),
@@ -168,6 +188,7 @@ fun MoreSheet(
                         selected = decoder == selectedDecoder,
                         onClick = { onSelectDecoder(decoder) },
                         label = { Text(text = decoder.title) },
+                        colors = chipColors,
                     )
                 }
             }
@@ -202,6 +223,7 @@ fun MoreSheet(
                             advancedPreferences.playerStatisticsPage().set(page)
                         },
                         selected = statisticsPage == page,
+                        colors = chipColors,
                     )
                 }
             }

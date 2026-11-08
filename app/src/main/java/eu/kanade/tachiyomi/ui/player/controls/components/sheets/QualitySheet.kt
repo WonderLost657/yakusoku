@@ -40,6 +40,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.player.components.PlayerSheet
+import eu.kanade.presentation.theme.CinematicTokens
 import eu.kanade.tachiyomi.animesource.model.Hoster
 import eu.kanade.tachiyomi.animesource.model.Video
 import tachiyomi.i18n.aniyomi.AYMR
@@ -94,7 +95,10 @@ fun QualitySheet(
         Column {
             Text(
                 text = stringResource(AYMR.strings.player_sheets_qualities_title),
-                style = MaterialTheme.typography.headlineMedium,
+                style = CinematicTokens.SectionHeadingStyle.copy(
+                    fontWeight = FontWeight.Bold,
+                    color = CinematicTokens.TextPrimary,
+                ),
                 modifier = Modifier.padding(
                     top = MaterialTheme.padding.medium,
                     start = MaterialTheme.padding.medium,
@@ -113,7 +117,9 @@ fun QualitySheet(
                         .padding(vertical = MaterialTheme.padding.medium),
                     contentAlignment = Alignment.Center,
                 ) {
-                    CircularProgressIndicator()
+                    CircularProgressIndicator(
+                        color = CinematicTokens.PrimaryCoral,
+                    )
                 }
             }
 
@@ -427,7 +433,7 @@ private fun VideoText(
         fontStyle = if (selected) FontStyle.Italic else FontStyle.Normal,
         fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Normal,
         style = MaterialTheme.typography.bodyMedium,
-        color = if (selected) MaterialTheme.colorScheme.primary else Color.Unspecified,
+        color = if (selected) CinematicTokens.PrimaryCoral else CinematicTokens.TextPrimary,
         maxLines = 6,
         overflow = TextOverflow.Ellipsis,
         modifier = modifier

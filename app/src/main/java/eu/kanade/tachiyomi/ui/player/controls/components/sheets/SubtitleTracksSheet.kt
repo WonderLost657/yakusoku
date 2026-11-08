@@ -28,7 +28,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreTime
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -36,8 +38,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import eu.kanade.presentation.theme.CinematicTokens
 import eu.kanade.tachiyomi.ui.player.PlayerViewModel.VideoTrack
 import kotlinx.collections.immutable.ImmutableList
 import tachiyomi.i18n.aniyomi.AYMR
@@ -62,7 +66,10 @@ fun SubtitlesSheet(
             TrackSheetTitle(
                 title = stringResource(AYMR.strings.pref_player_subtitle),
                 actions = {
-                    TextButton(onClick = onOpenSubtitleSettings) {
+                    TextButton(
+                        onClick = onOpenSubtitleSettings,
+                        colors = ButtonDefaults.textButtonColors(contentColor = CinematicTokens.PrimaryCoral),
+                    ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.extraSmall),
@@ -71,7 +78,10 @@ fun SubtitlesSheet(
                             Text(text = stringResource(AYMR.strings.player_sheets_track_palette))
                         }
                     }
-                    TextButton(onClick = onOpenSubtitleDelay) {
+                    TextButton(
+                        onClick = onOpenSubtitleDelay,
+                        colors = ButtonDefaults.textButtonColors(contentColor = CinematicTokens.PrimaryCoral),
+                    ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.extraSmall),
@@ -102,8 +112,15 @@ fun SubtitlesSheet(
                 verticalArrangement = Arrangement.spacedBy(MaterialTheme.padding.medium),
                 horizontalAlignment = Alignment.Start,
             ) {
-                Icon(Icons.Outlined.Info, null)
-                Text(stringResource(AYMR.strings.player_sheets_subtitles_footer_secondary_sid_no_styles))
+                Icon(
+                    imageVector = Icons.Outlined.Info,
+                    contentDescription = null,
+                    tint = CinematicTokens.TextSecondary,
+                )
+                Text(
+                    text = stringResource(AYMR.strings.player_sheets_subtitles_footer_secondary_sid_no_styles),
+                    style = CinematicTokens.LabelMediumStyle.copy(color = CinematicTokens.TextSecondary),
+                )
             }
         },
         modifier = modifier,
@@ -127,11 +144,17 @@ fun SubtitleTrackRow(
         Checkbox(
             checked = selected > -1,
             onCheckedChange = { _ -> onClick() },
+            colors = CheckboxDefaults.colors(
+                checkedColor = CinematicTokens.PrimaryCoral,
+                checkmarkColor = Color.White,
+                uncheckedColor = CinematicTokens.TextSecondary,
+            ),
         )
         Text(
             text = title,
             fontStyle = if (selected > -1) FontStyle.Italic else FontStyle.Normal,
             fontWeight = if (selected > -1) FontWeight.ExtraBold else FontWeight.Normal,
+            color = if (selected > -1) CinematicTokens.PrimaryCoral else CinematicTokens.TextPrimary,
         )
         Spacer(modifier = Modifier.weight(1f))
         if (selected != -1) {
@@ -139,6 +162,7 @@ fun SubtitleTrackRow(
                 text = "#${selected + 1}",
                 fontStyle = if (selected > -1) FontStyle.Italic else FontStyle.Normal,
                 fontWeight = if (selected > -1) FontWeight.ExtraBold else FontWeight.Normal,
+                color = CinematicTokens.PrimaryCoral,
             )
         }
     }

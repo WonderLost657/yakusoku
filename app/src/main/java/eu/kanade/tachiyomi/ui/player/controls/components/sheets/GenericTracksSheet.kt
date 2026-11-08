@@ -37,8 +37,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.player.components.PlayerSheet
+import eu.kanade.presentation.theme.CinematicTokens
 import eu.kanade.tachiyomi.ui.player.PlayerViewModel.VideoTrack
 import kotlinx.collections.immutable.ImmutableList
 import tachiyomi.i18n.aniyomi.AYMR
@@ -97,9 +99,16 @@ fun AddTrackRow(
             Icon(
                 imageVector = Icons.Default.Add,
                 contentDescription = null,
-                modifier = Modifier.size(32.dp),
+                modifier = Modifier.size(24.dp),
+                tint = CinematicTokens.PrimaryCoral,
             )
-            Text(text = title)
+            Text(
+                text = title,
+                style = CinematicTokens.LabelMediumStyle.copy(
+                    fontWeight = FontWeight.Medium,
+                    color = CinematicTokens.TextPrimary,
+                ),
+            )
         }
         actions()
     }
@@ -147,7 +156,10 @@ fun TrackSheetTitle(
     ) {
         Text(
             text = title,
-            style = MaterialTheme.typography.headlineMedium,
+            style = CinematicTokens.SectionHeadingStyle.copy(
+                fontWeight = FontWeight.Bold,
+                color = CinematicTokens.TextPrimary,
+            ),
         )
         Row(
             verticalAlignment = Alignment.CenterVertically,

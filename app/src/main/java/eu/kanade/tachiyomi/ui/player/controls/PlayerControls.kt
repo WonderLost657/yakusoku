@@ -169,12 +169,12 @@ fun PlayerControls(
                     .fillMaxSize()
                     .background(
                         Brush.verticalGradient(
-                            0f to Color(0xFF08090B).copy(alpha = 0.90f),
-                            0.15f to Color(0xFF08090B).copy(alpha = 0.40f),
+                            0f to CinematicTokens.CanvasDeepDark.copy(alpha = 0.90f),
+                            0.15f to CinematicTokens.CanvasDeepDark.copy(alpha = 0.40f),
                             0.30f to Color.Transparent,
                             0.70f to Color.Transparent,
-                            0.85f to Color(0xFF08090B).copy(alpha = 0.50f),
-                            1f to Color(0xFF08090B).copy(alpha = 0.95f),
+                            0.85f to CinematicTokens.CanvasDeepDark.copy(alpha = 0.50f),
+                            1f to CinematicTokens.CanvasDeepDark.copy(alpha = 0.95f),
                         ),
                         alpha = transparentOverlay,
                     )

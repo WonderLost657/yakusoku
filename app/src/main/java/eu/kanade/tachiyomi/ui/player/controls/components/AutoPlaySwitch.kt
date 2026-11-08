@@ -27,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import eu.kanade.presentation.theme.CinematicTokens
 import eu.kanade.tachiyomi.ui.player.controls.LocalPlayerButtonsClickEvent
 
 @Composable
@@ -51,15 +52,14 @@ fun AutoPlaySwitch(
     val (thumbIcon, thumbColor, trackColor) = if (isChecked) {
         Triple(
             Icons.Filled.PlayCircle,
-            MaterialTheme.colorScheme.primary,
-            MaterialTheme.colorScheme.secondaryContainer,
-
+            CinematicTokens.PrimaryCoral,
+            CinematicTokens.CoralContainer.copy(alpha = 0.60f),
         )
     } else {
         Triple(
             Icons.Filled.PauseCircle,
-            Color.White,
-            Color.LightGray,
+            CinematicTokens.TextSecondary,
+            CinematicTokens.SurfaceContainerHighest.copy(alpha = 0.60f),
         )
     }
 
