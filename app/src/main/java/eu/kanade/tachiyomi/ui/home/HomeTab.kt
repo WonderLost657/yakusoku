@@ -135,6 +135,7 @@ data object HomeTab : Tab {
                         val bottomClearance = 128.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
                         LazyColumn(
                             modifier = Modifier.fillMaxSize(),
+                            verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(16.dp),
                             contentPadding = PaddingValues(bottom = bottomClearance),
                         ) {
                             // 1. Featured Spotlight Carousel

@@ -77,9 +77,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
+import eu.kanade.presentation.theme.CinematicEmptyState
 import eu.kanade.presentation.theme.CinematicFilterChip
+import eu.kanade.presentation.theme.CinematicGenreChip
 import eu.kanade.presentation.theme.CinematicIconButton
 import eu.kanade.presentation.theme.CinematicPosterCard
+import eu.kanade.presentation.theme.CinematicPosterPlaceholder
 import eu.kanade.presentation.theme.CinematicPrimaryButton
 import eu.kanade.presentation.theme.CinematicSecondaryButton
 import eu.kanade.presentation.theme.CinematicShimmerBox
@@ -220,10 +223,10 @@ fun SearchGenreFilterRow(
     ) {
         items(genres, key = { it }) { genre ->
             val isSelected = (genre == selectedGenre)
-            CinematicFilterChip(
+            CinematicGenreChip(
+                text = genre,
                 selected = isSelected,
                 onClick = { onSelectGenre(genre) },
-                label = genre,
             )
         }
     }
@@ -270,7 +273,7 @@ fun ConsolidatedFranchiseBanner(
                             modifier = Modifier
                                 .size(8.dp)
                                 .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.primaryContainer),
+                                .background(CinematicTokens.PrimaryCoral),
                         )
                         Text(
                             text = "Live Match",
@@ -281,8 +284,8 @@ fun ConsolidatedFranchiseBanner(
                         )
                         CinematicTag(
                             text = "$franchiseCount FRANCHISES",
-                            backgroundColor = CinematicTokens.SecondaryContainer,
-                            textColor = CinematicTokens.OnSecondaryContainer,
+                            backgroundColor = CinematicTokens.CoralContainer,
+                            textColor = CinematicTokens.PrimaryCoral,
                         )
                     }
                 }
@@ -301,7 +304,7 @@ fun ConsolidatedFranchiseBanner(
 }
 
 // =============================================================================
-// 4. 2-Column Consolidated Poster Grid
+// 4. Responsive Consolidated Poster Grid (Phone & Tablet)
 // =============================================================================
 
 @Composable
@@ -311,7 +314,7 @@ fun SearchAnimeGrid(
     modifier: Modifier = Modifier,
 ) {
     LazyVerticalGrid(
-        columns = GridCells.Fixed(2),
+        columns = GridCells.Adaptive(minSize = 150.dp),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -327,7 +330,7 @@ fun SearchAnimeGrid(
             )
         }
 
-        item {
+        item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
             Spacer(modifier = Modifier.height(96.dp))
         }
     }
@@ -361,8 +364,8 @@ fun SearchAnimeCard(
                     if (isGrouped) {
                         CinematicTag(
                             text = "✨ Master",
-                            backgroundColor = MaterialTheme.colorScheme.primaryContainer,
-                            textColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                            backgroundColor = CinematicTokens.CoralContainer,
+                            textColor = CinematicTokens.PrimaryCoral,
                         )
                     } else {
                         Spacer(modifier = Modifier.size(1.dp))
@@ -389,8 +392,8 @@ fun SearchAnimeCard(
                         if (!item.score.isNullOrBlank()) {
                             CinematicTag(
                                 text = "★ ${item.score}",
-                                backgroundColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f),
-                                textColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                backgroundColor = CinematicTokens.CoralContainer.copy(alpha = 0.9f),
+                                textColor = CinematicTokens.PrimaryCoral,
                             )
                         }
                     }
@@ -398,8 +401,8 @@ fun SearchAnimeCard(
                     val formatBadge = item.format ?: "TV"
                     CinematicTag(
                         text = formatBadge.uppercase(),
-                        backgroundColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f),
-                        textColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        backgroundColor = CinematicTokens.CoralContainer.copy(alpha = 0.9f),
+                        textColor = CinematicTokens.PrimaryCoral,
                     )
                 }
             },
@@ -435,7 +438,7 @@ fun SearchAnimeCard(
                 text = japaneseTitle,
                 style = CinematicTokens.JapaneseSubtitleStyle.copy(
                     fontSize = 10.sp,
-                    color = MaterialTheme.colorScheme.primaryContainer,
+                    color = CinematicTokens.PrimaryCoral,
                 ),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -526,31 +529,16 @@ fun SearchSuggestionsTray(
 @Composable
 fun SearchLoadingSkeleton(modifier: Modifier = Modifier) {
     LazyVerticalGrid(
-        columns = GridCells.Fixed(2),
+        columns = GridCells.Adaptive(minSize = 150.dp),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         modifier = modifier.fillMaxSize(),
     ) {
-        items(6) {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                CinematicShimmerBox(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .aspectRatio(CinematicTokens.PosterAspectRatio),
-                    shape = CinematicTokens.ShapePoster,
-                )
-                CinematicShimmerBox(
-                    modifier = Modifier
-                        .fillMaxWidth(0.85f)
-                        .height(14.dp),
-                )
-                CinematicShimmerBox(
-                    modifier = Modifier
-                        .fillMaxWidth(0.5f)
-                        .height(12.dp),
-                )
-            }
+        items(8) {
+            CinematicPosterPlaceholder(
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
     }
 }
@@ -565,46 +553,14 @@ fun SearchEmptyState(
         contentAlignment = Alignment.Center,
         modifier = modifier
             .fillMaxSize()
-            .padding(32.dp),
+            .padding(24.dp),
     ) {
-        CinematicSurface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = CinematicTokens.ShapeLarge,
-            backgroundColor = CinematicTokens.SurfaceContainer,
-        ) {
-            Column(
-                modifier = Modifier.padding(24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(14.dp),
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.Search,
-                    contentDescription = null,
-                    tint = CinematicTokens.PrimaryCoral,
-                    modifier = Modifier.size(44.dp),
-                )
-
-                Text(
-                    text = message,
-                    style = CinematicTokens.AnimeTitleMediumStyle,
-                    color = CinematicTokens.TextPrimary,
-                    textAlign = TextAlign.Center,
-                )
-
-                Text(
-                    text = "Try searching for another anime title, Japanese alternate name, or character.",
-                    style = CinematicTokens.BodySmallStyle,
-                    color = CinematicTokens.TextSecondary,
-                    textAlign = TextAlign.Center,
-                )
-
-                if (onReset != null) {
-                    CinematicPrimaryButton(
-                        text = "Reset Search",
-                        onClick = onReset,
-                    )
-                }
-            }
-        }
+        CinematicEmptyState(
+            title = message,
+            subtitle = "Try searching for another anime title, Japanese alternate name, or franchise.",
+            icon = Icons.Outlined.Search,
+            actionText = if (onReset != null) "Reset Search" else null,
+            onActionClick = onReset,
+        )
     }
 }

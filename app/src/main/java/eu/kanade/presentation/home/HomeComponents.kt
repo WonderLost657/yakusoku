@@ -19,6 +19,7 @@ package eu.kanade.presentation.home
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -72,13 +73,23 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import androidx.compose.material.icons.filled.Star
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import coil3.compose.AsyncImage
+import eu.kanade.presentation.theme.CinematicBadge
+import eu.kanade.presentation.theme.CinematicBadgeVariant
+import eu.kanade.presentation.theme.CinematicEmptyState
 import eu.kanade.presentation.theme.CinematicEpisodeCard
+import eu.kanade.presentation.theme.CinematicErrorState
 import eu.kanade.presentation.theme.CinematicIconButton
+import eu.kanade.presentation.theme.CinematicLandscapePlaceholder
+import eu.kanade.presentation.theme.CinematicLinearProgressIndicator
 import eu.kanade.presentation.theme.CinematicPosterCard
+import eu.kanade.presentation.theme.CinematicPosterPlaceholder
 import eu.kanade.presentation.theme.CinematicPrimaryButton
+import eu.kanade.presentation.theme.CinematicRailPlaceholder
 import eu.kanade.presentation.theme.CinematicSecondaryButton
+import eu.kanade.presentation.theme.CinematicSectionHeader
 import eu.kanade.presentation.theme.CinematicShimmerBox
 import eu.kanade.presentation.theme.CinematicSurface
 import eu.kanade.presentation.theme.CinematicTag
@@ -253,14 +264,21 @@ fun AnimeHeroSlide(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.padding(bottom = 6.dp),
             ) {
-                CinematicTag(
+                CinematicBadge(
                     text = "TOP 1 IN ANIME TODAY",
-                    backgroundColor = CinematicTokens.CoralContainer,
-                    textColor = CinematicTokens.PrimaryCoral,
+                    variant = CinematicBadgeVariant.Primary,
+                    leadingIcon = Icons.Filled.Star,
                 )
 
                 item.score?.let { score ->
                     RatingBadge(score = score)
+                }
+
+                item.format?.let { format ->
+                    CinematicBadge(
+                        text = format.uppercase(),
+                        variant = CinematicBadgeVariant.Outline,
+                    )
                 }
             }
 
@@ -341,13 +359,18 @@ fun AnimeHeroSlide(
 fun SectionHeader(
     title: String,
     modifier: Modifier = Modifier,
+    subtitle: String? = null,
+    badgeText: String? = null,
+    actionText: String? = null,
+    onActionClick: (() -> Unit)? = null,
 ) {
-    Text(
-        text = title,
-        style = CinematicTokens.sectionTitleStyle(),
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+    CinematicSectionHeader(
+        title = title,
+        subtitle = subtitle,
+        badgeText = badgeText,
+        actionText = actionText,
+        onActionClick = onActionClick,
+        modifier = modifier,
     )
 }
 
@@ -367,7 +390,11 @@ fun AnimeContentRail(
     if (items.isEmpty()) return
 
     Column(modifier = modifier.fillMaxWidth()) {
-        SectionHeader(title = title)
+        SectionHeader(
+            title = title,
+            subtitle = if (showExplanation) "Curated for you" else null,
+            badgeText = if (items.isNotEmpty()) "${items.size}" else null,
+        )
         LazyRow(
             contentPadding = PaddingValues(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -402,7 +429,10 @@ fun AnimeRankedContentRail(
     if (items.isEmpty()) return
 
     Column(modifier = modifier.fillMaxWidth()) {
-        SectionHeader(title = title)
+        SectionHeader(
+            title = title,
+            badgeText = "TOP 10",
+        )
         LazyRow(
             contentPadding = PaddingValues(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(24.dp),
@@ -515,10 +545,9 @@ fun AnimePosterCard(
             },
             bottomOverlay = {
                 val formatBadge = item.format ?: "TV"
-                CinematicTag(
+                CinematicBadge(
                     text = formatBadge.uppercase(),
-                    backgroundColor = CinematicTokens.PrimaryCoral.copy(alpha = 0.9f),
-                    textColor = Color.White,
+                    variant = CinematicBadgeVariant.Primary,
                 )
             },
         ) {
@@ -550,7 +579,10 @@ fun AnimePosterCard(
         if (subtitle.isNotBlank()) {
             Text(
                 text = subtitle,
-                style = CinematicTokens.cardSubtitleStyle(),
+                style = CinematicTokens.cardSubtitleStyle().copy(
+                    fontSize = 11.sp,
+                    color = CinematicTokens.TextSecondary,
+                ),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -558,15 +590,10 @@ fun AnimePosterCard(
 
         // Recommendation explanation tag
         if (showExplanation && !item.explanation.isNullOrBlank()) {
-            Spacer(modifier = Modifier.height(2.dp))
-            Text(
+            Spacer(modifier = Modifier.height(3.dp))
+            CinematicBadge(
                 text = item.explanation,
-                style = CinematicTokens.LabelTagStyle.copy(
-                    fontSize = 10.sp,
-                    color = CinematicTokens.PrimaryCoral,
-                ),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+                variant = CinematicBadgeVariant.Secondary,
             )
         }
     }
@@ -586,7 +613,10 @@ fun ContinueWatchingRail(
     if (items.isEmpty()) return
 
     Column(modifier = modifier.fillMaxWidth()) {
-        SectionHeader(title = stringResource(AYMR.strings.home_continue_watching))
+        SectionHeader(
+            title = stringResource(AYMR.strings.home_continue_watching),
+            badgeText = "${items.size}",
+        )
         LazyRow(
             contentPadding = PaddingValues(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -625,17 +655,18 @@ fun ContinueWatchingCard(
             centerOverlay = {
                 Box(
                     modifier = Modifier
-                        .size(40.dp)
+                        .size(42.dp)
                         .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.95f))
+                        .background(CinematicTokens.SurfaceContainerLowest.copy(alpha = 0.85f))
+                        .border(BorderStroke(1.dp, CinematicTokens.SubtleBorder), CircleShape)
                         .clickable(onClick = onResumeClick),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
                         imageVector = Icons.Default.PlayArrow,
                         contentDescription = "Resume",
-                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                        modifier = Modifier.size(20.dp),
+                        tint = CinematicTokens.PrimaryCoral,
+                        modifier = Modifier.size(22.dp),
                     )
                 }
             },
@@ -654,7 +685,7 @@ fun ContinueWatchingCard(
         Text(
             text = item.animeTitle,
             style = CinematicTokens.AnimeTitleMediumStyle.copy(
-                fontSize = 12.sp,
+                fontSize = 13.sp,
                 fontWeight = FontWeight.Bold,
             ),
             maxLines = 1,
@@ -663,15 +694,30 @@ fun ContinueWatchingCard(
 
         Spacer(modifier = Modifier.height(2.dp))
 
-        Text(
-            text = "Episode ${if (item.episodeNumber > 0) item.episodeNumber.toInt() else 1}",
-            style = CinematicTokens.BodySmallStyle.copy(
-                fontSize = 10.sp,
-                color = CinematicTokens.TextSecondary,
-            ),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Text(
+                text = "Episode ${if (item.episodeNumber > 0) item.episodeNumber.toInt() else 1}",
+                style = CinematicTokens.BodySmallStyle.copy(
+                    fontSize = 11.sp,
+                    color = CinematicTokens.TextSecondary,
+                ),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (item.progressPercent > 0f) {
+                Text(
+                    text = "• ${(item.progressPercent * 100).toInt()}%",
+                    style = CinematicTokens.BodySmallStyle.copy(
+                        fontSize = 11.sp,
+                        color = CinematicTokens.PrimaryCoral,
+                        fontWeight = FontWeight.SemiBold,
+                    ),
+                )
+            }
+        }
     }
 }
 
@@ -685,6 +731,7 @@ fun HomeLoadingSkeleton(modifier: Modifier = Modifier) {
         modifier = modifier
             .fillMaxSize()
             .padding(bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
         // Hero placeholder
         CinematicShimmerBox(
@@ -694,44 +741,17 @@ fun HomeLoadingSkeleton(modifier: Modifier = Modifier) {
             shape = RoundedCornerShape(0.dp),
         )
 
-        Spacer(modifier = Modifier.height(24.dp))
-
-        // Section Title Placeholder
-        CinematicShimmerBox(
-            modifier = Modifier
-                .padding(horizontal = 16.dp)
-                .width(160.dp)
-                .height(20.dp),
+        // Continue watching landscape shimmer rail
+        CinematicRailPlaceholder(
+            itemCount = 3,
+            isLandscape = true,
         )
 
-        Spacer(modifier = Modifier.height(12.dp))
-
-        // Horizontal Row Placeholder
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            modifier = Modifier.padding(horizontal = 16.dp),
-        ) {
-            repeat(4) {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    CinematicShimmerBox(
-                        modifier = Modifier
-                            .width(CinematicTokens.PosterWidth)
-                            .aspectRatio(CinematicTokens.PosterAspectRatio),
-                        shape = CinematicTokens.ShapePoster,
-                    )
-                    CinematicShimmerBox(
-                        modifier = Modifier
-                            .width(110.dp)
-                            .height(14.dp),
-                    )
-                    CinematicShimmerBox(
-                        modifier = Modifier
-                            .width(70.dp)
-                            .height(12.dp),
-                    )
-                }
-            }
-        }
+        // Poster rails shimmer
+        CinematicRailPlaceholder(
+            itemCount = 4,
+            isLandscape = false,
+        )
     }
 }
 
@@ -740,43 +760,11 @@ fun AnimeContentRailSkeleton(
     title: String? = null,
     modifier: Modifier = Modifier,
 ) {
-    Column(modifier = modifier.fillMaxWidth()) {
-        if (title != null) {
-            SectionHeader(title = title)
-        } else {
-            CinematicShimmerBox(
-                modifier = Modifier
-                    .padding(horizontal = 16.dp, vertical = 12.dp)
-                    .width(140.dp)
-                    .height(20.dp),
-            )
-        }
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            modifier = Modifier.padding(horizontal = 16.dp),
-        ) {
-            repeat(4) {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    CinematicShimmerBox(
-                        modifier = Modifier
-                            .width(CinematicTokens.PosterWidth)
-                            .aspectRatio(CinematicTokens.PosterAspectRatio),
-                        shape = CinematicTokens.ShapePoster,
-                    )
-                    CinematicShimmerBox(
-                        modifier = Modifier
-                            .width(100.dp)
-                            .height(14.dp),
-                    )
-                    CinematicShimmerBox(
-                        modifier = Modifier
-                            .width(60.dp)
-                            .height(12.dp),
-                    )
-                }
-            }
-        }
-    }
+    CinematicRailPlaceholder(
+        itemCount = 4,
+        isLandscape = false,
+        modifier = modifier,
+    )
 }
 
 @Composable
@@ -785,41 +773,11 @@ fun HomeErrorState(
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier = modifier
-            .fillMaxSize()
-            .padding(24.dp),
-    ) {
-        CinematicSurface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = CinematicTokens.ShapeLarge,
-            backgroundColor = CinematicTokens.SurfaceContainer,
-        ) {
-            Column(
-                modifier = Modifier.padding(24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.ErrorOutline,
-                    contentDescription = null,
-                    tint = CinematicTokens.PrimaryCoral,
-                    modifier = Modifier.size(44.dp),
-                )
-
-                Text(
-                    text = message,
-                    style = CinematicTokens.BodyMediumStyle,
-                    color = CinematicTokens.TextPrimary,
-                    textAlign = TextAlign.Center,
-                )
-
-                CinematicPrimaryButton(
-                    text = stringResource(MR.strings.action_retry),
-                    onClick = onRetry,
-                )
-            }
-        }
-    }
+    CinematicErrorState(
+        message = message,
+        title = "Unable to Load Home Feed",
+        onRetry = onRetry,
+        retryText = stringResource(MR.strings.action_retry),
+        modifier = modifier.fillMaxSize(),
+    )
 }

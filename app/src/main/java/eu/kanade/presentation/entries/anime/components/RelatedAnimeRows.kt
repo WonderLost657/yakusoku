@@ -18,12 +18,15 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import eu.kanade.presentation.browse.InLibraryBadge
 import eu.kanade.presentation.library.components.CommonEntryItemDefaults
 import eu.kanade.presentation.library.components.EntryComfortableGridItem
 import eu.kanade.presentation.library.components.EntryCompactGridItem
+import eu.kanade.presentation.theme.CinematicTokens
 import tachiyomi.domain.entries.anime.model.Anime
 import tachiyomi.domain.entries.anime.model.AnimeRelationGroup
 import tachiyomi.domain.entries.anime.model.asAnimeCover
@@ -79,7 +82,11 @@ fun RelatedAnimeRows(
                                 Column {
                                     Text(
                                         text = relation.name,
-                                        style = MaterialTheme.typography.titleSmall,
+                                        style = CinematicTokens.LabelMediumStyle.copy(
+                                            fontWeight = FontWeight.SemiBold,
+                                            fontSize = 13.sp,
+                                        ),
+                                        color = CinematicTokens.TextPrimary,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                     )
@@ -116,7 +123,11 @@ fun RelatedAnimeRows(
         multis.forEach { relation ->
             Text(
                 text = relation.name,
-                style = MaterialTheme.typography.titleSmall,
+                style = CinematicTokens.LabelMediumStyle.copy(
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 13.sp,
+                ),
+                color = CinematicTokens.TextPrimary,
                 modifier = Modifier.padding(
                     start = MaterialTheme.padding.small,
                     end = MaterialTheme.padding.small,

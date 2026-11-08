@@ -11,6 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import eu.kanade.presentation.theme.CinematicTokens
 import eu.kanade.tachiyomi.animesource.model.FetchType
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
@@ -54,8 +55,8 @@ fun ItemHeader(
                 }
                 pluralStringResource(pluralCount, count = itemCount, itemCount)
             },
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onBackground,
+            style = CinematicTokens.SectionHeadingStyle,
+            color = CinematicTokens.TextPrimary,
         )
 
         MissingItemsWarning(missingItemsCount)

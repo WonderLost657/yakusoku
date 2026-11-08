@@ -12,39 +12,39 @@ import eu.kanade.presentation.theme.CinematicTokens
 internal object TachiyomiColorScheme : BaseColorScheme() {
 
     override val darkScheme = darkColorScheme(
-        primary = CinematicTokens.PrimaryCoral, // #F55D69 (Stitch primary)
+        primary = CinematicTokens.PrimaryCoral, // #E85D75 (Yakusoku cinematic coral accent)
         onPrimary = CinematicTokens.OnPrimaryCoral, // #FFFFFF
-        primaryContainer = CinematicTokens.PrimaryCoral, // #F55D69 (Stitch primary container)
+        primaryContainer = CinematicTokens.PrimaryCoral, // #E85D75
         onPrimaryContainer = CinematicTokens.OnPrimaryContainer, // #5B0012
         inversePrimary = Color(0xFFFFB4AB),
-        secondary = Color(0xFFFBB4B7), // Stitch secondary
+        secondary = Color(0xFFFBB4B7),
         onSecondary = Color(0xFF44292B),
-        secondaryContainer = CinematicTokens.SecondaryContainer, // #6A383B (Stitch secondary container)
+        secondaryContainer = CinematicTokens.SecondaryContainer, // #381C24
         onSecondaryContainer = CinematicTokens.OnSecondaryContainer, // #E7A3A6
         tertiary = CinematicTokens.AccentGold, // #FFB800 (Star Gold)
         onTertiary = Color(0xFF432C00),
         tertiaryContainer = Color(0xFF604100),
         onTertiaryContainer = Color(0xFFFFDF9E),
-        background = CinematicTokens.Background, // #111318 (Stitch background)
-        onBackground = CinematicTokens.TextPrimary, // #E2E2E9 (Stitch primary text)
-        surface = Color(0xFF111318), // #111318 (Stitch surface)
-        onSurface = CinematicTokens.TextPrimary, // #E2E2E9
-        surfaceVariant = CinematicTokens.SurfaceContainerHighest, // #33353A
-        onSurfaceVariant = CinematicTokens.TextSecondary, // #A5A5AD (Stitch secondary text)
+        background = CinematicTokens.Background, // #09090B (Deep Obsidian Dark)
+        onBackground = CinematicTokens.TextPrimary, // #F5F5F7 (Crisp high-contrast text)
+        surface = CinematicTokens.Surface, // #141418 (Cinematic dark surface)
+        onSurface = CinematicTokens.TextPrimary, // #F5F5F7
+        surfaceVariant = CinematicTokens.SurfaceContainerHighest, // #24242C
+        onSurfaceVariant = CinematicTokens.TextSecondary, // #A1A1AA (Secondary text)
         surfaceTint = CinematicTokens.PrimaryCoral,
         inverseSurface = CinematicTokens.TextPrimary,
         inverseOnSurface = CinematicTokens.Background,
-        error = Color(0xFFFFB4AB),
+        error = CinematicTokens.Error, // #FF5252
         onError = Color(0xFF690005),
         errorContainer = Color(0xFF93000A),
         onErrorContainer = Color(0xFFFFDAD6),
-        outline = CinematicTokens.SubtleBorder, // #282A33 (Stitch subtle border)
-        outlineVariant = CinematicTokens.OutlineVariant, // #594141
-        surfaceContainerLowest = CinematicTokens.SurfaceContainerLowest, // #0C0E13
-        surfaceContainerLow = Color(0xFF191B21), // #191B21
-        surfaceContainer = CinematicTokens.SurfaceContainer, // #1E2025
-        surfaceContainerHigh = CinematicTokens.ElevatedSurface, // #282A2F
-        surfaceContainerHighest = CinematicTokens.SurfaceContainerHighest, // #33353A
+        outline = CinematicTokens.SubtleBorder, // #292930 (Subtle border/divider)
+        outlineVariant = CinematicTokens.OutlineVariant, // #40404C
+        surfaceContainerLowest = CinematicTokens.SurfaceContainerLowest, // #0C0C0E
+        surfaceContainerLow = Color(0xFF101014),
+        surfaceContainer = CinematicTokens.SurfaceContainer, // #18181E
+        surfaceContainerHigh = CinematicTokens.ElevatedSurface, // #1C1C22
+        surfaceContainerHighest = CinematicTokens.SurfaceContainerHighest, // #24242C
     )
 
     override val lightScheme = lightColorScheme(

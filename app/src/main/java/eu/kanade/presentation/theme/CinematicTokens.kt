@@ -49,54 +49,60 @@ import androidx.compose.ui.unit.sp
 object CinematicTokens {
 
     // =========================================================================
-    // 1. Canonical Reference Palette (Google Stitch Master Tokens)
+    // 1. Canonical Reference Palette (Deep Dark Cinematic Master Tokens)
     // =========================================================================
 
-    /** Background: Authoritative dark canvas base tone (#111318) */
-    val Background = Color(0xFF111318)
+    /** Background: Authoritative deep obsidian dark canvas (#09090B) */
+    val Background = Color(0xFF09090B)
 
-    /** Surface: Card containers and primary content rail surfaces (#1A1B21) */
-    val Surface = Color(0xFF1A1B21)
+    /** Surface: Card containers and primary content rail surfaces (#141418) */
+    val Surface = Color(0xFF141418)
 
-    /** Surface Container: General containers, search input backgrounds, and chips (#1E2025) */
-    val SurfaceContainer = Color(0xFF1E2025)
+    /** Surface Container: General containers, search input backgrounds, and chips (#18181E) */
+    val SurfaceContainer = Color(0xFF18181E)
 
-    /** Elevated Surface: Modal bottom sheets, dialogs, and elevated action panels (#282A2F) */
-    val ElevatedSurface = Color(0xFF282A2F)
+    /** Elevated Surface: Modal bottom sheets, dialogs, and elevated action panels (#1C1C22) */
+    val ElevatedSurface = Color(0xFF1C1C22)
 
-    /** Primary Coral: Signature Torii gate horizon accent, CTA buttons, active tabs, progress (#F55D69) */
-    val PrimaryCoral = Color(0xFFF55D69)
+    /** Primary Coral: Signature Torii gate horizon accent, CTA buttons, active tabs, progress (#E85D75) */
+    val PrimaryCoral = Color(0xFFE85D75)
 
-    /** Coral Container: Subdued deep red surface for selected pills and active tags (#3D1418) */
-    val CoralContainer = Color(0xFF3D1418)
+    /** Coral Container: Subdued deep red surface for selected pills and active tags (#38141A) */
+    val CoralContainer = Color(0xFF38141A)
 
     /** Accent Gold: Community ratings, score stars, and golden premiere badges (#FFB800) */
     val AccentGold = Color(0xFFFFB800)
 
-    /** Primary Text: Crisp, high-contrast primary typography (#E2E2E9) */
-    val TextPrimary = Color(0xFFE2E2E9)
+    /** Primary Text: Crisp, high-contrast primary typography (#F5F5F7) */
+    val TextPrimary = Color(0xFFF5F5F7)
 
-    /** Secondary Text: Subtitles, metadata labels, and inactive iconography (#A5A5AD) */
-    val TextSecondary = Color(0xFFA5A5AD)
+    /** Secondary Text: Subtitles, metadata labels, and inactive iconography (#A1A1AA) */
+    val TextSecondary = Color(0xFFA1A1AA)
 
-    /** Subtle Border: Restrained 1dp charcoal-slate outline for clean subtle boundary definition (#282A33) */
-    val SubtleBorder = Color(0xFF282A33)
+    /** Muted Text: Deeply subordinated labels, timestamps, and placeholder copy (#71717A) */
+    val TextMuted = Color(0xFF71717A)
+
+    /** Subtle Border: Restrained 1dp charcoal-slate outline for clean subtle boundary definition (#292930) */
+    val SubtleBorder = Color(0xFF292930)
+
+    /** Divider: Semantic boundary line matching SubtleBorder (#292930) */
+    val Divider = SubtleBorder
 
     // =========================================================================
     // Specialized Tones with Clear Semantic Roles
     // =========================================================================
 
-    /** Canvas Deep Dark: Master logo squircle & 0-light MPV video player canvas (#08090B) */
-    val CanvasDeepDark = Color(0xFF08090B)
+    /** Canvas Deep Dark: Master logo squircle & 0-light MPV video player canvas (#050507) */
+    val CanvasDeepDark = Color(0xFF050507)
 
-    /** Surface Container Lowest: Deepest surface for video frame previews and badge backing (#0C0E13) */
-    val SurfaceContainerLowest = Color(0xFF0C0E13)
+    /** Surface Container Lowest: Deepest surface for video frame previews and badge backing (#0C0C0E) */
+    val SurfaceContainerLowest = Color(0xFF0C0C0E)
 
-    /** Surface Container Highest: Elevated surface variant, inactive progress tracks, and switches (#33353A) */
-    val SurfaceContainerHighest = Color(0xFF33353A)
+    /** Surface Container Highest: Elevated surface variant, inactive progress tracks, and switches (#24242C) */
+    val SurfaceContainerHighest = Color(0xFF24242C)
 
-    /** Secondary Container: Deep rose container for "NEW SOON" badges and franchise sync pills (#6A383B) */
-    val SecondaryContainer = Color(0xFF6A383B)
+    /** Secondary Container: Deep rose/wine container for "NEW SOON" badges and franchise sync pills (#381C24) */
+    val SecondaryContainer = Color(0xFF381C24)
 
     /** On Primary Container: Deep text on coral container (#5B0012) */
     val OnPrimaryContainer = Color(0xFF5B0012)
@@ -107,11 +113,17 @@ object CinematicTokens {
     /** On Primary Coral: Pure white text/icon color for high-emphasis coral buttons (#FFFFFF) */
     val OnPrimaryCoral = Color(0xFFFFFFFF)
 
-    /** Warm Ivory: Logo lettering, brand wordmark, and crisp light elements (#F4EEE6) */
-    val WarmIvory = Color(0xFFF4EEE6)
+    /** Warm Ivory: Logo lettering, brand wordmark, and crisp light elements (#F5F5F7) */
+    val WarmIvory = Color(0xFFF5F5F7)
 
-    /** Outline Variant: Muted secondary border for active filter chips and focus rings (#594141) */
-    val OutlineVariant = Color(0xFF594141)
+    /** Outline Variant: Muted secondary border for active filter chips and focus rings (#40404C) */
+    val OutlineVariant = Color(0xFF40404C)
+
+    // Semantic status colors
+    val Success = Color(0xFF3ECF8E)
+    val Warning = AccentGold
+    val Error = Color(0xFFFF5252)
+    val Info = Color(0xFF4A90E2)
 
     // =========================================================================
     // Backward-Compatibility Aliases
@@ -137,6 +149,7 @@ object CinematicTokens {
     // 2. Corner Radii & Geometries
     // =========================================================================
 
+    val RadiusXSmall: Dp = 4.dp
     val RadiusSmall: Dp = 6.dp
     val RadiusMedium: Dp = 10.dp
     val RadiusPoster: Dp = 12.dp
@@ -145,6 +158,7 @@ object CinematicTokens {
     val RadiusPill: Dp = 24.dp
     val RadiusFull: Dp = 999.dp
 
+    val ShapeXSmall = RoundedCornerShape(RadiusXSmall)
     val ShapeSmall = RoundedCornerShape(RadiusSmall)
     val ShapeMedium = RoundedCornerShape(RadiusMedium)
     val ShapePoster = RoundedCornerShape(RadiusPoster)
@@ -166,6 +180,13 @@ object CinematicTokens {
 
     val ScreenPaddingHorizontal: Dp = 16.dp
     val ScreenPaddingVertical: Dp = 12.dp
+
+    // Elevation Metrics
+    val ElevationNone: Dp = 0.dp
+    val ElevationLow: Dp = 2.dp
+    val ElevationMedium: Dp = 4.dp
+    val ElevationHigh: Dp = 8.dp
+    val ElevationModal: Dp = 16.dp
 
     // =========================================================================
     // 4. Content Dimensions
@@ -208,6 +229,29 @@ object CinematicTokens {
     }
 
     /**
+     * Horizontal scrim gradient for landscape cards with text overlays.
+     */
+    fun horizontalCardScrim(): Brush {
+        return Brush.horizontalGradient(
+            0.0f to Color.Black.copy(alpha = 0.85f),
+            0.5f to Color.Black.copy(alpha = 0.45f),
+            1.0f to Color.Transparent,
+        )
+    }
+
+    /**
+     * Subtle signature brand accent glow brush.
+     */
+    fun accentGlow(): Brush {
+        return Brush.linearGradient(
+            colors = listOf(
+                PrimaryCoral.copy(alpha = 0.35f),
+                Color.Transparent,
+            ),
+        )
+    }
+
+    /**
      * Shimmer placeholder brush for smooth loading skeleton transitions.
      */
     @Composable
@@ -217,9 +261,9 @@ object CinematicTokens {
         val isDark = isSystemInDarkTheme()
         val shimmerColors = if (isDark) {
             listOf(
-                Color(0xFF1E2025),
-                Color(0xFF2C2E3A),
-                Color(0xFF1E2025),
+                Color(0xFF141418),
+                Color(0xFF24242C),
+                Color(0xFF141418),
             )
         } else {
             listOf(
@@ -283,6 +327,8 @@ object CinematicTokens {
         color = Color.Unspecified,
     )
 
+    val HeadlineMediumStyle = SectionHeadingStyle
+
     val AnimeTitleMediumStyle = TextStyle(
         fontWeight = FontWeight.Bold,
         fontSize = 15.sp,
@@ -290,6 +336,8 @@ object CinematicTokens {
         letterSpacing = 0.sp,
         color = Color.Unspecified,
     )
+
+    val TitleMediumStyle = AnimeTitleMediumStyle
 
     val AnimeTitleSmallStyle = TextStyle(
         fontWeight = FontWeight.SemiBold,

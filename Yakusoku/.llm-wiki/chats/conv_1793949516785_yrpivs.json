@@ -1,0 +1,65 @@
+[
+  {
+    "id": "msg_1793949551227_1_owpv3l",
+    "role": "user",
+    "content": "Create a knowledge graph for the project",
+    "timestamp": 1793949551227,
+    "conversationId": "conv_1793949516785_yrpivs"
+  },
+  {
+    "id": "msg_1793949551320_2_24kuso",
+    "role": "assistant",
+    "content": "",
+    "timestamp": 1793949551320,
+    "conversationId": "conv_1793949516785_yrpivs",
+    "references": [
+      {
+        "title": "Wiki Index",
+        "path": "wiki/index.md",
+        "kind": "wiki",
+        "source": "Graph",
+        "snippet": "matched entity; 0 related link(s)"
+      },
+      {
+        "title": "Research Log",
+        "path": "wiki/log.md",
+        "kind": "wiki",
+        "source": "Graph",
+        "snippet": "matched entity; 0 related link(s)"
+      },
+      {
+        "title": "Project Overview",
+        "path": "wiki/overview.md",
+        "kind": "wiki",
+        "source": "Graph",
+        "snippet": "matched entity; 0 related link(s)"
+      }
+    ],
+    "agentSteps": [
+      {
+        "id": "backend-0-skills.load-completed",
+        "type": "tool_result",
+        "tool": "project_file_read",
+        "message": "31 skill(s) available",
+        "status": "success",
+        "timestamp": 1793949551318
+      },
+      {
+        "id": "backend-1-graph.search-started",
+        "type": "tool_call",
+        "tool": "graph_search",
+        "message": "Create a knowledge graph for the project",
+        "status": "running",
+        "timestamp": 1793949551318
+      },
+      {
+        "id": "backend-2-graph.search-completed",
+        "type": "tool_result",
+        "tool": "graph_search",
+        "message": "3 result(s)",
+        "status": "success",
+        "timestamp": 1793949551319
+      }
+    ]
+  }
+]

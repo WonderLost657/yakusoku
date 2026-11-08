@@ -84,6 +84,7 @@ import coil3.request.ImageRequest
 import coil3.request.crossfade
 import eu.kanade.presentation.components.DropdownMenu
 import eu.kanade.presentation.entries.components.DotSeparatorText
+import eu.kanade.presentation.theme.CinematicGenreChip
 import eu.kanade.presentation.theme.CinematicPosterCard
 import eu.kanade.presentation.theme.CinematicPrimaryButton
 import eu.kanade.presentation.theme.CinematicTag
@@ -467,23 +468,13 @@ fun ExpandableAnimeDescription(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     items(items = tags) { tag ->
-                        Surface(
-                            shape = RoundedCornerShape(8.dp),
-                            color = CinematicTokens.SurfaceContainer,
-                            border = BorderStroke(1.dp, CinematicTokens.SubtleBorder),
-                            modifier = Modifier.clickable {
+                        CinematicGenreChip(
+                            text = tag,
+                            onClick = {
                                 tagSelected = tag
                                 showMenu = true
                             },
-                        ) {
-                            Text(
-                                text = tag,
-                                style = CinematicTokens.LabelTagStyle.copy(
-                                    color = CinematicTokens.TextSecondary,
-                                ),
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                            )
-                        }
+                        )
                     }
                 }
             }
@@ -580,8 +571,8 @@ private fun AnimeAndSourceTitlesSmall(
             topBadge = {
                 CinematicTag(
                     text = "4K UHD",
-                    backgroundColor = MaterialTheme.colorScheme.primaryContainer,
-                    textColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    backgroundColor = CinematicTokens.CoralContainer,
+                    textColor = CinematicTokens.PrimaryCoral,
                 )
             },
             bottomOverlay = anilistMedia?.format?.takeIf { it.isNotBlank() }?.let { format ->
@@ -751,25 +742,27 @@ private fun ColumnScope.AnimeContentInfo(
         Box(modifier = Modifier.padding(top = 4.dp)) {
             when (val state = anilistTrackingState) {
                 is AnilistTrackRefreshResult.Loading -> {
-                    SuggestionChip(
-                        onClick = {},
-                        label = {
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(12.dp),
-                                    strokeWidth = 1.5.dp,
-                                    color = CinematicTokens.PrimaryCoral,
-                                )
-                                Text(
-                                    text = "AniList Syncing...",
-                                    style = CinematicTokens.LabelTagStyle.copy(color = CinematicTokens.TextSecondary),
-                                )
-                            }
-                        },
-                    )
+                    Surface(
+                        shape = CinematicTokens.ShapePill,
+                        color = CinematicTokens.SurfaceContainer,
+                        border = BorderStroke(1.dp, CinematicTokens.SubtleBorder),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(12.dp),
+                                strokeWidth = 1.5.dp,
+                                color = CinematicTokens.PrimaryCoral,
+                            )
+                            Text(
+                                text = "AniList Syncing...",
+                                style = CinematicTokens.LabelTagStyle.copy(color = CinematicTokens.TextSecondary),
+                            )
+                        }
+                    }
                 }
                 is AnilistTrackRefreshResult.Tracked -> {
                     val track = state.track
@@ -800,67 +793,99 @@ private fun ColumnScope.AnimeContentInfo(
                         if (scoreText != null) append(" • $scoreText")
                     }
 
-                    SuggestionChip(
-                        onClick = {
-                            if (onEditAnilistTracking != null) {
-                                onEditAnilistTracking.invoke()
-                            } else {
-                                val url = track.remoteUrl.ifBlank { "https://anilist.co/anime/${track.remoteId}" }
-                                context.openInBrowser(url)
-                            }
-                        },
-                        label = {
-                            Text(
-                                text = displayText,
-                                style = CinematicTokens.LabelTagStyle.copy(color = CinematicTokens.PrimaryCoral),
-                            )
-                        },
-                    )
+                    Surface(
+                        shape = CinematicTokens.ShapePill,
+                        color = CinematicTokens.CoralContainer,
+                        border = BorderStroke(1.dp, CinematicTokens.PrimaryCoral.copy(alpha = 0.5f)),
+                        modifier = Modifier
+                            .clip(CinematicTokens.ShapePill)
+                            .clickable {
+                                if (onEditAnilistTracking != null) {
+                                    onEditAnilistTracking.invoke()
+                                } else {
+                                    val url = track.remoteUrl.ifBlank { "https://anilist.co/anime/${track.remoteId}" }
+                                    context.openInBrowser(url)
+                                }
+                            },
+                    ) {
+                        Text(
+                            text = displayText,
+                            style = CinematicTokens.LabelTagStyle.copy(
+                                color = CinematicTokens.PrimaryCoral,
+                                fontWeight = FontWeight.SemiBold,
+                            ),
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        )
+                    }
                 }
                 is AnilistTrackRefreshResult.Untracked -> {
-                    SuggestionChip(
-                        onClick = {
-                            if (onEditAnilistTracking != null) {
-                                onEditAnilistTracking.invoke()
-                            } else {
-                                context.openInBrowser("https://anilist.co/anime/${state.mediaId}")
-                            }
-                        },
-                        label = {
-                            Text(
-                                text = "AniList: + Add to list",
-                                style = CinematicTokens.LabelTagStyle.copy(color = CinematicTokens.TextSecondary),
-                            )
-                        },
-                    )
+                    Surface(
+                        shape = CinematicTokens.ShapePill,
+                        color = CinematicTokens.SurfaceContainer,
+                        border = BorderStroke(1.dp, CinematicTokens.SubtleBorder),
+                        modifier = Modifier
+                            .clip(CinematicTokens.ShapePill)
+                            .clickable {
+                                if (onEditAnilistTracking != null) {
+                                    onEditAnilistTracking.invoke()
+                                } else {
+                                    context.openInBrowser("https://anilist.co/anime/${state.mediaId}")
+                                }
+                            },
+                    ) {
+                        Text(
+                            text = "AniList: + Add to list",
+                            style = CinematicTokens.LabelTagStyle.copy(
+                                color = CinematicTokens.TextSecondary,
+                                fontWeight = FontWeight.Medium,
+                            ),
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        )
+                    }
                 }
                 is AnilistTrackRefreshResult.Error -> {
-                    SuggestionChip(
-                        onClick = {
-                            if (state.isRetryable) {
-                                onRefreshAnilistTracking?.invoke()
-                            } else {
-                                onEditAnilistTracking?.invoke()
-                            }
-                        },
-                        label = {
-                            Text(
-                                text = if (state.isRetryable) "AniList: Sync error (Tap to retry)" else "AniList: Auth required",
-                                style = CinematicTokens.LabelTagStyle.copy(color = CinematicTokens.PrimaryCoral),
-                            )
-                        },
-                    )
+                    Surface(
+                        shape = CinematicTokens.ShapePill,
+                        color = CinematicTokens.SurfaceContainer,
+                        border = BorderStroke(1.dp, CinematicTokens.PrimaryCoral.copy(alpha = 0.5f)),
+                        modifier = Modifier
+                            .clip(CinematicTokens.ShapePill)
+                            .clickable {
+                                if (state.isRetryable) {
+                                    onRefreshAnilistTracking?.invoke()
+                                } else {
+                                    onEditAnilistTracking?.invoke()
+                                }
+                            },
+                    ) {
+                        Text(
+                            text = if (state.isRetryable) "AniList: Sync error (Tap to retry)" else "AniList: Auth required",
+                            style = CinematicTokens.LabelTagStyle.copy(
+                                color = CinematicTokens.PrimaryCoral,
+                                fontWeight = FontWeight.SemiBold,
+                            ),
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        )
+                    }
                 }
                 is AnilistTrackRefreshResult.SignedOut -> {
-                    SuggestionChip(
-                        onClick = { onEditAnilistTracking?.invoke() },
-                        label = {
-                            Text(
-                                text = "AniList: Sign in to track",
-                                style = CinematicTokens.LabelTagStyle.copy(color = CinematicTokens.TextSecondary),
-                            )
-                        },
-                    )
+                    Surface(
+                        shape = CinematicTokens.ShapePill,
+                        color = CinematicTokens.SurfaceContainer,
+                        border = BorderStroke(1.dp, CinematicTokens.SubtleBorder),
+                        modifier = Modifier
+                            .clip(CinematicTokens.ShapePill)
+                            .clickable { onEditAnilistTracking?.invoke() },
+                    ) {
+                        Text(
+                            text = "AniList: Sign in to track",
+                            style = CinematicTokens.LabelTagStyle.copy(
+                                color = CinematicTokens.TextSecondary,
+                                fontWeight = FontWeight.Medium,
+                            ),
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        )
+                    }
                 }
             }
         }

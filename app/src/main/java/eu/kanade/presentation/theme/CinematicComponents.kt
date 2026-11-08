@@ -38,10 +38,16 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowForward
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.ripple.rememberRipple
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -51,8 +57,10 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -68,6 +76,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -221,6 +230,98 @@ fun CinematicIconButton(
             contentDescription = contentDescription,
             tint = if (enabled) tint else tint.copy(alpha = 0.38f),
             modifier = Modifier.size(iconSize),
+        )
+    }
+}
+
+/**
+ * Outlined Action Button.
+ *
+ * Low-to-medium emphasis button with transparent container and 1dp subtle border.
+ */
+@Composable
+fun CinematicOutlinedButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    icon: ImageVector? = null,
+    enabled: Boolean = true,
+    shape: Shape = CinematicTokens.ShapeMedium,
+    contentPadding: PaddingValues = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+) {
+    OutlinedButton(
+        onClick = onClick,
+        enabled = enabled,
+        shape = shape,
+        colors = ButtonDefaults.outlinedButtonColors(
+            containerColor = Color.Transparent,
+            contentColor = CinematicTokens.TextPrimary,
+            disabledContentColor = CinematicTokens.TextSecondary.copy(alpha = 0.5f),
+        ),
+        border = BorderStroke(1.dp, if (enabled) CinematicTokens.SubtleBorder else CinematicTokens.SubtleBorder.copy(alpha = 0.5f)),
+        contentPadding = contentPadding,
+        modifier = modifier,
+    ) {
+        if (icon != null) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = if (enabled) CinematicTokens.TextPrimary else CinematicTokens.TextSecondary.copy(alpha = 0.5f),
+                modifier = Modifier.size(18.dp),
+            )
+            Spacer(modifier = Modifier.width(6.dp))
+        }
+        Text(
+            text = text,
+            style = CinematicTokens.LabelLargeStyle.copy(
+                fontWeight = FontWeight.SemiBold,
+                color = if (enabled) CinematicTokens.TextPrimary else CinematicTokens.TextSecondary.copy(alpha = 0.5f),
+            ),
+        )
+    }
+}
+
+/**
+ * Minimalist Tertiary / Text Button.
+ *
+ * Clean text action with ripple feedback for "See All", "Cancel", and secondary options.
+ */
+@Composable
+fun CinematicTextButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    icon: ImageVector? = null,
+    enabled: Boolean = true,
+    contentColor: Color = CinematicTokens.PrimaryCoral,
+    contentPadding: PaddingValues = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+) {
+    TextButton(
+        onClick = onClick,
+        enabled = enabled,
+        shape = CinematicTokens.ShapeSmall,
+        colors = ButtonDefaults.textButtonColors(
+            contentColor = contentColor,
+            disabledContentColor = CinematicTokens.TextMuted,
+        ),
+        contentPadding = contentPadding,
+        modifier = modifier,
+    ) {
+        if (icon != null) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = if (enabled) contentColor else CinematicTokens.TextMuted,
+                modifier = Modifier.size(16.dp),
+            )
+            Spacer(modifier = Modifier.width(4.dp))
+        }
+        Text(
+            text = text,
+            style = CinematicTokens.LabelMediumStyle.copy(
+                fontWeight = FontWeight.SemiBold,
+                color = if (enabled) contentColor else CinematicTokens.TextMuted,
+            ),
         )
     }
 }
@@ -666,3 +767,522 @@ fun CinematicDialogContainer(
         content()
     }
 }
+
+// =============================================================================
+// 6. Landscape Cards & Section Components
+// =============================================================================
+
+/**
+ * Cinematic 16:9 Landscape Card.
+ *
+ * Typically used for "Continue Watching", episodes, and wide banner content.
+ * Supports image content slot, duration badge, progress bar, play button overlay,
+ * and optional title/subtitle underneath.
+ */
+@Composable
+fun CinematicLandscapeCard(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    title: String? = null,
+    subtitle: String? = null,
+    durationBadge: String? = null,
+    progressFraction: Float? = null,
+    showPlayOverlay: Boolean = false,
+    imageContent: @Composable BoxScope.() -> Unit,
+) {
+    val playOverlay: (@Composable BoxScope.() -> Unit)? = if (showPlayOverlay) {
+        {
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(CircleShape)
+                    .background(CinematicTokens.SurfaceContainerLowest.copy(alpha = 0.75f))
+                    .border(BorderStroke(1.dp, CinematicTokens.SubtleBorder), CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.PlayArrow,
+                    contentDescription = "Play",
+                    tint = CinematicTokens.PrimaryCoral,
+                    modifier = Modifier.size(24.dp),
+                )
+            }
+        }
+    } else null
+
+    Column(
+        modifier = modifier
+            .width(260.dp)
+            .clickable(onClick = onClick),
+    ) {
+        CinematicEpisodeCard(
+            modifier = Modifier.fillMaxWidth(),
+            shape = CinematicTokens.ShapeMedium,
+            progressFraction = progressFraction,
+            durationBadge = durationBadge,
+            centerOverlay = playOverlay,
+            content = imageContent,
+        )
+
+        if (title != null) {
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = title,
+                style = CinematicTokens.TitleMediumStyle.copy(
+                    fontSize = 14.sp,
+                    lineHeight = 18.sp,
+                ),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        if (subtitle != null) {
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = subtitle,
+                style = CinematicTokens.BodySmallStyle.copy(
+                    color = CinematicTokens.TextSecondary,
+                    fontSize = 12.sp,
+                ),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+/**
+ * Badge styling variants.
+ */
+enum class CinematicBadgeVariant {
+    Primary,
+    Secondary,
+    Gold,
+    Success,
+    Warning,
+    Error,
+    Neutral,
+    Outline,
+}
+
+/**
+ * Unified Cinematic Badge component.
+ */
+@Composable
+fun CinematicBadge(
+    text: String,
+    modifier: Modifier = Modifier,
+    variant: CinematicBadgeVariant = CinematicBadgeVariant.Secondary,
+    shape: Shape = CinematicTokens.ShapeSmall,
+    leadingIcon: ImageVector? = null,
+) {
+    val (backgroundColor, textColor, borderColor) = when (variant) {
+        CinematicBadgeVariant.Primary -> Triple(CinematicTokens.PrimaryCoral, Color.White, null)
+        CinematicBadgeVariant.Secondary -> Triple(CinematicTokens.SecondaryContainer, CinematicTokens.TextPrimary, null)
+        CinematicBadgeVariant.Gold -> Triple(CinematicTokens.AccentGold.copy(alpha = 0.2f), CinematicTokens.AccentGold, CinematicTokens.AccentGold.copy(alpha = 0.4f))
+        CinematicBadgeVariant.Success -> Triple(CinematicTokens.Success.copy(alpha = 0.18f), CinematicTokens.Success, CinematicTokens.Success.copy(alpha = 0.4f))
+        CinematicBadgeVariant.Warning -> Triple(CinematicTokens.Warning.copy(alpha = 0.18f), CinematicTokens.Warning, CinematicTokens.Warning.copy(alpha = 0.4f))
+        CinematicBadgeVariant.Error -> Triple(CinematicTokens.Error.copy(alpha = 0.18f), CinematicTokens.Error, CinematicTokens.Error.copy(alpha = 0.4f))
+        CinematicBadgeVariant.Neutral -> Triple(CinematicTokens.SurfaceContainerHighest, CinematicTokens.TextSecondary, null)
+        CinematicBadgeVariant.Outline -> Triple(Color.Transparent, CinematicTokens.TextPrimary, CinematicTokens.SubtleBorder)
+    }
+
+    Surface(
+        modifier = modifier,
+        shape = shape,
+        color = backgroundColor,
+        border = borderColor?.let { BorderStroke(1.dp, it) },
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.5.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
+            if (leadingIcon != null) {
+                Icon(
+                    imageVector = leadingIcon,
+                    contentDescription = null,
+                    tint = textColor,
+                    modifier = Modifier.size(11.dp),
+                )
+            }
+            Text(
+                text = text,
+                style = CinematicTokens.LabelTagStyle.copy(
+                    color = textColor,
+                    fontSize = 10.sp,
+                    lineHeight = 12.sp,
+                ),
+            )
+        }
+    }
+}
+
+/**
+ * Compact Genre Pill Chip.
+ */
+@Composable
+fun CinematicGenreChip(
+    text: String,
+    modifier: Modifier = Modifier,
+    selected: Boolean = false,
+    onClick: (() -> Unit)? = null,
+) {
+    val containerColor = if (selected) CinematicTokens.PrimaryCoral.copy(alpha = 0.18f) else CinematicTokens.SurfaceContainer
+    val borderColor = if (selected) CinematicTokens.PrimaryCoral else CinematicTokens.SubtleBorder
+    val textColor = if (selected) CinematicTokens.PrimaryCoral else CinematicTokens.TextSecondary
+
+    val baseModifier = modifier
+        .clip(CinematicTokens.ShapePill)
+        .background(containerColor)
+        .border(BorderStroke(1.dp, borderColor), CinematicTokens.ShapePill)
+
+    val finalModifier = if (onClick != null) {
+        baseModifier.clickable(onClick = onClick)
+    } else {
+        baseModifier
+    }
+
+    Box(
+        modifier = finalModifier.padding(horizontal = 12.dp, vertical = 6.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = text,
+            style = CinematicTokens.LabelMediumStyle.copy(
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                color = textColor,
+                fontSize = 12.sp,
+            ),
+        )
+    }
+}
+
+/**
+ * Standardized Cinematic Section Header with accent bar and optional action.
+ */
+@Composable
+fun CinematicSectionHeader(
+    title: String,
+    modifier: Modifier = Modifier,
+    subtitle: String? = null,
+    badgeText: String? = null,
+    actionText: String? = null,
+    onActionClick: (() -> Unit)? = null,
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.weight(1f, fill = false),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(width = 3.dp, height = 18.dp)
+                    .clip(CinematicTokens.ShapePill)
+                    .background(CinematicTokens.PrimaryCoral),
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Column {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text = title,
+                        style = CinematicTokens.HeadlineMediumStyle.copy(
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Bold,
+                        ),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    if (badgeText != null) {
+                        CinematicBadge(
+                            text = badgeText,
+                            variant = CinematicBadgeVariant.Secondary,
+                        )
+                    }
+                }
+                if (subtitle != null) {
+                    Text(
+                        text = subtitle,
+                        style = CinematicTokens.BodySmallStyle.copy(
+                            color = CinematicTokens.TextMuted,
+                            fontSize = 12.sp,
+                        ),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
+
+        if (actionText != null && onActionClick != null) {
+            CinematicTextButton(
+                text = actionText,
+                onClick = onActionClick,
+                icon = Icons.AutoMirrored.Outlined.ArrowForward,
+            )
+        }
+    }
+}
+
+// =============================================================================
+// 7. Loading Placeholders & Skeletons
+// =============================================================================
+
+/**
+ * Poster card shimmer placeholder skeleton (2:3 standard anime poster aspect).
+ */
+@Composable
+fun CinematicPosterPlaceholder(
+    modifier: Modifier = Modifier,
+    aspectRatio: Float = 2f / 3f,
+    shape: Shape = CinematicTokens.ShapeMedium,
+) {
+    Box(
+        modifier = modifier
+            .aspectRatio(aspectRatio)
+            .clip(shape)
+            .border(BorderStroke(1.dp, CinematicTokens.SubtleBorder), shape)
+            .background(CinematicTokens.shimmerBrush()),
+    )
+}
+
+/**
+ * Landscape card shimmer placeholder skeleton (16:9 banner aspect).
+ */
+@Composable
+fun CinematicLandscapePlaceholder(
+    modifier: Modifier = Modifier,
+    aspectRatio: Float = 16f / 9f,
+    shape: Shape = CinematicTokens.ShapeMedium,
+) {
+    Column(
+        modifier = modifier.width(260.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(aspectRatio)
+                .clip(shape)
+                .border(BorderStroke(1.dp, CinematicTokens.SubtleBorder), shape)
+                .background(CinematicTokens.shimmerBrush()),
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        Box(
+            modifier = Modifier
+                .fillMaxWidth(0.75f)
+                .height(14.dp)
+                .clip(CinematicTokens.ShapeSmall)
+                .background(CinematicTokens.shimmerBrush()),
+        )
+        Spacer(modifier = Modifier.height(4.dp))
+        Box(
+            modifier = Modifier
+                .fillMaxWidth(0.4f)
+                .height(12.dp)
+                .clip(CinematicTokens.ShapeSmall)
+                .background(CinematicTokens.shimmerBrush()),
+        )
+    }
+}
+
+/**
+ * Horizontal Rail shimmer placeholder skeleton.
+ */
+@Composable
+fun CinematicRailPlaceholder(
+    modifier: Modifier = Modifier,
+    itemCount: Int = 4,
+    isLandscape: Boolean = false,
+) {
+    Column(
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(width = 3.dp, height = 18.dp)
+                    .clip(CinematicTokens.ShapePill)
+                    .background(CinematicTokens.shimmerBrush()),
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Box(
+                modifier = Modifier
+                    .size(width = 140.dp, height = 18.dp)
+                    .clip(CinematicTokens.ShapeSmall)
+                    .background(CinematicTokens.shimmerBrush()),
+            )
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            items(itemCount) {
+                if (isLandscape) {
+                    CinematicLandscapePlaceholder()
+                } else {
+                    CinematicPosterPlaceholder(
+                        modifier = Modifier.width(130.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+// =============================================================================
+// 8. Empty & Error States
+// =============================================================================
+
+/**
+ * Cinematic Empty State with icon container, headline, description, and action button.
+ */
+@Composable
+fun CinematicEmptyState(
+    title: String,
+    modifier: Modifier = Modifier,
+    subtitle: String? = null,
+    icon: ImageVector = Icons.Outlined.Info,
+    actionText: String? = null,
+    onActionClick: (() -> Unit)? = null,
+) {
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(24.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+            modifier = Modifier.padding(16.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(64.dp)
+                    .clip(CircleShape)
+                    .background(CinematicTokens.SurfaceContainer)
+                    .border(BorderStroke(1.dp, CinematicTokens.SubtleBorder), CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = CinematicTokens.TextMuted,
+                    modifier = Modifier.size(32.dp),
+                )
+            }
+            Spacer(modifier = Modifier.height(16.dp))
+            Text(
+                text = title,
+                style = CinematicTokens.HeadlineMediumStyle.copy(
+                    fontSize = 18.sp,
+                    color = CinematicTokens.TextPrimary,
+                    fontWeight = FontWeight.SemiBold,
+                ),
+                textAlign = TextAlign.Center,
+            )
+            if (subtitle != null) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = subtitle,
+                    style = CinematicTokens.BodyMediumStyle.copy(
+                        color = CinematicTokens.TextSecondary,
+                        fontSize = 14.sp,
+                    ),
+                    textAlign = TextAlign.Center,
+                )
+            }
+            if (actionText != null && onActionClick != null) {
+                Spacer(modifier = Modifier.height(20.dp))
+                CinematicPrimaryButton(
+                    text = actionText,
+                    onClick = onActionClick,
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Cinematic Error State with error badge, headline, message, and retry button.
+ */
+@Composable
+fun CinematicErrorState(
+    message: String,
+    modifier: Modifier = Modifier,
+    title: String = "Something Went Wrong",
+    onRetry: (() -> Unit)? = null,
+    retryText: String = "Try Again",
+) {
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(24.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+            modifier = Modifier.padding(16.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(64.dp)
+                    .clip(CircleShape)
+                    .background(CinematicTokens.Error.copy(alpha = 0.12f))
+                    .border(BorderStroke(1.dp, CinematicTokens.Error.copy(alpha = 0.35f)), CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.ErrorOutline,
+                    contentDescription = null,
+                    tint = CinematicTokens.Error,
+                    modifier = Modifier.size(32.dp),
+                )
+            }
+            Spacer(modifier = Modifier.height(16.dp))
+            Text(
+                text = title,
+                style = CinematicTokens.HeadlineMediumStyle.copy(
+                    fontSize = 18.sp,
+                    color = CinematicTokens.TextPrimary,
+                    fontWeight = FontWeight.SemiBold,
+                ),
+                textAlign = TextAlign.Center,
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = message,
+                style = CinematicTokens.BodyMediumStyle.copy(
+                    color = CinematicTokens.TextSecondary,
+                    fontSize = 14.sp,
+                ),
+                textAlign = TextAlign.Center,
+            )
+            if (onRetry != null) {
+                Spacer(modifier = Modifier.height(20.dp))
+                CinematicPrimaryButton(
+                    text = retryText,
+                    onClick = onRetry,
+                    icon = Icons.Outlined.Refresh,
+                )
+            }
+        }
+    }
+}
+

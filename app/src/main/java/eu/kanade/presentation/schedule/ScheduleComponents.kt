@@ -20,6 +20,7 @@ import android.content.Intent
 import android.provider.Settings
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -76,10 +77,16 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.core.app.NotificationManagerCompat
 import coil3.compose.AsyncImage
+import eu.kanade.presentation.theme.CinematicBadge
+import eu.kanade.presentation.theme.CinematicBadgeVariant
 import eu.kanade.presentation.theme.CinematicDialogContainer
+import eu.kanade.presentation.theme.CinematicEmptyState
+import eu.kanade.presentation.theme.CinematicErrorState
 import eu.kanade.presentation.theme.CinematicIconButton
+import eu.kanade.presentation.theme.CinematicLinearProgressIndicator
 import eu.kanade.presentation.theme.CinematicPrimaryButton
 import eu.kanade.presentation.theme.CinematicSecondaryButton
+import eu.kanade.presentation.theme.CinematicSectionHeader
 import eu.kanade.presentation.theme.CinematicShimmerBox
 import eu.kanade.presentation.theme.CinematicSurface
 import eu.kanade.presentation.theme.CinematicTag
@@ -141,17 +148,17 @@ fun ScheduleDayTabs(
             val hasEpisodes = (day.date in knownDatesWithEpisodes)
 
             val containerColor = if (isSelected) {
-                MaterialTheme.colorScheme.primaryContainer
+                CinematicTokens.PrimaryCoral.copy(alpha = 0.18f)
             } else {
                 CinematicTokens.SurfaceContainer
             }
             val contentColor = if (isSelected) {
-                MaterialTheme.colorScheme.onPrimaryContainer
+                CinematicTokens.PrimaryCoral
             } else {
                 CinematicTokens.TextPrimary
             }
             val borderStroke = if (isSelected) {
-                BorderStroke(1.dp, MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f))
+                BorderStroke(1.5.dp, CinematicTokens.PrimaryCoral)
             } else {
                 BorderStroke(1.dp, CinematicTokens.SubtleBorder)
             }
@@ -166,10 +173,10 @@ fun ScheduleDayTabs(
                     .then(
                         if (isSelected) {
                             Modifier.shadow(
-                                elevation = 8.dp,
+                                elevation = 6.dp,
                                 shape = shape16,
-                                ambientColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f),
-                                spotColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f),
+                                ambientColor = CinematicTokens.PrimaryCoral.copy(alpha = 0.35f),
+                                spotColor = CinematicTokens.PrimaryCoral.copy(alpha = 0.35f),
                             )
                         } else {
                             Modifier
@@ -194,7 +201,7 @@ fun ScheduleDayTabs(
                             fontSize = 10.sp,
                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                             letterSpacing = 1.sp,
-                            color = if (isSelected) contentColor.copy(alpha = 0.85f) else CinematicTokens.TextSecondary,
+                            color = if (isSelected) contentColor else CinematicTokens.TextSecondary,
                         ),
                     )
 
@@ -214,9 +221,9 @@ fun ScheduleDayTabs(
                         Spacer(modifier = Modifier.height(3.dp))
                         Box(
                             modifier = Modifier
-                                .size(4.dp)
+                                .size(5.dp)
                                 .clip(CircleShape)
-                                .background(if (isSelected) contentColor else MaterialTheme.colorScheme.primaryContainer),
+                                .background(if (isSelected) CinematicTokens.PrimaryCoral else CinematicTokens.AccentGold),
                         )
                     }
                 }
@@ -311,13 +318,14 @@ fun ScheduleTimezoneBar(
 fun ScheduleSectionHeader(
     title: String,
     modifier: Modifier = Modifier,
+    badgeText: String? = null,
+    subtitle: String? = null,
 ) {
-    Text(
-        text = title,
-        style = CinematicTokens.sectionTitleStyle(),
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+    CinematicSectionHeader(
+        title = title,
+        badgeText = badgeText,
+        subtitle = subtitle,
+        modifier = modifier,
     )
 }
 
@@ -332,15 +340,30 @@ fun ScheduleEpisodeCard(
     modifier: Modifier = Modifier,
 ) {
     val nowEpoch = remember { System.currentTimeMillis() / 1000L }
+    val isAired = remember(item.airingAtEpoch, nowEpoch) {
+        item.airingAtEpoch <= nowEpoch
+    }
     val isImminent = remember(item.airingAtEpoch, nowEpoch) {
         // Highlight episodes airing within next 2 hours or within last 30 minutes
-        item.airingAtEpoch in (nowEpoch - 1800L)..(nowEpoch + 7200L)
+        !isAired && (item.airingAtEpoch <= nowEpoch + 7200L)
+    }
+
+    val cardBorderColor = when {
+        isImminent -> CinematicTokens.PrimaryCoral.copy(alpha = 0.6f)
+        isAired -> CinematicTokens.SubtleBorder
+        else -> CinematicTokens.SubtleBorder
+    }
+
+    val cardContainerColor = when {
+        isImminent -> CinematicTokens.ElevatedSurface
+        isAired -> CinematicTokens.Surface.copy(alpha = 0.85f)
+        else -> CinematicTokens.SurfaceContainer
     }
 
     CinematicSurface(
         shape = RoundedCornerShape(16.dp),
-        backgroundColor = CinematicTokens.SurfaceContainer,
-        borderColor = if (isImminent) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f) else CinematicTokens.SubtleBorder,
+        backgroundColor = cardContainerColor,
+        borderColor = cardBorderColor,
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 5.dp)
@@ -352,7 +375,7 @@ fun ScheduleEpisodeCard(
                 .height(IntrinsicSize.Min),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            // Live Accent left bar
+            // Live Accent left bar for imminent/airing episodes or success bar for aired
             if (isImminent) {
                 Box(
                     modifier = Modifier
@@ -360,7 +383,18 @@ fun ScheduleEpisodeCard(
                         .fillMaxHeight()
                         .padding(vertical = 8.dp)
                         .background(
-                            MaterialTheme.colorScheme.primaryContainer,
+                            CinematicTokens.PrimaryCoral,
+                            RoundedCornerShape(topEnd = 2.dp, bottomEnd = 2.dp),
+                        ),
+                )
+            } else if (isAired) {
+                Box(
+                    modifier = Modifier
+                        .width(4.dp)
+                        .fillMaxHeight()
+                        .padding(vertical = 8.dp)
+                        .background(
+                            CinematicTokens.Success.copy(alpha = 0.5f),
                             RoundedCornerShape(topEnd = 2.dp, bottomEnd = 2.dp),
                         ),
                 )
@@ -377,6 +411,7 @@ fun ScheduleEpisodeCard(
                     modifier = Modifier
                         .size(width = 80.dp, height = 112.dp)
                         .clip(RoundedCornerShape(12.dp))
+                        .border(BorderStroke(1.dp, CinematicTokens.SubtleBorder), RoundedCornerShape(12.dp))
                         .background(CinematicTokens.SurfaceContainerHighest),
                 ) {
                     AsyncImage(
@@ -398,6 +433,16 @@ fun ScheduleEpisodeCard(
                             textColor = CinematicTokens.TextPrimary,
                         )
                     }
+
+                    if (item.score != null) {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.TopStart)
+                                .padding(4.dp),
+                        ) {
+                            RatingBadge(score = item.score)
+                        }
+                    }
                 }
 
                 Spacer(modifier = Modifier.width(12.dp))
@@ -410,7 +455,7 @@ fun ScheduleEpisodeCard(
                     verticalArrangement = Arrangement.SpaceBetween,
                 ) {
                     Column(
-                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         // Top Airing Status Row + Notification Bell
                         Row(
@@ -418,26 +463,25 @@ fun ScheduleEpisodeCard(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(5.dp),
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(6.dp)
-                                        .clip(CircleShape)
-                                        .background(MaterialTheme.colorScheme.primaryContainer),
-                                )
-                                Text(
-                                    text = "${item.formattedTime} • ${item.countdownText}",
-                                    style = CinematicTokens.BodySmallStyle.copy(
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.primaryContainer,
-                                    ),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
+                            when {
+                                isAired -> {
+                                    CinematicBadge(
+                                        text = "AIRED • ${item.formattedTime}",
+                                        variant = CinematicBadgeVariant.Success,
+                                    )
+                                }
+                                isImminent -> {
+                                    CinematicBadge(
+                                        text = "AIRING SOON • ${item.countdownText}",
+                                        variant = CinematicBadgeVariant.Primary,
+                                    )
+                                }
+                                else -> {
+                                    CinematicBadge(
+                                        text = "${item.formattedTime} • ${item.countdownText}",
+                                        variant = CinematicBadgeVariant.Secondary,
+                                    )
+                                }
                             }
 
                             CinematicIconButton(
@@ -463,34 +507,60 @@ fun ScheduleEpisodeCard(
                             overflow = TextOverflow.Ellipsis,
                         )
 
-                        // Episode / Subtitle
-                        Text(
-                            text = "Episode ${item.episode}",
-                            style = CinematicTokens.BodySmallStyle.copy(
-                                fontSize = 11.sp,
-                                color = CinematicTokens.TextSecondary,
-                            ),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+                        // Episode / Subtitle Row with Premiere Badge
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Text(
+                                text = "Episode ${item.episode}",
+                                style = CinematicTokens.BodySmallStyle.copy(
+                                    fontSize = 12.sp,
+                                    color = CinematicTokens.TextSecondary,
+                                ),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            if (item.isPremiere) {
+                                CinematicBadge(
+                                    text = "PREMIERE",
+                                    variant = CinematicBadgeVariant.Gold,
+                                )
+                            }
+                            if (item.genres.isNotEmpty()) {
+                                Text(
+                                    text = "• ${item.genres.first()}",
+                                    style = CinematicTokens.BodySmallStyle.copy(
+                                        fontSize = 11.sp,
+                                        color = CinematicTokens.TextMuted,
+                                    ),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
                     }
 
                     // Countdown progress micro bar
-                    Box(
+                    val progressFraction = when {
+                        isAired -> 1f
+                        isImminent -> 0.85f
+                        else -> 0.3f
+                    }
+                    val barColor = when {
+                        isAired -> CinematicTokens.Success.copy(alpha = 0.7f)
+                        isImminent -> CinematicTokens.PrimaryCoral
+                        else -> CinematicTokens.AccentGold.copy(alpha = 0.8f)
+                    }
+
+                    CinematicLinearProgressIndicator(
+                        progress = progressFraction,
+                        color = barColor,
+                        trackColor = CinematicTokens.SurfaceContainerHighest,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(4.dp)
-                            .clip(CircleShape)
-                            .background(CinematicTokens.SurfaceContainerHighest),
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth(if (isImminent) 0.85f else 0.35f)
-                                .fillMaxHeight()
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.primaryContainer),
-                        )
-                    }
+                            .height(4.dp),
+                    )
                 }
             }
         }
@@ -707,44 +777,14 @@ fun ScheduleLoadingSkeleton(modifier: Modifier = Modifier) {
 @Composable
 fun ScheduleEmptyState(
     modifier: Modifier = Modifier,
+    onReturnToToday: (() -> Unit)? = null,
 ) {
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier = modifier
-            .fillMaxSize()
-            .padding(32.dp),
-    ) {
-        CinematicSurface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = CinematicTokens.ShapeLarge,
-            backgroundColor = CinematicTokens.SurfaceContainer,
-        ) {
-            Column(
-                modifier = Modifier.padding(24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(14.dp),
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.CalendarMonth,
-                    contentDescription = null,
-                    tint = CinematicTokens.PrimaryCoral,
-                    modifier = Modifier.size(44.dp),
-                )
-
-                Text(
-                    text = stringResource(AYMR.strings.schedule_empty_day),
-                    style = CinematicTokens.AnimeTitleMediumStyle,
-                    color = CinematicTokens.TextPrimary,
-                    textAlign = TextAlign.Center,
-                )
-
-                Text(
-                    text = "No television broadcast episodes scheduled for this date in your local timezone.",
-                    style = CinematicTokens.BodySmallStyle,
-                    color = CinematicTokens.TextSecondary,
-                    textAlign = TextAlign.Center,
-                )
-            }
-        }
-    }
+    CinematicEmptyState(
+        title = stringResource(AYMR.strings.schedule_empty_day),
+        subtitle = "No television broadcast episodes scheduled for this date in your local timezone.",
+        icon = Icons.Outlined.CalendarMonth,
+        actionText = if (onReturnToToday != null) stringResource(AYMR.strings.action_return_to_today) else null,
+        onActionClick = onReturnToToday,
+        modifier = modifier.fillMaxSize(),
+    )
 }
