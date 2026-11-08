@@ -47,6 +47,12 @@ class FranchiseGraphTraverser(
         var hasErrorsOrMissing = false
         val notes = mutableListOf<String>()
 
+        val mainlineCandidateIds = mutableSetOf<Int>()
+        val relatedMediaIds = mutableSetOf<Int>()
+
+        // 1. Seed anime must be included in the mainline candidate set
+        mainlineCandidateIds.add(seedAnilistId)
+
         queue.add(seedAnilistId to 0)
 
         while (queue.isNotEmpty()) {
@@ -81,17 +87,20 @@ class FranchiseGraphTraverser(
                 when (relType) {
                     "PREQUEL" -> {
                         prequels.add(relation.id)
+                        mainlineCandidateIds.add(relation.id)
                         if (depth < maxDepth && relation.id !in visited && relation.id != currentId) {
                             queue.add(relation.id to (depth + 1))
                         }
                     }
                     "SEQUEL" -> {
                         sequels.add(relation.id)
+                        mainlineCandidateIds.add(relation.id)
                         if (depth < maxDepth && relation.id !in visited && relation.id != currentId) {
                             queue.add(relation.id to (depth + 1))
                         }
                     }
                     else -> {
+                        relatedMediaIds.add(relation.id)
                         relatedEdges.add(
                             FranchiseEdge(
                                 targetAnilistId = relation.id,
@@ -155,7 +164,7 @@ class FranchiseGraphTraverser(
             seedAnilistId = seedAnilistId,
             isIncomplete = hasErrorsOrMissing,
             additionalNotes = notes,
-            canonCandidateIds = discoveredNodes.keys,
+            canonCandidateIds = mainlineCandidateIds,
         )
     }
 }

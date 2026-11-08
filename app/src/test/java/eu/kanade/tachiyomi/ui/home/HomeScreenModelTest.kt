@@ -416,7 +416,7 @@ class HomeScreenModelTest {
         coEvery { mockMetadataService.getCuratedAnime(any(), any(), any()) } returns emptyList()
         coEvery { mockAnimeKaiSource.getPopularAnime(any()) } returns AnimesPage(emptyList(), false)
 
-        val localAnime = mockk<Anime>()
+        val localAnime = mockk<Anime>(relaxed = true)
         every { localAnime.id } returns 55L
         every { localAnime.title } returns "Cowboy Bebop"
 
@@ -475,7 +475,7 @@ class HomeScreenModelTest {
         coEvery { mockMetadataService.getCuratedAnime(any(), any(), any()) } returns emptyList()
         coEvery { mockAnimeKaiSource.getPopularAnime(any()) } returns AnimesPage(emptyList(), false)
 
-        val localAnime = mockk<Anime>()
+        val localAnime = mockk<Anime>(relaxed = true)
         every { localAnime.id } returns 66L
         every { localAnime.title } returns "Trigun"
 
@@ -584,7 +584,7 @@ class HomeScreenModelTest {
             status = null,
         )
 
-        val localAnime = mockk<Anime>()
+        val localAnime = mockk<Anime>(relaxed = true)
         every { localAnime.id } returns 777L
         coEvery { mockNetworkToLocalAnime.await(any()) } returns localAnime
 

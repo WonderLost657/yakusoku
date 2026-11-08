@@ -417,10 +417,19 @@ class SearchScreenModel(
                             tachiyomi.domain.entries.anime.model.Anime.create().copy(id = item.localAnimeId)
                         )
                     }
-                    val currentId = runCatching { local.getAnilistId() }.getOrNull()
-                    if (currentId != confirmedAnilistId && runCatching { local.memo }.isSuccess) {
+                    val currentId = local.getAnilistId()
+                    if (currentId != confirmedAnilistId) {
                         withContext(ioDispatcher) {
-                            updateAnime?.await(AnimeUpdate(id = item.localAnimeId, memo = local.withAnilistId(confirmedAnilistId).memo))
+                            try {
+                                val success = updateAnime?.await(
+                                    AnimeUpdate(id = item.localAnimeId, memo = local.withAnilistId(confirmedAnilistId).memo)
+                                ) ?: false
+                                if (!success) {
+                                    logcat(LogPriority.WARN) { "Failed to durably update confirmed AniList ID for local anime ${item.localAnimeId}" }
+                                }
+                            } catch (e: Exception) {
+                                logcat(LogPriority.ERROR, e) { "Failed to update confirmed AniList ID for local anime ${item.localAnimeId}" }
+                            }
                         }
                     }
                 }
@@ -444,10 +453,17 @@ class SearchScreenModel(
                     }
                     val localAnime = withContext(ioDispatcher) {
                         val created = networkToLocalAnime.await(sAnime.toDomainAnime(AnimeKaiSource.ID))
-                        val currentId = runCatching { created.getAnilistId() }.getOrNull()
-                        if (confirmedAnilistId != null && currentId != confirmedAnilistId && runCatching { created.memo }.isSuccess) {
+                        val currentId = created.getAnilistId()
+                        if (confirmedAnilistId != null && currentId != confirmedAnilistId) {
                             val updated = created.withAnilistId(confirmedAnilistId)
-                            updateAnime?.await(AnimeUpdate(id = created.id, memo = updated.memo))
+                            try {
+                                val success = updateAnime?.await(AnimeUpdate(id = created.id, memo = updated.memo)) ?: false
+                                if (!success) {
+                                    logcat(LogPriority.WARN) { "Confirmed AniList ID $confirmedAnilistId could not be durably saved to database for anime ${created.id}" }
+                                }
+                            } catch (e: Exception) {
+                                logcat(LogPriority.ERROR, e) { "Failed to persist confirmed AniList ID $confirmedAnilistId for anime ${created.id}" }
+                            }
                             updated
                         } else {
                             created
@@ -495,10 +511,17 @@ class SearchScreenModel(
                     }
                     val localAnime = withContext(ioDispatcher) {
                         val created = networkToLocalAnime.await(matchedAnime.toDomainAnime(AnimeKaiSource.ID))
-                        val currentId = runCatching { created.getAnilistId() }.getOrNull()
-                        if (confirmedAnilistId != null && currentId != confirmedAnilistId && runCatching { created.memo }.isSuccess) {
+                        val currentId = created.getAnilistId()
+                        if (confirmedAnilistId != null && currentId != confirmedAnilistId) {
                             val updated = created.withAnilistId(confirmedAnilistId)
-                            updateAnime?.await(AnimeUpdate(id = created.id, memo = updated.memo))
+                            try {
+                                val success = updateAnime?.await(AnimeUpdate(id = created.id, memo = updated.memo)) ?: false
+                                if (!success) {
+                                    logcat(LogPriority.WARN) { "Confirmed AniList ID $confirmedAnilistId could not be durably saved to database for anime ${created.id}" }
+                                }
+                            } catch (e: Exception) {
+                                logcat(LogPriority.ERROR, e) { "Failed to persist confirmed AniList ID $confirmedAnilistId for anime ${created.id}" }
+                            }
                             updated
                         } else {
                             created

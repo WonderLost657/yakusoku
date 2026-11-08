@@ -37,7 +37,8 @@ fun JsonObject.withAnilistId(anilistId: Int): JsonObject {
  * Extracts a stored AniList ID from a JSON memo object if present.
  */
 fun JsonObject.getAnilistId(): Int? {
-    return this[ANILIST_ID_KEY]?.jsonPrimitive?.intOrNull
+    val element = this[ANILIST_ID_KEY] ?: return null
+    return (element as? JsonPrimitive)?.intOrNull ?: (element as? JsonPrimitive)?.content?.toIntOrNull()
 }
 
 /**

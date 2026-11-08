@@ -246,7 +246,7 @@ class SearchScreenModelTest {
             status = null,
         )
 
-        val localAnime = mockk<Anime>()
+        val localAnime = mockk<Anime>(relaxed = true)
         every { localAnime.id } returns 888L
         coEvery { mockNetworkToLocalAnime.await(any()) } returns localAnime
 
@@ -295,7 +295,7 @@ class SearchScreenModelTest {
             false,
         )
 
-        val localAnime = mockk<Anime>()
+        val localAnime = mockk<Anime>(relaxed = true)
         every { localAnime.id } returns 777L
         coEvery { mockNetworkToLocalAnime.await(any()) } returns localAnime
 
@@ -603,7 +603,7 @@ class SearchScreenModelTest {
             seriesGroup = group,
         )
 
-        val localAnime = mockk<Anime>()
+        val localAnime = mockk<Anime>(relaxed = true)
         every { localAnime.id } returns 2002L
         coEvery { mockNetworkToLocalAnime.await(any()) } returns localAnime
 
