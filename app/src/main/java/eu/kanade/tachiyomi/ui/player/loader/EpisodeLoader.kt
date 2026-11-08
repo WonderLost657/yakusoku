@@ -17,6 +17,19 @@ import tachiyomi.domain.entries.anime.model.Anime
 import tachiyomi.domain.items.episode.model.Episode
 import tachiyomi.source.local.entries.anime.LocalAnimeSource
 import tachiyomi.source.local.io.anime.LocalAnimeSourceFileSystem
+import tachiyomi.domain.entries.anime.model.AnimeUpdate
+import tachiyomi.domain.entries.anime.model.getAnilistId
+import tachiyomi.domain.entries.anime.model.franchise.CachedCatalogLayout
+import tachiyomi.domain.entries.anime.model.franchise.EpisodeResolutionEngine
+import tachiyomi.domain.entries.anime.model.franchise.FranchiseOffsetCalculator
+import tachiyomi.domain.entries.anime.model.franchise.ProviderCatalogEntry
+import tachiyomi.domain.entries.anime.model.franchise.ProviderEpisode
+import tachiyomi.domain.entries.anime.model.franchise.ResolutionStatus
+import tachiyomi.domain.entries.anime.model.franchise.getCachedCatalogLayout
+import tachiyomi.domain.entries.anime.model.franchise.getFranchiseGraph
+import tachiyomi.domain.entries.anime.model.franchise.withCachedCatalogLayout
+import tachiyomi.domain.items.episode.interactor.GetEpisodesByAnimeId
+import eu.kanade.domain.entries.anime.interactor.UpdateAnime
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 
@@ -50,11 +63,83 @@ class EpisodeLoader {
                 )
             }
 
+            val targetEpisode = if (source is AnimeHttpSource) {
+                resolvePlaybackEpisode(episode, anime, source)
+            } else {
+                episode
+            }
+
             return when {
-                source is AnimeHttpSource -> getHostersOnHttp(episode, source)
-                source is LocalAnimeSource -> getHostersOnLocal(episode)
+                source is AnimeHttpSource -> getHostersOnHttp(targetEpisode, source)
+                source is LocalAnimeSource -> getHostersOnLocal(targetEpisode)
                 else -> error("source not supported")
             }
+        }
+
+        private suspend fun resolvePlaybackEpisode(
+            episode: Episode,
+            anime: Anime,
+            source: AnimeSource,
+        ): Episode {
+            val anilistId = anime.getAnilistId() ?: return episode
+            val franchiseGraph = anime.getFranchiseGraph() ?: return episode
+
+            val getEpisodesByAnimeId: GetEpisodesByAnimeId = runCatching { Injekt.get<GetEpisodesByAnimeId>() }.getOrNull() ?: return episode
+            val localEpisodes = runCatching { getEpisodesByAnimeId.await(anime.id) }.getOrNull() ?: return episode
+            if (localEpisodes.isEmpty()) return episode
+
+            val catalogEntry = ProviderCatalogEntry(
+                providerId = source.id.toString(),
+                entryId = anime.url,
+                title = anime.title,
+            )
+
+            val providerEpisodes = localEpisodes.map { ep ->
+                ProviderEpisode(
+                    episodeId = ep.url,
+                    episodeNumber = ep.episodeNumber.toDouble(),
+                    name = ep.name,
+                )
+            }
+
+            val offsetTable = FranchiseOffsetCalculator.calculateOffsets(franchiseGraph)
+
+            val resolution = EpisodeResolutionEngine.resolve(
+                targetAnilistId = anilistId,
+                targetAnilistEpisodeNumber = episode.episodeNumber.toDouble(),
+                franchiseGraph = franchiseGraph,
+                offsetTable = offsetTable,
+                catalogEntry = catalogEntry,
+                providerEpisodes = providerEpisodes,
+            )
+
+            val cachedLayout = anime.getCachedCatalogLayout(source.id.toString())
+            if (cachedLayout == null && resolution.detectedLayout != null && resolution.confidence.isUsable) {
+                val offsets = offsetTable.getOffsets(anilistId)
+                val newCached = CachedCatalogLayout(
+                    providerId = source.id.toString(),
+                    providerEntryId = anime.url,
+                    anilistId = anilistId,
+                    layout = resolution.detectedLayout!!,
+                    appliedCourOffset = resolution.appliedCourOffset ?: (offsets?.courOffset ?: 0),
+                    appliedAbsoluteOffset = resolution.appliedAbsoluteOffset ?: offsets?.absoluteOffset,
+                    timestamp = System.currentTimeMillis(),
+                )
+                val updateAnime: UpdateAnime? = runCatching { Injekt.get<UpdateAnime>() }.getOrNull()
+                updateAnime?.await(
+                    AnimeUpdate(
+                        id = anime.id,
+                        memo = anime.withCachedCatalogLayout(newCached).memo,
+                    ),
+                )
+            }
+
+            if (resolution.status == ResolutionStatus.MATCHED && resolution.resolvedProviderEpisodeId != null) {
+                val matched = localEpisodes.firstOrNull { it.url == resolution.resolvedProviderEpisodeId }
+                if (matched != null) return matched
+            }
+
+            return episode
         }
 
         /**

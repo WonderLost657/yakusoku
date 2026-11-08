@@ -27,6 +27,15 @@ import tachiyomi.domain.items.episode.model.Episode
 import tachiyomi.domain.items.episode.repository.EpisodeRepository
 import tachiyomi.domain.source.anime.service.AnimeSourceManager
 import tachiyomi.source.local.entries.anime.isLocal
+import tachiyomi.domain.entries.anime.model.getAnilistId
+import tachiyomi.domain.entries.anime.model.franchise.CachedCatalogLayout
+import tachiyomi.domain.entries.anime.model.franchise.FranchiseOffsetCalculator
+import tachiyomi.domain.entries.anime.model.franchise.ProviderCatalogEntry
+import tachiyomi.domain.entries.anime.model.franchise.ProviderCatalogLayoutResolver
+import tachiyomi.domain.entries.anime.model.franchise.ProviderEpisode
+import tachiyomi.domain.entries.anime.model.franchise.getFranchiseGraph
+import tachiyomi.domain.entries.anime.model.franchise.withCachedCatalogLayout
+import eu.kanade.tachiyomi.util.EpisodeRecognition
 import java.time.Instant
 
 class UpdateAnimeFromRemote(
@@ -108,6 +117,49 @@ class UpdateAnimeFromRemote(
                         manualFetch = manualFetch,
                         fetchWindow = fetchWindow,
                     )
+
+                    val anilistId = currentAnime.getAnilistId()
+                    val franchiseGraph = currentAnime.getFranchiseGraph()
+                    if (anilistId != null && franchiseGraph != null && rawSourceEpisodes.isNotEmpty()) {
+                        val offsetTable = FranchiseOffsetCalculator.calculateOffsets(franchiseGraph)
+                        val catalogEntry = ProviderCatalogEntry(
+                            providerId = source.id.toString(),
+                            entryId = currentAnime.url,
+                            title = currentAnime.title,
+                        )
+                        val providerEpisodes = rawSourceEpisodes.map { ep ->
+                            ProviderEpisode(
+                                episodeId = ep.url,
+                                episodeNumber = EpisodeRecognition.parseEpisodeNumber(
+                                    currentAnime.title,
+                                    ep.name,
+                                    ep.episode_number.toDouble(),
+                                ),
+                                name = ep.name,
+                            )
+                        }
+                        val layoutResult = ProviderCatalogLayoutResolver.resolveLayout(
+                            targetAnilistId = anilistId,
+                            franchiseGraph = franchiseGraph,
+                            offsetTable = offsetTable,
+                            catalogEntry = catalogEntry,
+                            providerEpisodes = providerEpisodes,
+                        )
+                        if (layoutResult.layout != null && layoutResult.confidence.isUsable) {
+                            val offsets = offsetTable.getOffsets(anilistId)
+                            val cached = CachedCatalogLayout(
+                                providerId = source.id.toString(),
+                                providerEntryId = currentAnime.url,
+                                anilistId = anilistId,
+                                layout = layoutResult.layout!!,
+                                appliedCourOffset = offsets?.courOffset ?: 0,
+                                appliedAbsoluteOffset = offsets?.absoluteOffset,
+                                timestamp = System.currentTimeMillis(),
+                            )
+                            currentAnime = currentAnime.withCachedCatalogLayout(cached)
+                            animeRepository.updateAnime(AnimeUpdate(id = currentAnime.id, memo = currentAnime.memo))
+                        }
+                    }
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {

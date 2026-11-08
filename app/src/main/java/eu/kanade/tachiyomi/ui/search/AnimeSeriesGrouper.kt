@@ -233,6 +233,76 @@ class AnimeSeriesGrouper {
             return null
         }
 
+        /**
+         * Builds an [AnimeSeriesGroup] presentation model directly from a validated [FranchiseGraph].
+         * This enables entry-point independent franchise grouping (e.g. when opening from Library,
+         * History, or DeepLink without search results).
+         */
+        fun buildGroupFromGraph(
+            graph: FranchiseGraph,
+            currentAnilistId: Int? = null,
+        ): AnimeSeriesGroup {
+            val canonInstallments = graph.canonSeasons.mapIndexed { index, node ->
+                val displayLabel = if (index == 0) {
+                    "Season 1"
+                } else {
+                    node.title.takeIf { it.isNotBlank() } ?: "Season ${index + 1}"
+                }
+                val year = node.startDate?.year?.toString() ?: node.seasonYear?.toString()
+                AnimeSeriesInstallment(
+                    id = "anilist_${node.anilistId}",
+                    title = node.title,
+                    displayLabel = displayLabel,
+                    seasonNumber = (index + 1).toFloat(),
+                    relationshipType = if (index == 0) RelationshipType.PRIMARY else RelationshipType.SEASON,
+                    isPrimary = node.anilistId == graph.primaryAnilistId,
+                    format = node.format,
+                    year = year,
+                    coverUrl = node.coverUrl,
+                    source = "AniList",
+                )
+            }
+
+            val relatedInstallments = graph.relatedMedia.map { node ->
+                val year = node.startDate?.year?.toString() ?: node.seasonYear?.toString()
+                val relType = when (node.format?.uppercase()) {
+                    "MOVIE" -> RelationshipType.MOVIE
+                    "OVA" -> RelationshipType.OVA
+                    "ONA" -> RelationshipType.ONA
+                    "SPECIAL" -> RelationshipType.SPECIAL
+                    else -> RelationshipType.SIDE_STORY
+                }
+                AnimeSeriesInstallment(
+                    id = "anilist_${node.anilistId}",
+                    title = node.title,
+                    displayLabel = node.title,
+                    relationshipType = relType,
+                    isPrimary = false,
+                    format = node.format,
+                    year = year,
+                    coverUrl = node.coverUrl,
+                    source = "AniList",
+                )
+            }
+
+            val defaultInstId = currentAnilistId?.let { "anilist_$it" }
+                ?: "anilist_${graph.primaryAnilistId}"
+
+            val displayTitle = graph.canonSeasons.firstOrNull()?.title
+                ?: graph.relatedMedia.firstOrNull()?.title
+                ?: "Franchise"
+
+            return AnimeSeriesGroup(
+                seriesId = "franchise_${graph.franchiseId}",
+                displayTitle = displayTitle,
+                primaryEntryId = "anilist_${graph.primaryAnilistId}",
+                installments = canonInstallments,
+                defaultInstallmentId = defaultInstId,
+                confidence = GroupingConfidence.VERIFIED,
+                relatedMedia = relatedInstallments,
+            )
+        }
+
         fun isUnconfirmedPlaceholder(item: HomeMediaItem, anilist: AnilistMedia? = null): Boolean {
             if (anilist != null && isUnconfirmedPlaceholder(anilist)) return true
             val isUpcomingStatus = item.status.equals("Upcoming", ignoreCase = true) ||

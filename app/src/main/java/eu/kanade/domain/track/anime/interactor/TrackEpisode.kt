@@ -50,9 +50,43 @@ class TrackEpisode(
                         if (context.isOnline()) {
                             if (service.id == TrackerManager.ANILIST && service is Anilist) {
                                 val anime = getAnime.await(animeId) ?: return@runCatching
+                                val anilistId = anime.getAnilistId()
+                                val cachedLayout = anime.getCachedCatalogLayout(
+                                    expectedProviderId = anime.source.toString(),
+                                    expectedProviderEntryId = anime.url,
+                                ) ?: anime.memo.getCachedCatalogLayout(
+                                    expectedProviderId = anime.source.toString(),
+                                    expectedAnilistId = anilistId ?: -1,
+                                )
+
+                                val canonicalEpisodeNumber = if (cachedLayout != null && cachedLayout.anilistId == anilistId) {
+                                    when (cachedLayout.layout) {
+                                        tachiyomi.domain.entries.anime.model.franchise.CatalogLayout.CONTINUOUS_PART,
+                                        tachiyomi.domain.entries.anime.model.franchise.CatalogLayout.MERGED_SEASON -> {
+                                            val offset = cachedLayout.appliedCourOffset
+                                            if (offset > 0 && episodeNumber > offset) {
+                                                episodeNumber - offset
+                                            } else {
+                                                episodeNumber
+                                            }
+                                        }
+                                        tachiyomi.domain.entries.anime.model.franchise.CatalogLayout.ABSOLUTE_ROOT -> {
+                                            val offset = cachedLayout.appliedAbsoluteOffset ?: 0
+                                            if (offset > 0 && episodeNumber > offset) {
+                                                episodeNumber - offset
+                                            } else {
+                                                episodeNumber
+                                            }
+                                        }
+                                        else -> episodeNumber
+                                    }
+                                } else {
+                                    episodeNumber
+                                }
+
                                 val result = service.updateProgressFromPlayback(
                                     anime = anime,
-                                    episodeNumber = episodeNumber,
+                                    episodeNumber = canonicalEpisodeNumber,
                                     getTracks = getTracks,
                                     insertTrack = insertTrack,
                                     basePreferences = basePreferences,
@@ -80,10 +114,43 @@ class TrackEpisode(
                                 }
                                 val anime = getAnime.await(animeId)
                                 val anilistId = anime?.getAnilistId() ?: track.remoteId.toInt().takeIf { it > 0 }
-                                if (anilistId != null && anilistId > 0 && track.remoteId > 0 && episodeNumber > 0) {
+                                val cachedLayout = anime?.getCachedCatalogLayout(
+                                    expectedProviderId = anime.source.toString(),
+                                    expectedProviderEntryId = anime.url,
+                                ) ?: anime?.memo?.getCachedCatalogLayout(
+                                    expectedProviderId = anime.source.toString(),
+                                    expectedAnilistId = anilistId ?: -1,
+                                )
+
+                                val canonicalEpisodeNumber = if (cachedLayout != null && cachedLayout.anilistId == anilistId) {
+                                    when (cachedLayout.layout) {
+                                        tachiyomi.domain.entries.anime.model.franchise.CatalogLayout.CONTINUOUS_PART,
+                                        tachiyomi.domain.entries.anime.model.franchise.CatalogLayout.MERGED_SEASON -> {
+                                            val offset = cachedLayout.appliedCourOffset
+                                            if (offset > 0 && episodeNumber > offset) {
+                                                episodeNumber - offset
+                                            } else {
+                                                episodeNumber
+                                            }
+                                        }
+                                        tachiyomi.domain.entries.anime.model.franchise.CatalogLayout.ABSOLUTE_ROOT -> {
+                                            val offset = cachedLayout.appliedAbsoluteOffset ?: 0
+                                            if (offset > 0 && episodeNumber > offset) {
+                                                episodeNumber - offset
+                                            } else {
+                                                episodeNumber
+                                            }
+                                        }
+                                        else -> episodeNumber
+                                    }
+                                } else {
+                                    episodeNumber
+                                }
+
+                                if (anilistId != null && anilistId > 0 && track.remoteId > 0 && canonicalEpisodeNumber > 0) {
                                     delayedTrackingStore.addAnime(
                                         trackId = track.id,
-                                        lastEpisodeSeen = episodeNumber,
+                                        lastEpisodeSeen = canonicalEpisodeNumber,
                                         animeId = animeId,
                                         mediaId = anilistId.toLong(),
                                         accountId = service.getUsername(),
