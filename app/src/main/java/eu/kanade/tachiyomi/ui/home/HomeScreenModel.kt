@@ -47,9 +47,11 @@ import logcat.LogPriority
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.entries.anime.interactor.GetLibraryAnime
 import tachiyomi.domain.entries.anime.interactor.NetworkToLocalAnime
+import tachiyomi.domain.entries.anime.model.Anime
 import tachiyomi.domain.history.anime.interactor.GetAnimeHistory
 import tachiyomi.domain.history.anime.model.AnimeHistoryWithRelations
 import tachiyomi.domain.items.episode.interactor.GetEpisode
+import tachiyomi.domain.library.anime.LibraryAnime
 import tachiyomi.domain.source.anime.service.AnimeSourceManager
 import eu.kanade.domain.recommendation.service.RecommendationPreferences
 import eu.kanade.tachiyomi.util.system.toast
@@ -119,6 +121,16 @@ class HomeScreenModel(
     private var currentHistory: List<AnimeHistoryWithRelations> = emptyList()
     private var loadDataJob: Job? = null
 
+    @Volatile
+    private var recommendationGeneration: Long = 0L
+    private var recommendationJob: Job? = null
+
+    // Cached catalog and metadata to support dynamic recommendation updates without re-fetching network feeds
+    private var cachedCandidates: List<HomeMediaItem> = emptyList()
+    private var cachedLibrary: List<LibraryAnime> = emptyList()
+    private var cachedLocalAnimeMap: Map<Long, Anime> = emptyMap()
+    private var cachedFallbackPool: List<HomeMediaItem> = emptyList()
+
     init {
         loadData()
         observeContinueWatching()
@@ -144,6 +156,19 @@ class HomeScreenModel(
             try {
                 if (refresh) {
                     anilistMetadataService.clearCache()
+                }
+
+                // Synchronize watch history concurrently to prevent cold-start race for returning users
+                val historyDeferred = async(ioDispatcher) {
+                    if (!refresh && currentHistory.isNotEmpty()) {
+                        currentHistory
+                    } else {
+                        runCatching {
+                            withTimeoutOrNull(2000L) {
+                                getAnimeHistory.subscribe("").first()
+                            }
+                        }.getOrNull() ?: currentHistory
+                    }
                 }
 
                 // Fetch local library concurrently for recommendation filtering
@@ -229,6 +254,13 @@ class HomeScreenModel(
                         )
                     }
                     val localAnimeMap = libraryList.associate { it.anime.id to it.anime }
+                    val historyList = historyDeferred.await().ifEmpty { currentHistory }
+                    currentHistory = historyList
+
+                    cachedCandidates = allCatalogCandidates
+                    cachedLibrary = libraryList
+                    cachedLocalAnimeMap = if (cachedLocalAnimeMap.isEmpty()) localAnimeMap else (cachedLocalAnimeMap + localAnimeMap)
+                    cachedFallbackPool = popularList
 
                     // Emit parsed Home feed immediately for fast first-frame rendering
                     mutableState.update {
@@ -245,29 +277,14 @@ class HomeScreenModel(
                         )
                     }
 
-                    // Compute recommendations asynchronously on Default dispatcher without blocking UI
-                    val defaultDispatcher = if (ioDispatcher == Dispatchers.IO) Dispatchers.Default else ioDispatcher
-                    val recommendationResult = withContext(defaultDispatcher) {
-                        recommendationEngine.computeRecommendations(
-                            candidates = allCatalogCandidates,
-                            library = libraryList,
-                            history = currentHistory,
-                            localAnimeById = localAnimeMap,
-                            fallbackPool = popularList,
-                            dismissedAnimeIds = dismissedIds,
-                            limit = 15,
-                        )
-                    }
-
-                    // Guard: skip if a newer loadData (e.g. a refresh) has superseded this job
-                    if (isActive) {
-                        mutableState.update {
-                            it.copy(
-                                recommended = recommendationResult.items,
-                                isPersonalizedRecommendation = recommendationResult.isPersonalized,
-                            )
-                        }
-                    }
+                    // Compute recommendations asynchronously with generation guarding
+                    refreshRecommendations(
+                        history = historyList,
+                        candidates = allCatalogCandidates,
+                        library = libraryList,
+                        localAnimeMap = localAnimeMap,
+                        fallbackPool = popularList,
+                    )
                     return@launch
                 }
 
@@ -317,6 +334,8 @@ class HomeScreenModel(
                 val newReleasesList = newReleasesDeferred.await().map { it.toHomeMediaItem() }
                 val scoreList = scoreDeferred.await().map { it.toHomeMediaItem() }
                 val libraryList = libraryDeferred.await()
+                val historyList = historyDeferred.await().ifEmpty { currentHistory }
+                currentHistory = historyList
 
                 val finalPopular = if (popularList.isEmpty()) {
                     loadAnimeKaiPopularFallback()
@@ -362,6 +381,16 @@ class HomeScreenModel(
                 val localAnimeMap = libraryList.associate { it.anime.id to it.anime }
 
                 val isTotalFailure = trendingList.isEmpty() && finalPopular.isEmpty()
+
+                if (!isTotalFailure || cachedCandidates.isEmpty()) {
+                    cachedCandidates = allCatalogCandidates
+                    cachedFallbackPool = scoreList.ifEmpty { finalPopular }
+                }
+                if (libraryList.isNotEmpty() || cachedLibrary.isEmpty()) {
+                    cachedLibrary = libraryList
+                    cachedLocalAnimeMap = if (cachedLocalAnimeMap.isEmpty()) localAnimeMap else (cachedLocalAnimeMap + localAnimeMap)
+                }
+
                 // Emit curated catalog immediately
                 mutableState.update {
                     it.copy(
@@ -382,28 +411,21 @@ class HomeScreenModel(
                 }
 
                 if (!isTotalFailure) {
-                    val defaultDispatcher = if (ioDispatcher == Dispatchers.IO) Dispatchers.Default else ioDispatcher
-                    val recommendationResult = withContext(defaultDispatcher) {
-                        recommendationEngine.computeRecommendations(
-                            candidates = allCatalogCandidates,
-                            library = libraryList,
-                            history = currentHistory,
-                            localAnimeById = localAnimeMap,
-                            fallbackPool = scoreList.ifEmpty { finalPopular },
-                            dismissedAnimeIds = dismissedIds,
-                            limit = 15,
-                        )
-                    }
-
-                    // Guard: skip if a newer loadData has superseded this job
-                    if (isActive) {
-                        mutableState.update {
-                            it.copy(
-                                recommended = recommendationResult.items,
-                                isPersonalizedRecommendation = recommendationResult.isPersonalized,
-                            )
-                        }
-                    }
+                    refreshRecommendations(
+                        history = historyList,
+                        candidates = allCatalogCandidates,
+                        library = libraryList,
+                        localAnimeMap = localAnimeMap,
+                        fallbackPool = scoreList.ifEmpty { finalPopular },
+                    )
+                } else if (cachedCandidates.isNotEmpty()) {
+                    refreshRecommendations(
+                        history = historyList,
+                        candidates = cachedCandidates,
+                        library = cachedLibrary,
+                        localAnimeMap = cachedLocalAnimeMap,
+                        fallbackPool = cachedFallbackPool,
+                    )
                 }
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
@@ -413,6 +435,15 @@ class HomeScreenModel(
                         isLoading = false,
                         isRefreshing = false,
                         error = "Failed to load anime catalog: ${e.message ?: "Unknown error"}",
+                    )
+                }
+                if (cachedCandidates.isNotEmpty()) {
+                    refreshRecommendations(
+                        history = currentHistory,
+                        candidates = cachedCandidates,
+                        library = cachedLibrary,
+                        localAnimeMap = cachedLocalAnimeMap,
+                        fallbackPool = cachedFallbackPool,
                     )
                 }
             }
@@ -434,6 +465,7 @@ class HomeScreenModel(
         modelScope.launch {
             getAnimeHistory.subscribe("")
                 .collectLatest { historyList ->
+                    val previousHistory = currentHistory
                     currentHistory = historyList
                     val distinctHistory = historyList
                         .distinctBy { it.animeId }
@@ -462,7 +494,83 @@ class HomeScreenModel(
                     }
 
                     mutableState.update { it.copy(continueWatching = items) }
+
+                    // Trigger recommendation refresh if history has meaningfully changed
+                    if (hasHistoryMeaningfullyChanged(previousHistory, historyList)) {
+                        refreshRecommendations(history = historyList)
+                    }
                 }
+        }
+    }
+
+    internal fun hasHistoryMeaningfullyChanged(
+        oldHistory: List<AnimeHistoryWithRelations>,
+        newHistory: List<AnimeHistoryWithRelations>,
+    ): Boolean {
+        if (oldHistory.isEmpty() && newHistory.isEmpty()) return false
+        if (oldHistory.size != newHistory.size) return true
+        val oldMap = oldHistory.associate {
+            it.episodeId to (runCatching { it.seenAt?.time }.getOrNull() ?: 0L)
+        }
+        for (item in newHistory) {
+            val oldSeen = oldMap[item.episodeId]
+            if (oldSeen == null) {
+                // New episode watched
+                return true
+            }
+            val newSeen = runCatching { item.seenAt?.time }.getOrNull() ?: 0L
+            val diff = kotlin.math.abs(newSeen - oldSeen)
+            if (diff >= REWATCH_THRESHOLD_MS) {
+                // Significant time gap indicates a rewatch session rather than minor progress tick
+                return true
+            }
+        }
+        return false
+    }
+
+    /**
+     * Refreshes recommendations using the specified or cached history and candidates.
+     * Uses a monotonic generation counter to ensure that rapid or concurrent invocations
+     * never overwrite newer recommendation results with older or stale computations.
+     */
+    internal fun refreshRecommendations(
+        history: List<AnimeHistoryWithRelations> = currentHistory,
+        candidates: List<HomeMediaItem> = cachedCandidates,
+        library: List<LibraryAnime> = cachedLibrary,
+        localAnimeMap: Map<Long, Anime> = cachedLocalAnimeMap,
+        fallbackPool: List<HomeMediaItem> = cachedFallbackPool,
+    ) {
+        if (candidates.isEmpty()) return
+
+        recommendationJob?.cancel()
+        val generation = ++recommendationGeneration
+
+        recommendationJob = modelScope.launch {
+            val dismissedIds = runCatching {
+                recommendationPreferences.dismissedAnimeIds().get()
+            }.getOrNull() ?: emptySet()
+
+            val defaultDispatcher = if (ioDispatcher == Dispatchers.IO) Dispatchers.Default else ioDispatcher
+            val recommendationResult = withContext(defaultDispatcher) {
+                recommendationEngine.computeRecommendations(
+                    candidates = candidates,
+                    library = library,
+                    history = history,
+                    localAnimeById = localAnimeMap,
+                    fallbackPool = fallbackPool,
+                    dismissedAnimeIds = dismissedIds,
+                    limit = 15,
+                )
+            }
+
+            if (isActive && generation == recommendationGeneration) {
+                mutableState.update {
+                    it.copy(
+                        recommended = recommendationResult.items,
+                        isPersonalizedRecommendation = recommendationResult.isPersonalized,
+                    )
+                }
+            }
         }
     }
 
@@ -655,6 +763,18 @@ class HomeScreenModel(
 
     internal fun setRecommendedForTest(items: List<HomeMediaItem>) {
         mutableState.update { it.copy(recommended = items) }
+    }
+
+    internal fun getCachedCandidatesForTest(): List<HomeMediaItem> = cachedCandidates
+    internal fun setCachedCandidatesForTest(candidates: List<HomeMediaItem>) { cachedCandidates = candidates }
+    internal fun getCachedLibraryForTest(): List<LibraryAnime> = cachedLibrary
+    internal fun setCachedLibraryForTest(library: List<LibraryAnime>) { cachedLibrary = library }
+    internal fun getCachedLocalAnimeMapForTest(): Map<Long, Anime> = cachedLocalAnimeMap
+    internal fun setCachedLocalAnimeMapForTest(map: Map<Long, Anime>) { cachedLocalAnimeMap = map }
+    internal fun getRecommendationGenerationForTest(): Long = recommendationGeneration
+
+    companion object {
+        internal const val REWATCH_THRESHOLD_MS = 30 * 60 * 1000L // 30 minutes
     }
 }
 

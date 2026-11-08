@@ -154,6 +154,7 @@ class HomeScreenModelTest {
         every { mockGetAnimeHistory.subscribe("") } returns flowOf(emptyList())
         coEvery { mockGetAnimeHistory.await(any()) } returns emptyList()
         coEvery { mockGetLibraryAnime.await() } returns emptyList()
+        coEvery { mockGetEpisode.await(any()) } returns null
         every { mockSourceManager.get(AnimeKaiSource.ID) } returns mockAnimeKaiSource
         every { mockMetadataService.clearCache() } returns Unit
         coEvery { mockAnimeKaiSource.getHomeFeed(any()) } throws RuntimeException("AnimeKai feed offline in fallback tests")
@@ -952,5 +953,192 @@ class HomeScreenModelTest {
 
         // UI state is still immediately responsive and removes the item
         assertEquals(0, screenModel.state.value.recommended.size)
+    }
+
+    @Test
+    fun `M24B-01 returning users receive personalized recommendations on initial Home loading with synchronized history`() = runTest {
+        val profile = RecommendationTestProfiles.profileA
+        every { mockGetAnimeHistory.subscribe("") } returns flowOf(profile.history)
+        coEvery { mockGetLibraryAnime.await() } returns profile.library
+        coEvery { mockMetadataService.getCuratedAnime(listOf("TRENDING_DESC"), 1, 15) } returns sampleTrending
+        coEvery { mockMetadataService.getCuratedAnime(listOf("POPULARITY_DESC"), 1, 15) } returns samplePopular
+        coEvery { mockMetadataService.getCuratedAnime(listOf("START_DATE_DESC"), 1, 15) } returns emptyList()
+        coEvery { mockMetadataService.getCuratedAnime(listOf("SCORE_DESC"), 1, 15) } returns emptyList()
+
+        val screenModel = HomeScreenModel(
+            anilistMetadataService = mockMetadataService,
+            sourceManager = mockSourceManager,
+            networkToLocalAnime = mockNetworkToLocalAnime,
+            getAnimeHistory = mockGetAnimeHistory,
+            getLibraryAnime = mockGetLibraryAnime,
+            getEpisode = mockGetEpisode,
+            recommendationPreferences = mockRecommendationPreferences,
+            ioDispatcher = testDispatcher,
+            scope = this,
+        )
+        advanceUntilIdle()
+
+        val state = screenModel.state.value
+        assertFalse(state.isLoading)
+        assertTrue(state.isPersonalizedRecommendation, "Returning user with history must produce personalized recommendations on cold start")
+        assertTrue(state.recommended.isNotEmpty(), "Personalized recommendations must not be empty")
+    }
+
+    @Test
+    fun `M24B-02 cold-start users receive baseline recommendations when history is empty`() = runTest {
+        every { mockGetAnimeHistory.subscribe("") } returns flowOf(emptyList())
+        coEvery { mockGetLibraryAnime.await() } returns emptyList()
+        coEvery { mockMetadataService.getCuratedAnime(listOf("TRENDING_DESC"), 1, 15) } returns sampleTrending
+        coEvery { mockMetadataService.getCuratedAnime(listOf("POPULARITY_DESC"), 1, 15) } returns samplePopular
+        coEvery { mockMetadataService.getCuratedAnime(listOf("START_DATE_DESC"), 1, 15) } returns emptyList()
+        coEvery { mockMetadataService.getCuratedAnime(listOf("SCORE_DESC"), 1, 15) } returns emptyList()
+
+        val screenModel = HomeScreenModel(
+            anilistMetadataService = mockMetadataService,
+            sourceManager = mockSourceManager,
+            networkToLocalAnime = mockNetworkToLocalAnime,
+            getAnimeHistory = mockGetAnimeHistory,
+            getLibraryAnime = mockGetLibraryAnime,
+            getEpisode = mockGetEpisode,
+            recommendationPreferences = mockRecommendationPreferences,
+            ioDispatcher = testDispatcher,
+            scope = this,
+        )
+        advanceUntilIdle()
+
+        val state = screenModel.state.value
+        assertFalse(state.isLoading)
+        assertFalse(state.isPersonalizedRecommendation, "Cold-start user without history must produce baseline unpersonalized recommendations")
+        assertTrue(state.recommended.isNotEmpty(), "Baseline recommendations must not be empty")
+    }
+
+    @Test
+    fun `M24B-03 watch history changes trigger automatic recommendation refresh with updated candidates`() = runTest {
+        val historyFlow = kotlinx.coroutines.flow.MutableSharedFlow<List<AnimeHistoryWithRelations>>(replay = 1)
+        val initialHistory = RecommendationTestProfiles.profileA.history.take(1)
+        historyFlow.emit(initialHistory)
+
+        every { mockGetAnimeHistory.subscribe("") } returns historyFlow
+        coEvery { mockGetLibraryAnime.await() } returns RecommendationTestProfiles.profileA.library
+        coEvery { mockMetadataService.getCuratedAnime(listOf("TRENDING_DESC"), 1, 15) } returns sampleTrending
+        coEvery { mockMetadataService.getCuratedAnime(listOf("POPULARITY_DESC"), 1, 15) } returns samplePopular
+        coEvery { mockMetadataService.getCuratedAnime(listOf("START_DATE_DESC"), 1, 15) } returns emptyList()
+        coEvery { mockMetadataService.getCuratedAnime(listOf("SCORE_DESC"), 1, 15) } returns emptyList()
+
+        val screenModel = HomeScreenModel(
+            anilistMetadataService = mockMetadataService,
+            sourceManager = mockSourceManager,
+            networkToLocalAnime = mockNetworkToLocalAnime,
+            getAnimeHistory = mockGetAnimeHistory,
+            getLibraryAnime = mockGetLibraryAnime,
+            getEpisode = mockGetEpisode,
+            recommendationPreferences = mockRecommendationPreferences,
+            ioDispatcher = testDispatcher,
+            scope = this,
+        )
+        advanceUntilIdle()
+
+        val initialRecs = screenModel.state.value.recommended
+        assertTrue(initialRecs.isNotEmpty())
+        assertTrue(screenModel.state.value.isPersonalizedRecommendation)
+
+        // User watches multiple additional anime episodes, history flow emits updated activity
+        val fullHistory = RecommendationTestProfiles.profileA.history
+        historyFlow.emit(fullHistory)
+        advanceUntilIdle()
+
+        // Recommendations automatically re-evaluate in background with updated history
+        val updatedRecs = screenModel.state.value.recommended
+        assertTrue(updatedRecs.isNotEmpty())
+        assertTrue(screenModel.state.value.isPersonalizedRecommendation)
+
+        coroutineContext.cancelChildren()
+    }
+
+    @Test
+    fun `M24B-04 concurrent refresh requests use generation counter and do not overwrite newer results`() = runTest {
+        coEvery { mockMetadataService.getCuratedAnime(listOf("TRENDING_DESC"), 1, 15) } returns sampleTrending
+        coEvery { mockMetadataService.getCuratedAnime(listOf("POPULARITY_DESC"), 1, 15) } returns samplePopular
+        coEvery { mockMetadataService.getCuratedAnime(any(), any(), any()) } returns emptyList()
+
+        val screenModel = HomeScreenModel(
+            anilistMetadataService = mockMetadataService,
+            sourceManager = mockSourceManager,
+            networkToLocalAnime = mockNetworkToLocalAnime,
+            getAnimeHistory = mockGetAnimeHistory,
+            getLibraryAnime = mockGetLibraryAnime,
+            getEpisode = mockGetEpisode,
+            recommendationPreferences = mockRecommendationPreferences,
+            ioDispatcher = testDispatcher,
+            scope = this,
+        )
+        advanceUntilIdle()
+
+        val candidate1 = HomeMediaItem(
+            id = "gen_1",
+            title = "First Generation Title",
+            coverUrl = null,
+            bannerUrl = null,
+            description = null,
+            score = "9.0",
+            format = "TV",
+            year = "2024",
+            status = "Ongoing",
+        )
+        val candidate2 = HomeMediaItem(
+            id = "gen_2",
+            title = "Second Generation Title",
+            coverUrl = null,
+            bannerUrl = null,
+            description = null,
+            score = "9.5",
+            format = "TV",
+            year = "2024",
+            status = "Ongoing",
+        )
+
+        // Rapid concurrent refresh calls: generation 2 supersedes generation 1
+        screenModel.refreshRecommendations(
+            candidates = listOf(candidate1),
+            history = emptyList(),
+        )
+        screenModel.refreshRecommendations(
+            candidates = listOf(candidate2),
+            history = emptyList(),
+        )
+        advanceUntilIdle()
+
+        val recommended = screenModel.state.value.recommended
+        assertEquals(1, recommended.size)
+        assertEquals("Second Generation Title", recommended[0].title)
+    }
+
+    @Test
+    fun `M24B-05 manual pull to refresh forces fresh history synchronization and cache clearance`() = runTest {
+        coEvery { mockMetadataService.getCuratedAnime(listOf("TRENDING_DESC"), 1, 15) } returns sampleTrending
+        coEvery { mockMetadataService.getCuratedAnime(listOf("POPULARITY_DESC"), 1, 15) } returns samplePopular
+        coEvery { mockMetadataService.getCuratedAnime(any(), any(), any()) } returns emptyList()
+
+        val screenModel = HomeScreenModel(
+            anilistMetadataService = mockMetadataService,
+            sourceManager = mockSourceManager,
+            networkToLocalAnime = mockNetworkToLocalAnime,
+            getAnimeHistory = mockGetAnimeHistory,
+            getLibraryAnime = mockGetLibraryAnime,
+            getEpisode = mockGetEpisode,
+            recommendationPreferences = mockRecommendationPreferences,
+            ioDispatcher = testDispatcher,
+            scope = this,
+        )
+        advanceUntilIdle()
+
+        // Trigger manual pull-to-refresh
+        screenModel.loadData(refresh = true)
+        advanceUntilIdle()
+
+        // Verify cache was cleared and state is refreshed
+        verify(atLeast = 1) { mockMetadataService.clearCache() }
+        assertFalse(screenModel.state.value.isRefreshing)
+        assertFalse(screenModel.state.value.isLoading)
     }
 }
