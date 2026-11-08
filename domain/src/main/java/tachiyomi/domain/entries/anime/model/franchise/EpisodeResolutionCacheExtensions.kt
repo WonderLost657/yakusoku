@@ -84,6 +84,7 @@ fun JsonObject.withCachedCatalogLayout(cached: CachedCatalogLayout): JsonObject 
 fun JsonObject.getCachedCatalogLayout(
     expectedProviderId: String,
     expectedAnilistId: Int,
+    expectedProviderEntryId: String? = null,
     nowEpoch: Long = System.currentTimeMillis(),
     maxAgeMs: Long = RESOLUTION_CACHE_TTL_MS,
 ): CachedCatalogLayout? {
@@ -96,6 +97,13 @@ fun JsonObject.getCachedCatalogLayout(
     val providerId = container["provider_id"]?.jsonPrimitive?.contentOrNull ?: return null
     if (providerId != expectedProviderId) {
         return null
+    }
+
+    if (expectedProviderEntryId != null) {
+        val entryId = container["provider_entry_id"]?.jsonPrimitive?.contentOrNull
+        if (entryId != expectedProviderEntryId) {
+            return null
+        }
     }
 
     val anilistId = container["anilist_id"]?.jsonPrimitive?.intOrNull ?: return null
@@ -127,6 +135,7 @@ fun Anime.withCachedCatalogLayout(cached: CachedCatalogLayout): Anime {
  */
 fun Anime.getCachedCatalogLayout(
     expectedProviderId: String,
+    expectedProviderEntryId: String? = null,
     nowEpoch: Long = System.currentTimeMillis(),
     maxAgeMs: Long = RESOLUTION_CACHE_TTL_MS,
 ): CachedCatalogLayout? {
@@ -134,6 +143,7 @@ fun Anime.getCachedCatalogLayout(
     return memo.getCachedCatalogLayout(
         expectedProviderId = expectedProviderId,
         expectedAnilistId = anilistId,
+        expectedProviderEntryId = expectedProviderEntryId,
         nowEpoch = nowEpoch,
         maxAgeMs = maxAgeMs,
     )

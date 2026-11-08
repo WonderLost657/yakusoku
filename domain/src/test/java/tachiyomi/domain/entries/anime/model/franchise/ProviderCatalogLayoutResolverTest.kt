@@ -220,4 +220,72 @@ class ProviderCatalogLayoutResolverTest {
         assertTrue(layout.supportingEvidence.any { it.contains("explicitly matched") })
         assertEquals(LayoutConfidence.HIGH_CONFIDENCE, layout.confidence)
     }
+
+    @Test
+    fun `Cross-season protection prevents Season 2 provider entry matching Season 1 as EXACT_PART`() {
+        val s1 = node(101, "Steins;Gate", episodes = 24)
+        val s2 = node(102, "Steins;Gate 0", episodes = 23)
+        val g = graph(listOf(s1, s2))
+        val offsets = FranchiseOffsetCalculator.calculateOffsets(g)
+
+        // Provider entry explicitly titled "Steins;Gate Season 2" with 23 episodes
+        val catalogEntry = ProviderCatalogEntry(
+            providerId = "provider_a",
+            entryId = "sg-s2",
+            title = "Steins;Gate Season 2",
+            seasonNumber = 2,
+            totalEpisodes = 23,
+        )
+        val episodes = epList(1, 23)
+
+        // Requesting layout for Season 1 (ID 101) against this Season 2 catalog entry
+        val layout = ProviderCatalogLayoutResolver.resolveLayout(101, g, offsets, catalogEntry, episodes)
+
+        // Must NOT match as EXACT_PART
+        assertFalse(layout.layout == CatalogLayout.EXACT_PART)
+        assertEquals(LayoutConfidence.AMBIGUOUS, layout.confidence)
+    }
+
+    @Test
+    fun `Part 2 with unknown cour offset returns UNRESOLVED continuous part layout`() {
+        val p1 = node(101, "Show Season 2 Part 1", episodes = null)
+        val p2 = node(102, "Show Season 2 Part 2", episodes = 12)
+        val g = graph(listOf(p1, p2))
+        val offsets = FranchiseOffsetCalculator.calculateOffsets(g)
+
+        val catalogEntry = ProviderCatalogEntry(
+            providerId = "provider_a",
+            entryId = "show-s2",
+            title = "Show Season 2",
+            seasonNumber = 2,
+            totalEpisodes = 24,
+        )
+        val episodes = epList(1, 24)
+
+        val layout = ProviderCatalogLayoutResolver.resolveLayout(102, g, offsets, catalogEntry, episodes)
+
+        assertEquals(LayoutConfidence.UNRESOLVED, layout.confidence)
+        assertFalse(layout.isOffsetVerified)
+        assertNull(layout.appliedCourOffset)
+    }
+
+    @Test
+    fun `Blank catalog entry ID returns UNRESOLVED layout`() {
+        val s1 = node(101, "Show", episodes = 12)
+        val g = graph(listOf(s1))
+        val offsets = FranchiseOffsetCalculator.calculateOffsets(g)
+
+        val catalogEntry = ProviderCatalogEntry(
+            providerId = "provider_a",
+            entryId = "",
+            title = "Show",
+            totalEpisodes = 12,
+        )
+        val episodes = epList(1, 12)
+
+        val layout = ProviderCatalogLayoutResolver.resolveLayout(101, g, offsets, catalogEntry, episodes)
+
+        assertEquals(LayoutConfidence.UNRESOLVED, layout.confidence)
+        assertFalse(layout.isOffsetVerified)
+    }
 }

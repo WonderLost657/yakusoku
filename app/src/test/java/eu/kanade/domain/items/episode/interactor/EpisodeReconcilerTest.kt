@@ -263,4 +263,42 @@ class EpisodeReconcilerTest {
         assertEquals(1, result.matches.size)
         assertEquals(101L, result.matches[srcEp.url]?.id)
     }
+
+    @Test
+    fun `confirmedSeason correctly resolves Season 3 Part 2 to Season 3, not Season 2`() {
+        val s3p2Anime = baseAnime.copy(title = "Attack on Titan Season 3 Part 2", seasonNumber = 0.0)
+        val s3p2OrdinalAnime = baseAnime.copy(title = "Attack on Titan 3rd Season Part 2", seasonNumber = 0.0)
+        val dummyEp = ep(id = 1L, url = "/ep1", number = 1.0)
+
+        assertEquals(3, EpisodeReconciler.confirmedSeason(dummyEp, s3p2Anime))
+        assertEquals(3, EpisodeReconciler.confirmedSeason(dummyEp, s3p2OrdinalAnime))
+    }
+
+    @Test
+    fun `confirmedSeason correctly identifies Season 5 and higher`() {
+        val s5Anime = baseAnime.copy(title = "Kingdom 5th Season", seasonNumber = 0.0)
+        val s7Anime = baseAnime.copy(title = "My Hero Academia Season 7", seasonNumber = 0.0)
+        val dummyEp = ep(id = 1L, url = "/ep1", number = 1.0)
+
+        assertEquals(5, EpisodeReconciler.confirmedSeason(dummyEp, s5Anime))
+        assertEquals(7, EpisodeReconciler.confirmedSeason(dummyEp, s7Anime))
+    }
+
+    @Test
+    fun `confirmedSeason returns null for unnumbered sequels and arc installments`() {
+        val unnumberedSequel = baseAnime.copy(title = "Jujutsu Kaisen: Shibuya Incident", seasonNumber = 0.0)
+        val movieArc = baseAnime.copy(title = "Demon Slayer: Mugen Train Arc", seasonNumber = 0.0)
+        val dummyEp = ep(id = 1L, url = "/ep1", number = 1.0)
+
+        assertNull(EpisodeReconciler.confirmedSeason(dummyEp, unnumberedSequel))
+        assertNull(EpisodeReconciler.confirmedSeason(dummyEp, movieArc))
+    }
+
+    @Test
+    fun `confirmedSeason returns null for titles with conflicting season tokens`() {
+        val conflictingAnime = baseAnime.copy(title = "Attack on Titan Season 2 vs Season 3", seasonNumber = 0.0)
+        val dummyEp = ep(id = 1L, url = "/ep1", number = 1.0)
+
+        assertNull(EpisodeReconciler.confirmedSeason(dummyEp, conflictingAnime))
+    }
 }

@@ -126,54 +126,126 @@ object FranchiseOffsetCalculator {
         }
 
         // 3. Detect Cour / Part Groupings among Canon Seasons
-        // Group consecutive canon seasons that share the same season number or part designation
-        val seasonParts = graph.canonSeasons.map { node ->
+        // Split-cours require explicit part/cour evidence, never just sequence adjacency or shared unnumbered titles.
+        val parsedSeasonParts = graph.canonSeasons.map { node ->
             val parsed = parseSeasonPart(node.title)
-            val seasonNumber = parsed.seasonNumber ?: 1
-            val partNumber = parsed.partNumber ?: 1
-            Triple(node, seasonNumber, partNumber)
+            Triple(node, parsed.seasonNumber, parsed.partNumber)
         }
 
-        // Group by detected season number if multiple parts exist
-        val seasonGroupMap = mutableMapOf<Int, MutableList<Triple<FranchiseNode, Int, Int>>>()
-        for (item in seasonParts) {
-            val sNum = item.second
-            seasonGroupMap.getOrPut(sNum) { mutableListOf() }.add(item)
+        // Group into split-cour season ONLY when explicit part/cour designators exist
+        val seasonGroupMap = mutableMapOf<Int, MutableList<Triple<FranchiseNode, Int?, Int?>>>()
+        var syntheticSeasonCounter = 1000
+
+        for (item in parsedSeasonParts) {
+            val (node, seasonNum, partNum) = item
+            if (partNum != null) {
+                // Node has explicit Part/Cour designator
+                val sKey = seasonNum ?: 1
+                seasonGroupMap.getOrPut(sKey) { mutableListOf() }.add(item)
+            } else if (seasonNum != null) {
+                // Explicit season number (e.g. Season 2) without part designator
+                // Only join an existing group if that group has parts belonging to the same season
+                val existing = seasonGroupMap[seasonNum]
+                if (existing != null && existing.any { it.third != null }) {
+                    existing.add(item)
+                } else {
+                    // Standalone season
+                    seasonGroupMap[syntheticSeasonCounter++] = mutableListOf(item)
+                }
+            } else {
+                // Separate unnumbered installment (e.g. sequel with subtitle) -> standalone season
+                seasonGroupMap[syntheticSeasonCounter++] = mutableListOf(item)
+            }
         }
 
         // 4. Calculate Cour Offsets
-        val courOffsets = mutableMapOf<Int, Int>()
+        val courOffsets = mutableMapOf<Int, Int?>()
+        val isCourOffsetVerifiedMap = mutableMapOf<Int, Boolean>()
         val courMeta = mutableMapOf<Int, Triple<Int, Int, Int?>>() // anilistId -> (courIndex, totalCours, seasonNumber)
 
-        for ((seasonNum, items) in seasonGroupMap) {
-            if (items.size > 1 || items.any { it.third > 1 }) {
-                // Split-cour structure within this season
-                var runningCourOffset = 0
+        for ((seasonKey, items) in seasonGroupMap) {
+            val hasExplicitParts = items.any { it.third != null }
+            if (items.size > 1 && hasExplicitParts) {
+                // Proven split-cour structure within this season
+                var runningCourOffset: Int? = 0
+                var precedingCountsAllVerified = true
+
                 for (idx in items.indices) {
                     val node = items[idx].first
-                    val partNum = items[idx].third.coerceAtLeast(idx + 1)
-                    courOffsets[node.anilistId] = runningCourOffset
-                    courMeta[node.anilistId] = Triple(partNum, items.size, seasonNum)
+                    val partNum = items[idx].third ?: (idx + 1)
+
+                    if (idx == 0) {
+                        // Part 1 of a split-cour always has a legitimate verified cour offset of 0
+                        courOffsets[node.anilistId] = 0
+                        isCourOffsetVerifiedMap[node.anilistId] = true
+                    } else if (precedingCountsAllVerified && runningCourOffset != null) {
+                        courOffsets[node.anilistId] = runningCourOffset
+                        isCourOffsetVerifiedMap[node.anilistId] = true
+                    } else {
+                        // Preceding part count is unverified/unknown/conflicting/untrusted
+                        courOffsets[node.anilistId] = null
+                        isCourOffsetVerifiedMap[node.anilistId] = false
+                    }
+
+                    courMeta[node.anilistId] = Triple(partNum, items.size, items[idx].second)
 
                     val resolved = canonCounts[node.anilistId]
-                    if (resolved?.count != null && resolved.provenance != EpisodeCountProvenance.UNKNOWN && resolved.provenance != EpisodeCountProvenance.CONFLICTING) {
-                        runningCourOffset += resolved.count
+                    val isCountTrusted = resolved?.count != null &&
+                        resolved.count > 0 &&
+                        resolved.provenance != EpisodeCountProvenance.UNKNOWN &&
+                        resolved.provenance != EpisodeCountProvenance.CONFLICTING &&
+                        resolved.provenance != EpisodeCountProvenance.DERIVED_PROVIDER
+
+                    if (isCountTrusted && resolved?.count != null) {
+                        runningCourOffset = runningCourOffset?.plus(resolved.count)
                     } else {
-                        // If a preceding part's count is unknown, subsequent parts cannot verify cour offset
-                        runningCourOffset = 0
+                        precedingCountsAllVerified = false
+                        runningCourOffset = null
                     }
                 }
             } else {
-                // Single part standalone season
-                val node = items.first().first
-                courOffsets[node.anilistId] = 0
-                courMeta[node.anilistId] = Triple(1, 1, seasonNum)
+                // Standalone season or distinct sequel installment: legitimate verified cour offset of 0
+                for (item in items) {
+                    val node = item.first
+                    courOffsets[node.anilistId] = 0
+                    isCourOffsetVerifiedMap[node.anilistId] = true
+                    courMeta[node.anilistId] = Triple(1, 1, item.second)
+                }
             }
         }
 
         // 5. Calculate Absolute Franchise Offsets
         val offsetsMap = mutableMapOf<Int, InstallmentOffsets>()
         val unverifiedIds = mutableSetOf<Int>()
+
+        // Identify linear prefix nodes before any branching point in a BRANCHED graph
+        val canonIdSet = graph.canonSeasons.map { it.anilistId }.toSet()
+        val branchedNodeIds = mutableSetOf<Int>()
+
+        for (node in graph.canonSeasons) {
+            val canonPrequels = node.prequels.filter { it in canonIdSet }
+            if (canonPrequels.size > 1) {
+                branchedNodeIds.add(node.anilistId)
+            }
+            val canonSequels = node.sequels.filter { it in canonIdSet }
+            if (canonSequels.size > 1) {
+                branchedNodeIds.addAll(canonSequels)
+            }
+        }
+        // Propagate branched status downstream
+        var changed = true
+        while (changed) {
+            changed = false
+            for (node in graph.canonSeasons) {
+                if (node.anilistId !in branchedNodeIds) {
+                    val canonPrequels = node.prequels.filter { it in canonIdSet }
+                    if (canonPrequels.any { it in branchedNodeIds }) {
+                        branchedNodeIds.add(node.anilistId)
+                        changed = true
+                    }
+                }
+            }
+        }
 
         if (graph.canonSeasons.size == 1) {
             // Single-season anime has zero preceding offset
@@ -183,6 +255,7 @@ object FranchiseOffsetCalculator {
             offsetsMap[single.anilistId] = InstallmentOffsets(
                 anilistId = single.anilistId,
                 courOffset = 0,
+                isCourOffsetVerified = true,
                 absoluteOffset = 0,
                 isAbsoluteOffsetVerified = true,
                 countProvenance = resolved.provenance,
@@ -197,17 +270,19 @@ object FranchiseOffsetCalculator {
             for (idx in graph.canonSeasons.indices) {
                 val node = graph.canonSeasons[idx]
                 val resolved = canonCounts[node.anilistId] ?: ResolvedCount(null, EpisodeCountProvenance.UNKNOWN)
-                val courOffset = courOffsets[node.anilistId] ?: 0
                 val (cIdx, tCours, sNum) = courMeta[node.anilistId] ?: Triple(1, 1, 1)
 
                 val isAbsoluteVerified: Boolean
                 val currentAbsoluteOffset: Int?
 
-                if (graph.integrity == GraphIntegrity.BRANCHED) {
-                    // Branching graphs reject linear absolute offsets unless completely unambiguous
-                    currentAbsoluteOffset = if (idx == 0) 0 else null
-                    isAbsoluteVerified = idx == 0
-                    if (idx > 0) unverifiedIds.add(node.anilistId)
+                val isNodeInBranchedRegion = graph.integrity == GraphIntegrity.BRANCHED &&
+                    (node.anilistId in branchedNodeIds || (idx > 0 && branchedNodeIds.isEmpty()))
+
+                if (isNodeInBranchedRegion) {
+                    // Divergent branches reject linear absolute offsets; linear prefix before branch is preserved
+                    currentAbsoluteOffset = null
+                    isAbsoluteVerified = false
+                    unverifiedIds.add(node.anilistId)
                 } else if (graph.integrity == GraphIntegrity.INCOMPLETE && idx > 0) {
                     currentAbsoluteOffset = null
                     isAbsoluteVerified = false
@@ -224,7 +299,8 @@ object FranchiseOffsetCalculator {
 
                 offsetsMap[node.anilistId] = InstallmentOffsets(
                     anilistId = node.anilistId,
-                    courOffset = courOffset,
+                    courOffset = courOffsets[node.anilistId],
+                    isCourOffsetVerified = isCourOffsetVerifiedMap[node.anilistId] == true,
                     absoluteOffset = currentAbsoluteOffset,
                     isAbsoluteOffsetVerified = isAbsoluteVerified,
                     countProvenance = resolved.provenance,
@@ -236,7 +312,8 @@ object FranchiseOffsetCalculator {
                 // Update running absolute count for next canon installments
                 if (resolved.count != null &&
                     resolved.provenance != EpisodeCountProvenance.UNKNOWN &&
-                    resolved.provenance != EpisodeCountProvenance.CONFLICTING
+                    resolved.provenance != EpisodeCountProvenance.CONFLICTING &&
+                    resolved.provenance != EpisodeCountProvenance.DERIVED_PROVIDER
                 ) {
                     runningAbsoluteOffset = runningAbsoluteOffset?.plus(resolved.count)
                 } else {
@@ -257,7 +334,8 @@ object FranchiseOffsetCalculator {
             }
             offsetsMap[rel.anilistId] = InstallmentOffsets(
                 anilistId = rel.anilistId,
-                courOffset = 0,
+                courOffset = null,
+                isCourOffsetVerified = false,
                 absoluteOffset = null, // Related media does not participate in canonical sequence offsets
                 isAbsoluteOffsetVerified = false,
                 countProvenance = resolved.provenance,

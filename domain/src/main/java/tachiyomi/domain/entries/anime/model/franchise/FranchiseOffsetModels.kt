@@ -41,6 +41,11 @@ enum class EpisodeCountProvenance {
     VERIFIED_EXTERNAL,
 
     /**
+     * Heuristically derived from an unconfirmed provider catalog (untrusted for franchise offsets).
+     */
+    DERIVED_PROVIDER,
+
+    /**
      * Episode count is missing, null, or unverified. Never assume 12 episodes.
      */
     UNKNOWN,
@@ -72,9 +77,11 @@ data class InstallmentOffsets(
     /**
      * Cour offset: verified episodes preceding this part within the SAME season / split-cour.
      * E.g., for Season 2 Part 2 where Part 1 has 12 episodes, [courOffset] = 12.
-     * Standalone seasons or Part 1 of a season have [courOffset] = 0.
+     * Standalone seasons or Part 1 of a season have verified [courOffset] = 0.
+     * Null if preceding part count is unknown, conflicting, or untrusted.
      */
-    val courOffset: Int,
+    val courOffset: Int?,
+    val isCourOffsetVerified: Boolean = courOffset != null,
     /**
      * Absolute franchise offset: cumulative verified episodes across ALL preceding canon installments.
      * Null if any preceding installment has unknown or conflicting count, or if graph is not VALID.
@@ -219,7 +226,7 @@ fun Episode.toProviderEpisode(): ProviderEpisode {
 data class ProviderCatalogLayout(
     val layout: CatalogLayout?,
     val confidence: LayoutConfidence,
-    val appliedCourOffset: Int = 0,
+    val appliedCourOffset: Int? = 0,
     val appliedAbsoluteOffset: Int? = null,
     val appliedMergedSeasonOffset: Int = 0,
     val targetAnilistId: Int,
@@ -241,7 +248,7 @@ data class EpisodeResolutionResult(
     val resolvedProviderEpisodeId: String?,
     val resolvedProviderEpisodeNumber: Double?,
     val detectedLayout: CatalogLayout?,
-    val appliedCourOffset: Int,
+    val appliedCourOffset: Int?,
     val appliedAbsoluteOffset: Int?,
     val offsetReliability: EpisodeCountProvenance,
     val confidence: LayoutConfidence,

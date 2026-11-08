@@ -472,4 +472,309 @@ class EpisodeResolutionEngineTest {
         assertEquals(13.0, resB.resolvedProviderEpisodeNumber)
         assertEquals(CatalogLayout.CONTINUOUS_PART, resB.detectedLayout)
     }
+
+    @Test
+    fun `Duplicate identity matches return AMBIGUOUS`() {
+        val s1 = node(101, "Show", episodes = 12)
+        val g = graph(listOf(s1))
+        val offsets = FranchiseOffsetCalculator.calculateOffsets(g)
+
+        val entry = ProviderCatalogEntry(
+            providerId = "provider_dup",
+            entryId = "entry-dup",
+            title = "Show",
+            totalEpisodes = 12,
+        )
+        // Two episodes share the identical Kitsu episode ID
+        val episodes = listOf(
+            ProviderEpisode(episodeId = "ep-a", episodeNumber = 1.0, kitsuId = "dup-kitsu-1"),
+            ProviderEpisode(episodeId = "ep-b", episodeNumber = 2.0, kitsuId = "dup-kitsu-1"),
+        )
+        val mappings = mapOf("kitsu_episode_id:101:1.0" to "dup-kitsu-1")
+
+        val result = EpisodeResolutionEngine.resolve(
+            targetAnilistId = 101,
+            targetAnilistEpisodeNumber = 1.0,
+            franchiseGraph = g,
+            offsetTable = offsets,
+            catalogEntry = entry,
+            providerEpisodes = episodes,
+            existingMappings = mappings,
+        )
+
+        assertEquals(ResolutionStatus.AMBIGUOUS, result.status)
+        assertEquals(LayoutConfidence.AMBIGUOUS, result.confidence)
+        assertNull(result.resolvedProviderEpisodeId)
+        assertTrue(result.diagnosticExplanation.contains("Ambiguous identity"))
+    }
+
+    @Test
+    fun `Identity from a different provider is not reused`() {
+        val s1 = node(101, "Show", episodes = 12)
+        val g = graph(listOf(s1))
+        val offsets = FranchiseOffsetCalculator.calculateOffsets(g)
+
+        val entry = ProviderCatalogEntry(
+            providerId = "provider_beta",
+            entryId = "entry-beta",
+            title = "Show",
+            totalEpisodes = 12,
+        )
+        val episodes = consecutiveEps(1, 12)
+        // Mapping scoped explicitly to a different provider "provider_alpha"
+        val mappings = mapOf(
+            "provider_id" to "provider_alpha",
+            "101:1.0" to "ep-1",
+        )
+
+        val result = EpisodeResolutionEngine.resolve(
+            targetAnilistId = 101,
+            targetAnilistEpisodeNumber = 1.0,
+            franchiseGraph = g,
+            offsetTable = offsets,
+            catalogEntry = entry,
+            providerEpisodes = episodes,
+            existingMappings = mappings,
+        )
+
+        // Cannot match via mismatched provider identity; falls back to layout resolution
+        assertFalse(result.matchedByIdentity)
+    }
+
+    @Test
+    fun `Identity from another season cannot resolve the requested episode`() {
+        val s1 = node(101, "Show Season 1", episodes = 12)
+        val s2 = node(102, "Show Season 2", episodes = 12)
+        val g = graph(listOf(s1, s2))
+        val offsets = FranchiseOffsetCalculator.calculateOffsets(g)
+
+        val entry = ProviderCatalogEntry(
+            providerId = "provider_x",
+            entryId = "entry-x",
+            title = "Show Season 1",
+            seasonNumber = 1,
+            totalEpisodes = 12,
+        )
+        val episodes = consecutiveEps(1, 12)
+        // Mapping explicitly flagged as belonging to Season 2, but request is for Season 1
+        val mappings = mapOf(
+            "season:101:1.0" to "2",
+            "101:1.0" to "ep-1",
+        )
+
+        val result = EpisodeResolutionEngine.resolve(
+            targetAnilistId = 101,
+            targetAnilistEpisodeNumber = 1.0,
+            franchiseGraph = g,
+            offsetTable = offsets,
+            catalogEntry = entry,
+            providerEpisodes = episodes,
+            existingMappings = mappings,
+        )
+
+        // Season mismatch rejects identity match
+        assertFalse(result.matchedByIdentity)
+    }
+
+    @Test
+    fun `Stale identity mapping is ignored`() {
+        val s1 = node(101, "Show", episodes = 12)
+        val g = graph(listOf(s1))
+        val offsets = FranchiseOffsetCalculator.calculateOffsets(g)
+
+        val entry = ProviderCatalogEntry(
+            providerId = "provider_x",
+            entryId = "entry-x",
+            title = "Show",
+            totalEpisodes = 12,
+        )
+        val episodes = consecutiveEps(1, 12)
+        val mappings = mapOf(
+            "is_stale:101:1.0" to "true",
+            "101:1.0" to "ep-99", // stale mapping
+        )
+
+        val result = EpisodeResolutionEngine.resolve(
+            targetAnilistId = 101,
+            targetAnilistEpisodeNumber = 1.0,
+            franchiseGraph = g,
+            offsetTable = offsets,
+            catalogEntry = entry,
+            providerEpisodes = episodes,
+            existingMappings = mappings,
+        )
+
+        assertFalse(result.matchedByIdentity)
+    }
+
+    @Test
+    fun `Correct identity in the expected catalog entry resolves successfully`() {
+        val s1 = node(101, "Show", episodes = 12)
+        val g = graph(listOf(s1))
+        val offsets = FranchiseOffsetCalculator.calculateOffsets(g)
+
+        val entry = ProviderCatalogEntry(
+            providerId = "provider_alpha",
+            entryId = "entry-alpha",
+            title = "Show",
+            totalEpisodes = 12,
+        )
+        val episodes = consecutiveEps(1, 12)
+        val mappings = mapOf(
+            "provider_id" to "provider_alpha",
+            "provider_entry_id" to "entry-alpha",
+            "target_anilist_id" to "101",
+            "101:1.0" to "ep-1",
+        )
+
+        val result = EpisodeResolutionEngine.resolve(
+            targetAnilistId = 101,
+            targetAnilistEpisodeNumber = 1.0,
+            franchiseGraph = g,
+            offsetTable = offsets,
+            catalogEntry = entry,
+            providerEpisodes = episodes,
+            existingMappings = mappings,
+        )
+
+        assertTrue(result.matchedByIdentity)
+        assertEquals(ResolutionStatus.RESOLVED, result.status)
+        assertEquals("ep-1", result.resolvedProviderEpisodeId)
+    }
+
+    @Test
+    fun `Same identity presented under a different catalog entry is rejected`() {
+        val s1 = node(101, "Show Season 1", episodes = 12)
+        val s2 = node(102, "Show Season 2", episodes = 12)
+        val g = graph(listOf(s1, s2))
+        val offsets = FranchiseOffsetCalculator.calculateOffsets(g)
+
+        // Raw 1-24 episodes under ambiguous catalog entry-beta without season indicator
+        val entry = ProviderCatalogEntry(
+            providerId = "provider_alpha",
+            entryId = "entry-beta",
+            title = "Show",
+            totalEpisodes = 24,
+        )
+        val episodes = consecutiveEps(1, 24)
+        // Identity was verified for entry-alpha, but presented under entry-beta
+        val mappings = mapOf(
+            "provider_id" to "provider_alpha",
+            "provider_entry_id" to "entry-alpha",
+            "102:1.0" to "ep-13",
+        )
+
+        val result = EpisodeResolutionEngine.resolve(
+            targetAnilistId = 102,
+            targetAnilistEpisodeNumber = 1.0,
+            franchiseGraph = g,
+            offsetTable = offsets,
+            catalogEntry = entry,
+            providerEpisodes = episodes,
+            existingMappings = mappings,
+        )
+
+        // Identity must not authorize a cross-entry match
+        assertFalse(result.matchedByIdentity)
+        assertEquals(ResolutionStatus.AMBIGUOUS, result.status)
+    }
+
+    @Test
+    fun `Identity belonging to a different AniList installment is rejected`() {
+        val s1 = node(101, "Show Season 1", episodes = 12)
+        val s2 = node(102, "Show Season 2", episodes = 12)
+        val g = graph(listOf(s1, s2))
+        val offsets = FranchiseOffsetCalculator.calculateOffsets(g)
+
+        val entry = ProviderCatalogEntry(
+            providerId = "provider_alpha",
+            entryId = "entry-alpha",
+            title = "Show (Ambiguous)",
+            totalEpisodes = 24,
+        )
+        val episodes = consecutiveEps(1, 24)
+        // Identity mapping targets installment 102, but resolve requested 101
+        val mappings = mapOf(
+            "provider_id" to "provider_alpha",
+            "provider_entry_id" to "entry-alpha",
+            "target_anilist_id" to "102",
+            "101:1.0" to "ep-1",
+        )
+
+        val result = EpisodeResolutionEngine.resolve(
+            targetAnilistId = 101,
+            targetAnilistEpisodeNumber = 1.0,
+            franchiseGraph = g,
+            offsetTable = offsets,
+            catalogEntry = entry,
+            providerEpisodes = episodes,
+            existingMappings = mappings,
+        )
+
+        // Cross-installment match rejected
+        assertFalse(result.matchedByIdentity)
+        assertEquals(ResolutionStatus.AMBIGUOUS, result.status)
+    }
+
+    @Test
+    fun `Missing or insufficient catalog-entry identity returns UNRESOLVED`() {
+        val s1 = node(101, "Show", episodes = 12)
+        val g = graph(listOf(s1))
+        val offsets = FranchiseOffsetCalculator.calculateOffsets(g)
+
+        // Blank entry ID
+        val entry = ProviderCatalogEntry(
+            providerId = "provider_alpha",
+            entryId = "",
+            title = "Show",
+            totalEpisodes = 12,
+        )
+        val episodes = consecutiveEps(1, 12)
+
+        val result = EpisodeResolutionEngine.resolve(
+            targetAnilistId = 101,
+            targetAnilistEpisodeNumber = 1.0,
+            franchiseGraph = g,
+            offsetTable = offsets,
+            catalogEntry = entry,
+            providerEpisodes = episodes,
+        )
+
+        assertEquals(ResolutionStatus.UNRESOLVED_UNKNOWN_OFFSET, result.status)
+        assertFalse(result.matchedByIdentity)
+        assertNull(result.resolvedProviderEpisodeId)
+    }
+
+    @Test
+    fun `Part 2 resolution when its cour offset is unknown returns UNRESOLVED_UNKNOWN_OFFSET`() {
+        val p1 = node(101, "Show Season 2 Part 1", episodes = null) // Unknown count!
+        val p2 = node(102, "Show Season 2 Part 2", episodes = 12)
+        val g = graph(listOf(p1, p2))
+        val offsets = FranchiseOffsetCalculator.calculateOffsets(g)
+
+        // Provider presents a whole season (1..24) or continuous numbering
+        val entry = ProviderCatalogEntry(
+            providerId = "animekai",
+            entryId = "show-s2",
+            title = "Show Season 2",
+            seasonNumber = 2,
+            totalEpisodes = 24,
+        )
+        val episodes = consecutiveEps(1, 24)
+
+        val result = EpisodeResolutionEngine.resolve(
+            targetAnilistId = 102,
+            targetAnilistEpisodeNumber = 1.0,
+            franchiseGraph = g,
+            offsetTable = offsets,
+            catalogEntry = entry,
+            providerEpisodes = episodes,
+        )
+
+        // Must never guess or use a fallback zero offset!
+        assertEquals(ResolutionStatus.UNRESOLVED_UNKNOWN_OFFSET, result.status)
+        assertNull(result.resolvedProviderEpisodeId)
+        assertNull(result.resolvedProviderEpisodeNumber)
+        assertNull(result.appliedCourOffset)
+    }
 }

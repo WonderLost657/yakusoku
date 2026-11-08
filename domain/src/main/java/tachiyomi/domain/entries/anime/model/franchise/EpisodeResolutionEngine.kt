@@ -49,51 +49,131 @@ object EpisodeResolutionEngine {
         providerEpisodes: List<ProviderEpisode>,
         existingMappings: Map<String, String> = emptyMap(),
     ): EpisodeResolutionResult {
-        // Tier 1: Exact Identity-Based Resolution
-        val identityMatchKey = "$targetAnilistId:$targetAnilistEpisodeNumber"
-        val explicitEpisodeId = existingMappings[identityMatchKey]
-
-        if (explicitEpisodeId != null) {
-            val matchedEp = providerEpisodes.find { it.episodeId == explicitEpisodeId }
-            if (matchedEp != null) {
-                return EpisodeResolutionResult(
-                    targetAnilistId = targetAnilistId,
-                    targetAnilistEpisodeNumber = targetAnilistEpisodeNumber,
-                    providerEntryId = catalogEntry.entryId,
-                    resolvedProviderEpisodeId = matchedEp.episodeId,
-                    resolvedProviderEpisodeNumber = matchedEp.episodeNumber,
-                    detectedLayout = CatalogLayout.EXACT_PART,
-                    appliedCourOffset = 0,
-                    appliedAbsoluteOffset = null,
-                    offsetReliability = EpisodeCountProvenance.VERIFIED_EXTERNAL,
-                    confidence = LayoutConfidence.HIGH_CONFIDENCE,
-                    status = ResolutionStatus.RESOLVED,
-                    diagnosticExplanation = "Resolved via exact episode identity mapping for key '$identityMatchKey'",
-                    matchedByIdentity = true,
-                )
-            }
+        // Tier 0: Catalog Entry Scope Validation
+        if (catalogEntry.entryId.isBlank() || catalogEntry.providerId.isBlank()) {
+            return EpisodeResolutionResult(
+                targetAnilistId = targetAnilistId,
+                targetAnilistEpisodeNumber = targetAnilistEpisodeNumber,
+                providerEntryId = catalogEntry.entryId,
+                resolvedProviderEpisodeId = null,
+                resolvedProviderEpisodeNumber = null,
+                detectedLayout = null,
+                appliedCourOffset = null,
+                appliedAbsoluteOffset = null,
+                offsetReliability = EpisodeCountProvenance.UNKNOWN,
+                confidence = LayoutConfidence.UNRESOLVED,
+                status = ResolutionStatus.UNRESOLVED_UNKNOWN_OFFSET,
+                diagnosticExplanation = "Missing or insufficient catalog-entry identity: providerId or entryId is blank",
+                matchedByIdentity = false,
+            )
         }
 
-        // Check if any episode in providerEpisodes has a matching Kitsu ID or external ID
+        // Tier 1: Exact Identity-Based Resolution
+        val identityMatchKey = "$targetAnilistId:$targetAnilistEpisodeNumber"
+        val explicitEpisodeId = existingMappings[identityMatchKey] ?: existingMappings["episode_id:$identityMatchKey"]
         val kitsuTargetKey = existingMappings["kitsu_episode_id:$identityMatchKey"]
-        if (kitsuTargetKey != null) {
-            val matchedEp = providerEpisodes.find { it.kitsuId == kitsuTargetKey || it.externalId == kitsuTargetKey }
-            if (matchedEp != null) {
-                return EpisodeResolutionResult(
-                    targetAnilistId = targetAnilistId,
-                    targetAnilistEpisodeNumber = targetAnilistEpisodeNumber,
-                    providerEntryId = catalogEntry.entryId,
-                    resolvedProviderEpisodeId = matchedEp.episodeId,
-                    resolvedProviderEpisodeNumber = matchedEp.episodeNumber,
-                    detectedLayout = CatalogLayout.EXACT_PART,
-                    appliedCourOffset = 0,
-                    appliedAbsoluteOffset = null,
-                    offsetReliability = EpisodeCountProvenance.VERIFIED_EXTERNAL,
-                    confidence = LayoutConfidence.HIGH_CONFIDENCE,
-                    status = ResolutionStatus.RESOLVED,
-                    diagnosticExplanation = "Resolved via exact Kitsu/external episode identity match",
-                    matchedByIdentity = true,
-                )
+
+        val hasIdentityCandidate = explicitEpisodeId != null || kitsuTargetKey != null
+
+        if (hasIdentityCandidate) {
+            // Validate provider scope: do not allow identities from other providers
+            val mappingProviderId = existingMappings["provider_id"] ?: existingMappings["provider_id:$identityMatchKey"]
+            val isProviderMismatch = mappingProviderId != null && mappingProviderId != catalogEntry.providerId
+
+            // Validate catalog entry scope: do not allow identities from other catalog entries
+            val mappingEntryId = existingMappings["provider_entry_id"] ?: existingMappings["provider_entry_id:$identityMatchKey"]
+            val isEntryMismatch = mappingEntryId != null && mappingEntryId != catalogEntry.entryId
+
+            // Validate AniList installment scope: do not allow identities from other installments
+            val mappingAnilistId = existingMappings["target_anilist_id"] ?: existingMappings["anilist_id:$identityMatchKey"]
+            val isInstallmentMismatch = mappingAnilistId != null && mappingAnilistId.toIntOrNull() != targetAnilistId
+
+            // Validate season scope: do not allow identities from other seasons
+            val mappingSeason = existingMappings["season:$identityMatchKey"]?.toIntOrNull() ?: existingMappings["season"]?.toIntOrNull()
+            val targetSeason = offsetTable.getOffsets(targetAnilistId)?.seasonNumber
+            val isSeasonMismatch = mappingSeason != null && targetSeason != null && mappingSeason != targetSeason
+
+            val isStaleMapping = existingMappings["is_stale:$identityMatchKey"] == "true" || existingMappings["is_stale"] == "true"
+
+            val hasScopeViolation = isProviderMismatch || isEntryMismatch || isInstallmentMismatch || isSeasonMismatch || isStaleMapping
+
+            if (!hasScopeViolation) {
+                if (explicitEpisodeId != null) {
+                    val matchedEps = providerEpisodes.filter { it.episodeId == explicitEpisodeId }
+                    if (matchedEps.size > 1) {
+                        return EpisodeResolutionResult(
+                            targetAnilistId = targetAnilistId,
+                            targetAnilistEpisodeNumber = targetAnilistEpisodeNumber,
+                            providerEntryId = catalogEntry.entryId,
+                            resolvedProviderEpisodeId = null,
+                            resolvedProviderEpisodeNumber = null,
+                            detectedLayout = CatalogLayout.EXACT_PART,
+                            appliedCourOffset = 0,
+                            appliedAbsoluteOffset = null,
+                            offsetReliability = EpisodeCountProvenance.VERIFIED_EXTERNAL,
+                            confidence = LayoutConfidence.AMBIGUOUS,
+                            status = ResolutionStatus.AMBIGUOUS,
+                            diagnosticExplanation = "Ambiguous identity match: multiple episodes match episode ID '$explicitEpisodeId'",
+                            matchedByIdentity = true,
+                        )
+                    } else if (matchedEps.size == 1) {
+                        val matchedEp = matchedEps.first()
+                        return EpisodeResolutionResult(
+                            targetAnilistId = targetAnilistId,
+                            targetAnilistEpisodeNumber = targetAnilistEpisodeNumber,
+                            providerEntryId = catalogEntry.entryId,
+                            resolvedProviderEpisodeId = matchedEp.episodeId,
+                            resolvedProviderEpisodeNumber = matchedEp.episodeNumber,
+                            detectedLayout = CatalogLayout.EXACT_PART,
+                            appliedCourOffset = 0,
+                            appliedAbsoluteOffset = null,
+                            offsetReliability = EpisodeCountProvenance.VERIFIED_EXTERNAL,
+                            confidence = LayoutConfidence.HIGH_CONFIDENCE,
+                            status = ResolutionStatus.RESOLVED,
+                            diagnosticExplanation = "Resolved via exact episode identity mapping for key '$identityMatchKey'",
+                            matchedByIdentity = true,
+                        )
+                    }
+                }
+
+                // Check if any episode in providerEpisodes has a matching Kitsu ID or external ID
+                if (kitsuTargetKey != null) {
+                    val matchedKitsu = providerEpisodes.filter { it.kitsuId == kitsuTargetKey || it.externalId == kitsuTargetKey }
+                    if (matchedKitsu.size > 1) {
+                        return EpisodeResolutionResult(
+                            targetAnilistId = targetAnilistId,
+                            targetAnilistEpisodeNumber = targetAnilistEpisodeNumber,
+                            providerEntryId = catalogEntry.entryId,
+                            resolvedProviderEpisodeId = null,
+                            resolvedProviderEpisodeNumber = null,
+                            detectedLayout = CatalogLayout.EXACT_PART,
+                            appliedCourOffset = 0,
+                            appliedAbsoluteOffset = null,
+                            offsetReliability = EpisodeCountProvenance.VERIFIED_EXTERNAL,
+                            confidence = LayoutConfidence.AMBIGUOUS,
+                            status = ResolutionStatus.AMBIGUOUS,
+                            diagnosticExplanation = "Ambiguous identity match: multiple episodes share Kitsu ID '$kitsuTargetKey'",
+                            matchedByIdentity = true,
+                        )
+                    } else if (matchedKitsu.size == 1) {
+                        val matchedEp = matchedKitsu.first()
+                        return EpisodeResolutionResult(
+                            targetAnilistId = targetAnilistId,
+                            targetAnilistEpisodeNumber = targetAnilistEpisodeNumber,
+                            providerEntryId = catalogEntry.entryId,
+                            resolvedProviderEpisodeId = matchedEp.episodeId,
+                            resolvedProviderEpisodeNumber = matchedEp.episodeNumber,
+                            detectedLayout = CatalogLayout.EXACT_PART,
+                            appliedCourOffset = 0,
+                            appliedAbsoluteOffset = null,
+                            offsetReliability = EpisodeCountProvenance.VERIFIED_EXTERNAL,
+                            confidence = LayoutConfidence.HIGH_CONFIDENCE,
+                            status = ResolutionStatus.RESOLVED,
+                            diagnosticExplanation = "Resolved via exact Kitsu/external episode identity match",
+                            matchedByIdentity = true,
+                        )
+                    }
+                }
             }
         }
 
@@ -118,7 +198,7 @@ object EpisodeResolutionEngine {
                 resolvedProviderEpisodeId = null,
                 resolvedProviderEpisodeNumber = null,
                 detectedLayout = null,
-                appliedCourOffset = 0,
+                appliedCourOffset = null,
                 appliedAbsoluteOffset = null,
                 offsetReliability = offsetReliability,
                 confidence = LayoutConfidence.AMBIGUOUS,
@@ -137,7 +217,7 @@ object EpisodeResolutionEngine {
                 resolvedProviderEpisodeId = null,
                 resolvedProviderEpisodeNumber = null,
                 detectedLayout = layoutResult.layout,
-                appliedCourOffset = 0,
+                appliedCourOffset = null,
                 appliedAbsoluteOffset = null,
                 offsetReliability = offsetReliability,
                 confidence = LayoutConfidence.UNRESOLVED,
@@ -152,6 +232,22 @@ object EpisodeResolutionEngine {
                 targetAnilistEpisodeNumber
             }
             CatalogLayout.CONTINUOUS_PART -> {
+                if (layoutResult.appliedCourOffset == null || !layoutResult.isOffsetVerified) {
+                    return EpisodeResolutionResult(
+                        targetAnilistId = targetAnilistId,
+                        targetAnilistEpisodeNumber = targetAnilistEpisodeNumber,
+                        providerEntryId = catalogEntry.entryId,
+                        resolvedProviderEpisodeId = null,
+                        resolvedProviderEpisodeNumber = null,
+                        detectedLayout = CatalogLayout.CONTINUOUS_PART,
+                        appliedCourOffset = null,
+                        appliedAbsoluteOffset = null,
+                        offsetReliability = EpisodeCountProvenance.UNKNOWN,
+                        confidence = LayoutConfidence.UNRESOLVED,
+                        status = ResolutionStatus.UNRESOLVED_UNKNOWN_OFFSET,
+                        diagnosticExplanation = "Preceding split-cour episode counts are unverified; cannot resolve continuous part episode",
+                    )
+                }
                 targetAnilistEpisodeNumber + layoutResult.appliedCourOffset
             }
             CatalogLayout.MERGED_SEASON -> {

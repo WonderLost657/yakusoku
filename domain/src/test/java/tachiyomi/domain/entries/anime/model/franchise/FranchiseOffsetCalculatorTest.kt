@@ -252,4 +252,161 @@ class FranchiseOffsetCalculatorTest {
         assertEquals(26, o2?.absoluteOffset)
         assertNull(oMovie?.absoluteOffset)
     }
+
+    @Test
+    fun `Separate unnumbered sequels without explicit part keywords do not create false split-cour offsets`() {
+        val s1 = node(101, "Steins;Gate", episodes = 24)
+        val s2 = node(102, "Steins;Gate 0", episodes = 23)
+        val g = graph(listOf(s1, s2))
+
+        val table = FranchiseOffsetCalculator.calculateOffsets(g)
+
+        val o1 = table.getOffsets(101)
+        val o2 = table.getOffsets(102)
+
+        // Neither is marked with Part/Cour, so courOffset must be 0 for both!
+        assertEquals(0, o1?.courOffset)
+        assertEquals(0, o2?.courOffset)
+        // Absolute offset for S2 is verified (24 eps from S1)
+        assertEquals(24, o2?.absoluteOffset)
+        assertTrue(o2?.isAbsoluteOffsetVerified == true)
+    }
+
+    @Test
+    fun `Valid linear prefix before a branching point retains verified absolute offsets`() {
+        val s1 = node(101, "Canon Season 1", episodes = 25, sequels = listOf(102))
+        val s2 = node(102, "Canon Season 2", episodes = 12, prequels = listOf(101), sequels = listOf(103, 104))
+        val bA = node(103, "Branch A Season 3", episodes = 12, prequels = listOf(102))
+        val bB = node(104, "Branch B Season 3", episodes = 24, prequels = listOf(102))
+        val g = graph(listOf(s1, s2, bA, bB), integrity = GraphIntegrity.BRANCHED)
+
+        val table = FranchiseOffsetCalculator.calculateOffsets(g)
+
+        val o1 = table.getOffsets(101)
+        val o2 = table.getOffsets(102)
+        val oA = table.getOffsets(103)
+        val oB = table.getOffsets(104)
+
+        // Linear prefix before branch is verified and preserved
+        assertEquals(0, o1?.absoluteOffset)
+        assertTrue(o1?.isAbsoluteOffsetVerified == true)
+        assertEquals(25, o2?.absoluteOffset)
+        assertTrue(o2?.isAbsoluteOffsetVerified == true)
+
+        // Divergent branches reject linear absolute offsets
+        assertNull(oA?.absoluteOffset)
+        assertFalse(oA?.isAbsoluteOffsetVerified == true)
+        assertNull(oB?.absoluteOffset)
+        assertFalse(oB?.isAbsoluteOffsetVerified == true)
+    }
+
+    @Test
+    fun `Shared successor after divergent branches receives unverified absolute offset`() {
+        val s1 = node(101, "S1", episodes = 25, sequels = listOf(102))
+        val s2 = node(102, "S2", episodes = 12, prequels = listOf(101), sequels = listOf(103, 104))
+        val bA = node(103, "Branch A", episodes = 12, prequels = listOf(102), sequels = listOf(105))
+        val bB = node(104, "Branch B", episodes = 24, prequels = listOf(102), sequels = listOf(105))
+        val sRec = node(105, "Reconverged S4", episodes = 12, prequels = listOf(103, 104))
+        val g = graph(listOf(s1, s2, bA, bB, sRec), integrity = GraphIntegrity.BRANCHED)
+
+        val table = FranchiseOffsetCalculator.calculateOffsets(g)
+
+        val oRec = table.getOffsets(105)
+        assertNull(oRec?.absoluteOffset)
+        assertFalse(oRec?.isAbsoluteOffsetVerified == true)
+    }
+
+    @Test
+    fun `Branching does not affect an independently verifiable local cour offset on a branch`() {
+        val s1 = node(101, "S1", episodes = 25, sequels = listOf(102))
+        val s2 = node(102, "S2", episodes = 12, prequels = listOf(101), sequels = listOf(103, 104))
+        val bA_p1 = node(103, "Branch A Season 3 Part 1", episodes = 12, prequels = listOf(102))
+        val bA_p2 = node(105, "Branch A Season 3 Part 2", episodes = 12, prequels = listOf(103))
+        val bB = node(104, "Branch B Season 3", episodes = 24, prequels = listOf(102))
+        val g = graph(listOf(s1, s2, bA_p1, bA_p2, bB), integrity = GraphIntegrity.BRANCHED)
+
+        val table = FranchiseOffsetCalculator.calculateOffsets(g)
+
+        val oP2 = table.getOffsets(105)
+        // Local cour offset within Season 3 on Branch A remains 12
+        assertEquals(12, oP2?.courOffset)
+        assertTrue(oP2?.isCourOffsetVerified == true)
+        // Absolute franchise offset is unverified due to the branch
+        assertNull(oP2?.absoluteOffset)
+        assertFalse(oP2?.isAbsoluteOffsetVerified == true)
+    }
+
+    @Test
+    fun `Part 1 with unknown count produces unverified null cour offset for Part 2`() {
+        val p1 = node(101, "Attack on Titan The Final Season Part 1", episodes = null)
+        val p2 = node(102, "Attack on Titan The Final Season Part 2", episodes = 12)
+        val g = graph(listOf(p1, p2))
+
+        val table = FranchiseOffsetCalculator.calculateOffsets(g)
+
+        val o1 = table.getOffsets(101)
+        val o2 = table.getOffsets(102)
+
+        // Part 1 has a legitimate verified zero cour offset
+        assertEquals(0, o1?.courOffset)
+        assertTrue(o1?.isCourOffsetVerified == true)
+
+        // Part 2 has unknown cour offset - never a numerical fallback zero!
+        assertNull(o2?.courOffset)
+        assertFalse(o2?.isCourOffsetVerified == true)
+    }
+
+    @Test
+    fun `Part 1 with conflicting count produces unverified null cour offset for Part 2`() {
+        val p1 = node(101, "Show Season 2 Part 1", episodes = 12)
+        val p2 = node(102, "Show Season 2 Part 2", episodes = 12)
+        val g = graph(listOf(p1, p2))
+
+        val overrides = mapOf(
+            101 to InstallmentEpisodeCount(
+                count = null,
+                provenance = EpisodeCountProvenance.CONFLICTING,
+            ),
+        )
+
+        val table = FranchiseOffsetCalculator.calculateOffsets(g, countOverrides = overrides)
+
+        val o2 = table.getOffsets(102)
+        assertNull(o2?.courOffset)
+        assertFalse(o2?.isCourOffsetVerified == true)
+    }
+
+    @Test
+    fun `Part 1 with derived but untrusted provider count produces unverified null cour offset for Part 2`() {
+        val p1 = node(101, "Show Season 2 Part 1", episodes = 12)
+        val p2 = node(102, "Show Season 2 Part 2", episodes = 12)
+        val g = graph(listOf(p1, p2))
+
+        val overrides = mapOf(
+            101 to InstallmentEpisodeCount(
+                count = 12,
+                provenance = EpisodeCountProvenance.DERIVED_PROVIDER,
+            ),
+        )
+
+        val table = FranchiseOffsetCalculator.calculateOffsets(g, countOverrides = overrides)
+
+        val o2 = table.getOffsets(102)
+        assertNull(o2?.courOffset)
+        assertFalse(o2?.isCourOffsetVerified == true)
+    }
+
+    @Test
+    fun `Legitimate verified zero cour offset is preserved for standalone seasons and Part 1`() {
+        val s1 = node(101, "Standalone Season", episodes = 12)
+        val g = graph(listOf(s1))
+
+        val table = FranchiseOffsetCalculator.calculateOffsets(g)
+
+        val o1 = table.getOffsets(101)
+        assertEquals(0, o1?.courOffset)
+        assertTrue(o1?.isCourOffsetVerified == true)
+        assertTrue(o1?.isAbsoluteOffsetVerified == true)
+        assertFalse(table.unverifiedInstallmentIds.contains(101))
+    }
 }

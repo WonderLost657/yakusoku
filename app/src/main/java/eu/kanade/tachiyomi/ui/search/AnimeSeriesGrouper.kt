@@ -47,10 +47,10 @@ class AnimeSeriesGrouper {
             """(?i)^(.+?)(?:\s*[:\-–]\s*|\s+)(?:Season\s+(\d+)|(\d+)(?:nd|rd|th|st)\s+Season|Part\s+(\d+)|Cour\s+(\d+))(?:\s*[:\-–]\s*(.*)|\s+(.*))?$"""
         )
 
-        // Compound season+part suffix: "Season N Part M" or "Season N Cour M"
+        // Compound season+part suffix: "Season N Part M" or "Nth Season Part M" or "Season N Cour M"
         // Used to assign a fine-grained ordering key that prevents S2P2 before S2P1.
         val COMPOUND_SEASON_PART_REGEX = Regex(
-            """(?i)^(.+?)(?:\s*[:\-–]\s*|\s+)Season\s+(\d+)(?:\s+(?:Part|Cour)\s+(\d+))?(?:\s*[:\-–]\s*(.*)|\s+(.*))?$"""
+            """(?i)^(.+?)(?:\s*[:\-–]\s*|\s+)(?:Season\s+(\d+)|(\d+)(?:nd|rd|th|st)\s+Season)(?:\s+(?:Part|Cour)\s+(\d+))?(?:\s*[:\-–]\s*(.*)|\s+(.*))?$"""
         )
 
         // Roman numerals following root title: e.g. "Mob Psycho 100 II", "Sword Art Online II"
@@ -94,13 +94,13 @@ class AnimeSeriesGrouper {
             val trimmed = title.trim()
             if (isExcludedTitle(trimmed)) return null
 
-            // 1. Try compound "Season N Part M" / "Season N Cour M" first (more specific)
+            // 1. Try compound "Season N Part M" / "Nth Season Part M" / "Season N Cour M" first (more specific)
             val compoundMatch = COMPOUND_SEASON_PART_REGEX.find(trimmed)
             if (compoundMatch != null) {
                 val root = compoundMatch.groupValues[1].trim()
-                val seasonNum = compoundMatch.groupValues[2].toIntOrNull()
-                val partNum = compoundMatch.groupValues[3].toIntOrNull()
-                val subtitle = compoundMatch.groupValues[4].ifEmpty { compoundMatch.groupValues[5] }.trim().takeIf { it.isNotEmpty() }
+                val seasonNum = compoundMatch.groupValues[2].toIntOrNull() ?: compoundMatch.groupValues[3].toIntOrNull()
+                val partNum = compoundMatch.groupValues[4].toIntOrNull()
+                val subtitle = compoundMatch.groupValues[5].ifEmpty { compoundMatch.groupValues[6] }.trim().takeIf { it.isNotEmpty() }
                 if (seasonNum != null) {
                     val label = trimmed.substring(root.length).replace(Regex("""^[\s:\-–]+"""), "").trim()
                     val sortKey = if (partNum != null) {

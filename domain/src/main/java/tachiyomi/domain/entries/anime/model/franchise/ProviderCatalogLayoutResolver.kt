@@ -51,6 +51,16 @@ object ProviderCatalogLayoutResolver {
         val missingEvidence = mutableListOf<String>()
         val conflictingInterpretations = mutableListOf<String>()
 
+        if (catalogEntry.entryId.isBlank() || catalogEntry.providerId.isBlank()) {
+            return ProviderCatalogLayout(
+                layout = null,
+                confidence = LayoutConfidence.UNRESOLVED,
+                targetAnilistId = targetAnilistId,
+                providerEntryId = catalogEntry.entryId,
+                missingEvidence = listOf("Missing or blank providerId or entryId in catalog entry"),
+            )
+        }
+
         val targetNode = franchiseGraph.canonSeasons.find { it.anilistId == targetAnilistId }
             ?: franchiseGraph.relatedMedia.find { it.anilistId == targetAnilistId }
 
@@ -65,7 +75,8 @@ object ProviderCatalogLayoutResolver {
         }
 
         val targetOffsets = offsetTable.getOffsets(targetAnilistId)
-        val courOffset = targetOffsets?.courOffset ?: 0
+        val courOffset = targetOffsets?.courOffset
+        val isCourOffsetVerified = targetOffsets?.isCourOffsetVerified == true
         val absoluteOffset = targetOffsets?.absoluteOffset
         val isAbsoluteVerified = targetOffsets?.isAbsoluteOffsetVerified == true
 
@@ -205,12 +216,47 @@ object ProviderCatalogLayoutResolver {
         }
 
         // Tier 4: Check for CONTINUOUS_PART Layout
-        // Split-cour: e.g. Season 2 Part 2 with courOffset > 0
-        if (courOffset > 0) {
-            val partNum = targetParsed.partNumber ?: 2
+        // Split-cour: e.g. Season 2 Part 2
+        val targetPartNum = targetParsed.partNumber
+        if (targetPartNum != null && targetPartNum > 1) {
+            val partNum = targetPartNum
             val hasPartInEntry = entryParsed.partNumber == partNum ||
                 catalogEntry.title.contains("Part $partNum", ignoreCase = true) ||
                 catalogEntry.title.contains("Cour $partNum", ignoreCase = true)
+
+            if (hasPartInEntry && minEp <= 1.0) {
+                // Provider specifically has Part 2 as a separate entry, and numbers it 1..12!
+                // That is EXACT_PART for Part 2! (Independent of Part 1 offset)
+                supportingEvidence.add("Provider entry is specific to Part $partNum and numbers from 1..$totalProviderEps (EXACT_PART)")
+                return ProviderCatalogLayout(
+                    layout = CatalogLayout.EXACT_PART,
+                    confidence = LayoutConfidence.HIGH_CONFIDENCE,
+                    appliedCourOffset = 0,
+                    appliedAbsoluteOffset = absoluteOffset,
+                    appliedMergedSeasonOffset = 0,
+                    targetAnilistId = targetAnilistId,
+                    providerEntryId = catalogEntry.entryId,
+                    supportingEvidence = supportingEvidence,
+                    isOffsetVerified = true,
+                )
+            }
+
+            // Continuous part or whole season coverage requires a verified, non-null courOffset
+            if (!isCourOffsetVerified || courOffset == null) {
+                missingEvidence.add("Preceding split-cour episode counts are unverified; cannot determine cour offset for Part $partNum")
+                return ProviderCatalogLayout(
+                    layout = CatalogLayout.CONTINUOUS_PART,
+                    confidence = LayoutConfidence.UNRESOLVED,
+                    appliedCourOffset = null,
+                    appliedAbsoluteOffset = absoluteOffset,
+                    appliedMergedSeasonOffset = 0,
+                    targetAnilistId = targetAnilistId,
+                    providerEntryId = catalogEntry.entryId,
+                    supportingEvidence = supportingEvidence,
+                    missingEvidence = missingEvidence,
+                    isOffsetVerified = false,
+                )
+            }
 
             // Subcase A: Entry is titled Part 2, but episode numbers start at (courOffset + 1) e.g. 13..24
             if (minEp > courOffset && maxEp >= minEp) {
@@ -248,31 +294,20 @@ object ProviderCatalogLayoutResolver {
                     isOffsetVerified = true,
                 )
             }
-
-            if (hasPartInEntry && minEp <= 1.0) {
-                // Provider specifically has Part 2 as a separate entry, and numbers it 1..12!
-                // That is EXACT_PART for Part 2!
-                supportingEvidence.add("Provider entry is specific to Part $partNum and numbers from 1..$totalProviderEps (EXACT_PART)")
-                return ProviderCatalogLayout(
-                    layout = CatalogLayout.EXACT_PART,
-                    confidence = LayoutConfidence.HIGH_CONFIDENCE,
-                    appliedCourOffset = 0,
-                    appliedAbsoluteOffset = absoluteOffset,
-                    appliedMergedSeasonOffset = 0,
-                    targetAnilistId = targetAnilistId,
-                    providerEntryId = catalogEntry.entryId,
-                    supportingEvidence = supportingEvidence,
-                    isOffsetVerified = true,
-                )
-            }
         }
 
-        // Tier 5: Check for EXACT_PART Layout
-        // When entry title specifically matches target season/part and episode numbers start at 1
-        val isTargetSeasonMatch = targetParsed.seasonNumber == null ||
-            entryParsed.seasonNumber == targetParsed.seasonNumber ||
-            catalogEntry.title.contains("Season ${targetParsed.seasonNumber}", ignoreCase = true) ||
-            catalogEntry.seasonNumber == targetParsed.seasonNumber
+        // Cross-season protection: never match Season > 1 to an unnumbered / Season 1 installment
+        val targetSeasonNum = targetParsed.seasonNumber ?: targetOffsets?.seasonNumber ?: 1
+        val entrySeasonNum = entryParsed.seasonNumber ?: catalogEntry.seasonNumber
+
+        val isTargetSeasonMatch = when {
+            entrySeasonNum != null && entrySeasonNum > 1 && targetSeasonNum == 1 -> false
+            targetSeasonNum > 1 && entrySeasonNum != null && entrySeasonNum != targetSeasonNum -> false
+            targetSeasonNum > 1 && catalogEntry.title.contains("Season $targetSeasonNum", ignoreCase = true) -> true
+            entrySeasonNum == targetSeasonNum -> true
+            targetParsed.seasonNumber == null && entryParsed.seasonNumber == null -> true
+            else -> false
+        }
 
         val isTargetPartMatch = targetParsed.partNumber == null ||
             entryParsed.partNumber == targetParsed.partNumber ||

@@ -246,21 +246,101 @@ object EpisodeReconciler {
         return null
     }
 
+    private val EXPLICIT_SEASON_REGEX = Regex("""(?i)\b(?:Season\s+(\d+)|(\d+)(?:nd|rd|th|st)\s+Season)\b""")
+    private val ORDINAL_SEASON_REGEX = Regex("""(?i)\b(first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|final)\s+Season\b""")
+    private val ROMAN_NUMERAL_SEASON_REGEX = Regex("""(?i)(?:^|[\s:\-–])(II|III|IV|V|VI|VII|VIII|IX|X)(?:[\s:\-–]|$)""")
+    private val PART_COUR_REGEX = Regex("""(?i)\b(?:Part|Cour)\s+(\d+)\b""")
+    private val UNNUMBERED_SUBTITLE_REGEX = Regex("""(?i)[:\-–]\s*(.+)$""")
+
+    fun parseSeasonFromTitle(rawTitle: String): Int? {
+        val title = rawTitle.trim()
+        if (title.isBlank()) return null
+
+        val explicitSeasons = mutableSetOf<Int>()
+
+        // 1. Numeric seasons: "Season 3", "5th Season", "Season 7"
+        EXPLICIT_SEASON_REGEX.findAll(title).forEach { match ->
+            val num = match.groupValues[1].toIntOrNull() ?: match.groupValues[2].toIntOrNull()
+            if (num != null && num > 0) {
+                explicitSeasons.add(num)
+            }
+        }
+
+        // 2. Word ordinals: "Second Season", "Final Season"
+        ORDINAL_SEASON_REGEX.findAll(title).forEach { match ->
+            when (match.groupValues[1].lowercase()) {
+                "first" -> explicitSeasons.add(1)
+                "second" -> explicitSeasons.add(2)
+                "third" -> explicitSeasons.add(3)
+                "fourth" -> explicitSeasons.add(4)
+                "fifth" -> explicitSeasons.add(5)
+                "sixth" -> explicitSeasons.add(6)
+                "seventh" -> explicitSeasons.add(7)
+                "eighth" -> explicitSeasons.add(8)
+                "ninth" -> explicitSeasons.add(9)
+                "tenth" -> explicitSeasons.add(10)
+                "final" -> explicitSeasons.add(4)
+            }
+        }
+
+        // 3. Roman numerals: "Mob Psycho 100 II", "Sword Art Online II"
+        ROMAN_NUMERAL_SEASON_REGEX.findAll(title).forEach { match ->
+            val roman = match.groupValues[1].uppercase()
+            eu.kanade.tachiyomi.ui.search.AnimeSeriesGrouper.parseRomanNumeral(roman)?.let { romanNum ->
+                if (romanNum > 1) {
+                    explicitSeasons.add(romanNum)
+                }
+            }
+        }
+
+        // Conflicting explicit seasons -> ambiguous
+        if (explicitSeasons.size > 1) {
+            return null
+        }
+        if (explicitSeasons.size == 1) {
+            return explicitSeasons.first()
+        }
+
+        // 4. Standalone Part / Cour (e.g. "Part 2", "Cour 2", or "Arise from the Shadow")
+        val explicitParts = mutableSetOf<Int>()
+        PART_COUR_REGEX.findAll(title).forEach { match ->
+            match.groupValues[1].toIntOrNull()?.let { explicitParts.add(it) }
+        }
+        if (title.contains("arise from the shadow", ignoreCase = true)) {
+            explicitParts.add(2)
+        }
+
+        if (explicitParts.size > 1) {
+            return null
+        }
+        if (explicitParts.size == 1) {
+            return explicitParts.first()
+        }
+
+        // 5. Unnumbered sequels, arcs, or subtitle installments (e.g. "Title: Subtitle")
+        val subtitleMatch = UNNUMBERED_SUBTITLE_REGEX.find(title)
+        if (subtitleMatch != null && subtitleMatch.groupValues[1].isNotBlank()) {
+            return null
+        }
+
+        val lower = title.lowercase()
+        if (eu.kanade.tachiyomi.ui.search.AnimeSeriesGrouper.EXCLUDED_FORMAT_KEYWORDS.any { lower.contains(it) } ||
+            lower.contains("arc") || lower.contains("chapter") || lower.contains("hen")
+        ) {
+            return null
+        }
+
+        // Plain base series title with no subtitles or season indicators defaults to Season 1
+        return 1
+    }
+
     fun confirmedSeason(episode: Episode, anime: Anime): Int? {
         episode.memo["season_number"]?.jsonPrimitive?.intOrNull?.let { return it }
         episode.memo["season"]?.jsonPrimitive?.intOrNull?.let { return it }
         if (anime.seasonNumber > 0) {
             return anime.seasonNumber.toInt()
         }
-        val parsed = eu.kanade.tachiyomi.ui.search.AnimeSeriesGrouper.parseTitleSeason(anime.title)
-        if (parsed?.seasonNumber != null && parsed.seasonNumber > 0f) {
-            return parsed.seasonNumber.toInt()
-        }
-        val title = anime.title.lowercase()
-        if (title.contains("season 2") || title.contains("2nd season") || title.contains("second season") || title.contains("part 2") || title.contains("cour 2") || title.contains("arise from the shadow")) return 2
-        if (title.contains("season 3") || title.contains("3rd season") || title.contains("third season") || title.contains("part 3") || title.contains("cour 3")) return 3
-        if (title.contains("season 4") || title.contains("4th season") || title.contains("fourth season") || title.contains("part 4")) return 4
-        return 1
+        return parseSeasonFromTitle(anime.title)
     }
 
     fun isSeasonCompatible(src: Episode, db: Episode, anime: Anime): Boolean {
