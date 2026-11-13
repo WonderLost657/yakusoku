@@ -35,6 +35,7 @@ object FranchiseGraphOrdering {
     fun isCanonFormat(format: String?, title: String): Boolean {
         val f = format?.uppercase()?.trim() ?: ""
         if (f in EXCLUDED_FORMATS) return false
+        if (f == "TV" || f == "TV_SHORT") return true
         val t = title.lowercase()
         if (EXCLUDED_TITLE_KEYWORDS.any { t.contains(it) }) return false
         return true

@@ -271,6 +271,18 @@ class AppModule(val app: Application) : InjektModule {
             )
         }
         addSingletonFactory {
+            eu.kanade.domain.feedback.FeedbackRepository(get(), scheduleSync = {
+                eu.kanade.tachiyomi.data.feedback.FeedbackSyncJob.enqueue(app)
+            })
+        }
+        addSingletonFactory {
+            eu.kanade.tachiyomi.data.feedback.SupabaseFeedbackClient(get<NetworkHelper>().client,get())
+        }
+        addSingletonFactory {
+            eu.kanade.tachiyomi.data.feedback.FeedbackSyncEngine(get(),get<eu.kanade.tachiyomi.data.feedback.SupabaseFeedbackClient>(),
+                session = { eu.kanade.tachiyomi.data.feedback.FeedbackSyncEngine.session(get<AuthManager>()) })
+        }
+        addSingletonFactory {
             eu.kanade.tachiyomi.data.sync.SyncClient(
                 okHttpClient = get<NetworkHelper>().client,
                 authPreferences = get(),

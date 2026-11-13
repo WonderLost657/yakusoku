@@ -16,6 +16,7 @@
 
 package eu.kanade.presentation.home
 
+import eu.kanade.presentation.feedback.MediaFeedbackMenu
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -45,15 +46,10 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.VisibilityOff
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -352,6 +348,7 @@ fun AnimeHeroSlide(
                 )
             }
         }
+        MediaFeedbackMenu(item, Modifier.align(Alignment.TopEnd).padding(8.dp))
     }
 }
 
@@ -388,7 +385,6 @@ fun AnimeContentRail(
     items: List<HomeMediaItem>,
     onItemClick: (HomeMediaItem) -> Unit,
     modifier: Modifier = Modifier,
-    onDismissClick: ((HomeMediaItem) -> Unit)? = null,
     showExplanation: Boolean = false,
 ) {
     if (items.isEmpty()) return
@@ -410,7 +406,6 @@ fun AnimeContentRail(
                 AnimePosterCard(
                     item = item,
                     onClick = { onItemClick(item) },
-                    onDismissClick = onDismissClick?.let { { it(item) } },
                     showExplanation = showExplanation,
                 )
             }
@@ -483,11 +478,8 @@ fun AnimePosterCard(
     item: HomeMediaItem,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    onDismissClick: (() -> Unit)? = null,
     showExplanation: Boolean = false,
 ) {
-    var menuExpanded by remember { mutableStateOf(false) }
-
     Column(
         modifier = modifier
             .width(CinematicTokens.PosterWidth)
@@ -508,46 +500,7 @@ fun AnimePosterCard(
                         Spacer(modifier = Modifier.size(1.dp))
                     }
 
-                    if (onDismissClick != null) {
-                        Box(
-                            modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            IconButton(
-                                onClick = { menuExpanded = true },
-                                modifier = Modifier
-                                    .size(28.dp)
-                                    .clip(CircleShape)
-                                    .background(Color.Black.copy(alpha = 0.65f)),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.MoreVert,
-                                    contentDescription = "Options",
-                                    tint = CinematicTokens.TextPrimary,
-                                    modifier = Modifier.size(16.dp),
-                                )
-                            }
-
-                            DropdownMenu(
-                                expanded = menuExpanded,
-                                onDismissRequest = { menuExpanded = false },
-                            ) {
-                                DropdownMenuItem(
-                                    text = { Text("Not Interested") },
-                                    onClick = {
-                                        menuExpanded = false
-                                        onDismissClick()
-                                    },
-                                    leadingIcon = {
-                                        Icon(
-                                            imageVector = Icons.Outlined.VisibilityOff,
-                                            contentDescription = null,
-                                        )
-                                    },
-                                )
-                            }
-                        }
-                    }
+                    MediaFeedbackMenu(item)
                 }
             },
             bottomOverlay = {
@@ -695,6 +648,7 @@ fun ContinueWatchingCard(
                 filterQuality = FilterQuality.Medium,
                 modifier = Modifier.fillMaxSize(),
             )
+            eu.kanade.presentation.feedback.LocalFeedbackMenu(item.animeId, item.episodeId, Modifier.align(Alignment.TopEnd))
         }
 
         Spacer(modifier = Modifier.height(8.dp))

@@ -16,6 +16,11 @@
 
 package eu.kanade.tachiyomi.ui.discovery
 
+import eu.kanade.domain.feedback.FeedbackRepository
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.ensureActive
+import kotlin.coroutines.coroutineContext
 import android.content.Context
 import cafe.adriel.voyager.core.model.StateScreenModel
 import cafe.adriel.voyager.core.model.screenModelScope
@@ -64,6 +69,7 @@ class DiscoveryScreenModel(
     private val sourceManager: AnimeSourceManager = Injekt.get(),
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     scope: CoroutineScope? = null,
+    private val feedbackRepository: FeedbackRepository? = runCatching { Injekt.get<FeedbackRepository>() }.getOrNull(),
 ) : StateScreenModel<DiscoveryState>(DiscoveryState()) {
 
     private val modelScope = scope ?: screenModelScope
@@ -71,6 +77,14 @@ class DiscoveryScreenModel(
 
     init {
         selectCategory(DiscoveryCategory.RECOMMENDED)
+        feedbackRepository?.let { repo -> modelScope.launch {
+            repo.state.drop(1).collectLatest {
+                if (state.value.selectedCategory == DiscoveryCategory.RECOMMENDED) {
+                    activeJob?.cancel()
+                    activeJob = modelScope.launch { loadRecommendedData(refresh = false, feedbackOnly = true) }
+                }
+            }
+        } }
     }
 
     fun selectCategory(category: DiscoveryCategory) {
@@ -247,9 +261,9 @@ class DiscoveryScreenModel(
         }
     }
 
-    private suspend fun loadRecommendedData(refresh: Boolean) {
+    private suspend fun loadRecommendedData(refresh: Boolean, feedbackOnly: Boolean = false) {
         try {
-            if (candidateCatalogRepository.getCandidatesCount() < 15 || refresh) {
+            if (!feedbackOnly && (candidateCatalogRepository.getCandidatesCount() < 15 || refresh)) {
                 val trending = candidateCatalogRepository.fetchCuratedCollection("TRENDING", page = 1, perPage = 25)
                 val popular = candidateCatalogRepository.fetchCuratedCollection("POPULARITY", page = 1, perPage = 25)
                 candidateCatalogRepository.addCandidates(trending + popular)
@@ -258,7 +272,8 @@ class DiscoveryScreenModel(
             val allCandidates = candidateCatalogRepository.getCandidates()
             val libraryList: List<LibraryAnime> = runCatching { getLibraryAnime.await() }.getOrDefault(emptyList())
             val historyList: List<AnimeHistoryWithRelations> = runCatching { getAnimeHistory.subscribe("").first() }.getOrDefault(emptyList())
-            val dismissedIds: Set<String> = runCatching { recommendationPreferences.dismissedAnimeIds().get() }.getOrDefault(emptySet())
+            val feedback = feedbackRepository?.state?.value
+            val dismissedIds: Set<String> = if (feedback != null && feedback.account != "guest") emptySet() else runCatching { recommendationPreferences.dismissedAnimeIds().get() }.getOrDefault(emptySet())
             val localAnimeMap: Map<Long, Anime> = libraryList.associate { it.anime.id to it.anime }
 
             val defaultDispatcher = if (ioDispatcher == Dispatchers.IO) Dispatchers.Default else ioDispatcher
@@ -270,10 +285,14 @@ class DiscoveryScreenModel(
                     localAnimeById = localAnimeMap,
                     fallbackPool = allCandidates.take(20),
                     dismissedAnimeIds = dismissedIds,
+                    feedback = feedback?.document?.records?.values.orEmpty(),
+                    remoteModels = feedback?.document?.remoteModels?.filterKeys { it != feedbackRepository?.deviceId }?.values.orEmpty(),
                     limit = 30,
                 )
             }
 
+            coroutineContext.ensureActive()
+            if (feedback?.account != feedbackRepository?.state?.value?.account || state.value.selectedCategory != DiscoveryCategory.RECOMMENDED) return
             mutableState.update {
                 it.copy(
                     isLoading = false,

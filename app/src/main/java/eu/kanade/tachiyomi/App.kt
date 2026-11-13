@@ -111,6 +111,12 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
         ProcessLifecycleOwner.get().lifecycle.addObserver(this)
 
         val scope = ProcessLifecycleOwner.get().lifecycleScope
+        val feedback = Injekt.get<eu.kanade.domain.feedback.FeedbackRepository>()
+        Injekt.get<eu.kanade.domain.auth.service.AuthManager>().state
+            .onEach { feedback.selectAccount(eu.kanade.tachiyomi.data.feedback.FeedbackSyncEngine.account(it)) }
+            .launchIn(scope)
+        eu.kanade.tachiyomi.data.feedback.FeedbackSyncJob.setup(this)
+        eu.kanade.tachiyomi.data.feedback.FeedbackSyncJob.enqueue(this)
 
         // Show notification to disable Incognito Mode when it's enabled
         basePreferences.incognitoMode().changes()
@@ -231,6 +237,7 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
 
     override fun onStart(owner: LifecycleOwner) {
         SecureActivityDelegate.onApplicationStart()
+        eu.kanade.tachiyomi.data.feedback.FeedbackSyncJob.enqueue(this)
     }
 
     override fun onStop(owner: LifecycleOwner) {

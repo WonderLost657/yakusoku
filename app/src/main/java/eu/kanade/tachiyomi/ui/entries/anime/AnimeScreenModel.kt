@@ -401,7 +401,7 @@ class AnimeScreenModel(
                 require(created.getAnilistId() == canonicalId) { "Provider entry already belongs to a different AniList identity" }
                 val node = valid.getOrThrow()
                 require(tachiyomi.domain.entries.anime.model.franchise.FranchiseIdentity.matchesTitle(
-                    created.title, listOfNotNull(node.title, node.englishTitle, node.romajiTitle),
+                    created.title, listOfNotNull(node.title, node.englishTitle, node.romajiTitle, node.nativeTitle) + node.synonyms,
                 )) { "Stored provider identity conflicts with selected installment" }
                 val destination = created.withFranchiseGraph(canonicalGraph)
                 updateAnime.await(AnimeUpdate(id = destination.id, memo = destination.memo))

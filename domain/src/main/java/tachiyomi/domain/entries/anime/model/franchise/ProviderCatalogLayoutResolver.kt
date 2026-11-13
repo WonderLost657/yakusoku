@@ -77,7 +77,7 @@ object ProviderCatalogLayoutResolver {
         val graphIds = (franchiseGraph.canonSeasons + franchiseGraph.relatedMedia).map { it.anilistId }.toSet()
         if (catalogEntry.matchedAnilistIds.any { it !in graphIds } ||
             !FranchiseIdentity.sameFranchiseTitle(
-                catalogEntry.title, listOfNotNull(targetNode.title, targetNode.englishTitle, targetNode.romajiTitle),
+                catalogEntry.title, listOfNotNull(targetNode.title, targetNode.englishTitle, targetNode.romajiTitle, targetNode.nativeTitle) + targetNode.synonyms,
             )) {
             return ProviderCatalogLayout(
                 layout = null, confidence = LayoutConfidence.UNRESOLVED,

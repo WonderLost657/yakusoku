@@ -1,5 +1,7 @@
 package eu.kanade.presentation.entries.anime.components
 
+import eu.kanade.presentation.feedback.FeedbackMenu
+import eu.kanade.domain.feedback.FeedbackTarget
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -519,6 +521,7 @@ private fun AnimeAndSourceTitlesLarge(
             width = 160.dp,
             aspectRatio = CinematicTokens.PosterAspectRatio,
             onClick = onCoverClick,
+            topBadge = { FeedbackMenu(FeedbackTarget.anime(anime)) },
             bottomOverlay = anilistMedia?.format?.takeIf { it.isNotBlank() }?.let { format ->
                 {
                     CinematicTag(
@@ -585,11 +588,14 @@ private fun AnimeAndSourceTitlesSmall(
             aspectRatio = CinematicTokens.PosterAspectRatio,
             onClick = onCoverClick,
             topBadge = {
-                CinematicTag(
-                    text = "4K UHD",
-                    backgroundColor = CinematicTokens.CoralContainer,
-                    textColor = CinematicTokens.PrimaryCoral,
-                )
+                Column {
+                    CinematicTag(
+                        text = "4K UHD",
+                        backgroundColor = CinematicTokens.CoralContainer,
+                        textColor = CinematicTokens.PrimaryCoral,
+                    )
+                    FeedbackMenu(FeedbackTarget.anime(anime))
+                }
             },
             bottomOverlay = anilistMedia?.format?.takeIf { it.isNotBlank() }?.let { format ->
                 {

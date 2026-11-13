@@ -496,7 +496,10 @@ fun PlayerControls(
                         }
                     }
 
+                    val feedbackAnime by viewModel.currentAnime.collectAsState()
+                    val feedbackEpisode by viewModel.currentEpisode.collectAsState()
                     TopRightPlayerControls(
+                        feedback = { feedbackAnime?.id?.let { eu.kanade.presentation.feedback.LocalFeedbackMenu(it, feedbackEpisode?.id) } },
                         autoPlayEnabled = autoPlayEnabled,
                         onToggleAutoPlay = { viewModel.setAutoPlay(it) },
                         onSubtitlesClick = { viewModel.showSheet(Sheets.SubtitleTracks) },

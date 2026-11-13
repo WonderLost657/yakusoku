@@ -40,6 +40,8 @@ class FranchiseGraphTraverser(
         seedAnilistId: Int,
         maxDepth: Int = 25,
         seedMedia: AnilistMedia? = null,
+        knownMedia: Map<Int, AnilistMedia> = emptyMap(),
+        onMedia: (AnilistMedia) -> Unit = {},
     ): FranchiseGraph {
         val visited = mutableSetOf<Int>()
         val discoveredNodes = mutableMapOf<Int, FranchiseNode>()
@@ -65,7 +67,7 @@ class FranchiseGraphTraverser(
                 seedMedia
             } else {
                 try {
-                    anilistMetadataService.getAnimeById(currentId)
+                    knownMedia[currentId] ?: anilistMetadataService.getAnimeById(currentId)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -81,6 +83,7 @@ class FranchiseGraphTraverser(
                 continue
             }
 
+            onMedia(media)
             val prequels = mutableListOf<Int>()
             val sequels = mutableListOf<Int>()
             val relatedEdges = mutableListOf<FranchiseEdge>()
@@ -143,6 +146,8 @@ class FranchiseGraphTraverser(
                 title = media.preferredTitle,
                 englishTitle = media.englishTitle,
                 romajiTitle = media.romajiTitle,
+                nativeTitle = media.nativeTitle,
+                synonyms = media.synonyms,
                 format = media.format,
                 status = media.status,
                 episodes = media.episodes,

@@ -720,6 +720,26 @@ class AnilistMetadataTest {
         assertNull(sideStory.startDate)
     }
 
+    @Test
+    fun `partial catalog response cannot overwrite verified franchise details`() = runBlocking {
+        mockResponse("""{"data":{"Media":{"id":269,"title":{"english":"Bleach"},"format":"TV","relations":{"edges":[{"relationType":"SEQUEL","node":{"id":1544,"title":{"english":"Bleach sequel"},"format":"TV"}}]}}}}""")
+        assertEquals(1, service.getAnimeById(269)!!.relations.size)
+        mockResponse(BLEACH_SEARCH_JSON)
+        service.getCuratedAnime()
+        assertEquals(1, service.getAnimeById(269)!!.relations.size)
+        verify(exactly = 2) { mockClient.newCall(any()) }
+    }
+
+    @Test
+    fun `catalog cache does not prevent a later complete identity lookup`() = runBlocking {
+        mockResponse(BLEACH_SEARCH_JSON)
+        service.getCuratedAnime()
+        assertFalse(service.isMediaCached(269))
+        mockResponse(BLEACH_DETAILS_JSON)
+        assertEquals(269, service.getAnimeById(269)!!.id)
+        verify(exactly = 2) { mockClient.newCall(any()) }
+    }
+
     companion object {
         private const val BLEACH_SEARCH_JSON = """
 {

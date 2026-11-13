@@ -17,6 +17,7 @@
 package eu.kanade.tachiyomi.ui.home
 
 import eu.kanade.tachiyomi.animesource.model.SAnime
+import eu.kanade.domain.feedback.*
 import eu.kanade.tachiyomi.ui.search.AnimeSeriesGrouper
 import tachiyomi.domain.entries.anime.model.Anime
 import tachiyomi.domain.history.anime.model.AnimeHistoryWithRelations
@@ -41,6 +42,8 @@ data class RecommendationResult(
  * Encapsulates the user's local taste profile derived from positive and negative engagement signals.
  */
 data class UserTasteProfile(
+    val explicitFeatures: Map<String, Map<String, Double>> = emptyMap(),
+    val dislikedKeys: Set<String> = emptySet(),
     val positiveGenreWeights: Map<String, Double> = emptyMap(),
     val negativeGenreWeights: Map<String, Double> = emptyMap(),
     val preferredFormats: Map<String, Double> = emptyMap(),
@@ -56,7 +59,7 @@ data class UserTasteProfile(
     val totalPositiveEngagement: Double = 0.0,
 ) {
     val isEmpty: Boolean
-        get() = positiveGenreWeights.isEmpty() && negativeGenreWeights.isEmpty() && totalPositiveEngagement <= 0.0
+        get() = explicitFeatures.isEmpty() && positiveGenreWeights.isEmpty() && negativeGenreWeights.isEmpty() && totalPositiveEngagement <= 0.0
 }
 
 /**
@@ -215,6 +218,8 @@ class LocalAnimeRecommendationEngine {
         localAnimeById: Map<Long, Anime>,
         userRatings: Map<Long, Double> = emptyMap(),
         dismissedIds: Set<String> = emptySet(),
+        feedback: Collection<FeedbackRecord> = emptyList(),
+        remoteModels: Collection<TasteSnapshot> = emptyList(),
     ): UserTasteProfile {
         val positiveGenreMap = mutableMapOf<String, Double>()
         val negativeGenreMap = mutableMapOf<String, Double>()
@@ -334,7 +339,20 @@ class LocalAnimeRecommendationEngine {
             }
         }
 
+        // Max across devices avoids counting synced watch history multiple times.
+        remoteModels.forEach { model ->
+            model.positiveGenres.forEach { (key, weight) -> positiveGenreMap[key] = maxOf(positiveGenreMap[key] ?: 0.0, weight) }
+            model.negativeGenres.forEach { (key, weight) -> negativeGenreMap[key] = maxOf(negativeGenreMap[key] ?: 0.0, weight) }
+            model.formats.forEach { (key, weight) -> formatCounts[key] = maxOf(formatCounts[key] ?: 0.0, weight) }
+        }
+        val explicit = feedback.tasteWeights()
+        explicit["genres"].orEmpty().forEach { (key, weight) ->
+            if (weight > 0) positiveGenreMap[key] = (positiveGenreMap[key] ?: 0.0) + weight
+            else negativeGenreMap[key] = (negativeGenreMap[key] ?: 0.0) - weight
+        }
         return UserTasteProfile(
+            explicitFeatures = explicit,
+            dislikedKeys = feedback.filter { it.target.episodeKey == null && it.reaction == Reaction.DISLIKE }.map { it.target.animeKey }.toSet(),
             positiveGenreWeights = positiveGenreMap,
             negativeGenreWeights = negativeGenreMap,
             preferredFormats = formatCounts,
@@ -493,7 +511,9 @@ class LocalAnimeRecommendationEngine {
                 WEIGHT_FRESHNESS * freshness +
                 WEIGHT_DISCOVERY * discovery
             )
-        val totalScore = (baseScore - (negPenalty * 0.20) + sequelBonus).coerceIn(0.0, 1.0)
+        val metadata = mapOf("formats" to listOfNotNull(candidate.format?.lowercase()), "studios" to listOfNotNull(candidate.studio?.lowercase()))
+        val explicitMetadata = metadata.flatMap { (dimension, labels) -> labels.map { profile.explicitFeatures[dimension]?.get(it) ?: 0.0 } }.sum().coerceIn(-5.0, 5.0) / 50.0
+        val totalScore = (baseScore - (negPenalty * 0.20) + sequelBonus + explicitMetadata).coerceIn(0.0, 1.0)
 
         // Evidence-grounded explanation
         val explanation = buildExplanation(candidate, candidateGenres, profile, tasteSimilarity, behaviorAffinity, freshness, discovery, isNextSeason)
@@ -630,6 +650,8 @@ class LocalAnimeRecommendationEngine {
         maxPerFranchise: Int = 1,
         limit: Int = 15,
         referenceYear: Int = REFERENCE_YEAR,
+        feedback: Collection<FeedbackRecord> = emptyList(),
+        remoteModels: Collection<TasteSnapshot> = emptyList(),
     ): RecommendationResult {
         if (candidates.isEmpty() && fallbackPool.isEmpty()) {
             return RecommendationResult(
@@ -646,17 +668,22 @@ class LocalAnimeRecommendationEngine {
             localAnimeById = localAnimeById,
             userRatings = userRatings,
             dismissedIds = dismissedAnimeIds,
+            feedback = feedback,
+            remoteModels = remoteModels,
         )
 
         // 2. Candidate Deduplication & Eligibility Filtering
         val rawPool = (candidates + fallbackPool).distinctBy { it.id }
 
+        val likedKeys = feedback.filter { it.target.episodeKey == null && it.reaction == Reaction.LIKE }.map { it.target.animeKey }.toSet()
         val eligibleCandidates = rawPool.filter { item ->
+            val feedbackKey = FeedbackTarget.anime(item)?.animeKey
+            if (feedbackKey in profile.dislikedKeys) return@filter false
             val normTitle = normalizeTitle(item.title)
             val localId = item.localAnimeId
 
             // Exclude dismissed items (ID variants, local IDs, and normalized title tokens)
-            if (isItemDismissed(item, profile.dismissedIds) || isItemDismissed(item, dismissedAnimeIds)) {
+            if (feedbackKey !in likedKeys && (isItemDismissed(item, profile.dismissedIds) || isItemDismissed(item, dismissedAnimeIds))) {
                 return@filter false
             }
 

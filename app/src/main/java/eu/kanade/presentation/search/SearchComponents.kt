@@ -16,6 +16,7 @@
 
 package eu.kanade.presentation.search
 
+import eu.kanade.presentation.feedback.MediaFeedbackMenu
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -340,6 +341,7 @@ fun SearchAnimeCard(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    MediaFeedbackMenu(item)
                     if (isGrouped) {
                         CinematicTag(
                             text = "✨ Master",

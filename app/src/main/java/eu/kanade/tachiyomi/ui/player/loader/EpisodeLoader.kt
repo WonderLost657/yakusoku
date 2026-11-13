@@ -111,7 +111,7 @@ class EpisodeLoader {
             val targetNode = (franchiseGraph.canonSeasons + franchiseGraph.relatedMedia).singleOrNull { it.anilistId == anilistId }
                 ?: error("Playback installment is outside the active franchise")
             require(tachiyomi.domain.entries.anime.model.franchise.FranchiseIdentity.sameFranchiseTitle(
-                anime.title, listOfNotNull(targetNode.title, targetNode.englishTitle, targetNode.romajiTitle),
+                anime.title, listOfNotNull(targetNode.title, targetNode.englishTitle, targetNode.romajiTitle, targetNode.nativeTitle) + targetNode.synonyms,
             )) { "Stored provider catalog conflicts with confirmed AniList identity" }
 
             val cachedLayout = anime.getCachedCatalogLayout(sourceId, expectedProviderEntryId = anime.url)

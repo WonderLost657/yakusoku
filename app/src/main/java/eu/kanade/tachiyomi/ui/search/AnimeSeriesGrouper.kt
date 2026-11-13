@@ -33,7 +33,7 @@ import kotlin.math.roundToInt
  * Priority:
  * 1. Verified AniList relationship metadata (SEQUEL, PREQUEL).
  * 2. Explicit AniDB related series identifiers.
- * 3. Conservative title-based fallback with explicit season structure.
+ * 3. Titles discover candidates; entries without independent relationship evidence remain separate.
  *
  * Non-season media (Movies, OVAs, ONAs, Specials, Spin-offs, Remakes) and ambiguous
  * titles are preserved as independent entries or routed to relatedMedia.
@@ -92,7 +92,6 @@ class AnimeSeriesGrouper {
 
         fun parseTitleSeason(title: String): ParsedSeason? {
             val trimmed = title.trim()
-            if (isExcludedTitle(trimmed)) return null
 
             // 1. Try compound "Season N Part M" / "Nth Season Part M" / "Season N Cour M" first (more specific)
             val compoundMatch = COMPOUND_SEASON_PART_REGEX.find(trimmed)
@@ -216,7 +215,6 @@ class AnimeSeriesGrouper {
          */
         fun getSeasonIdentityKey(title: String): String? {
             val trimmed = title.trim()
-            if (isExcludedTitle(trimmed)) return null
             val parsed = parseTitleSeason(trimmed)
             if (parsed != null && parsed.seasonNumber != null) {
                 val rootNorm = normalize(parsed.rootTitle)
@@ -273,7 +271,7 @@ class AnimeSeriesGrouper {
                     source = "AniList",
                     canonicalAnilistId = node.anilistId,
                     franchiseId = graph.franchiseId,
-                    alternateTitles = listOfNotNull(node.englishTitle, node.romajiTitle),
+                    alternateTitles = (listOfNotNull(node.englishTitle, node.romajiTitle, node.nativeTitle) + node.synonyms).distinct(),
                 )
             }
 
@@ -298,7 +296,7 @@ class AnimeSeriesGrouper {
                     source = "AniList",
                     canonicalAnilistId = node.anilistId,
                     franchiseId = graph.franchiseId,
-                    alternateTitles = listOfNotNull(node.englishTitle, node.romajiTitle),
+                    alternateTitles = (listOfNotNull(node.englishTitle, node.romajiTitle, node.nativeTitle) + node.synonyms).distinct(),
                 )
             }
 
@@ -337,7 +335,8 @@ class AnimeSeriesGrouper {
         }
 
         fun isNonSeasonMedia(item: HomeMediaItem, anilist: AnilistMedia? = null): Boolean {
-            val f = (item.format ?: anilist?.format ?: "").lowercase()
+            val f = (anilist?.format ?: item.format ?: "").lowercase()
+            if (f == "tv" || f == "tv_short") return false
             if (f.contains("movie") || f.contains("film") || f.contains("ova") || f.contains("ona") || f.contains("special") || f.contains("music")) {
                 return true
             }
@@ -363,6 +362,7 @@ class AnimeSeriesGrouper {
 
         fun isExcludedFormat(item: HomeMediaItem): Boolean {
             val f = item.format?.lowercase() ?: ""
+            if (f == "tv" || f == "tv_short") return false
             if (f.contains("movie") || f.contains("film") || f.contains("ova") || f.contains("ona") || f.contains("special") || f.contains("music")) {
                 return true
             }
@@ -378,7 +378,7 @@ class AnimeSeriesGrouper {
         }
 
         fun normalize(text: String): String {
-            return text.lowercase().replace(Regex("[^a-z0-9]"), "")
+            return text.lowercase().replace(Regex("[^\\p{L}\\p{N}]"), "")
         }
 
         fun isValidGroupingKey(key: String?): Boolean {
@@ -404,19 +404,59 @@ class AnimeSeriesGrouper {
      * @param anilistMediaMap Map of normalized title to AniList metadata with relations.
      * @return Consolidated search results where grouped series are represented by their primary entry.
      */
+    private fun graphsFromMedia(media: Collection<AnilistMedia>): List<FranchiseGraph> {
+        val nodes = media.distinctBy { it.id }.map { m -> FranchiseNode(
+            anilistId = m.id, title = m.preferredTitle, englishTitle = m.englishTitle,
+            romajiTitle = m.romajiTitle, nativeTitle = m.nativeTitle, synonyms = m.synonyms,
+            format = m.format, status = m.status, episodes = m.episodes, seasonYear = m.seasonYear,
+            startDate = m.startDate?.let { FranchiseDate(it.year, it.month, it.day) },
+            coverUrl = m.coverImageUrl, bannerUrl = m.bannerImageUrl,
+            prequels = m.relations.filter { it.relationType == "PREQUEL" }.map { it.id },
+            sequels = m.relations.filter { it.relationType == "SEQUEL" }.map { it.id },
+            relatedMedia = m.relations.filter { it.relationType != "PREQUEL" && it.relationType != "SEQUEL" }
+                .map { FranchiseEdge(it.id, it.relationType, it.format, it.title) },
+        ) }
+        return nodes.map { seed ->
+            val graph = FranchiseGraphOrdering.orderAndValidate(nodes, seed.anilistId)
+            val relatedIds = graph.canonSeasons.flatMap { it.relatedMedia }.map { it.targetAnilistId }.toSet()
+            graph.copy(relatedMedia = graph.relatedMedia.filter { it.anilistId in relatedIds })
+        }.distinctBy { it.franchiseId }
+    }
+
     fun groupSeries(
         query: String,
         candidates: List<HomeMediaItem>,
         anilistMediaMap: Map<String, AnilistMedia> = emptyMap(),
     ): List<HomeMediaItem> {
-        val uniqueCandidates = candidates.distinctBy { it.id }
+        val allCandidates = candidates.distinctBy { it.id }
+        val metadata = anilistMediaMap.values.distinctBy { it.id }.associateBy { it.id }
+        fun identity(item: HomeMediaItem): Int? = item.anilistId ?: anilistMediaMap[item.id]?.id
+            ?: item.id.removePrefix("anilist_").toIntOrNull()?.takeIf { it in metadata }
+        val canonicalResults = mutableListOf<HomeMediaItem>()
+        val groupedIds = mutableSetOf<String>()
+        for (graph in graphsFromMedia(metadata.values).filter { it.canonSeasons.size > 1 }) {
+            val ids = graph.canonSeasons.map { it.anilistId }.toSet()
+            val members = allCandidates.filter { identity(it) in ids }
+            if (members.isEmpty()) continue
+            val queryKey = getSeasonIdentityKey(query)
+            val selected = metadata.values.firstOrNull { m -> m.id in ids && m.allTitles().any {
+                normalize(it) == normalize(query) || (queryKey != null && getSeasonIdentityKey(it) == queryKey)
+            } }?.id
+            val group = buildGroupFromGraph(graph, selected)
+            if (group.installments.isEmpty()) continue
+            val primary = members.firstOrNull { identity(it) == graph.rootAnilistId } ?: members.first()
+            canonicalResults.add(primary.copy(seriesGroup = group))
+            groupedIds.addAll(members.map { it.id })
+        }
+        val uniqueCandidates = allCandidates.filterNot { it.id in groupedIds }
         if (uniqueCandidates.size <= 1) {
-            val single = uniqueCandidates.firstOrNull() ?: return emptyList()
-            return if (isUnconfirmedPlaceholder(single, anilistMediaMap[single.id])) {
+            val single = uniqueCandidates.firstOrNull() ?: return canonicalResults
+            val remaining = if (isUnconfirmedPlaceholder(single, anilistMediaMap[single.id]) && anilistMediaMap[single.id] == null && single.anilistId == null) {
                 emptyList()
             } else {
                 uniqueCandidates
             }
+            return (canonicalResults + remaining).sortedBy { item -> allCandidates.indexOfFirst { it.id == item.id } }
         }
 
         val n = uniqueCandidates.size
@@ -446,7 +486,7 @@ class AnimeSeriesGrouper {
 
         // Find connected components
         val visited = BooleanArray(n)
-        val result = mutableListOf<HomeMediaItem>()
+        val result = canonicalResults.toMutableList()
 
         for (i in 0 until n) {
             if (visited[i]) continue
@@ -470,7 +510,7 @@ class AnimeSeriesGrouper {
             if (componentIndices.size == 1) {
                 // Standalone entry, not grouped
                 val single = uniqueCandidates[i]
-                if (!isUnconfirmedPlaceholder(single, anilistMediaMap[single.id])) {
+                if (!isUnconfirmedPlaceholder(single, anilistMediaMap[single.id]) || anilistMediaMap[single.id] != null || single.anilistId != null) {
                     result.add(single)
                 }
             } else {
@@ -485,7 +525,7 @@ class AnimeSeriesGrouper {
             }
         }
 
-        return result
+        return result.sortedBy { item -> allCandidates.indexOfFirst { it.id == item.id } }
     }
 
     /**
@@ -498,7 +538,7 @@ class AnimeSeriesGrouper {
         bAnilist: AnilistMedia? = null,
     ): Boolean {
         // Disqualify if format is non-episodic (Movies, Specials, OVAs)
-        if (isExcludedFormat(a) || isExcludedFormat(b)) return false
+        if (isNonSeasonMedia(a, aAnilist) || isNonSeasonMedia(b, bAnilist)) return false
 
         if (aAnilist != null && bAnilist != null) {
             return aAnilist.id == bAnilist.id ||
@@ -545,61 +585,6 @@ class AnimeSeriesGrouper {
 
         // Missing identity evidence cannot bridge two otherwise distinct verified franchises.
         if (aAnilist != null || bAnilist != null) return false
-
-        // 2. Season identity key match or title-based grouping
-        val aKey = getSeasonIdentityKey(a.title)
-        val bKey = getSeasonIdentityKey(b.title)
-        if (aKey != null && bKey != null) {
-            val aRoot = parseTitleSeason(a.title)?.rootTitle ?: ""
-            val bRoot = parseTitleSeason(b.title)?.rootTitle ?: ""
-            if (normalize(aRoot) == normalize(bRoot) && normalize(aRoot).length >= MIN_ROOT_TITLE_LENGTH_FOR_GROUPING) {
-                return true
-            }
-        }
-
-        return areTitleBasedSeasons(a, b)
-    }
-
-    private fun areTitleBasedSeasons(a: HomeMediaItem, b: HomeMediaItem): Boolean {
-        // Check if one item is the base title and the other has a season suffix
-        val aParsed = parseTitleSeason(a.title)
-        val bParsed = parseTitleSeason(b.title)
-
-        // Case 1: a is base title, b is season X
-        if (aParsed == null && bParsed != null) {
-            val aNorm = normalize(a.title)
-            val bRootNorm = normalize(bParsed.rootTitle)
-            val bBaseNorm = normalize(bParsed.rootTitle.split(Regex("""[:\-–]""")).first())
-            // Require strict equality AND a minimum length to prevent short-token false positives
-            // (e.g. "Pokemon" root matching unrelated franchise sequels via short prefix overlap).
-            val rootLenOk = aNorm.length >= MIN_ROOT_TITLE_LENGTH_FOR_GROUPING
-            if (rootLenOk && (bRootNorm == aNorm || bBaseNorm == aNorm)) {
-                return true
-            }
-        }
-
-        // Case 2: b is base title, a is season X
-        if (bParsed == null && aParsed != null) {
-            val bNorm = normalize(b.title)
-            val aRootNorm = normalize(aParsed.rootTitle)
-            val aBaseNorm = normalize(aParsed.rootTitle.split(Regex("""[:\-–]""")).first())
-            val rootLenOk = bNorm.length >= MIN_ROOT_TITLE_LENGTH_FOR_GROUPING
-            if (rootLenOk && (aRootNorm == bNorm || aBaseNorm == bNorm)) {
-                return true
-            }
-        }
-
-        // Case 3: both are explicit seasons with the same root title (e.g. Season 2 and Season 3)
-        if (aParsed != null && bParsed != null) {
-            val aRootNorm = normalize(aParsed.rootTitle)
-            val bRootNorm = normalize(bParsed.rootTitle)
-            val aBaseNorm = normalize(aParsed.rootTitle.split(Regex("""[:\-–]""")).first())
-            val bBaseNorm = normalize(bParsed.rootTitle.split(Regex("""[:\-–]""")).first())
-            val rootLenOk = aBaseNorm.length >= MIN_ROOT_TITLE_LENGTH_FOR_GROUPING
-            if (rootLenOk && (aRootNorm == bRootNorm || aBaseNorm == bBaseNorm)) {
-                return true
-            }
-        }
 
         return false
     }
@@ -692,15 +677,7 @@ class AnimeSeriesGrouper {
         // Collision resolution: resolve duplicate season representations (e.g. Roman vs Arabic numeral seasons)
         // Prefer playable AnimeKai / AniDB items, merging metadata from duplicates
         val resolvedSeasons = candidateSeasons
-            .groupBy { (item, p, _) ->
-                if (p != null) {
-                    "${normalize(p.rootTitle)}_s${p.sortKey}"
-                } else if (normalize(item.title) == normalize(rootTitle)) {
-                    "${normalize(rootTitle)}_s1.0"
-                } else {
-                    normalize(item.title)
-                }
-            }
+            .groupBy { (item, _, anilist) -> anilist?.id?.let { "anilist_$it" } ?: item.id }
             .values
             .map { group ->
                 if (group.size == 1) {

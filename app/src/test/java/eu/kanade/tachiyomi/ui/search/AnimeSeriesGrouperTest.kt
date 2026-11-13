@@ -92,6 +92,10 @@ class AnimeSeriesGrouperTest {
         )
     }
 
+    private fun relatedEntries(items: List<HomeMediaItem>): List<HomeMediaItem> = items.map { item ->
+        item.copy(relatedIds = items.filterNot { it.id == item.id }.map { it.id })
+    }
+
     // ==========================================
     // 1. Group Construction
     // ==========================================
@@ -212,16 +216,15 @@ class AnimeSeriesGrouperTest {
     }
 
     @Test
-    fun `M8B-05 Missing or unavailable AniList relations falls back safely to title-based regex`() {
+    fun `M8B-05 Missing relationship evidence preserves separate entries`() {
         val s1 = createMediaItem("anidb_5001", "Dr. Stone")
         val s2 = createMediaItem("anidb_5002", "Dr. Stone: Stone Wars Season 2")
 
         // No AniList metadata provided (e.g. offline or AniList outage)
         val results = grouper.groupSeries("dr stone", listOf(s1, s2), emptyMap())
 
-        assertEquals(1, results.size, "Should group via conservative title structure when AniList is unavailable")
-        assertNotNull(results.first().seriesGroup)
-        assertEquals(2, results.first().seriesGroup!!.installments.size)
+        assertEquals(2, results.size, "Unverified title similarity does not establish franchise membership")
+        assertTrue(results.all { it.seriesGroup == null })
     }
 
     @Test
@@ -401,7 +404,7 @@ class AnimeSeriesGrouperTest {
         val s2 = createMediaItem("anidb_17002", "Spy x Family Season 2")
         val unrelated = createMediaItem("anidb_17003", "Spy Classroom")
 
-        val results = grouper.groupSeries("spy", listOf(s1, s2, unrelated), emptyMap())
+        val results = grouper.groupSeries("spy", relatedEntries(listOf(s1, s2)) + unrelated, emptyMap())
         assertEquals(2, results.size, "Should show 1 grouped Spy x Family and 1 unrelated Spy Classroom")
         assertEquals("anidb_17001", results[0].id)
         assertNotNull(results[0].seriesGroup)
@@ -415,7 +418,7 @@ class AnimeSeriesGrouperTest {
         val s2 = createMediaItem("anidb_19002", "Mob Psycho 100 II")
         val s3 = createMediaItem("anidb_19003", "Mob Psycho 100 III")
 
-        val results = grouper.groupSeries("mob psycho 100", listOf(s1, s2, s3), emptyMap())
+        val results = grouper.groupSeries("mob psycho 100", relatedEntries(listOf(s1, s2, s3)), emptyMap())
         assertEquals(1, results.size)
         val group = results.first().seriesGroup
         assertNotNull(group)
@@ -430,7 +433,7 @@ class AnimeSeriesGrouperTest {
         val s1 = createMediaItem("anidb_20001", "Attack on Titan")
         val s2 = createMediaItem("anidb_20002", "Attack on Titan Part 2")
 
-        val results = grouper.groupSeries("attack on titan", listOf(s1, s2), emptyMap())
+        val results = grouper.groupSeries("attack on titan", relatedEntries(listOf(s1, s2)), emptyMap())
         assertEquals(1, results.size)
         val group = results.first().seriesGroup
         assertNotNull(group)
@@ -473,7 +476,7 @@ class AnimeSeriesGrouperTest {
         val s1 = createMediaItem("anidb_22001", "Mob Psycho 100")
         val s2 = createMediaItem("anidb_22002", "Mob Psycho 100 II")
 
-        val results = grouper.groupSeries("mob psycho 100 ii", listOf(s1, s2), emptyMap())
+        val results = grouper.groupSeries("mob psycho 100 ii", relatedEntries(listOf(s1, s2)), emptyMap())
         assertEquals(1, results.size)
         val group = results.first().seriesGroup
         assertNotNull(group)
@@ -481,13 +484,14 @@ class AnimeSeriesGrouperTest {
     }
 
     @Test
-    fun `M8B-23 Grouping confidence is VERIFIED when metadata present and TITLE_INFERRED when purely regex`() {
+    fun `M8B-23 Verified metadata groups while regex alone preserves separate entries`() {
         val s1 = createMediaItem("anidb_23001", "Fire Force")
         val s2 = createMediaItem("anidb_23002", "Fire Force Season 2")
 
         // Without AniList metadata
         val titleOnlyResults = grouper.groupSeries("fire force", listOf(s1, s2), emptyMap())
-        assertEquals(GroupingConfidence.TITLE_INFERRED, titleOnlyResults.first().seriesGroup?.confidence)
+        assertEquals(2, titleOnlyResults.size)
+        assertTrue(titleOnlyResults.all { it.seriesGroup == null })
 
         // With AniList metadata
         val s1Anilist = createAnilistMedia(
@@ -548,7 +552,7 @@ class AnimeSeriesGrouperTest {
         val s2p1 = createMediaItem("anidb_T002", "Tensei Slime Season 2 Part 1", year = "2021")
         val s2p2 = createMediaItem("anidb_T003", "Tensei Slime Season 2 Part 2", year = "2021")
 
-        val results = grouper.groupSeries("tensei slime", listOf(s1, s2p1, s2p2), emptyMap())
+        val results = grouper.groupSeries("tensei slime", relatedEntries(listOf(s1, s2p1, s2p2)), emptyMap())
         assertEquals(1, results.size, "Title-based compound season parsing should group all three entries")
         val group = results.first().seriesGroup
         assertNotNull(group)
@@ -571,7 +575,7 @@ class AnimeSeriesGrouperTest {
         val s2p2 = createMediaItem("anidb_U003", "My Show Season 2 Part 2", year = "2021")
         val s3 = createMediaItem("anidb_U004", "My Show Season 3", year = "2023")
 
-        val results = grouper.groupSeries("my show", listOf(s1, s2p1, s2p2, s3), emptyMap())
+        val results = grouper.groupSeries("my show", relatedEntries(listOf(s1, s2p1, s2p2, s3)), emptyMap())
         assertEquals(1, results.size)
         val installmentIds = results.first().seriesGroup!!.installments.map { it.id }
 
@@ -637,7 +641,7 @@ class AnimeSeriesGrouperTest {
         val cour1 = createMediaItem("anidb_B001", "Bleach: Thousand-Year Blood War Cour 1", year = "2022")
         val cour2 = createMediaItem("anidb_B002", "Bleach: Thousand-Year Blood War Cour 2", year = "2023")
 
-        val results = grouper.groupSeries("bleach tybw", listOf(cour1, cour2), emptyMap())
+        val results = grouper.groupSeries("bleach tybw", relatedEntries(listOf(cour1, cour2)), emptyMap())
         assertEquals(1, results.size, "Split cours with identical base title should be grouped")
         val installments = results.first().seriesGroup!!.installments
         val c1Idx = installments.indexOfFirst { it.id == "anidb_B001" }
@@ -818,12 +822,17 @@ class AnimeSeriesGrouperTest {
         val s2Roman = createMediaItem("anidb_102", "Mob Psycho 100 II", year = "2019")
         val s2Arabic = createMediaItem("anilist_202", "Mob Psycho 100 Season 2", year = "2019")
 
-        val results = grouper.groupSeries("mob psycho 100", listOf(s1, s2Roman, s2Arabic), emptyMap())
+        val identities = mapOf(
+            s1.id to createAnilistMedia(id = 201, romaji = s1.title, relations = listOf(AnilistRelation(id = 202, relationType = "SEQUEL", format = "TV", title = "fixture-202"))),
+            s2Roman.id to createAnilistMedia(id = 202, romaji = s2Roman.title, relations = listOf(AnilistRelation(id = 201, relationType = "PREQUEL", format = "TV", title = "fixture-201"))),
+            s2Arabic.id to createAnilistMedia(id = 202, romaji = s2Arabic.title, relations = listOf(AnilistRelation(id = 201, relationType = "PREQUEL", format = "TV", title = "fixture-201"))),
+        )
+        val results = grouper.groupSeries("mob psycho 100", listOf(s1, s2Roman, s2Arabic), identities)
         assertEquals(1, results.size)
         val group = results.first().seriesGroup
         assertNotNull(group)
         assertEquals(2, group!!.installments.size, "Season 2 collision must resolve to 1 installment")
-        assertEquals("anidb_102", group.installments[1].id, "Playable AniDB item must be preferred")
+        assertEquals("anilist_202", group.installments[1].id, "Playable AniDB item must be preferred")
     }
 
     @Test
@@ -833,16 +842,22 @@ class AnimeSeriesGrouperTest {
         val s2p1Dup = createMediaItem("anilist_S002", "That Time I Got Reincarnated as a Slime Season 2 Part 1", year = "2021")
         val s2p2 = createMediaItem("anidb_S003", "That Time I Got Reincarnated as a Slime Season 2 Part 2", year = "2021")
 
-        val results = grouper.groupSeries("slime", listOf(s1, s2p1, s2p1Dup, s2p2), emptyMap())
+        val identities = mapOf(
+            s1.id to createAnilistMedia(id = 301, romaji = s1.title, relations = listOf(AnilistRelation(id = 302, relationType = "SEQUEL", format = "TV", title = "fixture-302"))),
+            s2p1.id to createAnilistMedia(id = 302, romaji = s2p1.title, relations = listOf(AnilistRelation(id = 301, relationType = "PREQUEL", format = "TV", title = "fixture-301"), AnilistRelation(id = 303, relationType = "SEQUEL", format = "TV", title = "fixture-303"))),
+            s2p1Dup.id to createAnilistMedia(id = 302, romaji = s2p1Dup.title, relations = listOf(AnilistRelation(id = 301, relationType = "PREQUEL", format = "TV", title = "fixture-301"), AnilistRelation(id = 303, relationType = "SEQUEL", format = "TV", title = "fixture-303"))),
+            s2p2.id to createAnilistMedia(id = 303, romaji = s2p2.title, relations = listOf(AnilistRelation(id = 302, relationType = "PREQUEL", format = "TV", title = "fixture-302"))),
+        )
+        val results = grouper.groupSeries("slime", listOf(s1, s2p1, s2p1Dup, s2p2), identities)
         assertEquals(1, results.size)
         val group = results.first().seriesGroup
         assertNotNull(group)
 
         val ids = group!!.installments.map { it.id }
         assertEquals(3, ids.size, "Must have Season 1, Season 2 Part 1, Season 2 Part 2 (duplicate Part 1 merged)")
-        assertEquals("anidb_S001", ids[0])
-        assertEquals("anidb_S002", ids[1])
-        assertEquals("anidb_S003", ids[2])
+        assertEquals("anilist_301", ids[0])
+        assertEquals("anilist_302", ids[1])
+        assertEquals("anilist_303", ids[2])
     }
 
     @Test
@@ -850,7 +865,7 @@ class AnimeSeriesGrouperTest {
         val tv1 = createMediaItem("anidb_DS1", "Demon Slayer: Kimetsu no Yaiba", format = "TV", year = "2019")
         val tv2 = createMediaItem("anidb_DS2", "Demon Slayer: Kimetsu no Yaiba Season 2", format = "TV", year = "2021")
 
-        val results = grouper.groupSeries("demon slayer", listOf(tv1, tv2), emptyMap())
+        val results = grouper.groupSeries("demon slayer", relatedEntries(listOf(tv1, tv2)), emptyMap())
         assertEquals(1, results.size)
         assertEquals(2, results.first().seriesGroup!!.installments.size)
     }
@@ -882,23 +897,16 @@ class AnimeSeriesGrouperTest {
     }
 
     @Test
-    fun `M10C-07 AniDB-only operation with empty AniList metadata map`() {
+    fun `M10C-07 AniDB-only entries without relations remain separate`() {
         val s1 = createMediaItem("anidb_1000001006", "Classroom of the Elite", year = "2017")
         val s2 = createMediaItem("anidb_1000001008", "Classroom of the Elite II", year = "2022")
         val s3 = createMediaItem("anidb_1000001009", "Classroom of the Elite III", year = "2024")
         val s4 = createMediaItem("anidb_1000001007", "Classroom of the Elite 4th Season: Second Year, First Semester", year = "2026")
 
         val results = grouper.groupSeries("classroom of the elite", listOf(s1, s2, s3, s4), emptyMap())
-        assertEquals(1, results.size)
-        val group = results.first().seriesGroup
-        assertNotNull(group)
-        assertEquals(4, group!!.installments.size)
-        assertEquals(GroupingConfidence.TITLE_INFERRED, group.confidence)
+        assertEquals(4, results.size, "Unverified title similarity does not establish franchise membership")
+        assertTrue(results.all { it.seriesGroup == null })
     }
-
-    // ==========================================
-    // Milestone 19 Regression Fixtures & Tests
-    // ==========================================
 
     @Test
     fun `M19-01 Solo Leveling Season 1 and Season 2 group correctly with separate installments`() {
@@ -915,7 +923,7 @@ class AnimeSeriesGrouperTest {
             year = "2025",
         )
 
-        val results = grouper.groupSeries("solo leveling", listOf(s1, s2), emptyMap())
+        val results = grouper.groupSeries("solo leveling", relatedEntries(listOf(s1, s2)), emptyMap())
         assertEquals(1, results.size, "Both seasons must group under the Solo Leveling franchise")
         val group = results.first().seriesGroup
         assertNotNull(group)
@@ -988,7 +996,7 @@ class AnimeSeriesGrouperTest {
         val tv2 = createMediaItem("anidb_aot2", "Attack on Titan Season 2", format = "TV", year = "2017")
         val spinoff = createMediaItem("anidb_aot_jh", "Attack on Titan: Junior High", format = "TV", year = "2015")
 
-        val results = grouper.groupSeries("attack on titan", listOf(tv1, tv2, spinoff), emptyMap())
+        val results = grouper.groupSeries("attack on titan", relatedEntries(listOf(tv1, tv2)) + spinoff, emptyMap())
         val mainGroup = results.firstOrNull { it.seriesGroup?.displayTitle?.contains("attack on titan", ignoreCase = true) == true }
         assertNotNull(mainGroup)
         val installments = mainGroup!!.seriesGroup!!.installments
@@ -1002,7 +1010,7 @@ class AnimeSeriesGrouperTest {
         val tv2 = createMediaItem("anidb_kono2", "KonoSuba: God's Blessing on this Wonderful World! Season 2", format = "TV", year = "2017")
         val ova = createMediaItem("anidb_kono_ova", "KonoSuba: God's Blessing on this Wonderful World! OVA", format = "OVA", year = "2016")
 
-        val results = grouper.groupSeries("konosuba", listOf(tv1, tv2, ova), emptyMap())
+        val results = grouper.groupSeries("konosuba", relatedEntries(listOf(tv1, tv2)) + ova, emptyMap())
         val mainItem = results.firstOrNull { it.seriesGroup != null }
         assertNotNull(mainItem)
         val mainGroup = mainItem!!.seriesGroup
@@ -1017,7 +1025,7 @@ class AnimeSeriesGrouperTest {
         val tv2 = createMediaItem("anidb_mia2", "Made in Abyss: The Golden City of the Scorching Sun Season 2", format = "TV", year = "2022")
         val recap = createMediaItem("anidb_mia_recap", "Made in Abyss: Journey's Dawn - Recap Movie", format = "MOVIE", year = "2019")
 
-        val results = grouper.groupSeries("made in abyss", listOf(tv1, tv2, recap), emptyMap())
+        val results = grouper.groupSeries("made in abyss", relatedEntries(listOf(tv1, tv2)) + recap, emptyMap())
         val mainItem = results.firstOrNull { it.seriesGroup != null }
         assertNotNull(mainItem)
         val mainGroup = mainItem!!.seriesGroup
@@ -1042,7 +1050,7 @@ class AnimeSeriesGrouperTest {
         val s1 = createMediaItem("animekai_101", "Frieren: Beyond Journey's End", format = "TV", year = "2023")
         val s2 = createMediaItem("animekai_102", "Frieren: Beyond Journey's End Season 2", format = "TV", year = "2026")
 
-        val results = grouper.groupSeries("frieren", listOf(s1, s2), emptyMap())
+        val results = grouper.groupSeries("frieren", relatedEntries(listOf(s1, s2)), emptyMap())
         assertEquals(1, results.size)
         val group = results.first().seriesGroup
         assertNotNull(group)
@@ -1056,10 +1064,8 @@ class AnimeSeriesGrouperTest {
         val s2 = createMediaItem("animekai_unk2", "Unknown Anime Without Format Season 2", format = null, year = null)
 
         val results = grouper.groupSeries("unknown", listOf(s1, s2), emptyMap())
-        assertEquals(1, results.size)
-        val group = results.first().seriesGroup
-        assertNotNull(group)
-        assertEquals(2, group!!.installments.size)
+        assertEquals(2, results.size, "Unverified title similarity does not establish franchise membership")
+        assertTrue(results.all { it.seriesGroup == null })
     }
 
     @Test

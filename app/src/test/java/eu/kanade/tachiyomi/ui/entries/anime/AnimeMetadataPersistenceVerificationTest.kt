@@ -121,7 +121,7 @@ class AnimeMetadataPersistenceVerificationTest {
             url = "/anime/pokemon-existing",
             title = "Pokemon Network",
             source = AnimeKaiSource.ID,
-        ).withAnilistId(9999) // Different incoming ID
+        ) // Unconfirmed network metadata must retain the existing confirmed identity.
 
         coEvery { animeRepository.getAnimeByUrlAndSourceId(incomingNetwork.url, AnimeKaiSource.ID) } returns existingLocal
 
@@ -130,6 +130,18 @@ class AnimeMetadataPersistenceVerificationTest {
         assertEquals(50L, result.id)
         // Existing confirmed ID must be retained
         assertEquals(existingConfirmedId, result.getAnilistId())
+    }
+
+    @Test
+    fun `conflicting confirmed network identity is rejected without changing local identity`() = runTest {
+        val existing = Anime.create().copy(id = 50, source = AnimeKaiSource.ID, url = "/anime/pokemon-existing").withAnilistId(527)
+        val incoming = existing.copy(id = -1).withAnilistId(9999)
+        coEvery { animeRepository.getAnimeByUrlAndSourceId(incoming.url, incoming.source) } returns existing
+        val failure = runCatching { networkToLocalAnime.await(incoming) }.exceptionOrNull()
+        assertTrue(failure is IllegalArgumentException)
+        assertEquals(527, existing.getAnilistId())
+        coVerify(exactly = 0) { animeRepository.updateAnime(any()) }
+        coVerify(exactly = 0) { animeRepository.insertAnime(any()) }
     }
 
     @Test

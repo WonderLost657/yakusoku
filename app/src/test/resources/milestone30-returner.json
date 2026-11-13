@@ -1,0 +1,137 @@
+{
+  "data": {
+    "Page": {
+      "media": [
+        {
+          "id": 163142,
+          "title": {
+            "english": "A Returner's Magic Should Be Special",
+            "romaji": "Kikansha no Mahou wa Tokubetsu desu",
+            "native": "\u5e30\u9084\u8005\u306e\u9b54\u6cd5\u306f\u7279\u5225\u3067\u3059",
+            "userPreferred": "Kikansha no Mahou wa Tokubetsu desu"
+          },
+          "synonyms": [
+            "Gwihwanjaui Mabeobeun Teukbyeolhaeya Hamnida",
+            "\uadc0\ud658\uc790\uc758 \ub9c8\ubc95\uc740 \ud2b9\ubcc4\ud574\uc57c \ud569\ub2c8\ub2e4"
+          ],
+          "status": "FINISHED",
+          "format": "TV",
+          "episodes": 12,
+          "seasonYear": 2023,
+          "startDate": {
+            "year": 2023,
+            "month": 10,
+            "day": 8
+          },
+          "relations": {
+            "edges": [
+              {
+                "relationType": "ALTERNATIVE",
+                "node": {
+                  "id": 105393,
+                  "title": {
+                    "english": "A Returner's Magic Should Be Special",
+                    "romaji": "Gwihwanjaui Mabeobeun Teukbyeolhaeya Hamnida",
+                    "native": "\uadc0\ud658\uc790\uc758 \ub9c8\ubc95\uc740 \ud2b9\ubcc4\ud574\uc57c \ud569\ub2c8\ub2e4"
+                  },
+                  "format": "MANGA",
+                  "status": "FINISHED",
+                  "episodes": null,
+                  "startDate": {
+                    "year": 2018,
+                    "month": 5,
+                    "day": 20
+                  }
+                }
+              },
+              {
+                "relationType": "SEQUEL",
+                "node": {
+                  "id": 172192,
+                  "title": {
+                    "english": "A Returner's Magic Should be Special Season 2",
+                    "romaji": "Kikansha no Mahou wa Tokubetsu desu 2nd Season",
+                    "native": "\u5e30\u9084\u8005\u306e\u9b54\u6cd5\u306f\u7279\u5225\u3067\u3059 \u7b2c2\u671f"
+                  },
+                  "format": "TV",
+                  "status": "RELEASING",
+                  "episodes": null,
+                  "startDate": {
+                    "year": 2026,
+                    "month": 10,
+                    "day": 8
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": 172192,
+          "title": {
+            "english": "A Returner's Magic Should be Special Season 2",
+            "romaji": "Kikansha no Mahou wa Tokubetsu desu 2nd Season",
+            "native": "\u5e30\u9084\u8005\u306e\u9b54\u6cd5\u306f\u7279\u5225\u3067\u3059 \u7b2c2\u671f",
+            "userPreferred": "Kikansha no Mahou wa Tokubetsu desu 2nd Season"
+          },
+          "synonyms": [
+            "Gwihwanjaui Mabeobeun",
+            "Teukbyeolhaeya Hamnida",
+            "\uadc0\ud658\uc790\uc758 \ub9c8\ubc95\uc740 \ud2b9\ubcc4\ud574\uc57c \ud569\ub2c8\ub2e4"
+          ],
+          "status": "RELEASING",
+          "format": "TV",
+          "episodes": null,
+          "seasonYear": 2026,
+          "startDate": {
+            "year": 2026,
+            "month": 10,
+            "day": 8
+          },
+          "relations": {
+            "edges": [
+              {
+                "relationType": "ALTERNATIVE",
+                "node": {
+                  "id": 105393,
+                  "title": {
+                    "english": "A Returner's Magic Should Be Special",
+                    "romaji": "Gwihwanjaui Mabeobeun Teukbyeolhaeya Hamnida",
+                    "native": "\uadc0\ud658\uc790\uc758 \ub9c8\ubc95\uc740 \ud2b9\ubcc4\ud574\uc57c \ud569\ub2c8\ub2e4"
+                  },
+                  "format": "MANGA",
+                  "status": "FINISHED",
+                  "episodes": null,
+                  "startDate": {
+                    "year": 2018,
+                    "month": 5,
+                    "day": 20
+                  }
+                }
+              },
+              {
+                "relationType": "PREQUEL",
+                "node": {
+                  "id": 163142,
+                  "title": {
+                    "english": "A Returner's Magic Should Be Special",
+                    "romaji": "Kikansha no Mahou wa Tokubetsu desu",
+                    "native": "\u5e30\u9084\u8005\u306e\u9b54\u6cd5\u306f\u7279\u5225\u3067\u3059"
+                  },
+                  "format": "TV",
+                  "status": "FINISHED",
+                  "episodes": 12,
+                  "startDate": {
+                    "year": 2023,
+                    "month": 10,
+                    "day": 8
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

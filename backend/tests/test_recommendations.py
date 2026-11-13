@@ -141,7 +141,9 @@ def test_negative_signal_dampening_no_catastrophic_cancellation():
         ),
     ]
 
-    profile = profiler.build_profile_from_events("u-tested", events, catalog_map)
+    profile = profiler.build_profile_from_events(
+        "u-tested", events, catalog_map, current_time=datetime(2026, 10, 13, tzinfo=timezone.utc),
+    )
 
     # Disliked comedy without ruining action or dark fantasy
     assert profile.genres["comedy"].weight < 0.0

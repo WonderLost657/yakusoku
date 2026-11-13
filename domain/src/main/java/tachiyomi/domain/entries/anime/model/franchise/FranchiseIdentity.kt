@@ -59,7 +59,16 @@ object FranchiseIdentity {
         val target = requireSeason(graph, currentAnilistId, targetAnilistId)
         val results = source.getSearchAnime(1, target.title, source.getFilterList()).animes
         currentCoroutineContext().ensureActive()
-        return matchProvider(results, targetAnilistId, listOfNotNull(target.title, target.englishTitle, target.romajiTitle))
+        fun aliases(node: FranchiseNode) = listOfNotNull(node.title, node.englishTitle, node.romajiTitle, node.nativeTitle) + node.synonyms
+        val targetAliases = aliases(target)
+        val uniqueAliases = targetAliases.filter { title ->
+            graph.canonSeasons.none { other -> other.anilistId != targetAnilistId &&
+                aliases(other).any { normalize(it) == normalize(title) } }
+        }
+        val candidates = results.filter { candidate ->
+            matchesTitle(candidate.title, if (candidate.getAnilistId() == targetAnilistId) targetAliases else uniqueAliases)
+        }
+        return matchProvider(candidates, targetAnilistId, targetAliases)
             ?: error("No unambiguous provider identity for AniList $targetAnilistId; season unchanged")
     }
 }

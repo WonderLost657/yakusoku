@@ -16,6 +16,7 @@
 
 package eu.kanade.tachiyomi.ui.home
 
+import eu.kanade.domain.feedback.*
 import android.content.Context
 import androidx.compose.runtime.Immutable
 import cafe.adriel.voyager.core.model.StateScreenModel
@@ -124,6 +125,7 @@ class HomeScreenModel(
     private val updateAnime: UpdateAnime? = runCatching { Injekt.get<UpdateAnime>() }.getOrNull(),
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     scope: CoroutineScope? = null,
+    private val feedbackRepository: FeedbackRepository? = runCatching { Injekt.get<FeedbackRepository>() }.getOrNull(),
 ) : StateScreenModel<HomeState>(HomeState()) {
 
     private val modelScope = scope ?: screenModelScope
@@ -144,6 +146,7 @@ class HomeScreenModel(
         loadData()
         observeContinueWatching()
         observeDismissals()
+        feedbackRepository?.let { repo -> modelScope.launch { repo.state.collectLatest { refreshRecommendations() } } }
     }
 
     fun loadData(refresh: Boolean = false) {
@@ -184,7 +187,8 @@ class HomeScreenModel(
                 val libraryDeferred = async(ioDispatcher) {
                     runCatching { getLibraryAnime.await() }.getOrDefault(emptyList())
                 }
-                val dismissedIds = runCatching {
+                val feedbackState = feedbackRepository?.state?.value
+                val dismissedIds = if (feedbackState != null && feedbackState.account != "guest") emptySet() else runCatching {
                     recommendationPreferences.dismissedAnimeIds().get()
                 }.getOrNull() ?: emptySet()
 
@@ -339,10 +343,17 @@ class HomeScreenModel(
                     }.getOrDefault(emptyList())
                 }
 
-                val trendingList = trendingDeferred.await().map { it.toHomeMediaItem() }
-                val popularList = popularDeferred.await().map { it.toHomeMediaItem() }
-                val newReleasesList = newReleasesDeferred.await().map { it.toHomeMediaItem() }
-                val scoreList = scoreDeferred.await().map { it.toHomeMediaItem() }
+                val trendingMedia = trendingDeferred.await()
+                val popularMedia = popularDeferred.await()
+                val releasesMedia = newReleasesDeferred.await()
+                val scoreMedia = scoreDeferred.await()
+                val metadata = (trendingMedia + popularMedia + releasesMedia + scoreMedia).associateBy { it.id.toString() }
+                val grouper = eu.kanade.tachiyomi.ui.search.AnimeSeriesGrouper()
+                fun project(items: List<AnilistMedia>) = grouper.groupSeries("", items.map { it.toHomeMediaItem() }, metadata)
+                val trendingList = project(trendingMedia)
+                val popularList = project(popularMedia)
+                val newReleasesList = project(releasesMedia)
+                val scoreList = project(scoreMedia)
                 val libraryList = libraryDeferred.await()
                 val historyList = historyDeferred.await().ifEmpty { currentHistory }
                 currentHistory = historyList
@@ -557,7 +568,8 @@ class HomeScreenModel(
         val generation = ++recommendationGeneration
 
         recommendationJob = modelScope.launch {
-            val dismissedIds = runCatching {
+            val feedbackState = feedbackRepository?.state?.value
+            val dismissedIds = if (feedbackState != null && feedbackState.account != "guest") emptySet() else runCatching {
                 recommendationPreferences.dismissedAnimeIds().get()
             }.getOrNull() ?: emptySet()
 
@@ -572,11 +584,13 @@ class HomeScreenModel(
                     localAnimeById = localAnimeMap,
                     fallbackPool = fallbackPool,
                     dismissedAnimeIds = dismissedIds,
+                    feedback = feedbackState?.document?.records?.values.orEmpty(),
+                    remoteModels = feedbackState?.document?.remoteModels?.filterKeys { it != feedbackRepository?.deviceId }?.values.orEmpty(),
                     limit = 15,
                 )
             }
 
-            if (isActive && generation == recommendationGeneration) {
+            if (isActive && generation == recommendationGeneration && feedbackState?.account == feedbackRepository?.state?.value?.account) {
                 mutableState.update {
                     it.copy(
                         recommended = recommendationResult.items,
@@ -849,10 +863,12 @@ class HomeScreenModel(
         modelScope.launch {
             recommendationPreferences.dismissedAnimeIds().changes()
                 .collectLatest { dismissedTokens ->
+                    if (feedbackRepository?.state?.value?.account?.let { it != "guest" } == true) return@collectLatest
                     mutableState.update { currentState ->
                         if (currentState.recommended.isEmpty()) return@update currentState
                         val filtered = currentState.recommended.filterNot { item ->
-                            recommendationEngine.isItemDismissed(item, dismissedTokens)
+                            val reaction = FeedbackTarget.anime(item)?.let { feedbackRepository?.state?.value?.document?.records?.get(it.key)?.reaction }
+                            reaction != Reaction.LIKE && recommendationEngine.isItemDismissed(item, dismissedTokens)
                         }
                         currentState.copy(recommended = filtered)
                     }
@@ -969,5 +985,7 @@ private fun AnilistMedia.toHomeMediaItem(): HomeMediaItem {
         year = yearText,
         status = statusText,
         genres = genres,
+        anilistId = id,
+        alternateTitles = allTitles(),
     )
 }

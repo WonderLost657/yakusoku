@@ -40,6 +40,9 @@ import eu.kanade.domain.recommendation.service.RecommendationPreferences
 import tachiyomi.core.common.preference.Preference
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.addSingleton
+import kotlinx.serialization.json.*
+import eu.kanade.tachiyomi.metadata.anilist.AnilistMediaDto
+import eu.kanade.tachiyomi.metadata.anilist.toDomain
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancelChildren
@@ -1141,4 +1144,46 @@ class HomeScreenModelTest {
         assertFalse(screenModel.state.value.isRefreshing)
         assertFalse(screenModel.state.value.isLoading)
     }
+    @Test
+    fun `Returner Home feed uses the same canonical grouping as Search and Details`() = runTest {
+        val json = Json { ignoreUnknownKeys = true }
+        val media = json.parseToJsonElement(requireNotNull(javaClass.getResource("/milestone30-returner.json")).readText())
+            .jsonObject.getValue("data").jsonObject.getValue("Page").jsonObject.getValue("media").jsonArray
+            .map { json.decodeFromJsonElement<AnilistMediaDto>(it).toDomain() }
+        coEvery { mockMetadataService.getCuratedAnime(any(), any(), any()) } returns media
+        val model = HomeScreenModel(anilistMetadataService = mockMetadataService, sourceManager = mockSourceManager,
+            networkToLocalAnime = mockNetworkToLocalAnime, getAnimeHistory = mockGetAnimeHistory,
+            getLibraryAnime = mockGetLibraryAnime, getEpisode = mockGetEpisode, ioDispatcher = testDispatcher, scope = this)
+        advanceUntilIdle()
+        assertEquals(1, model.state.value.trending.size)
+        val group = model.state.value.trending.single().seriesGroup!!
+        assertEquals(listOf(163142,172192), group.installments.map { it.canonicalAnilistId })
+        assertEquals("franchise_anilist:163142", group.seriesId)
+        assertEquals(163142, model.state.value.trending.single().anilistId)
+    }
+
+    @Test
+    fun `feedback changes refresh Home recommendations and neutral restores eligibility`() = runTest {
+        coEvery { mockMetadataService.getCuratedAnime(any(), any(), any()) } returns (sampleTrending + samplePopular)
+        val feedback = eu.kanade.domain.feedback.FeedbackRepository(tachiyomi.core.common.preference.InMemoryPreferenceStore())
+        feedback.selectAccount("00000000-0000-0000-0000-000000000001")
+        val model = HomeScreenModel(
+            anilistMetadataService = mockMetadataService, sourceManager = mockSourceManager,
+            networkToLocalAnime = mockNetworkToLocalAnime, getAnimeHistory = mockGetAnimeHistory,
+            getLibraryAnime = mockGetLibraryAnime, getEpisode = mockGetEpisode,
+            recommendationPreferences = mockRecommendationPreferences, ioDispatcher = testDispatcher,
+            scope = this, feedbackRepository = feedback,
+        )
+        advanceUntilIdle()
+        val chosen = model.state.value.recommended.first()
+        val target = eu.kanade.domain.feedback.FeedbackTarget.anime(chosen)!!
+        feedback.toggle(target, eu.kanade.domain.feedback.Reaction.DISLIKE)
+        advanceUntilIdle()
+        assertFalse(model.state.value.recommended.any { eu.kanade.domain.feedback.FeedbackTarget.anime(it)?.animeKey == target.animeKey })
+        feedback.toggle(target, eu.kanade.domain.feedback.Reaction.DISLIKE)
+        advanceUntilIdle()
+        assertTrue(model.state.value.recommended.any { eu.kanade.domain.feedback.FeedbackTarget.anime(it)?.animeKey == target.animeKey })
+        coroutineContext.cancelChildren()
+    }
+
 }

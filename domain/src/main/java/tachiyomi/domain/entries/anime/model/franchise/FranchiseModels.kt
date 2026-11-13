@@ -75,6 +75,8 @@ data class FranchiseNode(
     val prequels: List<Int> = emptyList(),
     val sequels: List<Int> = emptyList(),
     val relatedMedia: List<FranchiseEdge> = emptyList(),
+    val nativeTitle: String? = null,
+    val synonyms: List<String> = emptyList(),
 )
 
 /**

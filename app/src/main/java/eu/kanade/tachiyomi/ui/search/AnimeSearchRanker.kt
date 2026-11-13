@@ -115,12 +115,12 @@ class AnimeSearchRanker {
     }
 
     fun normalizeCompact(text: String): String {
-        return text.lowercase().replace(Regex("[^a-z0-9]"), "")
+        return text.lowercase().replace(Regex("[^\\p{L}\\p{N}]"), "")
     }
 
     fun tokenize(text: String): List<String> {
         return text.lowercase()
-            .replace(Regex("[^a-z0-9]+"), " ")
+            .replace(Regex("[^\\p{L}\\p{N}]+"), " ")
             .trim()
             .split(Regex("\\s+"))
             .filter { it.isNotEmpty() }

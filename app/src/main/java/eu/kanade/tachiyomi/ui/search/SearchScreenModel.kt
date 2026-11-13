@@ -24,6 +24,8 @@ import eu.kanade.domain.entries.anime.interactor.UpdateAnime
 import eu.kanade.domain.entries.anime.model.toDomainAnime
 import eu.kanade.tachiyomi.animesource.builtin.animekai.AnimeKaiSource
 import eu.kanade.tachiyomi.animesource.model.SAnime
+import eu.kanade.tachiyomi.metadata.anilist.getAnilistId as getSourceAnilistId
+import tachiyomi.domain.entries.anime.model.franchise.FranchiseGraphTraverser
 import eu.kanade.tachiyomi.metadata.anilist.AnilistMedia
 import eu.kanade.tachiyomi.metadata.anilist.AnilistMetadataService
 import eu.kanade.tachiyomi.metadata.anilist.withAnilistId
@@ -80,6 +82,7 @@ class SearchScreenModel(
 
     private val modelScope = scope ?: screenModelScope
     private var searchJob: Job? = null
+    private var searchGeneration = 0L
     private var lastExecutedQuery: String? = null
     private var lastExecutedFilters: SearchFilterState? = null
 
@@ -92,6 +95,7 @@ class SearchScreenModel(
     }
 
     fun updateQuery(newQuery: String) {
+        ++searchGeneration
         mutableState.update { it.copy(query = newQuery) }
         searchJob?.cancel()
 
@@ -107,6 +111,7 @@ class SearchScreenModel(
     }
 
     fun search() {
+        ++searchGeneration
         val query = state.value.query.trim()
         if (query.isBlank() && state.value.filters.isEmpty) {
             loadSuggestions()
@@ -162,6 +167,7 @@ class SearchScreenModel(
 
     private suspend fun performSearch(query: String, force: Boolean = false) {
         val currentFilters = state.value.filters
+        val generation = searchGeneration
         if (!force && query == lastExecutedQuery && currentFilters == lastExecutedFilters && state.value.results.isNotEmpty()) {
             return
         }
@@ -192,121 +198,37 @@ class SearchScreenModel(
                 Pair(animeKaiDeferred.await(), anilistDeferred.await())
             }
 
-            val groupedResults = withContext(defaultDispatcher) {
-                // Index AniList results by normalized titles and season keys
-                val anilistByNormTitle = mutableMapOf<String, AnilistMedia>()
-                val anilistBySeasonKey = mutableMapOf<String, AnilistMedia>()
-                anilistResults.forEach { media ->
-                    media.allTitles().forEach { t ->
-                        val norm = searchRanker.normalizeCompact(t)
-                        if (norm.isNotEmpty() && !anilistByNormTitle.containsKey(norm)) {
-                            anilistByNormTitle[norm] = media
-                        }
-                        val seasonKey = seriesGrouper.getSeasonIdentityKey(t)
-                        if (seasonKey != null && !anilistBySeasonKey.containsKey(seasonKey)) {
-                            anilistBySeasonKey[seasonKey] = media
-                        }
-                    }
-                }
+            var groupedResults = withContext(defaultDispatcher) { projectSearchResults(query, animeKaiResults, anilistResults) }
+            if (generation != searchGeneration) return
+            kotlinx.coroutines.currentCoroutineContext().ensureActive()
+            mutableState.update { it.copy(results = groupedResults) }
 
-                // Merge and deduplicate by canonical identity, prioritizing AnimeKai primary items
-                val combined = mutableListOf<HomeMediaItem>()
-                val seenCanonicalTitles = mutableSetOf<String>()
-                val seenSeasonKeys = mutableSetOf<String>()
-                val seenAnilistIds = mutableSetOf<Int>()
-                val seenIds = mutableSetOf<String>()
-
-                animeKaiResults.forEach { sAnime ->
-                    val norm = searchRanker.normalizeCompact(sAnime.title)
-                    val seasonKey = seriesGrouper.getSeasonIdentityKey(sAnime.title)
-                    val id = "animekai_${sAnime.url.trim()}"
-                    if (seenIds.add(id)) {
-                        seenCanonicalTitles.add(norm)
-                        if (seasonKey != null) seenSeasonKeys.add(seasonKey)
-
-                        val matchedAnilist = anilistByNormTitle[norm] ?: (seasonKey?.let { anilistBySeasonKey[it] })
-                        if (matchedAnilist != null) {
-                            seenAnilistIds.add(matchedAnilist.id)
-                            matchedAnilist.allTitles().forEach { t ->
-                                val altNorm = searchRanker.normalizeCompact(t)
-                                if (altNorm.isNotEmpty()) seenCanonicalTitles.add(altNorm)
-                                seriesGrouper.getSeasonIdentityKey(t)?.let { seenSeasonKeys.add(it) }
-                            }
-                        }
-
-                        val altTitles = (matchedAnilist?.allTitles().orEmpty() + listOf(sAnime.title)).distinct()
-                        val relIds = extractRelatedIds(sAnime.memo)
-
-                        combined.add(
-                            HomeMediaItem(
-                                id = id,
-                                title = sAnime.title,
-                                coverUrl = matchedAnilist?.coverImageUrl ?: sAnime.thumbnail_url,
-                                bannerUrl = matchedAnilist?.bannerImageUrl,
-                                description = sAnime.description ?: matchedAnilist?.description,
-                                score = extractScoreFromDescription(sAnime.description) ?: matchedAnilist?.averageScore?.let { "$it%" },
-                                format = extractTypeFromDescription(sAnime.description) ?: matchedAnilist?.format ?: "Anime",
-                                year = extractYearFromDescription(sAnime.description) ?: matchedAnilist?.seasonYear?.toString(),
-                                status = when (sAnime.status) {
-                                    SAnime.COMPLETED -> "Completed"
-                                    SAnime.ONGOING -> "Ongoing"
-                                    else -> null
-                                },
-                                alternateTitles = altTitles,
-                                relatedIds = relIds,
-                                anilistId = matchedAnilist?.id,
-                                genres = sAnime.genre?.split(",")?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty().ifEmpty { matchedAnilist?.genres.orEmpty() },
-                                studio = sAnime.author?.takeIf { it.isNotBlank() },
-                            ),
-                        )
-                    }
-                }
-
-                anilistResults.forEach { media ->
-                    val id = media.id.toString()
-                    val mediaSeasonKey = media.allTitles().firstNotNullOfOrNull { seriesGrouper.getSeasonIdentityKey(it) }
-
-                    val alreadySeen = seenAnilistIds.contains(media.id) ||
-                        media.allTitles().any { seenCanonicalTitles.contains(searchRanker.normalizeCompact(it)) } ||
-                        (mediaSeasonKey != null && seenSeasonKeys.contains(mediaSeasonKey))
-
-                    if (!alreadySeen && seenIds.add(id)) {
-                        val norm = searchRanker.normalizeCompact(media.preferredTitle)
-                        seenCanonicalTitles.add(norm)
-                        if (mediaSeasonKey != null) seenSeasonKeys.add(mediaSeasonKey)
-                        combined.add(media.toHomeMediaItem())
-                    }
-                }
-
-                val rankedAndFiltered = searchRanker.rankAndFilter(query, combined)
-
-                val anilistMediaMap = mutableMapOf<String, AnilistMedia>()
-                anilistResults.forEach { media ->
-                    anilistMediaMap[media.id.toString()] = media
-                    media.allTitles().forEach { t ->
-                        val norm = searchRanker.normalizeCompact(t)
-                        if (norm.isNotEmpty()) {
-                            anilistMediaMap[norm] = media
-                        }
-                        val seasonKey = seriesGrouper.getSeasonIdentityKey(t)
-                        if (seasonKey != null) {
-                            anilistMediaMap[seasonKey] = media
-                        }
-                    }
-                }
-                combined.forEach { item ->
-                    val matched = anilistByNormTitle[searchRanker.normalizeCompact(item.title)]
-                        ?: seriesGrouper.getSeasonIdentityKey(item.title)?.let { anilistBySeasonKey[it] }
-                    if (matched != null) {
-                        anilistMediaMap[item.id] = matched
-                    }
-                }
-
-                seriesGrouper.groupSeries(query, rankedAndFiltered, anilistMediaMap)
+            val expanded = anilistResults.associateBy { it.id }.toMutableMap()
+            for (id in animeKaiResults.mapNotNull { it.getSourceAnilistId() }.distinct().filterNot { it in expanded }) {
+                val media = runCatching { withContext(ioDispatcher) { anilistMetadataService.getAnimeById(id) } }.getOrNull()
+                if (media?.id == id) expanded[id] = media
             }
+            var incompleteGraph = false
+            val visited = mutableSetOf<Int>()
+            for (seed in expanded.values.toList()) {
+                val missing = seed.relations.any { it.relationType in setOf("PREQUEL", "SEQUEL") && it.id !in expanded }
+                if (!missing || seed.id in visited) continue
+                val graph = withContext(ioDispatcher) {
+                    FranchiseGraphTraverser(anilistMetadataService).traverse(seed.id, seedMedia = seed,
+                        knownMedia = expanded.toMap(), onMedia = { expanded[it.id] = it })
+                }
+                if (graph.integrity != tachiyomi.domain.entries.anime.model.franchise.GraphIntegrity.VALID) incompleteGraph = true
+                visited.addAll(graph.canonSeasons.map { it.anilistId })
+            }
+            kotlinx.coroutines.currentCoroutineContext().ensureActive()
+            if (generation != searchGeneration) return
+            if (expanded.size != anilistResults.size) {
+                groupedResults = withContext(defaultDispatcher) { projectSearchResults(query, animeKaiResults, expanded.values.toList()) }
+            }
+            if (expanded.isEmpty() || incompleteGraph) lastExecutedQuery = null
 
             // Guard against stale results overwriting a newer query
-            if (state.value.query.trim() == query) {
+            if (generation == searchGeneration && state.value.query.trim() == query && state.value.filters == currentFilters) {
                 mutableState.update {
                     it.copy(
                         isLoading = false,
@@ -318,7 +240,7 @@ class SearchScreenModel(
         } catch (e: Exception) {
             if (e is CancellationException) throw e
             logcat(LogPriority.ERROR, e) { "Failed searching anime" }
-            if (state.value.query.trim() == query) {
+            if (generation == searchGeneration && state.value.query.trim() == query && state.value.filters == currentFilters) {
                 mutableState.update {
                     it.copy(
                         isLoading = false,
@@ -329,7 +251,112 @@ class SearchScreenModel(
         }
     }
 
+    private fun projectSearchResults(
+        query: String,
+        animeKaiResults: List<SAnime>,
+        anilistResults: List<AnilistMedia>,
+    ): List<HomeMediaItem> {
+        // Index AniList results by normalized titles and season keys
+        val titleCandidates = anilistResults.flatMap { m -> m.allTitles().map { searchRanker.normalizeCompact(it) to m } }
+        val anilistByNormTitle = titleCandidates.filter { it.first.isNotEmpty() }.groupBy { it.first }
+            .mapNotNull { (key, values) -> values.map { it.second }.distinctBy { it.id }.singleOrNull()?.let { key to it } }.toMap()
+        val anilistBySeasonKey = anilistResults.flatMap { m -> m.allTitles().mapNotNull { t ->
+            seriesGrouper.getSeasonIdentityKey(t)?.let { it to m }
+        } }.groupBy { it.first }.mapNotNull { (key, values) ->
+            values.map { it.second }.distinctBy { it.id }.singleOrNull()?.let { key to it }
+        }.toMap()
+
+        // Merge and deduplicate by canonical identity, prioritizing AnimeKai primary items
+        val combined = mutableListOf<HomeMediaItem>()
+        val seenCanonicalTitles = mutableSetOf<String>()
+        val seenSeasonKeys = mutableSetOf<String>()
+        val seenAnilistIds = mutableSetOf<Int>()
+        val seenIds = mutableSetOf<String>()
+
+        animeKaiResults.forEach { sAnime ->
+            val norm = searchRanker.normalizeCompact(sAnime.title)
+            val seasonKey = seriesGrouper.getSeasonIdentityKey(sAnime.title)
+            val id = "animekai_${sAnime.url.trim()}"
+            if (seenIds.add(id)) {
+                seenCanonicalTitles.add(norm)
+                if (seasonKey != null) seenSeasonKeys.add(seasonKey)
+
+                val matchedAnilist = sAnime.getSourceAnilistId()?.let { id -> anilistResults.singleOrNull { it.id == id } }
+                    ?: anilistByNormTitle[norm] ?: (seasonKey?.let { anilistBySeasonKey[it] })
+                if (matchedAnilist != null) {
+                    seenAnilistIds.add(matchedAnilist.id)
+                    matchedAnilist.allTitles().forEach { t ->
+                        val altNorm = searchRanker.normalizeCompact(t)
+                        if (altNorm.isNotEmpty()) seenCanonicalTitles.add(altNorm)
+                        seriesGrouper.getSeasonIdentityKey(t)?.let { seenSeasonKeys.add(it) }
+                    }
+                }
+
+                val altTitles = (matchedAnilist?.allTitles().orEmpty() + listOf(sAnime.title)).distinct()
+                val relIds = extractRelatedIds(sAnime.memo)
+
+                combined.add(
+                    HomeMediaItem(
+                        id = id,
+                        title = sAnime.title,
+                        coverUrl = matchedAnilist?.coverImageUrl ?: sAnime.thumbnail_url,
+                        bannerUrl = matchedAnilist?.bannerImageUrl,
+                        description = sAnime.description ?: matchedAnilist?.description,
+                        score = extractScoreFromDescription(sAnime.description) ?: matchedAnilist?.averageScore?.let { "$it%" },
+                        format = extractTypeFromDescription(sAnime.description) ?: matchedAnilist?.format ?: "Anime",
+                        year = extractYearFromDescription(sAnime.description) ?: matchedAnilist?.seasonYear?.toString(),
+                        status = when (sAnime.status) {
+                            SAnime.COMPLETED -> "Completed"
+                            SAnime.ONGOING -> "Ongoing"
+                            else -> null
+                        },
+                        alternateTitles = altTitles,
+                        relatedIds = relIds,
+                        anilistId = matchedAnilist?.id,
+                        genres = sAnime.genre?.split(",")?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty().ifEmpty { matchedAnilist?.genres.orEmpty() },
+                        studio = sAnime.author?.takeIf { it.isNotBlank() },
+                    ),
+                )
+            }
+        }
+
+        anilistResults.forEach { media ->
+            val id = media.id.toString()
+            val mediaSeasonKey = media.allTitles().firstNotNullOfOrNull { seriesGrouper.getSeasonIdentityKey(it) }
+
+            val alreadySeen = seenAnilistIds.contains(media.id)
+
+            if (!alreadySeen && seenIds.add(id)) {
+                val norm = searchRanker.normalizeCompact(media.preferredTitle)
+                seenCanonicalTitles.add(norm)
+                if (mediaSeasonKey != null) seenSeasonKeys.add(mediaSeasonKey)
+                combined.add(media.toHomeMediaItem())
+            }
+        }
+
+        val rankedAndFiltered = searchRanker.rankAndFilter(query, combined)
+
+        val anilistMediaMap = mutableMapOf<String, AnilistMedia>()
+        anilistResults.forEach { media ->
+            anilistMediaMap[media.id.toString()] = media
+        }
+        anilistByNormTitle.forEach { (key, value) -> anilistMediaMap[key] = value }
+        anilistBySeasonKey.forEach { (key, value) -> anilistMediaMap[key] = value }
+        combined.forEach { item ->
+            val matched = item.anilistId?.let { id -> anilistResults.singleOrNull { it.id == id } }
+                ?: anilistByNormTitle[searchRanker.normalizeCompact(item.title)]
+                ?: seriesGrouper.getSeasonIdentityKey(item.title)?.let { anilistBySeasonKey[it] }
+            if (matched != null) {
+                anilistMediaMap[item.id] = matched
+            }
+        }
+
+        return seriesGrouper.groupSeries(query, rankedAndFiltered, anilistMediaMap)
+    }
+
+
     private fun loadSuggestions() {
+        val generation = ++searchGeneration
         lastExecutedQuery = null
         lastExecutedFilters = null
         searchJob?.cancel()
@@ -375,6 +402,8 @@ class SearchScreenModel(
                     }
                 }
 
+                kotlinx.coroutines.currentCoroutineContext().ensureActive()
+                if (generation != searchGeneration) return@launch
                 mutableState.update {
                     it.copy(
                         isLoading = false,

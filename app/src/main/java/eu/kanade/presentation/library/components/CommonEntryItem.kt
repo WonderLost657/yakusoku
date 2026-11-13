@@ -366,6 +366,7 @@ fun EntryListItem(
                 .fillMaxHeight()
                 .alpha(coverAlpha),
             data = coverData,
+            showFeedback = false,
         )
         Text(
             text = title,
@@ -376,6 +377,9 @@ fun EntryListItem(
             style = MaterialTheme.typography.bodyMedium,
         )
         BadgeGroup(content = badge)
+        if (coverData is tachiyomi.domain.entries.anime.model.AnimeCover) {
+            eu.kanade.presentation.feedback.LocalFeedbackMenu(coverData.animeId)
+        }
         if (onClickContinueViewing != null) {
             ContinueViewingButton(
                 size = ContinueViewingButtonSizeSmall,

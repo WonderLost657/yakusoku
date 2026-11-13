@@ -139,7 +139,7 @@ open class AnilistMetadataService(
 
         val mediaList = pageResponse.data?.Page?.media.orEmpty().map { it.toDomain() }
         curatedCache.put(cacheKey, mediaList)
-        mediaList.forEach { detailsCache.put(it.id, it) }
+        // Catalog responses must not replace complete details or search metadata.
         return mediaList
     }
 
@@ -214,7 +214,7 @@ open class AnilistMetadataService(
 
         val mediaList = pageResponse.data?.Page?.media.orEmpty().map { it.toDomain() }
         curatedCache.put(cacheKey, mediaList)
-        mediaList.forEach { detailsCache.put(it.id, it) }
+        // Catalog responses must not replace complete details or search metadata.
         return mediaList
     }
 
@@ -281,7 +281,7 @@ open class AnilistMetadataService(
             .mapNotNull { it.toDomain() }
 
         scheduleCache.put(cacheKey, scheduleList)
-        scheduleList.forEach { detailsCache.put(it.media.id, it.media) }
+
         return scheduleList
     }
 
@@ -467,6 +467,16 @@ query (${'$'}sort: [MediaSort], ${'$'}page: Int, ${'$'}perPage: Int, ${'$'}genre
       genres
       format
       averageScore
+      relations {
+        edges {
+          relationType(version: 2)
+          node {
+            id format status episodes
+            startDate { year month day }
+            title { english romaji native userPreferred }
+          }
+        }
+      }
     }
   }
 }
@@ -498,6 +508,16 @@ query (${'$'}sort: [MediaSort], ${'$'}page: Int, ${'$'}perPage: Int) {
       genres
       format
       averageScore
+      relations {
+        edges {
+          relationType(version: 2)
+          node {
+            id format status episodes
+            startDate { year month day }
+            title { english romaji native userPreferred }
+          }
+        }
+      }
     }
   }
 }

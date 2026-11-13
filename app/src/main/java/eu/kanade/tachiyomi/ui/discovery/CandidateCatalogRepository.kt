@@ -47,7 +47,7 @@ class CandidateCatalogRepository(
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
 
-    // Thread-safe in-memory candidate catalog indexed by canonical title identity
+    // Thread-safe candidate catalog indexed by AniList or provider entry identity
     private val candidatesPool = ConcurrentHashMap<String, HomeMediaItem>()
 
     // Memory cache for exploration results with TTL (15 minutes)
@@ -99,7 +99,7 @@ class CandidateCatalogRepository(
     fun addCandidates(items: List<HomeMediaItem>) {
         if (items.isEmpty()) return
         items.forEach { item ->
-            val key = normalizeIdentity(item.title).ifEmpty { item.id.trim() }
+            val key = item.anilistId?.let { "anilist:$it" } ?: "entry:${item.id.trim()}"
             candidatesPool.compute(key) { _, existing ->
                 if (existing == null) {
                     item
@@ -114,6 +114,7 @@ class CandidateCatalogRepository(
                         genres = (existing.genres + item.genres).distinct(),
                         studio = existing.studio ?: item.studio,
                         anilistId = existing.anilistId ?: item.anilistId,
+                        seriesGroup = item.seriesGroup ?: existing.seriesGroup,
                         alternateTitles = (existing.alternateTitles + item.alternateTitles).distinct(),
                     )
                 }

@@ -435,6 +435,10 @@ fun ScheduleEpisodeCard(
                         modifier = Modifier.fillMaxSize(),
                     )
 
+                    eu.kanade.presentation.feedback.FeedbackMenu(
+                        eu.kanade.domain.feedback.FeedbackTarget("anilist:${item.mediaId}", anilistId = item.mediaId, features = mapOf("genres" to item.genres.map { it.lowercase() })),
+                        Modifier.align(Alignment.TopEnd),
+                    )
                     // 24m Duration tag in bottom-right
                     Box(
                         modifier = Modifier

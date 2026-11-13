@@ -234,7 +234,7 @@ async def submit_feedback(
     )
     await repo.record_feedback(feedback)
 
-    profile = await repo.get_profile(user_id_str)
+    profile = await repo.get_profile(user_id_str, include_feedback=False)
     if profile is None:
         profile = TasteProfile(user_id=user_id_str)
 

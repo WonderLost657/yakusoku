@@ -244,3 +244,31 @@ async def test_evaluation_environment_guard(client: AsyncClient, monkeypatch):
     monkeypatch.setattr(settings, "ENVIRONMENT", "production")
     res_prod = await client.get("/api/v1/recommendations/evaluation?k=3")
     assert res_prod.status_code == 403
+
+
+@pytest.mark.asyncio
+async def test_feedback_namespace_survives_legacy_profile_rebuild(db_session: AsyncSession):
+    """Legacy writes must not erase newer mobile reactions or double count them."""
+    user_id = uuid.uuid4()
+    now = datetime.now(timezone.utc)
+    record = TasteProfileRecord(
+        user_id=user_id, algorithm_version="local-feedback-1", profile_version=3,
+        feature_scores={"feedback": {"genres": {"fantasy": 5.0}}, "local_models": {}},
+        explicit_preferences={"feedback_dislikes": ["anilist:172192"]},
+        last_calculated_at=now, updated_at=now,
+    )
+    db_session.add(record)
+    await db_session.commit()
+    repo = SqlAlchemyRecommendationRepository(db_session)
+    loaded = await repo.get_profile(str(user_id))
+    assert loaded.genres["fantasy"].weight == 1.0
+    assert "anilist:172192" in loaded.dismissed_anime_ids
+    base = await repo.get_profile(str(user_id), include_feedback=False)
+    assert "fantasy" not in base.genres
+    assert "anilist:172192" not in base.dismissed_anime_ids
+    await repo.save_profile(TasteProfile(user_id=str(user_id), genres={"sports": PreferenceDimension(name="sports", weight=0.5)}))
+    assert record.feature_scores["feedback"]["genres"]["fantasy"] == 5.0
+    assert record.explicit_preferences["feedback_dislikes"] == ["anilist:172192"]
+    restored = await repo.get_profile(str(user_id))
+    assert restored.genres["fantasy"].weight == 1.0
+    assert restored.genres["sports"].weight == 0.5

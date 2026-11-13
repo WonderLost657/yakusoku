@@ -1,8 +1,15 @@
 package eu.kanade.presentation.entries.components
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Alignment
+import tachiyomi.domain.entries.anime.model.Anime
+import tachiyomi.domain.entries.anime.model.AnimeCover
+import eu.kanade.domain.feedback.FeedbackTarget
+import eu.kanade.presentation.feedback.FeedbackMenu
+import eu.kanade.presentation.feedback.LocalFeedbackMenu
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -30,28 +37,33 @@ enum class ItemCover(val ratio: Float) {
         contentDescription: String = "",
         shape: Shape = CinematicTokens.ShapePoster,
         onClick: (() -> Unit)? = null,
+        showFeedback: Boolean = true,
     ) {
-        AsyncImage(
-            model = data,
-            placeholder = ColorPainter(CoverPlaceholderColor),
-            error = rememberResourceBitmapPainter(id = R.drawable.cover_error),
-            contentDescription = contentDescription,
-            modifier = modifier
-                .aspectRatio(ratio)
-                .clip(shape)
-                .then(
-                    if (onClick != null) {
-                        Modifier.clickable(
-                            role = Role.Button,
-                            onClick = onClick,
-                        )
-                    } else {
-                        Modifier
-                    },
-                ),
-            contentScale = ContentScale.Crop,
-            filterQuality = FilterQuality.Medium,
-        )
+        Box(modifier = modifier.aspectRatio(ratio).clip(shape)) {
+            AsyncImage(
+                model = data,
+                placeholder = ColorPainter(CoverPlaceholderColor),
+                error = rememberResourceBitmapPainter(id = R.drawable.cover_error),
+                contentDescription = contentDescription,
+                modifier = Modifier.fillMaxSize()
+                    .then(
+                        if (onClick != null) {
+                            Modifier.clickable(
+                                role = Role.Button,
+                                onClick = onClick,
+                            )
+                        } else {
+                            Modifier
+                        },
+                    ),
+                contentScale = ContentScale.Crop,
+                filterQuality = FilterQuality.Medium,
+            )
+            if (showFeedback) when (data) {
+                is Anime -> FeedbackMenu(FeedbackTarget.anime(data), Modifier.align(Alignment.TopEnd))
+                is AnimeCover -> LocalFeedbackMenu(data.animeId, modifier = Modifier.align(Alignment.TopEnd))
+            }
+        }
     }
 }
 

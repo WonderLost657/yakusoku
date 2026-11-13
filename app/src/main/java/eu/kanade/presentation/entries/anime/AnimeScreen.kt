@@ -1,5 +1,7 @@
 package eu.kanade.presentation.entries.anime
 
+import eu.kanade.presentation.feedback.FeedbackMenu
+import eu.kanade.domain.feedback.FeedbackTarget
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
@@ -1217,6 +1219,7 @@ private fun LazyGridScope.sharedEpisodeItems(
                     totalSeconds = episodeItem.episode.totalSeconds,
                     lastSecondSeen = episodeItem.episode.lastSecondSeen,
                     fallbackCoverUrl = anime.thumbnailUrl,
+                    feedbackTarget = FeedbackTarget.episode(anime, episodeItem.episode),
                     modifier = itemModifier,
                 )
             }

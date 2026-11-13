@@ -83,7 +83,7 @@ class BaseRecommendationRepository(ABC):
         pass
 
     @abstractmethod
-    async def get_profile(self, user_id: str) -> Optional[TasteProfile]:
+    async def get_profile(self, user_id: str, include_feedback: bool = True) -> Optional[TasteProfile]:
         pass
 
     @abstractmethod
@@ -213,7 +213,9 @@ class SqlAlchemyRecommendationRepository(BaseRecommendationRepository):
             "dismissed_anime_ids": list(profile.dismissed_anime_ids),
         }
 
-        rec = await self.db.get(TasteProfileRecord, user_uuid)
+        # Serialize against the RPC's row lock and preserve its independently owned fields.
+        rec = (await self.db.execute(select(TasteProfileRecord).where(
+            TasteProfileRecord.user_id == user_uuid).with_for_update().execution_options(populate_existing=True))).scalar_one_or_none()
         now = datetime.now(timezone.utc)
         if rec is None:
             rec = TasteProfileRecord(
@@ -228,14 +230,14 @@ class SqlAlchemyRecommendationRepository(BaseRecommendationRepository):
             self.db.add(rec)
         else:
             rec.algorithm_version = profile.version
-            rec.feature_scores = feature_scores
-            rec.explicit_preferences = explicit_preferences
+            rec.feature_scores = {**(rec.feature_scores or {}), **feature_scores}
+            rec.explicit_preferences = {**(rec.explicit_preferences or {}), **explicit_preferences}
             rec.last_calculated_at = profile.last_rebuilt_at
             rec.updated_at = now
 
         await self.db.commit()
 
-    async def get_profile(self, user_id: str) -> Optional[TasteProfile]:
+    async def get_profile(self, user_id: str, include_feedback: bool = True) -> Optional[TasteProfile]:
         try:
             user_uuid = uuid.UUID(user_id)
         except (ValueError, AttributeError):
@@ -255,18 +257,31 @@ class SqlAlchemyRecommendationRepository(BaseRecommendationRepository):
                     out[k] = PreferenceDimension(**v)
             return out
 
+        def dimensions(name: str) -> Dict[str, PreferenceDimension]:
+            dims = parse_dims(fs.get(name, {}))
+            if include_feedback:
+                for key, value in fs.get("feedback", {}).get(name, {}).items():
+                    if not isinstance(value, (int, float)):
+                        continue
+                    prior = dims.get(key, PreferenceDimension(name=key))
+                    dims[key] = prior.model_copy(update={
+                        "weight": max(-1.0, min(1.0, prior.weight + value / 5.0)),
+                        "confidence": 1.0, "explicit_count": prior.explicit_count + 1,
+                    })
+            return dims
+
         return TasteProfile(
             user_id=str(rec.user_id),
-            genres=parse_dims(fs.get("genres", {})),
-            tags=parse_dims(fs.get("tags", {})),
-            themes=parse_dims(fs.get("themes", {})),
+            genres=dimensions("genres"),
+            tags=dimensions("tags"),
+            themes=dimensions("themes"),
             narrative=parse_dims(fs.get("narrative", {})),
-            formats=parse_dims(fs.get("formats", {})),
-            studios=parse_dims(fs.get("studios", {})),
+            formats=dimensions("formats"),
+            studios=dimensions("studios"),
             explicit_dislikes=set(ep.get("explicit_dislikes", [])),
             completed_anime_ids=set(ep.get("completed_anime_ids", [])),
             already_watched_ids=set(ep.get("already_watched_ids", [])),
-            dismissed_anime_ids=set(ep.get("dismissed_anime_ids", [])),
+            dismissed_anime_ids=set(ep.get("dismissed_anime_ids", [])) | (set(ep.get("feedback_dislikes", [])) if include_feedback else set()),
             franchise_affinity=fs.get("franchise_affinity", {}),
             total_interactions=fs.get("total_interactions", 0),
             last_rebuilt_at=rec.last_calculated_at,
@@ -374,7 +389,7 @@ class InMemoryRecommendationRepository(BaseRecommendationRepository):
     async def save_profile(self, profile: TasteProfile) -> None:
         self.profiles[profile.user_id] = profile
 
-    async def get_profile(self, user_id: str) -> Optional[TasteProfile]:
+    async def get_profile(self, user_id: str, include_feedback: bool = True) -> Optional[TasteProfile]:
         return self.profiles.get(user_id)
 
     async def record_feedback(self, feedback: RecommendationFeedback) -> None:

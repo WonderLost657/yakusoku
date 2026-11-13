@@ -45,6 +45,8 @@ import io.mockk.mockk
 import io.mockk.mockkObject
 import io.mockk.slot
 import io.mockk.unmockkObject
+import kotlinx.coroutines.cancelChildren
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -320,7 +322,9 @@ class DiscoveryScreenModelTest {
                 status = "Completed",
             ),
         )
-        repository.addCandidates(franchiseCandidates)
+        repository.addCandidates(franchiseCandidates.map { item ->
+            item.copy(relatedIds = franchiseCandidates.filterNot { it.id == item.id }.map { it.id })
+        })
 
         screenModel.selectCategory(DiscoveryCategory.FRANCHISES)
 
@@ -378,6 +382,7 @@ class DiscoveryScreenModelTest {
         repository.clear()
         val itemA = HomeMediaItem(
             id = "anilist_1",
+            anilistId = 16498,
             title = "Attack on Titan",
             coverUrl = "https://example.com/cover1.jpg",
             bannerUrl = null,
@@ -390,6 +395,7 @@ class DiscoveryScreenModelTest {
         )
         val itemB = HomeMediaItem(
             id = "animekai_aot",
+            anilistId = 16498,
             title = "Attack on Titan!",
             coverUrl = "https://example.com/cover1.jpg",
             bannerUrl = "https://example.com/banner.jpg",
@@ -498,4 +504,26 @@ class DiscoveryScreenModelTest {
         coVerify(exactly = 1) { mockNavigator.push(capture(screenSlot)) }
         assertTrue(screenSlot.captured is AnimeScreen)
     }
+    @Test
+    fun `feedback refreshes Discovery from cached candidates without new network requests`() = runTest {
+        val feedback = eu.kanade.domain.feedback.FeedbackRepository(tachiyomi.core.common.preference.InMemoryPreferenceStore())
+        feedback.selectAccount("00000000-0000-0000-0000-000000000001")
+        val model = DiscoveryScreenModel(
+            candidateCatalogRepository = repository, recommendationEngine = LocalAnimeRecommendationEngine(),
+            getAnimeHistory = mockGetAnimeHistory, getLibraryAnime = mockGetLibraryAnime,
+            recommendationPreferences = mockRecommendationPreferences, seriesGrouper = AnimeSeriesGrouper(),
+            networkToLocalAnime = mockNetworkToLocalAnime, sourceManager = mockSourceManager,
+            ioDispatcher = testDispatcher, scope = this, feedbackRepository = feedback,
+        )
+        advanceUntilIdle()
+        val chosen = model.state.value.recommendedRail.first()
+        val target = eu.kanade.domain.feedback.FeedbackTarget.anime(chosen)!!
+        io.mockk.clearMocks(mockMetadataService, answers = false, recordedCalls = true)
+        feedback.toggle(target, eu.kanade.domain.feedback.Reaction.DISLIKE)
+        advanceUntilIdle()
+        assertFalse(model.state.value.items.any { eu.kanade.domain.feedback.FeedbackTarget.anime(it)?.animeKey == target.animeKey })
+        coVerify(exactly = 0) { mockMetadataService.getCuratedAnime(any(), any(), any()) }
+        coroutineContext.cancelChildren()
+    }
+
 }

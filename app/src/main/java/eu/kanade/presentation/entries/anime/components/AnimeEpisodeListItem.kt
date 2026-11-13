@@ -16,6 +16,8 @@
 
 package eu.kanade.presentation.entries.anime.components
 
+import eu.kanade.presentation.feedback.FeedbackMenu
+import eu.kanade.domain.feedback.FeedbackTarget
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -98,6 +100,7 @@ fun AnimeEpisodeListItem(
     totalSeconds: Long = 0L,
     lastSecondSeen: Long = 0L,
     fallbackCoverUrl: String? = null,
+    feedbackTarget: FeedbackTarget? = null,
 ) {
     val start = getSwipeAction(
         action = episodeSwipeStartAction,
@@ -201,6 +204,7 @@ fun AnimeEpisodeListItem(
                             ),
                         )
 
+                        FeedbackMenu(feedbackTarget)
                         BookmarkIcon(
                             bookmark = bookmark,
                         )

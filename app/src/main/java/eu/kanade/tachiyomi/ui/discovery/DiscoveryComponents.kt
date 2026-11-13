@@ -16,6 +16,7 @@
 
 package eu.kanade.tachiyomi.ui.discovery
 
+import eu.kanade.presentation.feedback.MediaFeedbackMenu
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -322,6 +323,7 @@ fun DiscoveryGridCard(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    MediaFeedbackMenu(item)
                     if (item.score != null) {
                         RatingBadge(score = item.score)
                     } else {

@@ -537,6 +537,7 @@ class SearchScreenModelTest {
             listOf(s1, s2),
             false,
         )
+        s1.memo = kotlinx.serialization.json.JsonObject(mapOf("anidb.related_ids" to kotlinx.serialization.json.JsonArray(listOf(kotlinx.serialization.json.JsonPrimitive(s2.url)))))
         coEvery { mockMetadataService.searchAnime(query = "jujutsu kaisen", page = 1, perPage = 20) } returns emptyList()
 
         val screenModel = SearchScreenModel(
@@ -836,21 +837,7 @@ class SearchScreenModelTest {
         advanceUntilIdle()
 
         val state = screenModel.state.value
-        assertEquals(1, state.results.size)
-        val resultItem = state.results[0]
-        val group = resultItem.seriesGroup
-        assertNotNull(group)
-
-        // Verified TV season count consumed by UI must be exactly 4, NOT 5 or 7
-        val tvSeasonCount = group!!.installments.size
-        assertEquals(4, tvSeasonCount)
-
-        // Without a verified mainline edge, a similarly titled announcement is not a franchise member.
-        assertEquals(0, group.relatedMedia.size)
-        assertEquals(eu.kanade.tachiyomi.ui.entries.anime.model.GroupingConfidence.TITLE_INFERRED, group.confidence)
-
-        assertEquals("4 Catalog Entries", group.seasonCountLabel)
+        assertEquals(5, state.results.size, "Unverified provider entries remain separate; the inspected announcement remains visible")
+        assertTrue(state.results.all { it.seriesGroup == null })
     }
 }
-
-

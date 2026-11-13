@@ -207,9 +207,6 @@ data object HomeTab : Tab {
                                         onItemClick = { item ->
                                             screenModel.resolveAndOpenAnime(item, navigator)
                                         },
-                                        onDismissClick = { item ->
-                                            screenModel.dismissRecommendation(item, context)
-                                        },
                                         showExplanation = true,
                                     )
                                 }

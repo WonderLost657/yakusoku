@@ -27,7 +27,8 @@ import tachiyomi.domain.entries.anime.model.Anime
 import tachiyomi.domain.entries.anime.model.getAnilistId
 
 const val FRANCHISE_CACHE_KEY = "yakusoku.franchise"
-const val CURRENT_FRANCHISE_SCHEMA_VERSION = 1
+// Recompute membership cached before verified TV formats took precedence over title keywords.
+const val CURRENT_FRANCHISE_SCHEMA_VERSION = 2
 const val FRANCHISE_CACHE_TTL_MS = 24 * 60 * 60 * 1000L // 24 hours
 
 private val franchiseJson = Json {
@@ -144,6 +145,6 @@ fun Anime.isFranchiseGraphFresh(
     nowEpoch: Long = System.currentTimeMillis(),
     maxAgeMs: Long = FRANCHISE_CACHE_TTL_MS,
 ): Boolean {
-    if (getFranchiseGraph() == null) return false
+    if (getFranchiseGraph()?.integrity != GraphIntegrity.VALID) return false
     return memo.isFranchiseGraphFresh(nowEpoch, maxAgeMs)
 }

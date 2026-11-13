@@ -245,8 +245,8 @@ class Milestone27AnimeMetadataIdentityTest {
 
     @Test
     fun `scenario 5 - franchise sorting does not change the selected anime`() {
-        val s1 = FranchiseNode(anilistId = 101, title = "Season 1", format = "TV", startDate = FranchiseDate(2010, 1, 1))
-        val s2 = FranchiseNode(anilistId = 102, title = "Season 2", format = "TV", startDate = FranchiseDate(2012, 1, 1))
+        val s1 = FranchiseNode(anilistId = 101, title = "Season 1", format = "TV", startDate = FranchiseDate(2010, 1, 1), sequels = listOf(102))
+        val s2 = FranchiseNode(anilistId = 102, title = "Season 2", format = "TV", startDate = FranchiseDate(2012, 1, 1), prequels = listOf(101))
 
         // Selected anime is Season 2
         val selectedSeason2 = Anime.create().copy(

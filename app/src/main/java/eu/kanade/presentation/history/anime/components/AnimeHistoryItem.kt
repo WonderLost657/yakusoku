@@ -183,6 +183,7 @@ fun AnimeHistoryItem(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(2.dp),
             ) {
+                eu.kanade.presentation.feedback.LocalFeedbackMenu(history.animeId, history.episodeId)
                 if (!history.coverData.isAnimeFavorite) {
                     IconButton(
                         onClick = onClickFavorite,
