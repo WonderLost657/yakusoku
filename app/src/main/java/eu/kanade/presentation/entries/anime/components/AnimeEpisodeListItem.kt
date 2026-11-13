@@ -128,7 +128,7 @@ fun AnimeEpisodeListItem(
     val cardBorder = if (selected) {
         BorderStroke(1.dp, CinematicTokens.PrimaryCoral)
     } else {
-        BorderStroke(1.dp, CinematicTokens.SubtleBorder)
+        null
     }
 
     SwipeableActionsBox(
@@ -247,7 +247,7 @@ fun AnimeEpisodeListItem(
                             seen -> if (date != null) "Watched • $date" else "Watched"
                             watchProgress != null -> if (date != null) "$watchProgress • $date" else watchProgress
                             date != null -> date
-                            else -> "Unwatched"
+                            else -> ""
                         }
                         val statusColor = when {
                             seen -> CinematicTokens.AccentGold

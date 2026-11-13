@@ -273,6 +273,8 @@ object CinematicTokens {
             )
         }
 
+        if (!cinematicMotionEnabled()) return Brush.linearGradient(shimmerColors)
+
         val transition = rememberInfiniteTransition(label = "shimmerTransition")
         val translateAnim by transition.animateFloat(
             initialValue = 0f,

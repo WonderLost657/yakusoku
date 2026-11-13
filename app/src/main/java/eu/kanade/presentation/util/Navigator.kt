@@ -1,5 +1,12 @@
 package eu.kanade.presentation.util
 
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import eu.kanade.presentation.theme.CinematicTokens
+import eu.kanade.presentation.theme.cinematicMotionEnabled
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.ContentTransform
@@ -69,14 +76,17 @@ fun DefaultNavigatorScreenTransition(
     navigator: Navigator,
     modifier: Modifier = Modifier,
 ) {
-    val slideDistance = rememberSlideDistance()
+    val motionEnabled = cinematicMotionEnabled()
     ScreenTransition(
         navigator = navigator,
         transition = {
-            materialSharedAxisX(
-                forward = navigator.lastEvent != StackEvent.Pop,
-                slideDistance = slideDistance,
-            )
+            val direction = if (navigator.lastEvent != StackEvent.Pop) 1 else -1
+            val enter = fadeIn(CinematicTokens.fastTween())
+            val exit = fadeOut(CinematicTokens.fastTween())
+            if (motionEnabled) {
+                (enter + slideInHorizontally(CinematicTokens.fastTween()) { direction * (it / 16) }) togetherWith
+                    (exit + slideOutHorizontally(CinematicTokens.fastTween()) { -direction * (it / 16) })
+            } else enter togetherWith exit
         },
         modifier = modifier,
     )
@@ -93,6 +103,7 @@ fun ScreenTransition(
         targetState = navigator.lastItem,
         transitionSpec = transition,
         modifier = modifier,
+        contentKey = { it.key },
         label = "transition",
     ) { screen ->
         navigator.saveableState("transition", screen) {

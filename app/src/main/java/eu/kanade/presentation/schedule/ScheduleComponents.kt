@@ -439,19 +439,6 @@ fun ScheduleEpisodeCard(
                         eu.kanade.domain.feedback.FeedbackTarget("anilist:${item.mediaId}", anilistId = item.mediaId, features = mapOf("genres" to item.genres.map { it.lowercase() })),
                         Modifier.align(Alignment.TopEnd),
                     )
-                    // 24m Duration tag in bottom-right
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.BottomEnd)
-                            .padding(4.dp),
-                    ) {
-                        CinematicTag(
-                            text = "24m",
-                            backgroundColor = CinematicTokens.SurfaceContainerLowest.copy(alpha = 0.85f),
-                            textColor = CinematicTokens.TextPrimary,
-                        )
-                    }
-
                     if (item.score != null) {
                         Box(
                             modifier = Modifier
@@ -502,16 +489,7 @@ fun ScheduleEpisodeCard(
                                 }
                             }
 
-                            CinematicIconButton(
-                                icon = Icons.Outlined.Notifications,
-                                contentDescription = null,
-                                onClick = onClick,
-                                size = 28.dp,
-                                iconSize = 15.dp,
-                                containerColor = CinematicTokens.SurfaceContainerHighest.copy(alpha = 0.6f),
-                                border = BorderStroke(1.dp, CinematicTokens.SubtleBorder),
-                                tint = CinematicTokens.TextSecondary,
-                            )
+
                         }
 
                         // Title
@@ -559,26 +537,7 @@ fun ScheduleEpisodeCard(
                         }
                     }
 
-                    // Countdown progress micro bar
-                    val progressFraction = when {
-                        isAired -> 1f
-                        isImminent -> 0.85f
-                        else -> 0.3f
-                    }
-                    val barColor = when {
-                        isAired -> CinematicTokens.Success.copy(alpha = 0.7f)
-                        isImminent -> CinematicTokens.PrimaryCoral
-                        else -> CinematicTokens.AccentGold.copy(alpha = 0.8f)
-                    }
 
-                    CinematicLinearProgressIndicator(
-                        progress = progressFraction,
-                        color = barColor,
-                        trackColor = CinematicTokens.SurfaceContainerHighest,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(4.dp),
-                    )
                 }
             }
         }

@@ -1,5 +1,7 @@
 package eu.kanade.presentation.feedback
 
+import androidx.compose.animation.Crossfade
+import eu.kanade.presentation.theme.CinematicTokens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
@@ -17,6 +19,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -38,14 +41,16 @@ fun FeedbackMenu(target: FeedbackTarget?, modifier: Modifier = Modifier) {
     var expanded by remember(target.key, account) { mutableStateOf(false) }
     val label = if (target.episodeKey == null) "anime" else "episode"
     Box(modifier) {
-        IconButton(onClick = { expanded = true }, modifier = Modifier.size(48.dp).background(Color.Black.copy(alpha = 0.65f), CircleShape)) {
-            Icon(when (reaction) {
-                Reaction.LIKE -> Icons.Default.ThumbUp
-                Reaction.DISLIKE -> Icons.Default.ThumbDown
-                Reaction.NEUTRAL -> Icons.Default.MoreVert
-            }, contentDescription = "$label feedback: ${reaction.name.lowercase()}",
-                tint = if (reaction == Reaction.NEUTRAL) Color.White else MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(20.dp))
+        IconButton(onClick = { expanded = true }, modifier = Modifier.size(48.dp).background(Color.Black.copy(alpha = 0.65f), CircleShape).semantics { contentDescription = "$label feedback: ${reaction.name.lowercase()}" }) {
+            Crossfade(targetState = reaction, animationSpec = CinematicTokens.fastTween(), label = "feedbackReaction") { shown ->
+                Icon(when (shown) {
+                    Reaction.LIKE -> Icons.Default.ThumbUp
+                    Reaction.DISLIKE -> Icons.Default.ThumbDown
+                    Reaction.NEUTRAL -> Icons.Default.MoreVert
+                }, contentDescription = null,
+                    tint = if (shown == Reaction.NEUTRAL) Color.White else MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(20.dp))
+            }
         }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             listOf(Reaction.LIKE, Reaction.DISLIKE).forEach { choice ->

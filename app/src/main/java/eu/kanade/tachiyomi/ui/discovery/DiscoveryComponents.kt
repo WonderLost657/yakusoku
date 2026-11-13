@@ -16,6 +16,8 @@
 
 package eu.kanade.tachiyomi.ui.discovery
 
+import eu.kanade.presentation.theme.cinematicCardAction
+
 import eu.kanade.presentation.feedback.MediaFeedbackMenu
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -305,7 +307,8 @@ fun DiscoveryGridCard(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .cinematicCardAction(item.title, onClick)
+
             .semantics {
                 role = Role.Button
                 contentDescription = "${item.title}, ${item.format ?: "Anime"}, score ${item.score ?: "unrated"}"
@@ -314,7 +317,7 @@ fun DiscoveryGridCard(
         CinematicPosterCard(
             modifier = Modifier.fillMaxWidth(),
             aspectRatio = CinematicTokens.PosterAspectRatio,
-            onClick = onClick,
+            onClick = null,
             topBadge = {
                 Row(
                     modifier = Modifier
@@ -329,17 +332,7 @@ fun DiscoveryGridCard(
                     } else {
                         Spacer(modifier = Modifier.size(1.dp))
                     }
-                    if (item.seriesGroup != null && item.seriesGroup.installments.size > 1) {
-                        CinematicBadge(
-                            text = "${item.seriesGroup.installments.size} Seasons",
-                            variant = CinematicBadgeVariant.Secondary,
-                        )
-                    } else if (item.status != null) {
-                        CinematicBadge(
-                            text = item.status,
-                            variant = CinematicBadgeVariant.Neutral,
-                        )
-                    }
+
                 }
             },
             bottomOverlay = {

@@ -389,11 +389,11 @@ fun CinematicPosterCard(
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (isPressed) 0.97f else 1.0f,
-        animationSpec = CinematicTokens.selectionFeedbackTween(),
+        targetValue = if (isPressed && cinematicMotionEnabled()) 0.98f else 1.0f,
+        animationSpec = cinematicPressSpring(),
         label = "posterPressScale",
     )
-    val clickModifier = if (onClick != null) Modifier.clickable(interactionSource = interactionSource, indication = null, onClick = onClick) else Modifier
+    val clickModifier = if (onClick != null) Modifier.clickable(interactionSource = interactionSource, indication = androidx.compose.foundation.LocalIndication.current, onClick = onClick) else Modifier
     val widthModifier = if (width != Dp.Unspecified) Modifier.width(width) else Modifier
     Box(
         modifier = modifier

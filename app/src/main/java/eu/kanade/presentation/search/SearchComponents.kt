@@ -16,6 +16,8 @@
 
 package eu.kanade.presentation.search
 
+import eu.kanade.presentation.theme.cinematicCardAction
+
 import eu.kanade.presentation.feedback.MediaFeedbackMenu
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
@@ -328,11 +330,11 @@ fun SearchAnimeCard(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick),
+            .cinematicCardAction(item.title, onClick),
     ) {
         CinematicPosterCard(
             modifier = Modifier.fillMaxWidth(),
-            onClick = onClick,
+            onClick = null,
             topBadge = {
                 Row(
                     modifier = Modifier
@@ -342,16 +344,6 @@ fun SearchAnimeCard(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     MediaFeedbackMenu(item)
-                    if (isGrouped) {
-                        CinematicTag(
-                            text = "✨ Master",
-                            backgroundColor = CinematicTokens.CoralContainer,
-                            textColor = CinematicTokens.PrimaryCoral,
-                        )
-                    } else {
-                        Spacer(modifier = Modifier.size(1.dp))
-                    }
-
                     if (!item.score.isNullOrBlank()) {
                         RatingBadge(score = item.score)
                     }
@@ -369,13 +361,7 @@ fun SearchAnimeCard(
                             backgroundColor = CinematicTokens.SurfaceContainerLowest.copy(alpha = 0.85f),
                             textColor = CinematicTokens.TextPrimary,
                         )
-                        if (!item.score.isNullOrBlank()) {
-                            CinematicTag(
-                                text = "★ ${item.score}",
-                                backgroundColor = CinematicTokens.CoralContainer.copy(alpha = 0.9f),
-                                textColor = CinematicTokens.PrimaryCoral,
-                            )
-                        }
+
                     }
                 } else {
                     val formatBadge = item.format ?: "TV"
@@ -389,7 +375,7 @@ fun SearchAnimeCard(
         ) {
             AsyncImage(
                 model = item.coverUrl,
-                contentDescription = item.title,
+                contentDescription = null,
                 contentScale = ContentScale.Crop,
                 filterQuality = FilterQuality.Medium,
                 modifier = Modifier.fillMaxSize(),
@@ -418,7 +404,7 @@ fun SearchAnimeCard(
             Text(
                 text = japaneseTitle,
                 style = CinematicTokens.JapaneseSubtitleStyle.copy(
-                    fontSize = 10.sp,
+                    fontSize = 12.sp,
                     color = CinematicTokens.PrimaryCoral,
                 ),
                 maxLines = 1,
@@ -434,7 +420,7 @@ fun SearchAnimeCard(
             Text(
                 text = subtitle,
                 style = CinematicTokens.BodySmallStyle.copy(
-                    fontSize = 10.sp,
+                    fontSize = 12.sp,
                     color = CinematicTokens.TextSecondary,
                 ),
                 maxLines = 1,

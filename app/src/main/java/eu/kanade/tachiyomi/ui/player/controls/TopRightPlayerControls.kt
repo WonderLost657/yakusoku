@@ -17,6 +17,8 @@
 
 package eu.kanade.tachiyomi.ui.player.controls
 
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -91,7 +93,7 @@ fun TopRightPlayerControls(
     val clickEvent = LocalPlayerButtonsClickEvent.current
 
     Row(
-        modifier = modifier,
+        modifier = modifier.horizontalScroll(rememberScrollState()),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -195,7 +197,7 @@ fun TopRightPlayerControls(
                 icon = Icons.Default.HighQuality,
                 contentDescription = "Quality",
                 onClick = onQualityClick,
-                size = 40.dp,
+                size = 48.dp,
                 iconSize = 20.dp,
                 tint = CinematicTokens.TextPrimary,
                 containerColor = CinematicTokens.SurfaceContainerLowest.copy(alpha = 0.60f),
@@ -208,7 +210,7 @@ fun TopRightPlayerControls(
                 icon = Icons.Default.AspectRatio,
                 contentDescription = "Aspect Ratio",
                 onClick = onAspectClick,
-                size = 40.dp,
+                size = 48.dp,
                 iconSize = 20.dp,
                 tint = CinematicTokens.TextPrimary,
                 containerColor = CinematicTokens.SurfaceContainerLowest.copy(alpha = 0.60f),
@@ -220,7 +222,7 @@ fun TopRightPlayerControls(
             icon = Icons.Default.MoreVert,
             contentDescription = "More Options",
             onClick = onMoreClick,
-            size = 40.dp,
+            size = 48.dp,
             iconSize = 20.dp,
             tint = CinematicTokens.TextPrimary,
             containerColor = CinematicTokens.SurfaceContainerLowest.copy(alpha = 0.60f),

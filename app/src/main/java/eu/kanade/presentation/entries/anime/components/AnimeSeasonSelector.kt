@@ -16,31 +16,24 @@
 
 package eu.kanade.presentation.entries.anime.components
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
+import androidx.compose.foundation.layout.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import eu.kanade.presentation.theme.CinematicFilterChip
-import eu.kanade.presentation.theme.CinematicTokens
 import eu.kanade.tachiyomi.ui.entries.anime.model.AnimeSeriesGroup
 import eu.kanade.tachiyomi.ui.entries.anime.model.AnimeSeriesInstallment
+import eu.kanade.tachiyomi.ui.entries.anime.model.RelationshipType
 
-/**
- * Cinematic horizontal bleed rail for franchise season and arc navigation,
- * adhering to Google Stitch "Timeline & Arcs" specifications.
- */
+/** Selection is owned by the screen model; a failed verified navigation never changes this value. */
 @Composable
 fun AnimeSeasonSelector(
     seriesGroup: AnimeSeriesGroup,
@@ -50,76 +43,60 @@ fun AnimeSeasonSelector(
     modifier: Modifier = Modifier,
 ) {
     if (seriesGroup.installments.size <= 1) return
-
+    // Never infer selection from a position or silently show a different season.
     val current = selectedInstallment
-        ?: seriesGroup.defaultInstallment
-        ?: seriesGroup.primaryInstallment
-        ?: seriesGroup.installments.first()
-
-
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        // Section Header: "Timeline & Arcs" + Total Seasons count
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
+    var expanded by remember(seriesGroup.seriesId, current?.canonicalAnilistId, current?.id) { mutableStateOf(false) }
+    Box(modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+        OutlinedButton(
+            onClick = { expanded = !expanded },
+            enabled = !isSwitchingSeason,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).semantics {
+                stateDescription = when {
+                    isSwitchingSeason -> "Loading season"
+                    expanded -> "Expanded"
+                    else -> "Collapsed"
+                }
+            },
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Text(
-                    text = "Timeline & Arcs",
-                    style = CinematicTokens.AnimeTitleMediumStyle.copy(
-                        fontWeight = FontWeight.Bold,
-                        color = CinematicTokens.TextPrimary,
-                    ),
-                )
-                if (isSwitchingSeason) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(14.dp),
-                        strokeWidth = 1.5.dp,
-                        color = CinematicTokens.PrimaryCoral,
+            Text(
+                text = current?.displayLabel ?: "Select season",
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            Spacer(Modifier.width(8.dp))
+            if (isSwitchingSeason) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+            else Icon(Icons.Default.ExpandMore, contentDescription = null)
+        }
+        // Material's anchored popup provides focus, dismissal, scrolling and opening/closing motion.
+        DropdownMenu(
+            expanded = expanded && !isSwitchingSeason,
+            onDismissRequest = { expanded = false },
+            modifier = Modifier.heightIn(max = 360.dp).widthIn(max = 360.dp),
+        ) {
+            seriesGroup.installments.forEach { installment ->
+                key(installment.canonicalAnilistId, installment.id) {
+                    val isSelected = current != null && if (current.canonicalAnilistId != null) {
+                        installment.canonicalAnilistId == current.canonicalAnilistId
+                    } else installment.id == current.id
+                    DropdownMenuItem(
+                        text = {
+                            Column {
+                                Text(installment.displayLabel, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                if (installment.relationshipType == RelationshipType.UPCOMING) {
+                                    Text("Upcoming", style = MaterialTheme.typography.labelMedium)
+                                }
+                            }
+                        },
+                        trailingIcon = { if (isSelected) Icon(Icons.Default.Check, null) },
+                        modifier = Modifier.semantics { selected = isSelected },
+                        enabled = installment.canonicalAnilistId != null,
+                        onClick = {
+                            expanded = false
+                            if (!isSelected) onSelectInstallment(installment)
+                        },
                     )
                 }
-            }
-
-            Text(
-                text = seriesGroup.seasonCountLabel,
-                style = CinematicTokens.LabelTagStyle.copy(
-                    color = CinematicTokens.TextSecondary,
-                ),
-            )
-        }
-
-        // Horizontal Bleed Rail of CinematicFilterChips
-        LazyRow(
-            contentPadding = PaddingValues(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            items(
-                items = seriesGroup.installments,
-                key = { it.id },
-            ) { installment ->
-                val isSelected = (installment.id == current.id)
-
-                CinematicFilterChip(
-                    selected = isSelected,
-                    onClick = {
-                        if (!isSelected && !isSwitchingSeason) {
-                            onSelectInstallment(installment)
-                        }
-                    },
-                    label = installment.displayLabel,
-                )
             }
         }
     }

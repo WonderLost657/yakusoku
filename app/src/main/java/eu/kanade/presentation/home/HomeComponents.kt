@@ -16,8 +16,21 @@
 
 package eu.kanade.presentation.home
 
+import eu.kanade.presentation.theme.cinematicCardAction
+
 import eu.kanade.presentation.feedback.MediaFeedbackMenu
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import androidx.compose.foundation.focusGroup
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.interaction.collectIsDraggedAsState
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.ui.platform.LocalContext
+import android.view.accessibility.AccessibilityManager
+import eu.kanade.presentation.theme.cinematicMotionEnabled
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -37,6 +50,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -127,37 +142,48 @@ fun AnimeSpotlightCarousel(
     }
 
     val pagerState = rememberPagerState(initialPage = 0) { items.size }
-    val isInteracting = pagerState.isScrollInProgress
-
+    var paused by remember { mutableStateOf(false) }
+    var touching by remember { mutableStateOf(false) }
+    var focused by remember { mutableStateOf(false) }
+    val motionEnabled = cinematicMotionEnabled()
+    val accessibility = LocalContext.current.getSystemService(AccessibilityManager::class.java)
+    val dragged by pagerState.interactionSource.collectIsDraggedAsState()
     val lifecycleOwner = LocalLifecycleOwner.current
-    var isResumed by remember { mutableStateOf(true) }
-
+    var resumed by remember { mutableStateOf(lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) }
     DisposableEffect(lifecycleOwner) {
-        val observer = LifecycleEventObserver { _, event ->
-            isResumed = event.targetState.isAtLeast(Lifecycle.State.RESUMED)
-        }
+        val observer = LifecycleEventObserver { _, event -> resumed = event.targetState.isAtLeast(Lifecycle.State.RESUMED) }
         lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose {
-            lifecycleOwner.lifecycle.removeObserver(observer)
-        }
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
-
-    LaunchedEffect(items.size, isInteracting, isResumed) {
-        if (items.size > 1 && !isInteracting && isResumed) {
+    val autoAdvance = motionEnabled && !paused && !touching && !focused && resumed && !dragged &&
+        accessibility?.isEnabled != true
+    LaunchedEffect(autoAdvance, items.map { it.id }) {
+        if (autoAdvance) {
             while (isActive) {
-                delay(autoAdvanceIntervalMs)
+                delay(autoAdvanceIntervalMs.coerceAtLeast(7000L))
                 if (!pagerState.isScrollInProgress) {
-                    val nextPage = (pagerState.currentPage + 1) % items.size
-                    pagerState.animateScrollToPage(nextPage)
+                    val next = (pagerState.currentPage + 1) % items.size
+                    if (next == 0) pagerState.scrollToPage(0)
+                    else pagerState.animateScrollToPage(next, animationSpec = CinematicTokens.mediumTween())
                 }
             }
         }
     }
 
+
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(CinematicTokens.HeroHeight),
+            .height(CinematicTokens.HeroHeight)
+            .onFocusChanged { focused = it.hasFocus }
+            .focusGroup()
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false)
+                    touching = true
+                    try { waitForUpOrCancellation() } finally { touching = false }
+                }
+            },
     ) {
         HorizontalPager(
             state = pagerState,
@@ -173,6 +199,14 @@ fun AnimeSpotlightCarousel(
             )
         }
 
+        CinematicIconButton(
+            icon = if (paused) Icons.Default.PlayArrow else Icons.Default.Pause,
+            contentDescription = if (paused) "Resume spotlight rotation" else "Pause spotlight rotation",
+            onClick = { paused = !paused },
+            size = 48.dp,
+            modifier = Modifier.align(Alignment.TopStart).padding(8.dp),
+        )
+
         // Animated Carousel Page Indicator Pills
         Row(
             modifier = Modifier
@@ -186,6 +220,7 @@ fun AnimeSpotlightCarousel(
                 val targetWidth = if (isSelected) 22.dp else 6.dp
                 val width by animateDpAsState(
                     targetValue = targetWidth,
+                    animationSpec = CinematicTokens.fastTween(),
                     label = "spotlightIndicatorWidth",
                 )
                 Box(
@@ -233,15 +268,7 @@ fun AnimeHeroSlide(
             .fillMaxWidth()
             .height(CinematicTokens.HeroHeight),
     ) {
-        // Visual Image Layer
-        val imageUrl = item.bannerUrl ?: item.coverUrl
-        AsyncImage(
-            model = imageUrl,
-            contentDescription = item.title,
-            contentScale = ContentScale.Crop,
-            filterQuality = FilterQuality.Medium,
-            modifier = Modifier.fillMaxSize(),
-        )
+        HeroArtwork(item, Modifier.fillMaxSize())
 
         // Multi-stop Dark Gradient Scrim Overlay
         val heroGroundColor = MaterialTheme.colorScheme.background
@@ -264,22 +291,11 @@ fun AnimeHeroSlide(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.padding(bottom = 6.dp),
             ) {
-                CinematicBadge(
-                    text = "TOP 1 IN ANIME TODAY",
-                    variant = CinematicBadgeVariant.Primary,
-                    leadingIcon = Icons.Filled.Star,
-                )
-
                 item.score?.let { score ->
                     RatingBadge(score = score)
                 }
 
-                item.format?.let { format ->
-                    CinematicBadge(
-                        text = format.uppercase(),
-                        variant = CinematicBadgeVariant.Outline,
-                    )
-                }
+
             }
 
             // Title
@@ -311,8 +327,8 @@ fun AnimeHeroSlide(
                     text = subtitleGenre,
                     style = CinematicTokens.JapaneseSubtitleStyle.copy(
                         color = CinematicTokens.PrimaryCoral,
-                        fontSize = 11.5.sp,
-                        letterSpacing = 1.sp,
+                        fontSize = 12.sp,
+                        letterSpacing = 0.sp,
                     ),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -339,7 +355,7 @@ fun AnimeHeroSlide(
                     icon = Icons.Outlined.Info,
                     contentDescription = stringResource(AYMR.strings.home_hero_details),
                     onClick = onDetailsClick,
-                    size = 44.dp,
+                    size = 48.dp,
                     iconSize = 20.dp,
                     shape = RoundedCornerShape(12.dp),
                     containerColor = CinematicTokens.ElevatedSurface.copy(alpha = 0.85f),
@@ -392,8 +408,8 @@ fun AnimeContentRail(
     Column(modifier = modifier.fillMaxWidth()) {
         SectionHeader(
             title = title,
-            subtitle = if (showExplanation) "Curated for you" else null,
-            badgeText = if (items.isNotEmpty()) "${items.size}" else null,
+
+
         )
         LazyRow(
             contentPadding = PaddingValues(horizontal = 16.dp),
@@ -430,7 +446,7 @@ fun AnimeRankedContentRail(
     Column(modifier = modifier.fillMaxWidth()) {
         SectionHeader(
             title = title,
-            badgeText = "TOP 10",
+
         )
         LazyRow(
             contentPadding = PaddingValues(horizontal = 16.dp),
@@ -483,11 +499,11 @@ fun AnimePosterCard(
     Column(
         modifier = modifier
             .width(CinematicTokens.PosterWidth)
-            .clickable(onClick = onClick),
+            .cinematicCardAction(item.title, onClick),
     ) {
         CinematicPosterCard(
             width = CinematicTokens.PosterWidth,
-            onClick = onClick,
+            onClick = null,
             topBadge = {
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp),
@@ -503,13 +519,7 @@ fun AnimePosterCard(
                     MediaFeedbackMenu(item)
                 }
             },
-            bottomOverlay = {
-                val formatBadge = item.format ?: "TV"
-                CinematicBadge(
-                    text = formatBadge.uppercase(),
-                    variant = CinematicBadgeVariant.Primary,
-                )
-            },
+
         ) {
             AsyncImage(
                 model = item.coverUrl,
@@ -526,7 +536,7 @@ fun AnimePosterCard(
         Text(
             text = item.title,
             style = CinematicTokens.cardTitleStyle(),
-            maxLines = 1,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
 
@@ -541,7 +551,7 @@ fun AnimePosterCard(
             Text(
                 text = subtitle,
                 style = CinematicTokens.cardSubtitleStyle().copy(
-                    fontSize = 11.sp,
+                    fontSize = 12.sp,
                     color = CinematicTokens.TextSecondary,
                 ),
                 maxLines = 1,
@@ -576,7 +586,7 @@ fun ContinueWatchingRail(
     Column(modifier = modifier.fillMaxWidth()) {
         SectionHeader(
             title = stringResource(AYMR.strings.home_continue_watching),
-            badgeText = "${items.size}",
+
         )
         LazyRow(
             contentPadding = PaddingValues(horizontal = 16.dp),
@@ -673,7 +683,7 @@ fun ContinueWatchingCard(
             Text(
                 text = "Episode ${if (item.episodeNumber > 0) item.episodeNumber.toInt() else 1}",
                 style = CinematicTokens.BodySmallStyle.copy(
-                    fontSize = 11.sp,
+                    fontSize = 12.sp,
                     color = CinematicTokens.TextSecondary,
                 ),
                 maxLines = 1,
@@ -683,7 +693,7 @@ fun ContinueWatchingCard(
                 Text(
                     text = "• ${(item.progressPercent * 100).toInt()}%",
                     style = CinematicTokens.BodySmallStyle.copy(
-                        fontSize = 11.sp,
+                        fontSize = 12.sp,
                         color = CinematicTokens.PrimaryCoral,
                         fontWeight = FontWeight.SemiBold,
                     ),

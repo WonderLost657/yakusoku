@@ -392,14 +392,14 @@ fun ExpandableAnimeDescription(
                     onClick = { onExpanded(!expanded) },
                 ),
         ) {
-            Column(modifier = Modifier.padding(14.dp)) {
+            Column(modifier = Modifier.padding(14.dp).animateContentSize(CinematicTokens.fastTween())) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = "Story Arc Overview",
+                        text = "Synopsis",
                         style = CinematicTokens.LabelMediumStyle.copy(
                             fontWeight = FontWeight.SemiBold,
                             color = CinematicTokens.TextPrimary,
