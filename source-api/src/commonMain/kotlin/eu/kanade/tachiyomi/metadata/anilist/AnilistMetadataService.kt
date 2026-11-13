@@ -402,6 +402,7 @@ open class AnilistMetadataService(
 
         val media = mediaResponse.data?.Media?.toDomain()
         if (media != null) {
+            check(media.id == id) { "AniList response identity ${media.id} does not match requested ID $id" }
             detailsCache.put(id, media)
         }
         return media

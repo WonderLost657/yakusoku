@@ -22,6 +22,7 @@ import eu.kanade.tachiyomi.animesource.builtin.animekai.AnimeKaiSource
 import eu.kanade.tachiyomi.animesource.model.AnimeFilterList
 import eu.kanade.tachiyomi.animesource.model.AnimesPage
 import eu.kanade.tachiyomi.animesource.model.SAnime
+import eu.kanade.tachiyomi.metadata.anilist.toDomain
 import eu.kanade.tachiyomi.metadata.anilist.AnilistMedia
 import eu.kanade.tachiyomi.metadata.anilist.AnilistMetadataService
 import eu.kanade.tachiyomi.ui.entries.anime.AnimeScreen
@@ -729,12 +730,14 @@ class SearchScreenModelTest {
             averageScore = null,
         )
 
-        coEvery { mockMetadataService.searchAnime("classroom of the elite", 1, 20) } returns listOf(
-            s1AniList,
-            s2AniList,
-            s3AniList,
-            s5PlaceholderAnilist,
-        )
+        // Use inspected AniList mainline edges; title similarity alone is not canonical provenance.
+        val snapshotJson = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
+        val snapshot = snapshotJson.decodeFromString<Map<String, Map<String, eu.kanade.tachiyomi.metadata.anilist.AnilistMediaDto>>>(
+            requireNotNull(javaClass.getResource("/milestone29-anilist.json")).readText(),
+        ).getValue("data").values.filter { it.id != 199029 }
+        coEvery { mockMetadataService.searchAnime("classroom of the elite", 1, 20) } returns snapshot.map {
+            it.toDomain()
+        }
 
         val screenModel = SearchScreenModel(
             initialQuery = "",
@@ -754,10 +757,10 @@ class SearchScreenModelTest {
         val group = state.results[0].seriesGroup
         assertNotNull(group)
         assertEquals(4, group!!.installments.size, "Must have exactly 4 television seasons in installments")
-        assertEquals("animekai_1000001006", group.installments[0].id)
-        assertEquals("animekai_1000001008", group.installments[1].id)
-        assertEquals("animekai_1000001009", group.installments[2].id)
-        assertEquals("animekai_1000001007", group.installments[3].id)
+        assertEquals("anilist_98659", group.installments[0].id)
+        assertEquals("anilist_145545", group.installments[1].id)
+        assertEquals("anilist_146066", group.installments[2].id)
+        assertEquals("anilist_180745", group.installments[3].id)
     }
 
     @Test
@@ -842,18 +845,11 @@ class SearchScreenModelTest {
         val tvSeasonCount = group!!.installments.size
         assertEquals(4, tvSeasonCount)
 
-        // Placeholder must be routed to relatedMedia
-        assertEquals(1, group.relatedMedia.size)
-        assertEquals("213477", group.relatedMedia[0].id)
+        // Without a verified mainline edge, a similarly titled announcement is not a franchise member.
+        assertEquals(0, group.relatedMedia.size)
+        assertEquals(eu.kanade.tachiyomi.ui.entries.anime.model.GroupingConfidence.TITLE_INFERRED, group.confidence)
 
-        // Formatted metric label string must reflect 4 seasons
-        val formattedMetric = buildString {
-            append(if (tvSeasonCount > 1) "$tvSeasonCount SEASONS" else "1 SEASON")
-            if (group.relatedMedia.isNotEmpty()) {
-                append(" • ${group.relatedMedia.size} RELATED")
-            }
-        }
-        assertEquals("4 SEASONS • 1 RELATED", formattedMetric)
+        assertEquals("4 Catalog Entries", group.seasonCountLabel)
     }
 }
 

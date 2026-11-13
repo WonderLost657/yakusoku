@@ -1,0 +1,532 @@
+{
+  "data": {
+    "m98659": {
+      "id": 98659,
+      "title": {
+        "english": "Classroom of the Elite",
+        "romaji": "Youkoso Jitsuryoku Shijou Shugi no Kyoushitsu e",
+        "native": "\u3088\u3046\u3053\u305d\u5b9f\u529b\u81f3\u4e0a\u4e3b\u7fa9\u306e\u6559\u5ba4\u3078",
+        "userPreferred": "Youkoso Jitsuryoku Shijou Shugi no Kyoushitsu e"
+      },
+      "status": "FINISHED",
+      "format": "TV",
+      "episodes": 12,
+      "seasonYear": 2017,
+      "startDate": {
+        "year": 2017,
+        "month": 7,
+        "day": 12
+      },
+      "relations": {
+        "edges": [
+          {
+            "relationType": "ADAPTATION",
+            "node": {
+              "id": 94970,
+              "title": {
+                "english": "Classroom of the Elite",
+                "romaji": "Youkoso Jitsuryoku Shijou Shugi no Kyoushitsu e"
+              },
+              "format": "NOVEL",
+              "status": "FINISHED",
+              "episodes": null,
+              "startDate": {
+                "year": 2015,
+                "month": 5,
+                "day": 25
+              }
+            }
+          },
+          {
+            "relationType": "ALTERNATIVE",
+            "node": {
+              "id": 96798,
+              "title": {
+                "english": "Classroom of the Elite",
+                "romaji": "Youkoso Jitsuryoku Shijou Shugi no Kyoushitsu e"
+              },
+              "format": "MANGA",
+              "status": "RELEASING",
+              "episodes": null,
+              "startDate": {
+                "year": 2016,
+                "month": 1,
+                "day": 27
+              }
+            }
+          },
+          {
+            "relationType": "SEQUEL",
+            "node": {
+              "id": 145545,
+              "title": {
+                "english": "Classroom of the Elite Season 2",
+                "romaji": "Youkoso Jitsuryoku Shijou Shugi no Kyoushitsu e 2nd Season"
+              },
+              "format": "TV",
+              "status": "FINISHED",
+              "episodes": 13,
+              "startDate": {
+                "year": 2022,
+                "month": 7,
+                "day": 4
+              }
+            }
+          }
+        ]
+      }
+    },
+    "m145545": {
+      "id": 145545,
+      "title": {
+        "english": "Classroom of the Elite Season 2",
+        "romaji": "Youkoso Jitsuryoku Shijou Shugi no Kyoushitsu e 2nd Season",
+        "native": "\u3088\u3046\u3053\u305d\u5b9f\u529b\u81f3\u4e0a\u4e3b\u7fa9\u306e\u6559\u5ba4\u3078 2nd Season",
+        "userPreferred": "Youkoso Jitsuryoku Shijou Shugi no Kyoushitsu e 2nd Season"
+      },
+      "status": "FINISHED",
+      "format": "TV",
+      "episodes": 13,
+      "seasonYear": 2022,
+      "startDate": {
+        "year": 2022,
+        "month": 7,
+        "day": 4
+      },
+      "relations": {
+        "edges": [
+          {
+            "relationType": "ALTERNATIVE",
+            "node": {
+              "id": 96798,
+              "title": {
+                "english": "Classroom of the Elite",
+                "romaji": "Youkoso Jitsuryoku Shijou Shugi no Kyoushitsu e"
+              },
+              "format": "MANGA",
+              "status": "RELEASING",
+              "episodes": null,
+              "startDate": {
+                "year": 2016,
+                "month": 1,
+                "day": 27
+              }
+            }
+          },
+          {
+            "relationType": "ADAPTATION",
+            "node": {
+              "id": 94970,
+              "title": {
+                "english": "Classroom of the Elite",
+                "romaji": "Youkoso Jitsuryoku Shijou Shugi no Kyoushitsu e"
+              },
+              "format": "NOVEL",
+              "status": "FINISHED",
+              "episodes": null,
+              "startDate": {
+                "year": 2015,
+                "month": 5,
+                "day": 25
+              }
+            }
+          },
+          {
+            "relationType": "PREQUEL",
+            "node": {
+              "id": 98659,
+              "title": {
+                "english": "Classroom of the Elite",
+                "romaji": "Youkoso Jitsuryoku Shijou Shugi no Kyoushitsu e"
+              },
+              "format": "TV",
+              "status": "FINISHED",
+              "episodes": 12,
+              "startDate": {
+                "year": 2017,
+                "month": 7,
+                "day": 12
+              }
+            }
+          },
+          {
+            "relationType": "SEQUEL",
+            "node": {
+              "id": 146066,
+              "title": {
+                "english": "Classroom of the Elite Season 3",
+                "romaji": "Youkoso Jitsuryoku Shijou Shugi no Kyoushitsu e 3rd Season"
+              },
+              "format": "TV",
+              "status": "FINISHED",
+              "episodes": 13,
+              "startDate": {
+                "year": 2024,
+                "month": 1,
+                "day": 3
+              }
+            }
+          }
+        ]
+      }
+    },
+    "m146066": {
+      "id": 146066,
+      "title": {
+        "english": "Classroom of the Elite Season 3",
+        "romaji": "Youkoso Jitsuryoku Shijou Shugi no Kyoushitsu e 3rd Season",
+        "native": "\u3088\u3046\u3053\u305d\u5b9f\u529b\u81f3\u4e0a\u4e3b\u7fa9\u306e\u6559\u5ba4\u3078 3rd Season",
+        "userPreferred": "Youkoso Jitsuryoku Shijou Shugi no Kyoushitsu e 3rd Season"
+      },
+      "status": "FINISHED",
+      "format": "TV",
+      "episodes": 13,
+      "seasonYear": 2024,
+      "startDate": {
+        "year": 2024,
+        "month": 1,
+        "day": 3
+      },
+      "relations": {
+        "edges": [
+          {
+            "relationType": "ADAPTATION",
+            "node": {
+              "id": 94970,
+              "title": {
+                "english": "Classroom of the Elite",
+                "romaji": "Youkoso Jitsuryoku Shijou Shugi no Kyoushitsu e"
+              },
+              "format": "NOVEL",
+              "status": "FINISHED",
+              "episodes": null,
+              "startDate": {
+                "year": 2015,
+                "month": 5,
+                "day": 25
+              }
+            }
+          },
+          {
+            "relationType": "PREQUEL",
+            "node": {
+              "id": 145545,
+              "title": {
+                "english": "Classroom of the Elite Season 2",
+                "romaji": "Youkoso Jitsuryoku Shijou Shugi no Kyoushitsu e 2nd Season"
+              },
+              "format": "TV",
+              "status": "FINISHED",
+              "episodes": 13,
+              "startDate": {
+                "year": 2022,
+                "month": 7,
+                "day": 4
+              }
+            }
+          },
+          {
+            "relationType": "ALTERNATIVE",
+            "node": {
+              "id": 96798,
+              "title": {
+                "english": "Classroom of the Elite",
+                "romaji": "Youkoso Jitsuryoku Shijou Shugi no Kyoushitsu e"
+              },
+              "format": "MANGA",
+              "status": "RELEASING",
+              "episodes": null,
+              "startDate": {
+                "year": 2016,
+                "month": 1,
+                "day": 27
+              }
+            }
+          },
+          {
+            "relationType": "SEQUEL",
+            "node": {
+              "id": 180745,
+              "title": {
+                "english": "Classroom of the Elite 4th Season: Second Year, First Semester",
+                "romaji": "Youkoso Jitsuryoku Shijou Shugi no Kyoushitsu e 4th Season 2-nensei-hen Ichi Gakki"
+              },
+              "format": "TV",
+              "status": "FINISHED",
+              "episodes": 16,
+              "startDate": {
+                "year": 2026,
+                "month": 4,
+                "day": 1
+              }
+            }
+          }
+        ]
+      }
+    },
+    "m180745": {
+      "id": 180745,
+      "title": {
+        "english": "Classroom of the Elite 4th Season: Second Year, First Semester",
+        "romaji": "Youkoso Jitsuryoku Shijou Shugi no Kyoushitsu e 4th Season 2-nensei-hen Ichi Gakki",
+        "native": "\u3088\u3046\u3053\u305d\u5b9f\u529b\u81f3\u4e0a\u4e3b\u7fa9\u306e\u6559\u5ba4\u3078 4th Season 2\u5e74\u751f\u7de81\u5b66\u671f",
+        "userPreferred": "Youkoso Jitsuryoku Shijou Shugi no Kyoushitsu e 4th Season 2-nensei-hen Ichi Gakki"
+      },
+      "status": "FINISHED",
+      "format": "TV",
+      "episodes": 16,
+      "seasonYear": 2026,
+      "startDate": {
+        "year": 2026,
+        "month": 4,
+        "day": 1
+      },
+      "relations": {
+        "edges": [
+          {
+            "relationType": "PREQUEL",
+            "node": {
+              "id": 146066,
+              "title": {
+                "english": "Classroom of the Elite Season 3",
+                "romaji": "Youkoso Jitsuryoku Shijou Shugi no Kyoushitsu e 3rd Season"
+              },
+              "format": "TV",
+              "status": "FINISHED",
+              "episodes": 13,
+              "startDate": {
+                "year": 2024,
+                "month": 1,
+                "day": 3
+              }
+            }
+          },
+          {
+            "relationType": "ADAPTATION",
+            "node": {
+              "id": 115166,
+              "title": {
+                "english": "Classroom of the Elite: Year 2",
+                "romaji": "Youkoso Jitsuryoku Shijou Shugi no Kyoushitsu e: 2-nensei-hen"
+              },
+              "format": "NOVEL",
+              "status": "FINISHED",
+              "episodes": null,
+              "startDate": {
+                "year": 2020,
+                "month": 1,
+                "day": 24
+              }
+            }
+          },
+          {
+            "relationType": "ALTERNATIVE",
+            "node": {
+              "id": 141044,
+              "title": {
+                "english": null,
+                "romaji": "Youkoso Jitsuryoku Shijou Shugi no Kyoushitsu e: 2-nensei-hen"
+              },
+              "format": "MANGA",
+              "status": "FINISHED",
+              "episodes": null,
+              "startDate": {
+                "year": 2021,
+                "month": 12,
+                "day": 27
+              }
+            }
+          },
+          {
+            "relationType": "SEQUEL",
+            "node": {
+              "id": 213477,
+              "title": {
+                "english": null,
+                "romaji": "Youkoso Jitsuryoku Shijou Shugi no Kyoushitsu e 5th Season"
+              },
+              "format": "TV",
+              "status": "NOT_YET_RELEASED",
+              "episodes": null,
+              "startDate": {
+                "year": null,
+                "month": null,
+                "day": null
+              }
+            }
+          },
+          {
+            "relationType": "ALTERNATIVE",
+            "node": {
+              "id": 196179,
+              "title": {
+                "english": null,
+                "romaji": "Youkoso Jitsuryoku Shijou Shugi no Kyoushitsu e: 2-nensei-hen - 2nd Stage"
+              },
+              "format": "MANGA",
+              "status": "RELEASING",
+              "episodes": null,
+              "startDate": {
+                "year": 2025,
+                "month": 1,
+                "day": 27
+              }
+            }
+          }
+        ]
+      }
+    },
+    "m213477": {
+      "id": 213477,
+      "title": {
+        "english": null,
+        "romaji": "Youkoso Jitsuryoku Shijou Shugi no Kyoushitsu e 5th Season",
+        "native": "\u3088\u3046\u3053\u305d\u5b9f\u529b\u81f3\u4e0a\u4e3b\u7fa9\u306e\u6559\u5ba4\u3078 5th Season",
+        "userPreferred": "Youkoso Jitsuryoku Shijou Shugi no Kyoushitsu e 5th Season"
+      },
+      "status": "NOT_YET_RELEASED",
+      "format": "TV",
+      "episodes": null,
+      "seasonYear": null,
+      "startDate": {
+        "year": null,
+        "month": null,
+        "day": null
+      },
+      "relations": {
+        "edges": [
+          {
+            "relationType": "ADAPTATION",
+            "node": {
+              "id": 115166,
+              "title": {
+                "english": "Classroom of the Elite: Year 2",
+                "romaji": "Youkoso Jitsuryoku Shijou Shugi no Kyoushitsu e: 2-nensei-hen"
+              },
+              "format": "NOVEL",
+              "status": "FINISHED",
+              "episodes": null,
+              "startDate": {
+                "year": 2020,
+                "month": 1,
+                "day": 24
+              }
+            }
+          },
+          {
+            "relationType": "PREQUEL",
+            "node": {
+              "id": 180745,
+              "title": {
+                "english": "Classroom of the Elite 4th Season: Second Year, First Semester",
+                "romaji": "Youkoso Jitsuryoku Shijou Shugi no Kyoushitsu e 4th Season 2-nensei-hen Ichi Gakki"
+              },
+              "format": "TV",
+              "status": "FINISHED",
+              "episodes": 16,
+              "startDate": {
+                "year": 2026,
+                "month": 4,
+                "day": 1
+              }
+            }
+          },
+          {
+            "relationType": "ALTERNATIVE",
+            "node": {
+              "id": 196179,
+              "title": {
+                "english": null,
+                "romaji": "Youkoso Jitsuryoku Shijou Shugi no Kyoushitsu e: 2-nensei-hen - 2nd Stage"
+              },
+              "format": "MANGA",
+              "status": "RELEASING",
+              "episodes": null,
+              "startDate": {
+                "year": 2025,
+                "month": 1,
+                "day": 27
+              }
+            }
+          }
+        ]
+      }
+    },
+    "m199029": {
+      "id": 199029,
+      "title": {
+        "english": "Rent-a-Girlfriend Season 5",
+        "romaji": "Kanojo, Okarishimasu 5th Season",
+        "native": "\u5f7c\u5973\u3001\u304a\u501f\u308a\u3057\u307e\u3059 \u7b2c5\u671f",
+        "userPreferred": "Kanojo, Okarishimasu 5th Season"
+      },
+      "status": "FINISHED",
+      "format": "ONA",
+      "episodes": 12,
+      "seasonYear": 2026,
+      "startDate": {
+        "year": 2026,
+        "month": 4,
+        "day": 8
+      },
+      "relations": {
+        "edges": [
+          {
+            "relationType": "ADAPTATION",
+            "node": {
+              "id": 99943,
+              "title": {
+                "english": "Rent-A-Girlfriend",
+                "romaji": "Kanojo, Okarishimasu"
+              },
+              "format": "MANGA",
+              "status": "RELEASING",
+              "episodes": null,
+              "startDate": {
+                "year": 2017,
+                "month": 7,
+                "day": 12
+              }
+            }
+          },
+          {
+            "relationType": "PREQUEL",
+            "node": {
+              "id": 179344,
+              "title": {
+                "english": "Rent-a-Girlfriend Season 4",
+                "romaji": "Kanojo, Okarishimasu 4th Season"
+              },
+              "format": "ONA",
+              "status": "FINISHED",
+              "episodes": 12,
+              "startDate": {
+                "year": 2025,
+                "month": 7,
+                "day": 1
+              }
+            }
+          },
+          {
+            "relationType": "SEQUEL",
+            "node": {
+              "id": 213581,
+              "title": {
+                "english": null,
+                "romaji": "Kanojo, Okarishimasu 6th Season"
+              },
+              "format": null,
+              "status": "NOT_YET_RELEASED",
+              "episodes": null,
+              "startDate": {
+                "year": null,
+                "month": null,
+                "day": null
+              }
+            }
+          }
+        ]
+      }
+    }
+  }
+}

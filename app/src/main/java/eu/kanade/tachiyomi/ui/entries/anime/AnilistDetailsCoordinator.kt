@@ -47,6 +47,7 @@ class AnilistDetailsCoordinator(
     private val updateAnime: UpdateAnime,
 ) {
     private val lookupMutex = Mutex()
+    private val attemptedAnimeIds = mutableSetOf<Long>()
     var hasAutoSearched: Boolean = false
         private set
 
@@ -75,7 +76,7 @@ class AnilistDetailsCoordinator(
                     return
                 }
 
-                if (!force && hasAutoSearched) {
+                if (!force && anime.id in attemptedAnimeIds) {
                     return
                 }
 
@@ -85,6 +86,7 @@ class AnilistDetailsCoordinator(
                 }
 
                 hasAutoSearched = true
+                attemptedAnimeIds.add(anime.id)
 
                 val candidates = anilistMetadataService.searchAnime(anime.title)
                 when (val matchResult = AnilistMatchingHelper.findBestMatch(anime.title, candidates)) {
@@ -113,7 +115,7 @@ class AnilistDetailsCoordinator(
      * Persists an explicitly selected candidate for the given anime.
      */
     suspend fun confirmCandidate(anime: Anime, candidate: AnilistMedia): Anime {
-        return persistAnilistId(anime, candidate.id)
+        return lookupMutex.withLock { persistAnilistId(anime, candidate.id) }
     }
 
     private suspend fun persistAnilistId(anime: Anime, anilistId: Int): Anime {

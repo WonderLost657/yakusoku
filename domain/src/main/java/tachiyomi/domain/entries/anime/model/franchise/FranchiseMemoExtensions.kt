@@ -63,7 +63,9 @@ fun JsonObject.withFranchiseGraph(graph: FranchiseGraph): JsonObject {
  * Extracts a cached [FranchiseGraph] from the JSON memo object if present, valid, and supported.
  * Returns null if missing, malformed, or using an incompatible schema version.
  */
-fun JsonObject.getFranchiseGraph(): FranchiseGraph? {
+fun JsonObject.getFranchiseGraph(): FranchiseGraph? = runCatching { readFranchiseGraph() }.getOrNull()
+
+private fun JsonObject.readFranchiseGraph(): FranchiseGraph? {
     val container = this[FRANCHISE_CACHE_KEY] as? JsonObject ?: return null
     val schemaVersion = container["schema_version"]?.jsonPrimitive?.intOrNull ?: return null
     if (schemaVersion != CURRENT_FRANCHISE_SCHEMA_VERSION) {
@@ -72,7 +74,20 @@ fun JsonObject.getFranchiseGraph(): FranchiseGraph? {
 
     val rawJson = container["payload"]?.jsonPrimitive?.contentOrNull ?: return null
     return runCatching {
-        franchiseJson.decodeFromString(FranchiseGraph.serializer(), rawJson)
+        val graph = franchiseJson.decodeFromString(FranchiseGraph.serializer(), rawJson)
+        require(graph.franchiseId == container["franchise_id"]?.jsonPrimitive?.contentOrNull)
+        require(graph.primaryAnilistId == container["primary_anilist_id"]?.jsonPrimitive?.intOrNull)
+        require(graph.canonSeasons.any { it.anilistId == graph.seedAnilistId })
+        FranchiseGraphOrdering.orderAndValidate(
+            nodes = graph.canonSeasons + graph.relatedMedia,
+            primaryAnilistId = graph.primaryAnilistId,
+            seedAnilistId = graph.seedAnilistId,
+            isIncomplete = graph.integrity == GraphIntegrity.INCOMPLETE,
+            canonCandidateIds = graph.canonSeasons.map { it.anilistId }.toSet(),
+        ).let { validated -> validated.copy(
+            lastUpdatedEpoch = graph.lastUpdatedEpoch,
+            validationNotes = (graph.validationNotes + validated.validationNotes).distinct(),
+        ) }
     }.getOrNull()
 }
 
@@ -84,7 +99,7 @@ fun JsonObject.isFranchiseGraphFresh(
     maxAgeMs: Long = FRANCHISE_CACHE_TTL_MS,
 ): Boolean {
     val container = this[FRANCHISE_CACHE_KEY] as? JsonObject ?: return false
-    val lastUpdated = container["last_updated_epoch"]?.jsonPrimitive?.longOrNull ?: return false
+    val lastUpdated = runCatching { container["last_updated_epoch"]?.jsonPrimitive?.longOrNull }.getOrNull() ?: return false
     return (nowEpoch - lastUpdated) in 0..maxAgeMs
 }
 

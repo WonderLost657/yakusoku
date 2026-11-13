@@ -74,6 +74,18 @@ object ProviderCatalogLayoutResolver {
             )
         }
 
+        val graphIds = (franchiseGraph.canonSeasons + franchiseGraph.relatedMedia).map { it.anilistId }.toSet()
+        if (catalogEntry.matchedAnilistIds.any { it !in graphIds } ||
+            !FranchiseIdentity.sameFranchiseTitle(
+                catalogEntry.title, listOfNotNull(targetNode.title, targetNode.englishTitle, targetNode.romajiTitle),
+            )) {
+            return ProviderCatalogLayout(
+                layout = null, confidence = LayoutConfidence.UNRESOLVED,
+                targetAnilistId = targetAnilistId, providerEntryId = catalogEntry.entryId,
+                conflictingInterpretations = listOf("Provider catalog identity does not belong to the target franchise"),
+            )
+        }
+
         val targetOffsets = offsetTable.getOffsets(targetAnilistId)
         val courOffset = targetOffsets?.courOffset
         val isCourOffsetVerified = targetOffsets?.isCourOffsetVerified == true

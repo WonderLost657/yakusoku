@@ -36,6 +36,7 @@ import eu.kanade.tachiyomi.ui.discovery.CandidateCatalogRepository
 import eu.kanade.tachiyomi.ui.entries.anime.AnimeScreen
 import eu.kanade.tachiyomi.ui.player.PlayerActivity
 import eu.kanade.tachiyomi.ui.search.SearchTab
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -606,16 +607,20 @@ class HomeScreenModel(
      *    - If unresolvable, falls back safely to SearchTab.
      */
     fun playOrResolveAnime(item: HomeMediaItem, context: Context, navigator: Navigator) {
-        modelScope.launch {
+        navigationJob?.cancel()
+        navigationJob = modelScope.launch {
             try {
                 var localId = item.localAnimeId
 
                 if (localId == null) {
                     val library = runCatching { getLibraryAnime.await() }.getOrDefault(emptyList())
-                    val matchingLib = library.firstOrNull {
-                        it.anime.title.equals(item.title, ignoreCase = true) ||
-                            recommendationEngine.normalizeTitle(it.anime.title) == recommendationEngine.normalizeTitle(item.title)
-                    }
+                    val expectedId = item.anilistId ?: item.id.removePrefix("anilist_").toIntOrNull()
+                    val matchingLib = library.filter { entry ->
+                        if (expectedId != null) entry.anime.getAnilistId() == expectedId
+                        else tachiyomi.domain.entries.anime.model.franchise.FranchiseIdentity.matchesTitle(
+                            entry.anime.title, listOf(item.title) + item.alternateTitles,
+                        )
+                    }.singleOrNull()
                     localId = matchingLib?.anime?.id
                 }
 
@@ -624,9 +629,11 @@ class HomeScreenModel(
                     val lastHistory = history?.maxByOrNull { it.seenAt?.time ?: 0L }
                     if (lastHistory != null) {
                         val intent = PlayerActivity.newIntent(context, localId, lastHistory.episodeId)
+                        kotlinx.coroutines.currentCoroutineContext().ensureActive()
                         context.startActivity(intent)
                         return@launch
                     }
+                    kotlinx.coroutines.currentCoroutineContext().ensureActive()
                     navigator.push(AnimeScreen(localId))
                     return@launch
                 }
@@ -647,6 +654,7 @@ class HomeScreenModel(
                     val created = networkToLocalAnime.await(sAnime.toDomainAnime(AnimeKaiSource.ID))
                     val currentId = created.getAnilistId()
                     val localAnime = if (confirmedAnilistId != null && currentId != confirmedAnilistId) {
+                        require(currentId == null) { "Provider entry has a conflicting confirmed AniList identity" }
                         val updated = created.withAnilistId(confirmedAnilistId)
                         try {
                             val success = updateAnime?.await(AnimeUpdate(id = created.id, memo = updated.memo)) ?: false
@@ -660,6 +668,7 @@ class HomeScreenModel(
                     } else {
                         created
                     }
+                    kotlinx.coroutines.currentCoroutineContext().ensureActive()
                     navigator.push(AnimeScreen(localAnime.id, fromSource = true))
                     return@launch
                 }
@@ -669,18 +678,16 @@ class HomeScreenModel(
                     animeKai.getSearchAnime(1, item.title, animeKai.getFilterList())
                 }
 
-                val normTarget = recommendationEngine.normalizeTitle(item.title)
-                val matchedAnime = searchResult.animes.firstOrNull { sAnime ->
-                    val normCandidate = recommendationEngine.normalizeTitle(sAnime.title)
-                    normTarget.isNotEmpty() && (normTarget == normCandidate || normCandidate.contains(normTarget) || normTarget.contains(normCandidate))
-                }
+                val matchedAnime = tachiyomi.domain.entries.anime.model.franchise.FranchiseIdentity.matchProvider(
+                    searchResult.animes, confirmedAnilistId, listOf(item.title) + item.alternateTitles,
+                )
                 if (matchedAnime != null) {
-                    if (confirmedAnilistId != null) {
-                        matchedAnime.withAnilistId(confirmedAnilistId)
-                    }
-                    val created = networkToLocalAnime.await(matchedAnime.toDomainAnime(AnimeKaiSource.ID))
+                    val created = networkToLocalAnime.await(matchedAnime.toDomainAnime(AnimeKaiSource.ID).let {
+                            if (confirmedAnilistId != null) it.withAnilistId(confirmedAnilistId) else it
+                        })
                     val currentId = created.getAnilistId()
                     val localAnime = if (confirmedAnilistId != null && currentId != confirmedAnilistId) {
+                        require(currentId == null) { "Provider entry has a conflicting confirmed AniList identity" }
                         val updated = created.withAnilistId(confirmedAnilistId)
                         try {
                             val success = updateAnime?.await(AnimeUpdate(id = created.id, memo = updated.memo)) ?: false
@@ -694,50 +701,38 @@ class HomeScreenModel(
                     } else {
                         created
                     }
+                    kotlinx.coroutines.currentCoroutineContext().ensureActive()
                     navigator.push(AnimeScreen(localAnime.id, fromSource = true))
                 } else {
+                    kotlinx.coroutines.currentCoroutineContext().ensureActive()
                     navigator.push(SearchTab(initialQuery = item.title))
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 logcat(LogPriority.ERROR, e) { "Failed to play/resolve anime: ${item.title}" }
+                kotlinx.coroutines.currentCoroutineContext().ensureActive()
                 navigator.push(SearchTab(initialQuery = item.title))
             }
         }
     }
 
+
+    private var navigationJob: Job? = null
+
     fun resolveAndOpenAnime(item: HomeMediaItem, navigator: Navigator) {
+        navigationJob?.cancel()
         val confirmedAnilistId = item.anilistId ?: item.id.removePrefix("anilist_").toIntOrNull()
 
         if (item.localAnimeId != null) {
-            modelScope.launch {
-                if (confirmedAnilistId != null) {
-                    val local = withContext(ioDispatcher) {
-                        networkToLocalAnime.await(
-                            tachiyomi.domain.entries.anime.model.Anime.create().copy(id = item.localAnimeId)
-                        )
-                    }
-                    val currentId = local.getAnilistId()
-                    if (currentId != confirmedAnilistId) {
-                        withContext(ioDispatcher) {
-                            try {
-                                val success = updateAnime?.await(
-                                    AnimeUpdate(id = item.localAnimeId, memo = local.withAnilistId(confirmedAnilistId).memo)
-                                ) ?: false
-                                if (!success) {
-                                    logcat(LogPriority.WARN) { "Failed to durably update confirmed AniList ID for local anime ${item.localAnimeId}" }
-                                }
-                            } catch (e: Exception) {
-                                logcat(LogPriority.ERROR, e) { "Failed to update confirmed AniList ID for local anime ${item.localAnimeId}" }
-                            }
-                        }
-                    }
-                }
+            navigationJob = modelScope.launch {
+                kotlinx.coroutines.currentCoroutineContext().ensureActive()
                 navigator.push(AnimeScreen(item.localAnimeId))
             }
             return
         }
 
-        modelScope.launch {
+        navigationJob = modelScope.launch {
             try {
                 // If item has a direct AnimeKai/source URL, resolve directly without title search
                 val sourceUrl = item.toSourceUrlOrNull()
@@ -755,6 +750,7 @@ class HomeScreenModel(
                         val created = networkToLocalAnime.await(sAnime.toDomainAnime(AnimeKaiSource.ID))
                         val currentId = created.getAnilistId()
                         if (confirmedAnilistId != null && currentId != confirmedAnilistId) {
+                            require(currentId == null) { "Provider entry has a conflicting confirmed AniList identity" }
                             val updated = created.withAnilistId(confirmedAnilistId)
                             try {
                                 val success = updateAnime?.await(AnimeUpdate(id = created.id, memo = updated.memo)) ?: false
@@ -769,6 +765,7 @@ class HomeScreenModel(
                             created
                         }
                     }
+                    kotlinx.coroutines.currentCoroutineContext().ensureActive()
                     navigator.push(AnimeScreen(localAnime.id, fromSource = true))
                     return@launch
                 }
@@ -779,19 +776,17 @@ class HomeScreenModel(
                     animeKai.getSearchAnime(1, item.title, animeKai.getFilterList())
                 }
 
-                val normTarget = recommendationEngine.normalizeTitle(item.title)
-                val matchedAnime = searchResult.animes.firstOrNull { sAnime ->
-                    val normCandidate = recommendationEngine.normalizeTitle(sAnime.title)
-                    normTarget.isNotEmpty() && (normTarget == normCandidate || normCandidate.contains(normTarget) || normTarget.contains(normCandidate))
-                }
+                val matchedAnime = tachiyomi.domain.entries.anime.model.franchise.FranchiseIdentity.matchProvider(
+                    searchResult.animes, confirmedAnilistId, listOf(item.title) + item.alternateTitles,
+                )
                 if (matchedAnime != null) {
-                    if (confirmedAnilistId != null) {
-                        matchedAnime.withAnilistId(confirmedAnilistId)
-                    }
                     val localAnime = withContext(ioDispatcher) {
-                        val created = networkToLocalAnime.await(matchedAnime.toDomainAnime(AnimeKaiSource.ID))
+                        val created = networkToLocalAnime.await(matchedAnime.toDomainAnime(AnimeKaiSource.ID).let {
+                            if (confirmedAnilistId != null) it.withAnilistId(confirmedAnilistId) else it
+                        })
                         val currentId = created.getAnilistId()
                         if (confirmedAnilistId != null && currentId != confirmedAnilistId) {
+                            require(currentId == null) { "Provider entry has a conflicting confirmed AniList identity" }
                             val updated = created.withAnilistId(confirmedAnilistId)
                             try {
                                 val success = updateAnime?.await(AnimeUpdate(id = created.id, memo = updated.memo)) ?: false
@@ -806,18 +801,22 @@ class HomeScreenModel(
                             created
                         }
                     }
+                    kotlinx.coroutines.currentCoroutineContext().ensureActive()
                     navigator.push(AnimeScreen(localAnime.id, fromSource = true))
                 } else {
                     // Fallback: Open search tab with query prefilled
+                    kotlinx.coroutines.currentCoroutineContext().ensureActive()
                     navigator.push(SearchTab(initialQuery = item.title))
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 logcat(LogPriority.ERROR, e) { "Failed to resolve anime from AnimeKai" }
+                kotlinx.coroutines.currentCoroutineContext().ensureActive()
                 navigator.push(SearchTab(initialQuery = item.title))
             }
         }
     }
-
     /**
      * Dismisses an anime from recommendations ("Not Interested").
      * Immediately updates in-memory UI state to remove the dismissed title,

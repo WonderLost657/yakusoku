@@ -242,7 +242,7 @@ class AnimeScreenModel(
                 .flowWithLifecycle(lifecycle)
                 .collectLatest { (anime, episodes, seasons) ->
                     updateSuccessState {
-                        if (anime.id == currentAnimeId.value) {
+                        if (anime.id == currentAnimeId.value && anime.id == it.anime.id && !it.isSwitchingSeason) {
                             it.copy(
                                 anime = anime,
                                 episodes = episodes.toEpisodeListItems(anime),
@@ -284,10 +284,13 @@ class AnimeScreenModel(
             val needRefreshSeason = seasons.isEmpty() && anime.fetchType == FetchType.Seasons
 
             val cachedGraph = anime.getFranchiseGraph()
-            val effectiveSeriesGroup = initialSeriesGroup ?: if (cachedGraph != null && anime.isFranchiseGraphFresh()) {
+            val effectiveSeriesGroup = if (cachedGraph != null && anime.isFranchiseGraphFresh()) {
                 AnimeSeriesGrouper.buildGroupFromGraph(cachedGraph, anime.getAnilistId())
             } else {
-                null
+                initialSeriesGroup?.takeIf { group ->
+                    val confirmed = anime.getAnilistId()
+                    confirmed != null && group.installments.any { it.canonicalAnilistId == confirmed }
+                }
             }
 
             val confirmedAnilistId = anime.getAnilistId()
@@ -362,114 +365,66 @@ class AnimeScreenModel(
 
     fun switchSeasonInstallment(target: AnimeSeriesInstallment) {
         val current = successState ?: return
+        val graph = current.anime.getFranchiseGraph()
+        val activeId = current.anime.getAnilistId()
+        val targetId = target.canonicalAnilistId ?: target.id.removePrefix("anilist_").toIntOrNull()
+        val valid = runCatching {
+            require(graph != null && activeId != null && targetId != null) { "Canonical season identity is not ready" }
+            require(target.franchiseId == graph.franchiseId) { "Season belongs to another franchise" }
+            require(current.seriesGroup?.installments?.any { it.id == target.id && it.canonicalAnilistId == targetId } == true)
+            tachiyomi.domain.entries.anime.model.franchise.FranchiseIdentity.requireSeason(graph, activeId, targetId)
+        }
+        if (valid.isFailure) {
+            logcat(LogPriority.WARN) { "Rejected season mapping: anime=${current.anime.id}, target=${target.id}, franchise=${target.franchiseId}: ${valid.exceptionOrNull()?.message}" }
+            screenModelScope.launch { snackbarHostState.showSnackbar("Season identity could not be verified. Current anime unchanged.") }
+            return
+        }
         if (current.selectedInstallment?.id == target.id && current.episodes.isNotEmpty() && !current.isSwitchingSeason) return
-
-        val previousInstallment = current.selectedInstallment
-        val previousEpisodes = current.episodes
-        val previousAnime = current.anime
-
         seasonSwitchJob?.cancel()
+        anilistJob?.cancel()
+        ++anilistMetadataRequestId
+        franchiseDiscoveryJob?.cancel()
+        ++franchiseDiscoveryRequestId
+        anilistTrackingJob?.cancel()
+        ++anilistTrackingRequestId
         seasonSwitchJob = screenModelScope.launchIO {
-            updateSuccessState {
-                it.copy(
-                    isSwitchingSeason = true,
-                    episodes = emptyList(),
-                    selectedInstallment = target,
-                )
-            }
+            updateSuccessState { it.copy(isSwitchingSeason = true) }
             try {
-                val effectiveSourceId = previousAnime.source
-                val currentSource = current.source ?: sourceManager.getOrStub(effectiveSourceId)
-                val isAnilistId = target.id.startsWith("anilist_")
-                val targetAnilistId = if (isAnilistId) target.id.removePrefix("anilist_").toIntOrNull() else null
-                var localTargetAnime = if (isAnilistId) {
-                    val searchResult = if (currentSource is AnimeHttpSource) {
-                        runCatching {
-                            currentSource.getSearchAnime(1, target.title, currentSource.getFilterList()).animes
-                        }.getOrNull()
-                    } else null
-
-                    val matchedSAnime = searchResult?.firstOrNull { s ->
-                        val parsed = AnimeSeriesGrouper.parseTitleSeason(s.title)
-                        parsed?.seasonNumber == target.seasonNumber ||
-                            s.title.equals(target.title, ignoreCase = true)
-                    }
-
-                    if (matchedSAnime == null) {
-                        throw IllegalStateException("No verified provider catalog match found for season ${target.title}")
-                    }
-                    if (targetAnilistId != null) {
-                        matchedSAnime.withAnilistId(targetAnilistId)
-                    }
-                    val created = networkToLocalAnime.await(matchedSAnime.toDomainAnime(effectiveSourceId))
-                    if (targetAnilistId != null && created.getAnilistId() != targetAnilistId) {
-                        val updated = created.withAnilistId(targetAnilistId)
-                        updateAnime.await(AnimeUpdate(id = created.id, memo = updated.memo))
-                        updated
-                    } else {
-                        created
-                    }
-                } else {
-                    val targetUrl = target.id.removePrefix("animekai_").removePrefix("anidb_").trim()
-                    val sAnime = SAnime.create().apply {
-                        url = targetUrl
-                        title = target.title
-                        thumbnail_url = target.coverUrl
-                        description = target.description
-                    }
-                    networkToLocalAnime.await(sAnime.toDomainAnime(effectiveSourceId))
-                }
-                val targetSource = sourceManager.getOrStub(localTargetAnime.source)
-
-                currentAnimeId.value = localTargetAnime.id
-
-                try {
-                    updateAnimeFromRemote.awaitEpisodesUpdate(
-                        source = targetSource,
-                        anime = localTargetAnime,
-                        fetchDetails = true,
-                        fetchEpisodes = true,
-                        manualFetch = true,
-                    ).getOrThrow()
-                } catch (e: Exception) {
-                    if (e is CancellationException) throw e
-                    logcat(LogPriority.WARN, e) { "Failed remote sync for season ${target.title}" }
-                }
-
-                val refreshedAnime = getAnimeAndEpisodesAndSeasons.awaitAnime(localTargetAnime.id)
-                val episodes = getAnimeAndEpisodesAndSeasons.awaitEpisodes(localTargetAnime.id)
-                    .toEpisodeListItems(refreshedAnime)
-
+                val canonicalGraph = requireNotNull(graph)
+                val canonicalId = requireNotNull(targetId)
+                val source = current.source as? AnimeHttpSource ?: error("No compatible streaming provider")
+                val matched = tachiyomi.domain.entries.anime.model.franchise.FranchiseIdentity.resolveSeason(
+                    canonicalGraph, requireNotNull(activeId), canonicalId, source,
+                )
+                kotlinx.coroutines.currentCoroutineContext().ensureActive()
+                val created = networkToLocalAnime.await(matched.toDomainAnime(current.anime.source).withAnilistId(canonicalId))
+                require(created.getAnilistId() == canonicalId) { "Provider entry already belongs to a different AniList identity" }
+                val node = valid.getOrThrow()
+                require(tachiyomi.domain.entries.anime.model.franchise.FranchiseIdentity.matchesTitle(
+                    created.title, listOfNotNull(node.title, node.englishTitle, node.romajiTitle),
+                )) { "Stored provider identity conflicts with selected installment" }
+                val destination = created.withFranchiseGraph(canonicalGraph)
+                updateAnime.await(AnimeUpdate(id = destination.id, memo = destination.memo))
+                updateAnimeFromRemote.awaitEpisodesUpdate(
+                    source = source, anime = destination, fetchDetails = true, fetchEpisodes = true, manualFetch = true,
+                ).getOrThrow()
+                kotlinx.coroutines.currentCoroutineContext().ensureActive()
+                val refreshed = getAnimeAndEpisodesAndSeasons.awaitAnime(destination.id)
+                require(refreshed.getAnilistId() == canonicalId) { "Destination identity changed during resolution" }
+                val episodes = getAnimeAndEpisodesAndSeasons.awaitEpisodes(destination.id).toEpisodeListItems(refreshed)
+                kotlinx.coroutines.currentCoroutineContext().ensureActive()
                 updateSuccessState {
-                    if (it.selectedInstallment?.id == target.id) {
-                        it.copy(
-                            anime = refreshedAnime,
-                            source = targetSource,
-                            episodes = episodes,
-                            selectedInstallment = target,
-                            isSwitchingSeason = false,
-                        )
-                    } else {
-                        it
-                    }
+                    it.copy(anime = refreshed, source = source, episodes = episodes,
+                        selectedInstallment = target, isSwitchingSeason = false, anilistMedia = null)
                 }
-
-                fetchAnilistMetadata(refreshedAnime, force = true)
+                currentAnimeId.value = destination.id
+                fetchAnilistMetadata(refreshed, force = true)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                if (e is CancellationException) {
-                    // Canceled by newer season switch; do not rollback state
-                    throw e
-                }
-                logcat(LogPriority.ERROR, e) { "Failed switching to season ${target.title}" }
-                snackbarHostState.showSnackbar("Failed to load season: ${e.message}")
-                updateSuccessState {
-                    it.copy(
-                        selectedInstallment = previousInstallment,
-                        episodes = previousEpisodes,
-                        anime = previousAnime,
-                        isSwitchingSeason = false,
-                    )
-                }
+                logcat(LogPriority.WARN, e) { "Rejected season destination ${target.id}; preserving anime ${current.anime.id}" }
+                updateSuccessState { it.copy(isSwitchingSeason = false) }
+                snackbarHostState.showSnackbar("Unable to verify this season. Current anime unchanged.")
             }
         }
     }
@@ -1672,16 +1627,27 @@ class AnimeScreenModel(
     }
 
     fun setAnilistCandidate(candidate: AnilistMedia) {
-        val currentAnime = successState?.anime ?: return
+        val current = successState ?: return
+        val selection = current.dialog as? Dialog.SelectAnilistCandidate ?: return
+        val currentAnime = current.anime
+        if (selection.anime.id != currentAnime.id || selection.candidates.none { it.id == candidate.id }) return
         val targetId = currentAnime.id
+        franchiseDiscoveryJob?.cancel()
+        ++franchiseDiscoveryRequestId
         dismissDialog()
-        screenModelScope.launchIO {
+        anilistJob?.cancel()
+        val requestId = ++anilistMetadataRequestId
+        anilistJob = screenModelScope.launchIO {
             val updatedAnime = anilistCoordinator.confirmCandidate(currentAnime, candidate)
+            kotlinx.coroutines.currentCoroutineContext().ensureActive()
+            if (requestId != anilistMetadataRequestId) return@launchIO
             updateSuccessState { currentState ->
                 if (currentState.anime.id == targetId) {
                     currentState.copy(
                         anime = updatedAnime,
                         anilistMedia = candidate,
+                        seriesGroup = null,
+                        selectedInstallment = null,
                     )
                 } else {
                     currentState
@@ -1695,6 +1661,7 @@ class AnimeScreenModel(
     }
 
     private var franchiseDiscoveryJob: Job? = null
+    private var franchiseDiscoveryRequestId: Long = 0L
 
     fun discoverFranchiseGraph(
         anime: Anime,
@@ -1702,11 +1669,13 @@ class AnimeScreenModel(
         seedMedia: AnilistMedia? = null,
         force: Boolean = false,
     ) {
+        val requestId = ++franchiseDiscoveryRequestId
+        franchiseDiscoveryJob?.cancel()
         val cachedGraph = anime.getFranchiseGraph()
         if (!force && cachedGraph != null && anime.isFranchiseGraphFresh()) {
             val seriesGroup = AnimeSeriesGrouper.buildGroupFromGraph(cachedGraph, anilistId)
             updateSuccessState { currentState ->
-                if (currentState.anime.id == anime.id) {
+                if (currentState.anime.id == anime.id && currentState.anime.getAnilistId() == anilistId && requestId == franchiseDiscoveryRequestId) {
                     val initialInstallment = seriesGroup.installments.firstOrNull {
                         it.id == "animekai_${anime.url}" ||
                             it.id.removePrefix("animekai_") == anime.url ||
@@ -1718,7 +1687,7 @@ class AnimeScreenModel(
 
                     val matchingInstallment = seriesGroup.installments.firstOrNull { inst ->
                         currentState.selectedInstallment?.let { prev ->
-                            inst.id == prev.id || (inst.seasonNumber != null && inst.seasonNumber == prev.seasonNumber)
+                            inst.id == prev.id
                         } == true
                     } ?: initialInstallment
 
@@ -1740,7 +1709,9 @@ class AnimeScreenModel(
                     seedAnilistId = anilistId,
                     seedMedia = seedMedia,
                 )
-                val updatedAnime = anime.withFranchiseGraph(graph)
+                kotlinx.coroutines.currentCoroutineContext().ensureActive()
+                if (requestId != franchiseDiscoveryRequestId || successState?.anime?.id != anime.id || successState?.anime?.getAnilistId() != anilistId) return@launchIO
+                val updatedAnime = (successState?.anime ?: anime).withFranchiseGraph(graph)
                 updateAnime.await(
                     AnimeUpdate(
                         id = anime.id,
@@ -1749,7 +1720,7 @@ class AnimeScreenModel(
                 )
                 val seriesGroup = AnimeSeriesGrouper.buildGroupFromGraph(graph, anilistId)
                 updateSuccessState { currentState ->
-                    if (currentState.anime.id == anime.id) {
+                    if (currentState.anime.id == anime.id && currentState.anime.getAnilistId() == anilistId && requestId == franchiseDiscoveryRequestId) {
                         val initialInstallment = seriesGroup.installments.firstOrNull {
                             it.id == "animekai_${updatedAnime.url}" ||
                                 it.id.removePrefix("animekai_") == updatedAnime.url ||
@@ -1761,7 +1732,7 @@ class AnimeScreenModel(
 
                         val matchingInstallment = seriesGroup.installments.firstOrNull { inst ->
                             currentState.selectedInstallment?.let { prev ->
-                                inst.id == prev.id || (inst.seasonNumber != null && inst.seasonNumber == prev.seasonNumber)
+                                inst.id == prev.id
                             } == true
                         } ?: initialInstallment
 

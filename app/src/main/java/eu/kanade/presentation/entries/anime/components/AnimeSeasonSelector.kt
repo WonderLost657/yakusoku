@@ -56,7 +56,6 @@ fun AnimeSeasonSelector(
         ?: seriesGroup.primaryInstallment
         ?: seriesGroup.installments.first()
 
-    val seasonCount = seriesGroup.installments.size
 
     Column(
         modifier = modifier
@@ -93,7 +92,7 @@ fun AnimeSeasonSelector(
             }
 
             Text(
-                text = "$seasonCount Seasons",
+                text = seriesGroup.seasonCountLabel,
                 style = CinematicTokens.LabelTagStyle.copy(
                     color = CinematicTokens.TextSecondary,
                 ),

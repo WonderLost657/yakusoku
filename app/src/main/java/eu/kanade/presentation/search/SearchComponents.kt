@@ -357,14 +357,13 @@ fun SearchAnimeCard(
             },
             bottomOverlay = {
                 if (isGrouped) {
-                    val tvSeasons = group.installments.size
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         CinematicTag(
-                            text = if (tvSeasons > 1) "$tvSeasons Seasons" else "1 Season",
+                            text = group.seasonCountLabel,
                             backgroundColor = CinematicTokens.SurfaceContainerLowest.copy(alpha = 0.85f),
                             textColor = CinematicTokens.TextPrimary,
                         )

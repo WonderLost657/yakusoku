@@ -25,6 +25,9 @@ class NetworkToLocalAnime(
                 // Preserve confirmed AniList ID from local if present, or inherit incoming confirmed ID if local has none
                 val localAnilistId = localAnime.getAnilistId()
                 val incomingAnilistId = anime.getAnilistId()
+                require(localAnilistId == null || incomingAnilistId == null || localAnilistId == incomingAnilistId) {
+                    "Provider catalog entry ${anime.source}:${anime.url} has conflicting confirmed AniList identities"
+                }
                 val target = if (localAnilistId == null && incomingAnilistId != null) {
                     val merged = localAnime.withAnilistId(incomingAnilistId)
                     try {

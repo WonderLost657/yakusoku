@@ -32,7 +32,12 @@ data class AnimeSeriesGroup(
     val aliases: List<String> = emptyList(),
     val confidence: GroupingConfidence = GroupingConfidence.VERIFIED,
     val relatedMedia: List<AnimeSeriesInstallment> = emptyList(),
+    val isComplete: Boolean = false,
 ) : Serializable {
+
+    val seasonCountLabel: String
+        get() = if (confidence == GroupingConfidence.TITLE_INFERRED) "${installments.size} Catalog Entries"
+        else "${installments.map { it.seasonNumber ?: it.id }.distinct().size} ${if (isComplete) "Seasons" else "Known Seasons"}"
 
     val defaultInstallment: AnimeSeriesInstallment?
         get() = installments.firstOrNull { it.id == defaultInstallmentId }
@@ -61,6 +66,9 @@ data class AnimeSeriesInstallment(
     val coverUrl: String? = null,
     val description: String? = null,
     val source: String = "AniDB",
+    val canonicalAnilistId: Int? = null,
+    val franchiseId: String? = null,
+    val alternateTitles: List<String> = emptyList(),
 ) : Serializable
 
 enum class RelationshipType {

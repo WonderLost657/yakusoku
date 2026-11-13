@@ -579,7 +579,7 @@ fun AnimePosterCard(
 
         // Subtitle (season count / format / year)
         val seriesLabel = if (item.seriesGroup != null && item.seriesGroup.installments.size > 1) {
-            "${item.seriesGroup.installments.size} Seasons"
+            item.seriesGroup.seasonCountLabel
         } else {
             null
         }

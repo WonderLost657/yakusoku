@@ -16,6 +16,7 @@
 
 package tachiyomi.domain.entries.anime.model.franchise
 
+import kotlinx.coroutines.CancellationException
 import eu.kanade.tachiyomi.metadata.anilist.AnilistMedia
 import eu.kanade.tachiyomi.metadata.anilist.AnilistMetadataService
 
@@ -65,6 +66,8 @@ class FranchiseGraphTraverser(
             } else {
                 try {
                     anilistMetadataService.getAnimeById(currentId)
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     hasErrorsOrMissing = true
                     notes.add("Failed to fetch AniList metadata for ID $currentId: ${e.message}")
@@ -72,7 +75,7 @@ class FranchiseGraphTraverser(
                 }
             }
 
-            if (media == null) {
+            if (media == null || media.id != currentId) {
                 hasErrorsOrMissing = true
                 notes.add("Node $currentId returned null metadata from AniList")
                 continue

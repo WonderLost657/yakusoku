@@ -218,6 +218,7 @@ class FranchiseGraphOrderingTest {
             title = "Demon Slayer Entertainment District Arc",
             format = "TV",
             startDate = FranchiseDate(2021, 12, 5),
+            prequels = listOf(2),
         )
 
         val graph = FranchiseGraphOrdering.orderAndValidate(
@@ -339,6 +340,7 @@ class FranchiseGraphOrderingTest {
         // Input in reverse order (30, 20, 10)
         val graph = FranchiseGraphOrdering.orderAndValidate(listOf(nodeA, nodeC, nodeB), primaryAnilistId = 10)
         // Deterministic sort by anilistId: 10, 20, 30
-        graph.canonSeasons.map { it.anilistId } shouldContainExactly listOf(10, 20, 30)
+        graph.canonSeasons.map { it.anilistId } shouldContainExactly listOf(10)
+        graph.relatedMedia.map { it.anilistId } shouldContainExactly listOf(20, 30)
     }
 }

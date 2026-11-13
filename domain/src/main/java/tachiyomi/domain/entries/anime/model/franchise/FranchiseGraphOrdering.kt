@@ -69,6 +69,18 @@ object FranchiseGraphOrdering {
         }
 
         val nodeMap = nodes.associateBy { it.anilistId }
+        val reachable = mutableSetOf<Int>()
+        val pending = ArrayDeque<Int>()
+        pending.add(seedAnilistId)
+        while (pending.isNotEmpty()) {
+            val id = pending.removeFirst()
+            if (!reachable.add(id)) continue
+            val node = nodeMap[id] ?: continue
+            val neighbors = node.prequels + node.sequels + nodeMap.values.filter {
+                id in it.prequels || id in it.sequels
+            }.map { it.anilistId }
+            neighbors.forEach(pending::add)
+        }
         var missingReference = isIncomplete
 
         // Check for missing referenced nodes in relations
@@ -90,21 +102,21 @@ object FranchiseGraphOrdering {
         // Partition nodes into canon season candidates vs related media.
         // If canonCandidateIds is specified, only nodes discovered via mainline prequel/sequel
         // relationships may be considered for canonSeasons.
-        val (initialCanon, initialRelated) = nodes.partition { node ->
-            (canonCandidateIds == null || canonCandidateIds.contains(node.anilistId)) &&
+        val (initialCanon, initialRelated) = nodeMap.values.partition { node ->
+            node.anilistId in reachable &&
+                (canonCandidateIds == null || canonCandidateIds.contains(node.anilistId)) &&
                 isCanonFormat(node.format, node.title)
         }
 
         // If no nodes qualified as canon seasons (e.g. standalone movie or movie-only set),
         // include the primary node in canonSeasons to maintain root identity.
         val canonNodes = if (initialCanon.isEmpty()) {
-            val primary = nodeMap[primaryAnilistId] ?: nodes.first()
-            listOf(primary)
+            listOfNotNull(nodeMap[primaryAnilistId]?.takeIf { it.anilistId in reachable })
         } else {
             initialCanon
         }
         val relatedNodes = if (initialCanon.isEmpty()) {
-            initialRelated.filter { it.anilistId != canonNodes.first().anilistId }
+            initialRelated.filter { it.anilistId != canonNodes.firstOrNull()?.anilistId }
         } else {
             initialRelated
         }

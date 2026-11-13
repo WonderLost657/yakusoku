@@ -63,7 +63,7 @@ class NetworkToLocalAnimeTest {
     }
 
     @Test
-    fun `confirmed ID is retained when an existing local anime is reused`() = runTest {
+    fun `conflicting incoming identity is rejected and existing local identity retained`() = runTest {
         val existingLocal = Anime.create().copy(
             id = 55L,
             url = "/anime/100",
@@ -80,10 +80,10 @@ class NetworkToLocalAnimeTest {
 
         coEvery { animeRepository.getAnimeByUrlAndSourceId(incomingNetworkAnime.url, incomingNetworkAnime.source) } returns existingLocal
 
-        val result = networkToLocalAnime.await(incomingNetworkAnime)
-
-        result.id shouldBe 55L
-        result.getAnilistId() shouldBe 1234
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException::class.java) {
+            kotlinx.coroutines.runBlocking { networkToLocalAnime.await(incomingNetworkAnime) }
+        }
+        existingLocal.getAnilistId() shouldBe 1234
     }
 
     @Test

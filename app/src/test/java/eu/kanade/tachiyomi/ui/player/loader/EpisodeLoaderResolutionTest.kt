@@ -20,6 +20,9 @@ import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 import tachiyomi.domain.entries.anime.model.Anime
+import tachiyomi.domain.entries.anime.model.franchise.CachedCatalogLayout
+import tachiyomi.domain.entries.anime.model.franchise.CatalogLayout
+import tachiyomi.domain.entries.anime.model.franchise.withCachedCatalogLayout
 import tachiyomi.domain.entries.anime.model.franchise.FranchiseGraph
 import tachiyomi.domain.entries.anime.model.franchise.FranchiseNode
 import tachiyomi.domain.entries.anime.model.franchise.GraphIntegrity
@@ -299,4 +302,27 @@ class EpisodeLoaderResolutionTest {
         assertEquals(clickedEpisode.url, resolved.url)
         assertEquals(clickedEpisode.episodeNumber, resolved.episodeNumber)
     }
+    @Test
+    fun `cross anime local episode rows cannot redirect playback`() {
+        val anime = Anime.create().copy(id = 1L)
+        val clicked = episode(1L, "clicked", 1.0)
+        val unrelated = episode(2L, "unrelated", 1.0).copy(animeId = 2L)
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException::class.java) {
+            runBlocking { EpisodeLoader.resolvePlaybackEpisodeInternal(clicked, anime, "fixture", listOf(unrelated)) }
+        }
+    }
+
+    @Test
+    fun `stale cross franchise association cannot redirect playback through cached layout`() {
+        val g = buildGraph(listOf(node(213477, "Classroom of the Elite Season 5", 12)))
+        val anime = Anime.create().copy(id = 1L, url = "fixture/rent-s5", title = "Rent-a-Girlfriend Season 5")
+            .withAnilistId(213477).withFranchiseGraph(g).withCachedCatalogLayout(
+                CachedCatalogLayout(providerId = "fixture", providerEntryId = "fixture/rent-s5", anilistId = 213477,
+                    layout = CatalogLayout.EXACT_PART, timestamp = System.currentTimeMillis()),
+            )
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException::class.java) {
+            runBlocking { EpisodeLoader.resolvePlaybackEpisodeInternal(episode(1L, "clicked", 1.0), anime, "fixture", listOf(episode(2L, "wrong", 1.0))) }
+        }
+    }
+
 }

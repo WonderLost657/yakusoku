@@ -102,11 +102,19 @@ class EpisodeLoader {
             localEpisodes: List<Episode>,
             updateAnime: UpdateAnime? = null,
         ): Episode {
+            require(episode.animeId == anime.id && localEpisodes.all { it.animeId == anime.id }) {
+                "Playback episodes do not belong to the selected local anime"
+            }
             val anilistId = anime.getAnilistId() ?: return episode
             val franchiseGraph = anime.getFranchiseGraph() ?: return episode
             if (localEpisodes.isEmpty()) return episode
+            val targetNode = (franchiseGraph.canonSeasons + franchiseGraph.relatedMedia).singleOrNull { it.anilistId == anilistId }
+                ?: error("Playback installment is outside the active franchise")
+            require(tachiyomi.domain.entries.anime.model.franchise.FranchiseIdentity.sameFranchiseTitle(
+                anime.title, listOfNotNull(targetNode.title, targetNode.englishTitle, targetNode.romajiTitle),
+            )) { "Stored provider catalog conflicts with confirmed AniList identity" }
 
-            val cachedLayout = anime.getCachedCatalogLayout(sourceId)
+            val cachedLayout = anime.getCachedCatalogLayout(sourceId, expectedProviderEntryId = anime.url)
             if (cachedLayout != null && cachedLayout.anilistId == anilistId) {
                 val targetProviderEp = when (cachedLayout.layout) {
                     CatalogLayout.EXACT_PART -> episode.episodeNumber

@@ -392,7 +392,7 @@ class AnimeSeriesGrouperTest {
         val group = results.first().seriesGroup
         assertNotNull(group)
         assertNotNull(group!!.defaultInstallment)
-        assertEquals("anidb_16002", group.defaultInstallment!!.id, "Query for 'season 2' should set season 2 as defaultInstallment")
+        assertEquals("anilist_16502", group.defaultInstallment!!.id, "Query for 'season 2' should set season 2 as defaultInstallment")
     }
 
     @Test
@@ -613,13 +613,13 @@ class AnimeSeriesGrouperTest {
         )
 
         val results = grouper.groupSeries("slime", listOf(s1, s2p1, s2p2), anilistMap)
-        assertEquals(1, results.size)
-        val group = results.first().seriesGroup
+        assertEquals(2, results.size, "Unverified base entry remains separate from the verified cour graph")
+        val group = results.first { it.seriesGroup != null }.seriesGroup
         assertNotNull(group)
 
         val installmentIds = group!!.installments.map { it.id }
-        val s2p1Index = installmentIds.indexOf("anidb_S002")
-        val s2p2Index = installmentIds.indexOf("anidb_S003")
+        val s2p1Index = installmentIds.indexOf("anilist_1002")
+        val s2p2Index = installmentIds.indexOf("anilist_1003")
         assertTrue(s2p1Index != -1, "Season 2 Part 1 must be present")
         assertTrue(s2p2Index != -1, "Season 2 Part 2 must be present")
         assertTrue(
@@ -800,15 +800,15 @@ class AnimeSeriesGrouperTest {
         // Crucial validation: exactly 4 TV seasons in installments
         assertEquals(4, group!!.installments.size, "Must have exactly 4 television seasons in installments, not 7")
         val installmentIds = group.installments.map { it.id }
-        assertEquals("anidb_1000001006", installmentIds[0], "First installment must be Season 1 AniDB")
-        assertEquals("anidb_1000001008", installmentIds[1], "Second installment must be Season 2 AniDB")
-        assertEquals("anidb_1000001009", installmentIds[2], "Third installment must be Season 3 AniDB")
-        assertEquals("anidb_1000001007", installmentIds[3], "Fourth installment must be Season 4 AniDB")
+        assertEquals("anilist_98659", installmentIds[0], "First installment must be Season 1 AniDB")
+        assertEquals("anilist_145545", installmentIds[1], "Second installment must be Season 2 AniDB")
+        assertEquals("anilist_146066", installmentIds[2], "Third installment must be Season 3 AniDB")
+        assertEquals("anilist_180745", installmentIds[3], "Fourth installment must be Season 4 AniDB")
 
         // S5 placeholder must be routed to relatedMedia with UPCOMING
         assertEquals(1, group.relatedMedia.size, "Related media must hold the unreleased S5 placeholder")
         val related = group.relatedMedia.first()
-        assertEquals("213477", related.id)
+        assertEquals("anilist_213477", related.id)
         assertEquals(RelationshipType.UPCOMING, related.relationshipType)
     }
 

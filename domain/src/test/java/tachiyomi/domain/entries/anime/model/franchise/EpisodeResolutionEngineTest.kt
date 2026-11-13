@@ -50,6 +50,7 @@ class EpisodeResolutionEngineTest {
     private fun node(id: Int, title: String, episodes: Int?) = FranchiseNode(
         anilistId = id,
         title = title,
+        englishTitle = title.replace("Slime", "That Time I Got Reincarnated as a Slime"),
         episodes = episodes,
     )
 

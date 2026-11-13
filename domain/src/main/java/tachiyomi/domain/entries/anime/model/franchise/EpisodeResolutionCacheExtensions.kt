@@ -90,6 +90,16 @@ fun JsonObject.getCachedCatalogLayout(
     nowEpoch: Long = System.currentTimeMillis(),
     maxAgeMs: Long = RESOLUTION_CACHE_TTL_MS,
 ): CachedCatalogLayout? {
+    return runCatching { readCachedCatalogLayout(expectedProviderId, expectedAnilistId, expectedProviderEntryId, nowEpoch, maxAgeMs) }.getOrNull()
+}
+
+private fun JsonObject.readCachedCatalogLayout(
+    expectedProviderId: String,
+    expectedAnilistId: Int,
+    expectedProviderEntryId: String?,
+    nowEpoch: Long,
+    maxAgeMs: Long,
+): CachedCatalogLayout? {
     val container = this[RESOLUTION_CACHE_KEY] as? JsonObject ?: return null
     val schemaVersion = container["schema_version"]?.jsonPrimitive?.intOrNull ?: return null
     if (schemaVersion != CURRENT_RESOLUTION_SCHEMA_VERSION) {
@@ -122,6 +132,9 @@ fun JsonObject.getCachedCatalogLayout(
     val decoded = runCatching {
         resolutionJson.decodeFromString(CachedCatalogLayout.serializer(), rawJson)
     }.getOrNull() ?: return null
+
+    if (decoded.schemaVersion != schemaVersion || decoded.timestamp != timestamp ||
+        decoded.providerEntryId != container["provider_entry_id"]?.jsonPrimitive?.contentOrNull) return null
 
     // Layout-specific integrity validation
     if (decoded.layout == CatalogLayout.CONTINUOUS_PART && decoded.appliedCourOffset == null) {
