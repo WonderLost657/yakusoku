@@ -145,7 +145,7 @@ fun SearchInputField(
             ) {
                 if (query.isEmpty()) {
                     Text(
-                        text = "Search franchises, kanji, studios...",
+                        text = "Search anime",
                         style = CinematicTokens.BodyMediumStyle,
                         color = CinematicTokens.TextSecondary.copy(alpha = 0.7f),
                         maxLines = 1,
@@ -242,48 +242,6 @@ fun SearchGenreFilterRow(
 // =============================================================================
 // 3. Compact Consolidated Franchise Indicator
 // =============================================================================
-
-@Composable
-fun ConsolidatedFranchiseBanner(
-    groupedCount: Int,
-    franchiseCount: Int,
-    modifier: Modifier = Modifier,
-) {
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 4.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(6.dp)
-                    .clip(CircleShape)
-                    .background(CinematicTokens.PrimaryCoral),
-            )
-            Text(
-                text = "Clean View",
-                style = CinematicTokens.LabelMediumStyle.copy(
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 12.sp,
-                    color = CinematicTokens.TextPrimary,
-                ),
-            )
-            Text(
-                text = "• $franchiseCount Series Hubs ($groupedCount seasons)",
-                style = CinematicTokens.BodySmallStyle.copy(
-                    fontSize = 12.sp,
-                    color = CinematicTokens.TextSecondary,
-                ),
-            )
-        }
-    }
-}
 
 // =============================================================================
 // 4. Responsive Consolidated Poster Grid (Phone & Tablet)
@@ -395,38 +353,7 @@ fun SearchAnimeCard(
             overflow = TextOverflow.Ellipsis,
         )
 
-        // Japanese title in PrimaryCoral if available
-        val japaneseTitle = item.alternateTitles.firstOrNull { alt ->
-            alt.any { c -> c in '\u3040'..'\u30ff' || c in '\u4e00'..'\u9faf' }
-        }
-        if (!japaneseTitle.isNullOrBlank()) {
-            Spacer(modifier = Modifier.height(1.dp))
-            Text(
-                text = japaneseTitle,
-                style = CinematicTokens.JapaneseSubtitleStyle.copy(
-                    fontSize = 12.sp,
-                    color = CinematicTokens.PrimaryCoral,
-                ),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
 
-        Spacer(modifier = Modifier.height(2.dp))
-
-        // Subtitle: Genres
-        val subtitle = if (item.genres.isNotEmpty()) item.genres.take(3).joinToString(" • ") else listOfNotNull(item.format, item.year).joinToString(" • ")
-        if (subtitle.isNotBlank()) {
-            Text(
-                text = subtitle,
-                style = CinematicTokens.BodySmallStyle.copy(
-                    fontSize = 12.sp,
-                    color = CinematicTokens.TextSecondary,
-                ),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
     }
 }
 

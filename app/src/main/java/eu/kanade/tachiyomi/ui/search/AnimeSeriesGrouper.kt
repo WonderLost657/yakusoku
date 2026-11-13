@@ -259,6 +259,7 @@ class AnimeSeriesGrouper {
                     displayLabel = displayLabel,
                     seasonNumber = parsed?.seasonNumber ?: if (index == 0 && hasNumberedSeasons) 1f else null,
                     relationshipType = when {
+                        node.status == SAnime.UPCOMING -> RelationshipType.UPCOMING
                         index == 0 -> RelationshipType.PRIMARY
                         parsed == null -> RelationshipType.SEQUEL
                         parsed.sortKey != parsed.seasonNumber -> RelationshipType.SPLIT_COUR
@@ -760,6 +761,8 @@ class AnimeSeriesGrouper {
             Pair(
                 AnimeSeriesInstallment(
                     id = item.id,
+                    canonicalAnilistId = item.anilistId ?: itemAnilist?.id
+                        ?: Regex("^anilist_([0-9]+)$").matchEntire(item.id)?.groupValues?.get(1)?.toIntOrNull(),
                     title = item.title,
                     displayLabel = displayLabel,
                     seasonNumber = seasonNum,

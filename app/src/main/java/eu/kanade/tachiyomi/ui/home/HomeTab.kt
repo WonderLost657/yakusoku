@@ -272,57 +272,11 @@ data object HomeTab : Tab {
                     .statusBarsPadding()
                     .padding(horizontal = 16.dp, vertical = 8.dp),
             ) {
-                // 32dp Squircle Logo Container
-                Box(
-                    modifier = Modifier
-                        .size(32.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(CinematicTokens.SurfaceContainer)
-                        .border(BorderStroke(1.dp, CinematicTokens.SubtleBorder), RoundedCornerShape(8.dp))
-                        .padding(3.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Image(
-                        painter = painterResource(R.drawable.ic_yakusoku_emblem),
-                        contentDescription = null,
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                }
-
-                Spacer(modifier = Modifier.width(10.dp))
-
-                // Brand Lockup Text Column
-                Column {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            text = "YAKUSOKU",
-                            style = MaterialTheme.typography.titleMedium.copy(
-                                fontWeight = FontWeight.Black,
-                                letterSpacing = 1.2.sp,
-                            ),
-                            color = CinematicTokens.PrimaryCoral,
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = "約束",
-                            style = CinematicTokens.JapaneseSubtitleStyle.copy(
-                                fontSize = 11.sp,
-                                color = CinematicTokens.PrimaryCoral.copy(alpha = 0.75f),
-                            ),
-                        )
-                    }
-                    Text(
-                        text = "ANIME STREAMING",
-                        style = CinematicTokens.LabelTagStyle.copy(
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            letterSpacing = 1.2.sp,
-                            color = CinematicTokens.TextSecondary,
-                        ),
-                    )
-                }
+                Text(
+                    text = "YAKUSOKU",
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                    color = CinematicTokens.PrimaryCoral,
+                )
 
                 Spacer(modifier = Modifier.weight(1f))
 

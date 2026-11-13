@@ -113,18 +113,12 @@ data object DiscoveryTab : Tab {
                             Text(
                                 text = "Discover",
                                 style = CinematicTokens.DisplayHeroStyle.copy(
-                                    fontSize = 26.sp,
+                                    fontSize = 22.sp,
                                     fontWeight = FontWeight.Bold,
                                 ),
                                 color = CinematicTokens.TextPrimary,
                             )
-                            Text(
-                                text = "Explore anime, genres, seasons, and franchises",
-                                style = CinematicTokens.LabelMediumStyle.copy(
-                                    fontSize = 12.sp,
-                                    color = CinematicTokens.TextSecondary,
-                                ),
-                            )
+
                         }
 
                         CinematicIconButton(

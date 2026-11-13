@@ -298,7 +298,6 @@ private fun GridItemSelectable(
         modifier = modifier
             .clip(CinematicTokens.ShapeCard)
             .background(CinematicTokens.Surface)
-            .border(1.dp, CinematicTokens.SubtleBorder, CinematicTokens.ShapeCard)
             .combinedClickable(
                 onClick = onClick,
                 onLongClick = onLongClick,

@@ -56,7 +56,6 @@ import cafe.adriel.voyager.navigator.currentOrThrow
 import cafe.adriel.voyager.navigator.tab.LocalTabNavigator
 import cafe.adriel.voyager.navigator.tab.TabOptions
 import eu.kanade.presentation.search.ActiveFiltersRow
-import eu.kanade.presentation.search.ConsolidatedFranchiseBanner
 import eu.kanade.presentation.search.SearchAnimeGrid
 import eu.kanade.presentation.search.SearchEmptyState
 import eu.kanade.presentation.search.SearchFilterSheet
@@ -185,16 +184,6 @@ data class SearchTab(
                     }
                 },
             )
-
-            // Consolidated Franchise Metrics Banner & Explainer Box
-            if (groupedItems.isNotEmpty()) {
-                val franchiseCount = groupedItems.size
-                val seasonalCount = groupedItems.sumOf { it.seriesGroup?.installments?.size ?: 1 }
-                ConsolidatedFranchiseBanner(
-                    groupedCount = seasonalCount,
-                    franchiseCount = franchiseCount,
-                )
-            }
 
             // Suggestions tray when query is empty and no filters
             if (state.query.isBlank() && state.filters.isEmpty && !state.isLoading) {

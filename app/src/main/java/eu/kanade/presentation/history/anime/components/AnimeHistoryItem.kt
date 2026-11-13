@@ -75,7 +75,6 @@ fun AnimeHistoryItem(
             ),
         shape = CinematicTokens.ShapeCard,
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-        border = BorderStroke(1.dp, CinematicTokens.SubtleBorder.copy(alpha = 0.6f)),
     ) {
         Row(
             modifier = Modifier

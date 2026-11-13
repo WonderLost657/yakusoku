@@ -1,5 +1,8 @@
 package eu.kanade.tachiyomi.ui.entries.anime
 
+import eu.kanade.tachiyomi.ui.entries.anime.model.canonicalId
+import eu.kanade.tachiyomi.ui.entries.anime.model.requireSeasonSelection
+
 import android.content.Context
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
@@ -295,7 +298,8 @@ class AnimeScreenModel(
 
             val confirmedAnilistId = anime.getAnilistId()
             val anilistIdStr = confirmedAnilistId?.let { "anilist_$it" }
-            val initialInstallment = effectiveSeriesGroup?.installments?.firstOrNull {
+            val initialInstallment = effectiveSeriesGroup?.installments?.firstOrNull { it.canonicalId == confirmedAnilistId }
+                ?: effectiveSeriesGroup?.installments?.firstOrNull {
                 it.id == "animekai_${anime.url}" ||
                     it.id.removePrefix("animekai_") == anime.url ||
                     it.id == "anidb_${anime.url}" ||
@@ -307,7 +311,7 @@ class AnimeScreenModel(
                     ?: effectiveSeriesGroup?.relatedMedia?.firstOrNull { it.id == anilistIdStr }
             } else {
                 null
-            } ?: effectiveSeriesGroup?.defaultInstallment ?: effectiveSeriesGroup?.installments?.firstOrNull()
+            }
 
             // Show what we have earlier
             mutableState.update {
@@ -362,24 +366,21 @@ class AnimeScreenModel(
     }
 
     private var seasonSwitchJob: Job? = null
+    private var seasonSwitchRequestId = 0L
 
     fun switchSeasonInstallment(target: AnimeSeriesInstallment) {
         val current = successState ?: return
         val graph = current.anime.getFranchiseGraph()
         val activeId = current.anime.getAnilistId()
-        val targetId = target.canonicalAnilistId ?: target.id.removePrefix("anilist_").toIntOrNull()
-        val valid = runCatching {
-            require(graph != null && activeId != null && targetId != null) { "Canonical season identity is not ready" }
-            require(target.franchiseId == graph.franchiseId) { "Season belongs to another franchise" }
-            require(current.seriesGroup?.installments?.any { it.id == target.id && it.canonicalAnilistId == targetId } == true)
-            tachiyomi.domain.entries.anime.model.franchise.FranchiseIdentity.requireSeason(graph, activeId, targetId)
-        }
+        val targetId = target.canonicalId
+        val valid = runCatching { requireSeasonSelection(graph, activeId, current.seriesGroup, target) }
         if (valid.isFailure) {
             logcat(LogPriority.WARN) { "Rejected season mapping: anime=${current.anime.id}, target=${target.id}, franchise=${target.franchiseId}: ${valid.exceptionOrNull()?.message}" }
             screenModelScope.launch { snackbarHostState.showSnackbar("Season identity could not be verified. Current anime unchanged.") }
             return
         }
         if (current.selectedInstallment?.id == target.id && current.episodes.isNotEmpty() && !current.isSwitchingSeason) return
+        val switchRequestId = ++seasonSwitchRequestId
         seasonSwitchJob?.cancel()
         anilistJob?.cancel()
         ++anilistMetadataRequestId
@@ -420,11 +421,14 @@ class AnimeScreenModel(
                 currentAnimeId.value = destination.id
                 fetchAnilistMetadata(refreshed, force = true)
             } catch (e: CancellationException) {
+                if (switchRequestId == seasonSwitchRequestId) {
+                    updateSuccessState { it.copy(isSwitchingSeason = false) }
+                }
                 throw e
             } catch (e: Exception) {
                 logcat(LogPriority.WARN, e) { "Rejected season destination ${target.id}; preserving anime ${current.anime.id}" }
                 updateSuccessState { it.copy(isSwitchingSeason = false) }
-                snackbarHostState.showSnackbar("Unable to verify this season. Current anime unchanged.")
+                snackbarHostState.showSnackbar("No verified provider mapping for ${target.displayLabel}. Current season unchanged.")
             }
         }
     }

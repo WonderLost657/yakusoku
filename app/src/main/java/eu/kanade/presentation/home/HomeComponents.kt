@@ -308,34 +308,7 @@ fun AnimeHeroSlide(
                 overflow = TextOverflow.Ellipsis,
             )
 
-            // Japanese / Genre Subtitle in signature Coral
-            val japaneseTitle = item.alternateTitles.firstOrNull { alt ->
-                alt.any { c -> c in '\u3040'..'\u30ff' || c in '\u4e00'..'\u9faf' }
-            }
-            val subtitleGenre = buildString {
-                if (!japaneseTitle.isNullOrBlank()) {
-                    append(japaneseTitle)
-                    if (item.genres.isNotEmpty()) append(" • ")
-                }
-                if (item.genres.isNotEmpty()) {
-                    append(item.genres.take(2).joinToString(" / "))
-                }
-            }
-            if (subtitleGenre.isNotBlank()) {
-                Spacer(modifier = Modifier.height(3.dp))
-                Text(
-                    text = subtitleGenre,
-                    style = CinematicTokens.JapaneseSubtitleStyle.copy(
-                        color = CinematicTokens.PrimaryCoral,
-                        fontSize = 12.sp,
-                        letterSpacing = 0.sp,
-                    ),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(16.dp))
 
             // Stitch Action Buttons Row
             Row(
@@ -460,24 +433,10 @@ fun AnimeRankedContentRail(
                     modifier = Modifier.padding(bottom = 4.dp),
                     contentAlignment = Alignment.BottomStart,
                 ) {
-                    // Big stylized watermark number behind poster
-                    Text(
-                        text = "${index + 1}",
-                        style = CinematicTokens.DisplayHeroStyle.copy(
-                            fontSize = 110.sp,
-                            lineHeight = 110.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = CinematicTokens.ElevatedSurface.copy(alpha = 0.55f),
-                        ),
-                        modifier = Modifier
-                            .align(Alignment.BottomStart)
-                            .offset(x = (-8).dp, y = (-24).dp),
-                    )
-
                     AnimePosterCard(
                         item = item,
                         onClick = { onItemClick(item) },
-                        modifier = Modifier.padding(start = 24.dp),
+                        modifier = Modifier,
                     )
                 }
             }
@@ -539,25 +498,6 @@ fun AnimePosterCard(
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
-
-        // Subtitle (season count / format / year)
-        val seriesLabel = if (item.seriesGroup != null && item.seriesGroup.installments.size > 1) {
-            item.seriesGroup.seasonCountLabel
-        } else {
-            null
-        }
-        val subtitle = listOfNotNull(seriesLabel, item.genres.firstOrNull(), item.year).joinToString(" • ")
-        if (subtitle.isNotBlank()) {
-            Text(
-                text = subtitle,
-                style = CinematicTokens.cardSubtitleStyle().copy(
-                    fontSize = 12.sp,
-                    color = CinematicTokens.TextSecondary,
-                ),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
 
         // Recommendation explanation tag
         if (showExplanation && !item.explanation.isNullOrBlank()) {

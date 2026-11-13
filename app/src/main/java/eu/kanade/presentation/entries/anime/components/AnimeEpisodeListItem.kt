@@ -222,19 +222,6 @@ fun AnimeEpisodeListItem(
                     )
 
                     // Episode Summary (1 line)
-                    if (!summary.isNullOrBlank()) {
-                        Text(
-                            text = summary,
-                            style = CinematicTokens.BodySmallStyle.copy(
-                                color = CinematicTokens.TextSecondary.copy(alpha = 0.7f),
-                                fontSize = 11.sp,
-                                lineHeight = 14.sp,
-                            ),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-
                     // Bottom Status Row: Finished • Watched ... or in progress or date
                     Row(
                         modifier = Modifier

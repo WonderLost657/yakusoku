@@ -203,63 +203,7 @@ fun DiscoverySubFilterRow(
                 }
             }
         }
-        DiscoveryCategory.RECOMMENDED -> {
-            Row(
-                modifier = modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.AutoAwesome,
-                        contentDescription = null,
-                        tint = CinematicTokens.PrimaryCoral,
-                        modifier = Modifier.size(16.dp),
-                    )
-                    Text(
-                        text = if (isPersonalized) "Personalized for your watch taste" else "Popular catalog starter recommendations",
-                        style = CinematicTokens.LabelMediumStyle.copy(
-                            color = CinematicTokens.TextSecondary,
-                            fontWeight = FontWeight.Medium,
-                        ),
-                    )
-                }
-                if (totalCatalogCandidates > 0) {
-                    CinematicBadge(
-                        text = "$totalCatalogCandidates titles in pool",
-                        variant = CinematicBadgeVariant.Neutral,
-                    )
-                }
-            }
-        }
-        DiscoveryCategory.FRANCHISES -> {
-            Row(
-                modifier = modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.CollectionsBookmark,
-                    contentDescription = null,
-                    tint = CinematicTokens.PrimaryCoral,
-                    modifier = Modifier.size(16.dp),
-                )
-                Text(
-                    text = "Consolidated series, sequels, and canonical seasons",
-                    style = CinematicTokens.LabelMediumStyle.copy(
-                        color = CinematicTokens.TextSecondary,
-                        fontWeight = FontWeight.Medium,
-                    ),
-                )
-            }
-        }
+        DiscoveryCategory.RECOMMENDED, DiscoveryCategory.FRANCHISES -> Unit
         else -> Unit
     }
 }

@@ -587,7 +587,7 @@ private fun AnimeScreenSmallImpl(
                         ) {
                             AnimeSeasonSelector(
                                 seriesGroup = state.seriesGroup,
-                                selectedInstallment = state.selectedInstallment ?: state.seriesGroup.defaultInstallment,
+                                selectedInstallment = state.selectedInstallment,
                                 isSwitchingSeason = state.isSwitchingSeason,
                                 onSelectInstallment = onSelectSeasonInstallment,
                                 modifier = Modifier.ignorePadding(offsetGridPaddingPx),
@@ -969,7 +969,7 @@ fun AnimeScreenLargeImpl(
                                 ) {
                                     AnimeSeasonSelector(
                                         seriesGroup = state.seriesGroup,
-                                        selectedInstallment = state.selectedInstallment ?: state.seriesGroup.defaultInstallment,
+                                        selectedInstallment = state.selectedInstallment,
                                         isSwitchingSeason = state.isSwitchingSeason,
                                         onSelectInstallment = onSelectSeasonInstallment,
                                         modifier = Modifier.ignorePadding(offsetGridPaddingPx),

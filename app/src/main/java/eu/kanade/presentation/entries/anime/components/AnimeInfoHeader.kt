@@ -33,6 +33,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.Brush
 import androidx.compose.material.icons.filled.ExpandLess
@@ -212,14 +213,6 @@ fun AnimeActionRow(
     onEditCategory: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
-    val nextUpdateDays = remember(nextUpdate) {
-        if (nextUpdate != null) {
-            val now = Instant.now()
-            now.until(nextUpdate, ChronoUnit.DAYS).toInt().coerceAtLeast(0)
-        } else {
-            null
-        }
-    }
 
     Row(
         modifier = modifier
@@ -252,32 +245,27 @@ fun AnimeActionRow(
             )
         }
 
-        // 3. Expected Update Interval (only if in library and editable)
-        if (onEditIntervalClicked != null) {
-            val intervalTitle = when (nextUpdateDays) {
-                null -> stringResource(MR.strings.not_applicable)
-                0 -> stringResource(MR.strings.manga_interval_expected_update_soon)
-                else -> pluralStringResource(MR.plurals.day, count = nextUpdateDays, nextUpdateDays)
+        if (onEditIntervalClicked != null || onWebViewClicked != null || onWebViewLongClicked != null) {
+            var showSecondary by remember { mutableStateOf(false) }
+            Box {
+                androidx.compose.material3.IconButton(onClick = { showSecondary = true }) {
+                    Icon(androidx.compose.material.icons.Icons.Default.MoreVert, "More anime actions")
+                }
+                androidx.compose.material3.DropdownMenu(showSecondary, { showSecondary = false }) {
+                    if (onEditIntervalClicked != null) DropdownMenuItem(
+                        text = { Text("Update schedule") },
+                        onClick = { showSecondary = false; onEditIntervalClicked() },
+                    )
+                    if (onWebViewClicked != null) DropdownMenuItem(
+                        text = { Text(stringResource(MR.strings.action_web_view)) },
+                        onClick = { showSecondary = false; onWebViewClicked() },
+                    )
+                    if (onWebViewLongClicked != null) DropdownMenuItem(
+                        text = { Text("Open in browser") },
+                        onClick = { showSecondary = false; onWebViewLongClicked() },
+                    )
+                }
             }
-            CinematicTacticalButton(
-                title = intervalTitle,
-                icon = Icons.Outlined.Schedule,
-                tint = if (isUserIntervalMode) CinematicTokens.PrimaryCoral else CinematicTokens.TextSecondary,
-                onClick = onEditIntervalClicked,
-                modifier = Modifier.weight(1f),
-            )
-        }
-
-        // 4. Web View / Source Hub (only if source provides web url)
-        if (onWebViewClicked != null) {
-            CinematicTacticalButton(
-                title = stringResource(MR.strings.action_web_view),
-                icon = Icons.Outlined.Public,
-                tint = CinematicTokens.TextSecondary,
-                onClick = onWebViewClicked,
-                onLongClick = onWebViewLongClicked,
-                modifier = Modifier.weight(1f),
-            )
         }
     }
 }
@@ -383,7 +371,6 @@ fun ExpandableAnimeDescription(
         Surface(
             shape = RoundedCornerShape(12.dp),
             color = CinematicTokens.Surface,
-            border = BorderStroke(1.dp, CinematicTokens.SubtleBorder),
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 6.dp)
@@ -589,11 +576,6 @@ private fun AnimeAndSourceTitlesSmall(
             onClick = onCoverClick,
             topBadge = {
                 Column {
-                    CinematicTag(
-                        text = "4K UHD",
-                        backgroundColor = CinematicTokens.CoralContainer,
-                        textColor = CinematicTokens.PrimaryCoral,
-                    )
                     FeedbackMenu(FeedbackTarget.anime(anime))
                 }
             },
@@ -657,21 +639,6 @@ private fun ColumnScope.AnimeContentInfo(
 ) {
     val context = LocalContext.current
 
-    // Japanese / Kanji Title
-    val kanjiTitle = anilistMedia?.nativeTitle?.takeIf { it.isNotBlank() }
-    if (kanjiTitle != null) {
-        Text(
-            text = kanjiTitle,
-            style = CinematicTokens.JapaneseSubtitleStyle.copy(
-                color = CinematicTokens.PrimaryCoral,
-                fontWeight = FontWeight.SemiBold,
-            ),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            textAlign = textAlign ?: TextAlign.Start,
-        )
-    }
-
     // Main Title
     Text(
         text = title.ifBlank { stringResource(MR.strings.unknown_title) },
@@ -692,6 +659,12 @@ private fun ColumnScope.AnimeContentInfo(
         textAlign = textAlign,
     )
 
+    var metadataExpanded by rememberSaveable { mutableStateOf(false) }
+    androidx.compose.material3.TextButton(onClick = { metadataExpanded = !metadataExpanded }) {
+        Text(if (metadataExpanded) "Hide details" else "Details")
+    }
+    androidx.compose.animation.AnimatedVisibility(visible = metadataExpanded) {
+        Column {
     // Subtitle / Romaji / English Title
     val altSubtitle = if (!anilistMedia?.romajiTitle.isNullOrBlank() && anilistMedia?.romajiTitle != title) {
         anilistMedia?.romajiTitle
@@ -757,6 +730,9 @@ private fun ColumnScope.AnimeContentInfo(
                 backgroundColor = CinematicTokens.SurfaceContainer,
                 textColor = CinematicTokens.PrimaryCoral,
             )
+        }
+    }
+
         }
     }
 

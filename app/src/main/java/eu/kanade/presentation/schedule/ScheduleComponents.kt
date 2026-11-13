@@ -298,25 +298,7 @@ fun ScheduleTimezoneBar(
             }
         }
 
-        // Sub & Dub / Broadcast source pill
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Text(
-                text = "SUB & DUB",
-                style = CinematicTokens.LabelTagStyle.copy(
-                    fontSize = 10.sp,
-                    color = CinematicTokens.TextSecondary,
-                ),
-            )
-            Box(
-                modifier = Modifier
-                    .size(6.dp)
-                    .clip(CircleShape)
-                    .background(CinematicTokens.AccentGold),
-            )
-        }
+
     }
 }
 

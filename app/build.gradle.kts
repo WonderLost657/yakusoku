@@ -123,6 +123,8 @@ android {
         getByName("benchmark").res.srcDirs("src/debug/res")
     }
 
+    testOptions { unitTests.isIncludeAndroidResources = true }
+
     splits {
         abi {
             isEnable = true
@@ -327,6 +329,10 @@ dependencies {
     implementation(libs.bundles.shizuku)
 
     // Tests
+    testImplementation("androidx.compose.ui:ui-test-junit4")
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
+    testImplementation("org.robolectric:robolectric:4.14.1")
+    testRuntimeOnly("org.junit.vintage:junit-vintage-engine:5.11.4")
     testImplementation(libs.bundles.test)
 
     // For detecting memory leaks; see https://square.github.io/leakcanary/

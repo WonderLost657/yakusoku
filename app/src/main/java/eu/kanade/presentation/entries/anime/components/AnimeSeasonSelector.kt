@@ -22,6 +22,9 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.platform.testTag
+import eu.kanade.tachiyomi.ui.entries.anime.model.canonicalId
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.semantics
@@ -45,12 +48,13 @@ fun AnimeSeasonSelector(
     if (seriesGroup.installments.size <= 1) return
     // Never infer selection from a position or silently show a different season.
     val current = selectedInstallment
-    var expanded by remember(seriesGroup.seriesId, current?.canonicalAnilistId, current?.id) { mutableStateOf(false) }
+    var expanded by rememberSaveable(seriesGroup.seriesId) { mutableStateOf(false) }
+    LaunchedEffect(current?.canonicalId) { expanded = false }
     Box(modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
         OutlinedButton(
             onClick = { expanded = !expanded },
             enabled = !isSwitchingSeason,
-            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).semantics {
+            modifier = Modifier.testTag("season_trigger").fillMaxWidth().heightIn(min = 48.dp).semantics {
                 stateDescription = when {
                     isSwitchingSeason -> "Loading season"
                     expanded -> "Expanded"
@@ -72,12 +76,12 @@ fun AnimeSeasonSelector(
         DropdownMenu(
             expanded = expanded && !isSwitchingSeason,
             onDismissRequest = { expanded = false },
-            modifier = Modifier.heightIn(max = 360.dp).widthIn(max = 360.dp),
+            modifier = Modifier.testTag("season_menu").heightIn(max = 360.dp).widthIn(max = 360.dp),
         ) {
             seriesGroup.installments.forEach { installment ->
                 key(installment.canonicalAnilistId, installment.id) {
-                    val isSelected = current != null && if (current.canonicalAnilistId != null) {
-                        installment.canonicalAnilistId == current.canonicalAnilistId
+                    val isSelected = current != null && if (current.canonicalId != null) {
+                        installment.canonicalId == current.canonicalId
                     } else installment.id == current.id
                     DropdownMenuItem(
                         text = {
@@ -85,12 +89,14 @@ fun AnimeSeasonSelector(
                                 Text(installment.displayLabel, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                 if (installment.relationshipType == RelationshipType.UPCOMING) {
                                     Text("Upcoming", style = MaterialTheme.typography.labelMedium)
+                                } else if (installment.canonicalId == null || installment.franchiseId == null) {
+                                    Text("Identity not verified", style = MaterialTheme.typography.labelMedium)
                                 }
                             }
                         },
                         trailingIcon = { if (isSelected) Icon(Icons.Default.Check, null) },
-                        modifier = Modifier.semantics { selected = isSelected },
-                        enabled = installment.canonicalAnilistId != null,
+                        modifier = Modifier.testTag("season_${installment.id}").semantics { selected = isSelected },
+                        enabled = installment.canonicalId != null && installment.franchiseId != null && installment.relationshipType != RelationshipType.UPCOMING,
                         onClick = {
                             expanded = false
                             if (!isSelected) onSelectInstallment(installment)

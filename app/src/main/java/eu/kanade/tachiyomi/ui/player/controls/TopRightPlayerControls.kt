@@ -39,7 +39,11 @@ import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material3.IconButton
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -91,21 +95,13 @@ fun TopRightPlayerControls(
     modifier: Modifier = Modifier,
 ) {
     val clickEvent = LocalPlayerButtonsClickEvent.current
+    var showSecondary by remember { mutableStateOf(false) }
 
     Row(
         modifier = modifier.horizontalScroll(rememberScrollState()),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        feedback()
-        AutoPlaySwitch(
-            isChecked = autoPlayEnabled,
-            onToggleAutoPlay = onToggleAutoPlay,
-            modifier = Modifier
-                .padding(end = 4.dp)
-                .sizeIn(minWidth = 48.dp, minHeight = 48.dp),
-        )
-
         // Authoritative Stitch Audio Selector Pill
         FrostedTrackPill(
             icon = Icons.Filled.GraphicEq,
@@ -192,6 +188,14 @@ fun TopRightPlayerControls(
             }
         }
 
+        IconButton(onClick = { clickEvent(); showSecondary = !showSecondary },
+            modifier = Modifier.semantics { stateDescription = if (showSecondary) "Expanded" else "Collapsed" }) {
+            Icon(Icons.Default.Tune, "More playback controls", tint = CinematicTokens.TextPrimary)
+        }
+        if (showSecondary) {
+            feedback()
+            AutoPlaySwitch(isChecked = autoPlayEnabled, onToggleAutoPlay = onToggleAutoPlay,
+                modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp))
         if (isEpisodeOnline == true) {
             CinematicIconButton(
                 icon = Icons.Default.HighQuality,
@@ -216,6 +220,8 @@ fun TopRightPlayerControls(
                 containerColor = CinematicTokens.SurfaceContainerLowest.copy(alpha = 0.60f),
                 border = BorderStroke(1.dp, CinematicTokens.SubtleBorder.copy(alpha = 0.6f)),
             )
+        }
+
         }
 
         CinematicIconButton(
