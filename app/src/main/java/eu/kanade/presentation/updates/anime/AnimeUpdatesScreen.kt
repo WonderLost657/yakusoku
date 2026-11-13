@@ -14,9 +14,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.util.fastAll
 import androidx.compose.ui.util.fastAny
-import eu.kanade.presentation.entries.anime.components.EpisodeDownloadAction
 import eu.kanade.presentation.entries.components.EntryBottomActionMenu
-import eu.kanade.tachiyomi.data.download.anime.model.AnimeDownload
 import eu.kanade.tachiyomi.ui.player.settings.PlayerPreferences
 import eu.kanade.tachiyomi.ui.updates.anime.AnimeUpdatesItem
 import eu.kanade.tachiyomi.ui.updates.anime.AnimeUpdatesScreenModel
@@ -42,7 +40,6 @@ fun AnimeUpdateScreen(
     onSelectAll: (Boolean) -> Unit,
     onInvertSelection: () -> Unit,
     onUpdateLibrary: () -> Boolean,
-    onDownloadEpisode: (List<AnimeUpdatesItem>, EpisodeDownloadAction) -> Unit,
     onMultiBookmarkClicked: (List<AnimeUpdatesItem>, bookmark: Boolean) -> Unit,
     onMultiFillermarkClicked: (List<AnimeUpdatesItem>, fillermark: Boolean) -> Unit,
     onMultiMarkAsSeenClicked: (List<AnimeUpdatesItem>, seen: Boolean) -> Unit,
@@ -56,7 +53,6 @@ fun AnimeUpdateScreen(
         bottomBar = {
             AnimeUpdatesBottomBar(
                 selected = state.selected,
-                onDownloadEpisode = onDownloadEpisode,
                 onMultiBookmarkClicked = onMultiBookmarkClicked,
                 onMultiFillermarkClicked = onMultiFillermarkClicked,
                 onMultiMarkAsSeenClicked = onMultiMarkAsSeenClicked,
@@ -102,7 +98,6 @@ fun AnimeUpdateScreen(
                             onUpdateSelected = onUpdateSelected,
                             onClickCover = onClickCover,
                             onClickUpdate = onOpenEpisode,
-                            onDownloadEpisode = onDownloadEpisode,
                         )
                     }
                 }
@@ -114,7 +109,6 @@ fun AnimeUpdateScreen(
 @Composable
 private fun AnimeUpdatesBottomBar(
     selected: List<AnimeUpdatesItem>,
-    onDownloadEpisode: (List<AnimeUpdatesItem>, EpisodeDownloadAction) -> Unit,
     onMultiBookmarkClicked: (List<AnimeUpdatesItem>, bookmark: Boolean) -> Unit,
     onMultiFillermarkClicked: (List<AnimeUpdatesItem>, fillermark: Boolean) -> Unit,
     onMultiMarkAsSeenClicked: (List<AnimeUpdatesItem>, seen: Boolean) -> Unit,
@@ -143,14 +137,9 @@ private fun AnimeUpdatesBottomBar(
         onMarkAsUnviewedClicked = {
             onMultiMarkAsSeenClicked(selected, false)
         }.takeIf { selected.fastAny { it.update.seen || it.update.lastSecondSeen > 0L } },
-        onDownloadClicked = {
-            onDownloadEpisode(selected, EpisodeDownloadAction.START)
-        }.takeIf {
-            selected.fastAny { it.downloadStateProvider() != AnimeDownload.State.DOWNLOADED }
-        },
         onDeleteClicked = {
             onMultiDeleteClicked(selected)
-        }.takeIf { selected.fastAny { it.downloadStateProvider() == AnimeDownload.State.DOWNLOADED } },
+        }.takeIf { selected.fastAny { it.isDownloaded } },
         onExternalClicked = {
             onOpenEpisode(selected[0], true)
         }.takeIf { !playerPreferences.alwaysUseExternalPlayer().get() && selected.size == 1 },

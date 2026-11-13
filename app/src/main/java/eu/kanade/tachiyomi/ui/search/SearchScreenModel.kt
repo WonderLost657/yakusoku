@@ -240,7 +240,7 @@ class SearchScreenModel(
                             HomeMediaItem(
                                 id = id,
                                 title = sAnime.title,
-                                coverUrl = sAnime.thumbnail_url ?: matchedAnilist?.coverImageUrl,
+                                coverUrl = matchedAnilist?.coverImageUrl ?: sAnime.thumbnail_url,
                                 bannerUrl = matchedAnilist?.bannerImageUrl,
                                 description = sAnime.description ?: matchedAnilist?.description,
                                 score = extractScoreFromDescription(sAnime.description) ?: matchedAnilist?.averageScore?.let { "$it%" },

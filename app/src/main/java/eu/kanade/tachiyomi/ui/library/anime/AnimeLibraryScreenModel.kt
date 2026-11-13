@@ -18,7 +18,6 @@ import eu.kanade.domain.base.BasePreferences
 import eu.kanade.domain.entries.anime.interactor.UpdateAnime
 import eu.kanade.domain.items.episode.interactor.SetSeenStatus
 import eu.kanade.presentation.components.SEARCH_DEBOUNCE_MILLIS
-import eu.kanade.presentation.entries.DownloadAction
 import eu.kanade.presentation.library.components.LibraryToolbarTitle
 import eu.kanade.tachiyomi.animesource.model.SAnime
 import eu.kanade.tachiyomi.animesource.online.AnimeHttpSource
@@ -60,7 +59,6 @@ import tachiyomi.domain.entries.anime.interactor.GetLibraryAnime
 import tachiyomi.domain.entries.anime.model.Anime
 import tachiyomi.domain.entries.anime.model.AnimeUpdate
 import tachiyomi.domain.entries.applyFilter
-import tachiyomi.domain.history.anime.interactor.GetNextEpisodes
 import tachiyomi.domain.items.episode.interactor.GetEpisodesByAnimeId
 import tachiyomi.domain.items.episode.model.Episode
 import tachiyomi.domain.library.anime.LibraryAnime
@@ -85,7 +83,6 @@ class AnimeLibraryScreenModel(
     private val getLibraryAnime: GetLibraryAnime = Injekt.get(),
     private val getCategories: GetVisibleAnimeCategories = Injekt.get(),
     private val getTracksPerAnime: GetTracksPerAnime = Injekt.get(),
-    private val getNextEpisodes: GetNextEpisodes = Injekt.get(),
     private val getEpisodesByAnimeId: GetEpisodesByAnimeId = Injekt.get(),
     private val setSeenStatus: SetSeenStatus = Injekt.get(),
     private val updateAnime: UpdateAnime = Injekt.get(),
@@ -461,36 +458,6 @@ class AnimeLibraryScreenModel(
         val nimeCategories = animes.map { getCategories.await(it.id).toSet() }
         val common = nimeCategories.reduce { set1, set2 -> set1.intersect(set2) }
         return nimeCategories.flatten().distinct().subtract(common)
-    }
-
-    fun runDownloadActionSelection(action: DownloadAction) {
-        clearSelection()
-    }
-
-    /**
-     * Queues the amount specified of unseen episodes from the list of animes given.
-     *
-     * @param animes the list of anime.
-     * @param amount the amount to queue or null to queue all
-     */
-    private fun downloadUnseenEpisodes(animes: List<Anime>, amount: Int?) {
-        screenModelScope.launchNonCancellable {
-            animes.forEach { anime ->
-                val episodes = getNextEpisodes.await(anime.id)
-                    .fastFilterNot { episode ->
-                        downloadManager.getQueuedDownloadOrNull(episode.id) != null ||
-                            downloadManager.isEpisodeDownloaded(
-                                episode.name,
-                                episode.scanlator,
-                                anime.title,
-                                anime.source,
-                            )
-                    }
-                    .let { if (amount != null) it.take(amount) else it }
-
-                downloadManager.downloadEpisodes(anime, episodes)
-            }
-        }
     }
 
     /**

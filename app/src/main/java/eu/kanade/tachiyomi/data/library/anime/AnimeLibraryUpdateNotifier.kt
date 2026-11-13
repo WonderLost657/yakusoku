@@ -18,7 +18,6 @@ import eu.kanade.presentation.util.formatEpisodeNumber
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.core.common.Constants
 import eu.kanade.tachiyomi.core.security.SecurityPreferences
-import eu.kanade.tachiyomi.data.download.anime.AnimeDownloader
 import eu.kanade.tachiyomi.data.notification.NotificationHandler
 import eu.kanade.tachiyomi.data.notification.NotificationReceiver
 import eu.kanade.tachiyomi.data.notification.Notifications
@@ -127,7 +126,7 @@ class AnimeLibraryUpdateNotifier(
                 ),
             )
             setSmallIcon(R.drawable.ic_warning_white_24dp)
-            setTimeoutAfter(AnimeDownloader.WARNING_NOTIF_TIMEOUT_MS)
+            setTimeoutAfter(WARNING_NOTIF_TIMEOUT_MS)
             setContentIntent(NotificationHandler.openUrl(context, HELP_WARNING_URL))
         }
     }
@@ -155,7 +154,7 @@ class AnimeLibraryUpdateNotifier(
                     .bigText(context.stringResource(MR.strings.notification_size_warning)),
             )
             setSmallIcon(R.drawable.ic_warning_white_24dp)
-            setTimeoutAfter(AnimeDownloader.WARNING_NOTIF_TIMEOUT_MS)
+            setTimeoutAfter(WARNING_NOTIF_TIMEOUT_MS)
             setContentIntent(NotificationHandler.openUrl(context, HELP_WARNING_URL))
         }
     }
@@ -290,20 +289,6 @@ class AnimeLibraryUpdateNotifier(
                     Notifications.ID_NEW_EPISODES,
                 ),
             )
-            // Download chapters action
-            // Only add the action when chapters is within threshold
-            if (episodes.size <= AnimeDownloader.EPISODES_PER_SOURCE_QUEUE_WARNING_THRESHOLD) {
-                addAction(
-                    android.R.drawable.stat_sys_download_done,
-                    context.stringResource(MR.strings.action_download),
-                    NotificationReceiver.downloadEpisodesPendingBroadcast(
-                        context,
-                        anime,
-                        episodes,
-                        Notifications.ID_NEW_CHAPTERS,
-                    ),
-                )
-            }
         }.build()
     }
 
@@ -402,6 +387,7 @@ class AnimeLibraryUpdateNotifier(
     }
 
     companion object {
+        const val WARNING_NOTIF_TIMEOUT_MS = 30_000L
         const val HELP_WARNING_URL =
             "https://aniyomi.org/docs/faq/library#why-am-i-warned-about-large-bulk-updates-and-downloads"
     }

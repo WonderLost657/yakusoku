@@ -7,6 +7,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.painter.ColorPainter
 import androidx.compose.ui.layout.ContentScale
@@ -49,6 +50,7 @@ enum class ItemCover(val ratio: Float) {
                     },
                 ),
             contentScale = ContentScale.Crop,
+            filterQuality = FilterQuality.Medium,
         )
     }
 }

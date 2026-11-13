@@ -69,6 +69,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.Layout
@@ -83,8 +84,12 @@ import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.crossfade
+import eu.kanade.domain.entries.anime.model.hasCustomBackground
+import eu.kanade.domain.entries.anime.model.hasCustomCover
 import eu.kanade.presentation.components.DropdownMenu
 import eu.kanade.presentation.entries.components.DotSeparatorText
+import uy.kohesive.injekt.Injekt
+import uy.kohesive.injekt.api.get
 import eu.kanade.presentation.theme.CinematicGenreChip
 import eu.kanade.presentation.theme.CinematicPosterCard
 import eu.kanade.presentation.theme.CinematicPrimaryButton
@@ -131,7 +136,7 @@ fun AnimeInfoBox(
 ) {
     Box(modifier = modifier) {
         // Hero Backdrop Visual with Directional Gradient Scrims into ground surface
-        val backdropImageModel = anilistMedia?.bannerImageUrl ?: anime
+        val backdropImageModel = if (anime.hasCustomBackground()) anime else anilistMedia?.bannerImageUrl ?: anime
         val scrimColor = MaterialTheme.colorScheme.background
         Box(
             modifier = Modifier
@@ -146,6 +151,7 @@ fun AnimeInfoBox(
                     .build(),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
+                filterQuality = FilterQuality.Medium,
                 modifier = Modifier
                     .matchParentSize()
                     .drawWithContent {
@@ -153,7 +159,6 @@ fun AnimeInfoBox(
                         // Cinematic hero scrim: top dark → transparent → bottom surface fade
                         drawRect(brush = CinematicTokens.heroScrim(scrimColor))
                     }
-                    .blur(1.dp)
                     .alpha(0.45f),
             )
         }
@@ -509,6 +514,7 @@ private fun AnimeAndSourceTitlesLarge(
             .padding(start = 16.dp, top = appBarPadding + 16.dp, end = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+        val coverModel = if (anime.hasCustomCover(Injekt.get())) anime else anilistMedia?.coverImageUrl ?: anime
         CinematicPosterCard(
             width = 160.dp,
             aspectRatio = CinematicTokens.PosterAspectRatio,
@@ -525,11 +531,12 @@ private fun AnimeAndSourceTitlesLarge(
         ) {
             AsyncImage(
                 model = ImageRequest.Builder(LocalContext.current)
-                    .data(anime)
+                    .data(coverModel)
                     .crossfade(true)
                     .build(),
                 contentDescription = stringResource(MR.strings.manga_cover),
                 contentScale = ContentScale.Crop,
+                filterQuality = FilterQuality.Medium,
                 modifier = Modifier.fillMaxSize(),
             )
         }
@@ -571,6 +578,7 @@ private fun AnimeAndSourceTitlesSmall(
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalAlignment = Alignment.Bottom,
     ) {
+        val coverModel = if (anime.hasCustomCover(Injekt.get())) anime else anilistMedia?.coverImageUrl ?: anime
         // 2:3 Vertical Poster Card
         CinematicPosterCard(
             width = 112.dp,
@@ -595,11 +603,12 @@ private fun AnimeAndSourceTitlesSmall(
         ) {
             AsyncImage(
                 model = ImageRequest.Builder(LocalContext.current)
-                    .data(anime)
+                    .data(coverModel)
                     .crossfade(true)
                     .build(),
                 contentDescription = stringResource(MR.strings.manga_cover),
                 contentScale = ContentScale.Crop,
+                filterQuality = FilterQuality.Medium,
                 modifier = Modifier.fillMaxSize(),
             )
         }

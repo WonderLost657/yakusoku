@@ -73,7 +73,6 @@ fun EntryToolbar(
                     expanded = downloadExpanded,
                     onDismissRequest = onDismissRequest,
                     onDownloadClicked = onClickDownload,
-                    isManga = isManga,
                 )
             }
 

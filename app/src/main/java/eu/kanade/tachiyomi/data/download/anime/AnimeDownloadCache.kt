@@ -83,6 +83,10 @@ class AnimeDownloadCache(
      */
     private val renewInterval = 1.hours.inWholeMilliseconds
 
+    companion object {
+        const val TMP_DIR_SUFFIX = "_tmp"
+    }
+
     /**
      * The last time the cache was refreshed.
      */
@@ -371,7 +375,7 @@ class AnimeDownloadCache(
                                 .mapNotNull {
                                     when {
                                         // Ignore incomplete downloads
-                                        it.name?.endsWith(AnimeDownloader.TMP_DIR_SUFFIX) == true -> null
+                                        it.name?.endsWith(TMP_DIR_SUFFIX) == true -> null
                                         // Folder of videos
                                         it.isDirectory -> it.name
                                         // MP4 files

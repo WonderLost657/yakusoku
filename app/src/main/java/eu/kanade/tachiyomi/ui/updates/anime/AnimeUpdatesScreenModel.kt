@@ -10,15 +10,12 @@ import eu.kanade.core.preference.asState
 import eu.kanade.core.util.addOrRemove
 import eu.kanade.core.util.insertSeparators
 import eu.kanade.domain.items.episode.interactor.SetSeenStatus
-import eu.kanade.presentation.entries.anime.components.EpisodeDownloadAction
 import eu.kanade.presentation.updates.anime.AnimeUpdatesUiModel
 import eu.kanade.tachiyomi.data.download.anime.AnimeDownloadCache
 import eu.kanade.tachiyomi.data.download.anime.AnimeDownloadManager
-import eu.kanade.tachiyomi.data.download.anime.model.AnimeDownload
 import eu.kanade.tachiyomi.data.library.anime.AnimeLibraryUpdateJob
 import eu.kanade.tachiyomi.util.lang.toLocalDate
 import kotlinx.collections.immutable.PersistentList
-import kotlinx.collections.immutable.mutate
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toPersistentList
 import kotlinx.coroutines.channels.Channel
@@ -27,7 +24,6 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -35,7 +31,6 @@ import logcat.LogPriority
 import tachiyomi.core.common.util.lang.launchIO
 import tachiyomi.core.common.util.lang.launchNonCancellable
 import tachiyomi.core.common.util.system.logcat
-import tachiyomi.domain.download.service.DownloadPreferences
 import tachiyomi.domain.entries.anime.interactor.GetAnime
 import tachiyomi.domain.items.episode.interactor.GetEpisode
 import tachiyomi.domain.items.episode.interactor.UpdateEpisode
@@ -59,7 +54,6 @@ class AnimeUpdatesScreenModel(
     private val getEpisode: GetEpisode = Injekt.get(),
     private val libraryPreferences: LibraryPreferences = Injekt.get(),
     val snackbarHostState: SnackbarHostState = SnackbarHostState(),
-    downloadPreferences: DownloadPreferences = Injekt.get(),
 ) : StateScreenModel<AnimeUpdatesScreenModel.State>(State()) {
 
     private val _events: Channel<Event> = Channel(Int.MAX_VALUE)
@@ -67,7 +61,6 @@ class AnimeUpdatesScreenModel(
 
     val lastUpdated by libraryPreferences.lastUpdatedTimestamp().asState(screenModelScope)
 
-    val useExternalDownloader = downloadPreferences.useExternalDownloader().get()
 
     // First and last selected index in list
     private val selectedPositions: Array<Int> = arrayOf(-1, -1)
@@ -81,8 +74,7 @@ class AnimeUpdatesScreenModel(
             combine(
                 getUpdates.subscribe(limit).distinctUntilChanged(),
                 downloadCache.changes,
-                downloadManager.queueState,
-            ) { updates, _, _ -> updates }
+            ) { updates, _ -> updates }
                 .catch {
                     logcat(LogPriority.ERROR, it)
                     _events.send(Event.InternalError)
@@ -97,32 +89,20 @@ class AnimeUpdatesScreenModel(
                 }
         }
 
-        screenModelScope.launchIO {
-            merge(downloadManager.statusFlow(), downloadManager.progressFlow())
-                .catch { logcat(LogPriority.ERROR, it) }
-                .collect(this@AnimeUpdatesScreenModel::updateDownloadState)
-        }
     }
 
     private fun List<AnimeUpdatesWithRelations>.toUpdateItems(): PersistentList<AnimeUpdatesItem> {
         return this
             .map { update ->
-                val activeDownload = downloadManager.getQueuedDownloadOrNull(update.episodeId)
                 val downloaded = downloadManager.isEpisodeDownloaded(
                     update.episodeName,
                     update.scanlator,
                     update.animeTitle,
                     update.sourceId,
                 )
-                val downloadState = when {
-                    activeDownload != null -> activeDownload.status
-                    downloaded -> AnimeDownload.State.DOWNLOADED
-                    else -> AnimeDownload.State.NOT_DOWNLOADED
-                }
                 AnimeUpdatesItem(
                     update = update,
-                    downloadStateProvider = { downloadState },
-                    downloadProgressProvider = { activeDownload?.progress ?: 0 },
+                    isDownloaded = downloaded,
                     selected = update.episodeId in selectedEpisodeIds,
                 )
             }
@@ -135,60 +115,6 @@ class AnimeUpdatesScreenModel(
             _events.send(Event.LibraryUpdateTriggered(started))
         }
         return started
-    }
-
-    /**
-     * Update status of episodes.
-     *
-     * @param download download object containing progress.
-     */
-    private fun updateDownloadState(download: AnimeDownload) {
-        mutableState.update { state ->
-            val newItems = state.items.mutate { list ->
-                val modifiedIndex = list.indexOfFirst { it.update.episodeId == download.episode.id }
-                if (modifiedIndex < 0) return@mutate
-
-                val item = list[modifiedIndex]
-                list[modifiedIndex] = item.copy(
-                    downloadStateProvider = { download.status },
-                    downloadProgressProvider = { download.progress },
-                )
-            }
-            state.copy(items = newItems)
-        }
-    }
-
-    fun downloadEpisodes(items: List<AnimeUpdatesItem>, action: EpisodeDownloadAction) {
-        if (items.isEmpty()) return
-        screenModelScope.launch {
-            when (action) {
-                EpisodeDownloadAction.START,
-                EpisodeDownloadAction.START_NOW,
-                EpisodeDownloadAction.SHOW_QUALITIES -> Unit
-                EpisodeDownloadAction.CANCEL -> {
-                    val episodeId = items.singleOrNull()?.update?.episodeId ?: return@launch
-                    cancelDownload(episodeId)
-                }
-                EpisodeDownloadAction.DELETE -> {
-                    deleteEpisodes(items)
-                }
-                EpisodeDownloadAction.SHOW_QUALITIES -> {
-                    val update = items.singleOrNull()?.update ?: return@launch
-                    showQualitiesDialog(update)
-                }
-            }
-            toggleAllSelection(false)
-        }
-    }
-
-    private fun startDownloadingNow(episodeId: Long) {
-        downloadManager.startDownloadNow(episodeId)
-    }
-
-    private fun cancelDownload(episodeId: Long) {
-        val activeDownload = downloadManager.getQueuedDownloadOrNull(episodeId) ?: return
-        downloadManager.cancelQueuedDownloads(listOf(activeDownload))
-        updateDownloadState(activeDownload.apply { status = AnimeDownload.State.NOT_DOWNLOADED })
     }
 
     /**
@@ -237,24 +163,6 @@ class AnimeUpdatesScreenModel(
     }
 
     /**
-     * Downloads the given list of episodes with the manager.
-     * @param updatesItem the list of episodes to download.
-     */
-    private fun downloadEpisodes(updatesItem: List<AnimeUpdatesItem>, alt: Boolean = false) {
-        screenModelScope.launchNonCancellable {
-            val groupedUpdates = updatesItem.groupBy { it.update.animeId }.values
-            for (updates in groupedUpdates) {
-                val animeId = updates.first().update.animeId
-                val anime = getAnime.await(animeId) ?: continue
-                // Don't download if source isn't available
-                sourceManager.get(anime.source) ?: continue
-                val episodes = updates.mapNotNull { getEpisode.await(it.update.episodeId) }
-                downloadManager.downloadEpisodes(anime, episodes, true, alt)
-            }
-        }
-    }
-
-    /**
      * Delete selected episodes
      *
      * @param updatesItem list of episodes
@@ -276,17 +184,6 @@ class AnimeUpdatesScreenModel(
 
     fun showConfirmDeleteEpisodes(updatesItem: List<AnimeUpdatesItem>) {
         setDialog(Dialog.DeleteConfirmation(updatesItem))
-    }
-
-    private fun showQualitiesDialog(update: AnimeUpdatesWithRelations) {
-        setDialog(
-            Dialog.ShowQualities(
-                update.episodeName,
-                update.episodeId,
-                update.animeId,
-                update.sourceId,
-            ),
-        )
     }
 
     fun toggleSelection(
@@ -412,12 +309,6 @@ class AnimeUpdatesScreenModel(
 
     sealed interface Dialog {
         data class DeleteConfirmation(val toDelete: List<AnimeUpdatesItem>) : Dialog
-        data class ShowQualities(
-            val episodeTitle: String,
-            val episodeId: Long,
-            val animeId: Long,
-            val sourceId: Long,
-        ) : Dialog
     }
 
     sealed interface Event {
@@ -429,7 +320,6 @@ class AnimeUpdatesScreenModel(
 @Immutable
 data class AnimeUpdatesItem(
     val update: AnimeUpdatesWithRelations,
-    val downloadStateProvider: () -> AnimeDownload.State,
-    val downloadProgressProvider: () -> Int,
+    val isDownloaded: Boolean,
     val selected: Boolean = false,
 )

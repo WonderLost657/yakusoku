@@ -37,10 +37,7 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.outlined.BookmarkAdd
 import androidx.compose.material.icons.outlined.BookmarkRemove
-import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Done
-import androidx.compose.material.icons.outlined.Download
-import androidx.compose.material.icons.outlined.FileDownloadOff
 import androidx.compose.material.icons.outlined.RemoveDone
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.Icon
@@ -53,6 +50,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -67,7 +65,6 @@ import coil3.request.crossfade
 import eu.kanade.presentation.theme.CinematicLinearProgressIndicator
 import eu.kanade.presentation.theme.CinematicTag
 import eu.kanade.presentation.theme.CinematicTokens
-import eu.kanade.tachiyomi.data.download.anime.model.AnimeDownload
 import me.saket.swipe.SwipeableActionsBox
 import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.i18n.MR
@@ -91,14 +88,10 @@ fun AnimeEpisodeListItem(
     fillermark: Boolean,
     selected: Boolean,
     isAnyEpisodeSelected: Boolean,
-    downloadIndicatorEnabled: Boolean,
-    downloadStateProvider: () -> AnimeDownload.State,
-    downloadProgressProvider: () -> Int,
     episodeSwipeStartAction: LibraryPreferences.EpisodeSwipeAction,
     episodeSwipeEndAction: LibraryPreferences.EpisodeSwipeAction,
     onLongClick: () -> Unit,
     onClick: () -> Unit,
-    onDownloadClick: ((EpisodeDownloadAction) -> Unit)?,
     onEpisodeSwipe: (LibraryPreferences.EpisodeSwipeAction) -> Unit,
     modifier: Modifier = Modifier,
     episodeNumber: Double = 0.0,
@@ -111,7 +104,6 @@ fun AnimeEpisodeListItem(
         seen = seen,
         bookmark = bookmark,
         fillermark = fillermark,
-        downloadState = downloadStateProvider(),
         background = CinematicTokens.SecondaryContainer,
         onSwipe = { onEpisodeSwipe(episodeSwipeStartAction) },
     )
@@ -120,7 +112,6 @@ fun AnimeEpisodeListItem(
         seen = seen,
         bookmark = bookmark,
         fillermark = fillermark,
-        downloadState = downloadStateProvider(),
         background = CinematicTokens.SecondaryContainer,
         onSwipe = { onEpisodeSwipe(episodeSwipeEndAction) },
     )
@@ -187,7 +178,7 @@ fun AnimeEpisodeListItem(
                     modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
-                    // Top row: EPISODE 01 + Download / Bookmark icons
+                    // Top row: EPISODE 01 + Bookmark icon
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -210,12 +201,8 @@ fun AnimeEpisodeListItem(
                             ),
                         )
 
-                        BookmarkDownloadIcons(
+                        BookmarkIcon(
                             bookmark = bookmark,
-                            downloadIndicatorEnabled = downloadIndicatorEnabled,
-                            downloadStateProvider = downloadStateProvider,
-                            downloadProgressProvider = downloadProgressProvider,
-                            onDownloadClick = onDownloadClick,
                         )
                     }
 
@@ -320,6 +307,7 @@ private fun Episode169Thumbnail(
                     .build(),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
+                filterQuality = FilterQuality.Medium,
                 modifier = Modifier.matchParentSize(),
             )
         }
@@ -460,7 +448,6 @@ private fun getSwipeAction(
     seen: Boolean,
     bookmark: Boolean,
     fillermark: Boolean,
-    downloadState: AnimeDownload.State,
     background: Color,
     onSwipe: () -> Unit,
 ): me.saket.swipe.SwipeAction? {
@@ -481,15 +468,6 @@ private fun getSwipeAction(
             icon = Icons.Outlined.Done,
             background = background,
             isUndo = fillermark,
-            onSwipe = onSwipe,
-        )
-        LibraryPreferences.EpisodeSwipeAction.Download -> swipeAction(
-            icon = when (downloadState) {
-                AnimeDownload.State.NOT_DOWNLOADED, AnimeDownload.State.ERROR -> Icons.Outlined.Download
-                AnimeDownload.State.QUEUE, AnimeDownload.State.DOWNLOADING -> Icons.Outlined.FileDownloadOff
-                AnimeDownload.State.DOWNLOADED -> Icons.Outlined.Delete
-            },
-            background = background,
             onSwipe = onSwipe,
         )
         LibraryPreferences.EpisodeSwipeAction.Disabled -> null
@@ -520,32 +498,17 @@ private fun swipeAction(
 private val swipeActionThreshold = 56.dp
 
 @Composable
-private fun BookmarkDownloadIcons(
+private fun BookmarkIcon(
     bookmark: Boolean,
-    downloadIndicatorEnabled: Boolean,
-    downloadStateProvider: () -> AnimeDownload.State,
-    downloadProgressProvider: () -> Int,
-    onDownloadClick: ((EpisodeDownloadAction) -> Unit)?,
 ) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        if (bookmark) {
-            Icon(
-                imageVector = Icons.Filled.Bookmark,
-                contentDescription = stringResource(MR.strings.action_filter_bookmarked),
-                modifier = Modifier
-                    .secondaryItemAlpha()
-                    .padding(start = 4.dp),
-                tint = CinematicTokens.PrimaryCoral,
-            )
-        }
-
-        EpisodeDownloadIndicator(
-            enabled = downloadIndicatorEnabled,
+    if (bookmark) {
+        Icon(
+            imageVector = Icons.Filled.Bookmark,
+            contentDescription = stringResource(MR.strings.action_filter_bookmarked),
             modifier = Modifier
+                .secondaryItemAlpha()
                 .padding(start = 4.dp),
-            downloadStateProvider = downloadStateProvider,
-            downloadProgressProvider = downloadProgressProvider,
-            onClick = { onDownloadClick?.invoke(it) },
+            tint = CinematicTokens.PrimaryCoral,
         )
     }
 }
@@ -565,14 +528,10 @@ fun AnimeEpisodeListItemPreview() {
         fillermark = false,
         selected = false,
         isAnyEpisodeSelected = false,
-        downloadIndicatorEnabled = true,
-        downloadStateProvider = { AnimeDownload.State.NOT_DOWNLOADED },
-        downloadProgressProvider = { 0 },
         episodeSwipeStartAction = LibraryPreferences.EpisodeSwipeAction.Disabled,
         episodeSwipeEndAction = LibraryPreferences.EpisodeSwipeAction.Disabled,
         onLongClick = {},
         onClick = {},
-        onDownloadClick = {},
         onEpisodeSwipe = {},
         episodeNumber = 1.0,
         totalSeconds = 2940L,

@@ -218,6 +218,17 @@ class AnilistMetadataTest {
         assertEquals("m.jpg", mediumFallback.toDomain().coverImageUrl)
     }
 
+    @Test
+    fun `blank artwork variants fall through to usable sources`() {
+        val media = AnilistMediaDto(
+            id = 1,
+            coverImage = AnilistCoverImageDto(extraLarge = " ", large = "large.jpg", medium = "medium.jpg"),
+        )
+        assertEquals("large.jpg", media.toDomain().coverImageUrl)
+        assertEquals("medium.jpg", media.copy(coverImage = AnilistCoverImageDto(extraLarge = "", large = " ", medium = "medium.jpg")).toDomain().coverImageUrl)
+        assertNull(media.copy(coverImage = AnilistCoverImageDto(extraLarge = "", large = " ")).toDomain().coverImageUrl)
+    }
+
     // =========================================================================
     // 2. AnilistMetadataService Operations & Caching Tests
     // =========================================================================

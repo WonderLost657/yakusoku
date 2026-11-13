@@ -64,7 +64,6 @@ import eu.kanade.tachiyomi.data.database.models.anime.Episode
 import eu.kanade.tachiyomi.data.database.models.anime.isRecognizedNumber
 import eu.kanade.tachiyomi.data.database.models.anime.toDomainEpisode
 import eu.kanade.tachiyomi.data.download.anime.AnimeDownloadManager
-import eu.kanade.tachiyomi.data.download.anime.model.AnimeDownload
 import eu.kanade.tachiyomi.data.saver.Image
 import eu.kanade.tachiyomi.data.saver.ImageSaver
 import eu.kanade.tachiyomi.data.saver.Location
@@ -120,7 +119,6 @@ import tachiyomi.domain.custombuttons.model.CustomButton
 import tachiyomi.domain.download.service.DownloadPreferences
 import tachiyomi.domain.entries.anime.interactor.GetAnime
 import tachiyomi.domain.entries.anime.model.Anime
-import tachiyomi.domain.history.anime.interactor.GetNextEpisodes
 import tachiyomi.domain.history.anime.interactor.UpsertAnimeHistory
 import tachiyomi.domain.history.anime.model.AnimeHistoryUpdate
 import tachiyomi.domain.items.episode.interactor.GetEpisodesByAnimeId
@@ -160,7 +158,6 @@ class PlayerViewModel @JvmOverloads constructor(
     private val trackPreferences: TrackPreferences = Injekt.get(),
     private val trackEpisode: TrackEpisode = Injekt.get(),
     private val getAnime: GetAnime = Injekt.get(),
-    private val getNextEpisodes: GetNextEpisodes = Injekt.get(),
     private val getEpisodesByAnimeId: GetEpisodesByAnimeId = Injekt.get(),
     private val getAnimeCategories: GetAnimeCategories = Injekt.get(),
     private val getTracks: GetAnimeTracks = Injekt.get(),
@@ -1097,9 +1094,6 @@ class PlayerViewModel @JvmOverloads constructor(
     override fun onCleared() {
         if (currentEpisode.value != null) {
             saveWatchingProgress(currentEpisode.value!!)
-            episodeToDownload?.let {
-                downloadManager.addDownloadsToStartOfQueue(listOf(it))
-            }
         }
     }
 
@@ -1109,7 +1103,6 @@ class PlayerViewModel @JvmOverloads constructor(
     val eventFlow = eventChannel.receiveAsFlow()
 
     private val incognitoMode: Boolean by lazy { getIncognitoState.await(currentAnime.value?.source) }
-    private val downloadAheadAmount = downloadPreferences.autoDownloadWhileWatching().get()
 
     internal val relativeTime = uiPreferences.relativeTime().get()
     internal val dateFormat = UiPreferences.dateFormat(uiPreferences.dateFormat().get())
@@ -1141,7 +1134,6 @@ class PlayerViewModel @JvmOverloads constructor(
             field = value
         }
 
-    private var episodeToDownload: AnimeDownload? = null
 
     private fun filterEpisodeList(episodes: List<Episode>): List<Episode> {
         val anime = currentAnime.value ?: return episodes
@@ -1656,7 +1648,7 @@ class PlayerViewModel @JvmOverloads constructor(
 
     /**
      * Called every time a second is reached in the player. Used to mark the flag of episode being
-     * seen, update tracking services, enqueue downloaded episode deletion and download next episode.
+     * seen, update tracking services, and enqueue downloaded episode deletion.
      */
     private fun onSecondReached(position: Int, duration: Int) {
         if (isLoadingEpisode.value) return
@@ -1687,10 +1679,6 @@ class PlayerViewModel @JvmOverloads constructor(
 
         saveWatchingProgress(currentEp)
 
-        val inDownloadRange = seconds.toDouble() / totalSeconds > 0.35
-        if (inDownloadRange) {
-            downloadNextEpisodes()
-        }
     }
 
     private suspend fun updateEpisodeProgressOnComplete(currentEp: Episode) {
@@ -1717,29 +1705,6 @@ class PlayerViewModel @JvmOverloads constructor(
         updateEpisode.awaitAll(duplicateUnseenEpisodes)
     }
 
-    private fun downloadNextEpisodes() {
-        if (downloadAheadAmount == 0) return
-        val anime = currentAnime.value ?: return
-
-        // Only download ahead if current + next episode is already downloaded too to avoid jank
-        if (getCurrentEpisodeIndex() == currentPlaylist.value.lastIndex) return
-        val currentEpisode = currentEpisode.value ?: return
-
-        val nextEpisode = currentPlaylist.value[getCurrentEpisodeIndex() + 1]
-        val episodesAreDownloaded =
-            EpisodeLoader.isDownload(currentEpisode.toDomainEpisode()!!, anime) &&
-                EpisodeLoader.isDownload(nextEpisode.toDomainEpisode()!!, anime)
-
-        viewModelScope.launchIO {
-            if (!episodesAreDownloaded) {
-                return@launchIO
-            }
-            val episodesToDownload = getNextEpisodes.await(anime.id, nextEpisode.id!!)
-                .take(downloadAheadAmount)
-            downloadManager.downloadEpisodes(anime, episodesToDownload)
-        }
-    }
-
     /**
      * Determines if deleting option is enabled and nth to last episode actually exists.
      * If both conditions are satisfied enqueues episode for delete
@@ -1752,8 +1717,6 @@ class PlayerViewModel @JvmOverloads constructor(
         val episodeToDelete = currentPlaylist.value.getOrNull(
             currentEpisodePosition - removeAfterSeenSlots,
         )
-        // If episode is completely seen no need to download it
-        episodeToDownload = null
 
         // Check if deleting option is enabled and episode exists
         if (removeAfterSeenSlots != -1 && episodeToDelete != null) {

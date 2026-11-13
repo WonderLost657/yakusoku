@@ -39,8 +39,6 @@ class DeleteAnimeCategory(
             libraryPreferences.animeUpdateCategories(),
             libraryPreferences.animeUpdateCategoriesExclude(),
             downloadPreferences.removeExcludeAnimeCategories(),
-            downloadPreferences.downloadNewEpisodeCategories(),
-            downloadPreferences.downloadNewEpisodeCategoriesExclude(),
         )
         val categoryIdString = categoryId.toString()
         categoryPreferences.forEach { preference ->

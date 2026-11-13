@@ -77,9 +77,9 @@ fun AnilistMediaDto.toDomain(): AnilistMedia {
         ?: title?.native
         ?: ""
 
-    val cover = coverImage?.extraLarge
-        ?: coverImage?.large
-        ?: coverImage?.medium
+    val cover = coverImage?.extraLarge?.takeIf { it.isNotBlank() }
+        ?: coverImage?.large?.takeIf { it.isNotBlank() }
+        ?: coverImage?.medium?.takeIf { it.isNotBlank() }
 
     val mappedStatus = when (status?.uppercase()) {
         "FINISHED" -> SAnime.COMPLETED
@@ -108,9 +108,9 @@ fun AnilistMediaDto.toDomain(): AnilistMedia {
             else -> null
         }
 
-        val nodeCover = node.coverImage?.extraLarge
-            ?: node.coverImage?.large
-            ?: node.coverImage?.medium
+        val nodeCover = node.coverImage?.extraLarge?.takeIf { it.isNotBlank() }
+            ?: node.coverImage?.large?.takeIf { it.isNotBlank() }
+            ?: node.coverImage?.medium?.takeIf { it.isNotBlank() }
 
         AnilistRelation(
             id = node.id,

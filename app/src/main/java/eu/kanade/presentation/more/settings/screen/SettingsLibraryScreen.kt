@@ -398,8 +398,6 @@ object SettingsLibraryScreen : SearchableSettings {
                             stringResource(AYMR.strings.action_fillermark_episode),
                         LibraryPreferences.EpisodeSwipeAction.ToggleSeen to
                             stringResource(AYMR.strings.action_mark_as_seen),
-                        LibraryPreferences.EpisodeSwipeAction.Download to
-                            stringResource(MR.strings.action_download),
                     ),
                     title = stringResource(AYMR.strings.pref_episode_swipe_start),
                 ),
@@ -414,8 +412,6 @@ object SettingsLibraryScreen : SearchableSettings {
                             stringResource(AYMR.strings.action_fillermark_episode),
                         LibraryPreferences.EpisodeSwipeAction.ToggleSeen to
                             stringResource(AYMR.strings.action_mark_as_seen),
-                        LibraryPreferences.EpisodeSwipeAction.Download to
-                            stringResource(MR.strings.action_download),
                     ),
                     title = stringResource(AYMR.strings.pref_episode_swipe_end),
                 ),

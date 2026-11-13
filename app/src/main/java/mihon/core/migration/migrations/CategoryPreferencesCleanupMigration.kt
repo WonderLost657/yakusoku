@@ -37,9 +37,7 @@ class CategoryPreferencesCleanupMigration : Migration {
             downloadPreferences.removeExcludeCategories(),
             downloadPreferences.removeExcludeAnimeCategories(),
             downloadPreferences.downloadNewChapterCategories(),
-            downloadPreferences.downloadNewEpisodeCategories(),
             downloadPreferences.downloadNewChapterCategoriesExclude(),
-            downloadPreferences.downloadNewEpisodeCategoriesExclude(),
         )
         categoryPreferences.forEach { preference ->
             val ids = preference.get()

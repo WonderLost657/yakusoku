@@ -67,6 +67,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -242,6 +243,7 @@ fun AnimeHeroSlide(
             model = imageUrl,
             contentDescription = item.title,
             contentScale = ContentScale.Crop,
+            filterQuality = FilterQuality.Medium,
             modifier = Modifier.fillMaxSize(),
         )
 
@@ -560,6 +562,7 @@ fun AnimePosterCard(
                 model = item.coverUrl,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
+                filterQuality = FilterQuality.Medium,
                 modifier = Modifier.fillMaxSize(),
             )
         }
@@ -689,6 +692,7 @@ fun ContinueWatchingCard(
                 model = item.coverData,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
+                filterQuality = FilterQuality.Medium,
                 modifier = Modifier.fillMaxSize(),
             )
         }

@@ -384,7 +384,6 @@ class LibraryPreferences(
         ToggleSeen,
         ToggleBookmark,
         ToggleFillermark,
-        Download,
         Disabled,
     }
 

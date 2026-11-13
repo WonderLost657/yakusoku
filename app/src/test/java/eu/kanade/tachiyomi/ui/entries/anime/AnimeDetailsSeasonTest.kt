@@ -95,7 +95,7 @@ class AnimeDetailsSeasonTest {
             installments = listOf(inst1, inst2),
         )
 
-        val itemS1 = EpisodeList.Item(epS1, downloadState = eu.kanade.tachiyomi.data.download.anime.model.AnimeDownload.State.NOT_DOWNLOADED, downloadProgress = 0)
+        val itemS1 = EpisodeList.Item(epS1, isDownloaded = false)
         val stateS1 = AnimeScreenModel.State.Success(
             anime = animeS1,
             source = mockk(relaxed = true),
@@ -133,7 +133,7 @@ class AnimeDetailsSeasonTest {
             installments = listOf(inst1, inst2),
         )
 
-        val itemS2 = EpisodeList.Item(epS2, downloadState = eu.kanade.tachiyomi.data.download.anime.model.AnimeDownload.State.NOT_DOWNLOADED, downloadProgress = 0)
+        val itemS2 = EpisodeList.Item(epS2, isDownloaded = false)
         val finalStateS2 = AnimeScreenModel.State.Success(
             anime = animeS2,
             source = mockk(relaxed = true),
@@ -167,7 +167,7 @@ class AnimeDetailsSeasonTest {
             installments = listOf(inst1, inst2),
         )
 
-        val itemS1 = EpisodeList.Item(epS1, downloadState = eu.kanade.tachiyomi.data.download.anime.model.AnimeDownload.State.NOT_DOWNLOADED, downloadProgress = 0)
+        val itemS1 = EpisodeList.Item(epS1, isDownloaded = false)
         val originalState = AnimeScreenModel.State.Success(
             anime = animeS1,
             source = mockk(relaxed = true),
