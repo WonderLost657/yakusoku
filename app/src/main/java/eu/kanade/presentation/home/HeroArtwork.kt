@@ -94,7 +94,12 @@ internal fun HeroArtworkLayers(banner: Any?, poster: Any?, modifier: Modifier = 
                 if (image != null && (index == 0 || inspectFallback)) {
                     val request = remember(image, width, height, context) {
                         (if (image is ImageRequest) image.newBuilder() else ImageRequest.Builder(context).data(image))
-                            .size(width, height).scale(Scale.FILL).precision(Precision.EXACT)
+                            // INEXACT caps the decoder's scale multiplier at 1; EXACT can upscale
+                            // tiny originals before onSuccess, hiding their actual pixel budget.
+                            .size(width, height).scale(Scale.FILL).precision(Precision.INEXACT)
+                            .apply {
+                                if (image is String) memoryCacheKey("home-hero-native-v1:$image:$width:$height")
+                            }
                             .crossfade(false).build()
                     }
                     val size = dimensions[index]
@@ -106,7 +111,7 @@ internal fun HeroArtworkLayers(banner: Any?, poster: Any?, modifier: Modifier = 
                         contentDescription = null,
                         contentScale = size?.let { heroContentScale(it.first, it.second, width, height) } ?: ContentScale.Inside,
                         alignment = Alignment.TopCenter,
-                        modifier = Modifier.fillMaxSize().testTag("hero_source_$index")
+                        modifier = Modifier.fillMaxSize().testTag(if (size == null) "hero_loading_$index" else if (visible) "hero_selected_$index" else "hero_candidate_$index")
                             .then(Modifier.graphicsLayer { alpha = if (visible) 1f else 0f }),
                     )
                 }

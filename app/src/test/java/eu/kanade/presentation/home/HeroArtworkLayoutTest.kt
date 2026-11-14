@@ -4,7 +4,9 @@ import android.app.Application
 import android.graphics.Bitmap
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.dp
@@ -37,4 +39,69 @@ class HeroArtworkLayoutTest {
     @Test fun posterOnlyStillCoversPanel() = check(320, 420, null, Bitmap.createBitmap(230, 345, Bitmap.Config.ARGB_8888))
     @Test fun tabletPanelIsCovered() = check(800, 420, Bitmap.createBitmap(1600, 900, Bitmap.Config.ARGB_8888), null)
     @Test fun landscapePanelIsCovered() = check(640, 280, Bitmap.createBitmap(600, 900, Bitmap.Config.ARGB_8888), null)
+    private fun imageFile(width: Int, height: Int): java.io.File =
+        java.io.File.createTempFile("home-artwork-", ".png").apply {
+            outputStream().use { stream ->
+                val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+                bitmap.eraseColor(android.graphics.Color.BLUE)
+                bitmap.compress(Bitmap.CompressFormat.PNG, 100, stream)
+                bitmap.recycle()
+            }
+        }
+
+    @Test fun realDecodeChoosesSufficientPosterOverTinyPrimary() {
+        val banner = imageFile(40, 20)
+        val poster = imageFile(800, 1000)
+        try {
+            check(320, 420, banner.toURI().toString(), poster.toURI().toString())
+            compose.waitUntil(10_000) {
+                compose.onAllNodesWithTag("hero_selected_1").fetchSemanticsNodes().isNotEmpty()
+            }
+            compose.onNodeWithTag("hero_selected_1").assertIsDisplayed()
+        } finally { banner.delete(); poster.delete() }
+    }
+
+    @Test fun realDecodeKeepsBetterBannerWhenFallbackIsTiny() {
+        val banner = imageFile(1900, 400)
+        val poster = imageFile(40, 60)
+        try {
+            check(320, 420, banner.toURI().toString(), poster.toURI().toString())
+            compose.waitUntil(10_000) {
+                compose.onAllNodesWithTag("hero_candidate_1").fetchSemanticsNodes().isNotEmpty()
+            }
+            compose.onNodeWithTag("hero_selected_0").assertIsDisplayed()
+        } finally { banner.delete(); poster.delete() }
+    }
+
+    @Test fun decodedArtworkSurvivesUnrelatedRecomposition() {
+        val poster = imageFile(800, 1000)
+        var revision by mutableStateOf(0)
+        try {
+            compose.setContent {
+                MaterialTheme {
+                    Box(Modifier.requiredSize(320.dp, 420.dp).testTag("revision_$revision")) {
+                        HeroArtworkLayers(null, poster.toURI().toString(), Modifier.fillMaxSize())
+                    }
+                }
+            }
+            compose.waitUntil(10_000) {
+                compose.onAllNodesWithTag("hero_selected_0").fetchSemanticsNodes().isNotEmpty()
+            }
+            compose.runOnIdle { revision++ }
+            compose.onNodeWithTag("revision_1").assertExists()
+            compose.onNodeWithTag("hero_selected_0").assertIsDisplayed()
+        } finally { poster.delete() }
+    }
+
+    @Test fun failedPrimaryFallsBackToDecodedPoster() {
+        val poster = imageFile(800, 1000)
+        try {
+            check(320, 420, "file:///missing-yakusoku-hero.png", poster.toURI().toString())
+            compose.waitUntil(10_000) {
+                compose.onAllNodesWithTag("hero_selected_1").fetchSemanticsNodes().isNotEmpty()
+            }
+            compose.onNodeWithTag("hero_selected_1").assertIsDisplayed()
+        } finally { poster.delete() }
+    }
+
 }
