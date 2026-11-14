@@ -33,17 +33,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bookmark
-import androidx.compose.material.icons.filled.Brush
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.PersonOutline
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.outlined.BookmarkAdd
 import androidx.compose.material.icons.outlined.Done
-import androidx.compose.material.icons.outlined.Public
-import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
@@ -88,10 +83,8 @@ import coil3.request.ImageRequest
 import coil3.request.crossfade
 import eu.kanade.domain.entries.anime.model.hasCustomBackground
 import eu.kanade.domain.entries.anime.model.hasCustomCover
-import eu.kanade.domain.feedback.FeedbackTarget
 import eu.kanade.presentation.components.DropdownMenu
 import eu.kanade.presentation.entries.components.DotSeparatorText
-import eu.kanade.presentation.feedback.FeedbackMenu
 import eu.kanade.presentation.theme.CinematicGenreChip
 import eu.kanade.presentation.theme.CinematicPosterCard
 import eu.kanade.presentation.theme.CinematicPrimaryButton
@@ -117,8 +110,6 @@ import tachiyomi.presentation.core.util.clickableNoIndication
 import tachiyomi.presentation.core.util.secondaryItemAlpha
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
-import java.time.Instant
-import java.time.temporal.ChronoUnit
 import kotlin.math.roundToInt
 
 private val whitespaceLineRegex = Regex("[\\r\\n]{2,}", setOf(RegexOption.MULTILINE))
@@ -204,21 +195,18 @@ fun AnimeInfoBox(
 fun AnimeActionRow(
     favorite: Boolean,
     trackingCount: Int,
-    nextUpdate: Instant?,
-    isUserIntervalMode: Boolean,
     onAddToLibraryClicked: () -> Unit,
-    onWebViewClicked: (() -> Unit)?,
-    onWebViewLongClicked: (() -> Unit)?,
     onTrackingClicked: (() -> Unit)?,
-    onEditIntervalClicked: (() -> Unit)?,
     onEditCategory: (() -> Unit)?,
     modifier: Modifier = Modifier,
+    feedback: @Composable () -> Unit = {},
 ) {
     Row(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         // 1. My List / Bookmark (always present)
         CinematicTacticalButton(
@@ -245,43 +233,7 @@ fun AnimeActionRow(
             )
         }
 
-        if (onEditIntervalClicked != null || onWebViewClicked != null || onWebViewLongClicked != null) {
-            var showSecondary by remember { mutableStateOf(false) }
-            Box {
-                androidx.compose.material3.IconButton(onClick = { showSecondary = true }) {
-                    Icon(androidx.compose.material.icons.Icons.Default.MoreVert, "More anime actions")
-                }
-                androidx.compose.material3.DropdownMenu(showSecondary, { showSecondary = false }) {
-                    if (onEditIntervalClicked != null) {
-                        DropdownMenuItem(
-                            text = { Text("Update schedule") },
-                            onClick = {
-                                showSecondary = false
-                                onEditIntervalClicked()
-                            },
-                        )
-                    }
-                    if (onWebViewClicked != null) {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(MR.strings.action_web_view)) },
-                            onClick = {
-                                showSecondary = false
-                                onWebViewClicked()
-                            },
-                        )
-                    }
-                    if (onWebViewLongClicked != null) {
-                        DropdownMenuItem(
-                            text = { Text("Open in browser") },
-                            onClick = {
-                                showSecondary = false
-                                onWebViewLongClicked()
-                            },
-                        )
-                    }
-                }
-            }
-        }
+        feedback()
     }
 }
 
@@ -523,7 +475,6 @@ private fun AnimeAndSourceTitlesLarge(
             width = 160.dp,
             aspectRatio = CinematicTokens.PosterAspectRatio,
             onClick = onCoverClick,
-            topBadge = { FeedbackMenu(FeedbackTarget.anime(anime)) },
             bottomOverlay = anilistMedia?.format?.takeIf { it.isNotBlank() }?.let { format ->
                 {
                     CinematicTag(
@@ -590,8 +541,6 @@ private fun AnimeAndSourceTitlesSmall(
         )
         Row(verticalAlignment = Alignment.CenterVertically) {
             androidx.compose.material3.TextButton(onClick = onCoverClick) { Text("Artwork") }
-            Spacer(Modifier.weight(1f))
-            FeedbackMenu(FeedbackTarget.anime(anime))
         }
     }
 }

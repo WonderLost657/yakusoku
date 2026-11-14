@@ -50,6 +50,7 @@ fun EntryToolbar(
     backgroundAlphaProvider: () -> Float,
     isManga: Boolean,
     modifier: Modifier = Modifier,
+    onClickEditInterval: (() -> Unit)? = null,
 ) {
     val isActionMode = actionModeCounter > 0
     AppBar(
@@ -135,6 +136,9 @@ fun EntryToolbar(
                                 onClick = onClickEditCategory,
                             ),
                         )
+                    }
+                    if (onClickEditInterval != null) {
+                        add(AppBar.OverflowAction(title = "Update schedule", onClick = onClickEditInterval))
                     }
                     if (onClickMigrate != null) {
                         add(

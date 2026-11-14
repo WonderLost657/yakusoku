@@ -1,6 +1,6 @@
 package eu.kanade.presentation.entries.anime
 
-import eu.kanade.presentation.feedback.FeedbackMenu
+import eu.kanade.presentation.feedback.AnimeFeedbackButtons
 import eu.kanade.domain.feedback.FeedbackTarget
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -105,14 +105,12 @@ import tachiyomi.presentation.core.components.material.PullRefresh
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.util.shouldExpandFAB
-import java.time.Instant
 import java.util.concurrent.TimeUnit
 
 @Composable
 fun AnimeScreen(
     state: AnimeScreenModel.State.Success,
     snackbarHostState: SnackbarHostState,
-    nextUpdate: Instant?,
     isTabletUi: Boolean,
     episodeSwipeStartAction: LibraryPreferences.EpisodeSwipeAction,
     episodeSwipeEndAction: LibraryPreferences.EpisodeSwipeAction,
@@ -121,8 +119,6 @@ fun AnimeScreen(
     navigateUp: () -> Unit,
     onEpisodeClicked: (episode: Episode, alt: Boolean) -> Unit,
     onAddToLibraryClicked: () -> Unit,
-    onWebViewClicked: (() -> Unit)?,
-    onWebViewLongClicked: (() -> Unit)?,
     onTrackingClicked: (() -> Unit)?,
 
     // For tags menu
@@ -185,7 +181,6 @@ fun AnimeScreen(
         AnimeScreenSmallImpl(
             state = state,
             snackbarHostState = snackbarHostState,
-            nextUpdate = nextUpdate,
             episodeSwipeStartAction = episodeSwipeStartAction,
             episodeSwipeEndAction = episodeSwipeEndAction,
             showNextEpisodeAirTime = showNextEpisodeAirTime,
@@ -193,8 +188,6 @@ fun AnimeScreen(
             navigateUp = navigateUp,
             onEpisodeClicked = onEpisodeClicked,
             onAddToLibraryClicked = onAddToLibraryClicked,
-            onWebViewClicked = onWebViewClicked,
-            onWebViewLongClicked = onWebViewLongClicked,
             onTrackingClicked = onTrackingClicked,
             onTagSearch = onTagSearch,
             onCopyTagToClipboard = onCopyTagToClipboard,
@@ -230,7 +223,6 @@ fun AnimeScreen(
         AnimeScreenLargeImpl(
             state = state,
             snackbarHostState = snackbarHostState,
-            nextUpdate = nextUpdate,
             episodeSwipeStartAction = episodeSwipeStartAction,
             episodeSwipeEndAction = episodeSwipeEndAction,
             showNextEpisodeAirTime = showNextEpisodeAirTime,
@@ -238,8 +230,6 @@ fun AnimeScreen(
             navigateUp = navigateUp,
             onEpisodeClicked = onEpisodeClicked,
             onAddToLibraryClicked = onAddToLibraryClicked,
-            onWebViewClicked = onWebViewClicked,
-            onWebViewLongClicked = onWebViewLongClicked,
             onTrackingClicked = onTrackingClicked,
             onTagSearch = onTagSearch,
             onCopyTagToClipboard = onCopyTagToClipboard,
@@ -279,7 +269,6 @@ fun AnimeScreen(
 private fun AnimeScreenSmallImpl(
     state: AnimeScreenModel.State.Success,
     snackbarHostState: SnackbarHostState,
-    nextUpdate: Instant?,
     episodeSwipeStartAction: LibraryPreferences.EpisodeSwipeAction,
     episodeSwipeEndAction: LibraryPreferences.EpisodeSwipeAction,
     showNextEpisodeAirTime: Boolean,
@@ -287,8 +276,6 @@ private fun AnimeScreenSmallImpl(
     navigateUp: () -> Unit,
     onEpisodeClicked: (Episode, Boolean) -> Unit,
     onAddToLibraryClicked: () -> Unit,
-    onWebViewClicked: (() -> Unit)?,
-    onWebViewLongClicked: (() -> Unit)?,
     onTrackingClicked: (() -> Unit)?,
 
     // For tags menu
@@ -399,6 +386,7 @@ private fun AnimeScreenSmallImpl(
                     onClickFilter = onFilterClicked,
                     onClickShare = onShareClicked,
                     onClickEditCategory = onEditCategoryClicked,
+                    onClickEditInterval = onEditIntervalClicked,
                     onClickRefresh = onRefresh,
                     onClickMigrate = onMigrateClicked,
                     onClickSettings = onSettingsClicked,
@@ -516,13 +504,11 @@ private fun AnimeScreenSmallImpl(
                         AnimeActionRow(
                             favorite = state.anime.favorite,
                             trackingCount = state.trackingCount,
-                            nextUpdate = nextUpdate,
-                            isUserIntervalMode = state.anime.fetchInterval < 0,
                             onAddToLibraryClicked = onAddToLibraryClicked,
-                            onWebViewClicked = onWebViewClicked,
-                            onWebViewLongClicked = onWebViewLongClicked,
                             onTrackingClicked = onTrackingClicked,
-                            onEditIntervalClicked = onEditIntervalClicked,
+                            feedback = {
+                                AnimeFeedbackButtons(remember(state.anime) { FeedbackTarget.anime(state.anime) })
+                            },
                             onEditCategory = onEditCategoryClicked,
                             modifier = Modifier.ignorePadding(offsetGridPaddingPx),
                         )
@@ -689,7 +675,6 @@ private fun AnimeScreenSmallImpl(
 fun AnimeScreenLargeImpl(
     state: AnimeScreenModel.State.Success,
     snackbarHostState: SnackbarHostState,
-    nextUpdate: Instant?,
     episodeSwipeStartAction: LibraryPreferences.EpisodeSwipeAction,
     episodeSwipeEndAction: LibraryPreferences.EpisodeSwipeAction,
     showNextEpisodeAirTime: Boolean,
@@ -697,8 +682,6 @@ fun AnimeScreenLargeImpl(
     navigateUp: () -> Unit,
     onEpisodeClicked: (Episode, Boolean) -> Unit,
     onAddToLibraryClicked: () -> Unit,
-    onWebViewClicked: (() -> Unit)?,
-    onWebViewLongClicked: (() -> Unit)?,
     onTrackingClicked: (() -> Unit)?,
 
     // For tags menu
@@ -798,6 +781,7 @@ fun AnimeScreenLargeImpl(
                     onClickFilter = onFilterButtonClicked,
                     onClickShare = onShareClicked,
                     onClickEditCategory = onEditCategoryClicked,
+                    onClickEditInterval = onEditIntervalClicked,
                     onClickRefresh = onRefresh,
                     onClickMigrate = onMigrateClicked,
                     onCancelActionMode = { onAllEpisodeSelected(false) },
@@ -903,13 +887,11 @@ fun AnimeScreenLargeImpl(
                             AnimeActionRow(
                                 favorite = state.anime.favorite,
                                 trackingCount = state.trackingCount,
-                                nextUpdate = nextUpdate,
-                                isUserIntervalMode = state.anime.fetchInterval < 0,
                                 onAddToLibraryClicked = onAddToLibraryClicked,
-                                onWebViewClicked = onWebViewClicked,
-                                onWebViewLongClicked = onWebViewLongClicked,
                                 onTrackingClicked = onTrackingClicked,
-                                onEditIntervalClicked = onEditIntervalClicked,
+                                feedback = {
+                                    AnimeFeedbackButtons(remember(state.anime) { FeedbackTarget.anime(state.anime) })
+                                },
                                 onEditCategory = onEditCategoryClicked,
                             )
                             if (state.anime.fetchType == FetchType.Episodes && episodes.isNotEmpty()) {

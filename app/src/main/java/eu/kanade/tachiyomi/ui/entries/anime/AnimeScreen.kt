@@ -60,8 +60,6 @@ import eu.kanade.tachiyomi.ui.home.HomeScreen
 import eu.kanade.tachiyomi.ui.library.anime.AnimeLibraryTab
 import eu.kanade.tachiyomi.ui.main.MainActivity
 import eu.kanade.tachiyomi.ui.setting.SettingsScreen
-import eu.kanade.tachiyomi.ui.webview.WebViewScreen
-import eu.kanade.tachiyomi.util.system.copyToClipboard
 import eu.kanade.tachiyomi.util.system.toShareIntent
 import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.coroutines.launch
@@ -127,7 +125,6 @@ class AnimeScreen(
         AnimeScreen(
             state = successState,
             snackbarHostState = screenModel.snackbarHostState,
-            nextUpdate = successState.anime.expectedNextUpdate,
             isTabletUi = isTabletUi(),
             episodeSwipeStartAction = screenModel.episodeSwipeStartAction,
             episodeSwipeEndAction = screenModel.episodeSwipeEndAction,
@@ -147,20 +144,6 @@ class AnimeScreen(
                 screenModel.toggleFavorite()
                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
             },
-            onWebViewClicked = {
-                openAnimeInWebView(
-                    navigator,
-                    screenModel.anime,
-                    screenModel.source,
-                )
-            }.takeIf { isAnimeHttpSource },
-            onWebViewLongClicked = {
-                copyAnimeUrl(
-                    context,
-                    screenModel.anime,
-                    screenModel.source,
-                )
-            }.takeIf { isAnimeHttpSource },
             onTrackingClicked = {
                 if (!successState.hasLoggedInTrackers) {
                     navigator.push(SettingsScreen(SettingsScreen.Destination.Tracking))
@@ -440,18 +423,6 @@ class AnimeScreen(
         }
     }
 
-    private fun openAnimeInWebView(navigator: Navigator, anime_: Anime?, source_: AnimeSource?) {
-        getAnimeUrl(anime_, source_)?.let { url ->
-            navigator.push(
-                WebViewScreen(
-                    url = url,
-                    initialTitle = anime_?.title,
-                    sourceId = source_?.id,
-                ),
-            )
-        }
-    }
-
     private fun shareAnime(context: Context, anime_: Anime?, source_: AnimeSource?) {
         try {
             getAnimeUrl(anime_, source_)?.let { url ->
@@ -516,15 +487,5 @@ class AnimeScreen(
         } else {
             performSearch(navigator, genreName, global = false)
         }
-    }
-
-    /**
-     * Copy Anime URL to Clipboard
-     */
-    private fun copyAnimeUrl(context: Context, anime_: Anime?, source_: AnimeSource?) {
-        val anime = anime_ ?: return
-        val source = source_ as? AnimeHttpSource ?: return
-        val url = source.getAnimeUrl(anime.toSAnime())
-        context.copyToClipboard(url, url)
     }
 }
