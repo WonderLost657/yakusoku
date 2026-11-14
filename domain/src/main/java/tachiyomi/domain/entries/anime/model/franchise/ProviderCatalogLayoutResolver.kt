@@ -330,12 +330,10 @@ object ProviderCatalogLayoutResolver {
         val countMatchesTarget = targetEpCount != null && (totalProviderEps == targetEpCount || abs(totalProviderEps - targetEpCount) <= 1)
 
         if (isTargetSeasonMatch && isTargetPartMatch && (minEp <= 1.0 || totalProviderEps == targetEpCount)) {
-            // Check if title has strong indicators
+            val targetAliases = listOfNotNull(targetNode.title, targetNode.englishTitle, targetNode.romajiTitle, targetNode.nativeTitle) + targetNode.synonyms
             val hasExplicitSeasonTitle = entryParsed.seasonNumber != null || entryParsed.partNumber != null ||
                 catalogEntry.seasonNumber != null || catalogEntry.partNumber != null ||
-                catalogEntry.title.equals(targetNode.title, ignoreCase = true) ||
-                catalogEntry.title.equals(targetNode.englishTitle, ignoreCase = true) ||
-                catalogEntry.title.equals(targetNode.romajiTitle, ignoreCase = true)
+                FranchiseIdentity.matchesTitle(catalogEntry.title, targetAliases)
 
             if (hasExplicitSeasonTitle || countMatchesTarget) {
                 supportingEvidence.add("Catalog matches target season/part with 1-based episode indexing (EXACT_PART)")

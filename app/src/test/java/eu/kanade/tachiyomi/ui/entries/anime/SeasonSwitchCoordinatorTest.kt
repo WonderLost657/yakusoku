@@ -695,4 +695,87 @@ class SeasonSwitchCoordinatorTest {
         assertEquals("Rent-a-Girlfriend", h.rows.getValue(unrelated.id).title)
     }
 
+    @Test fun `Solo Leveling with Sub decoration and recap episode 7_5 automatically verifies without confirmation dialog`() = runTest {
+        val h = soloHarness()
+        h.results = listOf(entry("/watch/solo-leveling-0248", "Solo Leveling (Sub)", null))
+        coEvery { h.source.getEpisodeList(any()) } coAnswers {
+            val eps = raw(12).toMutableList()
+            eps.add(7, SEpisode.create().apply {
+                name = "Episode 7.5 Recap"
+                episode_number = 7.5f
+                url = "/first/episode/7.5"
+            })
+            eps
+        }
+        val result = h.switch(151807, currentRow = h.rows.getValue(h.current.id))
+        assertTrue(result is SeasonSwitchOutcome.Loaded, "Expected Loaded without confirmation dialog, but got $result")
+        val loaded = result as SeasonSwitchOutcome.Loaded
+        assertEquals(151807, loaded.anime.getAnilistId())
+        assertEquals(13, loaded.episodes.size)
+    }
+
+    @Test fun `Bleach with Sub title and multi-year broadcast description automatically verifies and resolves 366 episodes`() = runTest {
+        val g = graph(listOf(
+            FranchiseNode(269, "Bleach", format = "TV", seasonYear = 2004, episodes = 366, sequels = listOf(114446)),
+            FranchiseNode(114446, "Bleach: Sennen Kessen-hen", englishTitle = "Bleach: Thousand-Year Blood War", format = "TV", seasonYear = 2022, episodes = 13, prequels = listOf(269)),
+        ))
+        val h = Harness(g)
+        val current = h.current.copy(url = "/watch/bleach-tybw", title = "Bleach: Thousand-Year Blood War").withAnilistId(114446)
+        h.rows[current.id] = current
+        h.episodeRows[current.id] = raw(13).mapIndexed { i, ep -> Episode.create().copyFromSEpisode(ep).copy(id = i + 1L, animeId = current.id) }
+
+        h.results = listOf(entry("/watch/bleach-0010", "Bleach (Sub)", null))
+        coEvery { h.source.getAnimeDetails(any()) } coAnswers {
+            entry("/watch/bleach-0010", "Bleach (Sub)", null).apply {
+                initialized = true
+                description = "Type: TV | Aired: Oct 5, 2004 to Mar 27, 2012 | Premiered: Fall 2004"
+            }
+        }
+        coEvery { h.source.getEpisodeList(any()) } coAnswers { raw(366) }
+
+        val result = h.switch(269, currentRow = h.rows.getValue(current.id)) as SeasonSwitchOutcome.Loaded
+        assertEquals(269, result.anime.getAnilistId())
+        assertEquals(366, result.episodes.size)
+    }
+
+    @Test fun `Sakamoto Days with ongoing null episode count and Sub title resolves without error`() = runTest {
+        val g = graph(listOf(
+            FranchiseNode(176497, "Sakamoto Days", format = "TV", seasonYear = 2025, episodes = null),
+        ))
+        val h = Harness(g)
+        h.results = listOf(entry("/watch/sakamoto-days-sub", "Sakamoto Days (Sub)", null))
+        coEvery { h.source.getAnimeDetails(any()) } coAnswers {
+            entry("/watch/sakamoto-days-sub", "Sakamoto Days (Sub)", null).apply {
+                initialized = true
+                description = "Type: TV | Premiered: Winter 2025"
+            }
+        }
+        coEvery { h.source.getEpisodeList(any()) } coAnswers { raw(11) }
+        val result = h.switch(176497, currentRow = h.rows.getValue(h.current.id))
+        assertTrue(result is SeasonSwitchOutcome.Loaded)
+        val loaded = result as SeasonSwitchOutcome.Loaded
+        assertEquals(176497, loaded.anime.getAnilistId())
+        assertEquals(11, loaded.episodes.size)
+    }
+
+    @Test fun `resolution failures categorize accurately between missing catalog and timeout`() = runTest {
+        val h = soloHarness()
+        h.results = emptyList()
+        val missingEx = assertThrows(SeasonProviderException::class.java) {
+            runBlocking { h.switch(151807, currentRow = h.rows.getValue(h.current.id)) }
+        }
+        assertTrue(missingEx.message?.contains("Could not find matching provider catalog for this season") == true,
+            "Expected missing catalog message but was: ${missingEx.message}")
+
+        coEvery { h.source.getSearchAnime(any(), any(), any()) } coAnswers {
+            withTimeout(1L) { delay(50L) }
+            AnimesPage(emptyList(), false)
+        }
+        val timeoutEx = assertThrows(SeasonProviderException::class.java) {
+            runBlocking { h.switch(151807, currentRow = h.rows.getValue(h.current.id)) }
+        }
+        assertTrue(timeoutEx.message?.contains("Provider request timed out. Try again.") == true,
+            "Expected timeout message but was: ${timeoutEx.message}")
+    }
+
 }

@@ -23,6 +23,18 @@ object FranchiseIdentity {
             ?: error("Selected installment is not a selectable member of the active canonical franchise")
     }
 
+    private val RELEASE_DECORATION_REGEX = Regex(
+        """(?i)(?:\s*[\(\[](?:sub|dub|softsub|dual\s+audio|raw|uncensored|tv)[\)\]]|\s*\((?:19|20)\d{2}\)|\s+\b(?:sub|dub|softsub|raw)\b$)"""
+    )
+
+    fun stripReleaseDecorations(title: String): String {
+        var result = title
+        while (RELEASE_DECORATION_REGEX.containsMatchIn(result)) {
+            result = result.replace(RELEASE_DECORATION_REGEX, " ")
+        }
+        return result.trim()
+    }
+
     fun matchesTitle(title: String, aliases: List<String>): Boolean {
         val normalized = normalize(title)
         return normalized.isNotBlank() && aliases.any { normalize(it) == normalized }
@@ -38,9 +50,11 @@ object FranchiseIdentity {
 
     private fun normalize(title: String): String {
         val roman = mapOf("ii" to 2, "iii" to 3, "iv" to 4, "v" to 5, "vi" to 6, "vii" to 7, "viii" to 8, "ix" to 9, "x" to 10)
-        return AnilistMatchingHelper.normalizeTitle(title)
+        val stripped = stripReleaseDecorations(title)
+        return AnilistMatchingHelper.normalizeTitle(stripped)
             .replace(Regex("""\b(\d+)(?:st|nd|rd|th) season\b"""), "season $1")
             .replace(Regex("""\b(ii|iii|iv|v|vi|vii|viii|ix|x)$""")) { "season ${roman[it.value]}" }
+            .trim()
     }
 
     fun matchProvider(candidates: List<SAnime>, targetAnilistId: Int?, aliases: List<String>): SAnime? =

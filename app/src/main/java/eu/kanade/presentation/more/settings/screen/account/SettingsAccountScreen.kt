@@ -1,7 +1,6 @@
 package eu.kanade.presentation.more.settings.screen.account
 
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -13,7 +12,17 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.PersonOutline
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Email
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.automirrored.outlined.Logout
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.runtime.saveable.rememberSaveable
+import eu.kanade.presentation.theme.CinematicTokens
+import eu.kanade.presentation.theme.cinematicCardAction
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.*
@@ -36,10 +45,8 @@ import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.util.LocalBackPress
 import eu.kanade.presentation.util.Screen
 import eu.kanade.tachiyomi.data.auth.*
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import tachiyomi.presentation.core.components.material.Scaffold
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
@@ -56,7 +63,7 @@ object SettingsAccountScreen : Screen() {
         LaunchedEffect(id) {
             if (id != null) manager.getCurrentUser().onSuccess { error = null }.onFailure { error = accountError(it) }
         }
-        Scaffold(topBar = { behavior -> AppBar(title = "Account", navigateUp = back ?: { navigator.pop(); Unit }, scrollBehavior = behavior) }) { padding ->
+        Scaffold(topBar = { behavior -> AppBar(title = "Profile", navigateUp = back ?: { navigator.pop(); Unit }, scrollBehavior = behavior) }) { padding ->
             key(id, state::class) {
                 when (val account = state) {
                     is AuthState.Authenticated -> AccountEditor(account.user, manager, padding, error) { scope.launch { manager.logout() } }
@@ -98,17 +105,19 @@ internal fun GuestAccountPanel(signIn: () -> Unit, register: () -> Unit, padding
 }
 
 @Composable
-internal fun ProfileHeading(user: AuthUser?, avatar: Bitmap?, fallback: String = "Guest") {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        if (avatar != null) Image(avatar.asImageBitmap(), "Profile picture", Modifier.size(72.dp).clip(CircleShape))
-        else Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainerHighest) {
-            Icon(Icons.Default.PersonOutline, "Profile picture placeholder", Modifier.size(72.dp).padding(18.dp), tint = MaterialTheme.colorScheme.primary)
+internal fun ProfileHeading(user: AuthUser?, avatar: Bitmap?, fallback: String = "Guest", onEditAvatar: (() -> Unit)? = null) {
+    Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Box(modifier = if (onEditAvatar != null) Modifier.cinematicCardAction("Edit profile picture", onEditAvatar) else Modifier) {
+            AccountAvatar(user, avatar, 88.dp)
+            if (onEditAvatar != null) Surface(shape = CircleShape, color = CinematicTokens.CoralContainer, modifier = Modifier.align(Alignment.BottomEnd).size(28.dp)) {
+                Icon(Icons.Outlined.Edit, null, Modifier.padding(6.dp), tint = CinematicTokens.OnPrimaryCoral)
+            }
         }
-        Column(Modifier.weight(1f)) {
-            Text(user?.displayName?.takeIf { it.isNotBlank() } ?: user?.username ?: fallback, style = MaterialTheme.typography.titleLarge)
-            if (user?.displayName?.isNotBlank() == true) Text("@${user.username}", style = MaterialTheme.typography.bodyMedium)
-            user?.email?.takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
-        }
+        Text(user?.displayName?.takeIf { it.isNotBlank() } ?: user?.username ?: fallback,
+            style = MaterialTheme.typography.titleLarge, color = CinematicTokens.TextPrimary)
+        if (user != null) Text("@${user.username}", style = MaterialTheme.typography.bodyMedium, color = CinematicTokens.AccentGold)
+        user?.email?.takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = CinematicTokens.TextSecondary) }
     }
 }
 
@@ -120,13 +129,7 @@ internal fun AccountEditor(user: AuthUser, manager: AuthManager, padding: Paddin
     var message by remember { mutableStateOf<String?>(null) }
     var editor by remember { mutableStateOf<String?>(null) }
     var selected by remember { mutableStateOf<Bitmap?>(null) }
-    var avatar by remember { mutableStateOf<Bitmap?>(null) }
-    LaunchedEffect(user.id, user.avatarUrl) {
-        avatar = null
-        if (user.avatarUrl != null) manager.loadAvatar(user.id).onSuccess { bytes ->
-            avatar = withContext(Dispatchers.Default) { decodeAvatar(bytes) }
-        }
-    }
+    val avatar = rememberAccountAvatar(user, manager)
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) scope.launch {
             busy = true
@@ -136,8 +139,8 @@ internal fun AccountEditor(user: AuthUser, manager: AuthManager, padding: Paddin
     }
     fun perform(success: String, action: suspend () -> Result<*>) {
         if (busy) return
+        busy = true; message = null
         scope.launch {
-            busy = true; message = null
             try {
                 val result = action()
                 if (result.isSuccess) { message = success; editor = null; selected = null }
@@ -147,27 +150,44 @@ internal fun AccountEditor(user: AuthUser, manager: AuthManager, padding: Paddin
             finally { busy = false }
         }
     }
-    LazyColumn(contentPadding = padding, verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxSize()) {
-        item { Column(Modifier.padding(horizontal = 24.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            ProfileHeading(user, avatar)
-            TextButton(onClick = { editor = "profile" }, enabled = !busy) { Text("Edit profile") }
-            if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-            (message ?: loadError)?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
-        } }
-        item { TextButton(onClick = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, enabled = !busy,
-            modifier = Modifier.padding(horizontal = 16.dp)) { Text(if (user.avatarUrl == null) "Add profile picture" else "Replace profile picture") } }
-        if (user.avatarUrl != null) item { TextButton(onClick = { perform("Profile picture removed.") { manager.saveAvatar(user.id, null) } }, enabled = !busy,
-            modifier = Modifier.padding(horizontal = 16.dp)) { Text("Remove profile picture") } }
-        item { AccountField("Username", user.username) }
-        item { AccountField("Display name", user.displayName.orEmpty()) }
-        item { AccountField("Email", user.email)
-            TextButton(onClick = { editor = "email" }, enabled = !busy, modifier = Modifier.padding(horizontal = 16.dp)) { Text("Change email") }
+    val editAvatar = {
+        if (!busy) picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+    }
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(padding),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Column(Modifier.padding(horizontal = 24.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            ProfileHeading(user, avatar, onEditAvatar = editAvatar.takeUnless { busy })
+            if (busy) LinearProgressIndicator(Modifier.fillMaxWidth(), color = CinematicTokens.AccentGold)
+            (message ?: loadError)?.let {
+                Text(it, style = MaterialTheme.typography.bodyMedium, color = CinematicTokens.TextSecondary,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+            }
         }
-        item {
-            if (user.passwordAuth) TextButton(onClick = { editor = "password" }, enabled = !busy, modifier = Modifier.padding(horizontal = 16.dp)) { Text("Change password") }
-            else Text("Password managed by your sign-in provider.", Modifier.padding(horizontal = 24.dp, vertical = 8.dp), style = MaterialTheme.typography.bodyMedium)
+        SettingsGroup(Modifier.padding(horizontal = 16.dp)) {
+            SettingsActionRow("Edit profile", "Display name and username", Icons.Outlined.Edit, { editor = "profile" }, enabled = !busy)
+            SettingsRowDivider()
+            AccountField("Display name", user.displayName.orEmpty())
+            AccountField("Username", user.username)
         }
-        item { TextButton(onClick = { editor = "logout" }, modifier = Modifier.padding(16.dp)) { Text("Sign out") } }
+        if (user.avatarUrl != null) {
+            TextButton(onClick = { perform("Profile picture removed.") { manager.saveAvatar(user.id, null) } }, enabled = !busy,
+                modifier = Modifier.padding(horizontal = 16.dp).heightIn(min = 48.dp)) { Text("Remove profile picture", color = CinematicTokens.TextSecondary) }
+        }
+        SettingsGroup(Modifier.padding(horizontal = 16.dp)) {
+            SettingsActionRow("Change email", user.email, Icons.Outlined.Email, { editor = "email" }, enabled = !busy)
+            SettingsRowDivider()
+            if (user.passwordAuth) SettingsActionRow("Change password", "Verify your current password to update", Icons.Outlined.Lock, { editor = "password" }, enabled = !busy)
+            else Text("Password managed by your sign-in provider.", Modifier.padding(20.dp), style = MaterialTheme.typography.bodyMedium, color = CinematicTokens.TextSecondary)
+        }
+        SettingsGroup(Modifier.padding(horizontal = 16.dp)) {
+            SettingsActionRow("Sign out", "Your library stays on this device", Icons.AutoMirrored.Outlined.Logout, { editor = "logout" }, enabled = !busy, destructive = true)
+        }
+        Spacer(Modifier.height(8.dp))
     }
     when (editor) {
         "profile" -> ProfileEditDialog(user, busy, message, { editor = null; message = null }) { username, name ->
@@ -179,9 +199,9 @@ internal fun AccountEditor(user: AuthUser, manager: AuthManager, padding: Paddin
         "password" -> PasswordEditDialog(busy, message, { editor = null; message = null }) { current, password ->
             perform("Password updated.") { manager.changePassword(user.id, current, password) }
         }
-        "logout" -> AlertDialog(onDismissRequest = { editor = null }, title = { Text("Sign out?") },
+        "logout" -> AlertDialog(onDismissRequest = { if (!busy) editor = null }, title = { Text("Sign out?") },
             text = { Text("Your local library and watch progress will remain on this device.") },
-            confirmButton = { TextButton(onClick = logout) { Text("Sign out") } },
+            confirmButton = { TextButton(onClick = { if (!busy) { busy = true; logout() } }, enabled = !busy) { Text("Sign out") } },
             dismissButton = { TextButton(onClick = { editor = null }) { Text("Cancel") } })
     }
     selected?.let { bitmap ->
@@ -199,15 +219,15 @@ internal fun AccountEditor(user: AuthUser, manager: AuthManager, padding: Paddin
 }
 
 @Composable internal fun ProfileEditDialog(user: AuthUser, busy: Boolean, error: String?, dismiss: () -> Unit, save: (String, String) -> Unit) {
-    var username by remember { mutableStateOf(user.username) }
-    var name by remember { mutableStateOf(user.displayName.orEmpty()) }
+    var username by rememberSaveable(user.id) { mutableStateOf(user.username) }
+    var name by rememberSaveable(user.id) { mutableStateOf(user.displayName.orEmpty()) }
     var invalid by remember { mutableStateOf<String?>(null) }
     EditDialog("Edit profile", busy, dismiss, {
         invalid = runCatching { ProfileValidation.names(username.trim(), name.trim()) }.exceptionOrNull()?.message
         if (invalid == null) save(username.trim(), name.trim())
-    }) {
-        OutlinedTextField(username, { username = it }, label = { Text("Username") }, singleLine = true, enabled = !busy)
-        OutlinedTextField(name, { name = it }, label = { Text("Display name") }, singleLine = true, enabled = !busy)
+    }, dirty = username != user.username || name != user.displayName.orEmpty()) {
+        OutlinedTextField(username, { username = it }, label = { Text("Username") }, singleLine = true, enabled = !busy, modifier = Modifier.fillMaxWidth(), keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next))
+        OutlinedTextField(name, { name = it }, label = { Text("Display name") }, singleLine = true, enabled = !busy, modifier = Modifier.fillMaxWidth(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text, imeAction = ImeAction.Done), isError = invalid != null, supportingText = { Text("Optional · up to 60 characters") })
         Text("Username is unique; display name is optional.", style = MaterialTheme.typography.bodySmall)
         (invalid ?: error)?.let { Text(it, color = MaterialTheme.colorScheme.error) }
     }
@@ -218,7 +238,7 @@ internal fun AccountEditor(user: AuthUser, manager: AuthManager, padding: Paddin
     EditDialog("Change email", busy, dismiss, {
         invalid = runCatching { ProfileValidation.email(email.trim()) }.exceptionOrNull()?.message
         if (invalid == null) save(email.trim())
-    }) {
+    }, dirty = email != original) {
         OutlinedTextField(email, { email = it }, label = { Text("New email") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email), singleLine = true)
         Text("Confirm the change using the emails sent by your account provider.")
         (invalid ?: error)?.let { Text(it, color = MaterialTheme.colorScheme.error) }
@@ -236,7 +256,7 @@ internal fun AccountEditor(user: AuthUser, manager: AuthManager, padding: Paddin
             require(password == confirm) { "Passwords do not match." }
         }.exceptionOrNull()?.message
         if (invalid == null) save(current, password)
-    }) {
+    }, dirty = current.isNotEmpty() || password.isNotEmpty() || confirm.isNotEmpty()) {
         PasswordField("Current password", current, { current = it }, busy)
         PasswordField("New password", password, { password = it }, busy)
         PasswordField("Confirm password", confirm, { confirm = it }, busy)
@@ -252,18 +272,27 @@ internal fun AccountEditor(user: AuthUser, manager: AuthManager, padding: Paddin
             Icon(if (visible) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility, if (visible) "Hide password" else "Show password")
         } })
 }
-@Composable private fun EditDialog(title: String, busy: Boolean, dismiss: () -> Unit, save: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
-    AlertDialog(onDismissRequest = { if (!busy) dismiss() }, title = { Text(title) },
+@Composable private fun EditDialog(title: String, busy: Boolean, dismiss: () -> Unit, save: () -> Unit,
+    dirty: Boolean = false, content: @Composable ColumnScope.() -> Unit,
+) {
+    var confirmDiscard by remember { mutableStateOf(false) }
+    val requestDismiss = { if (!busy) { if (dirty) confirmDiscard = true else dismiss() } }
+    AlertDialog(onDismissRequest = requestDismiss, title = { Text(title) },
+        containerColor = CinematicTokens.SurfaceContainer,
         text = { Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()).imePadding(), verticalArrangement = Arrangement.spacedBy(12.dp), content = content) },
-        confirmButton = { TextButton(onClick = save, enabled = !busy) { Text(if (busy) "Saving…" else "Save") } },
-        dismissButton = { TextButton(onClick = dismiss, enabled = !busy) { Text("Cancel") } })
+        confirmButton = { TextButton(onClick = save, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp)) { Text(if (busy) "Saving…" else "Save") } },
+        dismissButton = { TextButton(onClick = requestDismiss, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp)) { Text("Cancel") } })
+    if (confirmDiscard) AlertDialog(onDismissRequest = { confirmDiscard = false }, title = { Text("Discard changes?") },
+        text = { Text("Your unsaved changes will be lost.") },
+        confirmButton = { TextButton(onClick = { confirmDiscard = false; dismiss() }) { Text("Discard") } },
+        dismissButton = { TextButton(onClick = { confirmDiscard = false }) { Text("Keep editing") } })
 }
 @Composable private fun AvatarEditDialog(bitmap: Bitmap, busy: Boolean, error: String?, dismiss: () -> Unit, save: (Bitmap) -> Unit) {
     var zoom by remember { mutableFloatStateOf(1f) }
     var vertical by remember { mutableFloatStateOf(0.5f) }
     var horizontal by remember { mutableFloatStateOf(0.5f) }
     val crop = remember(bitmap, zoom, vertical, horizontal) { cropAvatar(bitmap, zoom, vertical, horizontal) }
-    EditDialog("Profile picture", busy, dismiss, { save(crop) }) {
+    EditDialog("Profile picture", busy, dismiss, { save(crop) }, dirty = true) {
         Image(crop.asImageBitmap(), "Profile picture preview", Modifier.size(120.dp).clip(CircleShape).align(Alignment.CenterHorizontally))
         Text("Zoom"); Slider(zoom, { zoom = it }, valueRange = 1f..2f, enabled = !busy)
         Text("Vertical position"); Slider(vertical, { vertical = it }, enabled = !busy)

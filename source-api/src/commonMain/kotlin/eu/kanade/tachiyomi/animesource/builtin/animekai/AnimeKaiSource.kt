@@ -33,6 +33,7 @@ import eu.kanade.tachiyomi.network.awaitSuccess
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -386,7 +387,9 @@ class AnimeKaiSource(
         anime: SAnime,
     ): List<SEpisode> {
         val kitsuEpisodes = try {
-            kitsuEpisodeService.getEpisodeListForAnime(anime)
+            withTimeoutOrNull(4_000L) {
+                kitsuEpisodeService.getEpisodeListForAnime(anime)
+            } ?: emptyList()
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

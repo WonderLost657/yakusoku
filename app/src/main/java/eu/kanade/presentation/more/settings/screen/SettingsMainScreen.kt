@@ -1,10 +1,16 @@
 package eu.kanade.presentation.more.settings.screen
 
-import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.outlined.Shield
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import eu.kanade.presentation.theme.cinematicCardAction
+import eu.kanade.presentation.more.settings.screen.account.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.PersonOutline
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -19,7 +25,6 @@ import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.components.AppBarActions
 import eu.kanade.presentation.more.settings.screen.account.SettingsAccountScreen
 import eu.kanade.presentation.more.settings.screen.about.AboutScreen
-import eu.kanade.presentation.more.settings.widget.TextPreferenceWidget
 import eu.kanade.presentation.theme.CinematicTokens
 import eu.kanade.presentation.util.LocalBackPress
 import eu.kanade.presentation.util.Screen
@@ -49,33 +54,47 @@ object SettingsMainScreen : Screen() {
                 })
         }) { padding ->
             SettingsMenu(state, { open(SettingsAccountScreen) }, { open(SettingsAppearanceScreen) },
-                { open(SettingsSecurityScreen) }, { open(AboutScreen) }, padding)
+                { open(SettingsSecurityScreen) }, { open(AboutScreen) }, padding, manager)
         }
     }
 }
 
-/** One account entry, with only purposeful settings remaining in the root menu. */
+/** One account entry and a single cohesive group of purposeful settings. */
 @Composable
 internal fun SettingsMenu(state: AuthState, account: () -> Unit, appearance: () -> Unit,
-    security: () -> Unit, about: () -> Unit, padding: PaddingValues = PaddingValues(),
+    security: () -> Unit, about: () -> Unit, padding: PaddingValues = PaddingValues(), manager: AuthManager? = null,
 ) {
     val user = (state as? AuthState.Authenticated)?.user ?: (state as? AuthState.BackendUnavailable)?.user
-    LazyColumn(contentPadding = padding, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    val avatar = rememberAccountAvatar(user, manager)
+    LazyColumn(contentPadding = padding, verticalArrangement = Arrangement.spacedBy(20.dp)) {
         item {
-            Surface(shape = CinematicTokens.ShapeCard, color = MaterialTheme.colorScheme.surfaceContainer,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).clickable(onClick = account)) {
-                Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Icon(Icons.Filled.PersonOutline, null, Modifier.size(40.dp), tint = MaterialTheme.colorScheme.primary)
-                    Column(Modifier.weight(1f)) {
-                        Text(user?.displayName?.takeIf { it.isNotBlank() } ?: user?.username ?: "Guest", style = MaterialTheme.typography.titleMedium)
-                        Text(user?.email ?: "Sign in or create an account", style = MaterialTheme.typography.bodySmall)
+            Surface(shape = CinematicTokens.ShapeCard, color = CinematicTokens.SurfaceContainer,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 12.dp)
+                    .cinematicCardAction(if (user == null) "Sign in or create an account" else "Edit profile", account)) {
+                Row(Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    AccountAvatar(user, avatar, 56.dp)
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(user?.displayName?.takeIf { it.isNotBlank() } ?: user?.username ?: "Guest",
+                            style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
+                            color = CinematicTokens.TextPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(user?.email ?: "Sign in or create an account", style = MaterialTheme.typography.bodySmall,
+                            color = CinematicTokens.TextSecondary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        if (user != null) Text("Manage profile", style = MaterialTheme.typography.labelSmall, color = CinematicTokens.AccentGold)
                     }
+                    Icon(Icons.Outlined.ChevronRight, null, Modifier.size(20.dp), tint = CinematicTokens.AccentGold)
                 }
             }
         }
-        item { TextPreferenceWidget(title = stringResource(MR.strings.pref_category_appearance), onPreferenceClick = appearance) }
-        item { TextPreferenceWidget(title = stringResource(MR.strings.pref_category_security), onPreferenceClick = security) }
-        item { TextPreferenceWidget(title = stringResource(MR.strings.pref_category_about), onPreferenceClick = about) }
+        item {
+            SettingsGroup(Modifier.padding(horizontal = 16.dp)) {
+                SettingsActionRow(stringResource(MR.strings.pref_category_appearance), "Theme, colors and display", Icons.Outlined.Palette, appearance)
+                SettingsRowDivider()
+                SettingsActionRow(stringResource(MR.strings.pref_category_security), "App lock and privacy controls", Icons.Outlined.Shield, security)
+                SettingsRowDivider()
+                SettingsActionRow(stringResource(MR.strings.pref_category_about), "Version, licenses and project", Icons.Outlined.Info, about)
+            }
+        }
+        item { Spacer(Modifier.height(8.dp)) }
     }
 }

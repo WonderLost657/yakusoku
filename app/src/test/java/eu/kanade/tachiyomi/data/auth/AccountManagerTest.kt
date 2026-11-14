@@ -93,4 +93,17 @@ class AccountManagerTest {
         assertTrue(manager.updateProfile(user.id, "new_name", "Alice").isFailure)
         assertEquals("alice", preferences.username().get())
     }
+    @Test fun `expired authentication prevents profile mutation and clears expired identity`() = runTest {
+        coEvery { client.login(any()) } returns Result.success(AuthResponse(user, tokens.copy(expiresAt = 1)))
+        coEvery { client.loadProfile(any()) } returns Result.success(user)
+        coEvery { client.refresh(any()) } returns Result.failure(AuthException(AuthErrorType.SESSION_EXPIRED, "Session expired."))
+        val manager = AuthManager(client, storage, preferences, scope = backgroundScope)
+        manager.login(LoginCredentials(user.email, "password")).getOrThrow()
+        assertTrue(manager.updateProfile(user.id, "alice", "New name").isFailure)
+        coVerify(exactly = 0) { client.updateProfile(any(), any(), any(), any()) }
+        assertEquals(AuthState.Guest, manager.state.value)
+        assertNull(preferences.currentUser())
+        assertNull(storage.getTokens())
+    }
+
 }

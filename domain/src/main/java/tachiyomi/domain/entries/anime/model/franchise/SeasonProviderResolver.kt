@@ -346,7 +346,16 @@ class SeasonProviderResolver(
         if (verified.size == 1 && networkError == null && discoveryComplete && seeds.size <= 20) return ready(graph, targetId, verified.single())
         if (choices.isNotEmpty()) return SeasonProviderResult.Choose(choices)
         session.invalidate(scope) // Failed evidence must not turn an explicit retry into a cached failure.
-        if (networkError != null) throw SeasonProviderException("Provider request failed. Try again.", networkError)
+        val err = networkError
+        if (err != null) {
+            val isTimeout = err is ProviderRequestFailure && err.cause is TimeoutCancellationException
+            val message = if (isTimeout) "Provider request timed out. Try again." else "Provider request failed. Try again."
+            throw SeasonProviderException(message, err)
+        }
+        if (!discoveryComplete) throw SeasonProviderException("Provider discovery was incomplete. Try again.")
+        if (seeds.isEmpty() || inspected.isEmpty() || inspected.values.all { it == null }) {
+            throw SeasonProviderException("Could not find matching provider catalog for this season")
+        }
         if (unresolvedCatalog) throw SeasonProviderException("Provider catalog identity or offsets could not be verified")
         throw SeasonProviderException("No available provider episodes found for this season")
     }
@@ -421,14 +430,33 @@ private fun verifiedReleaseIdentity(anime: SAnime, target: FranchiseNode, graph:
         .findAll(description).flatMap { Regex("""\b(?:19|20)\d{2}\b""").findAll(it.groupValues[1]).map { year -> year.value.toInt() } }.distinct().toList()
     val formatFields = Regex("""(?im)^\s*type\s*:\s*(TV|MOVIE|OVA|ONA|SPECIAL)\b""")
         .findAll(description).map { it.groupValues[1].uppercase(Locale.ROOT) }.distinct().toList()
-    val year = yearFields.singleOrNull() ?: return false
-    val format = formatFields.singleOrNull() ?: return false
+    val targetYear = target.seasonYear ?: target.startDate?.year
+    val year = if (targetYear != null && yearFields.contains(targetYear)) {
+        targetYear
+    } else {
+        yearFields.firstOrNull()
+            ?: Regex("""\b((?:19|20)\d{2})\b""").find(anime.title)?.groupValues?.get(1)?.toIntOrNull()
+            ?: return false
+    }
+    val format = formatFields.firstOrNull() ?: target.format?.uppercase(Locale.ROOT) ?: return false
     fun aliases(node: FranchiseNode) = listOfNotNull(node.title, node.englishTitle, node.romajiTitle, node.nativeTitle) + node.synonyms
     val matching = graph.canonSeasons.filter { node ->
-        (node.seasonYear ?: node.startDate?.year) == year && node.format?.uppercase(Locale.ROOT) == format &&
+        val nodeYear = node.seasonYear ?: node.startDate?.year
+        (nodeYear == null || nodeYear == year) &&
+            (node.format == null || formatFields.isEmpty() || node.format.uppercase(Locale.ROOT) == format) &&
             FranchiseIdentity.matchesTitle(anime.title, aliases(node))
     }
     if (matching.singleOrNull()?.anilistId != target.anilistId) return false
-    val count = target.episodes?.takeIf { it > 0 } ?: return false
-    return raw.filterNot { it.toProviderEpisode().isSpecial }.map { it.episode_number }.sorted() == (1..count).map { it.toFloat() }
+    val count = target.episodes?.takeIf { it > 0 }
+    val integerEpisodes = raw.filterNot {
+        it.toProviderEpisode().isSpecial ||
+        it.episode_number % 1f != 0f ||
+        it.name.contains("Recap", ignoreCase = true)
+    }.map { it.episode_number }.distinct().sorted()
+    if (count != null) {
+        return integerEpisodes == (1..count).map { it.toFloat() }
+    } else {
+        return integerEpisodes.isNotEmpty() && integerEpisodes.first() == 1f &&
+            integerEpisodes == (1..integerEpisodes.size).map { it.toFloat() }
+    }
 }
