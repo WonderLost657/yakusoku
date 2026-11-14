@@ -1,5 +1,11 @@
 package eu.kanade.domain.entries.anime.model
 
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.contentOrNull
+import tachiyomi.domain.entries.anime.model.getAnilistId
+import tachiyomi.domain.entries.anime.model.franchise.PROVIDER_URL_KEY
+import tachiyomi.domain.entries.anime.model.franchise.scopedSeasonUrl
+
 import eu.kanade.domain.base.BasePreferences
 import eu.kanade.tachiyomi.animesource.model.SAnime
 import eu.kanade.tachiyomi.data.cache.AnimeBackgroundCache
@@ -47,7 +53,8 @@ fun Anime.seasonsFiltered(): Boolean {
 }
 
 fun Anime.toSAnime(): SAnime = SAnime.create().also {
-    it.url = url
+    val providerUrl = memo[PROVIDER_URL_KEY]?.jsonPrimitive?.contentOrNull
+    it.url = if (providerUrl != null && getAnilistId()?.let { scopedSeasonUrl(providerUrl, it) == url } == true) providerUrl else url
     it.title = title
     it.artist = artist
     it.author = author

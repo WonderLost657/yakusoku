@@ -28,6 +28,12 @@ import tachiyomi.domain.items.episode.repository.EpisodeRepository
 import tachiyomi.domain.source.anime.service.AnimeSourceManager
 import tachiyomi.source.local.entries.anime.isLocal
 import tachiyomi.domain.entries.anime.model.getAnilistId
+import eu.kanade.tachiyomi.metadata.anilist.getAnilistId
+import kotlinx.serialization.json.jsonPrimitive
+import tachiyomi.domain.entries.anime.model.franchise.projectSeasonEpisodes
+import tachiyomi.domain.entries.anime.model.franchise.PROVIDER_URL_KEY
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.decodeFromJsonElement
 import tachiyomi.domain.entries.anime.model.franchise.CachedCatalogLayout
 import tachiyomi.domain.entries.anime.model.franchise.CatalogLayout
 import tachiyomi.domain.entries.anime.model.franchise.FranchiseOffsetCalculator
@@ -39,6 +45,8 @@ import tachiyomi.domain.entries.anime.model.franchise.getFranchiseGraph
 import tachiyomi.domain.entries.anime.model.franchise.withCachedCatalogLayout
 import tachiyomi.domain.items.episode.service.EpisodeRecognition
 import java.time.Instant
+
+private class ProviderIdentityConflict : IllegalStateException("Provider details conflict with the confirmed AniList identity")
 
 class UpdateAnimeFromRemote(
     private val sourceManager: AnimeSourceManager,
@@ -91,6 +99,7 @@ class UpdateAnimeFromRemote(
                     throw e
                 } catch (e: Exception) {
                     logcat(LogPriority.WARN, e) { "Failed to update anime details from remote" }
+                    if (e is ProviderIdentityConflict) throw e
                     detailsFailure = e
                 }
             }
@@ -112,8 +121,15 @@ class UpdateAnimeFromRemote(
                         currentAnime = currentAnime.copy(memo = cleanMemo)
                         animeRepository.updateAnime(AnimeUpdate(id = currentAnime.id, memo = currentAnime.memo))
                     }
+                    val storedCatalog = currentAnime.memo["yakusoku.season_catalog"]?.let {
+                        Json.decodeFromJsonElement<ProviderCatalogEntry>(it)
+                    }
+                    val canonicalEpisodes = if (storedCatalog != null && currentAnime.getAnilistId() != null) {
+                        projectSeasonEpisodes(requireNotNull(currentAnime.getFranchiseGraph()), requireNotNull(currentAnime.getAnilistId()),
+                            storedCatalog, rawSourceEpisodes)
+                    } else rawSourceEpisodes
                     newEpisodes = syncEpisodesWithSource.await(
-                        rawSourceEpisodes = rawSourceEpisodes,
+                        rawSourceEpisodes = canonicalEpisodes,
                         anime = currentAnime,
                         source = source,
                         manualFetch = manualFetch,
@@ -122,7 +138,7 @@ class UpdateAnimeFromRemote(
 
                     val anilistId = currentAnime.getAnilistId()
                     val franchiseGraph = currentAnime.getFranchiseGraph()
-                    if (anilistId != null && franchiseGraph != null && rawSourceEpisodes.isNotEmpty()) {
+                    if (storedCatalog == null && anilistId != null && franchiseGraph != null && rawSourceEpisodes.isNotEmpty()) {
                         val offsetTable = FranchiseOffsetCalculator.calculateOffsets(franchiseGraph)
                         val catalogEntry = ProviderCatalogEntry(
                             providerId = source.id.toString(),
@@ -253,6 +269,7 @@ class UpdateAnimeFromRemote(
                     throw e
                 } catch (e: Exception) {
                     logcat(LogPriority.WARN, e) { "Failed to update anime details from remote" }
+                    if (e is ProviderIdentityConflict) throw e
                     detailsFailure = e
                 }
             }
@@ -297,6 +314,16 @@ class UpdateAnimeFromRemote(
         remoteAnime: SAnime,
         manualFetch: Boolean,
     ): Boolean {
+        val remoteId = remoteAnime.memo.getAnilistId()
+        val catalog = localAnime.memo["yakusoku.season_catalog"]?.let { Json.decodeFromJsonElement<ProviderCatalogEntry>(it) }
+        val rawUrl = localAnime.memo[PROVIDER_URL_KEY]?.jsonPrimitive?.content
+        val isScopedView = rawUrl != null && localAnime.getAnilistId()?.let {
+            tachiyomi.domain.entries.anime.model.franchise.scopedSeasonUrl(rawUrl, it) == localAnime.url
+        } == true
+        val sharedIdentity = isScopedView && catalog != null &&
+            (catalog.isFranchiseRoot || Regex("""(?i)Seasons?\s*\d+\s*[-–&+]\s*\d+""").containsMatchIn(catalog.title)) &&
+            localAnime.getFranchiseGraph()?.canonSeasons?.any { it.anilistId == remoteId } == true
+        if (remoteId != null && localAnime.getAnilistId() != null && remoteId != localAnime.getAnilistId() && !sharedIdentity) throw ProviderIdentityConflict()
         val remoteTitle = try {
             remoteAnime.title
         } catch (_: UninitializedPropertyAccessException) {
@@ -305,7 +332,7 @@ class UpdateAnimeFromRemote(
 
         // if the anime isn't a favorite, set its title from source and update in db
         val title =
-            if (remoteTitle.isNotEmpty() && !localAnime.favorite) {
+            if (remoteTitle.isNotEmpty() && !localAnime.favorite && !isScopedView) {
                 remoteTitle
             } else {
                 null
@@ -343,6 +370,9 @@ class UpdateAnimeFromRemote(
                 }
             }
 
+        val latest = animeRepository.getAnimeById(localAnime.id)
+        if (localAnime.getAnilistId() != null && latest.getAnilistId() != localAnime.getAnilistId()) throw ProviderIdentityConflict()
+
         val thumbnailUrl = remoteAnime.thumbnail_url?.takeIf { it.isNotEmpty() }
         val backgroundUrl = remoteAnime.background_url?.takeIf { it.isNotEmpty() }
 
@@ -361,7 +391,12 @@ class UpdateAnimeFromRemote(
                 status = remoteAnime.status.toLong(),
                 updateStrategy = remoteAnime.update_strategy,
                 initialized = true,
-                memo = remoteAnime.memo,
+                memo = JsonObject(latest.memo.toMutableMap().apply {
+                    putAll(remoteAnime.memo)
+                    // Source parsers return fresh SAnime objects. App-confirmed identity, graph,
+                    // feedback/cache scope and user mappings must survive a details refresh.
+                    putAll(latest.memo.filterKeys { it.startsWith("yakusoku.") })
+                }),
             ),
         )
     }

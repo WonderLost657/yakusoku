@@ -23,6 +23,9 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import eu.kanade.domain.feedback.observeTarget
+import eu.kanade.domain.feedback.forTarget
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import eu.kanade.domain.feedback.FeedbackRepository
 import eu.kanade.domain.feedback.FeedbackTarget
 import eu.kanade.domain.feedback.Reaction
@@ -35,9 +38,11 @@ import uy.kohesive.injekt.api.get
 fun FeedbackMenu(target: FeedbackTarget?, modifier: Modifier = Modifier) {
     if (target == null) return
     val repository = remember { runCatching { Injekt.get<FeedbackRepository>() }.getOrNull() } ?: return
-    val state by repository.state.collectAsState()
-    val account = state.account
-    val reaction = state.document.records[target.key]?.reaction ?: Reaction.NEUTRAL
+    val key = target.key
+    val updates = remember(repository, key) { repository.state.observeTarget(key) }
+    val control by updates.collectAsStateWithLifecycle(initialValue = repository.state.value.forTarget(key))
+    val account = control.account
+    val reaction = control.reaction
     var expanded by remember(target.key, account) { mutableStateOf(false) }
     val label = if (target.episodeKey == null) "anime" else "episode"
     Box(modifier) {
@@ -83,7 +88,7 @@ fun LocalFeedbackMenu(animeId: Long, episodeId: Long? = null, modifier: Modifier
 
 @Composable
 fun MediaFeedbackMenu(item: eu.kanade.tachiyomi.ui.home.HomeMediaItem, modifier: Modifier = Modifier) {
-    val target = FeedbackTarget.anime(item)
+    val target = remember(item) { FeedbackTarget.anime(item) }
     if (target != null) FeedbackMenu(target, modifier)
     else item.localAnimeId?.let { LocalFeedbackMenu(it, modifier = modifier) }
 }

@@ -12,6 +12,9 @@ import eu.kanade.tachiyomi.data.playback.PlaybackException
 import eu.kanade.tachiyomi.data.playback.PlaybackManager
 import eu.kanade.tachiyomi.data.playback.PlaybackNotFoundException
 import eu.kanade.tachiyomi.ui.player.controls.components.sheets.HosterState
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.intOrNull
+import tachiyomi.domain.entries.anime.model.franchise.CANONICAL_EPISODE_KEY
 import kotlinx.coroutines.CancellationException
 import tachiyomi.domain.entries.anime.model.Anime
 import tachiyomi.domain.items.episode.model.Episode
@@ -113,6 +116,11 @@ class EpisodeLoader {
             require(tachiyomi.domain.entries.anime.model.franchise.FranchiseIdentity.sameFranchiseTitle(
                 anime.title, listOfNotNull(targetNode.title, targetNode.englishTitle, targetNode.romajiTitle, targetNode.nativeTitle) + targetNode.synonyms,
             )) { "Stored provider catalog conflicts with confirmed AniList identity" }
+
+            // A switching/refresh projection already selected this canonical episode's provider URL.
+            // Reapplying an offset to its now-relative number can silently select another episode.
+            if (episode.memo[CANONICAL_EPISODE_KEY]?.jsonPrimitive?.intOrNull == anilistId &&
+                localEpisodes.any { it.id == episode.id && it.url == episode.url }) return episode
 
             val cachedLayout = anime.getCachedCatalogLayout(sourceId, expectedProviderEntryId = anime.url)
             if (cachedLayout != null && cachedLayout.anilistId == anilistId) {

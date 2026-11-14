@@ -368,7 +368,34 @@ class AnimeScreenModel(
     private var seasonSwitchJob: Job? = null
     private var seasonSwitchRequestId = 0L
 
-    fun switchSeasonInstallment(target: AnimeSeriesInstallment) {
+    fun switchSeasonInstallment(target: AnimeSeriesInstallment) = switchSeasonInstallmentInternal(target)
+
+    fun confirmSeasonProvider(choice: tachiyomi.domain.entries.anime.model.franchise.SeasonProviderChoice) {
+        val current = successState ?: return
+        val dialog = current.dialog as? Dialog.SelectSeasonProvider ?: return
+        if (dialog.originId != current.anime.id || dialog.sourceId != current.source.id || dialog.account != seasonAccount()) {
+            dismissDialog()
+            screenModelScope.launch { snackbarHostState.showSnackbar("Season request changed. Select the season again.") }
+            return
+        }
+        if (dialog.choices.none { it === choice }) return
+        dismissDialog()
+        switchSeasonInstallmentInternal(dialog.target, choice)
+    }
+
+    private fun seasonAccount(): String = runCatching {
+        val preferences = Injekt.get<eu.kanade.domain.auth.service.AuthPreferences>()
+        "${preferences.userId().get()}:${preferences.isLoggedIn().get()}:${preferences.isGuestMode().get()}"
+    }.getOrDefault("local")
+
+    private val seasonSwitchCoordinator by lazy {
+        SeasonSwitchCoordinator(animeRepository, Injekt.get(), networkToLocalAnime, Injekt.get())
+    }
+
+    private fun switchSeasonInstallmentInternal(
+        target: AnimeSeriesInstallment,
+        confirmed: tachiyomi.domain.entries.anime.model.franchise.SeasonProviderChoice? = null,
+    ) {
         val current = successState ?: return
         val graph = current.anime.getFranchiseGraph()
         val activeId = current.anime.getAnilistId()
@@ -388,38 +415,32 @@ class AnimeScreenModel(
         ++franchiseDiscoveryRequestId
         anilistTrackingJob?.cancel()
         ++anilistTrackingRequestId
+        val account = seasonAccount()
+        val sourceUrl = (current.source as? AnimeHttpSource)?.baseUrl
+        fun isCurrentRequest() = switchRequestId == seasonSwitchRequestId && seasonAccount() == account &&
+            successState?.anime?.id == current.anime.id && successState?.source?.id == current.source.id &&
+            (successState?.source as? AnimeHttpSource)?.baseUrl == sourceUrl
         seasonSwitchJob = screenModelScope.launchIO {
             updateSuccessState { it.copy(isSwitchingSeason = true) }
             try {
-                val canonicalGraph = requireNotNull(graph)
-                val canonicalId = requireNotNull(targetId)
                 val source = current.source as? AnimeHttpSource ?: error("No compatible streaming provider")
-                val matched = tachiyomi.domain.entries.anime.model.franchise.FranchiseIdentity.resolveSeason(
-                    canonicalGraph, requireNotNull(activeId), canonicalId, source,
-                )
+                val outcome = seasonSwitchCoordinator.switch(current.anime, requireNotNull(graph), requireNotNull(targetId),
+                    source, confirmed, ::isCurrentRequest)
                 kotlinx.coroutines.currentCoroutineContext().ensureActive()
-                val created = networkToLocalAnime.await(matched.toDomainAnime(current.anime.source).withAnilistId(canonicalId))
-                require(created.getAnilistId() == canonicalId) { "Provider entry already belongs to a different AniList identity" }
-                val node = valid.getOrThrow()
-                require(tachiyomi.domain.entries.anime.model.franchise.FranchiseIdentity.matchesTitle(
-                    created.title, listOfNotNull(node.title, node.englishTitle, node.romajiTitle, node.nativeTitle) + node.synonyms,
-                )) { "Stored provider identity conflicts with selected installment" }
-                val destination = created.withFranchiseGraph(canonicalGraph)
-                updateAnime.await(AnimeUpdate(id = destination.id, memo = destination.memo))
-                updateAnimeFromRemote.awaitEpisodesUpdate(
-                    source = source, anime = destination, fetchDetails = true, fetchEpisodes = true, manualFetch = true,
-                ).getOrThrow()
-                kotlinx.coroutines.currentCoroutineContext().ensureActive()
-                val refreshed = getAnimeAndEpisodesAndSeasons.awaitAnime(destination.id)
-                require(refreshed.getAnilistId() == canonicalId) { "Destination identity changed during resolution" }
-                val episodes = getAnimeAndEpisodesAndSeasons.awaitEpisodes(destination.id).toEpisodeListItems(refreshed)
-                kotlinx.coroutines.currentCoroutineContext().ensureActive()
-                updateSuccessState {
-                    it.copy(anime = refreshed, source = source, episodes = episodes,
-                        selectedInstallment = target, isSwitchingSeason = false, anilistMedia = null)
+                check(isCurrentRequest()) { "Season request is no longer current" }
+                when (outcome) {
+                    is SeasonSwitchOutcome.Choose -> updateSuccessState {
+                        it.copy(isSwitchingSeason = false, dialog = Dialog.SelectSeasonProvider(current.anime.id,
+                            source.id, account, target, outcome.choices))
+                    }
+                    is SeasonSwitchOutcome.Loaded -> {
+                        val episodes = outcome.episodes.toEpisodeListItems(outcome.anime)
+                        updateSuccessState { it.copy(anime = outcome.anime, source = source, episodes = episodes, seasons = emptyList(),
+                            selectedInstallment = target, isSwitchingSeason = false, anilistMedia = null, dialog = null) }
+                        currentAnimeId.value = outcome.anime.id
+                        fetchAnilistMetadata(outcome.anime, force = true)
+                    }
                 }
-                currentAnimeId.value = destination.id
-                fetchAnilistMetadata(refreshed, force = true)
             } catch (e: CancellationException) {
                 if (switchRequestId == seasonSwitchRequestId) {
                     updateSuccessState { it.copy(isSwitchingSeason = false) }
@@ -427,8 +448,11 @@ class AnimeScreenModel(
                 throw e
             } catch (e: Exception) {
                 logcat(LogPriority.WARN, e) { "Rejected season destination ${target.id}; preserving anime ${current.anime.id}" }
-                updateSuccessState { it.copy(isSwitchingSeason = false) }
-                snackbarHostState.showSnackbar("No verified provider mapping for ${target.displayLabel}. Current season unchanged.")
+                if (switchRequestId == seasonSwitchRequestId) updateSuccessState { it.copy(isSwitchingSeason = false) }
+                if (isCurrentRequest()) snackbarHostState.showSnackbar(
+                    (e as? tachiyomi.domain.entries.anime.model.franchise.SeasonProviderException)?.message
+                        ?: "Could not load this season. Current season unchanged. Try again.",
+                )
             }
         }
     }
@@ -1508,6 +1532,10 @@ class AnimeScreenModel(
         data object SeasonSettingsSheet : Dialog
         data object TrackSheet : Dialog
         data object FullImages : Dialog
+        data class SelectSeasonProvider(
+            val originId: Long, val sourceId: Long, val account: String, val target: AnimeSeriesInstallment,
+            val choices: List<tachiyomi.domain.entries.anime.model.franchise.SeasonProviderChoice>,
+        ) : Dialog
         data class SelectAnilistCandidate(val anime: Anime, val candidates: List<AnilistMedia>) : Dialog
         data class EditAnilistTracking(
             val anime: Anime,

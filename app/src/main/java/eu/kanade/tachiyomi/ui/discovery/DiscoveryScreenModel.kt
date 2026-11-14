@@ -78,7 +78,7 @@ class DiscoveryScreenModel(
     init {
         selectCategory(DiscoveryCategory.RECOMMENDED)
         feedbackRepository?.let { repo -> modelScope.launch {
-            repo.state.drop(1).collectLatest {
+            repo.state.recommendationChanges(repo.deviceId).drop(1).collectLatest {
                 if (state.value.selectedCategory == DiscoveryCategory.RECOMMENDED) {
                     activeJob?.cancel()
                     activeJob = modelScope.launch { loadRecommendedData(refresh = false, feedbackOnly = true) }

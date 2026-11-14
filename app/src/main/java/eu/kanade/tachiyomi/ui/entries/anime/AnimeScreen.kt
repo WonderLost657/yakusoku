@@ -267,6 +267,26 @@ class AnimeScreen(
                     onPopScreen = { navigator.replace(AnimeScreen(dialog.newAnime.id)) },
                 )
             }
+            is AnimeScreenModel.Dialog.SelectSeasonProvider -> {
+                androidx.compose.material3.AlertDialog(
+                    onDismissRequest = onDismissRequest,
+                    title = { androidx.compose.material3.Text("Select provider entry for ${dialog.target.displayLabel}") },
+                    text = {
+                        androidx.compose.foundation.lazy.LazyColumn {
+                            items(dialog.choices.size) { index ->
+                                val choice = dialog.choices[index]
+                                androidx.compose.material3.TextButton(onClick = { screenModel.confirmSeasonProvider(choice) }) {
+                                    androidx.compose.material3.Text("${choice.anime.title} · ${choice.episodes.size} episodes\n${choice.anime.url.substringBefore('#')}")
+                                }
+                            }
+                        }
+                    },
+                    confirmButton = {},
+                    dismissButton = { androidx.compose.material3.TextButton(onClick = onDismissRequest) {
+                        androidx.compose.material3.Text("Cancel")
+                    } },
+                )
+            }
             is AnimeScreenModel.Dialog.SelectAnilistCandidate -> {
                 AnilistCandidatePickerDialog(
                     candidates = dialog.candidates,

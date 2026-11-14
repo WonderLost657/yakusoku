@@ -129,6 +129,7 @@ class HomeScreenModel(
 ) : StateScreenModel<HomeState>(HomeState()) {
 
     private val modelScope = scope ?: screenModelScope
+    private val defaultDispatcher = if (ioDispatcher == Dispatchers.IO) Dispatchers.Default else ioDispatcher
     private var currentHistory: List<AnimeHistoryWithRelations> = emptyList()
     private var loadDataJob: Job? = null
 
@@ -146,7 +147,7 @@ class HomeScreenModel(
         loadData()
         observeContinueWatching()
         observeDismissals()
-        feedbackRepository?.let { repo -> modelScope.launch { repo.state.collectLatest { refreshRecommendations() } } }
+        feedbackRepository?.let { repo -> modelScope.launch { repo.state.recommendationChanges(repo.deviceId).collectLatest { refreshRecommendations() } } }
     }
 
     fun loadData(refresh: Boolean = false) {
@@ -350,10 +351,9 @@ class HomeScreenModel(
                 val metadata = (trendingMedia + popularMedia + releasesMedia + scoreMedia).associateBy { it.id.toString() }
                 val grouper = eu.kanade.tachiyomi.ui.search.AnimeSeriesGrouper()
                 fun project(items: List<AnilistMedia>) = grouper.groupSeries("", items.map { it.toHomeMediaItem() }, metadata)
-                val trendingList = project(trendingMedia)
-                val popularList = project(popularMedia)
-                val newReleasesList = project(releasesMedia)
-                val scoreList = project(scoreMedia)
+                val (trendingList, popularList, newReleasesList, scoreList) = withContext(defaultDispatcher) {
+                    listOf(project(trendingMedia), project(popularMedia), project(releasesMedia), project(scoreMedia))
+                }
                 val libraryList = libraryDeferred.await()
                 val historyList = historyDeferred.await().ifEmpty { currentHistory }
                 currentHistory = historyList
@@ -573,10 +573,9 @@ class HomeScreenModel(
                 recommendationPreferences.dismissedAnimeIds().get()
             }.getOrNull() ?: emptySet()
 
-            val defaultDispatcher = if (ioDispatcher == Dispatchers.IO) Dispatchers.Default else ioDispatcher
-            val pooled = runCatching { CandidateCatalogRepository.SHARED_INSTANCE.getCandidates() }.getOrDefault(emptyList())
-            val candidatePool = if (pooled.isEmpty()) candidates else (candidates + pooled).distinctBy { it.id }
             val recommendationResult = withContext(defaultDispatcher) {
+                val pooled = runCatching { CandidateCatalogRepository.SHARED_INSTANCE.getCandidates() }.getOrDefault(emptyList())
+                val candidatePool = if (pooled.isEmpty()) candidates else (candidates + pooled).distinctBy { it.id }
                 recommendationEngine.computeRecommendations(
                     candidates = candidatePool,
                     library = library,
