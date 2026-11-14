@@ -74,10 +74,23 @@ class BrandResourcesTest {
         assertEquals("@drawable/yakusoku_brand_monochrome", xml("drawable/ic_yakusoku_launcher_monochrome.xml")
             .documentElement.getAttribute("android:drawable"))
     }
-    @Test fun manifestPreservesLauncherReferencesAndNoDensityUsesTheOldRaster() {
+    @Test fun manifestPreservesLauncherReferencesAndAllDensitiesContainConsistentAssets() {
         val manifest = File(root, "app/src/main/AndroidManifest.xml").readText()
         assertTrue(manifest.contains("android:icon=\"@mipmap/ic_launcher\""))
         assertTrue(manifest.contains("android:roundIcon=\"@mipmap/ic_launcher_round\""))
-        assertFalse(resource(".").walkTopDown().any { it.name == "ic_launcher.png" || it.name == "ic_launcher_round.png" })
+
+        val expectedDensities = listOf("mdpi", "hdpi", "xhdpi", "xxhdpi", "xxxhdpi")
+        for (density in expectedDensities) {
+            val dir = resource("mipmap-$density")
+            val defaultIcon = File(dir, "ic_launcher.png")
+            val roundIcon = File(dir, "ic_launcher_round.png")
+            assertTrue("Expected $defaultIcon to exist", defaultIcon.exists())
+            assertTrue("Expected $roundIcon to exist", roundIcon.exists())
+        }
+
+        val playStoreMain = File(root, "app/src/main/ic_launcher-playstore.png")
+        val playStoreDebug = File(root, "app/src/debug/ic_launcher-playstore.png")
+        assertTrue("Main playstore icon must exist", playStoreMain.exists())
+        assertTrue("Debug playstore icon must exist", playStoreDebug.exists())
     }
 }
