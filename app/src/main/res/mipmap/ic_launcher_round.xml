@@ -1,5 +1,5 @@
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:drawable="@drawable/ic_launcher_background" />
+    <item android:drawable="@drawable/ic_launcher_background_round" />
     <item><inset android:drawable="@drawable/yakusoku_home_mark"
         android:insetLeft="20%" android:insetRight="20%"
         android:insetTop="16.25%" android:insetBottom="16.25%" /></item>
