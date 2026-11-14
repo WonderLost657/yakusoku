@@ -5,11 +5,8 @@ import androidx.compose.animation.graphics.ExperimentalAnimationGraphicsApi
 import androidx.compose.animation.graphics.res.animatedVectorResource
 import androidx.compose.animation.graphics.res.rememberAnimatedVectorPainter
 import androidx.compose.animation.graphics.vector.AnimatedImageVector
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.CollectionsBookmark
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -37,7 +34,6 @@ import eu.kanade.presentation.library.anime.AnimeLibraryContent
 import eu.kanade.presentation.library.anime.AnimeLibraryLoadingSkeleton
 import eu.kanade.presentation.library.anime.AnimeLibrarySettingsDialog
 import eu.kanade.presentation.library.components.LibraryToolbar
-import eu.kanade.presentation.theme.CinematicEmptyState
 import eu.kanade.presentation.util.Tab
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.data.library.anime.AnimeLibraryUpdateJob
@@ -47,7 +43,6 @@ import eu.kanade.tachiyomi.ui.entries.anime.AnimeScreen
 import eu.kanade.tachiyomi.ui.home.HomeScreen
 import eu.kanade.tachiyomi.ui.main.MainActivity
 import eu.kanade.tachiyomi.ui.player.settings.PlayerPreferences
-import eu.kanade.tachiyomi.ui.search.SearchTab
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -59,7 +54,6 @@ import tachiyomi.domain.entries.anime.model.Anime
 import tachiyomi.domain.items.episode.model.Episode
 import tachiyomi.domain.library.anime.LibraryAnime
 import tachiyomi.i18n.MR
-import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.util.plus
@@ -92,6 +86,7 @@ data object AnimeLibraryTab : Tab {
     @Composable
     override fun Content() {
         val navigator = LocalNavigator.currentOrThrow
+        val tabNavigator = LocalTabNavigator.current
         val context = LocalContext.current
         val scope = rememberCoroutineScope()
         val haptic = LocalHapticFeedback.current
@@ -117,55 +112,51 @@ data object AnimeLibraryTab : Tab {
             MainActivity.startPlayerActivity(context, episode.animeId, episode.id, extPlayer)
         }
 
-        val defaultTitle = stringResource(AYMR.strings.label_anime_library)
+        val defaultTitle = stringResource(MR.strings.label_library)
 
         Scaffold(
             topBar = { scrollBehavior ->
                 val title = state.getToolbarTitle(
                     defaultTitle = defaultTitle,
-                    defaultCategoryTitle = stringResource(MR.strings.label_default),
+                    defaultCategoryTitle = defaultTitle,
                     page = screenModel.activeCategoryIndex,
                 )
                 val tabVisible = state.showCategoryTabs && state.categories.size > 1
-                androidx.compose.foundation.layout.Column(Modifier.statusBarsPadding()) {
-                    eu.kanade.presentation.theme.StitchTopBar(onSettings = {
-                        navigator.push(eu.kanade.tachiyomi.ui.setting.SettingsScreen())
-                    })
-                    LibraryToolbar(
-                        hasActiveFilters = state.hasActiveFilters,
-                        selectedCount = state.selection.size,
-                        title = title,
-                        onClickUnselectAll = screenModel::clearSelection,
-                        onClickSelectAll = { screenModel.selectAll(screenModel.activeCategoryIndex) },
-                        onClickInvertSelection = {
-                            screenModel.invertSelection(
-                                screenModel.activeCategoryIndex,
-                            )
-                        },
-                        onClickFilter = screenModel::showSettingsDialog,
-                        onClickRefresh = {
-                            onClickRefresh(
-                                state.categories[screenModel.activeCategoryIndex],
-                            )
-                        },
-                        onClickGlobalUpdate = { onClickRefresh(null) },
-                        onClickOpenRandomEntry = {
-                            scope.launch {
-                                val randomItem = screenModel.getRandomAnimelibItemForCurrentCategory()
-                                if (randomItem != null) {
-                                    navigator.push(AnimeScreen(randomItem.libraryAnime.anime.id))
-                                } else {
-                                    snackbarHostState.showSnackbar(
-                                        context.stringResource(MR.strings.information_no_entries_found),
-                                    )
-                                }
+                // LibraryToolbar owns its Material status-bar/cutout insets.
+                LibraryToolbar(
+                    hasActiveFilters = state.hasActiveFilters,
+                    selectedCount = state.selection.size,
+                    title = title,
+                    onClickUnselectAll = screenModel::clearSelection,
+                    onClickSelectAll = { screenModel.selectAll(screenModel.activeCategoryIndex) },
+                    onClickInvertSelection = {
+                        screenModel.invertSelection(
+                            screenModel.activeCategoryIndex,
+                        )
+                    },
+                    onClickFilter = screenModel::showSettingsDialog,
+                    onClickRefresh = {
+                        onClickRefresh(
+                            state.categories[screenModel.activeCategoryIndex],
+                        )
+                    },
+                    onClickGlobalUpdate = { onClickRefresh(null) },
+                    onClickOpenRandomEntry = {
+                        scope.launch {
+                            val randomItem = screenModel.getRandomAnimelibItemForCurrentCategory()
+                            if (randomItem != null) {
+                                navigator.push(AnimeScreen(randomItem.libraryAnime.anime.id))
+                            } else {
+                                snackbarHostState.showSnackbar(
+                                    context.stringResource(MR.strings.information_no_entries_found),
+                                )
                             }
-                        },
-                        searchQuery = state.searchQuery,
-                        onSearchQueryChange = screenModel::search,
-                        scrollBehavior = scrollBehavior.takeIf { !tabVisible }, // For scroll overlay when no tab
-                    )
-                }
+                        }
+                    },
+                    searchQuery = state.searchQuery,
+                    onSearchQueryChange = screenModel::search,
+                    scrollBehavior = scrollBehavior.takeIf { !tabVisible }, // For scroll overlay when no tab
+                )
             },
             bottomBar = {
                 LibraryBottomActionMenu(
@@ -183,12 +174,8 @@ data object AnimeLibraryTab : Tab {
             when {
                 state.isLoading -> AnimeLibraryLoadingSkeleton(modifier = Modifier.padding(contentPadding))
                 state.searchQuery.isNullOrEmpty() && !state.hasActiveFilters && state.isLibraryEmpty -> {
-                    CinematicEmptyState(
-                        title = stringResource(MR.strings.information_empty_library),
-                        subtitle = "Save anime to find it here.",
-                        icon = Icons.Outlined.CollectionsBookmark,
-                        actionText = stringResource(MR.strings.action_search),
-                        onActionClick = { navigator.push(SearchTab()) },
+                    eu.kanade.presentation.library.anime.AnimeLibraryEmptyState(
+                        onExplore = { eu.kanade.presentation.library.anime.openLibraryDiscovery(tabNavigator) },
                         modifier = Modifier.padding(contentPadding),
                     )
                 }

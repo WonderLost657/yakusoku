@@ -46,3 +46,7 @@ fun HomeHeader(onSettings: () -> Unit, modifier: Modifier = Modifier) {
         }
     }
 }
+
+internal fun cafe.adriel.voyager.navigator.Navigator.openHomeSettings() {
+    push(eu.kanade.tachiyomi.ui.setting.SettingsScreen())
+}

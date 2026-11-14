@@ -30,7 +30,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -113,47 +117,15 @@ data object ScheduleTab : Tab {
             modifier = Modifier
                 .fillMaxSize()
                 .background(MaterialTheme.colorScheme.background)
-                .statusBarsPadding(),
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)),
         ) {
-            // Stitch Brand Header Lockup
-            eu.kanade.presentation.theme.StitchTopBar(onSettings = {
-                navigator.push(eu.kanade.tachiyomi.ui.setting.SettingsScreen())
-            })
-            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Schedule", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-                // "Return to Today" button when a different date is selected
-                if (!state.isToday) {
-                    CinematicSecondaryButton(
-                        text = stringResource(AYMR.strings.action_return_to_today),
-                        icon = Icons.Outlined.Today,
-                        onClick = { screenModel.selectToday() },
-                        shape = CinematicTokens.ShapePill,
-                        contentPadding = androidx.compose.foundation.layout.PaddingValues(
-                            horizontal = 12.dp,
-                            vertical = 6.dp,
-                        ),
-                    )
-                }
-
-                // Calendar date picker dialog launcher
-                CinematicIconButton(
-                    icon = Icons.Outlined.CalendarMonth,
-                    contentDescription = stringResource(AYMR.strings.action_select_date),
-                    onClick = { showDatePicker = true },
-                    size = CinematicTokens.CompactIconSurface,
-                    iconSize = 18.dp,
-                )
-
-                // Notification preference & info dialog launcher
-                CinematicIconButton(
-                    icon = if (state.notificationsEnabled) Icons.Filled.NotificationsActive else Icons.Outlined.Notifications,
-                    contentDescription = stringResource(AYMR.strings.pref_airing_notifications),
-                    onClick = { showNotificationDialog = true },
-                    tint = if (state.notificationsEnabled) MaterialTheme.colorScheme.primaryContainer else CinematicTokens.TextSecondary,
-                    size = CinematicTokens.CompactIconSurface,
-                    iconSize = 18.dp,
-                )
-            }
+            ScheduleHeader(
+                isToday = state.isToday,
+                notificationsEnabled = state.notificationsEnabled,
+                onToday = screenModel::selectToday,
+                onSelectDate = { showDatePicker = true },
+                onNotifications = { showNotificationDialog = true },
+            )
 
             // Day Selector Tabs
             if (state.days.isNotEmpty()) {
@@ -261,4 +233,51 @@ data object ScheduleTab : Tab {
             )
         }
     }
+}
+
+/** Schedule owns its single contextual header; the destination applies system insets. */
+@Composable
+internal fun ScheduleHeader(
+    isToday: Boolean,
+    notificationsEnabled: Boolean,
+    onToday: () -> Unit,
+    onSelectDate: () -> Unit,
+    onNotifications: () -> Unit,
+) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("Schedule", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                // "Return to Today" button when a different date is selected
+                if (!isToday) {
+                    CinematicSecondaryButton(
+                        text = stringResource(AYMR.strings.action_return_to_today),
+                        icon = Icons.Outlined.Today,
+                        onClick = onToday,
+                        shape = CinematicTokens.ShapePill,
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                            horizontal = 12.dp,
+                            vertical = 6.dp,
+                        ),
+                    )
+                }
+
+                // Calendar date picker dialog launcher
+                CinematicIconButton(
+                    icon = Icons.Outlined.CalendarMonth,
+                    contentDescription = stringResource(AYMR.strings.action_select_date),
+                    onClick = onSelectDate,
+                    size = CinematicTokens.CompactIconSurface,
+                    iconSize = 18.dp,
+                )
+
+                // Notification preference & info dialog launcher
+                CinematicIconButton(
+                    icon = if (notificationsEnabled) Icons.Filled.NotificationsActive else Icons.Outlined.Notifications,
+                    contentDescription = stringResource(AYMR.strings.pref_airing_notifications),
+                    onClick = onNotifications,
+                    tint = if (notificationsEnabled) MaterialTheme.colorScheme.primaryContainer else CinematicTokens.TextSecondary,
+                    size = CinematicTokens.CompactIconSurface,
+                    iconSize = 18.dp,
+                )
+            }
+
 }

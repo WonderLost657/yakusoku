@@ -16,6 +16,8 @@
 
 package eu.kanade.tachiyomi.ui.home
 
+import eu.kanade.presentation.home.openHomeSettings
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -266,7 +268,7 @@ data object HomeTab : Tab {
                 }
             }
             eu.kanade.presentation.home.HomeHeader(onSettings = {
-                navigator.push(eu.kanade.tachiyomi.ui.setting.SettingsScreen())
+                navigator.openHomeSettings()
             })
         }
     }

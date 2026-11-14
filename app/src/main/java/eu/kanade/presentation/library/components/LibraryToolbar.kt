@@ -17,7 +17,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.components.AppBarActions
 import eu.kanade.presentation.components.SearchToolbar
@@ -93,13 +92,6 @@ private fun LibraryRegularToolbar(
                     style = MaterialTheme.typography.titleLarge.copy(
                         fontWeight = FontWeight.Bold,
                         color = CinematicTokens.TextPrimary,
-                    ),
-                )
-                Text(
-                    text = "私のライブラリ",
-                    style = CinematicTokens.JapaneseSubtitleStyle.copy(
-                        fontSize = 12.sp,
-                        color = CinematicTokens.TextSecondary.copy(alpha = 0.7f),
                     ),
                 )
                 if (title.numberOfEntries != null) {

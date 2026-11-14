@@ -29,7 +29,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.outlined.Explore
@@ -101,11 +104,9 @@ data object DiscoveryTab : Tab {
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .statusBarsPadding(),
+                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)),
                 ) {
-                    eu.kanade.presentation.theme.StitchTopBar(title = "Discover", onSettings = {
-                        navigator.push(eu.kanade.tachiyomi.ui.setting.SettingsScreen())
-                    })
+                    eu.kanade.presentation.theme.ContextualTopBar(title = "Discover")
                     // 1. Primary Category Chips
                     DiscoveryCategoryChipsRow(
                         selectedCategory = state.selectedCategory,
