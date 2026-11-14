@@ -69,6 +69,7 @@ import eu.kanade.domain.entries.anime.model.seasonsFiltered
 import eu.kanade.presentation.components.relativeDateTimeText
 import eu.kanade.presentation.entries.EntryScreenItem
 import eu.kanade.presentation.entries.anime.components.AnimeActionRow
+import eu.kanade.presentation.entries.anime.components.formatEpisodeTime
 import eu.kanade.presentation.entries.anime.components.AnimeEpisodeListItem
 import eu.kanade.presentation.entries.anime.components.AnimeInfoBox
 import eu.kanade.presentation.entries.anime.components.AnimePlayResumeHeroButton
@@ -1186,8 +1187,8 @@ private fun LazyGridScope.sharedEpisodeItems(
                         ?.let {
                             stringResource(
                                 AYMR.strings.episode_progress,
-                                formatTime(it),
-                                formatTime(episodeItem.episode.totalSeconds),
+                                formatEpisodeTime(it),
+                                formatEpisodeTime(episodeItem.episode.totalSeconds),
                             )
                         },
                     scanlator = episodeItem.episode.scanlator.takeIf { !it.isNullOrBlank() },
@@ -1216,10 +1217,9 @@ private fun LazyGridScope.sharedEpisodeItems(
                         onEpisodeSwipe(episodeItem, it)
                     },
                     episodeNumber = episodeItem.episode.episodeNumber,
-                    totalSeconds = episodeItem.episode.totalSeconds,
-                    lastSecondSeen = episodeItem.episode.lastSecondSeen,
+                    durationMs = episodeItem.episode.totalSeconds,
+                    positionMs = episodeItem.episode.lastSecondSeen,
                     fallbackCoverUrl = anime.thumbnailUrl,
-                    feedbackTarget = remember(anime, episodeItem.episode) { FeedbackTarget.episode(anime, episodeItem.episode) },
                     modifier = itemModifier,
                 )
             }

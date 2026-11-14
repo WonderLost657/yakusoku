@@ -65,8 +65,6 @@ import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.crossfade
-import eu.kanade.domain.feedback.FeedbackTarget
-import eu.kanade.presentation.feedback.FeedbackMenu
 import eu.kanade.presentation.theme.CinematicLinearProgressIndicator
 import eu.kanade.presentation.theme.CinematicTag
 import eu.kanade.presentation.theme.CinematicTokens
@@ -100,10 +98,9 @@ fun AnimeEpisodeListItem(
     onEpisodeSwipe: (LibraryPreferences.EpisodeSwipeAction) -> Unit,
     modifier: Modifier = Modifier,
     episodeNumber: Double = 0.0,
-    totalSeconds: Long = 0L,
-    lastSecondSeen: Long = 0L,
+    durationMs: Long = 0L,
+    positionMs: Long = 0L,
     fallbackCoverUrl: String? = null,
-    feedbackTarget: FeedbackTarget? = null,
 ) {
     val start = getSwipeAction(
         action = episodeSwipeStartAction,
@@ -121,6 +118,8 @@ fun AnimeEpisodeListItem(
         background = CinematicTokens.SecondaryContainer,
         onSwipe = { onEpisodeSwipe(episodeSwipeEndAction) },
     )
+
+    val progress = episodeProgressPresentation(positionMs, durationMs, seen)
 
     val pressSource = remember { MutableInteractionSource() }
     val cardShape = RoundedCornerShape(8.dp)
@@ -168,19 +167,9 @@ fun AnimeEpisodeListItem(
                 Episode169Thumbnail(
                     previewUrl = previewUrl ?: fallbackCoverUrl,
                     seen = seen,
-                    inProgress = (!seen && lastSecondSeen > 0L),
-                    progressFraction = if (seen) {
-                        1f
-                    } else if (totalSeconds > 0L && lastSecondSeen > 0L) {
-                        (lastSecondSeen.toFloat() / totalSeconds.toFloat()).coerceIn(0f, 1f)
-                    } else {
-                        null
-                    },
-                    durationText = if (totalSeconds > 0L) {
-                        "${totalSeconds / 60}m"
-                    } else {
-                        null
-                    },
+                    inProgress = !seen && progress.progressFraction != null,
+                    progressFraction = progress.progressFraction,
+                    remainingText = progress.remainingLabel,
                 )
 
                 // Metadata Column
@@ -219,6 +208,7 @@ fun AnimeEpisodeListItem(
                     // Episode Title
                     Text(
                         text = title,
+                        modifier = Modifier.fillMaxWidth(),
                         style = CinematicTokens.LabelLargeStyle.copy(
                             fontWeight = FontWeight.Bold,
                             color = if (seen) CinematicTokens.TextSecondary else CinematicTokens.TextPrimary,
@@ -276,7 +266,6 @@ fun AnimeEpisodeListItem(
                         }
                     }
                 }
-                FeedbackMenu(feedbackTarget)
             }
         }
     }
@@ -288,7 +277,7 @@ private fun Episode169Thumbnail(
     seen: Boolean,
     inProgress: Boolean,
     progressFraction: Float?,
-    durationText: String?,
+    remainingText: String?,
 ) {
     Box(
         modifier = Modifier
@@ -344,10 +333,11 @@ private fun Episode169Thumbnail(
                 modifier = Modifier
                     .matchParentSize()
                     .background(Color.Black.copy(alpha = 0.25f)),
-                contentAlignment = Alignment.Center,
+                contentAlignment = if (remainingText != null) Alignment.CenterStart else Alignment.Center,
             ) {
                 Box(
                     modifier = Modifier
+                        .padding(start = if (remainingText != null) 4.dp else 0.dp)
                         .size(28.dp)
                         .clip(CircleShape)
                         .background(CinematicTokens.PrimaryCoral.copy(alpha = 0.9f)),
@@ -363,17 +353,23 @@ private fun Episode169Thumbnail(
             }
         }
 
-        // Bottom-right duration badge
-        if (durationText != null) {
+        // Compact remaining time, clear of the play icon and progress bar.
+        if (remainingText != null) {
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
                     .padding(end = 4.dp, bottom = if (progressFraction != null) 6.dp else 4.dp),
             ) {
-                CinematicTag(
-                    text = durationText,
-                    backgroundColor = CinematicTokens.SurfaceContainerLowest.copy(alpha = 0.85f),
-                    textColor = CinematicTokens.AccentGold,
+                Text(
+                    text = remainingText,
+                    color = Color.White,
+                    fontSize = 10.sp,
+                    lineHeight = 12.sp,
+                    maxLines = 1,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(3.dp))
+                        .background(Color.Black.copy(alpha = 0.85f))
+                        .padding(horizontal = 3.dp, vertical = 1.dp),
                 )
             }
         }
@@ -532,6 +528,6 @@ fun AnimeEpisodeListItemPreview() {
         onClick = {},
         onEpisodeSwipe = {},
         episodeNumber = 1.0,
-        totalSeconds = 2940L,
+        durationMs = 2_940_000L,
     )
 }

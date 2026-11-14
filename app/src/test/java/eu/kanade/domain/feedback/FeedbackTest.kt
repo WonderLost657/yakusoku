@@ -24,6 +24,26 @@ class FeedbackTest {
     private fun record(target: FeedbackTarget = target(), reaction: Reaction = Reaction.LIKE, version: Long = 1, device: String = owner) = FeedbackRecord(target.key,target,reaction,version,device)
     private fun repo(store: InMemoryPreferenceStore = InMemoryPreferenceStore()) = FeedbackRepository(store, now = { 10 }).also { it.selectAccount(owner) }
 
+    @Test fun `episode feedback remains durable and syncable without card controls`() = runTest {
+        val store = InMemoryPreferenceStore()
+        val original = repo(store)
+        val target = episode(1)
+        original.toggle(target, Reaction.DISLIKE)
+        val restored = repo(store)
+        assertEquals(Reaction.DISLIKE, restored.state.value.document.records[target.key]?.reaction)
+        val transport = object : FeedbackTransport {
+            override suspend fun exchange(token: String, deviceId: String, records: List<FeedbackRecord>, snapshot: TasteSnapshot?): FeedbackSyncResponse {
+                assertEquals(target.key, records.single().targetKey)
+                assertEquals(Reaction.DISLIKE, records.single().reaction)
+                return FeedbackSyncResponse(records.map { it.copy(pending = false) })
+            }
+        }
+        assertTrue(FeedbackSyncEngine(restored, transport) { FeedbackSession(owner, "test-token") }.sync())
+        val record = repo(store).state.value.document.records[target.key]!!
+        assertEquals(Reaction.DISLIKE, record.reaction)
+        assertFalse(record.pending)
+    }
+
     @Test fun `like toggles to neutral and unlike is mutually exclusive`() {
         val repo = repo(); val t = target()
         repo.toggle(t,Reaction.LIKE); assertEquals(Reaction.LIKE,repo.state.value.document.records[t.key]?.reaction)

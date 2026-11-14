@@ -9,7 +9,9 @@ data class Episode(
     val seen: Boolean,
     val bookmark: Boolean,
     val fillermark: Boolean,
+    /** Playback position in milliseconds (legacy field name retained for storage compatibility). */
     val lastSecondSeen: Long,
+    /** Media duration in milliseconds; zero means unknown (legacy field name). */
     val totalSeconds: Long,
     val dateFetch: Long,
     val sourceOrder: Long,
