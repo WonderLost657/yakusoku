@@ -254,10 +254,10 @@ fun AnimeHeroSlide(
         (configuration.screenHeightDp * 0.43f).coerceIn(240f, 380f).dp
     }
     Box(modifier = modifier.fillMaxWidth().heightIn(min = stageHeight)) {
-        HeroArtwork(item, Modifier.matchParentSize())
+        HeroArtwork(item, Modifier.fillMaxWidth().height(stageHeight).align(Alignment.TopCenter))
         Box(Modifier.matchParentSize().background(CinematicTokens.heroScrim(MaterialTheme.colorScheme.background)))
         Column(
-            Modifier.fillMaxWidth().padding(top = stageHeight * 0.52f)
+            Modifier.fillMaxWidth().padding(top = maxOf(88.dp, stageHeight * 0.52f))
                 .padding(horizontal = 16.dp).padding(bottom = 32.dp),
         ) {
             Text(

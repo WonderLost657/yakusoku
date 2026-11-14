@@ -52,6 +52,7 @@ class SeasonSwitchCoordinatorTest {
         val coordinator: SeasonSwitchCoordinator
         init {
             every { source.id } returns 7L
+            every { source.baseUrl } returns "https://example.invalid"
             every { source.getFilterList() } returns AnimeFilterList()
             coEvery { source.getSearchAnime(any(), any(), any()) } coAnswers {
                 searchCount++; calls.add("search:${secondArg<String>()}")
@@ -130,7 +131,8 @@ class SeasonSwitchCoordinatorTest {
     @Test fun `persisted mapping is reused without search after coordinator recreation`() = runTest {
         val h = Harness(); h.loaded(); h.searchCount = 0
         val restored = Json.decodeFromString<JsonObject>(h.rows.getValue(h.current.id).memo.toString())
-        val again = h.switch(currentRow = h.rows.getValue(h.current.id).copy(memo = restored))
+        val recreated = SeasonSwitchCoordinator(h.repository, h.episodeRepository, NetworkToLocalAnime(h.repository, mockk()), h.sync)
+        val again = recreated.switch(h.rows.getValue(h.current.id).copy(memo = restored), h.g, 102, h.source)
         assertTrue(again is SeasonSwitchOutcome.Loaded); assertEquals(0, h.searchCount)
     }
     @Test fun `alternative title search discovers verified catalog`() = runTest {
@@ -188,7 +190,10 @@ class SeasonSwitchCoordinatorTest {
         val current = h.rows.getValue(h.current.id)
         val mapping = requireNotNull(current.memo.seasonProviderMapping(7, 102, h.g.franchiseId))
         h.rows[current.id] = current.copy(memo = current.memo.withSeasonProviderMapping(mapping.copy(timestamp = 0)))
-        h.searchCount = 0; h.loaded(); assertTrue(h.searchCount > 0)
+        h.searchCount = 0
+        val recreated = SeasonSwitchCoordinator(h.repository, h.episodeRepository, NetworkToLocalAnime(h.repository, mockk()), h.sync)
+        recreated.switch(h.rows.getValue(current.id), h.g, 102, h.source)
+        assertTrue(h.searchCount > 0)
     }
     @Test fun `split cour continuous numbering becomes local numbering with original URLs`() = runTest {
         val g = graph(listOf(
@@ -320,4 +325,134 @@ class SeasonSwitchCoordinatorTest {
         val result = h.loaded(172192)
         assertEquals(172192, result.anime.getAnilistId()); assertEquals(163142, h.rows.getValue(h.current.id).getAnilistId())
     }
+    @Test fun `one verified candidate bypasses picker`() = runTest {
+        assertTrue(Harness().switch() is SeasonSwitchOutcome.Loaded)
+    }
+    @Test fun `one verified result wins over weaker candidates`() = runTest {
+        val h = Harness(); h.results = listOf(entry("/verified"), entry("/weak", id = null))
+        assertEquals("/verified", (h.switch() as SeasonSwitchOutcome.Loaded).anime.url)
+    }
+    @Test fun `multiple unverified candidates remain ambiguous`() = runTest {
+        val h = Harness(); h.results = listOf(entry("/a", id = null), entry("/b", id = null))
+        assertEquals(2, (h.switch() as SeasonSwitchOutcome.Choose).choices.size)
+    }
+    @Test fun `session reuse avoids provider operations and episode persistence`() = runTest {
+        val h = Harness(); h.loaded(); h.calls.clear()
+        clearMocks(h.sync, answers = false)
+        assertTrue(h.switch() is SeasonSwitchOutcome.Loaded)
+        assertTrue(h.calls.isEmpty())
+        coVerify(exactly = 0) { h.sync.await(any(), any(), any(), any(), any()) }
+    }
+    @Test fun `session mapping works when origin snapshot predates persistence`() = runTest {
+        val h = Harness(); h.loaded(); h.calls.clear()
+        assertTrue(h.switch(currentRow = h.current) is SeasonSwitchOutcome.Loaded)
+        assertTrue(h.calls.isEmpty())
+    }
+    @Test fun `user confirmation provenance survives restart without search`() = runTest {
+        val h = Harness(); h.results = listOf(entry(id = null)); h.loaded()
+        val row = h.rows.getValue(h.current.id)
+        assertEquals("user_confirmed", row.memo.seasonProviderMapping(7, 102, h.g.franchiseId)?.provenance)
+        h.searchCount = 0
+        val recreated = SeasonSwitchCoordinator(h.repository, h.episodeRepository, NetworkToLocalAnime(h.repository, mockk()), h.sync)
+        assertTrue(recreated.switch(row, h.g, 102, h.source) is SeasonSwitchOutcome.Loaded)
+        assertEquals(0, h.searchCount)
+    }
+    @Test fun `active confirmed merged catalog switches back with no network or duplicate offset`() = runTest {
+        val h = Harness(); h.results = listOf(entry("/combined", "Example Seasons 1-2", null)); h.episodeList = raw(24)
+        val choice = (h.switch() as SeasonSwitchOutcome.Choose).choices.first { it.anime.url == "/combined" }
+        val second = h.switch(confirmed = choice) as SeasonSwitchOutcome.Loaded
+        h.calls.clear()
+        val first = h.switch(101, currentRow = second.anime) as SeasonSwitchOutcome.Loaded
+        assertEquals(101, first.anime.getAnilistId()); assertEquals("/episode/1", first.episodes.first().url)
+        assertEquals(1.0, first.episodes.first().episodeNumber); assertTrue(h.calls.isEmpty())
+    }
+    @Test fun `equivalent normalized aliases issue one search each`() = runTest {
+        val g = graph(nodes.map { it.copy(englishTitle = it.title.uppercase(), romajiTitle = "  " + it.title + "  ") })
+        val h = Harness(g); h.results = listOf(entry(id = null)); h.switch()
+        val queries = h.calls.filter { it.startsWith("search:") }
+        assertEquals(2, queries.size)
+    }
+    @Test fun `search concurrency is bounded and batches overlap`() = runTest {
+        val h = Harness(); var active = 0; var peak = 0
+        coEvery { h.source.getSearchAnime(any(), any(), any()) } coAnswers {
+            active++; peak = maxOf(peak, active)
+            try { delay(100); AnimesPage(listOf(entry()), false) } finally { active-- }
+        }
+        assertTrue(h.switch() is SeasonSwitchOutcome.Loaded)
+        assertEquals(2, peak); assertEquals(0, active)
+    }
+    @Test fun `controlled provider delays disappear on warm switch`() = runTest {
+        val h = Harness()
+        coEvery { h.source.getSearchAnime(any(), any(), any()) } coAnswers { delay(100); AnimesPage(listOf(entry()), false) }
+        coEvery { h.source.getAnimeDetails(any()) } coAnswers { delay(200); firstArg<SAnime>().copy() }
+        coEvery { h.source.getEpisodeList(any()) } coAnswers { delay(300); raw() }
+        val start = testScheduler.currentTime; h.loaded()
+        val cold = testScheduler.currentTime - start
+        val warmStart = testScheduler.currentTime; h.switch()
+        val warm = testScheduler.currentTime - warmStart
+        assertTrue(cold >= 600); assertEquals(0L, warm)
+        println("SeasonSwitch controlled virtual delay coldMs=$cold warmMs=$warm")
+    }
+    @Test fun `newer season request cancels old discovery without publishing destination`() = runTest {
+        val h = Harness(); var slow = true
+        coEvery { h.source.getSearchAnime(any(), any(), any()) } coAnswers {
+            if (slow) awaitCancellation() else AnimesPage(listOf(entry()), false)
+        }
+        val old = launch { h.switch() }; testScheduler.runCurrent(); old.cancelAndJoin()
+        slow = false
+        assertTrue(h.switch() is SeasonSwitchOutcome.Loaded)
+        assertEquals(101, h.rows.getValue(h.current.id).getAnilistId())
+    }
+    @Test fun `provider timeout is retryable and cannot replace active anime`() = runTest {
+        val h = Harness()
+        coEvery { h.source.getSearchAnime(any(), any(), any()) } coAnswers { delay(30_000); AnimesPage(emptyList(), false) }
+        coEvery { h.source.getAnimeDetails(any()) } coAnswers { delay(30_000); firstArg<SAnime>() }
+        try { h.switch(); fail("expected timeout") } catch (_: SeasonProviderException) { }
+        assertEquals(1, h.rows.size)
+        coEvery { h.source.getSearchAnime(any(), any(), any()) } returns AnimesPage(listOf(entry()), false)
+        coEvery { h.source.getAnimeDetails(any()) } answers { firstArg<SAnime>().copy() }
+        assertTrue(h.switch() is SeasonSwitchOutcome.Loaded)
+    }
+
+    @Test fun `known conflicting candidate is excluded from choices`() = runTest {
+        val h = Harness(); h.results = listOf(entry("/bad", id = 999), entry("/possible", id = null))
+        val choices = (h.switch() as SeasonSwitchOutcome.Choose).choices
+        assertEquals(listOf("/possible"), choices.map { it.anime.url })
+    }
+    @Test fun `source origin change prevents persisted and session reuse`() = runTest {
+        val h = Harness(); h.loaded(); h.calls.clear()
+        every { h.source.baseUrl } returns "https://different.invalid"
+        h.switch()
+        assertTrue(h.calls.any { it.startsWith("search:") })
+    }
+    @Test fun `destination is not persisted while provider episodes are pending`() = runTest {
+        val h = Harness()
+        val gate = CompletableDeferred<Unit>()
+        coEvery { h.source.getEpisodeList(any()) } coAnswers { gate.await(); raw() }
+        var outcome: SeasonSwitchOutcome? = null
+        val job = launch { outcome = h.switch() }; testScheduler.runCurrent()
+        assertNull(outcome); assertEquals(1, h.rows.size); assertTrue(h.episodeRows.isEmpty())
+        gate.complete(Unit); job.join()
+        val loaded = outcome as SeasonSwitchOutcome.Loaded
+        assertEquals(102, loaded.anime.getAnilistId())
+        assertTrue(loaded.episodes.all { it.animeId == loaded.anime.id })
+    }
+    @Test fun `Rent a Girlfriend seasons resolve independently with repeat reuse`() = runTest {
+        val g = graph(listOf(
+            FranchiseNode(113813, "Rent-a-Girlfriend", format = "TV", episodes = 12, sequels = listOf(124410)),
+            FranchiseNode(124410, "Rent-a-Girlfriend Season 2", format = "TV", episodes = 12, prequels = listOf(113813)),
+        ))
+        val h = Harness(g); h.results = listOf(entry("/rent2", g.canonSeasons.last().title, 124410))
+        assertEquals(124410, h.loaded(124410).anime.getAnilistId())
+        h.calls.clear(); assertTrue(h.switch(124410) is SeasonSwitchOutcome.Loaded)
+        assertTrue(h.calls.isEmpty()); assertEquals(113813, h.rows.getValue(h.current.id).getAnilistId())
+    }
+
+    @Test fun `unavailable result is not cached across explicit retry`() = runTest {
+        val h = Harness(); h.results = emptyList()
+        try { h.switch(); fail("expected unavailable") } catch (_: SeasonProviderException) { }
+        h.results = listOf(entry())
+        assertTrue(h.switch() is SeasonSwitchOutcome.Loaded)
+    }
+
 }

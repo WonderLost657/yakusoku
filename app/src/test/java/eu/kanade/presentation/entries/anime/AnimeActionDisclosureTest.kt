@@ -166,6 +166,39 @@ class AnimeActionDisclosureTest {
         dislike().assertIsNotSelected().assertIsOff()
     }
 
+    private fun assertSelectedReactionRestores(selected: Reaction) {
+        var activeRepository by mutableStateOf(repository)
+        compose.setContent {
+            TachiyomiPreviewTheme {
+                AnimeFeedbackButtons(animeTarget, repository = activeRepository)
+            }
+        }
+        if (selected == Reaction.LIKE) like().performClick() else dislike().performClick()
+        compose.runOnIdle {
+            activeRepository = FeedbackRepository(store).also { it.selectAccount(owner) }
+        }
+        if (selected == Reaction.LIKE) {
+            like().assertIsSelected().assertIsOn()
+            dislike().assertIsNotSelected().assertIsOff()
+        } else {
+            dislike().assertIsSelected().assertIsOn()
+            like().assertIsNotSelected().assertIsOff()
+        }
+        compose.runOnIdle {
+            val restored = activeRepository.state.value.document.records.getValue(animeTarget.key)
+            assertEquals(selected, restored.reaction)
+            assertTrue(restored.pending)
+        }
+    }
+
+    @Test fun selectedLikeSurvivesRepositoryRecreationAndUiRebinding() {
+        assertSelectedReactionRestores(Reaction.LIKE)
+    }
+
+    @Test fun selectedDislikeSurvivesRepositoryRecreationAndUiRebinding() {
+        assertSelectedReactionRestores(Reaction.DISLIKE)
+    }
+
     @Test fun accountChangesDoNotLeakSelections() {
         show()
         like().performClick()

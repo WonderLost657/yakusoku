@@ -42,16 +42,18 @@ class SeasonDropdownInteractionTest {
     private var calls = mutableListOf<Int>()
     private val selected = mutableStateOf(group.installments.first())
     private val displayed = mutableStateOf(group)
-    private fun show(failMapping: Boolean = false) {
+    private val switching = mutableStateOf(false)
+    private fun show(failMapping: Boolean = false, pending: Boolean = false) {
         compose.setContent {
             MaterialTheme {
                 LazyVerticalGrid(columns = GridCells.Fixed(1)) { item {
-                AnimeSeasonSelector(displayed.value, selected.value, false, { target ->
+                AnimeSeasonSelector(displayed.value, selected.value, switching.value, { target ->
                     val node = requireSeasonSelection(graph, selected.value.canonicalId, displayed.value, target)
                     calls.add(node.anilistId)
                     // The production guard is exercised by the real menu callback. Mapping failure
                     // deliberately leaves externally-owned selection unchanged, as the VM does.
-                    if (!failMapping) selected.value = target
+                    if (pending) switching.value = true
+                    else if (!failMapping) selected.value = target
                 })
                 } }
             }
@@ -137,4 +139,14 @@ class SeasonDropdownInteractionTest {
             requireSeasonSelection(graph, 1, group, group.installments[1].copy(canonicalAnilistId = 999))
         }
     }
+    @Test fun pendingSeasonClosesDropdownAndImmediatelyShowsLoadingWhileKeepingSelection() {
+        show(pending = true); open(); season(2).performClick()
+        compose.onNodeWithTag("season_menu").assertDoesNotExist()
+        compose.runOnIdle {
+            assertTrue(switching.value)
+            assertEquals(1, selected.value.canonicalId)
+        }
+        compose.onNodeWithTag("season_trigger").assertIsNotEnabled()
+    }
+
 }

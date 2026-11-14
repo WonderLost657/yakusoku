@@ -581,6 +581,12 @@ private fun AnimeScreenSmallImpl(
                         }
                     }
 
+                    if (state.isSwitchingSeason) {
+                        item(key = "season_loading", span = { GridItemSpan(maxLineSpan) }) {
+                            androidx.compose.material3.LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                        }
+                    }
+
                     item(
                         key = EntryScreenItem.ITEM_HEADER,
                         contentType = EntryScreenItem.ITEM_HEADER,
@@ -956,6 +962,12 @@ fun AnimeScreenLargeImpl(
                                         onSelectInstallment = onSelectSeasonInstallment,
                                         modifier = Modifier.ignorePadding(offsetGridPaddingPx),
                                     )
+                                }
+                            }
+
+                            if (state.isSwitchingSeason) {
+                                item(key = "season_loading", span = { GridItemSpan(maxLineSpan) }) {
+                                    androidx.compose.material3.LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                                 }
                             }
 

@@ -253,9 +253,14 @@ class AnimeScreen(
             is AnimeScreenModel.Dialog.SelectSeasonProvider -> {
                 androidx.compose.material3.AlertDialog(
                     onDismissRequest = onDismissRequest,
-                    title = { androidx.compose.material3.Text("Select provider entry for ${dialog.target.displayLabel}") },
+                    title = { androidx.compose.material3.Text(
+                        if (dialog.choices.size == 1) "Confirm provider entry" else "Select provider entry for ${dialog.target.displayLabel}",
+                    ) },
                     text = {
-                        androidx.compose.foundation.lazy.LazyColumn {
+                        if (dialog.choices.size == 1) {
+                            val choice = dialog.choices.single()
+                            androidx.compose.material3.Text("Use ${choice.anime.title} (${choice.episodes.size} episodes) for ${dialog.target.displayLabel}? Identity could not be verified automatically.")
+                        } else androidx.compose.foundation.lazy.LazyColumn {
                             items(dialog.choices.size) { index ->
                                 val choice = dialog.choices[index]
                                 androidx.compose.material3.TextButton(onClick = { screenModel.confirmSeasonProvider(choice) }) {
@@ -264,7 +269,11 @@ class AnimeScreen(
                             }
                         }
                     },
-                    confirmButton = {},
+                    confirmButton = {
+                        if (dialog.choices.size == 1) androidx.compose.material3.TextButton(
+                            onClick = { screenModel.confirmSeasonProvider(dialog.choices.single()) },
+                        ) { androidx.compose.material3.Text("Use this entry") }
+                    },
                     dismissButton = { androidx.compose.material3.TextButton(onClick = onDismissRequest) {
                         androidx.compose.material3.Text("Cancel")
                     } },

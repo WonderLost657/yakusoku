@@ -5,9 +5,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -22,7 +20,6 @@ import coil3.size.Scale
 import eu.kanade.domain.entries.anime.model.hasCustomBackground
 import eu.kanade.domain.entries.anime.model.hasCustomCover
 import eu.kanade.presentation.theme.CinematicTokens
-import eu.kanade.presentation.theme.cinematicMotionEnabled
 import eu.kanade.tachiyomi.data.coil.useBackground
 import eu.kanade.tachiyomi.ui.home.HomeMediaItem
 import tachiyomi.domain.entries.anime.interactor.GetAnime
@@ -37,8 +34,22 @@ internal fun canFillHero(sourceWidth: Int, sourceHeight: Int, targetWidth: Float
     return scale <= 1f && retainedArea >= 0.5f
 }
 
-internal fun heroArtworkSources(customBackground: Any?, customCover: Any?, banner: Any?, poster: Any?) =
-    (customBackground ?: customCover ?: banner) to (customCover ?: poster)
+private fun usableArtwork(value: Any?): Any? = if (value is String) value.trim().takeIf { it.isNotEmpty() } else value
+
+internal fun heroArtworkSources(customBackground: Any?, customCover: Any?, banner: Any?, poster: Any?): Pair<Any?, Any?> =
+    (usableArtwork(customBackground) ?: usableArtwork(customCover) ?: usableArtwork(banner)) to
+        (usableArtwork(customCover) ?: usableArtwork(poster))
+
+/** Compare real decoded pixel coverage, never a guessed resolution inferred from URL names. */
+internal fun heroArtworkScore(w: Int, h: Int, width: Int, height: Int): Float {
+    if (w <= 0 || h <= 0 || width <= 0 || height <= 0) return 0f
+    if (canFillHero(w, h, width.toFloat(), height.toFloat())) return 2f
+    val scale = minOf(1f, width.toFloat() / w, height.toFloat() / h)
+    return (w * scale / width) * (h * scale / height)
+}
+
+internal fun heroContentScale(w: Int, h: Int, width: Int, height: Int): ContentScale =
+    if (canFillHero(w, h, width.toFloat(), height.toFloat())) ContentScale.Crop else ContentScale.Inside
 
 @Composable
 internal fun HeroArtwork(item: HomeMediaItem, modifier: Modifier = Modifier) {
@@ -48,48 +59,58 @@ internal fun HeroArtwork(item: HomeMediaItem, modifier: Modifier = Modifier) {
         val lookup = runCatching { Injekt.get<GetAnime>() }.getOrNull() ?: return@produceState
         lookup.subscribe(id).collect { value = it }
     }
-    val customCover = localAnime?.takeIf { it.hasCustomCover(Injekt.get()) }
-    val customBackground = localAnime?.takeIf { it.hasCustomBackground(Injekt.get()) }?.let { anime ->
-        ImageRequest.Builder(context).data(anime).useBackground(true).build()
+    val customCover = remember(localAnime) { localAnime?.takeIf { it.hasCustomCover(Injekt.get()) } }
+    val customBackground = remember(localAnime, context) {
+        localAnime?.takeIf { it.hasCustomBackground(Injekt.get()) }?.let { anime ->
+            ImageRequest.Builder(context).data(anime).useBackground(true).build()
+        }
     }
     val sources = heroArtworkSources(customBackground, customCover, item.bannerUrl, item.coverUrl)
     HeroArtworkLayers(sources.first, sources.second, modifier)
 }
 
-/** A covering layer is present for the entire lifetime, including loading and failure. */
+/** Low-resolution art is fitted on the canvas, never enlarged into a soft full-panel backdrop. */
 @Composable
 internal fun HeroArtworkLayers(banner: Any?, poster: Any?, modifier: Modifier = Modifier) {
     val context = LocalContext.current
-    val motion = cinematicMotionEnabled()
-    var bannerFailed by remember(banner, poster) { mutableStateOf(false) }
+    val primary = usableArtwork(banner) ?: usableArtwork(poster)
+    val secondary = usableArtwork(poster)?.takeUnless { it == primary }
     BoxWithConstraints(modifier.clipToBounds().testTag("hero_artwork")) {
         val density = LocalDensity.current
         val width = with(density) { maxWidth.roundToPx() }.coerceAtLeast(1)
         val height = with(density) { maxHeight.roundToPx() }.coerceAtLeast(1)
-        val request = remember(banner, poster, bannerFailed, width, height, motion, context) {
-            val image = if (bannerFailed) poster else banner ?: poster
-            (if (image is ImageRequest) image.newBuilder() else ImageRequest.Builder(context).data(image))
-                .size(width, height).scale(Scale.FILL)
-                .crossfade(if (motion) CinematicTokens.DurationFastMs else 0).build()
-        }
+        var dimensions by remember(primary, secondary, width, height) { mutableStateOf(emptyMap<Int, Pair<Int, Int>>()) }
+        var failed by remember(primary, secondary, width, height) { mutableStateOf(emptySet<Int>()) }
+        val first = dimensions[0]
+        // Respect successful custom artwork. Only remote artwork competes on pixel coverage.
+        val inspectFallback = 0 in failed || (primary is String && first != null &&
+            !canFillHero(first.first, first.second, width.toFloat(), height.toFloat()))
+        val best = dimensions.filterKeys { it !in failed }.maxByOrNull {
+            heroArtworkScore(it.value.first, it.value.second, width, height)
+        }?.key ?: 0
         Box(Modifier.fillMaxSize().testTag("hero_background").background(CinematicTokens.SurfaceContainerLowest))
-        AsyncImage(
-            model = request,
-            onError = { bannerFailed = true },
-            onSuccess = { result ->
-                // A very wide remote banner cannot compose a tall phone stage. Prefer the real
-                // poster rather than adding a fitted poster and a costly blurred extension.
-                // Explicit custom artwork (Anime/ImageRequest) keeps the user's choice.
-                if (!bannerFailed && banner is String && poster != null && banner != poster &&
-                    !canFillHero(result.result.image.width, result.result.image.height, width.toFloat(), height.toFloat())
-                ) {
-                    bannerFailed = true
+        Box(Modifier.fillMaxSize().testTag("hero_covering_image")) {
+            listOf(primary, secondary).forEachIndexed { index, image ->
+                if (image != null && (index == 0 || inspectFallback)) {
+                    val request = remember(image, width, height, context) {
+                        (if (image is ImageRequest) image.newBuilder() else ImageRequest.Builder(context).data(image))
+                            .size(width, height).scale(Scale.FILL).precision(Precision.EXACT)
+                            .crossfade(false).build()
+                    }
+                    val size = dimensions[index]
+                    val visible = index == best && index !in failed
+                    AsyncImage(
+                        model = request,
+                        onError = { failed = failed + index },
+                        onSuccess = { dimensions = dimensions + (index to (it.result.image.width to it.result.image.height)) },
+                        contentDescription = null,
+                        contentScale = size?.let { heroContentScale(it.first, it.second, width, height) } ?: ContentScale.Inside,
+                        alignment = Alignment.TopCenter,
+                        modifier = Modifier.fillMaxSize().testTag("hero_source_$index")
+                            .then(Modifier.graphicsLayer { alpha = if (visible) 1f else 0f }),
+                    )
                 }
-            },
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            alignment = Alignment.TopCenter,
-            modifier = Modifier.fillMaxSize().testTag("hero_covering_image"),
-        )
+            }
+        }
     }
 }

@@ -407,6 +407,7 @@ class AnimeScreenModel(
             return
         }
         if (current.selectedInstallment?.id == target.id && current.episodes.isNotEmpty() && !current.isSwitchingSeason) return
+        val acknowledgmentStart = System.nanoTime()
         val switchRequestId = ++seasonSwitchRequestId
         seasonSwitchJob?.cancel()
         anilistJob?.cancel()
@@ -420,8 +421,9 @@ class AnimeScreenModel(
         fun isCurrentRequest() = switchRequestId == seasonSwitchRequestId && seasonAccount() == account &&
             successState?.anime?.id == current.anime.id && successState?.source?.id == current.source.id &&
             (successState?.source as? AnimeHttpSource)?.baseUrl == sourceUrl
+        updateSuccessState { it.copy(isSwitchingSeason = true, dialog = null) }
+        logcat { "SeasonSwitch stage=ui_acknowledgment durationMs=${(System.nanoTime() - acknowledgmentStart) / 1_000_000}" }
         seasonSwitchJob = screenModelScope.launchIO {
-            updateSuccessState { it.copy(isSwitchingSeason = true) }
             try {
                 val source = current.source as? AnimeHttpSource ?: error("No compatible streaming provider")
                 val outcome = seasonSwitchCoordinator.switch(current.anime, requireNotNull(graph), requireNotNull(targetId),
@@ -435,10 +437,14 @@ class AnimeScreenModel(
                     }
                     is SeasonSwitchOutcome.Loaded -> {
                         val episodes = outcome.episodes.toEpisodeListItems(outcome.anime)
-                        updateSuccessState { it.copy(anime = outcome.anime, source = source, episodes = episodes, seasons = emptyList(),
-                            selectedInstallment = target, isSwitchingSeason = false, anilistMedia = null, dialog = null) }
+                        tachiyomi.domain.entries.anime.model.franchise.SeasonSwitchTimings { stage, ms ->
+                            logcat { "SeasonSwitch stage=$stage durationMs=$ms" }
+                        }.measure("ui_publication") {
+                            updateSuccessState { it.copy(anime = outcome.anime, source = source, episodes = episodes, seasons = emptyList(),
+                                selectedInstallment = target, isSwitchingSeason = false, anilistMedia = null, dialog = null) }
+                        }
                         currentAnimeId.value = outcome.anime.id
-                        fetchAnilistMetadata(outcome.anime, force = true)
+                        fetchAnilistMetadata(outcome.anime, force = false)
                     }
                 }
             } catch (e: CancellationException) {

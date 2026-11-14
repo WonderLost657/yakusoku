@@ -117,12 +117,9 @@ data object HomeTab : Tab {
             if (progress != null) "Resume E${progress.episodeNumber.toInt()}" else "Watch"
         }
 
-        Column(
+        Box(
             modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).statusBarsPadding(),
         ) {
-            eu.kanade.presentation.theme.StitchTopBar(onSettings = {
-                navigator.push(eu.kanade.tachiyomi.ui.setting.SettingsScreen())
-            })
             PullRefresh(
                 refreshing = state.isRefreshing,
                 enabled = !state.isLoading,
@@ -132,11 +129,12 @@ data object HomeTab : Tab {
             ) {
                 when {
                     state.isLoading && state.heroItem == null -> {
-                        HomeLoadingSkeleton()
+                        HomeLoadingSkeleton(Modifier.padding(top = 64.dp))
                     }
                     state.error != null && state.heroItem == null -> {
                         HomeErrorState(
                             message = state.error!!,
+                            modifier = Modifier.padding(top = 64.dp),
                             onRetry = { screenModel.loadData(refresh = true) },
                         )
                     }
@@ -267,6 +265,9 @@ data object HomeTab : Tab {
                     }
                 }
             }
+            eu.kanade.presentation.home.HomeHeader(onSettings = {
+                navigator.push(eu.kanade.tachiyomi.ui.setting.SettingsScreen())
+            })
         }
     }
 }
