@@ -43,61 +43,7 @@ fun LogoHeader() {
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        // Stitch Header Brand Lockup
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(32.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(CinematicTokens.SurfaceContainer)
-                    .border(BorderStroke(1.dp, CinematicTokens.SubtleBorder), RoundedCornerShape(8.dp))
-                    .padding(3.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Image(
-                    painter = painterResource(R.drawable.ic_yakusoku_emblem),
-                    contentDescription = "Yakusoku Logo",
-                    modifier = Modifier.fillMaxSize(),
-                )
-            }
-
-            Spacer(modifier = Modifier.width(10.dp))
-
-            Column {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = "YAKUSOKU",
-                        style = MaterialTheme.typography.titleMedium.copy(
-                            fontWeight = FontWeight.Black,
-                            letterSpacing = 1.2.sp,
-                        ),
-                        color = MaterialTheme.colorScheme.primaryContainer,
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = "約束",
-                        style = CinematicTokens.JapaneseSubtitleStyle.copy(
-                            fontSize = 11.sp,
-                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.75f),
-                        ),
-                    )
-                }
-                Text(
-                    text = "MORE SETTINGS",
-                    style = CinematicTokens.LabelTagStyle.copy(
-                        fontSize = 8.5.sp,
-                        fontWeight = FontWeight.Medium,
-                        letterSpacing = 2.sp,
-                        color = CinematicTokens.TextSecondary,
-                    ),
-                )
-            }
-        }
+        eu.kanade.presentation.theme.YakusokuBrand()
 
         // Stitch Profile / Streamer Card Banner
         Surface(

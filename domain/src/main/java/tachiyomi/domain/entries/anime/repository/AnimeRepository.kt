@@ -23,6 +23,9 @@ interface AnimeRepository {
 
     suspend fun getLibraryAnime(): List<LibraryAnime>
 
+    /** Includes visited catalogs that were never added to Library or watched. */
+    suspend fun getAnimeBySourceId(sourceId: Long): List<Anime>
+
     fun getLibraryAnimeAsFlow(): Flow<List<LibraryAnime>>
 
     fun getAnimeFavoritesBySourceId(sourceId: Long): Flow<List<Anime>>

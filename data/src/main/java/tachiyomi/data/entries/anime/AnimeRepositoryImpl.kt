@@ -49,6 +49,9 @@ class AnimeRepositoryImpl(
         }
     }
 
+    override suspend fun getAnimeBySourceId(sourceId: Long): List<Anime> =
+        handler.awaitList { animesQueries.getAnimeBySource(sourceId, AnimeMapper::mapAnime) }
+
     override suspend fun getAnimeFavorites(): List<Anime> {
         return handler.awaitList { animesQueries.getFavorites(AnimeMapper::mapAnime) }
     }

@@ -146,7 +146,9 @@ class SeasonDropdownInteractionTest {
             assertTrue(switching.value)
             assertEquals(1, selected.value.canonicalId)
         }
-        compose.onNodeWithTag("season_trigger").assertIsNotEnabled()
+        compose.onNodeWithTag("season_trigger").assertIsEnabled()
+        open(); season(1).assertIsEnabled().performClick()
+        compose.runOnIdle { assertEquals(listOf(2, 1), calls) }
     }
 
 }

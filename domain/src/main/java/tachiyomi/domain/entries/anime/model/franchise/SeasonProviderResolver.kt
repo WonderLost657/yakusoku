@@ -27,14 +27,28 @@ data class SeasonProviderMapping(
     val version: Int = 1,
     val layout: CatalogLayout? = null,
     val sourceOrigin: String? = null,
+    val projection: SeasonStoredProjection? = null,
 )
+
+/** Durable identity evidence is separate from the five-minute raw provider-response cache. */
+@Serializable
+data class SeasonStoredProjection(
+    val localUrl: String,
+    val targetEpisodeCount: Int?,
+    val offsets: FranchiseOffsetTable,
+    val episodes: Map<String, Double>,
+)
+
+fun SeasonProviderMapping.isValidFor(source: Long, target: Int, franchise: String, origin: String? = sourceOrigin): Boolean =
+    providerId == source && targetId == target && franchiseId == franchise && version == 1 &&
+        provenance in setOf("legacy_confirmed", "verified", "user_confirmed") &&
+        url.isNotBlank() && catalog.providerId == source.toString() && catalog.entryId == url &&
+        (origin == null || sourceOrigin == null || sourceOrigin == origin) &&
+        timestamp >= 0 && timestamp <= System.currentTimeMillis()
 
 fun JsonObject.seasonProviderMapping(source: Long, target: Int, franchise: String): SeasonProviderMapping? = runCatching {
     val mapping = Json.decodeFromJsonElement<SeasonProviderMapping>((this[MAPPINGS_KEY] as JsonObject)["$source:$target"]!!)
-    mapping.takeIf { it.providerId == source && it.targetId == target && it.franchiseId == franchise &&
-        it.version == 1 && it.provenance in setOf("legacy_confirmed", "verified", "user_confirmed") &&
-        it.url.isNotBlank() && it.catalog.providerId == source.toString() && it.catalog.entryId == it.url &&
-        System.currentTimeMillis() - it.timestamp in 0..RESOLUTION_CACHE_TTL_MS }
+    mapping.takeIf { it.isValidFor(source, target, franchise) }
 }.getOrNull()
 
 fun JsonObject.withSeasonProviderMapping(mapping: SeasonProviderMapping): JsonObject = JsonObject(toMutableMap().apply {
@@ -43,7 +57,7 @@ fun JsonObject.withSeasonProviderMapping(mapping: SeasonProviderMapping): JsonOb
     }))
 })
 
-/** Carry learned associations across canonical views; each read still validates source, identity and TTL. */
+/** Carry learned associations across canonical views; each read still validates source, identity and provenance. */
 fun JsonObject.withSeasonProviderMappingsFrom(origin: JsonObject): JsonObject = JsonObject(toMutableMap().apply {
     put(MAPPINGS_KEY, JsonObject((origin[MAPPINGS_KEY] as? JsonObject).orEmpty() +
         (this[MAPPINGS_KEY] as? JsonObject).orEmpty()))
@@ -93,6 +107,7 @@ class SeasonResolutionSession {
 
 /** Stage diagnostics contain only stage names and durations, never titles, URLs or account data. */
 class SeasonSwitchTimings(private val report: (String, Long) -> Unit = { _, _ -> }) {
+    fun record(event: String) = report(event, 0)
     suspend fun <T> measure(stage: String, block: suspend () -> T): T {
         val start = System.nanoTime()
         try { return block() } finally { report(stage, (System.nanoTime() - start) / 1_000_000) }
@@ -116,6 +131,7 @@ class SeasonProviderResolver(
         knownCatalogs: List<SAnime> = emptyList(),
         activeMapping: SeasonProviderMapping? = null,
         knownCatalogLookup: suspend () -> List<SAnime> = { knownCatalogs },
+        storedCatalog: SAnime? = null,
     ): SeasonProviderResult {
         val target = timings.measure("canonical_identity") { FranchiseIdentity.requireSeason(graph, activeId, targetId) }
         val offsets = timings.measure("canonical_offsets") { FranchiseOffsetCalculator.calculateOffsets(graph) }
@@ -135,6 +151,7 @@ class SeasonProviderResolver(
         suspend fun inspect(seed: SAnime, trusted: ProviderCatalogEntry? = null, userConfirmed: Boolean = false): SeasonProviderChoice? {
             currentCoroutineContext().ensureActive()
             val details = session.get<SAnime>(scope + "details:" + seed.url)?.takeUnless { userConfirmed }?.copy()
+                ?: seed.copy().takeIf { trusted != null && it.initialized && !userConfirmed }
                 ?: timings.measure("candidate_details") { providerCall { source.getAnimeDetails(seed.copy()) } }
                     .also { session.put(scope + "details:" + seed.url, it.copy()) }
             val detailUrl = runCatching { details.url }.getOrNull()?.takeIf { it.isNotBlank() }
@@ -155,12 +172,14 @@ class SeasonProviderResolver(
                 // Retain the provider internal fragment while validating both aliases against stored identity.
                 memo = JsonObject(memo.toMutableMap().apply { putAll(details.memo) })
             }
-            val ids = listOfNotNull(seed.getAnilistId(), details.getAnilistId(), identity(seed.url),
+            val linkedIds = Regex("""https?://(?:www\.)?anilist\.co/anime/(\d+)(?:[/#?\s"<]|$)""")
+                .findAll(details.description.orEmpty()).mapNotNull { it.groupValues[1].toIntOrNull() }.distinct().toList()
+            val ids = (listOfNotNull(seed.getAnilistId(), details.getAnilistId(), identity(seed.url),
                 detailUrl?.let { identity(it) }, identity(seed.url.substringBefore('#')),
-                detailUrl?.let { identity(it.substringBefore('#')) }).distinct()
+                detailUrl?.let { identity(it.substringBefore('#')) }) + linkedIds).distinct()
             // Explicit single-installment identities cannot be overwritten, even by confirmation.
-            if (ids.size > 1) return null
-            if (ids.any { id -> graph.canonSeasons.none { it.anilistId == id } }) return null
+            if (ids.size > 1) { timings.record("candidate_identity_conflict"); return null }
+            if (ids.any { id -> graph.canonSeasons.none { it.anilistId == id } }) { timings.record("candidate_cross_franchise"); return null }
             val relevant = FranchiseIdentity.sameFranchiseTitle(actual.title, targetAliases)
             if (!relevant) return null
             val format = Regex("(?i)(?:^|[|\\n])\\s*(?:\\*\\*)?Type:?(?:\\*\\*)?\\s*:?\\s*(TV|MOVIE|OVA|ONA|SPECIAL)")
@@ -198,7 +217,7 @@ class SeasonProviderResolver(
             if (!aggregate && ((entryPart.seasonNumber != null && targetPart.seasonNumber != null &&
                     entryPart.seasonNumber != targetPart.seasonNumber) ||
                 (entryPart.partNumber != null && targetPart.partNumber != null && entryPart.partNumber != targetPart.partNumber))) return null
-            if (ids.any { it != targetId } && !aggregate) return null
+            if (ids.any { it != targetId } && !aggregate) { timings.record("candidate_other_installment"); return null }
             if ((ids.contains(targetId) || userConfirmed) && layout.layout == null && raw.minOf { it.episode_number } == 1f &&
                 (target.episodes == null || raw.count { it.episode_number > 0 } <= target.episodes)) {
                 // User/external identity establishes which installment this entry represents; numbering is observed.
@@ -214,7 +233,19 @@ class SeasonProviderResolver(
             }
             val resolved = timings.measure("episode_resolution") { projectSeasonEpisodes(graph, targetId, catalog, raw, layout) }
             if (resolved.isEmpty()) return null
-            return SeasonProviderChoice(actual, catalog, layout, resolved, (ids.contains(targetId) && !aggregate) || trusted != null || userConfirmed)
+            val releaseVerified = ids.isEmpty() && !aggregate && layout.layout == CatalogLayout.EXACT_PART &&
+                verifiedReleaseIdentity(actual, target, graph, raw)
+            val verified = (ids.contains(targetId) && !aggregate) || trusted != null || userConfirmed || releaseVerified
+            if (releaseVerified) {
+                catalog = catalog.copy(metadata = catalog.metadata + mapOf(
+                    "identity_evidence" to "release_metadata",
+                    "release_year" to (target.seasonYear ?: target.startDate?.year).toString(),
+                    "release_format" to requireNotNull(target.format),
+                ))
+                timings.record("candidate_release_verified")
+            }
+            timings.record(if (verified) "candidate_verified" else "candidate_confirmation_required")
+            return SeasonProviderChoice(actual, catalog, layout, resolved, verified)
         }
         suspend fun safeInspect(seed: SAnime, trusted: ProviderCatalogEntry? = null): SeasonProviderChoice? = try {
             inspect(seed, trusted)
@@ -230,7 +261,7 @@ class SeasonProviderResolver(
             activeMapping.franchiseId == graph.franchiseId &&
             (activeMapping.sourceOrigin == null || activeMapping.sourceOrigin == source.baseUrl) && activeMapping.catalog.entryId == activeMapping.url &&
             activeMapping.catalog.providerId == sourceId.toString() &&
-            System.currentTimeMillis() - activeMapping.timestamp in 0..RESOLUTION_CACHE_TTL_MS &&
+            activeMapping.isValidFor(sourceId, activeMapping.targetId, graph.franchiseId, source.baseUrl) &&
             (activeMapping.targetId == targetId || activeMapping.layout in listOf(CatalogLayout.MERGED_SEASON, CatalogLayout.ABSOLUTE_ROOT) || activeMapping.catalog.isFranchiseRoot ||
                 activeMapping.catalog.matchedAnilistIds.contains(targetId))) {
             safeInspect(SAnime.create().apply { url = activeMapping.url; title = activeMapping.catalog.title }, activeMapping.catalog)
@@ -238,8 +269,9 @@ class SeasonProviderResolver(
         }
         if (cached != null && cached.providerId == sourceId && cached.targetId == targetId && cached.franchiseId == graph.franchiseId &&
             (cached.sourceOrigin == null || cached.sourceOrigin == source.baseUrl) &&
-            cached.catalog.providerId == sourceId.toString() && cached.catalog.entryId == cached.url && System.currentTimeMillis() - cached.timestamp in 0..RESOLUTION_CACHE_TTL_MS) {
-            val seed = SAnime.create().apply { url = cached.url; title = cached.catalog.title }
+            cached.catalog.providerId == sourceId.toString() && cached.catalog.entryId == cached.url && cached.isValidFor(sourceId, targetId, graph.franchiseId, source.baseUrl)) {
+            val seed = storedCatalog?.takeIf { it.url == cached.url && it.initialized }?.copy()
+                ?: SAnime.create().apply { url = cached.url; title = cached.catalog.title }
             safeInspect(seed, cached.catalog)?.let { return ready(graph, targetId, it, cached.provenance) }
         }
         val memory = session.get<SeasonProviderMapping>(scope + "mapping:" + targetId)
@@ -252,7 +284,7 @@ class SeasonProviderResolver(
         if (savedVerified.size == 1) return ready(graph, targetId, savedVerified.single())
         if (savedChoices.isNotEmpty()) return SeasonProviderResult.Choose(savedChoices)
         val seeds = linkedMapOf<String, SAnime>()
-        currentCatalog?.takeIf { it.url.isNotBlank() }?.copy()?.let { catalog ->
+        currentCatalog?.takeIf { it.url.isNotBlank() && !(activeMapping?.layout == CatalogLayout.EXACT_PART && activeId != targetId) }?.copy()?.let { catalog ->
             // This ID describes the local canonical view, not necessarily the shared remote catalog.
             if (catalog.memo[PROVIDER_URL_KEY] != null) catalog.memo = JsonObject(catalog.memo - ANILIST_ID_KEY)
             seeds[catalog.url.substringBefore('#')] = catalog
@@ -380,3 +412,23 @@ fun projectSeasonEpisodes(
 internal fun normalizedSeasonAlias(value: String): String =
     java.text.Normalizer.normalize(value, java.text.Normalizer.Form.NFKC).lowercase(Locale.ROOT)
         .replace(Regex("[^\\p{L}\\p{N}]+"), " ").trim()
+
+/** Title is only a discriminator: independent release year, format and observed layout must agree. */
+private fun verifiedReleaseIdentity(anime: SAnime, target: FranchiseNode, graph: FranchiseGraph, raw: List<SEpisode>): Boolean {
+    if (graph.integrity != GraphIntegrity.VALID) return false
+    val description = anime.description.orEmpty().replace(Regex("<[^>]+>"), "\n").replace("**", "").replace(" | ", "\n")
+    val yearFields = Regex("""(?im)^\s*(?:released?(?: date| year)?|year|(?:date )?aired|premiered)\s*:\s*([^\n]{1,80})""")
+        .findAll(description).flatMap { Regex("""\b(?:19|20)\d{2}\b""").findAll(it.groupValues[1]).map { year -> year.value.toInt() } }.distinct().toList()
+    val formatFields = Regex("""(?im)^\s*type\s*:\s*(TV|MOVIE|OVA|ONA|SPECIAL)\b""")
+        .findAll(description).map { it.groupValues[1].uppercase(Locale.ROOT) }.distinct().toList()
+    val year = yearFields.singleOrNull() ?: return false
+    val format = formatFields.singleOrNull() ?: return false
+    fun aliases(node: FranchiseNode) = listOfNotNull(node.title, node.englishTitle, node.romajiTitle, node.nativeTitle) + node.synonyms
+    val matching = graph.canonSeasons.filter { node ->
+        (node.seasonYear ?: node.startDate?.year) == year && node.format?.uppercase(Locale.ROOT) == format &&
+            FranchiseIdentity.matchesTitle(anime.title, aliases(node))
+    }
+    if (matching.singleOrNull()?.anilistId != target.anilistId) return false
+    val count = target.episodes?.takeIf { it > 0 } ?: return false
+    return raw.filterNot { it.toProviderEpisode().isSpecial }.map { it.episode_number }.sorted() == (1..count).map { it.toFloat() }
+}

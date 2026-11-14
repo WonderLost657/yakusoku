@@ -84,6 +84,9 @@ FROM animes
 WHERE url = :url AND source = :source
 LIMIT 1;
 
+getAnimeBySource:
+SELECT * FROM animes WHERE source = :source;
+
 getFavorites:
 SELECT *
 FROM animes

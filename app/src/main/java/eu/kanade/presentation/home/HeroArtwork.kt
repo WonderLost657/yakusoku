@@ -1,18 +1,27 @@
 package eu.kanade.presentation.home
 
+import androidx.compose.foundation.Image
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
-import coil3.compose.AsyncImage
+import coil3.compose.rememberAsyncImagePainter
+import coil3.decode.DataSource
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import coil3.size.Precision
@@ -31,25 +40,25 @@ internal fun canFillHero(sourceWidth: Int, sourceHeight: Int, targetWidth: Float
     if (sourceWidth <= 0 || sourceHeight <= 0 || targetWidth <= 0 || targetHeight <= 0) return false
     val scale = max(targetWidth / sourceWidth, targetHeight / sourceHeight)
     val retainedArea = (targetWidth / scale) * (targetHeight / scale) / (sourceWidth.toFloat() * sourceHeight)
-    return scale <= 1f && retainedArea >= 0.5f
+    return scale <= 1.25f && retainedArea >= 0.12f
 }
 
 private fun usableArtwork(value: Any?): Any? = if (value is String) value.trim().takeIf { it.isNotEmpty() } else value
 
 internal fun heroArtworkSources(customBackground: Any?, customCover: Any?, banner: Any?, poster: Any?): Pair<Any?, Any?> =
-    (usableArtwork(customBackground) ?: usableArtwork(customCover) ?: usableArtwork(banner)) to
+    (usableArtwork(customBackground) ?: usableArtwork(banner) ?: usableArtwork(customCover)) to
         (usableArtwork(customCover) ?: usableArtwork(poster))
 
 /** Compare real decoded pixel coverage, never a guessed resolution inferred from URL names. */
 internal fun heroArtworkScore(w: Int, h: Int, width: Int, height: Int): Float {
     if (w <= 0 || h <= 0 || width <= 0 || height <= 0) return 0f
-    if (canFillHero(w, h, width.toFloat(), height.toFloat())) return 2f
+    if (w >= h && canFillHero(w, h, width.toFloat(), height.toFloat())) return 2f
     val scale = minOf(1f, width.toFloat() / w, height.toFloat() / h)
     return (w * scale / width) * (h * scale / height)
 }
 
 internal fun heroContentScale(w: Int, h: Int, width: Int, height: Int): ContentScale =
-    if (canFillHero(w, h, width.toFloat(), height.toFloat())) ContentScale.Crop else ContentScale.Inside
+    if (w >= h && canFillHero(w, h, width.toFloat(), height.toFloat())) ContentScale.Crop else ContentScale.Inside
 
 @Composable
 internal fun HeroArtwork(item: HomeMediaItem, modifier: Modifier = Modifier) {
@@ -69,7 +78,7 @@ internal fun HeroArtwork(item: HomeMediaItem, modifier: Modifier = Modifier) {
     HeroArtworkLayers(sources.first, sources.second, modifier)
 }
 
-/** Low-resolution art is fitted on the canvas, never enlarged into a soft full-panel backdrop. */
+/** At most two bounded requests. Background and foreground share the same painter/bitmap. */
 @Composable
 internal fun HeroArtworkLayers(banner: Any?, poster: Any?, modifier: Modifier = Modifier) {
     val motion = eu.kanade.presentation.theme.cinematicMotionEnabled()
@@ -82,41 +91,87 @@ internal fun HeroArtworkLayers(banner: Any?, poster: Any?, modifier: Modifier = 
         val height = with(density) { maxHeight.roundToPx() }.coerceAtLeast(1)
         var dimensions by remember(primary, secondary, width, height) { mutableStateOf(emptyMap<Int, Pair<Int, Int>>()) }
         var failed by remember(primary, secondary, width, height) { mutableStateOf(emptySet<Int>()) }
+        var memoryHits by remember(primary, secondary, width, height) { mutableStateOf(emptySet<Int>()) }
         val first = dimensions[0]
-        // Respect successful custom artwork. Only remote artwork competes on pixel coverage.
         val inspectFallback = 0 in failed || (primary is String && first != null &&
-            !canFillHero(first.first, first.second, width.toFloat(), height.toFloat()))
+            heroContentScale(first.first, first.second, width, height) != ContentScale.Crop)
         val best = dimensions.filterKeys { it !in failed }.maxByOrNull {
             heroArtworkScore(it.value.first, it.value.second, width, height)
         }?.key ?: 0
-        Box(Modifier.fillMaxSize().testTag("hero_background").background(CinematicTokens.SurfaceContainerLowest))
+        Box(Modifier.fillMaxSize().testTag("hero_background").background(Brush.linearGradient(
+            listOf(CinematicTokens.SecondaryContainer, CinematicTokens.SurfaceContainerLowest),
+        )))
         Box(Modifier.fillMaxSize().testTag("hero_covering_image")) {
             listOf(primary, secondary).forEachIndexed { index, image ->
-                if (image != null && (index == 0 || inspectFallback)) {
-                    val request = remember(image, width, height, context, motion) {
+                if (image != null && (index == 0 || inspectFallback)) key(index, image) {
+                    val request = remember(image, width, height, context) {
                         (if (image is ImageRequest) image.newBuilder() else ImageRequest.Builder(context).data(image))
-                            // INEXACT caps the decoder's scale multiplier at 1; EXACT can upscale
-                            // tiny originals before onSuccess, hiding their actual pixel budget.
-                            .size(width, height).scale(Scale.FILL).precision(Precision.INEXACT)
-                            .apply {
-                                if (image is String) memoryCacheKey("home-hero-native-v1:$image:$width:$height")
-                            }
-                            .crossfade(if (motion) CinematicTokens.DurationArtworkMs else 0).build()
+                            .size(width.coerceAtMost(2048), height.coerceAtMost(2048))
+                            .scale(Scale.FILL).precision(Precision.INEXACT)
+                            .apply { if (image is String) memoryCacheKey("home-hero-composition-v2:$image:$width:$height") }
+                            // One shared finite fade, rather than two independent bitmap crossfades.
+                            .crossfade(false).build()
                     }
-                    val size = dimensions[index]
-                    val visible = index == best && index !in failed
-                    AsyncImage(
+                    val painter = rememberAsyncImagePainter(
                         model = request,
                         onError = { failed = failed + index },
-                        onSuccess = { dimensions = dimensions + (index to (it.result.image.width to it.result.image.height)) },
-                        contentDescription = null,
-                        contentScale = size?.let { heroContentScale(it.first, it.second, width, height) } ?: ContentScale.Inside,
-                        alignment = Alignment.TopCenter,
-                        modifier = Modifier.fillMaxSize().testTag(if (size == null) "hero_loading_$index" else if (visible) "hero_selected_$index" else "hero_candidate_$index")
-                            .then(Modifier.graphicsLayer { alpha = if (visible) 1f else 0f }),
+                        onSuccess = {
+                            dimensions = dimensions + (index to (it.result.image.width to it.result.image.height))
+                            if (it.result.dataSource == DataSource.MEMORY_CACHE) memoryHits = memoryHits + index
+                        },
+                    )
+                    val size = dimensions[index]
+                    val visible = index == best && index !in failed && size != null
+                    val opacity = animateFloatAsState(
+                        targetValue = if (visible) 1f else 0f,
+                        animationSpec = if (!motion || index in memoryHits) snap() else tween(
+                            CinematicTokens.DurationArtworkMs, easing = CinematicTokens.EasingDecelerate,
+                        ), label = "heroArtworkReveal",
+                    )
+                    if (size != null) HeroArtworkComposition(
+                        painter, size.first, size.second,
+                        Modifier.fillMaxSize().testTag(if (visible) "hero_selected_$index" else "hero_candidate_$index")
+                            .graphicsLayer { alpha = opacity.value },
                     )
                 }
             }
+        }
+    }
+}
+
+/** Portrait art is a composition, not an intrinsic-size image in a wide empty box. */
+@Composable
+internal fun HeroArtworkComposition(painter: Painter, imageWidth: Int, imageHeight: Int, modifier: Modifier = Modifier) {
+    BoxWithConstraints(modifier.clipToBounds()) {
+        val density = LocalDensity.current
+        val width = with(density) { maxWidth.toPx() }.toInt()
+        val height = with(density) { maxHeight.toPx() }.toInt()
+        val landscape = heroContentScale(imageWidth, imageHeight, width, height) == ContentScale.Crop
+        if (landscape) {
+            Image(painter, null, Modifier.fillMaxSize().testTag("hero_landscape"),
+                alignment = Alignment.Center, contentScale = ContentScale.Crop)
+        } else {
+            // A subdued full-bleed texture masks limited source resolution; no runtime blur.
+            Image(painter, null, Modifier.fillMaxSize().graphicsLayer { alpha = 0.38f }.testTag("hero_portrait_backdrop"),
+                contentScale = ContentScale.Crop, alignment = Alignment.TopCenter)
+            Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(
+                CinematicTokens.SurfaceContainerLowest.copy(alpha = 0.75f), Color.Transparent,
+            ))))
+            val availableHeight = (maxHeight - 80.dp).coerceAtLeast(0.dp)
+            val pixelWidth = with(density) { (imageWidth * 1.2f).toDp() }
+            val foregroundWidth = minOf(maxWidth * 0.58f, availableHeight * imageWidth / imageHeight.coerceAtLeast(1), pixelWidth)
+            // Do not expose a tiny low-resolution poster as a floating miniature.
+            if (imageHeight > imageWidth && foregroundWidth >= minOf(maxWidth * 0.32f, 160.dp) && availableHeight >= 96.dp) {
+                Image(painter, null,
+                    Modifier.align(Alignment.CenterEnd).padding(top = 64.dp, end = 16.dp, bottom = 16.dp)
+                        .width(foregroundWidth).aspectRatio(imageWidth.toFloat() / imageHeight)
+                        .clip(CinematicTokens.ShapePoster).testTag("hero_portrait_foreground"),
+                    contentScale = ContentScale.Fit,
+                )
+            }
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(
+                Color.Transparent, CinematicTokens.SurfaceContainerLowest.copy(alpha = 0.85f),
+            ))))
         }
     }
 }

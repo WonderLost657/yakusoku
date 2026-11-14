@@ -366,6 +366,7 @@ class AnimeScreenModel(
     }
 
     private var seasonSwitchJob: Job? = null
+    private var pendingSeasonTarget: Int? = null
     private var seasonSwitchRequestId = 0L
 
     fun switchSeasonInstallment(target: AnimeSeriesInstallment) = switchSeasonInstallmentInternal(target)
@@ -406,8 +407,10 @@ class AnimeScreenModel(
             screenModelScope.launch { snackbarHostState.showSnackbar("Season identity could not be verified. Current anime unchanged.") }
             return
         }
+        if (current.isSwitchingSeason && pendingSeasonTarget == targetId) return
         if (current.selectedInstallment?.id == target.id && current.episodes.isNotEmpty() && !current.isSwitchingSeason) return
         val acknowledgmentStart = System.nanoTime()
+        pendingSeasonTarget = targetId
         val switchRequestId = ++seasonSwitchRequestId
         seasonSwitchJob?.cancel()
         anilistJob?.cancel()
@@ -459,6 +462,8 @@ class AnimeScreenModel(
                     (e as? tachiyomi.domain.entries.anime.model.franchise.SeasonProviderException)?.message
                         ?: "Could not load this season. Current season unchanged. Try again.",
                 )
+            } finally {
+                if (switchRequestId == seasonSwitchRequestId) pendingSeasonTarget = null
             }
         }
     }

@@ -40,24 +40,7 @@ fun HomeHeader(onSettings: () -> Unit, modifier: Modifier = Modifier) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        Row(
-            Modifier.weight(1f).clearAndSetSemantics { contentDescription = "Yakusoku" },
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Image(painterResource(R.drawable.yakusoku_home_mark), null, Modifier.size(32.dp, 36.dp))
-            Text(
-                "Yakusoku",
-                style = CinematicTokens.BrandWordmarkStyle.copy(
-                    // The wordmark is brand artwork; keep its geometry stable with a spoken accessible name.
-                    fontSize = with(LocalDensity.current) { 24.dp.toSp() },
-                    lineHeight = with(LocalDensity.current) { 30.dp.toSp() }, fontWeight = FontWeight.SemiBold,
-                    letterSpacing = (-0.6).sp, color = Color(0xFFFAF7FF),
-                    shadow = Shadow(Color.Black.copy(alpha = 0.4f), Offset(0f, 1f), 4f),
-                ),
-                maxLines = 1,
-            )
-        }
+        eu.kanade.presentation.theme.YakusokuBrand(Modifier.weight(1f))
         IconButton(onClick = onSettings, modifier = Modifier.size(48.dp).testTag("home_settings")) {
             Icon(Icons.Outlined.Settings, stringResource(MR.strings.label_settings), tint = Color(0xFFFAF7FF))
         }

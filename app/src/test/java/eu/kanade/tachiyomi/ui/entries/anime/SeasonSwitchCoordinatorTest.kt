@@ -61,6 +61,7 @@ class SeasonSwitchCoordinatorTest {
             }
             coEvery { source.getAnimeDetails(any()) } answers { firstArg<SAnime>().copy() }
             coEvery { source.getEpisodeList(any()) } coAnswers { calls.add("episodes:${firstArg<SAnime>().url}"); episodeList }
+            coEvery { repository.getAnimeBySourceId(any()) } answers { rows.values.filter { it.source == firstArg<Long>() } }
             coEvery { repository.getAnimeById(any()) } answers { rows.getValue(firstArg()) }
             coEvery { repository.getAnimeByUrlAndSourceId(any(), any()) } answers {
                 rows.values.singleOrNull { it.url == firstArg<String>() && it.source == secondArg<Long>() }
@@ -185,7 +186,7 @@ class SeasonSwitchCoordinatorTest {
         assertThrows(IllegalStateException::class.java) { runBlocking { h.switch(valid = { false }) } }
         assertEquals(1, h.rows.size)
     }
-    @Test fun `expired mapping rediscovery cannot reuse a conflicting catalog`() = runTest {
+    @Test fun `durable verified mapping does not expire with response cache`() = runTest {
         val h = Harness(); h.loaded()
         val current = h.rows.getValue(h.current.id)
         val mapping = requireNotNull(current.memo.seasonProviderMapping(7, 102, h.g.franchiseId))
@@ -193,7 +194,7 @@ class SeasonSwitchCoordinatorTest {
         h.searchCount = 0
         val recreated = SeasonSwitchCoordinator(h.repository, h.episodeRepository, NetworkToLocalAnime(h.repository, mockk()), h.sync)
         recreated.switch(h.rows.getValue(current.id), h.g, 102, h.source)
-        assertTrue(h.searchCount > 0)
+        assertEquals(0, h.searchCount)
     }
     @Test fun `split cour continuous numbering becomes local numbering with original URLs`() = runTest {
         val g = graph(listOf(
@@ -453,6 +454,245 @@ class SeasonSwitchCoordinatorTest {
         try { h.switch(); fail("expected unavailable") } catch (_: SeasonProviderException) { }
         h.results = listOf(entry())
         assertTrue(h.switch() is SeasonSwitchOutcome.Loaded)
+    }
+
+    // AnimeKai Unoriginal's AnikotoTheme exports Type/Aired/Premiered in a pipe-delimited
+    // description and a provider-specific #fragment, without an AniList memo ID.
+    private fun soloHarness(withRelease: Boolean = true): Harness {
+        val g = graph(listOf(
+            FranchiseNode(151807, "Ore dake Level Up na Ken", englishTitle = "Solo Leveling", episodes = 12,
+                format = "TV", seasonYear = 2024, sequels = listOf(176496)),
+            FranchiseNode(176496, "Ore dake Level Up na Ken Season 2 -Arise from the Shadow-",
+                englishTitle = "Solo Leveling Season 2 -Arise from the Shadow-", episodes = 13,
+                format = "TV", seasonYear = 2025, prequels = listOf(151807)),
+        ))
+        return Harness(g).also { h ->
+            val current = h.current.copy(url = "/watch/solo-leveling-season-2-3eukp#second", title = g.canonSeasons.last().englishTitle!!)
+                .withAnilistId(176496)
+            h.rows[current.id] = current
+            h.episodeRows[current.id] = raw(13).mapIndexed { index, ep ->
+                Episode.create().copyFromSEpisode(ep).copy(id = index + 1L, animeId = current.id,
+                    url = "/second/episode/${index + 1}", seen = index == 0, lastSecondSeen = if (index == 0) 123L else 0L)
+            }
+            h.results = listOf(entry("/watch/solo-leveling-0248", "Solo Leveling", null))
+            coEvery { h.source.getAnimeDetails(any()) } coAnswers {
+                val seed = firstArg<SAnime>()
+                h.calls.add("details:${seed.url}")
+                entry(seed.url.substringBefore('#') + "#first", "Solo Leveling", null).apply {
+                    initialized = true
+                    description = if (withRelease) "Type: TV | Aired: Jan 7, 2024 to Mar 31, 2024 | Premiered: Winter 2024" else null
+                }
+            }
+            coEvery { h.source.getEpisodeList(any()) } coAnswers {
+                h.calls.add("episodes:${firstArg<SAnime>().url}")
+                raw(12).onEach { it.url = "/first/episode/${it.episode_number.toInt()}" }
+            }
+        }
+    }
+
+    @Test fun `Solo Leveling second to first automatically verifies independent release evidence`() = runTest {
+        val h = soloHarness()
+        val result = h.switch(151807, currentRow = h.rows.getValue(h.current.id)) as SeasonSwitchOutcome.Loaded
+        assertEquals(151807, result.anime.getAnilistId()); assertEquals(12, result.episodes.size)
+        assertTrue(result.episodes.all { it.url.startsWith("/first/") })
+        assertEquals(176496, h.rows.getValue(h.current.id).getAnilistId())
+        assertEquals(13, h.episodeRows.getValue(h.current.id).size)
+        assertTrue(h.calls.none { it.startsWith("details:/watch/solo-leveling-season-2") })
+    }
+
+    @Test fun `Solo Leveling first to second and repeated switches preserve progress with no requests`() = runTest {
+        val h = soloHarness()
+        var selected = h.switch(151807, currentRow = h.rows.getValue(h.current.id)) as SeasonSwitchOutcome.Loaded
+        h.calls.clear()
+        repeat(4) {
+            val target = if (selected.anime.getAnilistId() == 151807) 176496 else 151807
+            selected = h.switch(target, currentRow = selected.anime) as SeasonSwitchOutcome.Loaded
+            assertEquals(target, selected.anime.getAnilistId())
+            assertEquals(if (target == 151807) 12 else 13, selected.episodes.size)
+        }
+        assertTrue(h.calls.isEmpty())
+        assertTrue(h.episodeRows.getValue(h.current.id).first().seen)
+        assertEquals(123L, h.episodeRows.getValue(h.current.id).first().lastSecondSeen)
+    }
+
+    @Test fun `Solo Leveling restart restores persisted projections with provider completely offline`() = runTest {
+        val h = soloHarness()
+        val first = h.switch(151807, currentRow = h.rows.getValue(h.current.id)) as SeasonSwitchOutcome.Loaded
+        h.rows.replaceAll { _, row -> row.copy(memo = Json.decodeFromString<JsonObject>(row.memo.toString())) }
+        h.calls.clear()
+        coEvery { h.source.getSearchAnime(any(), any(), any()) } throws java.io.IOException("offline")
+        coEvery { h.source.getAnimeDetails(any()) } throws java.io.IOException("offline")
+        coEvery { h.source.getEpisodeList(any()) } throws java.io.IOException("offline")
+        val restarted = SeasonSwitchCoordinator(h.repository, h.episodeRepository, NetworkToLocalAnime(h.repository, mockk()), h.sync)
+        val second = restarted.switch(h.rows.getValue(first.anime.id), h.g, 176496, h.source) as SeasonSwitchOutcome.Loaded
+        val again = restarted.switch(second.anime, h.g, 151807, h.source) as SeasonSwitchOutcome.Loaded
+        assertEquals(12, again.episodes.size); assertEquals(13, second.episodes.size)
+        assertTrue(h.calls.isEmpty())
+    }
+
+    @Test fun `Solo Leveling title and count alone still require confirmation`() = runTest {
+        val h = soloHarness(withRelease = false)
+        val result = h.switch(151807, currentRow = h.rows.getValue(h.current.id)) as SeasonSwitchOutcome.Choose
+        assertEquals(1, result.choices.size); assertFalse(result.choices.single().verified)
+        assertEquals(176496, h.rows.getValue(h.current.id).getAnilistId())
+    }
+
+    @Test fun `user confirmed Solo Leveling association remains durable beyond response TTL`() = runTest {
+        val h = soloHarness(withRelease = false)
+        val choice = (h.switch(151807, currentRow = h.rows.getValue(h.current.id)) as SeasonSwitchOutcome.Choose).choices.single()
+        val loaded = h.switch(151807, choice, h.rows.getValue(h.current.id)) as SeasonSwitchOutcome.Loaded
+        h.rows.replaceAll { _, row ->
+            val mapping = row.memo.seasonProviderMapping(7, 151807, h.g.franchiseId)
+            if (mapping == null) row else row.copy(memo = row.memo.withSeasonProviderMapping(mapping.copy(timestamp = 0)))
+        }
+        val restored = SeasonSwitchCoordinator(h.repository, h.episodeRepository, NetworkToLocalAnime(h.repository, mockk()), h.sync)
+        h.calls.clear()
+        val again = restored.switch(h.rows.getValue(h.current.id), h.g, 151807, h.source) as SeasonSwitchOutcome.Loaded
+        assertEquals(loaded.anime.id, again.anime.id)
+        assertEquals("user_confirmed", again.anime.memo.seasonProviderMapping(7, 151807, h.g.franchiseId)?.provenance)
+        assertTrue(h.calls.isEmpty())
+    }
+
+    @Test fun `visited non-library catalog can resolve locally without discovery`() = runTest {
+        val h = soloHarness()
+        val existing = Anime.create().copy(id = h.nextId++, source = 7, url = "/watch/solo-leveling-0248#first",
+            title = "Solo Leveling", initialized = true).withAnilistId(151807)
+        h.rows[existing.id] = existing
+        h.episodeRows[existing.id] = raw(12).mapIndexed { index, ep -> Episode.create().copyFromSEpisode(ep).copy(id = index + 50L, animeId = existing.id) }
+        val result = h.switch(151807, currentRow = h.rows.getValue(h.current.id)) as SeasonSwitchOutcome.Loaded
+        assertEquals(existing.id, result.anime.id); assertEquals(12, result.episodes.size)
+        assertTrue(h.calls.isEmpty()); assertNotNull(result.anime.getFranchiseGraph())
+    }
+
+    @Test fun `release evidence cannot override conflicting canonical identity`() = runTest {
+        val h = soloHarness()
+        h.results = listOf(entry("/watch/solo-leveling-0248", "Solo Leveling", 176496))
+        assertThrows(SeasonProviderException::class.java) { runBlocking { h.switch(151807, currentRow = h.rows.getValue(h.current.id)) } }
+        assertEquals(176496, h.rows.getValue(h.current.id).getAnilistId())
+    }
+
+    @Test fun `matching year and format without complete observed sequence remain unverified`() = runTest {
+        val h = soloHarness()
+        coEvery { h.source.getEpisodeList(any()) } returns raw(11)
+        val result = h.switch(151807, currentRow = h.rows.getValue(h.current.id)) as SeasonSwitchOutcome.Choose
+        assertFalse(result.choices.single().verified)
+    }
+
+    @Test fun `duplicate release identities require confirmation`() = runTest {
+        val h = soloHarness()
+        h.results = listOf(entry("/a", "Solo Leveling", null), entry("/b", "Solo Leveling", null))
+        coEvery { h.source.getAnimeDetails(any()) } answers { firstArg<SAnime>().copy().apply { description = "Type: TV | Premiered: Winter 2024" } }
+        val result = h.switch(151807, currentRow = h.rows.getValue(h.current.id)) as SeasonSwitchOutcome.Choose
+        assertEquals(2, result.choices.size); assertTrue(result.choices.all { it.verified })
+    }
+
+    @Test fun `changed stored canonical identity invalidates a persisted projection`() = runTest {
+        val h = soloHarness()
+        val loaded = h.switch(151807, currentRow = h.rows.getValue(h.current.id)) as SeasonSwitchOutcome.Loaded
+        h.rows[loaded.anime.id] = loaded.anime.withAnilistId(999)
+        val restored = SeasonSwitchCoordinator(h.repository, h.episodeRepository, NetworkToLocalAnime(h.repository, mockk()), h.sync)
+        assertThrows(SeasonProviderException::class.java) { runBlocking { restored.switch(h.rows.getValue(h.current.id), h.g, 151807, h.source) } }
+    }
+
+    @Test fun `warm persisted switch reports local stages and no network stages`() = runTest {
+        val h = soloHarness()
+        h.switch(151807, currentRow = h.rows.getValue(h.current.id))
+        val stages = mutableListOf<Pair<String, Long>>()
+        val restored = SeasonSwitchCoordinator(h.repository, h.episodeRepository, NetworkToLocalAnime(h.repository, mockk()), h.sync,
+            SeasonSwitchTimings { stage, ms -> stages.add(stage to ms) })
+        val started = System.nanoTime()
+        val result = restored.switch(h.rows.getValue(h.current.id), h.g, 151807, h.source) as SeasonSwitchOutcome.Loaded
+        assertEquals(12, result.episodes.size)
+        assertTrue(stages.any { it.first == "local_projection_hit" })
+        assertTrue(stages.none { it.first in setOf("provider_search", "candidate_details", "episode_retrieval", "episode_persistence") })
+        println("SeasonSwitch persisted local controlled wallMs=${(System.nanoTime() - started) / 1_000_000} stages=$stages")
+    }
+
+    @Test fun `verified details are reused when only projected episodes are missing`() = runTest {
+        val h = soloHarness()
+        val loaded = h.switch(151807, currentRow = h.rows.getValue(h.current.id)) as SeasonSwitchOutcome.Loaded
+        h.episodeRows.remove(loaded.anime.id)
+        h.calls.clear()
+        coEvery { h.source.getAnimeDetails(any()) } throws AssertionError("verified details must not be fetched again")
+        val restored = SeasonSwitchCoordinator(h.repository, h.episodeRepository, NetworkToLocalAnime(h.repository, mockk()), h.sync)
+        val again = restored.switch(h.rows.getValue(h.current.id), h.g, 151807, h.source) as SeasonSwitchOutcome.Loaded
+        assertEquals(12, again.episodes.size)
+        assertEquals(1, h.calls.count { it.startsWith("episodes:") })
+        assertTrue(h.calls.none { it.startsWith("search:") || it.startsWith("details:") })
+    }
+
+    @Test fun `merged projections survive restart without double offsets or provider calls`() = runTest {
+        val h = Harness(); h.results = listOf(entry("/combined", "Example Seasons 1-2", null)); h.episodeList = raw(24)
+        val choice = (h.switch() as SeasonSwitchOutcome.Choose).choices.first { it.anime.url == "/combined" }
+        val second = h.switch(confirmed = choice) as SeasonSwitchOutcome.Loaded
+        val first = h.switch(101, currentRow = second.anime) as SeasonSwitchOutcome.Loaded
+        h.calls.clear()
+        val restored = SeasonSwitchCoordinator(h.repository, h.episodeRepository, NetworkToLocalAnime(h.repository, mockk()), h.sync)
+        val again = restored.switch(first.anime, h.g, 102, h.source) as SeasonSwitchOutcome.Loaded
+        assertEquals(102, again.anime.getAnilistId()); assertEquals("/episode/13", again.episodes.first().url)
+        assertEquals(1.0, again.episodes.first().episodeNumber); assertTrue(h.calls.isEmpty())
+    }
+
+    @Test fun `provider external canonical link establishes identity without title-only matching`() = runTest {
+        val h = Harness(); h.results = listOf(entry(id = null))
+        coEvery { h.source.getAnimeDetails(any()) } answers { firstArg<SAnime>().copy().apply {
+            description = "Official metadata: https://anilist.co/anime/102/"
+        } }
+        assertTrue(h.switch() is SeasonSwitchOutcome.Loaded)
+    }
+
+    @Test fun `wrong release year is not automatic verification`() = runTest {
+        val h = soloHarness()
+        coEvery { h.source.getAnimeDetails(any()) } answers { firstArg<SAnime>().copy().apply {
+            description = "Type: TV | Premiered: Winter 2025"
+        } }
+        val choice = h.switch(151807, currentRow = h.rows.getValue(h.current.id)) as SeasonSwitchOutcome.Choose
+        assertFalse(choice.choices.single().verified)
+    }
+
+    @Test fun `Solo Leveling controlled discovery delay disappears after persisted restart`() = runTest {
+        val h = soloHarness()
+        coEvery { h.source.getSearchAnime(any(), any(), any()) } coAnswers { delay(100); AnimesPage(h.results, false) }
+        coEvery { h.source.getAnimeDetails(any()) } coAnswers { delay(200); firstArg<SAnime>().copy().apply {
+            description = "Type: TV | Premiered: Winter 2024"
+        } }
+        coEvery { h.source.getEpisodeList(any()) } coAnswers { delay(300); raw(12) }
+        val start = testScheduler.currentTime
+        h.switch(151807, currentRow = h.rows.getValue(h.current.id)) as SeasonSwitchOutcome.Loaded
+        val cold = testScheduler.currentTime - start
+        val restored = SeasonSwitchCoordinator(h.repository, h.episodeRepository, NetworkToLocalAnime(h.repository, mockk()), h.sync)
+        val warmStart = testScheduler.currentTime
+        restored.switch(h.rows.getValue(h.current.id), h.g, 151807, h.source)
+        val warm = testScheduler.currentTime - warmStart
+        assertEquals(600L, cold); assertEquals(0L, warm)
+        println("Solo Leveling controlled virtual coldMs=$cold (search=100, details=200, episodes=300), restartWarmMs=$warm")
+    }
+
+    @Test fun `stale local projection cannot be returned as a newer selection`() = runTest {
+        val h = soloHarness()
+        h.switch(151807, currentRow = h.rows.getValue(h.current.id))
+        assertThrows(IllegalStateException::class.java) {
+            runBlocking { h.switch(151807, currentRow = h.rows.getValue(h.current.id), valid = { false }) }
+        }
+    }
+
+    @Test fun `restoring active season cancels pending navigation without rediscovering partial content`() = runTest {
+        val h = soloHarness()
+        h.episodeRows[h.current.id] = h.episodeRows.getValue(h.current.id).take(3)
+        val result = h.switch(176496, currentRow = h.rows.getValue(h.current.id)) as SeasonSwitchOutcome.Loaded
+        assertEquals(176496, result.anime.getAnilistId()); assertEquals(3, result.episodes.size)
+        assertTrue(h.calls.isEmpty())
+    }
+
+    @Test fun `local bootstrap cannot bypass cross franchise catalog rejection`() = runTest {
+        val h = soloHarness()
+        val unrelated = Anime.create().copy(id = h.nextId++, source = 7, url = "/rent", title = "Rent-a-Girlfriend", initialized = true).withAnilistId(151807)
+        h.rows[unrelated.id] = unrelated
+        h.episodeRows[unrelated.id] = raw(12).mapIndexed { index, ep -> Episode.create().copyFromSEpisode(ep).copy(id = index + 50L, animeId = unrelated.id) }
+        h.results = emptyList()
+        coEvery { h.source.getAnimeDetails(any()) } answers { firstArg<SAnime>().copy() }
+        assertThrows(SeasonProviderException::class.java) { runBlocking { h.switch(151807, currentRow = h.rows.getValue(h.current.id)) } }
+        assertEquals("Rent-a-Girlfriend", h.rows.getValue(unrelated.id).title)
     }
 
 }

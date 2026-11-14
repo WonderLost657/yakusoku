@@ -62,8 +62,8 @@ fun AnimeSeasonSelector(
             interactionSource = pressSource,
             onClick = { expanded = !expanded },
             shape = eu.kanade.presentation.theme.CinematicTokens.ShapeMedium,
-            enabled = !isSwitchingSeason,
-            modifier = Modifier.cinematicPressFeedback(pressSource, !isSwitchingSeason).testTag("season_trigger").fillMaxWidth().heightIn(min = 48.dp).semantics {
+            enabled = true,
+            modifier = Modifier.cinematicPressFeedback(pressSource).testTag("season_trigger").fillMaxWidth().heightIn(min = 48.dp).semantics {
                 stateDescription = when {
                     isSwitchingSeason -> "Loading season"
                     expanded -> "Expanded"
@@ -95,7 +95,7 @@ fun AnimeSeasonSelector(
         }
         // Material's anchored popup provides focus, dismissal, scrolling and opening/closing motion.
         DropdownMenu(
-            expanded = expanded && !isSwitchingSeason,
+            expanded = expanded,
             onDismissRequest = { expanded = false },
             modifier = Modifier.testTag("season_menu").heightIn(max = 360.dp).widthIn(max = 360.dp),
         ) {
@@ -129,7 +129,7 @@ fun AnimeSeasonSelector(
                             installment.relationshipType != RelationshipType.UPCOMING,
                         onClick = {
                             expanded = false
-                            if (!isSelected) onSelectInstallment(installment)
+                            if (!isSelected || isSwitchingSeason) onSelectInstallment(installment)
                         },
                     )
                 }

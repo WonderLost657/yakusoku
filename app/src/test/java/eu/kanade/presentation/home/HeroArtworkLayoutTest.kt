@@ -67,8 +67,9 @@ class HeroArtworkLayoutTest {
         try {
             check(320, 420, banner.toURI().toString(), poster.toURI().toString())
             compose.waitUntil(10_000) {
-                compose.onAllNodesWithTag("hero_candidate_1").fetchSemanticsNodes().isNotEmpty()
+                compose.onAllNodesWithTag("hero_selected_0").fetchSemanticsNodes().isNotEmpty()
             }
+            compose.onNodeWithTag("hero_candidate_1").assertDoesNotExist()
             compose.onNodeWithTag("hero_selected_0").assertIsDisplayed()
         } finally { banner.delete(); poster.delete() }
     }

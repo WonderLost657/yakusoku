@@ -29,11 +29,11 @@ class SeasonSwitchCoordinator(
     private val episodes: EpisodeRepository,
     private val networkToLocal: NetworkToLocalAnime,
     private val syncEpisodes: SyncEpisodesWithSource,
+    private val timings: SeasonSwitchTimings = SeasonSwitchTimings { stage, ms ->
+        logcat.logcat("SeasonSwitch") { "SeasonSwitch stage=$stage durationMs=$ms" }
+    },
 ) {
     private val session = SeasonResolutionSession()
-    private val timings = SeasonSwitchTimings { stage, ms ->
-        logcat.logcat("SeasonSwitch") { "SeasonSwitch stage=$stage durationMs=$ms" }
-    }
     suspend fun switch(
         current: Anime,
         graph: FranchiseGraph,
@@ -46,15 +46,64 @@ class SeasonSwitchCoordinator(
         val activeId = requireNotNull(current.getAnilistId())
         require(current.source == source.id)
         val target = timings.measure("canonical_identity") { FranchiseIdentity.requireSeason(graph, activeId, targetId) }
-        val cached = timings.measure("mapping_cache") { current.memo.seasonProviderMapping(source.id, targetId, graph.franchiseId) }
-        val activeMapping = current.memo.seasonProviderMapping(source.id, activeId, graph.franchiseId)
-        suspend fun knownCatalogs() =
-            (repository.getLibraryAnime().map { it.anime } + repository.getWatchedAnimeNotInLibrary())
-                .filter { it.source == source.id && it.getAnilistId() == targetId }.distinctBy { it.url }.map { it.toSAnime() }
+        // Read the latest memo, not the screen snapshot captured before an earlier switch.
+        var origin = repository.getAnimeById(current.id)
+        require(origin.source == source.id && origin.getAnilistId() == activeId) { "Active catalog identity changed" }
+        // Cancelling a pending switch by choosing the already displayed installment needs no discovery.
+        // This restores existing content only; it does not infer a new catalog mapping or offsets.
+        if (confirmed == null && targetId == activeId && origin.initialized &&
+            origin.memo.seasonProviderMapping(source.id, activeId, graph.franchiseId)?.sourceOrigin.let { it == null || it == source.baseUrl }) {
+            val currentEpisodes = timings.measure("episode_cache") { episodes.getEpisodeByAnimeId(origin.id) }
+            if (currentEpisodes.isNotEmpty() && currentEpisodes.all { it.animeId == origin.id &&
+                it.memo[CANONICAL_EPISODE_KEY]?.jsonPrimitive?.intOrNull.let { tag -> tag == null || tag == activeId } }) {
+                currentCoroutineContext().ensureActive(); checkCurrent()
+                timings.record("active_selection_restored")
+                return SeasonSwitchOutcome.Loaded(origin, currentEpisodes)
+            }
+        }
+        if (confirmed == null) {
+            ensureExactProjection(origin, graph, source, ::checkCurrent)
+            origin = repository.getAnimeById(current.id)
+        }
+        val cached = timings.measure("mapping_cache") { origin.memo.seasonProviderMapping(source.id, targetId, graph.franchiseId) }
+        val activeMapping = origin.memo.seasonProviderMapping(source.id, activeId, graph.franchiseId)
+        if (confirmed == null && cached != null) {
+            storedProjection(cached, graph, targetId, source, ::checkCurrent)?.let {
+                timings.record("local_projection_hit")
+                return shareAssociations(origin, it, cached, ::checkCurrent)
+            }
+        }
+        var sourceRows: List<Anime>? = null
+        suspend fun knownRows(): List<Anime> = sourceRows ?: timings.measure("stored_catalog_lookup") {
+            repository.getAnimeBySourceId(source.id).filter {
+                it.getAnilistId() == targetId && it.memo.seasonProviderMapping(source.id, targetId, graph.franchiseId)
+                    ?.sourceOrigin.let { origin -> origin == null || origin == source.baseUrl }
+            }
+        }.also { sourceRows = it }
+        if (confirmed == null) {
+            val rows = knownRows()
+            if (rows.size == 1) {
+                val row = rows.single()
+                val mapping = row.memo.seasonProviderMapping(source.id, targetId, graph.franchiseId)
+                    ?: ensureExactProjection(row, graph, source, ::checkCurrent)
+                if (mapping != null) storedProjection(mapping, graph, targetId, source, ::checkCurrent)?.let {
+                    timings.record("local_catalog_hit")
+                    return shareAssociations(origin, it, mapping, ::checkCurrent)
+                }
+            }
+        }
+        suspend fun knownCatalogs() = knownRows().distinctBy { it.url }.map { it.toSAnime() }
+        val storedCatalog = if (cached?.sourceOrigin == source.baseUrl) {
+            val row = repository.getAnimeByUrlAndSourceId(cached.projection?.localUrl ?: cached.url, source.id)
+            row?.takeIf { it.initialized && it.getAnilistId() == targetId && it.toSAnime().url == cached.url }?.toSAnime()?.apply {
+                title = cached.catalog.title
+                if (row.url != url) memo = JsonObject(memo - "yakusoku.anilist_id")
+            }
+        } else null
         val result = SeasonProviderResolver(source, knownIdentity = { url ->
             repository.getAnimeByUrlAndSourceId(url, source.id)?.getAnilistId()
         }, session = session, timings = timings).resolve(graph, activeId, targetId,
-            cached, confirmed, current.toSAnime(), activeMapping = activeMapping, knownCatalogLookup = ::knownCatalogs)
+            cached, confirmed, origin.toSAnime(), activeMapping = activeMapping, knownCatalogLookup = ::knownCatalogs, storedCatalog = storedCatalog)
         currentCoroutineContext().ensureActive(); checkCurrent()
         if (result is SeasonProviderResult.Choose) return SeasonSwitchOutcome.Choose(result.choices)
         result as SeasonProviderResult.Ready
@@ -97,12 +146,19 @@ class SeasonSwitchCoordinator(
         currentCoroutineContext().ensureActive(); checkCurrent()
         timings.measure("episode_persistence") { syncEpisodes.await(choice.episodes, destination, source, manualFetch = true) }
         currentCoroutineContext().ensureActive(); checkCurrent()
-        val loadedEpisodes = episodes.getEpisodeByAnimeId(destination.id)
-        require(loadedEpisodes.isNotEmpty() && loadedEpisodes.all { it.animeId == destination.id }) { "No episodes loaded for selected season" }
+        val expected = choice.episodes.associate { it.url to it.episode_number.toDouble() }
+        val loadedEpisodes = episodes.getEpisodeByAnimeId(destination.id).filter {
+            expected[it.url] == it.episodeNumber && it.animeId == destination.id &&
+                it.memo[CANONICAL_EPISODE_KEY]?.jsonPrimitive?.intOrNull.let { id -> id == null || id == targetId }
+        }
+        require(loadedEpisodes.isNotEmpty() && loadedEpisodes.size == expected.size) { "Incomplete episode projection for selected season" }
+        val durableMapping = result.mapping.copy(projection = SeasonStoredProjection(
+            destination.url, target.episodes, FranchiseOffsetCalculator.calculateOffsets(graph), expected,
+        ))
         val fresh = repository.getAnimeById(destination.id)
         require(fresh.getAnilistId() == targetId) { "Destination identity changed during loading" }
         // Merge into the latest memo so episode sync and concurrent metadata writes are retained.
-        val saved = fresh.copy(memo = JsonObject(fresh.memo.withSeasonProviderMappingsFrom(current.memo).withSeasonProviderMapping(result.mapping).toMutableMap().apply {
+        val saved = fresh.copy(memo = JsonObject(fresh.memo.withSeasonProviderMappingsFrom(origin.memo).withSeasonProviderMapping(durableMapping).toMutableMap().apply {
             put(FRANCHISE_CACHE_KEY, requireNotNull(destination.memo[FRANCHISE_CACHE_KEY]))
             put(PROVIDER_URL_KEY, JsonPrimitive(choice.anime.url))
             put("yakusoku.season_catalog", Json.encodeToJsonElement(choice.catalog))
@@ -112,9 +168,70 @@ class SeasonSwitchCoordinator(
         if (current.id != saved.id) {
             val origin = repository.getAnimeById(current.id)
             currentCoroutineContext().ensureActive(); checkCurrent()
-            check(repository.updateAnime(AnimeUpdate(id = current.id, memo = origin.memo.withSeasonProviderMapping(result.mapping))))
+            check(repository.updateAnime(AnimeUpdate(id = current.id, memo = origin.memo.withSeasonProviderMapping(durableMapping))))
         }
         currentCoroutineContext().ensureActive(); checkCurrent()
         return SeasonSwitchOutcome.Loaded(repository.getAnimeById(saved.id), loadedEpisodes)
     }
+
+    /** A confirmed local canonical row plus observed 1-based episodes proves a separate catalog. */
+    private suspend fun ensureExactProjection(row: Anime, graph: FranchiseGraph, source: AnimeHttpSource, checkCurrent: () -> Unit): SeasonProviderMapping? {
+        val id = row.getAnilistId() ?: return null
+        val target = graph.canonSeasons.singleOrNull { it.anilistId == id } ?: return null
+        val aliases = listOfNotNull(target.title, target.englishTitle, target.romajiTitle, target.nativeTitle) + target.synonyms
+        if (!FranchiseIdentity.sameFranchiseTitle(row.title, aliases)) return null
+        val existing = row.memo.seasonProviderMapping(source.id, id, graph.franchiseId)
+        if (existing != null) return existing.takeIf { it.sourceOrigin == source.baseUrl }
+        if (!row.initialized || row.source != source.id || row.fetchType != FetchType.Episodes || row.toSAnime().url != row.url) return null
+        val stored = timings.measure("episode_cache") { episodes.getEpisodeByAnimeId(row.id) }
+        val count = target.episodes?.takeIf { it > 0 } ?: return null
+        if (stored.size != count || stored.map { it.episodeNumber }.sorted() != (1..count).map { it.toDouble() } ||
+            stored.any { it.animeId != row.id || it.url.isBlank() ||
+                it.memo[CANONICAL_EPISODE_KEY]?.jsonPrimitive?.intOrNull.let { tag -> tag != null && tag != id } } ||
+            stored.map { it.url }.distinct().size != count) return null
+        val mapping = SeasonProviderMapping(source.id, id, graph.franchiseId, row.url,
+            ProviderCatalogEntry(source.id.toString(), row.url, row.title, totalEpisodes = count, matchedAnilistIds = listOf(id)),
+            System.currentTimeMillis(), "verified", layout = CatalogLayout.EXACT_PART, sourceOrigin = source.baseUrl,
+            projection = SeasonStoredProjection(row.url, count, FranchiseOffsetCalculator.calculateOffsets(graph), stored.associate { it.url to it.episodeNumber }))
+        currentCoroutineContext().ensureActive(); checkCurrent()
+        val fresh = repository.getAnimeById(row.id)
+        require(fresh.getAnilistId() == id && fresh.source == source.id)
+        check(timings.measure("database_persistence") { repository.updateAnime(AnimeUpdate(row.id, memo = fresh.memo.withSeasonProviderMapping(mapping))) })
+        return mapping
+    }
+
+    /** Zero provider calls. Verify current DB identities and URL/number membership; keep progress intact. */
+    private suspend fun storedProjection(mapping: SeasonProviderMapping, graph: FranchiseGraph, targetId: Int, source: AnimeHttpSource, checkCurrent: () -> Unit): SeasonSwitchOutcome.Loaded? {
+        if (!mapping.isValidFor(source.id, targetId, graph.franchiseId, source.baseUrl) || mapping.sourceOrigin != source.baseUrl) return null
+        val proof = mapping.projection ?: return null
+        val target = graph.canonSeasons.single { it.anilistId == targetId }
+        val aliases = listOfNotNull(target.title, target.englishTitle, target.romajiTitle, target.nativeTitle) + target.synonyms
+        if (!FranchiseIdentity.sameFranchiseTitle(mapping.catalog.title, aliases) ||
+            mapping.catalog.matchedAnilistIds.any { id -> graph.canonSeasons.none { it.anilistId == id } }) return null
+        if (proof.targetEpisodeCount != target.episodes || proof.episodes.isEmpty() || mapping.layout == null) return null
+        if (mapping.layout != CatalogLayout.EXACT_PART && proof.offsets != FranchiseOffsetCalculator.calculateOffsets(graph)) return null
+        val row = repository.getAnimeByUrlAndSourceId(proof.localUrl, source.id) ?: return null
+        if (row.getAnilistId() != targetId || row.toSAnime().url != mapping.url || !row.initialized) return null
+        val own = row.memo.seasonProviderMapping(source.id, targetId, graph.franchiseId) ?: return null
+        if (own.url != mapping.url || own.sourceOrigin != source.baseUrl || own.projection != proof || own.layout != mapping.layout || own.catalog != mapping.catalog) return null
+        val selected = timings.measure("episode_cache") { episodes.getEpisodeByAnimeId(row.id) }.filter { proof.episodes[it.url] == it.episodeNumber }
+        if (selected.size != proof.episodes.size || selected.any { it.animeId != row.id ||
+            it.memo[CANONICAL_EPISODE_KEY]?.jsonPrimitive?.intOrNull.let { tag -> tag != null && tag != targetId } }) return null
+        currentCoroutineContext().ensureActive(); checkCurrent()
+        return SeasonSwitchOutcome.Loaded(row.withFranchiseGraph(graph), selected)
+    }
+
+    private suspend fun shareAssociations(origin: Anime, loaded: SeasonSwitchOutcome.Loaded, mapping: SeasonProviderMapping, checkCurrent: () -> Unit): SeasonSwitchOutcome.Loaded {
+        for (id in listOf(origin.id, loaded.anime.id).distinct()) {
+            currentCoroutineContext().ensureActive(); checkCurrent()
+            val fresh = repository.getAnimeById(id)
+            val memo = JsonObject(fresh.memo.withSeasonProviderMappingsFrom(origin.memo).withSeasonProviderMappingsFrom(loaded.anime.memo).withSeasonProviderMapping(mapping).toMutableMap().apply {
+                if (id == loaded.anime.id) loaded.anime.memo[FRANCHISE_CACHE_KEY]?.let { put(FRANCHISE_CACHE_KEY, it) }
+            })
+            if (memo != fresh.memo) check(timings.measure("database_persistence") { repository.updateAnime(AnimeUpdate(id, memo = memo)) })
+        }
+        currentCoroutineContext().ensureActive(); checkCurrent()
+        return loaded.copy(anime = repository.getAnimeById(loaded.anime.id))
+    }
+
 }
