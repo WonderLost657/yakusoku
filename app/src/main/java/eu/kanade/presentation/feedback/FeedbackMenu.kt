@@ -1,10 +1,6 @@
 package eu.kanade.presentation.feedback
 
-import androidx.compose.animation.Crossfade
-import eu.kanade.presentation.theme.CinematicTokens
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
@@ -13,8 +9,6 @@ import androidx.compose.material.icons.filled.ThumbUp
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -22,7 +16,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.dp
 import eu.kanade.domain.feedback.observeTarget
 import eu.kanade.domain.feedback.forTarget
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -43,27 +36,43 @@ fun FeedbackMenu(target: FeedbackTarget?, modifier: Modifier = Modifier) {
     val control by updates.collectAsStateWithLifecycle(initialValue = repository.state.value.forTarget(key))
     val account = control.account
     val reaction = control.reaction
-    var expanded by remember(target.key, account) { mutableStateOf(false) }
-    val label = if (target.episodeKey == null) "anime" else "episode"
-    Box(modifier) {
-        IconButton(onClick = { expanded = true }, modifier = Modifier.size(48.dp).background(Color.Black.copy(alpha = 0.65f), CircleShape).semantics { contentDescription = "$label feedback: ${reaction.name.lowercase()}" }) {
-            Crossfade(targetState = reaction, animationSpec = CinematicTokens.fastTween(), label = "feedbackReaction") { shown ->
-                Icon(when (shown) {
-                    Reaction.LIKE -> Icons.Default.ThumbUp
-                    Reaction.DISLIKE -> Icons.Default.ThumbDown
-                    Reaction.NEUTRAL -> Icons.Default.MoreVert
-                }, contentDescription = null,
-                    tint = if (shown == Reaction.NEUTRAL) Color.White else MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(20.dp))
-            }
+    key(target.key, account) {
+        FeedbackMenuControl(reaction, target.episodeKey != null, modifier) { choice ->
+            repository.toggle(target, choice, account)
         }
+    }
+}
+
+/** Stateless presentation keeps actions and touch bounds independently verifiable. */
+@Composable
+internal fun FeedbackMenuControl(
+    reaction: Reaction,
+    isEpisode: Boolean,
+    modifier: Modifier = Modifier,
+    onReaction: (Reaction) -> Unit,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val label = if (isEpisode) "episode" else "anime"
+    Box(modifier) {
+        eu.kanade.presentation.theme.CinematicIconButton(
+            icon = when (reaction) {
+                Reaction.LIKE -> Icons.Default.ThumbUp
+                Reaction.DISLIKE -> Icons.Default.ThumbDown
+                Reaction.NEUTRAL -> Icons.Default.MoreVert
+            },
+            contentDescription = "$label feedback: ${reaction.name.lowercase()}",
+            onClick = { expanded = true },
+            shape = CircleShape,
+            containerColor = Color.Black.copy(alpha = 0.65f),
+            tint = Color.White,
+        )
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             listOf(Reaction.LIKE, Reaction.DISLIKE).forEach { choice ->
                 DropdownMenuItem(
                     text = { Text(if (choice == Reaction.LIKE) "Like $label" else "Dislike $label") },
                     leadingIcon = { Icon(if (choice == Reaction.LIKE) Icons.Default.ThumbUp else Icons.Default.ThumbDown, null) },
                     modifier = Modifier.semantics { selected = reaction == choice },
-                    onClick = { repository.toggle(target, choice, account); expanded = false },
+                    onClick = { onReaction(choice); expanded = false },
                     trailingIcon = { if (reaction == choice) Text("✓") },
                 )
             }

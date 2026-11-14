@@ -1,5 +1,9 @@
 package eu.kanade.presentation.util
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.zIndex
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -10,6 +14,10 @@ import eu.kanade.presentation.theme.cinematicMotionEnabled
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.ContentTransform
+import eu.kanade.presentation.theme.CinematicContentTransforms
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ProvidableCompositionLocal
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -41,7 +49,7 @@ import uy.kohesive.injekt.api.get
  */
 val LocalBackPress: ProvidableCompositionLocal<(() -> Unit)?> = staticCompositionLocalOf { null }
 
-private val uiPreferences: UiPreferences = Injekt.get()
+private val uiPreferences: UiPreferences by lazy { Injekt.get() }
 
 interface Tab : cafe.adriel.voyager.navigator.tab.Tab {
     suspend fun onReselect(navigator: Navigator) {}
@@ -81,12 +89,14 @@ fun DefaultNavigatorScreenTransition(
         navigator = navigator,
         transition = {
             val direction = if (navigator.lastEvent != StackEvent.Pop) 1 else -1
-            val enter = fadeIn(CinematicTokens.fastTween())
-            val exit = fadeOut(CinematicTokens.fastTween())
-            if (motionEnabled) {
-                (enter + slideInHorizontally(CinematicTokens.fastTween()) { direction * (it / 16) }) togetherWith
-                    (exit + slideOutHorizontally(CinematicTokens.fastTween()) { -direction * (it / 16) })
+            val duration = if (motionEnabled) CinematicTokens.DurationNavigationMs else 0
+            val enter = fadeIn(androidx.compose.animation.core.tween(duration, easing = CinematicTokens.EasingDecelerate))
+            val exit = fadeOut(androidx.compose.animation.core.tween(if (motionEnabled) CinematicTokens.DurationFastMs else 0))
+            val transform = if (motionEnabled) {
+                (enter + slideInHorizontally(androidx.compose.animation.core.tween(duration, easing = CinematicTokens.EasingEmphasized)) { direction * (it / 20) }) togetherWith
+                    (exit + slideOutHorizontally(androidx.compose.animation.core.tween(duration)) { -direction * (it / 32) })
             } else enter togetherWith exit
+            transform.using(null)
         },
         modifier = modifier,
     )
@@ -99,15 +109,21 @@ fun ScreenTransition(
     modifier: Modifier = Modifier,
     content: ScreenTransitionContent = { it.Content() },
 ) {
+    val transforms = remember { CinematicContentTransforms() }
+    val motion = cinematicMotionEnabled()
+    SideEffect { transforms.select(navigator.lastItem.key) }
     AnimatedContent(
         targetState = navigator.lastItem,
-        transitionSpec = transition,
-        modifier = modifier,
+        transitionSpec = { transforms.get(targetState.key, navigator.lastEvent to motion) { transition() } },
+        modifier = modifier.fillMaxSize(),
         contentKey = { it.key },
         label = "transition",
     ) { screen ->
-        navigator.saveableState("transition", screen) {
-            content(screen)
+        DisposableEffect(screen.key) { onDispose { transforms.forget(screen.key) } }
+        val active = screen.key == navigator.lastItem.key
+        Box(Modifier.fillMaxSize().zIndex(if (active) 1f else 0f)
+            .then(if (active) Modifier else Modifier.clearAndSetSemantics {})) {
+            navigator.saveableState("transition", screen) { content(screen) }
         }
     }
 }

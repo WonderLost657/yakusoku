@@ -72,6 +72,7 @@ internal fun HeroArtwork(item: HomeMediaItem, modifier: Modifier = Modifier) {
 /** Low-resolution art is fitted on the canvas, never enlarged into a soft full-panel backdrop. */
 @Composable
 internal fun HeroArtworkLayers(banner: Any?, poster: Any?, modifier: Modifier = Modifier) {
+    val motion = eu.kanade.presentation.theme.cinematicMotionEnabled()
     val context = LocalContext.current
     val primary = usableArtwork(banner) ?: usableArtwork(poster)
     val secondary = usableArtwork(poster)?.takeUnless { it == primary }
@@ -92,7 +93,7 @@ internal fun HeroArtworkLayers(banner: Any?, poster: Any?, modifier: Modifier = 
         Box(Modifier.fillMaxSize().testTag("hero_covering_image")) {
             listOf(primary, secondary).forEachIndexed { index, image ->
                 if (image != null && (index == 0 || inspectFallback)) {
-                    val request = remember(image, width, height, context) {
+                    val request = remember(image, width, height, context, motion) {
                         (if (image is ImageRequest) image.newBuilder() else ImageRequest.Builder(context).data(image))
                             // INEXACT caps the decoder's scale multiplier at 1; EXACT can upscale
                             // tiny originals before onSuccess, hiding their actual pixel budget.
@@ -100,7 +101,7 @@ internal fun HeroArtworkLayers(banner: Any?, poster: Any?, modifier: Modifier = 
                             .apply {
                                 if (image is String) memoryCacheKey("home-hero-native-v1:$image:$width:$height")
                             }
-                            .crossfade(false).build()
+                            .crossfade(if (motion) CinematicTokens.DurationArtworkMs else 0).build()
                     }
                     val size = dimensions[index]
                     val visible = index == best && index !in failed

@@ -105,7 +105,7 @@ fun BottomLeftPlayerControls(
             icon = Icons.Default.ScreenRotation,
             contentDescription = "Cycle Rotation",
             onClick = onCycleRotation,
-            size = 36.dp,
+            size = CinematicTokens.CompactIconSurface,
             iconSize = 18.dp,
             tint = CinematicTokens.TextPrimary,
             containerColor = CinematicTokens.SurfaceContainerHighest.copy(alpha = 0.5f),

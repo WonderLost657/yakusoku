@@ -17,6 +17,10 @@
 package eu.kanade.presentation.entries.anime.components
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import eu.kanade.presentation.theme.cinematicPressFeedback
+import eu.kanade.presentation.theme.cinematicMotionEnabled
+import androidx.compose.animation.core.snap
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ExpandMore
@@ -48,15 +52,18 @@ fun AnimeSeasonSelector(
 ) {
     if (seriesGroup.installments.size <= 1) return
     // Never infer selection from a position or silently show a different season.
+    val pressSource = remember { MutableInteractionSource() }
+    val motion = cinematicMotionEnabled()
     val current = selectedInstallment
     var expanded by rememberSaveable(seriesGroup.seriesId) { mutableStateOf(false) }
     LaunchedEffect(current?.canonicalId) { expanded = false }
     Box(modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
         FilledTonalButton(
+            interactionSource = pressSource,
             onClick = { expanded = !expanded },
             shape = eu.kanade.presentation.theme.CinematicTokens.ShapeMedium,
             enabled = !isSwitchingSeason,
-            modifier = Modifier.testTag("season_trigger").fillMaxWidth().heightIn(min = 48.dp).semantics {
+            modifier = Modifier.cinematicPressFeedback(pressSource, !isSwitchingSeason).testTag("season_trigger").fillMaxWidth().heightIn(min = 48.dp).semantics {
                 stateDescription = when {
                     isSwitchingSeason -> "Loading season"
                     expanded -> "Expanded"
@@ -76,7 +83,7 @@ fun AnimeSeasonSelector(
             } else {
                 val rotation by androidx.compose.animation.core.animateFloatAsState(
                     if (expanded) 180f else 0f,
-                    animationSpec = eu.kanade.presentation.theme.CinematicTokens.fastTween(),
+                    animationSpec = if (motion) eu.kanade.presentation.theme.CinematicTokens.fastTween() else snap(),
                     label = "seasonChevron",
                 )
                 Icon(

@@ -209,7 +209,17 @@ object CinematicTokens {
     val ContinueWatchingWidth: Dp = 260.dp
     val ContinueWatchingThumbnailHeight: Dp = 126.dp
 
-    val ScheduleThumbnailWidth: Dp = 80.dp
+    // Visual chrome is independent of the allocated, non-overlapping touch region.
+    val ControlTouchTarget: Dp = 48.dp
+    val CompactIconSurface: Dp = 32.dp
+    val CompactIcon: Dp = 20.dp
+    val CompactChipHeight: Dp = 34.dp
+    val DateCellWidth: Dp = 60.dp
+    val DateCellHeight: Dp = 56.dp
+    val CompactCardRadius: Dp = RadiusLarge
+    val CompactCardPadding: Dp = SpacingSmall
+    val ScheduleThumbnailWidth: Dp = 56.dp
+    val ScheduleThumbnailHeight: Dp = 80.dp
 
     // =========================================================================
     // 5. Shared Gradients & Scrims
@@ -438,6 +448,13 @@ object CinematicTokens {
     // =========================================================================
     // 7. Motion Specifications
     // =========================================================================
+
+    const val DurationPressMs = 100
+    const val DurationReleaseMs = 180
+    const val DurationTabMs = 220
+    const val DurationNavigationMs = 280
+    const val DurationArtworkMs = 240
+    const val PressScale = 0.98f
 
     const val DurationInstantMs = 100
     const val DurationFastMs = 160

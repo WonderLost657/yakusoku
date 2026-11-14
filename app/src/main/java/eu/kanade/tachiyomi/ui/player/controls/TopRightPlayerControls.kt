@@ -108,7 +108,7 @@ fun TopRightPlayerControls(
                 clickEvent()
                 onAudioClick()
             },
-            size = 48.dp,
+            size = CinematicTokens.CompactIconSurface,
         )
         CinematicIconButton(
             icon = Icons.Default.Subtitles,
@@ -117,7 +117,7 @@ fun TopRightPlayerControls(
                 clickEvent()
                 onSubtitlesClick()
             },
-            size = 48.dp,
+            size = CinematicTokens.CompactIconSurface,
         )
         Box {
             CinematicIconButton(
@@ -127,7 +127,7 @@ fun TopRightPlayerControls(
                     clickEvent()
                     expanded = true
                 },
-                size = 48.dp,
+                size = CinematicTokens.CompactIconSurface,
             )
             androidx.compose.material3.DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
                 if (playbackSpeed != null && onPlaybackSpeedClick != null) {

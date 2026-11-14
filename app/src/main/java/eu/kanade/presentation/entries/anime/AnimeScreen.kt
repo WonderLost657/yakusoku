@@ -3,6 +3,8 @@ package eu.kanade.presentation.entries.anime
 import eu.kanade.presentation.feedback.AnimeFeedbackButtons
 import eu.kanade.domain.feedback.FeedbackTarget
 import androidx.activity.compose.BackHandler
+import eu.kanade.presentation.theme.rememberContentReplacementMotion
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
@@ -331,6 +333,8 @@ private fun AnimeScreenSmallImpl(
     val itemListState = rememberLazyGridState()
 
     val seasons = remember(state) { state.processedSeasons }
+    val episodeOpacity = rememberContentReplacementMotion(state.anime.id)
+    val episodeMotion = if (episodeOpacity.isRunning) Modifier.graphicsLayer { alpha = episodeOpacity.value } else Modifier
     val episodes = remember(state) { state.processedEpisodes }
     val listItem = remember(state) { state.episodeListItems }
     val hasFilters = remember(state) {
@@ -666,7 +670,7 @@ private fun AnimeScreenSmallImpl(
                                 onEpisodeClicked = onEpisodeClicked,
                                 onEpisodeSelected = onEpisodeSelected,
                                 onEpisodeSwipe = onEpisodeSwipe,
-                                itemModifier = Modifier.ignorePadding(offsetGridPaddingPx),
+                                itemModifier = Modifier.ignorePadding(offsetGridPaddingPx).then(episodeMotion),
                             )
                         }
                     }
@@ -740,6 +744,8 @@ fun AnimeScreenLargeImpl(
     val density = LocalDensity.current
 
     val seasons = remember(state) { state.processedSeasons }
+    val episodeOpacity = rememberContentReplacementMotion(state.anime.id)
+    val episodeMotion = if (episodeOpacity.isRunning) Modifier.graphicsLayer { alpha = episodeOpacity.value } else Modifier
     val episodes = remember(state) { state.processedEpisodes }
     val listItem = remember(state) { state.episodeListItems }
 
@@ -1049,7 +1055,7 @@ fun AnimeScreenLargeImpl(
                                         onEpisodeClicked = onEpisodeClicked,
                                         onEpisodeSelected = onEpisodeSelected,
                                         onEpisodeSwipe = onEpisodeSwipe,
-                                        itemModifier = Modifier.ignorePadding(offsetGridPaddingPx),
+                                        itemModifier = Modifier.ignorePadding(offsetGridPaddingPx).then(episodeMotion),
                                     )
                                 }
                             }

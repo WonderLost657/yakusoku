@@ -140,7 +140,7 @@ data object ScheduleTab : Tab {
                     icon = Icons.Outlined.CalendarMonth,
                     contentDescription = stringResource(AYMR.strings.action_select_date),
                     onClick = { showDatePicker = true },
-                    size = 38.dp,
+                    size = CinematicTokens.CompactIconSurface,
                     iconSize = 18.dp,
                 )
 
@@ -150,7 +150,7 @@ data object ScheduleTab : Tab {
                     contentDescription = stringResource(AYMR.strings.pref_airing_notifications),
                     onClick = { showNotificationDialog = true },
                     tint = if (state.notificationsEnabled) MaterialTheme.colorScheme.primaryContainer else CinematicTokens.TextSecondary,
-                    size = 38.dp,
+                    size = CinematicTokens.CompactIconSurface,
                     iconSize = 18.dp,
                 )
             }
@@ -160,7 +160,7 @@ data object ScheduleTab : Tab {
                 ScheduleDayTabs(
                     days = state.days,
                     selectedDate = state.selectedDate,
-                    knownDatesWithEpisodes = state.knownDatesWithEpisodes,
+                    today = java.time.LocalDate.now(screenModel.zoneId),
                     onSelectDate = { screenModel.selectDate(it) },
                 )
             }

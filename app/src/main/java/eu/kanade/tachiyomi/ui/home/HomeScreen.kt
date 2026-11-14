@@ -1,6 +1,7 @@
 package eu.kanade.tachiyomi.ui.home
 
 import androidx.activity.compose.BackHandler
+import eu.kanade.presentation.theme.cinematicPressFeedback
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -135,21 +136,7 @@ object HomeScreen : Screen() {
                     ) {
                         Column(Modifier.fillMaxSize()) {
                             Box(Modifier.weight(1f)) {
-                                AnimatedContent(
-                                    targetState = tabNavigator.current,
-                                    transitionSpec = {
-                                        materialFadeThroughIn(
-                                            initialScale = 1f,
-                                            durationMillis = TAB_FADE_DURATION,
-                                        ) togetherWith
-                                            materialFadeThroughOut(durationMillis = TAB_FADE_DURATION)
-                                    },
-                                    label = "tabContent",
-                                ) {
-                                    tabNavigator.saveableState(key = "currentTab", it) {
-                                        it.Content()
-                                    }
-                                }
+                                eu.kanade.presentation.theme.CinematicTabContent(tabNavigator)
                             }
 
                             if (!isTabletUi()) {
@@ -254,6 +241,7 @@ object HomeScreen : Screen() {
         onClick: () -> Unit,
         modifier: Modifier = Modifier,
     ) {
+        val pressSource = remember { MutableInteractionSource() }
         val tabTitle = tab.options.title
         val activeColor = MaterialTheme.colorScheme.primary
         val inactiveColor = CinematicTokens.TextSecondary.copy(alpha = 0.75f)
@@ -267,9 +255,10 @@ object HomeScreen : Screen() {
         Box(
             modifier = modifier
                 .fillMaxHeight()
+                .cinematicPressFeedback(pressSource)
                 .clip(RoundedCornerShape(20.dp))
                 .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
+                    interactionSource = pressSource,
                     indication = androidx.compose.material3.ripple(bounded = true, color = activeColor),
                     role = Role.Tab,
                     onClick = onClick,

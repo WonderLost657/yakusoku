@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.ui.player.controls
 
+import eu.kanade.presentation.theme.cinematicPressFeedback
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -169,6 +170,7 @@ fun MiddlePlayerControls(
             Surface(
                 modifier = Modifier
                     .size(80.dp)
+                    .cinematicPressFeedback(interaction)
                     .clip(CircleShape)
                     .clickable(
                         interactionSource = interaction,

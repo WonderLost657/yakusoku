@@ -77,7 +77,7 @@ private fun BaseTachiyomiTheme(
     MaterialTheme(
         colorScheme = getThemeColorScheme(appTheme, isDark, isAmoled),
         typography = CinematicTypography,
-        content = content,
+        content = { CinematicMotionProvider(content) },
     )
 }
 

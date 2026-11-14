@@ -16,6 +16,7 @@
 
 package eu.kanade.presentation.schedule
 
+import eu.kanade.presentation.theme.cinematicCardAction
 import android.content.Intent
 import android.provider.Settings
 import androidx.compose.foundation.BorderStroke
@@ -25,14 +26,11 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.defaultMinSize
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -43,29 +41,24 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ArrowForwardIos
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.layout.ContentScale
@@ -74,33 +67,23 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.core.app.NotificationManagerCompat
 import coil3.compose.AsyncImage
-import eu.kanade.presentation.theme.CinematicBadge
-import eu.kanade.presentation.theme.CinematicBadgeVariant
 import eu.kanade.presentation.theme.CinematicDialogContainer
 import eu.kanade.presentation.theme.CinematicEmptyState
-import eu.kanade.presentation.theme.CinematicErrorState
-import eu.kanade.presentation.theme.CinematicIconButton
-import eu.kanade.presentation.theme.CinematicLinearProgressIndicator
 import eu.kanade.presentation.theme.CinematicPrimaryButton
 import eu.kanade.presentation.theme.CinematicSecondaryButton
 import eu.kanade.presentation.theme.CinematicSectionHeader
 import eu.kanade.presentation.theme.CinematicShimmerBox
-import eu.kanade.presentation.theme.CinematicSurface
-import eu.kanade.presentation.theme.CinematicTag
 import eu.kanade.presentation.theme.CinematicTokens
-import eu.kanade.presentation.theme.RatingBadge
 import eu.kanade.tachiyomi.ui.schedule.ScheduleDay
 import eu.kanade.tachiyomi.ui.schedule.ScheduleEpisodeItem
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
-import tachiyomi.presentation.core.components.material.AlertDialogContent
 import tachiyomi.presentation.core.i18n.stringResource
 import java.time.Instant
 import java.time.LocalDate
@@ -109,6 +92,12 @@ import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.stateDescription
 
 // =============================================================================
 // 1. Day of Week Horizontal Selector
@@ -118,9 +107,9 @@ import java.util.Locale
 fun ScheduleDayTabs(
     days: List<ScheduleDay>,
     selectedDate: LocalDate,
-    knownDatesWithEpisodes: Set<LocalDate>,
     onSelectDate: (LocalDate) -> Unit,
     modifier: Modifier = Modifier,
+    today: LocalDate = LocalDate.now(ZoneId.systemDefault()),
 ) {
     val displayedDays = remember(days, selectedDate) {
         if (days.isEmpty() || days.any { it.date == selectedDate }) {
@@ -141,102 +130,48 @@ fun ScheduleDayTabs(
         }
     }
 
+    val listState = rememberLazyListState()
+    LaunchedEffect(selectedDate, displayedDays) {
+        val index = displayedDays.indexOfFirst { it.date == selectedDate }
+        if (index >= 0 && listState.layoutInfo.visibleItemsInfo.none { it.index == index }) {
+            listState.scrollToItem(index)
+        }
+    }
     LazyRow(
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = modifier.fillMaxWidth(),
+        state = listState,
+        contentPadding = PaddingValues(horizontal = CinematicTokens.ScreenPaddingHorizontal),
+        horizontalArrangement = Arrangement.spacedBy(CinematicTokens.SpacingTiny),
+        modifier = modifier.fillMaxWidth().selectableGroup(),
     ) {
         items(displayedDays, key = { it.date.toString() }) { day ->
-            val isSelected = (day.date == selectedDate)
-            val isToday = (day.date == LocalDate.now(ZoneId.systemDefault()))
-            val hasEpisodes = (day.date in knownDatesWithEpisodes)
-
-            val containerColor = if (isSelected) {
-                CinematicTokens.PrimaryCoral.copy(alpha = 0.18f)
-            } else {
-                CinematicTokens.SurfaceContainer
-            }
-            val contentColor = if (isSelected) {
-                CinematicTokens.PrimaryCoral
-            } else {
-                CinematicTokens.TextPrimary
-            }
-            val borderStroke = if (isSelected) {
-                BorderStroke(1.5.dp, CinematicTokens.PrimaryCoral)
-            } else {
-                BorderStroke(1.dp, CinematicTokens.SubtleBorder)
-            }
-            val minWidth = if (isSelected) 84.dp else 62.dp
-            val shape16 = RoundedCornerShape(16.dp)
-
-            Surface(
+            val isSelected = day.date == selectedDate
+            val isToday = day.date == today
+            Column(
                 modifier = Modifier
-                    .defaultMinSize(minWidth = minWidth, minHeight = 48.dp)
-                    .clip(shape16)
-                    .clickable(
-                        role = Role.Tab,
-                        onClick = { onSelectDate(day.date) },
-                    )
+                    .width(CinematicTokens.DateCellWidth)
+                    .defaultMinSize(minHeight = CinematicTokens.DateCellHeight)
+                    .clip(CinematicTokens.ShapeMedium)
+                    .background(if (isSelected) CinematicTokens.CoralContainer else Color.Transparent)
+                    .selectable(selected = isSelected, role = Role.Tab, onClick = { onSelectDate(day.date) })
                     .semantics {
-                        this.selected = isSelected
+                        contentDescription = day.date.format(DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.FULL))
+                        if (isToday) stateDescription = "Today"
                     }
-                    .then(
-                        if (isSelected) {
-                            Modifier.shadow(
-                                elevation = 6.dp,
-                                shape = shape16,
-                                ambientColor = CinematicTokens.PrimaryCoral.copy(alpha = 0.35f),
-                                spotColor = CinematicTokens.PrimaryCoral.copy(alpha = 0.35f),
-                            )
-                        } else {
-                            Modifier
-                        },
-                    ),
-                shape = shape16,
-                color = containerColor,
-                border = borderStroke,
+                    .padding(vertical = CinematicTokens.SpacingTiny),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
             ) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
-                    modifier = Modifier.padding(
-                        horizontal = if (isSelected) 14.dp else 10.dp,
-                        vertical = 8.dp,
-                    ),
-                ) {
-                    val labelText = if (isToday) "Today" else day.label.uppercase()
-                    Text(
-                        text = labelText,
-                        style = CinematicTokens.LabelTagStyle.copy(
-                            fontSize = 10.sp,
-                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                            letterSpacing = 1.sp,
-                            color = if (isSelected) contentColor else CinematicTokens.TextSecondary,
-                        ),
-                    )
-
-                    Spacer(modifier = Modifier.height(2.dp))
-
-                    val dayText = if (isSelected && isToday) "${day.date.dayOfMonth} ${day.date.month.name.take(3)}" else day.date.dayOfMonth.toString()
-                    Text(
-                        text = dayText,
-                        style = CinematicTokens.AnimeTitleMediumStyle.copy(
-                            fontSize = if (isSelected && isToday) 14.sp else 15.sp,
-                            fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.Bold,
-                            color = contentColor,
-                        ),
-                    )
-
-                    if (hasEpisodes) {
-                        Spacer(modifier = Modifier.height(3.dp))
-                        Box(
-                            modifier = Modifier
-                                .size(5.dp)
-                                .clip(CircleShape)
-                                .background(if (isSelected) CinematicTokens.PrimaryCoral else CinematicTokens.AccentGold),
-                        )
-                    }
-                }
+                Text(
+                    text = day.date.format(DateTimeFormatter.ofPattern("EEE", Locale.getDefault())).uppercase(Locale.getDefault()),
+                    style = CinematicTokens.BodySmallStyle.copy(fontSize = 12.sp),
+                    color = if (isSelected) CinematicTokens.OnPrimaryContainer else CinematicTokens.TextSecondary,
+                    maxLines = 1,
+                )
+                Text(
+                    text = day.date.dayOfMonth.toString(),
+                    style = CinematicTokens.AnimeTitleMediumStyle,
+                    color = if (isSelected) CinematicTokens.OnPrimaryContainer else CinematicTokens.TextPrimary,
+                )
             }
         }
     }
@@ -252,14 +187,14 @@ fun ScheduleTimezoneBar(
     is24Hour: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
-    val localTime = remember {
+    val localTime = remember(zoneId, is24Hour) {
         val formatter = DateTimeFormatter.ofPattern(
             if (is24Hour) "HH:mm" else "hh:mm a",
             Locale.getDefault(),
         )
         LocalTime.now(zoneId).format(formatter)
     }
-    val zoneName = remember {
+    val zoneName = remember(zoneId) {
         zoneId.getDisplayName(java.time.format.TextStyle.SHORT, Locale.getDefault())
     }
 
@@ -271,11 +206,7 @@ fun ScheduleTimezoneBar(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // Local Time Pill
-        Surface(
-            shape = CinematicTokens.ShapePill,
-            color = CinematicTokens.ElevatedSurface,
-            border = BorderStroke(1.dp, CinematicTokens.SubtleBorder),
-        ) {
+        Box {
             Row(
                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -290,7 +221,7 @@ fun ScheduleTimezoneBar(
                 Text(
                     text = "Local Time: $localTime $zoneName",
                     style = CinematicTokens.LabelTagStyle.copy(
-                        fontSize = 11.sp,
+                        fontSize = 12.sp,
                         fontWeight = FontWeight.Medium,
                         color = CinematicTokens.TextPrimary,
                     ),
@@ -331,198 +262,65 @@ fun ScheduleEpisodeCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val nowEpoch = remember { System.currentTimeMillis() / 1000L }
-    val isAired = remember(item.airingAtEpoch, nowEpoch) {
-        item.airingAtEpoch <= nowEpoch
+    val feedbackTarget = remember(item.mediaId, item.genres) {
+        eu.kanade.domain.feedback.FeedbackTarget(
+            "anilist:${item.mediaId}", anilistId = item.mediaId,
+            features = mapOf("genres" to item.genres.map { it.lowercase() }),
+        )
     }
-    val isImminent = remember(item.airingAtEpoch, nowEpoch) {
-        // Highlight episodes airing within next 2 hours or within last 30 minutes
-        !isAired && (item.airingAtEpoch <= nowEpoch + 7200L)
+    ScheduleEpisodeContent(item, onClick, modifier) {
+        eu.kanade.presentation.feedback.FeedbackMenu(feedbackTarget)
     }
+}
 
-    val cardBorderColor = when {
-        isImminent -> CinematicTokens.PrimaryCoral.copy(alpha = 0.6f)
-        isAired -> CinematicTokens.SubtleBorder
-        else -> CinematicTokens.SubtleBorder
-    }
-
-    val cardContainerColor = when {
-        isImminent -> CinematicTokens.ElevatedSurface
-        isAired -> CinematicTokens.Surface.copy(alpha = 0.85f)
-        else -> CinematicTokens.SurfaceContainer
-    }
-
-    CinematicSurface(
-        shape = RoundedCornerShape(16.dp),
-        backgroundColor = cardContainerColor,
-        borderColor = cardBorderColor,
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 5.dp)
-            .clickable(
-                role = Role.Button,
-                onClick = onClick,
-            ),
+@Composable
+internal fun ScheduleEpisodeContent(
+    item: ScheduleEpisodeItem,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    feedback: @Composable () -> Unit,
+) {
+    Row(
+        modifier = modifier.fillMaxWidth()
+            .padding(horizontal = CinematicTokens.ScreenPaddingHorizontal, vertical = CinematicTokens.SpacingTiny)
+            .clip(RoundedCornerShape(CinematicTokens.CompactCardRadius))
+            .background(CinematicTokens.Surface)
+            .cinematicCardAction(item.title, onClick)
+            .padding(CinematicTokens.CompactCardPadding),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(CinematicTokens.SpacingSmall),
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(IntrinsicSize.Min),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            // Live Accent left bar for imminent/airing episodes or success bar for aired
-            if (isImminent) {
-                Box(
-                    modifier = Modifier
-                        .width(4.dp)
-                        .fillMaxHeight()
-                        .padding(vertical = 8.dp)
-                        .background(
-                            CinematicTokens.PrimaryCoral,
-                            RoundedCornerShape(topEnd = 2.dp, bottomEnd = 2.dp),
-                        ),
-                )
-            } else if (isAired) {
-                Box(
-                    modifier = Modifier
-                        .width(4.dp)
-                        .fillMaxHeight()
-                        .padding(vertical = 8.dp)
-                        .background(
-                            CinematicTokens.Success.copy(alpha = 0.5f),
-                            RoundedCornerShape(topEnd = 2.dp, bottomEnd = 2.dp),
-                        ),
-                )
-            }
-
-            Row(
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                // 80x112 Thumbnail
-                Box(
-                    modifier = Modifier
-                        .size(width = 80.dp, height = 112.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .border(BorderStroke(1.dp, CinematicTokens.SubtleBorder), RoundedCornerShape(12.dp))
-                        .background(CinematicTokens.SurfaceContainerHighest),
-                ) {
-                    AsyncImage(
-                        model = item.coverUrl,
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        filterQuality = FilterQuality.Medium,
-                        modifier = Modifier.fillMaxSize(),
-                    )
-
-                    eu.kanade.presentation.feedback.FeedbackMenu(
-                        eu.kanade.domain.feedback.FeedbackTarget("anilist:${item.mediaId}", anilistId = item.mediaId, features = mapOf("genres" to item.genres.map { it.lowercase() })),
-                        Modifier.align(Alignment.TopEnd),
-                    )
-                    if (item.score != null) {
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.TopStart)
-                                .padding(4.dp),
-                        ) {
-                            RatingBadge(score = item.score)
-                        }
-                    }
-                }
-
-                Spacer(modifier = Modifier.width(12.dp))
-
-                // Info Column with Airing Status, Title, Subtitle, and Progress Bar
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight(),
-                    verticalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Column(
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        // Top Airing Status Row + Notification Bell
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            when {
-                                isAired -> {
-                                    CinematicBadge(
-                                        text = "AIRED • ${item.formattedTime}",
-                                        variant = CinematicBadgeVariant.Success,
-                                    )
-                                }
-                                isImminent -> {
-                                    CinematicBadge(
-                                        text = "AIRING SOON • ${item.countdownText}",
-                                        variant = CinematicBadgeVariant.Primary,
-                                    )
-                                }
-                                else -> {
-                                    CinematicBadge(
-                                        text = "${item.formattedTime} • ${item.countdownText}",
-                                        variant = CinematicBadgeVariant.Secondary,
-                                    )
-                                }
-                            }
-
-
-                        }
-
-                        // Title
-                        Text(
-                            text = item.title,
-                            style = CinematicTokens.AnimeTitleMediumStyle.copy(
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Bold,
-                            ),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-
-                        // Episode / Subtitle Row with Premiere Badge
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            Text(
-                                text = "Episode ${item.episode}",
-                                style = CinematicTokens.BodySmallStyle.copy(
-                                    fontSize = 12.sp,
-                                    color = CinematicTokens.TextSecondary,
-                                ),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            if (item.isPremiere) {
-                                CinematicBadge(
-                                    text = "PREMIERE",
-                                    variant = CinematicBadgeVariant.Gold,
-                                )
-                            }
-                            if (item.genres.isNotEmpty()) {
-                                Text(
-                                    text = "• ${item.genres.first()}",
-                                    style = CinematicTokens.BodySmallStyle.copy(
-                                        fontSize = 11.sp,
-                                        color = CinematicTokens.TextMuted,
-                                    ),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                        }
-                    }
-
-
-                }
-            }
+        AsyncImage(
+            model = item.coverUrl,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            filterQuality = FilterQuality.Medium,
+            modifier = Modifier.size(CinematicTokens.ScheduleThumbnailWidth, CinematicTokens.ScheduleThumbnailHeight)
+                .clip(CinematicTokens.ShapePoster).background(CinematicTokens.SurfaceContainerHighest),
+        )
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(CinematicTokens.SpacingTiny)) {
+            Text(
+                text = item.title,
+                style = CinematicTokens.AnimeTitleMediumStyle.copy(fontSize = 14.sp),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = "Episode ${item.episode}" + if (item.isPremiere) " • Premiere" else "",
+                style = CinematicTokens.BodySmallStyle.copy(fontSize = 12.sp),
+                color = CinematicTokens.TextSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = "${item.formattedTime} • ${item.countdownText}",
+                style = CinematicTokens.BodySmallStyle.copy(fontSize = 12.sp),
+                color = CinematicTokens.TextSecondary,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
+        feedback()
     }
 }
 

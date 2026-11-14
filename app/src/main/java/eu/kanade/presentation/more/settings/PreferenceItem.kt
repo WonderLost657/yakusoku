@@ -31,7 +31,7 @@ import tachiyomi.presentation.core.components.BaseSliderItem
 import tachiyomi.presentation.core.util.collectAsState
 
 val LocalPreferenceHighlighted = compositionLocalOf(structuralEqualityPolicy()) { false }
-val LocalPreferenceMinHeight = compositionLocalOf(structuralEqualityPolicy()) { 56.dp }
+val LocalPreferenceMinHeight = compositionLocalOf(structuralEqualityPolicy()) { eu.kanade.presentation.theme.CinematicTokens.ControlTouchTarget }
 
 @Composable
 fun StatusWrapper(

@@ -83,6 +83,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 
 // =============================================================================
 // 1. Primary & Secondary Buttons
@@ -104,7 +108,9 @@ fun CinematicPrimaryButton(
     shape: Shape = CinematicTokens.ShapeMedium,
     contentPadding: PaddingValues = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
 ) {
+    val pressSource = remember { MutableInteractionSource() }
     Button(
+        interactionSource = pressSource,
         onClick = onClick,
         enabled = enabled,
         shape = shape,
@@ -116,7 +122,7 @@ fun CinematicPrimaryButton(
         ),
         elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp, pressedElevation = 0.dp),
         contentPadding = contentPadding,
-        modifier = modifier.sizeIn(minHeight = 48.dp),
+        modifier = modifier.cinematicPressFeedback(pressSource, enabled).sizeIn(minHeight = 48.dp),
     ) {
         if (icon != null) {
             Icon(
@@ -149,9 +155,11 @@ fun CinematicSecondaryButton(
     icon: ImageVector? = null,
     enabled: Boolean = true,
     shape: Shape = CinematicTokens.ShapeMedium,
-    contentPadding: PaddingValues = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+    contentPadding: PaddingValues = PaddingValues(horizontal = CinematicTokens.SpacingMedium, vertical = CinematicTokens.SpacingTiny),
 ) {
+    val pressSource = remember { MutableInteractionSource() }
     Button(
+        interactionSource = pressSource,
         onClick = onClick,
         enabled = enabled,
         shape = shape,
@@ -163,7 +171,7 @@ fun CinematicSecondaryButton(
         ),
         border = BorderStroke(1.dp, CinematicTokens.SubtleBorder),
         contentPadding = contentPadding,
-        modifier = modifier,
+        modifier = modifier.cinematicPressFeedback(pressSource, enabled),
     ) {
         if (icon != null) {
             Icon(
@@ -201,14 +209,15 @@ fun CinematicIconButton(
     containerColor: Color = CinematicTokens.ElevatedSurface,
     border: BorderStroke? = null,
     shape: Shape = CinematicTokens.ShapeMedium,
-    size: Dp = 40.dp,
-    iconSize: Dp = 20.dp,
+    size: Dp = CinematicTokens.CompactIconSurface,
+    iconSize: Dp = CinematicTokens.CompactIcon,
 ) {
     val borderModifier = if (border != null) Modifier.border(border, shape) else Modifier
     val interactionSource = remember { MutableInteractionSource() }
     Box(
         modifier = modifier
-            .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+            .semantics { if (contentDescription != null) this.contentDescription = contentDescription }
+            .sizeIn(minWidth = CinematicTokens.ControlTouchTarget, minHeight = CinematicTokens.ControlTouchTarget)
             .clip(shape)
             .clickable(
                 interactionSource = interactionSource,
@@ -222,17 +231,24 @@ fun CinematicIconButton(
         Box(
             modifier = Modifier
                 .size(size)
+                .cinematicPressFeedback(interactionSource, enabled)
                 .clip(shape)
                 .background(if (enabled) containerColor else containerColor.copy(alpha = 0.38f))
                 .then(borderModifier),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = contentDescription,
-                tint = if (enabled) tint else tint.copy(alpha = 0.38f),
-                modifier = Modifier.size(iconSize),
-            )
+            androidx.compose.animation.Crossfade(
+                targetState = icon,
+                animationSpec = if (cinematicMotionEnabled()) CinematicTokens.fastTween() else androidx.compose.animation.core.snap(),
+                label = "controlGlyph",
+            ) { shown ->
+                Icon(
+                    imageVector = shown,
+                    contentDescription = null,
+                    tint = if (enabled) tint else tint.copy(alpha = 0.38f),
+                    modifier = Modifier.size(iconSize),
+                )
+            }
         }
     }
 }
@@ -250,9 +266,11 @@ fun CinematicOutlinedButton(
     icon: ImageVector? = null,
     enabled: Boolean = true,
     shape: Shape = CinematicTokens.ShapeMedium,
-    contentPadding: PaddingValues = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+    contentPadding: PaddingValues = PaddingValues(horizontal = CinematicTokens.SpacingMedium, vertical = CinematicTokens.SpacingTiny),
 ) {
+    val pressSource = remember { MutableInteractionSource() }
     OutlinedButton(
+        interactionSource = pressSource,
         onClick = onClick,
         enabled = enabled,
         shape = shape,
@@ -266,7 +284,7 @@ fun CinematicOutlinedButton(
             if (enabled) CinematicTokens.SubtleBorder else CinematicTokens.SubtleBorder.copy(alpha = 0.5f),
         ),
         contentPadding = contentPadding,
-        modifier = modifier,
+        modifier = modifier.cinematicPressFeedback(pressSource, enabled),
     ) {
         if (icon != null) {
             Icon(
@@ -302,7 +320,9 @@ fun CinematicTextButton(
     contentColor: Color = CinematicTokens.PrimaryCoral,
     contentPadding: PaddingValues = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
 ) {
+    val pressSource = remember { MutableInteractionSource() }
     TextButton(
+        interactionSource = pressSource,
         onClick = onClick,
         enabled = enabled,
         shape = CinematicTokens.ShapeSmall,
@@ -311,7 +331,7 @@ fun CinematicTextButton(
             disabledContentColor = CinematicTokens.TextMuted,
         ),
         contentPadding = contentPadding,
-        modifier = modifier,
+        modifier = modifier.cinematicPressFeedback(pressSource, enabled),
     ) {
         if (icon != null) {
             Icon(
@@ -382,12 +402,6 @@ fun CinematicPosterCard(
     content: @Composable BoxScope.() -> Unit,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
-    val isPressed by interactionSource.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (isPressed && cinematicMotionEnabled()) 0.98f else 1.0f,
-        animationSpec = cinematicPressSpring(),
-        label = "posterPressScale",
-    )
     val clickModifier = if (onClick !=
         null
     ) {
@@ -404,10 +418,7 @@ fun CinematicPosterCard(
         modifier = modifier
             .then(widthModifier)
             .aspectRatio(aspectRatio)
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
+            .then(if (onClick != null) Modifier.cinematicPressFeedback(interactionSource) else Modifier)
             .clip(shape)
             .border(BorderStroke(1.dp, CinematicTokens.SubtleBorder), shape)
             .background(CinematicTokens.Surface)
@@ -530,6 +541,7 @@ fun CinematicFilterChip(
     leadingIcon: ImageVector? = null,
     shape: Shape = CinematicTokens.ShapePill,
 ) {
+    val pressSource = remember { MutableInteractionSource() }
     val containerColor = if (selected) {
         CinematicTokens.SecondaryContainer
     } else {
@@ -546,41 +558,48 @@ fun CinematicFilterChip(
         BorderStroke(1.dp, CinematicTokens.SubtleBorder)
     }
 
-    Surface(
+    Box(
         modifier = modifier
+            .sizeIn(minHeight = CinematicTokens.ControlTouchTarget, minWidth = CinematicTokens.ControlTouchTarget)
             .clip(shape)
-            .clickable(onClick = onClick),
-        shape = shape,
-        color = containerColor,
-        border = borderStroke,
+            .clickable(interactionSource = pressSource, indication = androidx.compose.foundation.LocalIndication.current, role = Role.Button, onClick = onClick)
+            .semantics { this.selected = selected },
+        contentAlignment = Alignment.Center,
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        Surface(
+            modifier = Modifier.cinematicPressFeedback(pressSource),
+            shape = shape,
+            color = containerColor,
+            border = borderStroke,
         ) {
-            if (selected) {
-                Box(
-                    modifier = Modifier
-                        .size(6.dp)
-                        .clip(CircleShape)
-                        .background(CinematicTokens.PrimaryCoral),
-                )
-            } else if (leadingIcon != null) {
-                Icon(
-                    imageVector = leadingIcon,
-                    contentDescription = null,
-                    tint = contentColor,
-                    modifier = Modifier.size(14.dp),
+            Row(
+                modifier = Modifier.defaultMinSize(minHeight = CinematicTokens.CompactChipHeight).padding(horizontal = CinematicTokens.SpacingMedium, vertical = CinematicTokens.SpacingTiny),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                if (selected) {
+                    Box(
+                        modifier = Modifier
+                            .size(6.dp)
+                            .clip(CircleShape)
+                            .background(CinematicTokens.PrimaryCoral),
+                    )
+                } else if (leadingIcon != null) {
+                    Icon(
+                        imageVector = leadingIcon,
+                        contentDescription = null,
+                        tint = contentColor,
+                        modifier = Modifier.size(14.dp),
+                    )
+                }
+                Text(
+                    text = label,
+                    style = CinematicTokens.LabelMediumStyle.copy(
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                        color = contentColor,
+                    ),
                 )
             }
-            Text(
-                text = label,
-                style = CinematicTokens.LabelMediumStyle.copy(
-                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                    color = contentColor,
-                ),
-            )
         }
     }
 }

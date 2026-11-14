@@ -1,5 +1,8 @@
 package eu.kanade.presentation.entries.anime.components
 
+import eu.kanade.presentation.theme.cinematicPressFeedback
+import eu.kanade.presentation.theme.cinematicMotionEnabled
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -246,22 +249,25 @@ private fun CinematicTacticalButton(
     modifier: Modifier = Modifier,
     onLongClick: (() -> Unit)? = null,
 ) {
+    val source = remember { MutableInteractionSource() }
     Surface(
         shape = RoundedCornerShape(12.dp),
         color = CinematicTokens.SurfaceContainer,
-        border = BorderStroke(1.dp, CinematicTokens.SubtleBorder),
         modifier = modifier
-            .heightIn(min = 52.dp)
+            .heightIn(min = CinematicTokens.ControlTouchTarget)
+            .cinematicPressFeedback(source)
             .combinedClickable(
+                interactionSource = source,
+                indication = androidx.compose.foundation.LocalIndication.current,
                 role = Role.Button,
                 onClick = onClick,
                 onLongClick = onLongClick,
             ),
     ) {
-        Column(
-            modifier = Modifier.padding(vertical = 6.dp, horizontal = 4.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
+        Row(
+            modifier = Modifier.padding(horizontal = CinematicTokens.SpacingSmall),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(CinematicTokens.SpacingTiny, Alignment.CenterHorizontally),
         ) {
             Icon(
                 imageVector = icon,
@@ -269,12 +275,11 @@ private fun CinematicTacticalButton(
                 tint = tint,
                 modifier = Modifier.size(18.dp),
             )
-            Spacer(Modifier.height(3.dp))
             Text(
                 text = title,
                 style = CinematicTokens.LabelTagStyle.copy(
-                    fontSize = 11.sp,
-                    lineHeight = 13.sp,
+                    fontSize = 12.sp,
+                    lineHeight = 16.sp,
                     color = CinematicTokens.TextSecondary,
                 ),
                 maxLines = 1,
@@ -346,7 +351,7 @@ fun ExpandableAnimeDescription(
                     onClick = { onExpanded(!expanded) },
                 ),
         ) {
-            Column(modifier = Modifier.padding(vertical = 8.dp).animateContentSize(CinematicTokens.fastTween())) {
+            Column(modifier = Modifier.padding(vertical = 8.dp).animateContentSize(if (cinematicMotionEnabled()) CinematicTokens.mediumTween() else androidx.compose.animation.core.snap())) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,

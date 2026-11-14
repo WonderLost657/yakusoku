@@ -2,6 +2,8 @@ package eu.kanade.presentation.library.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import eu.kanade.presentation.theme.cinematicPressFeedback
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -294,11 +296,14 @@ private fun GridItemSelectable(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
+    val pressSource = androidx.compose.runtime.remember { MutableInteractionSource() }
     Box(
-        modifier = modifier
+        modifier = modifier.cinematicPressFeedback(pressSource)
             .clip(CinematicTokens.ShapeCard)
             .background(CinematicTokens.Surface)
             .combinedClickable(
+                interactionSource = pressSource,
+                indication = androidx.compose.foundation.LocalIndication.current,
                 onClick = onClick,
                 onLongClick = onLongClick,
             )
@@ -341,8 +346,9 @@ fun EntryListItem(
     containerHeight: Int = 0,
     modifier: Modifier = Modifier,
 ) {
+    val pressSource = androidx.compose.runtime.remember { MutableInteractionSource() }
     Row(
-        modifier = modifier
+        modifier = modifier.cinematicPressFeedback(pressSource)
             .selectedBackground(isSelected)
             .height(
                 when (entries) {
@@ -354,6 +360,8 @@ fun EntryListItem(
                 },
             )
             .combinedClickable(
+                interactionSource = pressSource,
+                indication = androidx.compose.foundation.LocalIndication.current,
                 onClick = onClick,
                 onLongClick = onLongClick,
             )

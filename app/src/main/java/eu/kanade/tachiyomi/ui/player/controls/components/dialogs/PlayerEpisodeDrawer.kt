@@ -29,6 +29,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -47,16 +48,18 @@ internal fun PlayerEpisodeDrawer(title: String, onDismissRequest: () -> Unit, co
     var visible by remember { mutableStateOf(false) }
     val motion = cinematicMotionEnabled()
     val dismiss by rememberUpdatedState(onDismissRequest)
-    val progress by animateFloatAsState(
+    var closing by remember { mutableStateOf(false) }
+    val progress = animateFloatAsState(
         targetValue = if (visible) 1f else 0f,
-        animationSpec = androidx.compose.animation.core.tween(if (motion) 180 else 0),
+        animationSpec = androidx.compose.animation.core.tween(if (motion) CinematicTokens.DurationMediumMs else 0, easing = CinematicTokens.EasingEmphasized),
         label = "episodeDrawer",
-        finishedListener = { if (!visible) dismiss() },
     )
     LaunchedEffect(Unit) { visible = true }
     val close = {
-        visible = false
-        if (!motion) dismiss()
+        if (!closing) {
+            closing = true
+            dismiss()
+        }
     }
     Dialog(
         onDismissRequest = close,
@@ -67,7 +70,7 @@ internal fun PlayerEpisodeDrawer(title: String, onDismissRequest: () -> Unit, co
     ) {
         BackHandler(onBack = close)
         Box(
-            Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.38f * progress))
+            Modifier.fillMaxSize().drawBehind { drawRect(Color.Black.copy(alpha = 0.38f * progress.value)) }
                 .clickable(
                     interactionSource = remember {
                         MutableInteractionSource()
@@ -81,8 +84,8 @@ internal fun PlayerEpisodeDrawer(title: String, onDismissRequest: () -> Unit, co
                 modifier = Modifier.align(Alignment.CenterEnd).systemBarsPadding()
                     .widthIn(max = 380.dp).fillMaxWidth(0.9f).fillMaxHeight()
                     .graphicsLayer {
-                        translationX = distance * (1f - progress)
-                        alpha = progress
+                        translationX = if (motion) distance * (1f - progress.value) else 0f
+                        alpha = progress.value
                     }
                     .clickable(
                         interactionSource = remember {
