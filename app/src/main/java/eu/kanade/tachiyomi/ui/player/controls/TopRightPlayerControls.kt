@@ -17,11 +17,10 @@
 
 package eu.kanade.tachiyomi.ui.player.controls
 
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -29,26 +28,27 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AspectRatio
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.HighQuality
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Subtitles
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
-import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material3.IconButton
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -95,145 +95,122 @@ fun TopRightPlayerControls(
     modifier: Modifier = Modifier,
 ) {
     val clickEvent = LocalPlayerButtonsClickEvent.current
-    var showSecondary by remember { mutableStateOf(false) }
-
+    var expanded by remember { mutableStateOf(false) }
     Row(
-        modifier = modifier.horizontalScroll(rememberScrollState()),
+        modifier = modifier,
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        // Authoritative Stitch Audio Selector Pill
-        FrostedTrackPill(
-            icon = Icons.Filled.GraphicEq,
-            iconTint = CinematicTokens.AccentGold,
-            text = currentAudioTrackText ?: "Audio",
-            onClick = onAudioClick,
-            onLongClick = onAudioLongClick,
+        CinematicIconButton(
+            icon = Icons.Default.GraphicEq,
+            contentDescription = "Audio: ${currentAudioTrackText ?: "Default"}",
+            onClick = {
+                clickEvent()
+                onAudioClick()
+            },
+            size = 48.dp,
         )
-
-        // Authoritative Stitch Subtitles Selector Pill
-        FrostedTrackPill(
-            icon = Icons.Filled.Subtitles,
-            iconTint = CinematicTokens.PrimaryCoral,
-            text = currentSubtitleTrackText ?: "Subtitles",
-            onClick = onSubtitlesClick,
-            onLongClick = onSubtitlesLongClick,
+        CinematicIconButton(
+            icon = Icons.Default.Subtitles,
+            contentDescription = "Subtitles: ${currentSubtitleTrackText ?: "Off"}",
+            onClick = {
+                clickEvent()
+                onSubtitlesClick()
+            },
+            size = 48.dp,
         )
-
-        // Authoritative Stitch Playback Speed Pill
-        if (playbackSpeed != null && onPlaybackSpeedClick != null) {
-            Surface(
-                modifier = Modifier
-                    .sizeIn(minHeight = 48.dp)
-                    .clip(CinematicTokens.ShapePill)
-                    .combinedClickable(
+        Box {
+            CinematicIconButton(
+                icon = Icons.Default.Tune,
+                contentDescription = "Playback settings",
+                onClick = {
+                    clickEvent()
+                    expanded = true
+                },
+                size = 48.dp,
+            )
+            androidx.compose.material3.DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                if (playbackSpeed != null && onPlaybackSpeedClick != null) {
+                    androidx.compose.material3.DropdownMenuItem(
+                        text = { Text("Speed · $playbackSpeed×") },
                         onClick = {
+                            expanded = false
                             clickEvent()
                             onPlaybackSpeedClick()
                         },
-                        onLongClick = onPlaybackSpeedLongClick,
-                    ),
-                shape = CinematicTokens.ShapePill,
-                color = CinematicTokens.SurfaceContainerLowest.copy(alpha = 0.60f),
-                border = BorderStroke(1.dp, CinematicTokens.SubtleBorder.copy(alpha = 0.6f)),
-            ) {
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
-                ) {
-                    Text(
-                        text = "${playbackSpeed}x",
-                        style = CinematicTokens.LabelMediumStyle.copy(
-                            fontWeight = FontWeight.SemiBold,
-                            color = CinematicTokens.TextPrimary,
-                        ),
                     )
                 }
-            }
-        }
-
-        // Authoritative Stitch Episodes Drawer Trigger Pill
-        if (onEpisodesClick != null) {
-            Surface(
-                modifier = Modifier
-                    .sizeIn(minHeight = 48.dp)
-                    .clip(CinematicTokens.ShapePill)
-                    .clickable {
-                        clickEvent()
-                        onEpisodesClick()
+                if (isEpisodeOnline == true) {
+                    androidx.compose.material3.DropdownMenuItem(
+                        text = { Text("Quality") },
+                        onClick = {
+                            expanded = false
+                            clickEvent()
+                            onQualityClick()
+                        },
+                    )
+                }
+                androidx.compose.material3.DropdownMenuItem(
+                    text = { Text("Autoplay") },
+                    trailingIcon = {
+                        androidx.compose.material3.Switch(
+                            checked = autoPlayEnabled,
+                            onCheckedChange = {
+                                clickEvent()
+                                onToggleAutoPlay(it)
+                            },
+                        )
                     },
-                shape = CinematicTokens.ShapePill,
-                color = CinematicTokens.SurfaceContainerLowest.copy(alpha = 0.60f),
-                border = BorderStroke(1.dp, CinematicTokens.SubtleBorder.copy(alpha = 0.6f)),
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.VideoLibrary,
-                        contentDescription = null,
-                        tint = CinematicTokens.PrimaryCoral,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Text(
-                        text = "Episodes",
-                        style = CinematicTokens.LabelMediumStyle.copy(
-                            fontWeight = FontWeight.Medium,
-                            color = CinematicTokens.TextPrimary,
-                        ),
+                    onClick = {
+                        clickEvent()
+                        onToggleAutoPlay(!autoPlayEnabled)
+                    },
+                )
+                if (onAspectClick != null) {
+                    androidx.compose.material3.DropdownMenuItem(
+                        text = { Text("Aspect ratio") },
+                        onClick = {
+                            expanded = false
+                            clickEvent()
+                            onAspectClick()
+                        },
                     )
                 }
+                androidx.compose.material3.DropdownMenuItem(
+                    text = { Text("Subtitle settings") },
+                    onClick = {
+                        expanded = false
+                        clickEvent()
+                        onSubtitlesLongClick()
+                    },
+                )
+                androidx.compose.material3.DropdownMenuItem(
+                    text = { Text("Audio delay") },
+                    onClick = {
+                        expanded = false
+                        clickEvent()
+                        onAudioLongClick()
+                    },
+                )
+                androidx.compose.material3.DropdownMenuItem(
+                    text = { Text("Video filters") },
+                    onClick = {
+                        expanded = false
+                        clickEvent()
+                        onMoreLongClick()
+                    },
+                )
+                androidx.compose.material3.DropdownMenuItem(
+                    text = { Text("More settings") },
+                    onClick = {
+                        expanded = false
+                        clickEvent()
+                        onMoreClick()
+                    },
+                )
+                feedback()
             }
         }
-
-        IconButton(onClick = { clickEvent(); showSecondary = !showSecondary },
-            modifier = Modifier.semantics { stateDescription = if (showSecondary) "Expanded" else "Collapsed" }) {
-            Icon(Icons.Default.Tune, "More playback controls", tint = CinematicTokens.TextPrimary)
-        }
-        if (showSecondary) {
-            feedback()
-            AutoPlaySwitch(isChecked = autoPlayEnabled, onToggleAutoPlay = onToggleAutoPlay,
-                modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp))
-        if (isEpisodeOnline == true) {
-            CinematicIconButton(
-                icon = Icons.Default.HighQuality,
-                contentDescription = "Quality",
-                onClick = onQualityClick,
-                size = 48.dp,
-                iconSize = 20.dp,
-                tint = CinematicTokens.TextPrimary,
-                containerColor = CinematicTokens.SurfaceContainerLowest.copy(alpha = 0.60f),
-                border = BorderStroke(1.dp, CinematicTokens.SubtleBorder.copy(alpha = 0.6f)),
-            )
-        }
-
-        if (onAspectClick != null) {
-            CinematicIconButton(
-                icon = Icons.Default.AspectRatio,
-                contentDescription = "Aspect Ratio",
-                onClick = onAspectClick,
-                size = 48.dp,
-                iconSize = 20.dp,
-                tint = CinematicTokens.TextPrimary,
-                containerColor = CinematicTokens.SurfaceContainerLowest.copy(alpha = 0.60f),
-                border = BorderStroke(1.dp, CinematicTokens.SubtleBorder.copy(alpha = 0.6f)),
-            )
-        }
-
-        }
-
-        CinematicIconButton(
-            icon = Icons.Default.MoreVert,
-            contentDescription = "More Options",
-            onClick = onMoreClick,
-            size = 48.dp,
-            iconSize = 20.dp,
-            tint = CinematicTokens.TextPrimary,
-            containerColor = CinematicTokens.SurfaceContainerLowest.copy(alpha = 0.60f),
-            border = BorderStroke(1.dp, CinematicTokens.SubtleBorder.copy(alpha = 0.6f)),
-        )
     }
 }
 

@@ -16,9 +16,6 @@
 
 package eu.kanade.presentation.search
 
-import eu.kanade.presentation.theme.cinematicCardAction
-
-import eu.kanade.presentation.feedback.MediaFeedbackMenu
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -37,6 +34,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
@@ -82,6 +80,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
+import eu.kanade.presentation.feedback.MediaFeedbackMenu
 import eu.kanade.presentation.theme.CinematicEmptyState
 import eu.kanade.presentation.theme.CinematicFilterChip
 import eu.kanade.presentation.theme.CinematicGenreChip
@@ -95,6 +94,7 @@ import eu.kanade.presentation.theme.CinematicSurface
 import eu.kanade.presentation.theme.CinematicTag
 import eu.kanade.presentation.theme.CinematicTokens
 import eu.kanade.presentation.theme.RatingBadge
+import eu.kanade.presentation.theme.cinematicCardAction
 import eu.kanade.tachiyomi.ui.home.HomeMediaItem
 import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.presentation.core.i18n.stringResource
@@ -125,7 +125,7 @@ fun SearchInputField(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(48.dp)
+                .heightIn(min = 48.dp)
                 .padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -271,95 +271,15 @@ fun SearchAnimeGrid(
         }
 
         item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
-            Spacer(modifier = Modifier.height(96.dp))
+            Spacer(modifier = Modifier.height(24.dp))
         }
     }
 }
 
 @Composable
-fun SearchAnimeCard(
-    item: HomeMediaItem,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val group = item.seriesGroup
-    val isGrouped = group != null
-
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .cinematicCardAction(item.title, onClick),
-    ) {
-        CinematicPosterCard(
-            modifier = Modifier.fillMaxWidth(),
-            onClick = null,
-            topBadge = {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 2.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    MediaFeedbackMenu(item)
-                    if (!item.score.isNullOrBlank()) {
-                        RatingBadge(score = item.score)
-                    }
-                }
-            },
-            bottomOverlay = {
-                if (isGrouped) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        CinematicTag(
-                            text = group.seasonCountLabel,
-                            backgroundColor = CinematicTokens.SurfaceContainerLowest.copy(alpha = 0.85f),
-                            textColor = CinematicTokens.TextPrimary,
-                        )
-
-                    }
-                } else {
-                    val formatBadge = item.format ?: "TV"
-                    CinematicTag(
-                        text = formatBadge.uppercase(),
-                        backgroundColor = CinematicTokens.CoralContainer.copy(alpha = 0.9f),
-                        textColor = CinematicTokens.PrimaryCoral,
-                    )
-                }
-            },
-        ) {
-            AsyncImage(
-                model = item.coverUrl,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                filterQuality = FilterQuality.Medium,
-                modifier = Modifier.fillMaxSize(),
-            )
-        }
-
-        Spacer(modifier = Modifier.height(6.dp))
-
-        // Title
-        Text(
-            text = item.title,
-            style = CinematicTokens.AnimeTitleMediumStyle.copy(
-                fontSize = 12.5.sp,
-                fontWeight = FontWeight.Bold,
-            ),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-
-
-    }
+fun SearchAnimeCard(item: HomeMediaItem, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    eu.kanade.presentation.home.AnimeCatalogCard(item, onClick, modifier)
 }
-
-// =============================================================================
-// 5. Suggestions & Trending Tray
-// =============================================================================
 
 @Composable
 fun SearchSuggestionsTray(
@@ -451,7 +371,7 @@ fun SearchEmptyState(
     ) {
         CinematicEmptyState(
             title = message,
-            subtitle = "Try searching for another anime title, Japanese alternate name, or franchise.",
+            subtitle = "Try another title or change your filters.",
             icon = Icons.Outlined.Search,
             actionText = if (onReset != null) "Reset Search" else null,
             onActionClick = onReset,

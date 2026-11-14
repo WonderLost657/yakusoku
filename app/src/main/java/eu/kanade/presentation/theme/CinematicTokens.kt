@@ -33,57 +33,67 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import eu.kanade.tachiyomi.R
 
 /**
  * Authoritative cinematic design tokens for Yakusoku.
  *
- * Grounded in the seven-screen Google Stitch designs and sampled brand identity.
+ * Mapped from the approved Stitch Android redesign export.
  * Centralizes layout metrics, corner radii, elevation, gradient scrims,
  * motion specifications, typography hierarchy, and canonical color palette.
  */
+private val StitchFont = FontFamily(
+    Font(R.font.inter, FontWeight.Normal),
+    Font(R.font.inter, FontWeight.Medium),
+    Font(R.font.inter, FontWeight.SemiBold),
+    Font(R.font.inter, FontWeight.Bold),
+    Font(R.font.inter, FontWeight.ExtraBold),
+)
+
 object CinematicTokens {
 
     // =========================================================================
-    // 1. Canonical Reference Palette (Deep Dark Cinematic Master Tokens)
+    // 1. Stitch Obsidian / Indigo palette (legacy aliases retained for callers)
     // =========================================================================
 
-    /** Background: Authoritative deep obsidian dark canvas (#09090B) */
-    val Background = Color(0xFF09090B)
+    /** Background: #111319 from the shared Stitch palette. */
+    val Background = Color(0xFF111319)
 
-    /** Surface: Card containers and primary content rail surfaces (#141418) */
-    val Surface = Color(0xFF141418)
+    /** Surface: #191B22 from the shared Stitch palette. */
+    val Surface = Color(0xFF191B22)
 
-    /** Surface Container: General containers, search input backgrounds, and chips (#18181E) */
-    val SurfaceContainer = Color(0xFF18181E)
+    /** SurfaceContainer: #1E1F26 from the shared Stitch palette. */
+    val SurfaceContainer = Color(0xFF1E1F26)
 
-    /** Elevated Surface: Modal bottom sheets, dialogs, and elevated action panels (#1C1C22) */
-    val ElevatedSurface = Color(0xFF1C1C22)
+    /** ElevatedSurface: #282A30 from the shared Stitch palette. */
+    val ElevatedSurface = Color(0xFF282A30)
 
-    /** Primary Coral: Signature Torii gate horizon accent, CTA buttons, active tabs, progress (#E85D75) */
-    val PrimaryCoral = Color(0xFFE85D75)
+    /** PrimaryCoral: #5D5FEF from the shared Stitch palette. */
+    val PrimaryCoral = Color(0xFF5D5FEF)
 
-    /** Coral Container: Subdued deep red surface for selected pills and active tags (#38141A) */
-    val CoralContainer = Color(0xFF38141A)
+    /** CoralContainer: #2E2BC2 from the shared Stitch palette. */
+    val CoralContainer = Color(0xFF2E2BC2)
 
-    /** Accent Gold: Community ratings, score stars, and golden premiere badges (#FFB800) */
-    val AccentGold = Color(0xFFFFB800)
+    /** AccentGold: #D2BBFF from the shared Stitch palette. */
+    val AccentGold = Color(0xFFD2BBFF)
 
-    /** Primary Text: Crisp, high-contrast primary typography (#F5F5F7) */
-    val TextPrimary = Color(0xFFF5F5F7)
+    /** TextPrimary: #E2E2EB from the shared Stitch palette. */
+    val TextPrimary = Color(0xFFE2E2EB)
 
-    /** Secondary Text: Subtitles, metadata labels, and inactive iconography (#A1A1AA) */
-    val TextSecondary = Color(0xFFA1A1AA)
+    /** TextSecondary: #C7C4D7 from the shared Stitch palette. */
+    val TextSecondary = Color(0xFFC7C4D7)
 
-    /** Muted Text: Deeply subordinated labels, timestamps, and placeholder copy (#71717A) */
-    val TextMuted = Color(0xFF71717A)
+    /** TextMuted: #908FA0 from the shared Stitch palette. */
+    val TextMuted = Color(0xFF908FA0)
 
-    /** Subtle Border: Restrained 1dp charcoal-slate outline for clean subtle boundary definition (#292930) */
-    val SubtleBorder = Color(0xFF292930)
+    /** SubtleBorder: #464555 from the shared Stitch palette. */
+    val SubtleBorder = Color(0xFF464555)
 
     /** Divider: Semantic boundary line matching SubtleBorder (#292930) */
     val Divider = SubtleBorder
@@ -92,37 +102,37 @@ object CinematicTokens {
     // Specialized Tones with Clear Semantic Roles
     // =========================================================================
 
-    /** Canvas Deep Dark: Master logo squircle & 0-light MPV video player canvas (#050507) */
-    val CanvasDeepDark = Color(0xFF050507)
+    /** CanvasDeepDark: #0C0E14 from the shared Stitch palette. */
+    val CanvasDeepDark = Color(0xFF0C0E14)
 
-    /** Surface Container Lowest: Deepest surface for video frame previews and badge backing (#0C0C0E) */
-    val SurfaceContainerLowest = Color(0xFF0C0C0E)
+    /** SurfaceContainerLowest: #0C0E14 from the shared Stitch palette. */
+    val SurfaceContainerLowest = Color(0xFF0C0E14)
 
-    /** Surface Container Highest: Elevated surface variant, inactive progress tracks, and switches (#24242C) */
-    val SurfaceContainerHighest = Color(0xFF24242C)
+    /** SurfaceContainerHighest: #33343B from the shared Stitch palette. */
+    val SurfaceContainerHighest = Color(0xFF33343B)
 
-    /** Secondary Container: Deep rose/wine container for "NEW SOON" badges and franchise sync pills (#381C24) */
-    val SecondaryContainer = Color(0xFF381C24)
+    /** SecondaryContainer: #39485A from the shared Stitch palette. */
+    val SecondaryContainer = Color(0xFF39485A)
 
-    /** On Primary Container: Deep text on coral container (#5B0012) */
-    val OnPrimaryContainer = Color(0xFF5B0012)
+    /** OnPrimaryContainer: #FAF7FF from the shared Stitch palette. */
+    val OnPrimaryContainer = Color(0xFFFAF7FF)
 
-    /** On Secondary Container: Light rose text on secondary container (#E7A3A6) */
-    val OnSecondaryContainer = Color(0xFFE7A3A6)
+    /** OnSecondaryContainer: #D4E4FA from the shared Stitch palette. */
+    val OnSecondaryContainer = Color(0xFFD4E4FA)
 
-    /** On Primary Coral: Pure white text/icon color for high-emphasis coral buttons (#FFFFFF) */
+    /** OnPrimaryCoral: #FFFFFF from the shared Stitch palette. */
     val OnPrimaryCoral = Color(0xFFFFFFFF)
 
-    /** Warm Ivory: Logo lettering, brand wordmark, and crisp light elements (#F5F5F7) */
-    val WarmIvory = Color(0xFFF5F5F7)
+    /** WarmIvory: #E2E2EB from the shared Stitch palette. */
+    val WarmIvory = Color(0xFFE2E2EB)
 
-    /** Outline Variant: Muted secondary border for active filter chips and focus rings (#40404C) */
-    val OutlineVariant = Color(0xFF40404C)
+    /** OutlineVariant: #908FA0 from the shared Stitch palette. */
+    val OutlineVariant = Color(0xFF908FA0)
 
     // Semantic status colors
     val Success = Color(0xFF3ECF8E)
     val Warning = AccentGold
-    val Error = Color(0xFFFF5252)
+    val Error = Color(0xFFFFB4AB)
     val Info = Color(0xFF4A90E2)
 
     // =========================================================================
@@ -152,10 +162,10 @@ object CinematicTokens {
     val RadiusXSmall: Dp = 4.dp
     val RadiusSmall: Dp = 6.dp
     val RadiusMedium: Dp = 10.dp
-    val RadiusPoster: Dp = 12.dp
-    val RadiusCard: Dp = 14.dp
-    val RadiusLarge: Dp = 16.dp
-    val RadiusPill: Dp = 24.dp
+    val RadiusPoster: Dp = 8.dp
+    val RadiusCard: Dp = 8.dp
+    val RadiusLarge: Dp = 12.dp
+    val RadiusPill: Dp = 12.dp
     val RadiusFull: Dp = 999.dp
 
     val ShapeXSmall = RoundedCornerShape(RadiusXSmall)
@@ -192,11 +202,11 @@ object CinematicTokens {
     // 4. Content Dimensions
     // =========================================================================
 
-    val PosterWidth: Dp = 138.dp
+    val PosterWidth: Dp = 124.dp
     val PosterAspectRatio: Float = 2f / 3f
 
-    val HeroHeight: Dp = 420.dp
-    val ContinueWatchingWidth: Dp = 224.dp
+    val HeroHeight: Dp = 380.dp
+    val ContinueWatchingWidth: Dp = 260.dp
     val ContinueWatchingThumbnailHeight: Dp = 126.dp
 
     val ScheduleThumbnailWidth: Dp = 80.dp
@@ -210,8 +220,8 @@ object CinematicTokens {
      */
     fun heroScrim(backgroundColor: Color = Background): Brush {
         return Brush.verticalGradient(
-            0.0f to Color.Black.copy(alpha = 0.55f),
-            0.35f to Color.Transparent,
+            0.0f to Color.Transparent,
+            0.25f to Color.Transparent,
             0.70f to backgroundColor.copy(alpha = 0.75f),
             1.0f to backgroundColor,
         )
@@ -258,39 +268,9 @@ object CinematicTokens {
     fun shimmerBrush(
         targetValue: Float = 1000f,
     ): Brush {
-        val isDark = isSystemInDarkTheme()
-        val shimmerColors = if (isDark) {
-            listOf(
-                Color(0xFF141418),
-                Color(0xFF24242C),
-                Color(0xFF141418),
-            )
-        } else {
-            listOf(
-                Color(0xFFE2E4EB),
-                Color(0xFFF0F1F7),
-                Color(0xFFE2E4EB),
-            )
-        }
-
-        if (!cinematicMotionEnabled()) return Brush.linearGradient(shimmerColors)
-
-        val transition = rememberInfiniteTransition(label = "shimmerTransition")
-        val translateAnim by transition.animateFloat(
-            initialValue = 0f,
-            targetValue = targetValue,
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 1100, easing = FastOutSlowInEasing),
-                repeatMode = RepeatMode.Restart,
-            ),
-            label = "shimmerTranslate",
-        )
-
-        return Brush.linearGradient(
-            colors = shimmerColors,
-            start = Offset.Zero,
-            end = Offset(x = translateAnim, y = translateAnim),
-        )
+        // Keep placeholders static and follow the selected app theme, not the system theme.
+        val base = MaterialTheme.colorScheme.surfaceContainer
+        return Brush.linearGradient(listOf(base, MaterialTheme.colorScheme.surfaceContainerHigh, base))
     }
 
     // =========================================================================
@@ -298,22 +278,25 @@ object CinematicTokens {
     // =========================================================================
 
     val DisplayHeroStyle = TextStyle(
+        fontFamily = StitchFont,
         fontWeight = FontWeight.ExtraBold,
-        fontSize = 36.sp,
-        lineHeight = 44.sp,
+        fontSize = 28.sp,
+        lineHeight = 36.sp,
         letterSpacing = (-0.5).sp,
         color = WarmIvory,
     )
 
     val DisplayHeroMobileStyle = TextStyle(
+        fontFamily = StitchFont,
         fontWeight = FontWeight.ExtraBold,
-        fontSize = 28.sp,
-        lineHeight = 34.sp,
+        fontSize = 24.sp,
+        lineHeight = 32.sp,
         letterSpacing = (-0.4).sp,
         color = WarmIvory,
     )
 
     val ScreenHeadingStyle = TextStyle(
+        fontFamily = StitchFont,
         fontWeight = FontWeight.Bold,
         fontSize = 24.sp,
         lineHeight = 30.sp,
@@ -322,6 +305,7 @@ object CinematicTokens {
     )
 
     val SectionHeadingStyle = TextStyle(
+        fontFamily = StitchFont,
         fontWeight = FontWeight.SemiBold,
         fontSize = 18.sp,
         lineHeight = 24.sp,
@@ -332,6 +316,7 @@ object CinematicTokens {
     val HeadlineMediumStyle = SectionHeadingStyle
 
     val AnimeTitleMediumStyle = TextStyle(
+        fontFamily = StitchFont,
         fontWeight = FontWeight.Bold,
         fontSize = 15.sp,
         lineHeight = 20.sp,
@@ -342,6 +327,7 @@ object CinematicTokens {
     val TitleMediumStyle = AnimeTitleMediumStyle
 
     val AnimeTitleSmallStyle = TextStyle(
+        fontFamily = StitchFont,
         fontWeight = FontWeight.SemiBold,
         fontSize = 13.sp,
         lineHeight = 18.sp,
@@ -350,6 +336,7 @@ object CinematicTokens {
     )
 
     val BodyLargeStyle = TextStyle(
+        fontFamily = StitchFont,
         fontWeight = FontWeight.Normal,
         fontSize = 16.sp,
         lineHeight = 24.sp,
@@ -357,6 +344,7 @@ object CinematicTokens {
     )
 
     val BodyMediumStyle = TextStyle(
+        fontFamily = StitchFont,
         fontWeight = FontWeight.Normal,
         fontSize = 14.sp,
         lineHeight = 20.sp,
@@ -364,6 +352,7 @@ object CinematicTokens {
     )
 
     val BodySmallStyle = TextStyle(
+        fontFamily = StitchFont,
         fontWeight = FontWeight.Normal,
         fontSize = 12.sp,
         lineHeight = 16.sp,
@@ -371,6 +360,7 @@ object CinematicTokens {
     )
 
     val LabelLargeStyle = TextStyle(
+        fontFamily = StitchFont,
         fontWeight = FontWeight.SemiBold,
         fontSize = 14.sp,
         lineHeight = 18.sp,
@@ -379,6 +369,7 @@ object CinematicTokens {
     )
 
     val LabelMediumStyle = TextStyle(
+        fontFamily = StitchFont,
         fontWeight = FontWeight.SemiBold,
         fontSize = 12.sp,
         lineHeight = 16.sp,
@@ -387,6 +378,7 @@ object CinematicTokens {
     )
 
     val LabelTagStyle = TextStyle(
+        fontFamily = StitchFont,
         fontWeight = FontWeight.Bold,
         fontSize = 11.sp,
         lineHeight = 14.sp,
@@ -395,6 +387,7 @@ object CinematicTokens {
     )
 
     val JapaneseTitleStyle = TextStyle(
+        fontFamily = StitchFont,
         fontWeight = FontWeight.Medium,
         fontSize = 16.sp,
         lineHeight = 22.sp,
@@ -403,6 +396,7 @@ object CinematicTokens {
     )
 
     val JapaneseSubtitleStyle = TextStyle(
+        fontFamily = StitchFont,
         fontWeight = FontWeight.Medium,
         fontSize = 13.sp,
         lineHeight = 18.sp,
@@ -411,6 +405,7 @@ object CinematicTokens {
     )
 
     val BrandWordmarkStyle = TextStyle(
+        fontFamily = StitchFont,
         fontWeight = FontWeight.Bold,
         fontSize = 20.sp,
         lineHeight = 26.sp,
@@ -445,9 +440,9 @@ object CinematicTokens {
     // =========================================================================
 
     const val DurationInstantMs = 100
-    const val DurationFastMs = 200
-    const val DurationMediumMs = 300
-    const val DurationLongMs = 450
+    const val DurationFastMs = 160
+    const val DurationMediumMs = 240
+    const val DurationLongMs = 320
 
     val EasingStandard = FastOutSlowInEasing
     val EasingDecelerate = CubicBezierEasing(0.0f, 0.0f, 0.2f, 1.0f)

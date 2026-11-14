@@ -116,103 +116,43 @@ data object ScheduleTab : Tab {
                 .statusBarsPadding(),
         ) {
             // Stitch Brand Header Lockup
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    // 32dp Squircle Logo Container
-                    Box(
-                        modifier = Modifier
-                            .size(32.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(CinematicTokens.SurfaceContainer)
-                            .border(BorderStroke(1.dp, CinematicTokens.SubtleBorder), RoundedCornerShape(8.dp))
-                            .padding(3.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Image(
-                            painter = painterResource(R.drawable.ic_yakusoku_emblem),
-                            contentDescription = null,
-                            modifier = Modifier.fillMaxSize(),
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.width(10.dp))
-
-                    // Brand Lockup Text Column
-                    Column {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                text = "YAKUSOKU",
-                                style = MaterialTheme.typography.titleMedium.copy(
-                                    fontWeight = FontWeight.Black,
-                                    letterSpacing = 1.2.sp,
-                                ),
-                                color = CinematicTokens.PrimaryCoral,
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = "約束",
-                                style = CinematicTokens.JapaneseSubtitleStyle.copy(
-                                    fontSize = 11.sp,
-                                    color = CinematicTokens.PrimaryCoral.copy(alpha = 0.75f),
-                                ),
-                            )
-                        }
-                        Text(
-                            text = "BROADCAST SCHEDULE",
-                            style = CinematicTokens.LabelTagStyle.copy(
-                                fontSize = 8.5.sp,
-                                fontWeight = FontWeight.Medium,
-                                letterSpacing = 2.sp,
-                                color = CinematicTokens.TextSecondary,
-                            ),
-                        )
-                    }
-                }
-
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    // "Return to Today" button when a different date is selected
-                    if (!state.isToday) {
-                        CinematicSecondaryButton(
-                            text = stringResource(AYMR.strings.action_return_to_today),
-                            icon = Icons.Outlined.Today,
-                            onClick = { screenModel.selectToday() },
-                            shape = CinematicTokens.ShapePill,
-                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                        )
-                    }
-
-                    // Calendar date picker dialog launcher
-                    CinematicIconButton(
-                        icon = Icons.Outlined.CalendarMonth,
-                        contentDescription = stringResource(AYMR.strings.action_select_date),
-                        onClick = { showDatePicker = true },
-                        size = 38.dp,
-                        iconSize = 18.dp,
-                    )
-
-                    // Notification preference & info dialog launcher
-                    CinematicIconButton(
-                        icon = if (state.notificationsEnabled) Icons.Filled.NotificationsActive else Icons.Outlined.Notifications,
-                        contentDescription = stringResource(AYMR.strings.pref_airing_notifications),
-                        onClick = { showNotificationDialog = true },
-                        tint = if (state.notificationsEnabled) MaterialTheme.colorScheme.primaryContainer else CinematicTokens.TextSecondary,
-                        size = 38.dp,
-                        iconSize = 18.dp,
+            eu.kanade.presentation.theme.StitchTopBar(onSettings = {
+                navigator.push(eu.kanade.tachiyomi.ui.setting.SettingsScreen())
+            })
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("Schedule", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                // "Return to Today" button when a different date is selected
+                if (!state.isToday) {
+                    CinematicSecondaryButton(
+                        text = stringResource(AYMR.strings.action_return_to_today),
+                        icon = Icons.Outlined.Today,
+                        onClick = { screenModel.selectToday() },
+                        shape = CinematicTokens.ShapePill,
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                            horizontal = 12.dp,
+                            vertical = 6.dp,
+                        ),
                     )
                 }
+
+                // Calendar date picker dialog launcher
+                CinematicIconButton(
+                    icon = Icons.Outlined.CalendarMonth,
+                    contentDescription = stringResource(AYMR.strings.action_select_date),
+                    onClick = { showDatePicker = true },
+                    size = 38.dp,
+                    iconSize = 18.dp,
+                )
+
+                // Notification preference & info dialog launcher
+                CinematicIconButton(
+                    icon = if (state.notificationsEnabled) Icons.Filled.NotificationsActive else Icons.Outlined.Notifications,
+                    contentDescription = stringResource(AYMR.strings.pref_airing_notifications),
+                    onClick = { showNotificationDialog = true },
+                    tint = if (state.notificationsEnabled) MaterialTheme.colorScheme.primaryContainer else CinematicTokens.TextSecondary,
+                    size = 38.dp,
+                    iconSize = 18.dp,
+                )
             }
 
             // Day Selector Tabs
@@ -247,7 +187,9 @@ data object ScheduleTab : Tab {
                         ScheduleEmptyState(
                             onReturnToToday = if (!state.isToday) {
                                 { screenModel.selectToday() }
-                            } else null,
+                            } else {
+                                null
+                            },
                         )
                     }
                     else -> {
@@ -293,7 +235,7 @@ data object ScheduleTab : Tab {
                             }
 
                             item(key = "bottom_space") {
-                                Spacer(modifier = Modifier.height(96.dp))
+                                Spacer(modifier = Modifier.height(24.dp))
                             }
                         }
                     }

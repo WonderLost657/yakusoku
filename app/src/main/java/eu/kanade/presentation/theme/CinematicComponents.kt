@@ -16,6 +16,7 @@
 
 package eu.kanade.presentation.theme
 
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -23,7 +24,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
@@ -42,7 +42,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.semantics.Role
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material.icons.filled.PlayArrow
@@ -76,6 +75,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -114,17 +114,9 @@ fun CinematicPrimaryButton(
             disabledContainerColor = CinematicTokens.SurfaceContainerHighest,
             disabledContentColor = CinematicTokens.TextSecondary.copy(alpha = 0.5f),
         ),
-        elevation = ButtonDefaults.buttonElevation(
-            defaultElevation = 4.dp,
-            pressedElevation = 2.dp,
-        ),
+        elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp, pressedElevation = 0.dp),
         contentPadding = contentPadding,
-        modifier = modifier.shadow(
-            elevation = if (enabled) 6.dp else 0.dp,
-            shape = shape,
-            ambientColor = CinematicTokens.PrimaryCoral.copy(alpha = 0.35f),
-            spotColor = CinematicTokens.PrimaryCoral.copy(alpha = 0.35f),
-        ),
+        modifier = modifier.sizeIn(minHeight = 48.dp),
     ) {
         if (icon != null) {
             Icon(
@@ -208,7 +200,7 @@ fun CinematicIconButton(
     tint: Color = CinematicTokens.TextPrimary,
     containerColor: Color = CinematicTokens.ElevatedSurface,
     border: BorderStroke? = null,
-    shape: Shape = CircleShape,
+    shape: Shape = CinematicTokens.ShapeMedium,
     size: Dp = 40.dp,
     iconSize: Dp = 20.dp,
 ) {
@@ -217,7 +209,7 @@ fun CinematicIconButton(
     Box(
         modifier = modifier
             .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-            .clip(CircleShape)
+            .clip(shape)
             .clickable(
                 interactionSource = interactionSource,
                 indication = androidx.compose.material3.ripple(bounded = false, radius = 24.dp),
@@ -269,7 +261,10 @@ fun CinematicOutlinedButton(
             contentColor = CinematicTokens.TextPrimary,
             disabledContentColor = CinematicTokens.TextSecondary.copy(alpha = 0.5f),
         ),
-        border = BorderStroke(1.dp, if (enabled) CinematicTokens.SubtleBorder else CinematicTokens.SubtleBorder.copy(alpha = 0.5f)),
+        border = BorderStroke(
+            1.dp,
+            if (enabled) CinematicTokens.SubtleBorder else CinematicTokens.SubtleBorder.copy(alpha = 0.5f),
+        ),
         contentPadding = contentPadding,
         modifier = modifier,
     ) {
@@ -393,13 +388,26 @@ fun CinematicPosterCard(
         animationSpec = cinematicPressSpring(),
         label = "posterPressScale",
     )
-    val clickModifier = if (onClick != null) Modifier.clickable(interactionSource = interactionSource, indication = androidx.compose.foundation.LocalIndication.current, onClick = onClick) else Modifier
+    val clickModifier = if (onClick !=
+        null
+    ) {
+        Modifier.clickable(
+            interactionSource = interactionSource,
+            indication = androidx.compose.foundation.LocalIndication.current,
+            onClick = onClick,
+        )
+    } else {
+        Modifier
+    }
     val widthModifier = if (width != Dp.Unspecified) Modifier.width(width) else Modifier
     Box(
         modifier = modifier
             .then(widthModifier)
             .aspectRatio(aspectRatio)
-            .graphicsLayer { scaleX = scale; scaleY = scale }
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
             .clip(shape)
             .border(BorderStroke(1.dp, CinematicTokens.SubtleBorder), shape)
             .background(CinematicTokens.Surface)
@@ -819,7 +827,9 @@ fun CinematicLandscapeCard(
                 )
             }
         }
-    } else null
+    } else {
+        null
+    }
 
     Column(
         modifier = modifier
@@ -890,12 +900,36 @@ fun CinematicBadge(
     val (backgroundColor, textColor, borderColor) = when (variant) {
         CinematicBadgeVariant.Primary -> Triple(CinematicTokens.PrimaryCoral, Color.White, null)
         CinematicBadgeVariant.Secondary -> Triple(CinematicTokens.SecondaryContainer, CinematicTokens.TextPrimary, null)
-        CinematicBadgeVariant.Gold -> Triple(CinematicTokens.AccentGold.copy(alpha = 0.2f), CinematicTokens.AccentGold, CinematicTokens.AccentGold.copy(alpha = 0.4f))
-        CinematicBadgeVariant.Success -> Triple(CinematicTokens.Success.copy(alpha = 0.18f), CinematicTokens.Success, CinematicTokens.Success.copy(alpha = 0.4f))
-        CinematicBadgeVariant.Warning -> Triple(CinematicTokens.Warning.copy(alpha = 0.18f), CinematicTokens.Warning, CinematicTokens.Warning.copy(alpha = 0.4f))
-        CinematicBadgeVariant.Error -> Triple(CinematicTokens.Error.copy(alpha = 0.18f), CinematicTokens.Error, CinematicTokens.Error.copy(alpha = 0.4f))
-        CinematicBadgeVariant.Neutral -> Triple(CinematicTokens.SurfaceContainerHighest, CinematicTokens.TextSecondary, null)
-        CinematicBadgeVariant.Outline -> Triple(Color.Transparent, CinematicTokens.TextPrimary, CinematicTokens.SubtleBorder)
+        CinematicBadgeVariant.Gold -> Triple(
+            CinematicTokens.AccentGold.copy(alpha = 0.2f),
+            CinematicTokens.AccentGold,
+            CinematicTokens.AccentGold.copy(alpha = 0.4f),
+        )
+        CinematicBadgeVariant.Success -> Triple(
+            CinematicTokens.Success.copy(alpha = 0.18f),
+            CinematicTokens.Success,
+            CinematicTokens.Success.copy(alpha = 0.4f),
+        )
+        CinematicBadgeVariant.Warning -> Triple(
+            CinematicTokens.Warning.copy(alpha = 0.18f),
+            CinematicTokens.Warning,
+            CinematicTokens.Warning.copy(alpha = 0.4f),
+        )
+        CinematicBadgeVariant.Error -> Triple(
+            CinematicTokens.Error.copy(alpha = 0.18f),
+            CinematicTokens.Error,
+            CinematicTokens.Error.copy(alpha = 0.4f),
+        )
+        CinematicBadgeVariant.Neutral -> Triple(
+            CinematicTokens.SurfaceContainerHighest,
+            CinematicTokens.TextSecondary,
+            null,
+        )
+        CinematicBadgeVariant.Outline -> Triple(
+            Color.Transparent,
+            CinematicTokens.TextPrimary,
+            CinematicTokens.SubtleBorder,
+        )
     }
 
     Surface(
@@ -939,7 +973,13 @@ fun CinematicGenreChip(
     selected: Boolean = false,
     onClick: (() -> Unit)? = null,
 ) {
-    val containerColor = if (selected) CinematicTokens.PrimaryCoral.copy(alpha = 0.18f) else CinematicTokens.SurfaceContainer
+    val containerColor = if (selected) {
+        CinematicTokens.PrimaryCoral.copy(
+            alpha = 0.18f,
+        )
+    } else {
+        CinematicTokens.SurfaceContainer
+    }
     val borderColor = if (selected) CinematicTokens.PrimaryCoral else CinematicTokens.SubtleBorder
     val textColor = if (selected) CinematicTokens.PrimaryCoral else CinematicTokens.TextSecondary
 
@@ -1296,4 +1336,3 @@ fun CinematicErrorState(
         }
     }
 }
-

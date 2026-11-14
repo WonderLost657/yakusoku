@@ -23,18 +23,19 @@ import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.platform.testTag
-import eu.kanade.tachiyomi.ui.entries.anime.model.canonicalId
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import eu.kanade.tachiyomi.ui.entries.anime.model.AnimeSeriesGroup
 import eu.kanade.tachiyomi.ui.entries.anime.model.AnimeSeriesInstallment
 import eu.kanade.tachiyomi.ui.entries.anime.model.RelationshipType
+import eu.kanade.tachiyomi.ui.entries.anime.model.canonicalId
 
 /** Selection is owned by the screen model; a failed verified navigation never changes this value. */
 @Composable
@@ -51,8 +52,9 @@ fun AnimeSeasonSelector(
     var expanded by rememberSaveable(seriesGroup.seriesId) { mutableStateOf(false) }
     LaunchedEffect(current?.canonicalId) { expanded = false }
     Box(modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
-        OutlinedButton(
+        FilledTonalButton(
             onClick = { expanded = !expanded },
+            shape = eu.kanade.presentation.theme.CinematicTokens.ShapeMedium,
             enabled = !isSwitchingSeason,
             modifier = Modifier.testTag("season_trigger").fillMaxWidth().heightIn(min = 48.dp).semantics {
                 stateDescription = when {
@@ -69,8 +71,20 @@ fun AnimeSeasonSelector(
                 modifier = Modifier.weight(1f),
             )
             Spacer(Modifier.width(8.dp))
-            if (isSwitchingSeason) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-            else Icon(Icons.Default.ExpandMore, contentDescription = null)
+            if (isSwitchingSeason) {
+                CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+            } else {
+                val rotation by androidx.compose.animation.core.animateFloatAsState(
+                    if (expanded) 180f else 0f,
+                    animationSpec = eu.kanade.presentation.theme.CinematicTokens.fastTween(),
+                    label = "seasonChevron",
+                )
+                Icon(
+                    Icons.Default.ExpandMore,
+                    contentDescription = null,
+                    modifier = Modifier.then(Modifier.rotate(rotation)),
+                )
+            }
         }
         // Material's anchored popup provides focus, dismissal, scrolling and opening/closing motion.
         DropdownMenu(
@@ -80,9 +94,12 @@ fun AnimeSeasonSelector(
         ) {
             seriesGroup.installments.forEach { installment ->
                 key(installment.canonicalAnilistId, installment.id) {
-                    val isSelected = current != null && if (current.canonicalId != null) {
-                        installment.canonicalId == current.canonicalId
-                    } else installment.id == current.id
+                    val isSelected = current != null &&
+                        if (current.canonicalId != null) {
+                            installment.canonicalId == current.canonicalId
+                        } else {
+                            installment.id == current.id
+                        }
                     DropdownMenuItem(
                         text = {
                             Column {
@@ -90,13 +107,19 @@ fun AnimeSeasonSelector(
                                 if (installment.relationshipType == RelationshipType.UPCOMING) {
                                     Text("Upcoming", style = MaterialTheme.typography.labelMedium)
                                 } else if (installment.canonicalId == null || installment.franchiseId == null) {
-                                    Text("Identity not verified", style = MaterialTheme.typography.labelMedium)
+                                    Text(
+                                        "Unavailable — season could not be verified",
+                                        style = MaterialTheme.typography.labelMedium,
+                                    )
                                 }
                             }
                         },
                         trailingIcon = { if (isSelected) Icon(Icons.Default.Check, null) },
                         modifier = Modifier.testTag("season_${installment.id}").semantics { selected = isSelected },
-                        enabled = installment.canonicalId != null && installment.franchiseId != null && installment.relationshipType != RelationshipType.UPCOMING,
+                        enabled =
+                        installment.canonicalId != null &&
+                            installment.franchiseId != null &&
+                            installment.relationshipType != RelationshipType.UPCOMING,
                         onClick = {
                             expanded = false
                             if (!isSelected) onSelectInstallment(installment)

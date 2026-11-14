@@ -133,43 +133,47 @@ object HomeScreen : Screen() {
                             .padding(contentPadding)
                             .consumeWindowInsets(contentPadding),
                     ) {
-                        AnimatedContent(
-                            targetState = tabNavigator.current,
-                            transitionSpec = {
-                                materialFadeThroughIn(
-                                    initialScale = 1f,
-                                    durationMillis = TAB_FADE_DURATION,
-                                ) togetherWith
-                                    materialFadeThroughOut(durationMillis = TAB_FADE_DURATION)
-                            },
-                            label = "tabContent",
-                        ) {
-                            tabNavigator.saveableState(key = "currentTab", it) {
-                                it.Content()
-                            }
-                        }
-
-                        if (!isTabletUi()) {
-                            val bottomNavVisible by produceState(initialValue = true) {
-                                showBottomNavEvent.receiveAsFlow().collectLatest { value = it }
-                            }
-                            AnimatedVisibility(
-                                visible = bottomNavVisible,
-                                enter = slideInVertically(initialOffsetY = { it }) + fadeIn(),
-                                exit = slideOutVertically(targetOffsetY = { it }) + fadeOut(),
-                                modifier = Modifier.align(Alignment.BottomCenter),
-                            ) {
-                                CinematicFloatingDock(
-                                    tabs = navStyle.tabs,
-                                    currentTab = tabNavigator.current,
-                                    onSelectTab = { tab ->
-                                        if (tabNavigator.current::class != tab::class) {
-                                            tabNavigator.current = tab
-                                        } else {
-                                            scope.launch { tab.onReselect(navigator) }
-                                        }
+                        Column(Modifier.fillMaxSize()) {
+                            Box(Modifier.weight(1f)) {
+                                AnimatedContent(
+                                    targetState = tabNavigator.current,
+                                    transitionSpec = {
+                                        materialFadeThroughIn(
+                                            initialScale = 1f,
+                                            durationMillis = TAB_FADE_DURATION,
+                                        ) togetherWith
+                                            materialFadeThroughOut(durationMillis = TAB_FADE_DURATION)
                                     },
-                                )
+                                    label = "tabContent",
+                                ) {
+                                    tabNavigator.saveableState(key = "currentTab", it) {
+                                        it.Content()
+                                    }
+                                }
+                            }
+
+                            if (!isTabletUi()) {
+                                val bottomNavVisible by produceState(initialValue = true) {
+                                    showBottomNavEvent.receiveAsFlow().collectLatest { value = it }
+                                }
+                                AnimatedVisibility(
+                                    visible = bottomNavVisible,
+                                    enter = slideInVertically(initialOffsetY = { it }) + fadeIn(),
+                                    exit = slideOutVertically(targetOffsetY = { it }) + fadeOut(),
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    StitchNavigationBar(
+                                        tabs = navStyle.tabs,
+                                        currentTab = tabNavigator.current,
+                                        onSelectTab = { tab ->
+                                            if (tabNavigator.current::class != tab::class) {
+                                                tabNavigator.current = tab
+                                            } else {
+                                                scope.launch { tab.onReselect(navigator) }
+                                            }
+                                        },
+                                    )
+                                }
                             }
                         }
                     }
@@ -199,12 +203,13 @@ object HomeScreen : Screen() {
                             is Tab.AnimeLib -> AnimeLibraryTab
                             is Tab.Library -> AnimeLibraryTab
                             is Tab.Updates -> ScheduleTab
-                            is Tab.History -> HomeTab
+                            is Tab.History -> AnimeLibraryTab
                             is Tab.Browse -> DiscoveryTab
                             is Tab.Discovery -> DiscoveryTab
                             is Tab.More -> MoreTab
                         }
 
+                        if (it is Tab.History) AnimeLibraryTab.openHistory()
                         if (it is Tab.AnimeLib && it.animeIdToOpen != null) {
                             navigator.push(AnimeScreen(it.animeIdToOpen))
                         }
@@ -218,44 +223,25 @@ object HomeScreen : Screen() {
     }
 
     @Composable
-    private fun CinematicFloatingDock(
+    private fun StitchNavigationBar(
         tabs: List<eu.kanade.presentation.util.Tab>,
         currentTab: cafe.adriel.voyager.navigator.tab.Tab,
         onSelectTab: (eu.kanade.presentation.util.Tab) -> Unit,
         modifier: Modifier = Modifier,
     ) {
-        Box(
-            modifier = modifier
-                .fillMaxWidth()
-                .navigationBarsPadding()
-                .padding(horizontal = 24.dp, vertical = 12.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Surface(
-                shape = RoundedCornerShape(26.dp),
-                color = CinematicTokens.Surface.copy(alpha = 0.94f),
-                border = BorderStroke(1.dp, CinematicTokens.SubtleBorder.copy(alpha = 0.7f)),
-                shadowElevation = 8.dp,
-                modifier = Modifier.fillMaxWidth(),
+        Surface(color = MaterialTheme.colorScheme.background, modifier = modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier.fillMaxWidth().navigationBarsPadding().height(64.dp).selectableGroup(),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(64.dp)
-                        .padding(horizontal = 8.dp, vertical = 6.dp)
-                        .selectableGroup(),
-                    horizontalArrangement = Arrangement.SpaceEvenly,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    tabs.forEach { tab ->
-                        val selected = currentTab::class == tab::class
-                        FloatingDockItem(
-                            tab = tab,
-                            selected = selected,
-                            onClick = { onSelectTab(tab) },
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
+                tabs.forEach { tab ->
+                    FloatingDockItem(
+                        tab = tab,
+                        selected = currentTab::class == tab::class,
+                        onClick = { onSelectTab(tab) },
+                        modifier = Modifier.weight(1f),
+                    )
                 }
             }
         }
@@ -269,22 +255,19 @@ object HomeScreen : Screen() {
         modifier: Modifier = Modifier,
     ) {
         val tabTitle = tab.options.title
-        val activeColor = CinematicTokens.PrimaryCoral
+        val activeColor = MaterialTheme.colorScheme.primary
         val inactiveColor = CinematicTokens.TextSecondary.copy(alpha = 0.75f)
         val contentColor by animateColorAsState(
             targetValue = if (selected) activeColor else inactiveColor,
-            label = "dockItemColor",
+            animationSpec = CinematicTokens.fastTween(),
+            label = "navigationItemColor",
         )
-        val pillBackground by animateColorAsState(
-            targetValue = if (selected) activeColor.copy(alpha = 0.15f) else Color.Transparent,
-            label = "dockItemPill",
-        )
+
 
         Box(
             modifier = modifier
                 .fillMaxHeight()
                 .clip(RoundedCornerShape(20.dp))
-                .background(pillBackground)
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = androidx.compose.material3.ripple(bounded = true, color = activeColor),

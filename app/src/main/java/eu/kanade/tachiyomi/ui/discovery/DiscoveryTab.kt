@@ -41,6 +41,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -102,36 +103,9 @@ data object DiscoveryTab : Tab {
                         .fillMaxSize()
                         .statusBarsPadding(),
                 ) {
-                    // Header Bar
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "Discover",
-                                style = CinematicTokens.DisplayHeroStyle.copy(
-                                    fontSize = 22.sp,
-                                    fontWeight = FontWeight.Bold,
-                                ),
-                                color = CinematicTokens.TextPrimary,
-                            )
-
-                        }
-
-                        CinematicIconButton(
-                            icon = Icons.Outlined.Search,
-                            contentDescription = "Search",
-                            onClick = { navigator.push(SearchTab()) },
-                            size = 40.dp,
-                            iconSize = 20.dp,
-                            containerColor = CinematicTokens.SurfaceContainerHighest,
-                            tint = CinematicTokens.TextPrimary,
-                        )
-                    }
-
+                    eu.kanade.presentation.theme.StitchTopBar(title = "Discover", onSettings = {
+                        navigator.push(eu.kanade.tachiyomi.ui.setting.SettingsScreen())
+                    })
                     // 1. Primary Category Chips
                     DiscoveryCategoryChipsRow(
                         selectedCategory = state.selectedCategory,
@@ -156,7 +130,7 @@ data object DiscoveryTab : Tab {
 
                     // Content Area
                     val navBarPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-                    val bottomDockPadding = navBarPadding + 88.dp // Space for floating bottom dock
+                    val bottomDockPadding = 24.dp
 
                     when {
                         state.isLoading -> {
@@ -197,7 +171,40 @@ data object DiscoveryTab : Tab {
                             DiscoveryAdaptiveGrid(
                                 items = state.items,
                                 onItemClick = { item ->
-                                    screenModel.playOrResolveAnime(item, context, navigator)
+                                    screenModel.playOrResolveAnime(item, context, navigator, resumePlayback = false)
+                                },
+                                headerContent = if (state.selectedCategory == DiscoveryCategory.RECOMMENDED &&
+                                    state.spotlightHero != null
+                                ) {
+                                    {
+                                        val featured = state.spotlightHero!!
+                                        Column(
+                                            Modifier.fillMaxWidth().clip(CinematicTokens.ShapeCard)
+                                                .background(MaterialTheme.colorScheme.surfaceContainer),
+                                        ) {
+                                            eu.kanade.presentation.home.HeroArtwork(
+                                                featured,
+                                                Modifier.fillMaxWidth().height(176.dp),
+                                            )
+                                            Column(Modifier.padding(16.dp)) {
+                                                Text(featured.title, style = MaterialTheme.typography.titleLarge)
+                                                Spacer(Modifier.height(8.dp))
+                                                eu.kanade.presentation.theme.CinematicPrimaryButton(
+                                                    text = "View details",
+                                                    onClick = {
+                                                        screenModel.playOrResolveAnime(
+                                                            featured,
+                                                            context,
+                                                            navigator,
+                                                            resumePlayback = false,
+                                                        )
+                                                    },
+                                                )
+                                            }
+                                        }
+                                    }
+                                } else {
+                                    null
                                 },
                                 onLoadMore = { screenModel.loadMore() },
                                 isPaginating = state.isPaginating,

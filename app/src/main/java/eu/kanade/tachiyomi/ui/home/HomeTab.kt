@@ -47,6 +47,8 @@ import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -105,16 +107,22 @@ data object HomeTab : Tab {
 
     @Composable
     override fun Content() {
+        val scope = rememberCoroutineScope()
         val navigator = LocalNavigator.currentOrThrow
         val context = LocalContext.current
         val screenModel = rememberScreenModel { HomeScreenModel() }
         val state by screenModel.state.collectAsState()
+        val heroLabel: (eu.kanade.tachiyomi.ui.home.HomeMediaItem) -> String = { item ->
+            val progress = state.continueWatching.firstOrNull { it.animeId == item.localAnimeId }
+            if (progress != null) "Resume E${progress.episodeNumber.toInt()}" else "Watch"
+        }
 
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background),
+        Column(
+            modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).statusBarsPadding(),
         ) {
+            eu.kanade.presentation.theme.StitchTopBar(onSettings = {
+                navigator.push(eu.kanade.tachiyomi.ui.setting.SettingsScreen())
+            })
             PullRefresh(
                 refreshing = state.isRefreshing,
                 enabled = !state.isLoading,
@@ -133,7 +141,7 @@ data object HomeTab : Tab {
                         )
                     }
                     else -> {
-                        val bottomClearance = 128.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+                        val bottomClearance = 24.dp
                         LazyColumn(
                             modifier = Modifier.fillMaxSize(),
                             verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(16.dp),
@@ -143,6 +151,7 @@ data object HomeTab : Tab {
                             if (state.spotlight.isNotEmpty()) {
                                 item(key = "spotlight_carousel") {
                                     AnimeSpotlightCarousel(
+                                        playLabel = heroLabel,
                                         items = state.spotlight,
                                         onPlayClick = { item ->
                                             screenModel.playOrResolveAnime(item, context, navigator)
@@ -155,6 +164,7 @@ data object HomeTab : Tab {
                             } else if (state.heroItem != null) {
                                 item(key = "hero") {
                                     AnimeHeroBanner(
+                                        playLabel = heroLabel(state.heroItem!!),
                                         item = state.heroItem!!,
                                         onPlayClick = {
                                             screenModel.playOrResolveAnime(state.heroItem!!, context, navigator)
@@ -170,6 +180,9 @@ data object HomeTab : Tab {
                             if (state.continueWatching.isNotEmpty()) {
                                 item(key = "continue_watching") {
                                     ContinueWatchingRail(
+                                        onHistoryClick = {
+                                            scope.launch { HomeScreen.openTab(HomeScreen.Tab.History) }
+                                        },
                                         items = state.continueWatching,
                                         onItemClick = { item ->
                                             screenModel.openAnimeDetails(item.animeId, navigator)
@@ -202,12 +215,12 @@ data object HomeTab : Tab {
                             if (state.recommended.isNotEmpty()) {
                                 item(key = "recommended") {
                                     AnimeContentRail(
-                                        title = stringResource(AYMR.strings.home_recommended),
+                                        title = if (state.isPersonalizedRecommendation) "For You" else "Discover something new",
                                         items = state.recommended,
                                         onItemClick = { item ->
                                             screenModel.resolveAndOpenAnime(item, navigator)
                                         },
-                                        showExplanation = true,
+                                        showExplanation = false,
                                     )
                                 }
                             }
@@ -228,7 +241,7 @@ data object HomeTab : Tab {
                             // 5. Top Rated / Popular Anime (Ranked numbers)
                             if (state.popular.isNotEmpty()) {
                                 item(key = "popular") {
-                                    AnimeRankedContentRail(
+                                    AnimeContentRail(
                                         title = stringResource(AYMR.strings.home_popular),
                                         items = state.popular,
                                         onItemClick = { item ->
@@ -252,63 +265,6 @@ data object HomeTab : Tab {
                             }
                         }
                     }
-                }
-            }
-
-            // Stitch Header Brand Lockup Overlay
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .align(Alignment.TopCenter)
-                    .background(
-                        Brush.verticalGradient(
-                            colors = listOf(
-                                Color.Black.copy(alpha = 0.85f),
-                                Color.Transparent,
-                            ),
-                        ),
-                    )
-                    .statusBarsPadding()
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-            ) {
-                Text(
-                    text = "YAKUSOKU",
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                    color = CinematicTokens.PrimaryCoral,
-                )
-
-                Spacer(modifier = Modifier.weight(1f))
-
-                // Action Buttons: Search & Profile/Settings with 48dp touch bounds
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    CinematicIconButton(
-                        icon = Icons.Outlined.Search,
-                        contentDescription = "Search",
-                        onClick = { navigator.push(SearchTab()) },
-                        size = 38.dp,
-                        iconSize = 20.dp,
-                        containerColor = CinematicTokens.Surface.copy(alpha = 0.85f),
-                        border = BorderStroke(1.dp, CinematicTokens.SubtleBorder),
-                        tint = CinematicTokens.TextPrimary,
-                        modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp),
-                    )
-
-                    Spacer(modifier = Modifier.width(8.dp))
-
-                    CinematicIconButton(
-                        icon = Icons.Outlined.PersonOutline,
-                        contentDescription = "Settings",
-                        onClick = { navigator.push(MoreTab) },
-                        size = 38.dp,
-                        iconSize = 20.dp,
-                        containerColor = CinematicTokens.Surface.copy(alpha = 0.85f),
-                        border = BorderStroke(1.dp, CinematicTokens.PrimaryCoral.copy(alpha = 0.4f)),
-                        tint = CinematicTokens.TextPrimary,
-                        modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp),
-                    )
                 }
             }
         }

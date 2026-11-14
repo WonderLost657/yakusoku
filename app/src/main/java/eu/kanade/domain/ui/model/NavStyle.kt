@@ -41,8 +41,8 @@ enum class NavStyle(
         get() = listOf(
             HomeTab,
             DiscoveryTab,
-            ScheduleTab,
             SearchTab(),
             AnimeLibraryTab,
+            ScheduleTab,
         )
 }

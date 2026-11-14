@@ -79,20 +79,7 @@ fun AnimeLibrarySettingsDialog(
 private fun ColumnScope.FilterPage(
     screenModel: AnimeLibrarySettingsScreenModel,
 ) {
-    val filterDownloaded by screenModel.libraryPreferences.filterDownloadedAnime().collectAsState()
-    val downloadedOnly by screenModel.preferences.downloadedOnly().collectAsState()
     val autoUpdateAnimeRestrictions by screenModel.libraryPreferences.autoUpdateItemRestrictions().collectAsState()
-
-    TriStateItem(
-        label = stringResource(MR.strings.label_downloaded),
-        state = if (downloadedOnly) {
-            TriState.ENABLED_IS
-        } else {
-            filterDownloaded
-        },
-        enabled = !downloadedOnly,
-        onClick = { screenModel.toggleFilter(LibraryPreferences::filterDownloadedAnime) },
-    )
     val filterUnseen by screenModel.libraryPreferences.filterUnseen().collectAsState()
     TriStateItem(
         label = stringResource(AYMR.strings.action_filter_unseen),
@@ -285,10 +272,6 @@ private fun ColumnScope.DisplayPage(
     }
 
     HeadingItem(MR.strings.overlay_header)
-    CheckboxItem(
-        label = stringResource(AYMR.strings.action_display_download_badge_anime),
-        pref = screenModel.libraryPreferences.downloadBadge(),
-    )
     CheckboxItem(
         label = stringResource(AYMR.strings.action_display_unseen_badge),
         pref = screenModel.libraryPreferences.unreadBadge(),

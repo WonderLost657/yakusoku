@@ -107,56 +107,9 @@ data class SearchTab(
                 .background(MaterialTheme.colorScheme.background)
                 .statusBarsPadding(),
         ) {
-            // Streamlined Streaming Header
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Text(
-                        text = "Explore",
-                        style = MaterialTheme.typography.titleLarge.copy(
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = (-0.3).sp,
-                        ),
-                        color = MaterialTheme.colorScheme.onBackground,
-                    )
-                    Text(
-                        text = "探す",
-                        style = CinematicTokens.JapaneseSubtitleStyle.copy(
-                            fontSize = 12.sp,
-                            color = CinematicTokens.PrimaryCoral.copy(alpha = 0.85f),
-                        ),
-                    )
-                }
-
-                if (!state.filters.isEmpty) {
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(CinematicTokens.CoralContainer)
-                            .border(BorderStroke(1.dp, CinematicTokens.PrimaryCoral.copy(alpha = 0.5f)), RoundedCornerShape(12.dp))
-                            .padding(horizontal = 10.dp, vertical = 4.dp),
-                    ) {
-                        Text(
-                            text = "FILTER ACTIVE",
-                            style = CinematicTokens.LabelTagStyle.copy(
-                                fontSize = 10.5.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = CinematicTokens.PrimaryCoral,
-                                letterSpacing = 0.8.sp,
-                            ),
-                        )
-                    }
-                }
-            }
-
+            eu.kanade.presentation.theme.StitchTopBar(onSettings = {
+                navigator.push(eu.kanade.tachiyomi.ui.setting.SettingsScreen())
+            })
             // Interactive Search Input Module
             SearchInputField(
                 query = state.query,
@@ -173,32 +126,17 @@ data class SearchTab(
                 onClearAll = screenModel::resetFilters,
             )
 
-            // Fast Genre / Category Filter Row
-            SearchGenreFilterRow(
-                selectedGenre = activeGenre,
-                onSelectGenre = { genre ->
-                    if (genre == "All") {
-                        screenModel.applyFilters(state.filters.copy(genres = emptySet()))
-                    } else {
-                        screenModel.toggleGenre(genre)
-                    }
-                },
-            )
-
-            // Suggestions tray when query is empty and no filters
-            if (state.query.isBlank() && state.filters.isEmpty && !state.isLoading) {
-                SearchSuggestionsTray(
-                    onSelectQuery = { franchise ->
-                        screenModel.updateQuery(franchise)
-                    },
-                )
-            }
-
             // Results Container
             Box(modifier = Modifier.fillMaxSize()) {
                 when {
                     state.isLoading -> {
                         SearchLoadingSkeleton()
+                    }
+                    state.error != null -> {
+                        eu.kanade.presentation.home.HomeErrorState(
+                            message = "Couldn’t load search results.",
+                            onRetry = screenModel::search,
+                        )
                     }
                     displayedItems.isEmpty() -> {
                         SearchEmptyState(

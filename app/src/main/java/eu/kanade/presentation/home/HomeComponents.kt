@@ -16,25 +16,17 @@
 
 package eu.kanade.presentation.home
 
-import eu.kanade.presentation.theme.cinematicCardAction
-
-import eu.kanade.presentation.feedback.MediaFeedbackMenu
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.waitForUpOrCancellation
-import androidx.compose.foundation.focusGroup
-import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.foundation.interaction.collectIsDraggedAsState
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.ui.platform.LocalContext
 import android.view.accessibility.AccessibilityManager
-import eu.kanade.presentation.theme.cinematicMotionEnabled
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -45,14 +37,12 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -61,7 +51,9 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.Icon
@@ -77,9 +69,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -87,9 +85,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
-import androidx.compose.material.icons.filled.Star
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import coil3.compose.AsyncImage
+import eu.kanade.presentation.feedback.MediaFeedbackMenu
 import eu.kanade.presentation.theme.CinematicBadge
 import eu.kanade.presentation.theme.CinematicBadgeVariant
 import eu.kanade.presentation.theme.CinematicEmptyState
@@ -109,6 +107,8 @@ import eu.kanade.presentation.theme.CinematicSurface
 import eu.kanade.presentation.theme.CinematicTag
 import eu.kanade.presentation.theme.CinematicTokens
 import eu.kanade.presentation.theme.RatingBadge
+import eu.kanade.presentation.theme.cinematicCardAction
+import eu.kanade.presentation.theme.cinematicMotionEnabled
 import eu.kanade.tachiyomi.ui.home.ContinueWatchingItem
 import eu.kanade.tachiyomi.ui.home.HomeMediaItem
 import kotlinx.coroutines.delay
@@ -127,13 +127,14 @@ fun AnimeSpotlightCarousel(
     onPlayClick: (HomeMediaItem) -> Unit,
     onDetailsClick: (HomeMediaItem) -> Unit,
     modifier: Modifier = Modifier,
-    autoAdvanceIntervalMs: Long = 7000L,
+    playLabel: (HomeMediaItem) -> String = { "Watch" },
 ) {
     if (items.isEmpty()) return
 
     if (items.size == 1) {
         AnimeHeroSlide(
             item = items.first(),
+            playLabel = playLabel(items.first()),
             onPlayClick = { onPlayClick(items.first()) },
             onDetailsClick = { onDetailsClick(items.first()) },
             modifier = modifier,
@@ -142,100 +143,80 @@ fun AnimeSpotlightCarousel(
     }
 
     val pagerState = rememberPagerState(initialPage = 0) { items.size }
-    var paused by remember { mutableStateOf(false) }
-    var touching by remember { mutableStateOf(false) }
-    var focused by remember { mutableStateOf(false) }
-    val motionEnabled = cinematicMotionEnabled()
-    val accessibility = LocalContext.current.getSystemService(AccessibilityManager::class.java)
-    val dragged by pagerState.interactionSource.collectIsDraggedAsState()
-    val lifecycleOwner = LocalLifecycleOwner.current
-    var resumed by remember { mutableStateOf(lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) }
-    DisposableEffect(lifecycleOwner) {
-        val observer = LifecycleEventObserver { _, event -> resumed = event.targetState.isAtLeast(Lifecycle.State.RESUMED) }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
-    }
-    val autoAdvance = motionEnabled && !paused && !touching && !focused && resumed && !dragged &&
-        accessibility?.isEnabled != true
-    LaunchedEffect(autoAdvance, items.map { it.id }) {
-        if (autoAdvance) {
-            while (isActive) {
-                delay(autoAdvanceIntervalMs.coerceAtLeast(7000L))
-                if (!pagerState.isScrollInProgress) {
-                    val next = (pagerState.currentPage + 1) % items.size
-                    if (next == 0) pagerState.scrollToPage(0)
-                    else pagerState.animateScrollToPage(next, animationSpec = CinematicTokens.mediumTween())
-                }
-            }
+    val configuration = androidx.compose.ui.platform.LocalConfiguration.current
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier.fillMaxWidth()) {
+        val titleWidth = with(density) { (maxWidth - 32.dp).roundToPx().coerceAtLeast(1) }
+        val titleHeight = items.maxOf { item ->
+            measurer.measure(
+                androidx.compose.ui.text.AnnotatedString(item.title),
+                style = CinematicTokens.DisplayHeroMobileStyle,
+                constraints = androidx.compose.ui.unit.Constraints(maxWidth = titleWidth),
+            ).size.height
         }
-    }
-
-
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(CinematicTokens.HeroHeight)
-            .onFocusChanged { focused = it.hasFocus }
-            .focusGroup()
-            .pointerInput(Unit) {
-                awaitEachGesture {
-                    awaitFirstDown(requireUnconsumed = false)
-                    touching = true
-                    try { waitForUpOrCancellation() } finally { touching = false }
-                }
-            },
-    ) {
-        HorizontalPager(
-            state = pagerState,
-            modifier = Modifier.fillMaxSize(),
-            key = { index -> items[index].id },
-        ) { page ->
-            val item = items[page]
-            AnimeHeroSlide(
-                item = item,
-                onPlayClick = { onPlayClick(item) },
-                onDetailsClick = { onDetailsClick(item) },
+        val stage = if (items.all { it.bannerUrl == null && it.coverUrl == null && it.localAnimeId == null }) {
+            100f
+        } else {
+            (configuration.screenHeightDp * 0.43f).coerceIn(240f, 380f)
+        }
+        val fontScale = density.fontScale.coerceAtLeast(1f)
+        val actionRows = if (fontScale > 1.3f) 2 else 1
+        val contentHeight = stage *
+            0.52f +
+            with(density) { titleHeight.toDp().value } +
+            24f *
+            fontScale +
+            12f +
+            actionRows *
+            (24f + 20f * fontScale).coerceAtLeast(48f) +
+            48f
+        Box(Modifier.fillMaxWidth().height(contentHeight.coerceAtLeast(stage).dp)) {
+            HorizontalPager(
+                state = pagerState,
                 modifier = Modifier.fillMaxSize(),
-            )
-        }
-
-        CinematicIconButton(
-            icon = if (paused) Icons.Default.PlayArrow else Icons.Default.Pause,
-            contentDescription = if (paused) "Resume spotlight rotation" else "Pause spotlight rotation",
-            onClick = { paused = !paused },
-            size = 48.dp,
-            modifier = Modifier.align(Alignment.TopStart).padding(8.dp),
-        )
-
-        // Animated Carousel Page Indicator Pills
-        Row(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(bottom = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            items.indices.forEach { index ->
-                val isSelected = index == pagerState.currentPage
-                val targetWidth = if (isSelected) 22.dp else 6.dp
-                val width by animateDpAsState(
-                    targetValue = targetWidth,
-                    animationSpec = CinematicTokens.fastTween(),
-                    label = "spotlightIndicatorWidth",
+                key = { index -> items[index].id },
+            ) { page ->
+                val item = items[page]
+                AnimeHeroSlide(
+                    item = item,
+                    playLabel = playLabel(item),
+                    onPlayClick = { onPlayClick(item) },
+                    onDetailsClick = { onDetailsClick(item) },
+                    modifier = Modifier.fillMaxSize(),
                 )
-                Box(
-                    modifier = Modifier
-                        .height(4.dp)
-                        .width(width)
-                        .clip(CinematicTokens.ShapePill)
-                        .background(
-                            if (isSelected) {
-                                CinematicTokens.PrimaryCoral
-                            } else {
-                                Color.White.copy(alpha = 0.35f)
-                            },
-                        ),
-                )
+            }
+
+            // Animated Carousel Page Indicator Pills
+            Row(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                items.indices.forEach { index ->
+                    val isSelected = index == pagerState.currentPage
+                    val targetWidth = if (isSelected) 22.dp else 6.dp
+                    val width by animateDpAsState(
+                        targetValue = targetWidth,
+                        animationSpec = CinematicTokens.fastTween(),
+                        label = "spotlightIndicatorWidth",
+                    )
+                    Box(
+                        modifier = Modifier
+                            .height(4.dp)
+                            .width(width)
+                            .clip(CinematicTokens.ShapePill)
+                            .background(
+                                if (isSelected) {
+                                    CinematicTokens.PrimaryCoral
+                                } else {
+                                    Color.White.copy(alpha = 0.35f)
+                                },
+                            ),
+                    )
+                }
             }
         }
     }
@@ -247,9 +228,11 @@ fun AnimeHeroBanner(
     onPlayClick: () -> Unit,
     onDetailsClick: () -> Unit,
     modifier: Modifier = Modifier,
+    playLabel: String = "Watch",
 ) {
     AnimeHeroSlide(
         item = item,
+        playLabel = playLabel,
         onPlayClick = onPlayClick,
         onDetailsClick = onDetailsClick,
         modifier = modifier,
@@ -262,82 +245,48 @@ fun AnimeHeroSlide(
     onPlayClick: () -> Unit,
     onDetailsClick: () -> Unit,
     modifier: Modifier = Modifier,
+    playLabel: String = "Watch",
 ) {
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(CinematicTokens.HeroHeight),
-    ) {
-        HeroArtwork(item, Modifier.fillMaxSize())
-
-        // Multi-stop Dark Gradient Scrim Overlay
-        val heroGroundColor = MaterialTheme.colorScheme.background
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(CinematicTokens.heroScrim(heroGroundColor)),
-        )
-
-        // Hero Content Container
+    val configuration = androidx.compose.ui.platform.LocalConfiguration.current
+    val stageHeight = if (item.bannerUrl == null && item.coverUrl == null && item.localAnimeId == null) {
+        100.dp
+    } else {
+        (configuration.screenHeightDp * 0.43f).coerceIn(240f, 380f).dp
+    }
+    Box(modifier = modifier.fillMaxWidth().heightIn(min = stageHeight)) {
+        HeroArtwork(item, Modifier.matchParentSize())
+        Box(Modifier.matchParentSize().background(CinematicTokens.heroScrim(MaterialTheme.colorScheme.background)))
         Column(
-            modifier = Modifier
-                .align(Alignment.BottomStart)
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 20.dp),
+            Modifier.fillMaxWidth().padding(top = stageHeight * 0.52f)
+                .padding(horizontal = 16.dp).padding(bottom = 32.dp),
         ) {
-            // Metadata Tag Row
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.padding(bottom = 6.dp),
-            ) {
-                item.score?.let { score ->
-                    RatingBadge(score = score)
-                }
-
-
-            }
-
-            // Title
             Text(
-                text = item.title,
-                style = CinematicTokens.DisplayHeroMobileStyle.copy(
-                    fontWeight = FontWeight.ExtraBold,
-                ),
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
+                item.title,
+                style = CinematicTokens.DisplayHeroMobileStyle,
+                color = CinematicTokens.TextPrimary,
             )
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            // Stitch Action Buttons Row
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalAlignment = Alignment.CenterVertically,
+            val metadata = listOfNotNull(item.format, item.year).filter { it.isNotBlank() }.joinToString(" • ")
+            if (metadata.isNotEmpty()) {
+                Text(
+                    metadata,
+                    style = CinematicTokens.BodySmallStyle,
+                    color = CinematicTokens.TextSecondary,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
+            }
+            Spacer(Modifier.height(12.dp))
+            androidx.compose.foundation.layout.FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 CinematicPrimaryButton(
-                    text = stringResource(AYMR.strings.home_hero_play),
+                    text = playLabel,
                     icon = Icons.Default.PlayArrow,
                     onClick = onPlayClick,
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.weight(1f),
                 )
-
-                CinematicIconButton(
-                    icon = Icons.Outlined.Info,
-                    contentDescription = stringResource(AYMR.strings.home_hero_details),
-                    onClick = onDetailsClick,
-                    size = 48.dp,
-                    iconSize = 20.dp,
-                    shape = RoundedCornerShape(12.dp),
-                    containerColor = CinematicTokens.ElevatedSurface.copy(alpha = 0.85f),
-                    border = BorderStroke(1.dp, CinematicTokens.SubtleBorder),
-                    tint = CinematicTokens.TextPrimary,
-                )
+                CinematicSecondaryButton(text = "Details", icon = Icons.Outlined.Info, onClick = onDetailsClick)
             }
         }
-        MediaFeedbackMenu(item, Modifier.align(Alignment.TopEnd).padding(8.dp))
     }
 }
 
@@ -382,7 +331,6 @@ fun AnimeContentRail(
         SectionHeader(
             title = title,
 
-
         )
         LazyRow(
             contentPadding = PaddingValues(horizontal = 16.dp),
@@ -423,7 +371,7 @@ fun AnimeRankedContentRail(
         )
         LazyRow(
             contentPadding = PaddingValues(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(24.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             itemsIndexed(
                 items = items,
@@ -455,59 +403,7 @@ fun AnimePosterCard(
     modifier: Modifier = Modifier,
     showExplanation: Boolean = false,
 ) {
-    Column(
-        modifier = modifier
-            .width(CinematicTokens.PosterWidth)
-            .cinematicCardAction(item.title, onClick),
-    ) {
-        CinematicPosterCard(
-            width = CinematicTokens.PosterWidth,
-            onClick = null,
-            topBadge = {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    if (item.score != null) {
-                        RatingBadge(score = item.score)
-                    } else {
-                        Spacer(modifier = Modifier.size(1.dp))
-                    }
-
-                    MediaFeedbackMenu(item)
-                }
-            },
-
-        ) {
-            AsyncImage(
-                model = item.coverUrl,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                filterQuality = FilterQuality.Medium,
-                modifier = Modifier.fillMaxSize(),
-            )
-        }
-
-        Spacer(modifier = Modifier.height(6.dp))
-
-        // Title
-        Text(
-            text = item.title,
-            style = CinematicTokens.cardTitleStyle(),
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
-
-        // Recommendation explanation tag
-        if (showExplanation && !item.explanation.isNullOrBlank()) {
-            Spacer(modifier = Modifier.height(3.dp))
-            CinematicBadge(
-                text = item.explanation,
-                variant = CinematicBadgeVariant.Secondary,
-            )
-        }
-    }
+    AnimeCatalogCard(item, onClick, modifier.width(CinematicTokens.PosterWidth))
 }
 
 // =============================================================================
@@ -520,12 +416,15 @@ fun ContinueWatchingRail(
     onItemClick: (ContinueWatchingItem) -> Unit,
     onResumeClick: (ContinueWatchingItem) -> Unit,
     modifier: Modifier = Modifier,
+    onHistoryClick: (() -> Unit)? = null,
 ) {
     if (items.isEmpty()) return
 
     Column(modifier = modifier.fillMaxWidth()) {
         SectionHeader(
             title = stringResource(AYMR.strings.home_continue_watching),
+            actionText = if (onHistoryClick != null) "History" else null,
+            onActionClick = onHistoryClick,
 
         )
         LazyRow(
@@ -556,6 +455,8 @@ fun ContinueWatchingCard(
     Column(
         modifier = modifier
             .width(CinematicTokens.ContinueWatchingWidth)
+            .clip(CinematicTokens.ShapeCard)
+            .background(MaterialTheme.colorScheme.surfaceContainer)
             .clickable(onClick = onClick),
     ) {
         val epLabel = if (item.episodeNumber > 0) "Ep ${item.episodeNumber.toInt()}" else "Ep"
@@ -598,7 +499,11 @@ fun ContinueWatchingCard(
                 filterQuality = FilterQuality.Medium,
                 modifier = Modifier.fillMaxSize(),
             )
-            eu.kanade.presentation.feedback.LocalFeedbackMenu(item.animeId, item.episodeId, Modifier.align(Alignment.TopEnd))
+            eu.kanade.presentation.feedback.LocalFeedbackMenu(
+                item.animeId,
+                item.episodeId,
+                Modifier.align(Alignment.TopEnd),
+            )
         }
 
         Spacer(modifier = Modifier.height(8.dp))
@@ -631,7 +536,13 @@ fun ContinueWatchingCard(
             )
             if (item.progressPercent > 0f) {
                 Text(
-                    text = "• ${(item.progressPercent * 100).toInt()}%",
+                    text = if (item.totalSeconds >
+                        item.lastSecond
+                    ) {
+                        "• ${(item.totalSeconds - item.lastSecond) / 60}m left"
+                    } else {
+                        ""
+                    },
                     style = CinematicTokens.BodySmallStyle.copy(
                         fontSize = 12.sp,
                         color = CinematicTokens.PrimaryCoral,
@@ -659,7 +570,7 @@ fun HomeLoadingSkeleton(modifier: Modifier = Modifier) {
         CinematicShimmerBox(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(CinematicTokens.HeroHeight),
+                .heightIn(min = CinematicTokens.HeroHeight),
             shape = RoundedCornerShape(0.dp),
         )
 

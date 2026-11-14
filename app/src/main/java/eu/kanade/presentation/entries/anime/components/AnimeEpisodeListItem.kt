@@ -16,8 +16,6 @@
 
 package eu.kanade.presentation.entries.anime.components
 
-import eu.kanade.presentation.feedback.FeedbackMenu
-import eu.kanade.domain.feedback.FeedbackTarget
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -64,6 +62,8 @@ import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.crossfade
+import eu.kanade.domain.feedback.FeedbackTarget
+import eu.kanade.presentation.feedback.FeedbackMenu
 import eu.kanade.presentation.theme.CinematicLinearProgressIndicator
 import eu.kanade.presentation.theme.CinematicTag
 import eu.kanade.presentation.theme.CinematicTokens
@@ -119,7 +119,7 @@ fun AnimeEpisodeListItem(
         onSwipe = { onEpisodeSwipe(episodeSwipeEndAction) },
     )
 
-    val cardShape = RoundedCornerShape(16.dp)
+    val cardShape = RoundedCornerShape(8.dp)
     val cardBackground = if (selected) {
         CinematicTokens.SecondaryContainer
     } else {
@@ -153,7 +153,7 @@ fun AnimeEpisodeListItem(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(10.dp),
+                    .padding(8.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -189,12 +189,12 @@ fun AnimeEpisodeListItem(
                     ) {
                         val episodeLabel = if (episodeNumber > 0.0) {
                             if (episodeNumber % 1.0 == 0.0) {
-                                String.format(java.util.Locale.US, "EPISODE %02d", episodeNumber.toInt())
+                                "Episode ${episodeNumber.toInt()}"
                             } else {
-                                "EPISODE $episodeNumber"
+                                "Episode $episodeNumber"
                             }
                         } else {
-                            "EPISODE"
+                            "Episode"
                         }
                         Text(
                             text = episodeLabel,
@@ -204,7 +204,6 @@ fun AnimeEpisodeListItem(
                             ),
                         )
 
-                        FeedbackMenu(feedbackTarget)
                         BookmarkIcon(
                             bookmark = bookmark,
                         )
@@ -217,7 +216,7 @@ fun AnimeEpisodeListItem(
                             fontWeight = FontWeight.Bold,
                             color = if (seen) CinematicTokens.TextSecondary else CinematicTokens.TextPrimary,
                         ),
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
 
@@ -270,6 +269,7 @@ fun AnimeEpisodeListItem(
                         }
                     }
                 }
+                FeedbackMenu(feedbackTarget)
             }
         }
     }
@@ -285,7 +285,7 @@ private fun Episode169Thumbnail(
 ) {
     Box(
         modifier = Modifier
-            .width(132.dp)
+            .width(96.dp)
             .aspectRatio(16f / 9f)
             .clip(RoundedCornerShape(8.dp))
             .background(CinematicTokens.SurfaceContainerHighest),

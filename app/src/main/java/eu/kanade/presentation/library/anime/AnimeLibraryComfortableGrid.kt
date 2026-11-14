@@ -51,7 +51,6 @@ internal fun AnimeLibraryComfortableGrid(
                     lastModified = anime.coverLastModified,
                 ),
                 coverBadgeStart = {
-                    DownloadsBadge(count = libraryItem.downloadCount)
                     UnviewedBadge(count = libraryItem.unseenCount)
                 },
                 coverBadgeEnd = {

@@ -156,183 +156,36 @@ object SettingsMainScreen : Screen() {
                     contentPadding = contentPadding,
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    // 1. Authoritative Stitch Header Context
                     item {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 6.dp),
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                Text(
-                                    text = "Settings & Preferences",
-                                    style = CinematicTokens.ScreenHeadingStyle.copy(
-                                        fontWeight = FontWeight.Bold,
-                                        color = CinematicTokens.TextPrimary,
-                                    ),
-                                )
-                                Text(
-                                    text = "設定",
-                                    style = CinematicTokens.JapaneseSubtitleStyle.copy(
-                                        color = CinematicTokens.PrimaryCoral,
-                                        fontSize = 14.sp,
-                                    ),
-                                )
-                            }
-                            Spacer(modifier = Modifier.height(2.dp))
-                            Text(
-                                text = "Fine-tune streaming engines, sync, and display",
-                                style = CinematicTokens.BodySmallStyle.copy(
-                                    color = CinematicTokens.TextSecondary,
-                                ),
-                            )
+                        val label = when (val account = authState) {
+                            is AuthState.Authenticated -> account.user.username
+                            is AuthState.BackendUnavailable -> account.user?.username ?: "Guest"
+                            else -> "Guest"
                         }
-                    }
-
-                    // 2. Authoritative Stitch User Profile Card
-                    item {
-                        val currentUsername = when (val s = authState) {
-                            is AuthState.Authenticated -> s.user.username
-                            is AuthState.BackendUnavailable -> s.user?.username ?: "AnimeVoyager"
-                            else -> "AnimeVoyager"
-                        }
-                        val userHandle = when (val s = authState) {
-                            is AuthState.Authenticated -> "@${s.user.username.lowercase()}"
-                            is AuthState.BackendUnavailable -> "@${s.user?.username?.lowercase() ?: "voyager_san"}"
-                            else -> "@voyager_san"
-                        }
-
                         Surface(
-                            shape = CinematicTokens.ShapeLarge,
-                            color = CinematicTokens.ElevatedSurface,
-                            border = BorderStroke(1.dp, CinematicTokens.SubtleBorder),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp)
+                            shape = CinematicTokens.ShapeCard,
+                            color = MaterialTheme.colorScheme.surfaceContainer,
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
                                 .clickable { navigator.navigate(SettingsAccountScreen, twoPane) },
                         ) {
-                            Column(modifier = Modifier.padding(16.dp)) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(14.dp),
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(54.dp)
-                                            .clip(CircleShape)
-                                            .background(
-                                                Brush.sweepGradient(
-                                                    listOf(
-                                                        CinematicTokens.PrimaryCoral,
-                                                        CinematicTokens.AccentGold,
-                                                        CinematicTokens.PrimaryCoral,
-                                                    ),
-                                                ),
-                                            )
-                                            .padding(2.5.dp),
-                                    ) {
-                                        Surface(
-                                            shape = CircleShape,
-                                            color = CinematicTokens.SurfaceContainerHighest,
-                                            modifier = Modifier.fillMaxSize(),
-                                        ) {
-                                            Box(contentAlignment = Alignment.Center) {
-                                                Icon(
-                                                    imageVector = Icons.Filled.PersonOutline,
-                                                    contentDescription = null,
-                                                    tint = CinematicTokens.PrimaryCoral,
-                                                    modifier = Modifier.size(28.dp),
-                                                )
-                                            }
-                                        }
-                                    }
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = currentUsername,
-                                            style = CinematicTokens.SectionHeadingStyle.copy(
-                                                fontWeight = FontWeight.Bold,
-                                                color = CinematicTokens.TextPrimary,
-                                            ),
-                                        )
-                                        Text(
-                                            text = userHandle,
-                                            style = CinematicTokens.BodySmallStyle.copy(
-                                                color = CinematicTokens.TextSecondary,
-                                            ),
-                                        )
-                                        Spacer(modifier = Modifier.height(4.dp))
-                                        CinematicTag(
-                                            text = "Yakusoku Member • Torii Supporter",
-                                            backgroundColor = CinematicTokens.SecondaryContainer,
-                                            textColor = CinematicTokens.PrimaryCoral,
-                                        )
-                                    }
-                                }
-
-                                Spacer(modifier = Modifier.height(12.dp))
-
-                                Surface(
-                                    shape = CinematicTokens.ShapeMedium,
-                                    color = CinematicTokens.SurfaceContainerLowest.copy(alpha = 0.70f),
-                                    modifier = Modifier.fillMaxWidth(),
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                    ) {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                        ) {
-                                            Surface(
-                                                shape = CinematicTokens.ShapeSmall,
-                                                color = Color(0xFF02A9FF).copy(alpha = 0.20f),
-                                            ) {
-                                                Text(
-                                                    text = "AL",
-                                                    color = Color(0xFF02A9FF),
-                                                    fontWeight = FontWeight.Bold,
-                                                    fontSize = 11.sp,
-                                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                                                )
-                                            }
-                                            Text(
-                                                text = "AniList Synced",
-                                                style = CinematicTokens.LabelMediumStyle.copy(
-                                                    fontWeight = FontWeight.SemiBold,
-                                                    color = CinematicTokens.TextPrimary,
-                                                ),
-                                            )
-                                            Box(
-                                                modifier = Modifier
-                                                    .size(7.dp)
-                                                    .clip(CircleShape)
-                                                    .background(Color(0xFF10B981)),
-                                            )
-                                        }
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Outlined.Sync,
-                                                contentDescription = null,
-                                                tint = CinematicTokens.TextSecondary,
-                                                modifier = Modifier.size(14.dp),
-                                            )
-                                            Text(
-                                                text = "Active",
-                                                style = CinematicTokens.BodySmallStyle.copy(
-                                                    color = CinematicTokens.TextSecondary,
-                                                    fontSize = 11.sp,
-                                                ),
-                                            )
-                                        }
-                                    }
+                            Row(
+                                Modifier.padding(16.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                            ) {
+                                Icon(
+                                    Icons.Filled.PersonOutline,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(32.dp),
+                                )
+                                Column(Modifier.weight(1f)) {
+                                    Text(label, style = MaterialTheme.typography.titleMedium)
+                                    Text(
+                                        if (authState is AuthState.Authenticated) "Account settings" else "Account and sign in",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
                                 }
                             }
                         }
@@ -404,7 +257,9 @@ object SettingsMainScreen : Screen() {
                                             CompositionLocalProvider(LocalContentColor provides contentColor) {
                                                 TextPreferenceWidget(
                                                     modifier = modifier,
-                                                    title = item.title ?: item.titleRes?.let { stringResource(it) }.orEmpty(),
+                                                    title =
+                                                    item.title
+                                                        ?: item.titleRes?.let { stringResource(it) }.orEmpty(),
                                                     subtitle = item.formatSubtitle(),
                                                     icon = item.icon,
                                                     iconTint = CinematicTokens.PrimaryCoral,
@@ -534,9 +389,14 @@ object SettingsMainScreen : Screen() {
             items = listOf(accountItem),
         ),
         Section(
+            title = "Playback & Library",
+            icon = Icons.Outlined.VideoSettings,
+            items = listOf(playerItem, libraryItem, trackingItem, dataItem),
+        ),
+        Section(
             title = "Interface & Security",
             icon = Icons.Outlined.Palette,
-            items = listOf(appearanceItem, securityItem),
+            items = listOf(appearanceItem, securityItem, advancedItem),
         ),
         Section(
             title = "About & Information",

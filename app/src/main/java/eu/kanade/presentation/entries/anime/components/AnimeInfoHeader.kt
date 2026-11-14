@@ -1,7 +1,5 @@
 package eu.kanade.presentation.entries.anime.components
 
-import eu.kanade.presentation.feedback.FeedbackMenu
-import eu.kanade.domain.feedback.FeedbackTarget
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -10,8 +8,8 @@ import androidx.compose.animation.graphics.res.rememberAnimatedVectorPainter
 import androidx.compose.animation.graphics.vector.AnimatedImageVector
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,6 +22,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -33,11 +32,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.Brush
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PersonOutline
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Warning
@@ -66,7 +65,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
@@ -77,6 +75,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -89,10 +88,10 @@ import coil3.request.ImageRequest
 import coil3.request.crossfade
 import eu.kanade.domain.entries.anime.model.hasCustomBackground
 import eu.kanade.domain.entries.anime.model.hasCustomCover
+import eu.kanade.domain.feedback.FeedbackTarget
 import eu.kanade.presentation.components.DropdownMenu
 import eu.kanade.presentation.entries.components.DotSeparatorText
-import uy.kohesive.injekt.Injekt
-import uy.kohesive.injekt.api.get
+import eu.kanade.presentation.feedback.FeedbackMenu
 import eu.kanade.presentation.theme.CinematicGenreChip
 import eu.kanade.presentation.theme.CinematicPosterCard
 import eu.kanade.presentation.theme.CinematicPrimaryButton
@@ -116,6 +115,8 @@ import tachiyomi.presentation.core.i18n.pluralStringResource
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.util.clickableNoIndication
 import tachiyomi.presentation.core.util.secondaryItemAlpha
+import uy.kohesive.injekt.Injekt
+import uy.kohesive.injekt.api.get
 import java.time.Instant
 import java.time.temporal.ChronoUnit
 import kotlin.math.roundToInt
@@ -162,7 +163,7 @@ fun AnimeInfoBox(
                         // Cinematic hero scrim: top dark → transparent → bottom surface fade
                         drawRect(brush = CinematicTokens.heroScrim(scrimColor))
                     }
-                    .alpha(0.45f),
+                    .alpha(1f),
             )
         }
 
@@ -213,7 +214,6 @@ fun AnimeActionRow(
     onEditCategory: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
-
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -252,18 +252,33 @@ fun AnimeActionRow(
                     Icon(androidx.compose.material.icons.Icons.Default.MoreVert, "More anime actions")
                 }
                 androidx.compose.material3.DropdownMenu(showSecondary, { showSecondary = false }) {
-                    if (onEditIntervalClicked != null) DropdownMenuItem(
-                        text = { Text("Update schedule") },
-                        onClick = { showSecondary = false; onEditIntervalClicked() },
-                    )
-                    if (onWebViewClicked != null) DropdownMenuItem(
-                        text = { Text(stringResource(MR.strings.action_web_view)) },
-                        onClick = { showSecondary = false; onWebViewClicked() },
-                    )
-                    if (onWebViewLongClicked != null) DropdownMenuItem(
-                        text = { Text("Open in browser") },
-                        onClick = { showSecondary = false; onWebViewLongClicked() },
-                    )
+                    if (onEditIntervalClicked != null) {
+                        DropdownMenuItem(
+                            text = { Text("Update schedule") },
+                            onClick = {
+                                showSecondary = false
+                                onEditIntervalClicked()
+                            },
+                        )
+                    }
+                    if (onWebViewClicked != null) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(MR.strings.action_web_view)) },
+                            onClick = {
+                                showSecondary = false
+                                onWebViewClicked()
+                            },
+                        )
+                    }
+                    if (onWebViewLongClicked != null) {
+                        DropdownMenuItem(
+                            text = { Text("Open in browser") },
+                            onClick = {
+                                showSecondary = false
+                                onWebViewLongClicked()
+                            },
+                        )
+                    }
                 }
             }
         }
@@ -284,7 +299,7 @@ private fun CinematicTacticalButton(
         color = CinematicTokens.SurfaceContainer,
         border = BorderStroke(1.dp, CinematicTokens.SubtleBorder),
         modifier = modifier
-            .height(52.dp)
+            .heightIn(min = 52.dp)
             .combinedClickable(
                 role = Role.Button,
                 onClick = onClick,
@@ -360,7 +375,7 @@ fun ExpandableAnimeDescription(
 ) {
     Column(modifier = modifier) {
         val (expanded, onExpanded) = rememberSaveable {
-            mutableStateOf(defaultExpandState)
+            mutableStateOf(false)
         }
         val desc = description.takeIf { !it.isNullOrBlank() } ?: stringResource(MR.strings.description_placeholder)
         val trimmedDescription = remember(desc) {
@@ -369,8 +384,8 @@ fun ExpandableAnimeDescription(
 
         // Stitch Synopsis Module
         Surface(
-            shape = RoundedCornerShape(12.dp),
-            color = CinematicTokens.Surface,
+            shape = RoundedCornerShape(8.dp),
+            color = Color.Transparent,
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 6.dp)
@@ -379,7 +394,7 @@ fun ExpandableAnimeDescription(
                     onClick = { onExpanded(!expanded) },
                 ),
         ) {
-            Column(modifier = Modifier.padding(14.dp).animateContentSize(CinematicTokens.fastTween())) {
+            Column(modifier = Modifier.padding(vertical = 8.dp).animateContentSize(CinematicTokens.fastTween())) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -561,63 +576,22 @@ private fun AnimeAndSourceTitlesSmall(
     onRefreshAnilistTracking: (() -> Unit)? = null,
     onEditAnilistTracking: (() -> Unit)? = null,
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(start = 16.dp, top = appBarPadding + 56.dp, end = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-        verticalAlignment = Alignment.Bottom,
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
+            .padding(top = appBarPadding + 168.dp),
     ) {
-        val coverModel = if (anime.hasCustomCover(Injekt.get())) anime else anilistMedia?.coverImageUrl ?: anime
-        // 2:3 Vertical Poster Card
-        CinematicPosterCard(
-            width = 112.dp,
-            aspectRatio = CinematicTokens.PosterAspectRatio,
-            onClick = onCoverClick,
-            topBadge = {
-                Column {
-                    FeedbackMenu(FeedbackTarget.anime(anime))
-                }
-            },
-            bottomOverlay = anilistMedia?.format?.takeIf { it.isNotBlank() }?.let { format ->
-                {
-                    CinematicTag(
-                        text = format,
-                        backgroundColor = CinematicTokens.SurfaceContainerLowest.copy(alpha = 0.9f),
-                        textColor = CinematicTokens.AccentGold,
-                    )
-                }
-            },
-        ) {
-            AsyncImage(
-                model = ImageRequest.Builder(LocalContext.current)
-                    .data(coverModel)
-                    .crossfade(true)
-                    .build(),
-                contentDescription = stringResource(MR.strings.manga_cover),
-                contentScale = ContentScale.Crop,
-                filterQuality = FilterQuality.Medium,
-                modifier = Modifier.fillMaxSize(),
-            )
-        }
-
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
-        ) {
-            AnimeContentInfo(
-                title = anime.title,
-                author = anime.author,
-                artist = anime.artist,
-                status = anime.status,
-                sourceName = sourceName,
-                isStubSource = isStubSource,
-                doSearch = doSearch,
-                anilistMedia = anilistMedia,
-                anilistTrackingState = anilistTrackingState,
-                onRefreshAnilistTracking = onRefreshAnilistTracking,
-                onEditAnilistTracking = onEditAnilistTracking,
-            )
+        AnimeContentInfo(
+            title = anime.title, author = anime.author, artist = anime.artist,
+            status = anime.status, sourceName = sourceName, isStubSource = isStubSource,
+            doSearch = doSearch, anilistMedia = anilistMedia,
+            anilistTrackingState = anilistTrackingState,
+            onRefreshAnilistTracking = onRefreshAnilistTracking,
+            onEditAnilistTracking = onEditAnilistTracking,
+        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            androidx.compose.material3.TextButton(onClick = onCoverClick) { Text("Artwork") }
+            Spacer(Modifier.weight(1f))
+            FeedbackMenu(FeedbackTarget.anime(anime))
         }
     }
 }
@@ -646,8 +620,6 @@ private fun ColumnScope.AnimeContentInfo(
             color = CinematicTokens.TextPrimary,
             fontWeight = FontWeight.ExtraBold,
         ),
-        maxLines = 2,
-        overflow = TextOverflow.Ellipsis,
         modifier = Modifier.clickableNoIndication(
             onLongClick = {
                 if (title.isNotBlank()) {
@@ -659,80 +631,88 @@ private fun ColumnScope.AnimeContentInfo(
         textAlign = textAlign,
     )
 
+    val essentialMetadata = listOfNotNull(anilistMedia?.format, anilistMedia?.seasonYear?.toString())
+    if (essentialMetadata.isNotEmpty()) {
+        Text(
+            essentialMetadata.joinToString(" • "),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 4.dp),
+        )
+    }
     var metadataExpanded by rememberSaveable { mutableStateOf(false) }
     androidx.compose.material3.TextButton(onClick = { metadataExpanded = !metadataExpanded }) {
         Text(if (metadataExpanded) "Hide details" else "Details")
     }
     androidx.compose.animation.AnimatedVisibility(visible = metadataExpanded) {
         Column {
-    // Subtitle / Romaji / English Title
-    val altSubtitle = if (!anilistMedia?.romajiTitle.isNullOrBlank() && anilistMedia?.romajiTitle != title) {
-        anilistMedia?.romajiTitle
-    } else if (!anilistMedia?.englishTitle.isNullOrBlank() && anilistMedia?.englishTitle != title) {
-        anilistMedia?.englishTitle
-    } else {
-        null
-    }
-    if (altSubtitle != null) {
-        Text(
-            text = altSubtitle,
-            style = CinematicTokens.BodySmallStyle.copy(color = CinematicTokens.TextSecondary),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            textAlign = textAlign ?: TextAlign.Start,
-        )
-    }
+            // Subtitle / Romaji / English Title
+            val altSubtitle = if (!anilistMedia?.romajiTitle.isNullOrBlank() && anilistMedia?.romajiTitle != title) {
+                anilistMedia?.romajiTitle
+            } else if (!anilistMedia?.englishTitle.isNullOrBlank() && anilistMedia?.englishTitle != title) {
+                anilistMedia?.englishTitle
+            } else {
+                null
+            }
+            if (altSubtitle != null) {
+                Text(
+                    text = altSubtitle,
+                    style = CinematicTokens.BodySmallStyle.copy(color = CinematicTokens.TextSecondary),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = textAlign ?: TextAlign.Start,
+                )
+            }
 
-    // AniList Rating & Production Pill Row
-    FlowRow(
-        modifier = Modifier.padding(top = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        // Community Score rating badge
-        val score = anilistMedia?.averageScore
-        if (score != null && score > 0) {
-            val formattedScore = String.format(java.util.Locale.US, "%.1f", score / 10.0)
-            RatingBadge(score = formattedScore)
-        }
+            // AniList Rating & Production Pill Row
+            FlowRow(
+                modifier = Modifier.padding(top = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                // Community Score rating badge
+                val score = anilistMedia?.averageScore
+                if (score != null && score > 0) {
+                    val formattedScore = String.format(java.util.Locale.US, "%.1f", score / 10.0)
+                    RatingBadge(score = formattedScore)
+                }
 
-        // Status pill
-        val statusText = when (status) {
-            SAnime.ONGOING.toLong() -> stringResource(MR.strings.ongoing)
-            SAnime.COMPLETED.toLong() -> stringResource(MR.strings.completed)
-            SAnime.LICENSED.toLong() -> stringResource(MR.strings.licensed)
-            SAnime.PUBLISHING_FINISHED.toLong() -> stringResource(MR.strings.publishing_finished)
-            SAnime.CANCELLED.toLong() -> stringResource(MR.strings.cancelled)
-            SAnime.ON_HIATUS.toLong() -> stringResource(MR.strings.on_hiatus)
-            SAnime.UPCOMING.toLong() -> stringResource(AYMR.strings.upcoming)
-            else -> stringResource(MR.strings.unknown)
-        }
-        CinematicTag(
-            text = statusText,
-            backgroundColor = CinematicTokens.SurfaceContainer,
-            textColor = CinematicTokens.TextSecondary,
-        )
+                // Status pill
+                val statusText = when (status) {
+                    SAnime.ONGOING.toLong() -> stringResource(MR.strings.ongoing)
+                    SAnime.COMPLETED.toLong() -> stringResource(MR.strings.completed)
+                    SAnime.LICENSED.toLong() -> stringResource(MR.strings.licensed)
+                    SAnime.PUBLISHING_FINISHED.toLong() -> stringResource(MR.strings.publishing_finished)
+                    SAnime.CANCELLED.toLong() -> stringResource(MR.strings.cancelled)
+                    SAnime.ON_HIATUS.toLong() -> stringResource(MR.strings.on_hiatus)
+                    SAnime.UPCOMING.toLong() -> stringResource(AYMR.strings.upcoming)
+                    else -> stringResource(MR.strings.unknown)
+                }
+                CinematicTag(
+                    text = statusText,
+                    backgroundColor = CinematicTokens.SurfaceContainer,
+                    textColor = CinematicTokens.TextSecondary,
+                )
 
-        // Year pill
-        if (anilistMedia?.seasonYear != null) {
-            CinematicTag(
-                text = anilistMedia.seasonYear.toString(),
-                backgroundColor = CinematicTokens.SurfaceContainer,
-                textColor = CinematicTokens.TextSecondary,
-            )
-        }
+                // Year pill
+                if (anilistMedia?.seasonYear != null) {
+                    CinematicTag(
+                        text = anilistMedia.seasonYear.toString(),
+                        backgroundColor = CinematicTokens.SurfaceContainer,
+                        textColor = CinematicTokens.TextSecondary,
+                    )
+                }
 
-        // Studio / Author pill
-        val studio = author?.takeIf { it.isNotBlank() } ?: sourceName.takeIf { it.isNotBlank() }
-        if (studio != null) {
-            CinematicTag(
-                text = studio,
-                backgroundColor = CinematicTokens.SurfaceContainer,
-                textColor = CinematicTokens.PrimaryCoral,
-            )
-        }
-    }
-
+                // Studio / Author pill
+                val studio = author?.takeIf { it.isNotBlank() } ?: sourceName.takeIf { it.isNotBlank() }
+                if (studio != null) {
+                    CinematicTag(
+                        text = studio,
+                        backgroundColor = CinematicTokens.SurfaceContainer,
+                        textColor = CinematicTokens.PrimaryCoral,
+                    )
+                }
+            }
         }
     }
 

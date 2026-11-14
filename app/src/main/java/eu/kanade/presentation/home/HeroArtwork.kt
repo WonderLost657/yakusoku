@@ -21,9 +21,9 @@ import coil3.size.Precision
 import coil3.size.Scale
 import eu.kanade.domain.entries.anime.model.hasCustomBackground
 import eu.kanade.domain.entries.anime.model.hasCustomCover
-import eu.kanade.tachiyomi.data.coil.useBackground
 import eu.kanade.presentation.theme.CinematicTokens
 import eu.kanade.presentation.theme.cinematicMotionEnabled
+import eu.kanade.tachiyomi.data.coil.useBackground
 import eu.kanade.tachiyomi.ui.home.HomeMediaItem
 import tachiyomi.domain.entries.anime.interactor.GetAnime
 import uy.kohesive.injekt.Injekt
@@ -60,41 +60,36 @@ internal fun HeroArtwork(item: HomeMediaItem, modifier: Modifier = Modifier) {
 @Composable
 internal fun HeroArtworkLayers(banner: Any?, poster: Any?, modifier: Modifier = Modifier) {
     val context = LocalContext.current
-    val density = LocalDensity.current
     val motion = cinematicMotionEnabled()
-    var dimensions by remember(banner) { mutableStateOf<Pair<Int, Int>?>(null) }
-    val background = banner ?: poster
-    val request = remember(background, motion, context) {
-        (if (background is ImageRequest) background.newBuilder() else ImageRequest.Builder(context).data(background))
-            .size(2560, 1440).scale(Scale.FIT).precision(Precision.EXACT)
-            .crossfade(if (motion) CinematicTokens.DurationFastMs else 0).build()
-    }
+    var bannerFailed by remember(banner, poster) { mutableStateOf(false) }
     BoxWithConstraints(modifier.clipToBounds().testTag("hero_artwork")) {
-        Box(Modifier.fillMaxSize().testTag("hero_background").background(Brush.linearGradient(
-            listOf(CinematicTokens.CoralContainer, CinematicTokens.Surface, CinematicTokens.ElevatedSurface),
-        )))
-        val suitable = dimensions?.let {
-            canFillHero(it.first, it.second, with(density) { maxWidth.toPx() }, with(density) { maxHeight.toPx() })
-        } == true
-        val layered = poster != null && !suitable
-        // Never replace coverage with a fitted strip. The sharp layer retains aspect ratio;
-        // only its background extension is softened when a separate poster is available.
+        val density = LocalDensity.current
+        val width = with(density) { maxWidth.roundToPx() }.coerceAtLeast(1)
+        val height = with(density) { maxHeight.roundToPx() }.coerceAtLeast(1)
+        val request = remember(banner, poster, bannerFailed, width, height, motion, context) {
+            val image = if (bannerFailed) poster else banner ?: poster
+            (if (image is ImageRequest) image.newBuilder() else ImageRequest.Builder(context).data(image))
+                .size(width, height).scale(Scale.FILL)
+                .crossfade(if (motion) CinematicTokens.DurationFastMs else 0).build()
+        }
+        Box(Modifier.fillMaxSize().testTag("hero_background").background(CinematicTokens.SurfaceContainerLowest))
         AsyncImage(
             model = request,
+            onError = { bannerFailed = true },
+            onSuccess = { result ->
+                // A very wide remote banner cannot compose a tall phone stage. Prefer the real
+                // poster rather than adding a fitted poster and a costly blurred extension.
+                // Explicit custom artwork (Anime/ImageRequest) keeps the user's choice.
+                if (!bannerFailed && banner is String && poster != null && banner != poster &&
+                    !canFillHero(result.result.image.width, result.result.image.height, width.toFloat(), height.toFloat())
+                ) {
+                    bannerFailed = true
+                }
+            },
             contentDescription = null,
             contentScale = ContentScale.Crop,
-            onSuccess = { dimensions = it.result.image.width to it.result.image.height },
-            modifier = Modifier.fillMaxSize().testTag("hero_covering_image").then(
-                if (layered) Modifier.graphicsLayer { scaleX = 1.1f; scaleY = 1.1f }.blur(16.dp) else Modifier),
+            alignment = Alignment.TopCenter,
+            modifier = Modifier.fillMaxSize().testTag("hero_covering_image"),
         )
-        if (layered) {
-            AsyncImage(
-                model = poster,
-                contentDescription = null,
-                contentScale = ContentScale.Fit,
-                alignment = Alignment.CenterEnd,
-                modifier = Modifier.testTag("hero_foreground").fillMaxHeight(0.94f).fillMaxWidth(0.84f).align(Alignment.TopEnd),
-            )
-        }
     }
 }

@@ -16,9 +16,6 @@
 
 package eu.kanade.tachiyomi.ui.discovery
 
-import eu.kanade.presentation.theme.cinematicCardAction
-
-import eu.kanade.presentation.feedback.MediaFeedbackMenu
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -82,6 +79,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
+import eu.kanade.presentation.feedback.MediaFeedbackMenu
 import eu.kanade.presentation.theme.CinematicBadge
 import eu.kanade.presentation.theme.CinematicBadgeVariant
 import eu.kanade.presentation.theme.CinematicEmptyState
@@ -93,6 +91,7 @@ import eu.kanade.presentation.theme.CinematicPosterPlaceholder
 import eu.kanade.presentation.theme.CinematicPrimaryButton
 import eu.kanade.presentation.theme.CinematicTokens
 import eu.kanade.presentation.theme.RatingBadge
+import eu.kanade.presentation.theme.cinematicCardAction
 import eu.kanade.tachiyomi.ui.home.HomeMediaItem
 import java.util.Calendar
 
@@ -115,7 +114,8 @@ fun DiscoveryCategoryChipsRow(
                 label = category.displayName,
                 modifier = Modifier.semantics {
                     role = Role.Tab
-                    contentDescription = "${category.displayName} category, ${if (isSelected) "selected" else "not selected"}"
+                    contentDescription =
+                        "${category.displayName} category, ${if (isSelected) "selected" else "not selected"}"
                 },
             )
         }
@@ -217,7 +217,14 @@ private fun SubFilterChip(
 ) {
     val containerColor = if (selected) CinematicTokens.PrimaryCoral.copy(alpha = 0.22f) else CinematicTokens.Surface
     val contentColor = if (selected) CinematicTokens.PrimaryCoral else CinematicTokens.TextSecondary
-    val borderStroke = if (selected) BorderStroke(1.dp, CinematicTokens.PrimaryCoral) else BorderStroke(1.dp, CinematicTokens.SubtleBorder)
+    val borderStroke = if (selected) {
+        BorderStroke(
+            1.dp,
+            CinematicTokens.PrimaryCoral,
+        )
+    } else {
+        BorderStroke(1.dp, CinematicTokens.SubtleBorder)
+    }
 
     Surface(
         modifier = modifier
@@ -243,132 +250,8 @@ private fun SubFilterChip(
 }
 
 @Composable
-fun DiscoveryGridCard(
-    item: HomeMediaItem,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .cinematicCardAction(item.title, onClick)
-
-            .semantics {
-                role = Role.Button
-                contentDescription = "${item.title}, ${item.format ?: "Anime"}, score ${item.score ?: "unrated"}"
-            },
-    ) {
-        CinematicPosterCard(
-            modifier = Modifier.fillMaxWidth(),
-            aspectRatio = CinematicTokens.PosterAspectRatio,
-            onClick = null,
-            topBadge = {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 4.dp, vertical = 4.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    MediaFeedbackMenu(item)
-                    if (item.score != null) {
-                        RatingBadge(score = item.score)
-                    } else {
-                        Spacer(modifier = Modifier.size(1.dp))
-                    }
-
-                }
-            },
-            bottomOverlay = {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 6.dp, vertical = 4.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    item.year?.let {
-                        Text(
-                            text = it,
-                            style = TextStyle(
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = CinematicTokens.TextPrimary,
-                            ),
-                        )
-                    }
-                    item.format?.let {
-                        Text(
-                            text = it,
-                            style = TextStyle(
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Normal,
-                                color = CinematicTokens.TextSecondary,
-                            ),
-                        )
-                    }
-                }
-            },
-        ) {
-            if (!item.coverUrl.isNullOrEmpty()) {
-                AsyncImage(
-                    model = item.coverUrl,
-                    contentDescription = null,
-                    modifier = Modifier.fillMaxSize(),
-                    contentScale = ContentScale.Crop,
-                    filterQuality = FilterQuality.Medium,
-                )
-            } else {
-                CinematicPosterPlaceholder(modifier = Modifier.fillMaxSize())
-            }
-        }
-
-        Spacer(modifier = Modifier.height(6.dp))
-
-        Text(
-            text = item.title,
-            style = CinematicTokens.AnimeTitleSmallStyle.copy(fontSize = 13.sp),
-            color = CinematicTokens.TextPrimary,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
-
-        if (!item.explanation.isNullOrBlank()) {
-            Spacer(modifier = Modifier.height(2.dp))
-            Text(
-                text = item.explanation,
-                style = CinematicTokens.LabelMediumStyle.copy(
-                    fontSize = 11.sp,
-                    color = CinematicTokens.PrimaryCoral,
-                    fontWeight = FontWeight.Medium,
-                ),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        } else if (!item.studio.isNullOrBlank()) {
-            Spacer(modifier = Modifier.height(2.dp))
-            Text(
-                text = item.studio,
-                style = CinematicTokens.LabelMediumStyle.copy(
-                    fontSize = 11.sp,
-                    color = CinematicTokens.TextMuted,
-                ),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        } else if (item.genres.isNotEmpty()) {
-            Spacer(modifier = Modifier.height(2.dp))
-            Text(
-                text = item.genres.take(2).joinToString(" • "),
-                style = CinematicTokens.LabelMediumStyle.copy(
-                    fontSize = 11.sp,
-                    color = CinematicTokens.TextMuted,
-                ),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-    }
+fun DiscoveryGridCard(item: HomeMediaItem, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    eu.kanade.presentation.home.AnimeCatalogCard(item, onClick, modifier)
 }
 
 @Composable

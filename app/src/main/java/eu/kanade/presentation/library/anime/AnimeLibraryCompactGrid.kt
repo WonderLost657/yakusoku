@@ -52,7 +52,6 @@ fun AnimeLibraryCompactGrid(
                     lastModified = anime.coverLastModified,
                 ),
                 coverBadgeStart = {
-                    DownloadsBadge(count = libraryItem.downloadCount)
                     UnviewedBadge(count = libraryItem.unseenCount)
                 },
                 coverBadgeEnd = {

@@ -43,10 +43,10 @@ import cafe.adriel.voyager.navigator.currentOrThrow
 import eu.kanade.domain.auth.model.AuthState
 import eu.kanade.domain.auth.service.AuthManager
 import eu.kanade.domain.auth.service.AuthPreferences
-import eu.kanade.tachiyomi.data.auth.AuthClient
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.util.LocalBackPress
 import eu.kanade.presentation.util.Screen
+import eu.kanade.tachiyomi.data.auth.AuthClient
 import kotlinx.coroutines.launch
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.ScrollbarLazyColumn
@@ -265,7 +265,7 @@ private fun GuestStatusCard(
             }
 
             Text(
-                text = "You are using Yakusoku as a guest. All features (Home, Search, AniDB catalog, stream playback, and AniList synchronization) remain fully operational and saved offline on your device.",
+                text = "Explore anime and keep your library and watch history on this device. Sign in to synchronize supported account preferences.",
                 style = MaterialTheme.typography.bodyMedium,
             )
 
@@ -368,7 +368,11 @@ private fun AuthenticatedUserCard(
                     onClick = onRefreshClick,
                     modifier = Modifier.weight(1f),
                 ) {
-                    Icon(imageVector = Icons.Outlined.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Icon(
+                        imageVector = Icons.Outlined.Refresh,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                    )
                     Spacer(modifier = Modifier.size(6.dp))
                     Text(text = "Refresh")
                 }
@@ -376,7 +380,11 @@ private fun AuthenticatedUserCard(
                     onClick = onLogoutClick,
                     modifier = Modifier.weight(1f),
                 ) {
-                    Icon(imageVector = Icons.Outlined.Logout, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Icon(
+                        imageVector = Icons.Outlined.Logout,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                    )
                     Spacer(modifier = Modifier.size(6.dp))
                     Text(text = stringResource(MR.strings.logout))
                 }
@@ -501,7 +509,11 @@ private fun BackendUnavailableUserCard(
                     onClick = onRetryClick,
                     modifier = Modifier.weight(1f),
                 ) {
-                    Icon(imageVector = Icons.Outlined.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Icon(
+                        imageVector = Icons.Outlined.Refresh,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                    )
                     Spacer(modifier = Modifier.size(6.dp))
                     Text(text = "Retry")
                 }
@@ -509,7 +521,11 @@ private fun BackendUnavailableUserCard(
                     onClick = onLogoutClick,
                     modifier = Modifier.weight(1f),
                 ) {
-                    Icon(imageVector = Icons.Outlined.Logout, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Icon(
+                        imageVector = Icons.Outlined.Logout,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                    )
                     Spacer(modifier = Modifier.size(6.dp))
                     Text(text = stringResource(MR.strings.logout))
                 }
@@ -572,7 +588,13 @@ private fun AuthBackendInfoCard(
                 Text(
                     text = "Health: $healthStatus",
                     style = MaterialTheme.typography.bodySmall,
-                    color = if (healthStatus?.contains("Healthy") == true) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                    color = if (healthStatus?.contains("Healthy") ==
+                        true
+                    ) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.error
+                    },
                 )
             }
 

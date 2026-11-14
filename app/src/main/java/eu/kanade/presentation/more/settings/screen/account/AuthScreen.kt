@@ -207,16 +207,6 @@ data class AuthScreen(
                                 style = CinematicTokens.brandHeadingStyle(),
                                 color = MaterialTheme.colorScheme.onSurface,
                             )
-                            Text(
-                                text = "— 約束 —",
-                                style = CinematicTokens.brandJapaneseSubtitleStyle(),
-                                modifier = Modifier.padding(top = 2.dp, bottom = 8.dp),
-                            )
-                            Text(
-                                text = "Cinematic Anime Streaming",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.primary,
-                            )
                             Spacer(modifier = Modifier.height(12.dp))
                             Text(
                                 text = "Sign in to synchronize your profile and preferences, or continue seamlessly as a guest with full local library features.",
@@ -517,7 +507,13 @@ data class AuthScreen(
                                     Text(
                                         text = strength,
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = if (password.length < 6) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+                                        color = if (password.length <
+                                            6
+                                        ) {
+                                            MaterialTheme.colorScheme.error
+                                        } else {
+                                            MaterialTheme.colorScheme.primary
+                                        },
                                     )
                                 }
                             },
@@ -718,7 +714,8 @@ data class AuthScreen(
                                         if (result.isSuccess) {
                                             recoverySent = true
                                         } else {
-                                            clientValidationError = result.exceptionOrNull()?.message ?: "Failed to send reset link."
+                                            clientValidationError =
+                                                result.exceptionOrNull()?.message ?: "Failed to send reset link."
                                         }
                                     }
                                 },

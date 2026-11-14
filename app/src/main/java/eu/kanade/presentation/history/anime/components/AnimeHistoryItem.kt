@@ -112,15 +112,6 @@ fun AnimeHistoryItem(
                         modifier = Modifier.size(20.dp),
                     )
                 }
-
-                // Progress accent line at bottom of thumbnail
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .fillMaxWidth()
-                        .height(3.dp)
-                        .background(CinematicTokens.PrimaryCoral),
-                )
             }
 
             // Anime & Episode Metadata

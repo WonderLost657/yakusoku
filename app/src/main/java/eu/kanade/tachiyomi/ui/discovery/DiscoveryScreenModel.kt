@@ -16,17 +16,13 @@
 
 package eu.kanade.tachiyomi.ui.discovery
 
-import eu.kanade.domain.feedback.recommendationChanges
-import eu.kanade.domain.feedback.FeedbackRepository
-import kotlinx.coroutines.flow.drop
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.ensureActive
-import kotlin.coroutines.coroutineContext
 import android.content.Context
 import cafe.adriel.voyager.core.model.StateScreenModel
 import cafe.adriel.voyager.core.model.screenModelScope
 import cafe.adriel.voyager.navigator.Navigator
 import eu.kanade.domain.entries.anime.model.toDomainAnime
+import eu.kanade.domain.feedback.FeedbackRepository
+import eu.kanade.domain.feedback.recommendationChanges
 import eu.kanade.domain.recommendation.service.RecommendationPreferences
 import eu.kanade.tachiyomi.animesource.builtin.animekai.AnimeKaiSource
 import eu.kanade.tachiyomi.animesource.model.SAnime
@@ -42,6 +38,9 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -58,6 +57,7 @@ import tachiyomi.domain.source.anime.service.AnimeSourceManager
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import java.util.Calendar
+import kotlin.coroutines.coroutineContext
 
 class DiscoveryScreenModel(
     private val candidateCatalogRepository: CandidateCatalogRepository = CandidateCatalogRepository.SHARED_INSTANCE,
@@ -78,14 +78,16 @@ class DiscoveryScreenModel(
 
     init {
         selectCategory(DiscoveryCategory.RECOMMENDED)
-        feedbackRepository?.let { repo -> modelScope.launch {
-            repo.state.recommendationChanges(repo.deviceId).drop(1).collectLatest {
-                if (state.value.selectedCategory == DiscoveryCategory.RECOMMENDED) {
-                    activeJob?.cancel()
-                    activeJob = modelScope.launch { loadRecommendedData(refresh = false, feedbackOnly = true) }
+        feedbackRepository?.let { repo ->
+            modelScope.launch {
+                repo.state.recommendationChanges(repo.deviceId).drop(1).collectLatest {
+                    if (state.value.selectedCategory == DiscoveryCategory.RECOMMENDED) {
+                        activeJob?.cancel()
+                        activeJob = modelScope.launch { loadRecommendedData(refresh = false, feedbackOnly = true) }
+                    }
                 }
             }
-        } }
+        }
     }
 
     fun selectCategory(category: DiscoveryCategory) {
@@ -151,7 +153,12 @@ class DiscoveryScreenModel(
     }
 
     fun selectSeason(season: AnimeSeason, year: Int) {
-        if (state.value.selectedSeason == season && state.value.selectedYear == year && state.value.items.isNotEmpty()) return
+        if (state.value.selectedSeason == season &&
+            state.value.selectedYear == year &&
+            state.value.items.isNotEmpty()
+        ) {
+            return
+        }
         activeJob?.cancel()
         mutableState.update {
             it.copy(
@@ -198,8 +205,14 @@ class DiscoveryScreenModel(
             try {
                 val newItems = when (current.selectedCategory) {
                     DiscoveryCategory.RECOMMENDED -> emptyList()
-                    DiscoveryCategory.TRENDING -> candidateCatalogRepository.fetchCuratedCollection("TRENDING", page = nextPage)
-                    DiscoveryCategory.POPULAR -> candidateCatalogRepository.fetchCuratedCollection("POPULARITY", page = nextPage)
+                    DiscoveryCategory.TRENDING -> candidateCatalogRepository.fetchCuratedCollection(
+                        "TRENDING",
+                        page = nextPage,
+                    )
+                    DiscoveryCategory.POPULAR -> candidateCatalogRepository.fetchCuratedCollection(
+                        "POPULARITY",
+                        page = nextPage,
+                    )
                     DiscoveryCategory.GENRES -> {
                         val genre = current.selectedGenre ?: DiscoveryDefaults.GENRES.first()
                         candidateCatalogRepository.fetchGenreCandidates(genre, page = nextPage)
@@ -272,9 +285,17 @@ class DiscoveryScreenModel(
 
             val allCandidates = candidateCatalogRepository.getCandidates()
             val libraryList: List<LibraryAnime> = runCatching { getLibraryAnime.await() }.getOrDefault(emptyList())
-            val historyList: List<AnimeHistoryWithRelations> = runCatching { getAnimeHistory.subscribe("").first() }.getOrDefault(emptyList())
+            val historyList: List<AnimeHistoryWithRelations> = runCatching {
+                getAnimeHistory.subscribe("").first()
+            }.getOrDefault(emptyList())
             val feedback = feedbackRepository?.state?.value
-            val dismissedIds: Set<String> = if (feedback != null && feedback.account != "guest") emptySet() else runCatching { recommendationPreferences.dismissedAnimeIds().get() }.getOrDefault(emptySet())
+            val dismissedIds: Set<String> = if (feedback != null &&
+                feedback.account != "guest"
+            ) {
+                emptySet()
+            } else {
+                runCatching { recommendationPreferences.dismissedAnimeIds().get() }.getOrDefault(emptySet())
+            }
             val localAnimeMap: Map<Long, Anime> = libraryList.associate { it.anime.id to it.anime }
 
             val defaultDispatcher = if (ioDispatcher == Dispatchers.IO) Dispatchers.Default else ioDispatcher
@@ -287,13 +308,19 @@ class DiscoveryScreenModel(
                     fallbackPool = allCandidates.take(20),
                     dismissedAnimeIds = dismissedIds,
                     feedback = feedback?.document?.records?.values.orEmpty(),
-                    remoteModels = feedback?.document?.remoteModels?.filterKeys { it != feedbackRepository?.deviceId }?.values.orEmpty(),
+                    remoteModels = feedback?.document?.remoteModels?.filterKeys {
+                        it != feedbackRepository?.deviceId
+                    }?.values.orEmpty(),
                     limit = 30,
                 )
             }
 
             coroutineContext.ensureActive()
-            if (feedback?.account != feedbackRepository?.state?.value?.account || state.value.selectedCategory != DiscoveryCategory.RECOMMENDED) return
+            if (feedback?.account != feedbackRepository?.state?.value?.account ||
+                state.value.selectedCategory != DiscoveryCategory.RECOMMENDED
+            ) {
+                return
+            }
             mutableState.update {
                 it.copy(
                     isLoading = false,
@@ -415,7 +442,9 @@ class DiscoveryScreenModel(
                                 format = "Anime",
                                 year = null,
                                 status = null,
-                                genres = sAnime.genre?.split(",")?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty(),
+                                genres = sAnime.genre?.split(",")?.map {
+                                    it.trim()
+                                }?.filter { it.isNotEmpty() }.orEmpty(),
                                 studio = sAnime.author?.takeIf { it.isNotBlank() } ?: studio,
                             )
                         }
@@ -495,7 +524,7 @@ class DiscoveryScreenModel(
         }
     }
 
-    fun playOrResolveAnime(item: HomeMediaItem, context: Context, navigator: Navigator) {
+    fun playOrResolveAnime(item: HomeMediaItem, context: Context, navigator: Navigator, resumePlayback: Boolean = true) {
         modelScope.launch {
             try {
                 var localId = item.localAnimeId
@@ -503,7 +532,8 @@ class DiscoveryScreenModel(
                     val library = runCatching { getLibraryAnime.await() }.getOrDefault(emptyList())
                     val matchingLib = library.firstOrNull {
                         it.anime.title.equals(item.title, ignoreCase = true) ||
-                            recommendationEngine.normalizeTitle(it.anime.title) == recommendationEngine.normalizeTitle(item.title)
+                            recommendationEngine.normalizeTitle(it.anime.title) ==
+                            recommendationEngine.normalizeTitle(item.title)
                     }
                     localId = matchingLib?.anime?.id
                 }
@@ -511,7 +541,7 @@ class DiscoveryScreenModel(
                 if (localId != null) {
                     val history = runCatching { getAnimeHistory.await(localId) }.getOrNull()
                     val lastHistory = history?.maxByOrNull { it.seenAt?.time ?: 0L }
-                    if (lastHistory != null) {
+                    if (resumePlayback && lastHistory != null) {
                         val intent = PlayerActivity.newIntent(context, localId, lastHistory.episodeId)
                         context.startActivity(intent)
                         return@launch
@@ -541,7 +571,12 @@ class DiscoveryScreenModel(
                 val normTarget = recommendationEngine.normalizeTitle(item.title)
                 val matchedAnime = searchResult.animes.firstOrNull { sAnime ->
                     val normCandidate = recommendationEngine.normalizeTitle(sAnime.title)
-                    normTarget.isNotEmpty() && (normTarget == normCandidate || normCandidate.contains(normTarget) || normTarget.contains(normCandidate))
+                    normTarget.isNotEmpty() &&
+                        (
+                            normTarget == normCandidate ||
+                                normCandidate.contains(normTarget) ||
+                                normTarget.contains(normCandidate)
+                            )
                 }
                 if (matchedAnime != null) {
                     val localAnime = networkToLocalAnime.await(matchedAnime.toDomainAnime(AnimeKaiSource.ID))

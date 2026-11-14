@@ -125,6 +125,10 @@ fun PlayerControls(
     val indexedChapters by viewModel.chapters.collectAsState()
     val currentBrightness by viewModel.currentBrightness.collectAsState()
 
+    val accessibilityManager = androidx.compose.ui.platform.LocalAccessibilityManager.current
+    val activeSheet by viewModel.sheetShown.collectAsState()
+    val activePanel by viewModel.panelShown.collectAsState()
+    val activeDialog by viewModel.dialogShown.collectAsState()
     val playerTimeToDisappear by playerPreferences.playerTimeToDisappear().collectAsState()
     var resetControls by remember { mutableStateOf(true) }
 
@@ -139,9 +143,24 @@ fun PlayerControls(
         paused,
         isSeeking,
         resetControls,
+        activeSheet,
+        activePanel,
+        activeDialog,
     ) {
-        if (controlsShown && !paused && !isSeeking) {
-            delay(playerTimeToDisappear.toLong())
+        if (controlsShown &&
+            !paused &&
+            !isSeeking &&
+            activeSheet == Sheets.None &&
+            activePanel == Panels.None &&
+            activeDialog == Dialogs.None
+        ) {
+            val timeout = accessibilityManager?.calculateRecommendedTimeoutMillis(
+                playerTimeToDisappear.toLong(),
+                containsIcons = true,
+                containsText = true,
+                containsControls = true,
+            ) ?: playerTimeToDisappear.toLong()
+            delay(timeout)
             viewModel.hideControls()
         }
     }
@@ -499,7 +518,11 @@ fun PlayerControls(
                     val feedbackAnime by viewModel.currentAnime.collectAsState()
                     val feedbackEpisode by viewModel.currentEpisode.collectAsState()
                     TopRightPlayerControls(
-                        feedback = { feedbackAnime?.id?.let { eu.kanade.presentation.feedback.LocalFeedbackMenu(it, feedbackEpisode?.id) } },
+                        feedback = {
+                            feedbackAnime?.id?.let {
+                                eu.kanade.presentation.feedback.LocalFeedbackMenu(it, feedbackEpisode?.id)
+                            }
+                        },
                         autoPlayEnabled = autoPlayEnabled,
                         onToggleAutoPlay = { viewModel.setAutoPlay(it) },
                         onSubtitlesClick = { viewModel.showSheet(Sheets.SubtitleTracks) },
@@ -520,11 +543,7 @@ fun PlayerControls(
                             )
                         },
                         playbackSpeed = playbackSpeed,
-                        onPlaybackSpeedClick = {
-                            val newSpeed = if (playbackSpeed >= 2) 0.25f else playbackSpeed + 0.25f
-                            MPVLib.setPropertyDouble("speed", newSpeed.toDouble())
-                            playerPreferences.playerSpeed().set(newSpeed)
-                        },
+                        onPlaybackSpeedClick = { viewModel.showSheet(Sheets.PlaybackSpeed) },
                         onPlaybackSpeedLongClick = { viewModel.showSheet(Sheets.PlaybackSpeed) },
                         onEpisodesClick = { viewModel.showEpisodeListDialog() },
                         onMoreClick = { viewModel.showSheet(Sheets.More) },
@@ -725,11 +744,11 @@ fun PlayerControls(
 }
 
 fun <T> playerControlsExitAnimationSpec(): FiniteAnimationSpec<T> = tween(
-    durationMillis = 300,
+    durationMillis = 160,
     easing = FastOutSlowInEasing,
 )
 
 fun <T> playerControlsEnterAnimationSpec(): FiniteAnimationSpec<T> = tween(
-    durationMillis = 100,
+    durationMillis = 180,
     easing = LinearOutSlowInEasing,
 )

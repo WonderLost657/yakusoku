@@ -72,12 +72,11 @@ fun EpisodeListDialog(
     onDismissRequest: () -> Unit,
 ) {
     val context = LocalContext.current
-    val itemScrollIndex = (episodeList.size - currentEpisodeIndex) - 1
+    val itemScrollIndex = ((episodeList.size - currentEpisodeIndex) - 1).coerceAtLeast(0)
     val episodeListState = rememberLazyListState(initialFirstVisibleItemIndex = itemScrollIndex)
 
-    PlayerDialog(
+    PlayerEpisodeDrawer(
         title = stringResource(AYMR.strings.episodes),
-        modifier = Modifier.fillMaxHeight(fraction = 0.8F).fillMaxWidth(fraction = 0.8F),
         onDismissRequest = onDismissRequest,
     ) {
         VerticalFastScroller(
@@ -93,7 +92,7 @@ fun EpisodeListDialog(
                     contentType = { "episode" },
                 ) { episode ->
 
-                    val isCurrentEpisode = episode.id == episodeList[currentEpisodeIndex].id
+                    val isCurrentEpisode = episode.id == episodeList.getOrNull(currentEpisodeIndex)?.id
 
                     val title = if (displayMode == Anime.EPISODE_DISPLAY_NUMBER) {
                         stringResource(
@@ -165,7 +164,7 @@ private fun EpisodeListItem(
             .fillMaxWidth()
             .padding(vertical = 3.dp, horizontal = 2.dp)
             .clickable(onClick = { onEpisodeClicked(episode.id) }),
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(8.dp),
         color = if (isCurrentEpisode) {
             CinematicTokens.CoralContainer.copy(alpha = 0.5f)
         } else {
