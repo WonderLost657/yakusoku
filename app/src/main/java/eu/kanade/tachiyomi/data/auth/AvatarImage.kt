@@ -66,3 +66,13 @@ internal suspend fun encodeAvatar(bitmap: Bitmap): ByteArray = withContext(Dispa
         out.toByteArray().also { require(it.size <= 1_048_576) { "Profile image exceeds 1 MB." } }
     }
 }
+
+/** Bound downloads as well as picker input; another client may have uploaded a large image. */
+internal fun decodeAvatar(bytes: ByteArray): Bitmap? {
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+    if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+    var sample = 1
+    while (maxOf(bounds.outWidth, bounds.outHeight) / sample > 512) sample *= 2
+    return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample })
+}

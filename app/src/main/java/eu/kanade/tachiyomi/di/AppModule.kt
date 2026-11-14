@@ -261,6 +261,7 @@ class AppModule(val app: Application) : InjektModule {
                     // Authentication bodies and bearer headers must never reach provider logging interceptors.
                     interceptors().clear()
                     networkInterceptors().clear()
+                    callTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
                 }.build(),
                 authPreferences = get(),
                 json = get(),
@@ -292,6 +293,7 @@ class AppModule(val app: Application) : InjektModule {
                     // Authentication bodies and bearer headers must never reach provider logging interceptors.
                     interceptors().clear()
                     networkInterceptors().clear()
+                    callTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
                 }.build(),
                 authPreferences = get(),
                 json = get(),

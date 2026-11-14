@@ -37,6 +37,7 @@ import eu.kanade.presentation.util.LocalBackPress
 import eu.kanade.presentation.util.Screen
 import eu.kanade.tachiyomi.data.auth.*
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import tachiyomi.presentation.core.components.material.Scaffold
@@ -123,13 +124,13 @@ internal fun AccountEditor(user: AuthUser, manager: AuthManager, padding: Paddin
     LaunchedEffect(user.id, user.avatarUrl) {
         avatar = null
         if (user.avatarUrl != null) manager.loadAvatar(user.id).onSuccess { bytes ->
-            avatar = withContext(Dispatchers.Default) { BitmapFactory.decodeByteArray(bytes, 0, bytes.size) }
+            avatar = withContext(Dispatchers.Default) { decodeAvatar(bytes) }
         }
     }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) scope.launch {
             busy = true
-            try { selected = prepareAvatar(context, uri) } catch (e: Exception) { message = accountError(e) }
+            try { selected = prepareAvatar(context, uri) } catch (e: CancellationException) { throw e } catch (e: Exception) { message = accountError(e) }
             finally { busy = false }
         }
     }
@@ -141,7 +142,9 @@ internal fun AccountEditor(user: AuthUser, manager: AuthManager, padding: Paddin
                 val result = action()
                 if (result.isSuccess) { message = success; editor = null; selected = null }
                 else message = accountError(requireNotNull(result.exceptionOrNull()))
-            } finally { busy = false }
+            } catch (e: CancellationException) { throw e }
+            catch (e: Exception) { message = accountError(e) }
+            finally { busy = false }
         }
     }
     LazyColumn(contentPadding = padding, verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxSize()) {
