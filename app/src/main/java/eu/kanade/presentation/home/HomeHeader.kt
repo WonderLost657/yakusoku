@@ -16,6 +16,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -27,12 +28,14 @@ import eu.kanade.tachiyomi.R
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
 
+internal val homeHeaderScrimStops = listOf(Color.Black.copy(alpha = 0.55f), Color.Transparent)
+
 /** Home-only overlay. The host applies status-bar insets once, to artwork and header together. */
 @Composable
 fun HomeHeader(onSettings: () -> Unit, modifier: Modifier = Modifier) {
     Row(
         modifier.fillMaxWidth().testTag("home_header")
-            .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.55f), Color.Transparent)))
+            .background(Brush.verticalGradient(homeHeaderScrimStops))
             .heightIn(min = 64.dp).padding(horizontal = 16.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -46,7 +49,9 @@ fun HomeHeader(onSettings: () -> Unit, modifier: Modifier = Modifier) {
             Text(
                 "Yakusoku",
                 style = CinematicTokens.BrandWordmarkStyle.copy(
-                    fontSize = 24.sp, lineHeight = 30.sp, fontWeight = FontWeight.SemiBold,
+                    // The wordmark is brand artwork; keep its geometry stable with a spoken accessible name.
+                    fontSize = with(LocalDensity.current) { 24.dp.toSp() },
+                    lineHeight = with(LocalDensity.current) { 30.dp.toSp() }, fontWeight = FontWeight.SemiBold,
                     letterSpacing = (-0.6).sp, color = Color(0xFFFAF7FF),
                     shadow = Shadow(Color.Black.copy(alpha = 0.4f), Offset(0f, 1f), 4f),
                 ),

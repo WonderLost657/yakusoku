@@ -28,4 +28,21 @@ class HeroArtworkTest {
         assertFalse(canFillHero(0, 400, 1080f, 1260f))
         assertFalse(canFillHero(4000, 400, 320f, 400f))
     }
+    @Test fun `blank custom and remote artwork cannot mask a valid poster`() {
+        assertEquals(null to "poster", heroArtworkSources(" ", "", "  ", "poster"))
+    }
+    @Test fun `banner only source survives absence of poster`() {
+        assertEquals("banner" to null, heroArtworkSources(null, null, "banner", null))
+    }
+    @Test fun `a tiny poster cannot replace a better banner merely because it is portrait`() {
+        assertTrue(heroArtworkScore(1900, 400, 1080, 1000) > heroArtworkScore(230, 345, 1080, 1000))
+    }
+    @Test fun `sufficient portrait beats panoramic crop on a tall phone stage`() {
+        assertTrue(heroArtworkScore(1200, 1600, 1080, 1000) > heroArtworkScore(1900, 400, 1080, 1000))
+    }
+    @Test fun `small poster is fitted without enlargement and sufficient art may fill`() {
+        assertEquals(androidx.compose.ui.layout.ContentScale.Inside, heroContentScale(230, 345, 1080, 1000))
+        assertEquals(androidx.compose.ui.layout.ContentScale.Crop, heroContentScale(1600, 900, 1280, 720))
+    }
+
 }

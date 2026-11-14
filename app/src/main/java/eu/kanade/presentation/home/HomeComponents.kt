@@ -162,8 +162,7 @@ fun AnimeSpotlightCarousel(
         }
         val fontScale = density.fontScale.coerceAtLeast(1f)
         val actionRows = if (fontScale > 1.3f) 2 else 1
-        val contentHeight = stage *
-            0.52f +
+        val contentHeight = maxOf(88f, stage * 0.52f) +
             with(density) { titleHeight.toDp().value } +
             24f *
             fontScale +

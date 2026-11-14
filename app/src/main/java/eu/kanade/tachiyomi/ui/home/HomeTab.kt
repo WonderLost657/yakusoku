@@ -143,7 +143,10 @@ data object HomeTab : Tab {
                         LazyColumn(
                             modifier = Modifier.fillMaxSize(),
                             verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(16.dp),
-                            contentPadding = PaddingValues(bottom = bottomClearance),
+                            contentPadding = PaddingValues(
+                                top = if (state.spotlight.isEmpty() && state.heroItem == null) 64.dp else 0.dp,
+                                bottom = bottomClearance,
+                            ),
                         ) {
                             // 1. Featured Spotlight Carousel
                             if (state.spotlight.isNotEmpty()) {
