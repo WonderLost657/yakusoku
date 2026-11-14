@@ -181,9 +181,6 @@ data object HomeTab : Tab {
                             if (state.continueWatching.isNotEmpty()) {
                                 item(key = "continue_watching") {
                                     ContinueWatchingRail(
-                                        onHistoryClick = {
-                                            scope.launch { HomeScreen.openTab(HomeScreen.Tab.History) }
-                                        },
                                         items = state.continueWatching,
                                         onItemClick = { item ->
                                             screenModel.openAnimeDetails(item.animeId, navigator)

@@ -415,16 +415,12 @@ fun ContinueWatchingRail(
     onItemClick: (ContinueWatchingItem) -> Unit,
     onResumeClick: (ContinueWatchingItem) -> Unit,
     modifier: Modifier = Modifier,
-    onHistoryClick: (() -> Unit)? = null,
 ) {
     if (items.isEmpty()) return
 
     Column(modifier = modifier.fillMaxWidth()) {
         SectionHeader(
             title = stringResource(AYMR.strings.home_continue_watching),
-            actionText = if (onHistoryClick != null) "History" else null,
-            onActionClick = onHistoryClick,
-
         )
         LazyRow(
             contentPadding = PaddingValues(horizontal = 16.dp),

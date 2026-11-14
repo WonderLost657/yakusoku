@@ -477,7 +477,7 @@ class MainActivity : BaseActivity() {
                 HomeScreen.Tab.AnimeLib(idToOpen)
             }
             Constants.SHORTCUT_UPDATES -> HomeScreen.Tab.Updates
-            Constants.SHORTCUT_HISTORY -> HomeScreen.Tab.History
+            Constants.SHORTCUT_HISTORY -> HomeScreen.Tab.AnimeLib()
             Constants.SHORTCUT_SOURCES -> null
             Constants.SHORTCUT_ANIMEEXTENSIONS -> null
             Constants.SHORTCUT_EXTENSIONS -> null

@@ -195,7 +195,8 @@ object HomeScreen : Screen() {
                     }
                 }
                 launch {
-                    openTabEvent.receiveAsFlow().collectLatest {
+                    openTabEvent.receiveAsFlow().collectLatest { requestedTab ->
+                        val it = requestedTab.withoutLegacyHistory()
                         tabNavigator.current = when (it) {
                             is Tab.Home -> HomeTab
                             is Tab.Schedule -> ScheduleTab
@@ -209,7 +210,6 @@ object HomeScreen : Screen() {
                             is Tab.More -> MoreTab
                         }
 
-                        if (it is Tab.History) AnimeLibraryTab.openHistory()
                         if (it is Tab.AnimeLib && it.animeIdToOpen != null) {
                             navigator.push(AnimeScreen(it.animeIdToOpen))
                         }
@@ -400,6 +400,7 @@ object HomeScreen : Screen() {
         data class AnimeLib(val animeIdToOpen: Long? = null) : Tab
         data class Library(val mangaIdToOpen: Long? = null) : Tab
         data object Updates : Tab
+        // Keep the serialized legacy token; normalization redirects it to saved Library.
         data object History : Tab
         data object Discovery : Tab
         data class Browse(val toExtensions: Boolean = false, val anime: Boolean = false) : Tab

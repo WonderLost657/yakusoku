@@ -104,7 +104,7 @@ internal class WelcomeStep(
 
             FeatureItem(
                 icon = Icons.Outlined.CollectionsBookmark,
-                title = "Personal Library & History",
+                title = "Personal Library",
                 description = "Track watch progress, organize favorites into categories, and receive smart local recommendations.",
             )
 
