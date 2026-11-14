@@ -37,7 +37,13 @@ interface AuthClient {
     suspend fun logout(accessToken: String): Result<Unit>
     suspend fun getCurrentUser(accessToken: String): Result<AuthUser>
     suspend fun checkHealth(): Result<Boolean>
-    suspend fun recoverPassword(email: String): Result<Unit> { return Result.success(Unit) }
+    suspend fun recoverPassword(email: String): Result<Unit> = unsupportedAccountOperation()
+    suspend fun loadProfile(token: String): Result<AuthUser> = getCurrentUser(token)
+    suspend fun updateProfile(token: String, user: AuthUser, username: String, displayName: String): Result<AuthUser> = unsupportedAccountOperation()
+    suspend fun saveAvatar(token: String, user: AuthUser, jpeg: ByteArray?): Result<AuthUser> = unsupportedAccountOperation()
+    suspend fun loadAvatar(token: String, user: AuthUser): Result<ByteArray> = unsupportedAccountOperation()
+    suspend fun changeEmail(token: String, email: String): Result<AuthUser> = unsupportedAccountOperation()
+    suspend fun changePassword(token: String, email: String, current: String, password: String): Result<AuthResponse> = unsupportedAccountOperation()
 }
 
 class NetworkAuthClient(
@@ -246,3 +252,5 @@ class NetworkAuthClient(
         }
     }
 }
+
+private fun <T> unsupportedAccountOperation(): Result<T> = Result.failure(AuthException(AuthErrorType.UNCONFIGURED, "This account service does not support that operation."))

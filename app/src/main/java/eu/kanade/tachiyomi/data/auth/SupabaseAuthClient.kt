@@ -164,6 +164,42 @@ class SupabaseAuthClient(
         }
     }
 
+    private val accountApi by lazy { SupabaseAccountApi(okHttpClient, ::baseUrl, ::anonKey) }
+
+    override suspend fun loadProfile(token: String): Result<AuthUser> = accountResult {
+        accountApi.load(token, getCurrentUser(token).getOrThrow())
+    }
+    override suspend fun updateProfile(token: String, user: AuthUser, username: String, displayName: String) =
+        accountResult { checkConfigured(); accountApi.names(token, user, username, displayName) }
+    override suspend fun saveAvatar(token: String, user: AuthUser, jpeg: ByteArray?) =
+        accountResult { checkConfigured(); accountApi.avatar(token, user, jpeg) }
+    override suspend fun loadAvatar(token: String, user: AuthUser) =
+        accountResult { checkConfigured(); accountApi.download(token, user) }
+
+    private suspend fun updateAuth(token: String, fields: JsonObject): AuthUser {
+        checkConfigured()
+        val request = buildRequest("${baseUrl()}/auth/v1/user", "PUT", fields.toString().toRequestBody(jsonMediaType), token)
+        okHttpClient.newCall(request).await().use { response ->
+            if (!response.isSuccessful) throw AuthException(AuthErrorType.VALIDATION_ERROR,
+                "Account update rejected. Check your input or sign in again to verify your identity.")
+            return parseAuthUser(json.parseToJsonElement(response.body.string()).jsonObject)
+        }
+    }
+    override suspend fun changeEmail(token: String, email: String) = accountResult {
+        ProfileValidation.email(email)
+        updateAuth(token, buildJsonObject { put("email", email) })
+    }
+    override suspend fun changePassword(token: String, email: String, current: String, password: String) = accountResult {
+        ProfileValidation.password(password)
+        require(current.isNotEmpty()) { "Enter your current password to verify your identity." }
+        val session = login(LoginCredentials(email, current)).getOrThrow()
+        val original = getCurrentUser(token).getOrThrow()
+        require(original.id == session.user.id && original.passwordAuth) { "Password sign-in is not available for this account." }
+        val updated = updateAuth(session.tokens.accessToken, buildJsonObject { put("password", password) })
+        require(updated.id == original.id)
+        AuthResponse(updated, session.tokens)
+    }
+
     override suspend fun checkHealth(): Result<Boolean> {
         return runCatching {
             if (!SupabaseConfig.isConfigured(authPreferences)) return@runCatching false
@@ -273,6 +309,11 @@ class SupabaseAuthClient(
             username = username,
             email = email,
             avatarUrl = avatarUrl,
+            displayName = metadata?.get("display_name")?.jsonPrimitive?.contentOrNull,
+            passwordAuth = userObj["app_metadata"]?.jsonObject?.let { app ->
+                app["provider"]?.jsonPrimitive?.contentOrNull == "email" ||
+                    (app["providers"] as? kotlinx.serialization.json.JsonArray)?.any { it.jsonPrimitive.contentOrNull == "email" } == true
+            } ?: false,
         )
     }
 

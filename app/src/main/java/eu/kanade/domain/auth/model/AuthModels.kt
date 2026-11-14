@@ -9,6 +9,8 @@ data class AuthUser(
     val email: String,
     val avatarUrl: String? = null,
     val createdAt: Long = System.currentTimeMillis(),
+    val displayName: String? = null,
+    val passwordAuth: Boolean = true,
 )
 
 @Serializable

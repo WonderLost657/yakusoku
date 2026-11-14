@@ -1,691 +1,270 @@
 package eu.kanade.presentation.more.settings.screen.account
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PersonOutline
-import androidx.compose.material.icons.outlined.CheckCircle
-import androidx.compose.material.icons.outlined.CloudOff
-import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.ErrorOutline
-import androidx.compose.material.icons.outlined.Logout
-import androidx.compose.material.icons.outlined.Refresh
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
+import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material.icons.outlined.VisibilityOff
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import eu.kanade.domain.auth.model.AuthState
+import eu.kanade.domain.auth.model.AuthUser
 import eu.kanade.domain.auth.service.AuthManager
-import eu.kanade.domain.auth.service.AuthPreferences
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.util.LocalBackPress
 import eu.kanade.presentation.util.Screen
-import eu.kanade.tachiyomi.data.auth.AuthClient
+import eu.kanade.tachiyomi.data.auth.*
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import tachiyomi.i18n.MR
-import tachiyomi.presentation.core.components.ScrollbarLazyColumn
+import kotlinx.coroutines.withContext
 import tachiyomi.presentation.core.components.material.Scaffold
-import tachiyomi.presentation.core.i18n.stringResource
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 object SettingsAccountScreen : Screen() {
-
-    @Composable
-    override fun Content() {
+    @Composable override fun Content() {
         val navigator = LocalNavigator.currentOrThrow
-        val handleBack = LocalBackPress.current
-        val authManager = remember { Injekt.get<AuthManager>() }
-        val authPreferences = remember { Injekt.get<AuthPreferences>() }
-        val authClient = remember { Injekt.get<AuthClient>() }
-        val authState by authManager.state.collectAsState()
+        val back = LocalBackPress.current
+        val manager = remember { Injekt.get<AuthManager>() }
+        val state by manager.state.collectAsState()
         val scope = rememberCoroutineScope()
-
-        var showLogoutDialog by remember { mutableStateOf(false) }
-
-        Scaffold(
-            topBar = { scrollBehavior ->
-                AppBar(
-                    title = "Account",
-                    navigateUp = if (handleBack != null) ({ handleBack() }) else ({ navigator.pop() }),
-                    scrollBehavior = scrollBehavior,
-                )
-            },
-        ) { contentPadding ->
-            ScrollbarLazyColumn(
-                modifier = Modifier
-                    .padding(contentPadding)
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-            ) {
-                when (val state = authState) {
-                    is AuthState.Loading -> {
-                        item {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(32.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                            ) {
-                                CircularProgressIndicator()
-                                Spacer(modifier = Modifier.height(16.dp))
-                                Text(
-                                    text = "Processing authentication request...",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                )
-                            }
-                        }
-                    }
-
-                    is AuthState.RestoringSession -> {
-                        item {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(32.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                            ) {
-                                CircularProgressIndicator()
-                                Spacer(modifier = Modifier.height(16.dp))
-                                Text(
-                                    text = "Restoring session with authentication server...",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                )
-                            }
-                        }
-                    }
-
-                    is AuthState.Guest -> {
-                        item {
-                            GuestStatusCard(
-                                onSignInClick = { navigator.push(AuthScreen(isRegisterMode = false)) },
-                                onRegisterClick = { navigator.push(AuthScreen(isRegisterMode = true)) },
-                            )
-                        }
-                    }
-
-                    is AuthState.Authenticated -> {
-                        item {
-                            AuthenticatedUserCard(
-                                user = state.user,
-                                tokens = state.tokens,
-                                onRefreshClick = {
-                                    scope.launch { authManager.refreshToken() }
-                                },
-                                onLogoutClick = { showLogoutDialog = true },
-                            )
-                        }
-                    }
-
-                    is AuthState.BackendUnavailable -> {
-                        item {
-                            BackendUnavailableUserCard(
-                                user = state.user ?: authPreferences.currentUser(),
-                                message = state.message,
-                                onRetryClick = {
-                                    scope.launch { authManager.refreshToken() }
-                                },
-                                onLogoutClick = { showLogoutDialog = true },
-                            )
-                        }
-                    }
-
-                    is AuthState.EmailVerificationPending -> {
-                        item {
-                            GuestStatusCard(
-                                onSignInClick = { navigator.push(AuthScreen(isRegisterMode = false)) },
-                                onRegisterClick = { navigator.push(AuthScreen(isRegisterMode = true)) },
-                            )
-                        }
-                    }
-
-                    is AuthState.Error -> {
-                        item {
-                            ErrorCard(
-                                message = state.message,
-                                onDismiss = { authManager.dismissError() },
-                            )
-                        }
-                        item {
-                            GuestStatusCard(
-                                onSignInClick = { navigator.push(AuthScreen(isRegisterMode = false)) },
-                                onRegisterClick = { navigator.push(AuthScreen(isRegisterMode = true)) },
-                            )
-                        }
-                    }
-                }
-
-                item {
-                    AuthBackendInfoCard(
-                        authPreferences = authPreferences,
-                        authClient = authClient,
-                    )
-                }
-            }
+        var error by remember(state::class) { mutableStateOf<String?>(null) }
+        val id = (state as? AuthState.Authenticated)?.user?.id
+        LaunchedEffect(id) {
+            if (id != null) manager.getCurrentUser().onSuccess { error = null }.onFailure { error = accountError(it) }
         }
-
-        if (showLogoutDialog) {
-            AlertDialog(
-                onDismissRequest = { showLogoutDialog = false },
-                title = { Text(text = "Log out of account?") },
-                text = {
-                    Text(
-                        text = "Your local anime library, categories, watch history, and AniList IDs will remain completely safe on this device.",
-                    )
-                },
-                confirmButton = {
-                    Button(
-                        onClick = {
-                            showLogoutDialog = false
-                            scope.launch {
-                                authManager.logout()
-                                navigator.replaceAll(AuthScreen(initialMode = AuthMode.WELCOME))
-                            }
-                        },
-                    ) {
-                        Text(text = stringResource(MR.strings.logout))
+        Scaffold(topBar = { behavior -> AppBar(title = "Account", navigateUp = back ?: { navigator.pop(); Unit }, scrollBehavior = behavior) }) { padding ->
+            key(id, state::class) {
+                when (val account = state) {
+                    is AuthState.Authenticated -> AccountEditor(account.user, manager, padding, error) { scope.launch { manager.logout() } }
+                    AuthState.Loading, AuthState.RestoringSession -> Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                    is AuthState.BackendUnavailable -> LazyColumn(contentPadding = padding) {
+                        item { Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            ProfileHeading(account.user, null, "Account offline")
+                            Text("Reconnect to edit your profile.")
+                            Button(onClick = { scope.launch { manager.getCurrentUser() } }) { Text("Retry") }
+                            TextButton(onClick = { scope.launch { manager.logout() } }) { Text("Sign out") }
+                        } }
                     }
-                },
-                dismissButton = {
-                    TextButton(onClick = { showLogoutDialog = false }) {
-                        Text(text = "Cancel")
-                    }
-                },
-            )
-        }
-    }
-}
-
-@Composable
-private fun GuestStatusCard(
-    onSignInClick: () -> Unit,
-    onRegisterClick: () -> Unit,
-) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant,
-        ),
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.CloudOff,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(28.dp),
-                )
-                Column {
-                    Text(
-                        text = "Guest Mode",
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                    Text(
-                        text = "No account connected",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-
-            Text(
-                text = "Explore anime and keep your library and watch history on this device. Sign in to synchronize supported account preferences.",
-                style = MaterialTheme.typography.bodyMedium,
-            )
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Button(
-                    onClick = onSignInClick,
-                    modifier = Modifier.weight(1f),
-                ) {
-                    Text(text = stringResource(MR.strings.login))
-                }
-                OutlinedButton(
-                    onClick = onRegisterClick,
-                    modifier = Modifier.weight(1f),
-                ) {
-                    Text(text = "Register")
+                    else -> GuestAccountPanel({ navigator.push(AuthScreen(isRegisterMode = false)) },
+                        { navigator.push(AuthScreen(isRegisterMode = true)) }, padding,
+                        message = (account as? AuthState.EmailVerificationPending)?.message ?: "Preferences stay on this device until you sign in.")
                 }
             }
         }
     }
 }
 
+internal fun accountError(error: Throwable): String = when (error) {
+    is AuthException, is IllegalArgumentException -> error.message ?: "Could not save this change."
+    else -> "Account service unavailable. Please try again."
+}
+
 @Composable
-private fun AuthenticatedUserCard(
-    user: eu.kanade.domain.auth.model.AuthUser,
-    tokens: eu.kanade.domain.auth.model.AuthTokens,
-    onRefreshClick: () -> Unit,
-    onLogoutClick: () -> Unit,
+internal fun GuestAccountPanel(signIn: () -> Unit, register: () -> Unit, padding: PaddingValues = PaddingValues(),
+    title: String = "Guest", message: String = "Preferences stay on this device until you sign in.", primaryLabel: String = "Sign in",
 ) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.primaryContainer,
-        ),
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.PersonOutline,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                    modifier = Modifier.size(36.dp),
-                )
-                Column {
-                    Text(
-                        text = user.username,
-                        style = MaterialTheme.typography.titleLarge,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                    )
-                    Text(
-                        text = user.email,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f),
-                    )
-                }
-            }
+    LazyColumn(contentPadding = padding, modifier = Modifier.fillMaxSize()) {
+        item { Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            ProfileHeading(null, null, title)
+            Text(message, style = MaterialTheme.typography.bodyMedium)
+            Button(onClick = signIn) { Text(primaryLabel) }
+            TextButton(onClick = register) { Text("Create account") }
+        } }
+    }
+}
 
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.CheckCircle,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(16.dp),
-                )
-                Text(
-                    text = "Session Active",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                )
-            }
-
-            if (tokens.expiresAt > 0L) {
-                val formattedExpiry = remember(tokens.expiresAt) {
-                    SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()).format(Date(tokens.expiresAt))
-                }
-                Text(
-                    text = "Access token expires: $formattedExpiry",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f),
-                )
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                OutlinedButton(
-                    onClick = onRefreshClick,
-                    modifier = Modifier.weight(1f),
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Refresh,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp),
-                    )
-                    Spacer(modifier = Modifier.size(6.dp))
-                    Text(text = "Refresh")
-                }
-                Button(
-                    onClick = onLogoutClick,
-                    modifier = Modifier.weight(1f),
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Logout,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp),
-                    )
-                    Spacer(modifier = Modifier.size(6.dp))
-                    Text(text = stringResource(MR.strings.logout))
-                }
-            }
+@Composable
+internal fun ProfileHeading(user: AuthUser?, avatar: Bitmap?, fallback: String = "Guest") {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        if (avatar != null) Image(avatar.asImageBitmap(), "Profile picture", Modifier.size(72.dp).clip(CircleShape))
+        else Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainerHighest) {
+            Icon(Icons.Default.PersonOutline, "Profile picture placeholder", Modifier.size(72.dp).padding(18.dp), tint = MaterialTheme.colorScheme.primary)
+        }
+        Column(Modifier.weight(1f)) {
+            Text(user?.displayName?.takeIf { it.isNotBlank() } ?: user?.username ?: fallback, style = MaterialTheme.typography.titleLarge)
+            if (user?.displayName?.isNotBlank() == true) Text("@${user.username}", style = MaterialTheme.typography.bodyMedium)
+            user?.email?.takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
         }
     }
 }
 
 @Composable
-private fun ErrorCard(
-    message: String,
-    onDismiss: () -> Unit,
-) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.errorContainer,
-        ),
-    ) {
-        Row(
-            modifier = Modifier.padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Icon(
-                imageVector = Icons.Outlined.ErrorOutline,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onErrorContainer,
-            )
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "Authentication Error",
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onErrorContainer,
-                )
-                Text(
-                    text = message,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onErrorContainer,
-                )
-            }
-            TextButton(onClick = onDismiss) {
-                Text(text = "Dismiss", color = MaterialTheme.colorScheme.onErrorContainer)
-            }
-        }
-    }
-}
-
-@Composable
-private fun BackendUnavailableUserCard(
-    user: eu.kanade.domain.auth.model.AuthUser?,
-    message: String,
-    onRetryClick: () -> Unit,
-    onLogoutClick: () -> Unit,
-) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant,
-        ),
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.PersonOutline,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(36.dp),
-                )
-                Column {
-                    Text(
-                        text = user?.username ?: "Offline User",
-                        style = MaterialTheme.typography.titleLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    if (user?.email != null) {
-                        Text(
-                            text = user.email,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
-                        )
-                    }
-                }
-            }
-
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.CloudOff,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.size(16.dp),
-                )
-                Text(
-                    text = "Backend Server Unreachable",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.error,
-                )
-            }
-
-            Text(
-                text = "Session credentials preserved in Android Keystore. Your local library and data remain fully active offline. ${if (message.isNotBlank()) "($message)" else ""}",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
-            )
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Button(
-                    onClick = onRetryClick,
-                    modifier = Modifier.weight(1f),
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Refresh,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp),
-                    )
-                    Spacer(modifier = Modifier.size(6.dp))
-                    Text(text = "Retry")
-                }
-                OutlinedButton(
-                    onClick = onLogoutClick,
-                    modifier = Modifier.weight(1f),
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Logout,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp),
-                    )
-                    Spacer(modifier = Modifier.size(6.dp))
-                    Text(text = stringResource(MR.strings.logout))
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun AuthBackendInfoCard(
-    authPreferences: AuthPreferences,
-    authClient: AuthClient,
-) {
-    var host by remember { mutableStateOf(authPreferences.authApiHost().get()) }
-    var showEditDialog by remember { mutableStateOf(false) }
-    var editHostInput by remember { mutableStateOf("") }
-    var healthStatus by remember { mutableStateOf<String?>(null) }
-    var isCheckingHealth by remember { mutableStateOf(false) }
+internal fun AccountEditor(user: AuthUser, manager: AuthManager, padding: PaddingValues, loadError: String?, logout: () -> Unit) {
     val scope = rememberCoroutineScope()
-
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-        ),
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = "Authentication Backend",
-                    style = MaterialTheme.typography.labelLarge,
-                )
-                TextButton(
-                    onClick = {
-                        editHostInput = host
-                        showEditDialog = true
-                    },
-                ) {
-                    Icon(imageVector = Icons.Outlined.Edit, contentDescription = null, modifier = Modifier.size(14.dp))
-                    Spacer(modifier = Modifier.size(4.dp))
-                    Text(text = "Change Host", style = MaterialTheme.typography.labelMedium)
-                }
-            }
-
-            Text(
-                text = "Host: $host",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.primary,
-            )
-
-            if (healthStatus != null) {
-                Text(
-                    text = "Health: $healthStatus",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = if (healthStatus?.contains("Healthy") ==
-                        true
-                    ) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        MaterialTheme.colorScheme.error
-                    },
-                )
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                OutlinedButton(
-                    onClick = {
-                        scope.launch {
-                            isCheckingHealth = true
-                            healthStatus = "Testing connection..."
-                            val result = authClient.checkHealth()
-                            healthStatus = if (result.getOrDefault(false)) {
-                                "Healthy (HTTP 200 OK)"
-                            } else {
-                                "Unreachable (Check Wi-Fi / Server)"
-                            }
-                            isCheckingHealth = false
-                        }
-                    },
-                    enabled = !isCheckingHealth,
-                    modifier = Modifier.weight(1f),
-                ) {
-                    if (isCheckingHealth) {
-                        CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp)
-                        Spacer(modifier = Modifier.size(6.dp))
-                    }
-                    Text(text = "Test Health")
-                }
-            }
-
-            Text(
-                text = "Protocol: OAuth2 / Bearer JWT token lifecycle with Android Keystore AES-256-GCM encryption.\nArchitecture: Android -> FastAPI Backend -> Supabase PostgreSQL (Managed DB). Android never connects directly to database.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+    val context = LocalContext.current
+    var busy by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf<String?>(null) }
+    var editor by remember { mutableStateOf<String?>(null) }
+    var selected by remember { mutableStateOf<Bitmap?>(null) }
+    var avatar by remember { mutableStateOf<Bitmap?>(null) }
+    LaunchedEffect(user.id, user.avatarUrl) {
+        avatar = null
+        if (user.avatarUrl != null) manager.loadAvatar(user.id).onSuccess { bytes ->
+            avatar = withContext(Dispatchers.Default) { BitmapFactory.decodeByteArray(bytes, 0, bytes.size) }
         }
     }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) scope.launch {
+            busy = true
+            try { selected = prepareAvatar(context, uri) } catch (e: Exception) { message = accountError(e) }
+            finally { busy = false }
+        }
+    }
+    fun perform(success: String, action: suspend () -> Result<*>) {
+        if (busy) return
+        scope.launch {
+            busy = true; message = null
+            try {
+                val result = action()
+                if (result.isSuccess) { message = success; editor = null; selected = null }
+                else message = accountError(requireNotNull(result.exceptionOrNull()))
+            } finally { busy = false }
+        }
+    }
+    LazyColumn(contentPadding = padding, verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxSize()) {
+        item { Column(Modifier.padding(horizontal = 24.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            ProfileHeading(user, avatar)
+            TextButton(onClick = { editor = "profile" }, enabled = !busy) { Text("Edit profile") }
+            if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+            (message ?: loadError)?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+        } }
+        item { TextButton(onClick = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, enabled = !busy,
+            modifier = Modifier.padding(horizontal = 16.dp)) { Text(if (user.avatarUrl == null) "Add profile picture" else "Replace profile picture") } }
+        if (user.avatarUrl != null) item { TextButton(onClick = { perform("Profile picture removed.") { manager.saveAvatar(user.id, null) } }, enabled = !busy,
+            modifier = Modifier.padding(horizontal = 16.dp)) { Text("Remove profile picture") } }
+        item { AccountField("Username", user.username) }
+        item { AccountField("Display name", user.displayName.orEmpty()) }
+        item { AccountField("Email", user.email)
+            TextButton(onClick = { editor = "email" }, enabled = !busy, modifier = Modifier.padding(horizontal = 16.dp)) { Text("Change email") }
+        }
+        item {
+            if (user.passwordAuth) TextButton(onClick = { editor = "password" }, enabled = !busy, modifier = Modifier.padding(horizontal = 16.dp)) { Text("Change password") }
+            else Text("Password managed by your sign-in provider.", Modifier.padding(horizontal = 24.dp, vertical = 8.dp), style = MaterialTheme.typography.bodyMedium)
+        }
+        item { TextButton(onClick = { editor = "logout" }, modifier = Modifier.padding(16.dp)) { Text("Sign out") } }
+    }
+    when (editor) {
+        "profile" -> ProfileEditDialog(user, busy, message, { editor = null; message = null }) { username, name ->
+            perform("Profile saved.") { manager.updateProfile(user.id, username, name) }
+        }
+        "email" -> EmailEditDialog(user.email, busy, message, { editor = null; message = null }) { email ->
+            perform("Email change requested. Check the confirmation emails, then reopen Account to refresh.") { manager.changeEmail(user.id, email) }
+        }
+        "password" -> PasswordEditDialog(busy, message, { editor = null; message = null }) { current, password ->
+            perform("Password updated.") { manager.changePassword(user.id, current, password) }
+        }
+        "logout" -> AlertDialog(onDismissRequest = { editor = null }, title = { Text("Sign out?") },
+            text = { Text("Your local library and watch progress will remain on this device.") },
+            confirmButton = { TextButton(onClick = logout) { Text("Sign out") } },
+            dismissButton = { TextButton(onClick = { editor = null }) { Text("Cancel") } })
+    }
+    selected?.let { bitmap ->
+        AvatarEditDialog(bitmap, busy, message, { if (!busy) selected = null }) { crop ->
+            perform("Profile picture saved.") { manager.saveAvatar(user.id, encodeAvatar(crop)) }
+        }
+    }
+}
 
-    if (showEditDialog) {
-        AlertDialog(
-            onDismissRequest = { showEditDialog = false },
-            title = { Text(text = "Configure Auth Service Host") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        text = "Enter the FastAPI server URL (e.g. http://192.168.29.165:8000 for LAN testing or https://api.yakusoku.app for production):",
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                    OutlinedTextField(
-                        value = editHostInput,
-                        onValueChange = { editHostInput = it },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                        label = { Text("Base URL") },
-                    )
-                }
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        val trimmed = editHostInput.trim().trimEnd('/')
-                        if (trimmed.isNotBlank()) {
-                            authPreferences.authApiHost().set(trimmed)
-                            host = trimmed
-                            healthStatus = null
-                        }
-                        showEditDialog = false
-                    },
-                ) {
-                    Text(text = "Save")
-                }
-            },
-            dismissButton = {
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    TextButton(
-                        onClick = {
-                            authPreferences.resetAuthApiHost()
-                            host = authPreferences.authApiHost().get()
-                            healthStatus = null
-                            showEditDialog = false
-                        },
-                    ) {
-                        Text(text = "Reset Default")
-                    }
-                    TextButton(onClick = { showEditDialog = false }) {
-                        Text(text = "Cancel")
-                    }
-                }
-            },
-        )
+@Composable private fun AccountField(label: String, value: String) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp)) {
+        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(value.ifBlank { "Not set" }, style = MaterialTheme.typography.bodyLarge)
+    }
+}
+
+@Composable internal fun ProfileEditDialog(user: AuthUser, busy: Boolean, error: String?, dismiss: () -> Unit, save: (String, String) -> Unit) {
+    var username by remember { mutableStateOf(user.username) }
+    var name by remember { mutableStateOf(user.displayName.orEmpty()) }
+    var invalid by remember { mutableStateOf<String?>(null) }
+    EditDialog("Edit profile", busy, dismiss, {
+        invalid = runCatching { ProfileValidation.names(username.trim(), name.trim()) }.exceptionOrNull()?.message
+        if (invalid == null) save(username.trim(), name.trim())
+    }) {
+        OutlinedTextField(username, { username = it }, label = { Text("Username") }, singleLine = true, enabled = !busy)
+        OutlinedTextField(name, { name = it }, label = { Text("Display name") }, singleLine = true, enabled = !busy)
+        Text("Username is unique; display name is optional.", style = MaterialTheme.typography.bodySmall)
+        (invalid ?: error)?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+    }
+}
+@Composable private fun EmailEditDialog(original: String, busy: Boolean, error: String?, dismiss: () -> Unit, save: (String) -> Unit) {
+    var email by remember { mutableStateOf(original) }
+    var invalid by remember { mutableStateOf<String?>(null) }
+    EditDialog("Change email", busy, dismiss, {
+        invalid = runCatching { ProfileValidation.email(email.trim()) }.exceptionOrNull()?.message
+        if (invalid == null) save(email.trim())
+    }) {
+        OutlinedTextField(email, { email = it }, label = { Text("New email") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email), singleLine = true)
+        Text("Confirm the change using the emails sent by your account provider.")
+        (invalid ?: error)?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+    }
+}
+@Composable internal fun PasswordEditDialog(busy: Boolean, error: String?, dismiss: () -> Unit, save: (String, String) -> Unit) {
+    var current by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var confirm by remember { mutableStateOf("") }
+    var invalid by remember { mutableStateOf<String?>(null) }
+    EditDialog("Change password", busy, dismiss, {
+        invalid = runCatching {
+            require(current.isNotEmpty()) { "Enter your current password." }
+            ProfileValidation.password(password)
+            require(password == confirm) { "Passwords do not match." }
+        }.exceptionOrNull()?.message
+        if (invalid == null) save(current, password)
+    }) {
+        PasswordField("Current password", current, { current = it }, busy)
+        PasswordField("New password", password, { password = it }, busy)
+        PasswordField("Confirm password", confirm, { confirm = it }, busy)
+        (invalid ?: error)?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+    }
+}
+@Composable private fun PasswordField(label: String, value: String, change: (String) -> Unit, busy: Boolean) {
+    var visible by remember { mutableStateOf(false) }
+    OutlinedTextField(value, change, label = { Text(label) }, singleLine = true, enabled = !busy,
+        visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+        trailingIcon = { IconButton(onClick = { visible = !visible }) {
+            Icon(if (visible) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility, if (visible) "Hide password" else "Show password")
+        } })
+}
+@Composable private fun EditDialog(title: String, busy: Boolean, dismiss: () -> Unit, save: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    AlertDialog(onDismissRequest = { if (!busy) dismiss() }, title = { Text(title) },
+        text = { Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()).imePadding(), verticalArrangement = Arrangement.spacedBy(12.dp), content = content) },
+        confirmButton = { TextButton(onClick = save, enabled = !busy) { Text(if (busy) "Saving…" else "Save") } },
+        dismissButton = { TextButton(onClick = dismiss, enabled = !busy) { Text("Cancel") } })
+}
+@Composable private fun AvatarEditDialog(bitmap: Bitmap, busy: Boolean, error: String?, dismiss: () -> Unit, save: (Bitmap) -> Unit) {
+    var zoom by remember { mutableFloatStateOf(1f) }
+    var vertical by remember { mutableFloatStateOf(0.5f) }
+    var horizontal by remember { mutableFloatStateOf(0.5f) }
+    val crop = remember(bitmap, zoom, vertical, horizontal) { cropAvatar(bitmap, zoom, vertical, horizontal) }
+    EditDialog("Profile picture", busy, dismiss, { save(crop) }) {
+        Image(crop.asImageBitmap(), "Profile picture preview", Modifier.size(120.dp).clip(CircleShape).align(Alignment.CenterHorizontally))
+        Text("Zoom"); Slider(zoom, { zoom = it }, valueRange = 1f..2f, enabled = !busy)
+        Text("Vertical position"); Slider(vertical, { vertical = it }, enabled = !busy)
+        Text("Horizontal position"); Slider(horizontal, { horizontal = it }, enabled = !busy)
+        error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
     }
 }

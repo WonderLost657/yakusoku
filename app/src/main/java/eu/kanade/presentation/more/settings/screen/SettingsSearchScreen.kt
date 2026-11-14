@@ -328,14 +328,7 @@ private val playerSettingScreens = listOf(
 
 private val settingScreens = listOf(
     SettingsAppearanceScreen,
-    SettingsLibraryScreen,
-    SettingsReaderScreen,
-    SettingsDownloadScreen,
-    SettingsTrackingScreen,
-    SettingsBrowseScreen,
-    SettingsDataScreen,
     SettingsSecurityScreen,
-    SettingsAdvancedScreen,
 )
 
 private data class SettingsData(

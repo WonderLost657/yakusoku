@@ -27,6 +27,7 @@ class AuthManager(
     private val scope: CoroutineScope = CoroutineScope(Dispatchers.IO + SupervisorJob()),
 ) {
     private val mutex = Mutex()
+    @Volatile private var sessionGeneration = 0L
     private val _state = MutableStateFlow<AuthState>(AuthState.Guest)
     val state: StateFlow<AuthState> = _state.asStateFlow()
 
@@ -76,11 +77,13 @@ class AuthManager(
             return Result.failure(AuthException(error.errorType, error.message))
         }
 
+        val generation = ++sessionGeneration
         val previous = _state.value
         _state.value = AuthState.Loading
 
         return try {
             val response = authClient.login(credentials).getOrThrow()
+            check(generation == sessionGeneration) { "Account request changed." }
             tokenStorage.saveTokens(response.tokens)
             authPreferences.saveUser(response.user)
             authPreferences.isGuestMode().set(false)
@@ -89,7 +92,7 @@ class AuthManager(
         } catch (e: Throwable) {
             val errorType = (e as? AuthException)?.errorType ?: AuthErrorType.UNKNOWN
             val message = e.message ?: "Authentication failed."
-            _state.value = AuthState.Error(message = message, errorType = errorType, previousState = previous)
+            if (generation == sessionGeneration) _state.value = AuthState.Error(message = message, errorType = errorType, previousState = previous)
             Result.failure(e)
         }
     }
@@ -105,11 +108,13 @@ class AuthManager(
             return Result.failure(AuthException(error.errorType, error.message))
         }
 
+        val generation = ++sessionGeneration
         val previous = _state.value
         _state.value = AuthState.Loading
 
         return try {
             val response = authClient.register(credentials).getOrThrow()
+            check(generation == sessionGeneration) { "Account request changed." }
             if (response.tokens.accessToken.isNotBlank()) {
                 tokenStorage.saveTokens(response.tokens)
                 authPreferences.saveUser(response.user)
@@ -122,7 +127,7 @@ class AuthManager(
         } catch (e: Throwable) {
             val errorType = (e as? AuthException)?.errorType ?: AuthErrorType.UNKNOWN
             val message = e.message ?: "Registration failed."
-            _state.value = AuthState.Error(message = message, errorType = errorType, previousState = previous)
+            if (generation == sessionGeneration) _state.value = AuthState.Error(message = message, errorType = errorType, previousState = previous)
             Result.failure(e)
         }
     }
@@ -136,6 +141,7 @@ class AuthManager(
     }
 
     private suspend fun refreshTokenInternal(force: Boolean = false): Result<AuthTokens> {
+        val generation = sessionGeneration
         val currentTokens = tokenStorage.getTokens()
             ?: return Result.failure(IllegalStateException("No existing session tokens to refresh."))
 
@@ -158,6 +164,7 @@ class AuthManager(
 
         return try {
             val response = authClient.refresh(refreshToken).getOrThrow()
+            check(generation == sessionGeneration) { "Account request changed." }
             tokenStorage.saveTokens(response.tokens)
             val currentUser = authPreferences.currentUser() ?: response.user
             _state.value = AuthState.Authenticated(currentUser, response.tokens)
@@ -200,6 +207,7 @@ class AuthManager(
     }
 
     suspend fun getCurrentUser(): Result<AuthUser> = mutex.withLock {
+        val generation = sessionGeneration
         val currentTokens = tokenStorage.getTokens()
             ?: return Result.failure(IllegalStateException("Not authenticated"))
 
@@ -213,7 +221,8 @@ class AuthManager(
         }
 
         return try {
-            val user = authClient.getCurrentUser(activeTokens.accessToken).getOrThrow()
+            val user = authClient.loadProfile(activeTokens.accessToken).getOrThrow()
+            check(generation == sessionGeneration) { "Account request changed." }
             authPreferences.saveUser(user)
             _state.value = AuthState.Authenticated(user, activeTokens)
             Result.success(user)
@@ -225,7 +234,8 @@ class AuthManager(
                 val refreshedTokens = refreshResult.getOrNull()
                 if (refreshedTokens != null) {
                     try {
-                        val user = authClient.getCurrentUser(refreshedTokens.accessToken).getOrThrow()
+                        val user = authClient.loadProfile(refreshedTokens.accessToken).getOrThrow()
+                        check(generation == sessionGeneration) { "Account request changed." }
                         authPreferences.saveUser(user)
                         _state.value = AuthState.Authenticated(user, refreshedTokens)
                         return Result.success(user)
@@ -241,25 +251,71 @@ class AuthManager(
     }
 
     fun selectGuestMode() {
+        ++sessionGeneration
         authPreferences.isGuestMode().set(true)
         _state.value = AuthState.Guest
     }
 
-    suspend fun logout(): Result<Unit> = mutex.withLock {
-        val currentTokens = tokenStorage.getTokens()
-        if (currentTokens != null) {
-            runCatching {
-                authClient.logout(currentTokens.accessToken)
-            }
-        }
-
+    suspend fun logout(): Result<Unit> {
+        ++sessionGeneration
+        val token = tokenStorage.getTokens()?.accessToken
         tokenStorage.clearTokens()
         authPreferences.clearUser()
         authPreferences.isGuestMode().set(false)
         syncPreferences?.clear()
         _state.value = AuthState.Guest
-        return Result.success(Unit)
+        return mutex.withLock {
+            if (token != null) runCatching { authClient.logout(token) }
+            Result.success(Unit)
+        }
     }
+
+    private suspend fun <T> withAccount(id: String, commit: (T, AuthState.Authenticated) -> Unit = { _, _ -> }, block: suspend (AuthState.Authenticated) -> T): Result<T> = mutex.withLock {
+        eu.kanade.tachiyomi.data.auth.accountResult {
+            val before = _state.value as? AuthState.Authenticated ?: error("Sign in to edit your account.")
+            require(before.user.id == id) { "Account changed. Reopen the editor." }
+            val generation = sessionGeneration
+            if (before.tokens.isExpired()) refreshTokenInternal().getOrThrow()
+            val active = _state.value as? AuthState.Authenticated ?: error("Sign in again.")
+            val result = block(active)
+            check(generation == sessionGeneration && (_state.value as? AuthState.Authenticated)?.user?.id == id) { "Account request changed." }
+            commit(result, active)
+            result
+        }
+    }
+    private fun publishAccount(user: AuthUser, tokens: AuthTokens) {
+        authPreferences.saveUser(user)
+        _state.value = AuthState.Authenticated(user, tokens)
+    }
+    private fun commitProfile(user: AuthUser, active: AuthState.Authenticated) {
+        require(user.id == active.user.id) { "Profile identity mismatch." }
+        publishAccount(user, active.tokens)
+    }
+    suspend fun updateProfile(id: String, username: String, displayName: String): Result<AuthUser> =
+        withAccount(id, ::commitProfile) { active ->
+            eu.kanade.tachiyomi.data.auth.ProfileValidation.names(username.trim(), displayName.trim())
+            authClient.updateProfile(active.tokens.accessToken, active.user, username.trim(), displayName.trim()).getOrThrow()
+        }
+    suspend fun saveAvatar(id: String, jpeg: ByteArray?): Result<AuthUser> =
+        withAccount(id, ::commitProfile) { active -> authClient.saveAvatar(active.tokens.accessToken, active.user, jpeg).getOrThrow() }
+    suspend fun loadAvatar(id: String): Result<ByteArray> =
+        withAccount(id) { authClient.loadAvatar(it.tokens.accessToken, it.user).getOrThrow() }
+    suspend fun changeEmail(id: String, email: String): Result<AuthUser> =
+        withAccount(id, ::commitProfile) { active ->
+            val returned = authClient.changeEmail(active.tokens.accessToken, email.trim()).getOrThrow()
+            require(returned.id == id) { "Account identity mismatch." }
+            active.user.copy(email = returned.email)
+        }
+    suspend fun changePassword(id: String, current: String, password: String): Result<Unit> =
+        withAccount(id, commit = { response: eu.kanade.tachiyomi.data.auth.AuthResponse, active ->
+            require(response.user.id == id)
+            tokenStorage.saveTokens(response.tokens)
+            publishAccount(active.user, response.tokens)
+        }) { active ->
+            require(active.user.passwordAuth) { "Manage your password with your sign-in provider." }
+            eu.kanade.tachiyomi.data.auth.ProfileValidation.password(password)
+            authClient.changePassword(active.tokens.accessToken, active.user.email, current, password).getOrThrow()
+        }.map { Unit }
 
     fun dismissError() {
         val current = _state.value

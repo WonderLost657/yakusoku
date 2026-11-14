@@ -20,6 +20,9 @@ class AuthPreferences(
 
     fun userAvatarUrl(): Preference<String> = preferenceStore.getString("auth_user_avatar_url", "")
 
+    fun displayName() = preferenceStore.getString("auth_display_name", "")
+    fun passwordAuth() = preferenceStore.getBoolean("auth_password_provider", false)
+
     fun userCreatedAt(): Preference<Long> = preferenceStore.getLong("auth_user_created_at", 0L)
 
     fun authApiHost(): Preference<String> = preferenceStore.getString("auth_api_host", DEFAULT_AUTH_HOST)
@@ -34,10 +37,14 @@ class AuthPreferences(
             email = userEmail().get(),
             avatarUrl = userAvatarUrl().get().ifBlank { null },
             createdAt = userCreatedAt().get(),
+            displayName = displayName().get().ifBlank { null },
+            passwordAuth = passwordAuth().get(),
         )
     }
 
     fun saveUser(user: AuthUser) {
+        displayName().set(user.displayName.orEmpty())
+        passwordAuth().set(user.passwordAuth)
         userId().set(user.id)
         username().set(user.username)
         userEmail().set(user.email)
@@ -47,6 +54,8 @@ class AuthPreferences(
     }
 
     fun clearUser() {
+        displayName().delete()
+        passwordAuth().delete()
         userId().delete()
         username().delete()
         userEmail().delete()

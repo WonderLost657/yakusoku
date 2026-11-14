@@ -257,7 +257,11 @@ class AppModule(val app: Application) : InjektModule {
         }
         addSingletonFactory<AuthClient> {
             SupabaseAuthClient(
-                okHttpClient = get<NetworkHelper>().client,
+                okHttpClient = get<NetworkHelper>().client.newBuilder().apply {
+                    // Authentication bodies and bearer headers must never reach provider logging interceptors.
+                    interceptors().clear()
+                    networkInterceptors().clear()
+                }.build(),
                 authPreferences = get(),
                 json = get(),
             )
@@ -284,7 +288,11 @@ class AppModule(val app: Application) : InjektModule {
         }
         addSingletonFactory {
             eu.kanade.tachiyomi.data.sync.SyncClient(
-                okHttpClient = get<NetworkHelper>().client,
+                okHttpClient = get<NetworkHelper>().client.newBuilder().apply {
+                    // Authentication bodies and bearer headers must never reach provider logging interceptors.
+                    interceptors().clear()
+                    networkInterceptors().clear()
+                }.build(),
                 authPreferences = get(),
                 json = get(),
             )

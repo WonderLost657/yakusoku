@@ -86,6 +86,10 @@ object AboutScreen : Screen() {
                 }
 
                 item {
+                    TextPreferenceWidget(title = "Backup, restore and cache",
+                        onPreferenceClick = { navigator.push(eu.kanade.presentation.more.settings.screen.SettingsDataScreen) })
+                }
+                item {
                     TextPreferenceWidget(
                         title = stringResource(MR.strings.version),
                         subtitle = getVersionName(withBuildDate = true),

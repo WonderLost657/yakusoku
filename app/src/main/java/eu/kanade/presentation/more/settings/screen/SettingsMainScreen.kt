@@ -1,409 +1,81 @@
 package eu.kanade.presentation.more.settings.screen
 
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ChromeReaderMode
 import androidx.compose.material.icons.filled.PersonOutline
-import androidx.compose.material.icons.outlined.Code
-import androidx.compose.material.icons.outlined.CollectionsBookmark
-import androidx.compose.material.icons.outlined.Explore
-import androidx.compose.material.icons.outlined.GetApp
-import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.outlined.Security
-import androidx.compose.material.icons.outlined.Storage
-import androidx.compose.material.icons.outlined.Sync
-import androidx.compose.material.icons.outlined.VideoSettings
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.LocalContentColor
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.rememberTopAppBarState
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.core.graphics.ColorUtils
 import cafe.adriel.voyager.navigator.LocalNavigator
-import cafe.adriel.voyager.navigator.Navigator
 import cafe.adriel.voyager.navigator.currentOrThrow
-import dev.icerock.moko.resources.StringResource
 import eu.kanade.domain.auth.model.AuthState
 import eu.kanade.domain.auth.service.AuthManager
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.components.AppBarActions
-import eu.kanade.presentation.more.settings.screen.about.AboutScreen
 import eu.kanade.presentation.more.settings.screen.account.SettingsAccountScreen
+import eu.kanade.presentation.more.settings.screen.about.AboutScreen
 import eu.kanade.presentation.more.settings.widget.TextPreferenceWidget
-import eu.kanade.presentation.theme.CinematicTag
 import eu.kanade.presentation.theme.CinematicTokens
 import eu.kanade.presentation.util.LocalBackPress
 import eu.kanade.presentation.util.Screen
-import eu.kanade.tachiyomi.ui.setting.PlayerSettingsScreen
 import kotlinx.collections.immutable.persistentListOf
 import tachiyomi.i18n.MR
-import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.i18n.stringResource
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
-import cafe.adriel.voyager.core.screen.Screen as VoyagerScreen
 
 object SettingsMainScreen : Screen() {
-    @Composable
-    override fun Content() {
-        Content(twoPane = false)
-    }
+    @Composable override fun Content() = Content(false)
 
-    @Composable
-    private fun getPalerSurface(): Color {
-        val surface = MaterialTheme.colorScheme.surface
-        val dark = isSystemInDarkTheme()
-        return remember(surface, dark) {
-            val arr = FloatArray(3)
-            ColorUtils.colorToHSL(surface.toArgb(), arr)
-            arr[2] = if (dark) {
-                arr[2] - 0.05f
-            } else {
-                arr[2] + 0.02f
-            }.coerceIn(0f, 1f)
-            Color.hsl(arr[0], arr[1], arr[2])
+    @Composable fun Content(twoPane: Boolean) {
+        val navigator = LocalNavigator.currentOrThrow
+        val back = LocalBackPress.current
+        val manager = remember { Injekt.get<AuthManager>() }
+        val state by manager.state.collectAsState()
+        fun open(screen: cafe.adriel.voyager.core.screen.Screen) {
+            if (twoPane) navigator.replaceAll(screen) else navigator.push(screen)
+        }
+        Scaffold(topBar = { behavior ->
+            AppBar(title = stringResource(MR.strings.label_settings), navigateUp = back,
+                scrollBehavior = behavior, actions = {
+                    AppBarActions(persistentListOf(AppBar.Action(stringResource(MR.strings.action_search),
+                        Icons.Outlined.Search, onClick = { open(SettingsSearchScreen()) })))
+                })
+        }) { padding ->
+            SettingsMenu(state, { open(SettingsAccountScreen) }, { open(SettingsAppearanceScreen) },
+                { open(SettingsSecurityScreen) }, { open(AboutScreen) }, padding)
         }
     }
+}
 
-    @Composable
-    fun Content(twoPane: Boolean) {
-        val navigator = LocalNavigator.currentOrThrow
-        val backPress = LocalBackPress.currentOrThrow
-        val containerColor = if (twoPane) getPalerSurface() else MaterialTheme.colorScheme.surface
-        val topBarState = rememberTopAppBarState()
-
-        val authManager = remember { Injekt.get<AuthManager>() }
-        val authState by authManager.state.collectAsState()
-
-        Scaffold(
-            topBarScrollBehavior = TopAppBarDefaults.pinnedScrollBehavior(topBarState),
-            topBar = { scrollBehavior ->
-                AppBar(
-                    title = stringResource(MR.strings.label_settings),
-                    navigateUp = backPress::invoke,
-                    actions = {
-                        AppBarActions(
-                            persistentListOf(
-                                AppBar.Action(
-                                    title = stringResource(MR.strings.action_search),
-                                    icon = Icons.Outlined.Search,
-                                    onClick = { navigator.navigate(SettingsSearchScreen(), twoPane) },
-                                ),
-                            ),
-                        )
-                    },
-                    scrollBehavior = scrollBehavior,
-                )
-            },
-            containerColor = containerColor,
-            content = { contentPadding ->
-                val state = rememberLazyListState()
-                val indexSelected = if (twoPane) {
-                    items.indexOfFirst { it.screen::class == navigator.items.first()::class }
-                        .also {
-                            LaunchedEffect(Unit) {
-                                state.animateScrollToItem(it)
-                                if (it > 0) {
-                                    topBarState.contentOffset = topBarState.heightOffsetLimit
-                                }
-                            }
-                        }
-                } else {
-                    null
-                }
-
-                LazyColumn(
-                    state = state,
-                    contentPadding = contentPadding,
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    item {
-                        val label = when (val account = authState) {
-                            is AuthState.Authenticated -> account.user.username
-                            is AuthState.BackendUnavailable -> account.user?.username ?: "Guest"
-                            else -> "Guest"
-                        }
-                        Surface(
-                            shape = CinematicTokens.ShapeCard,
-                            color = MaterialTheme.colorScheme.surfaceContainer,
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
-                                .clickable { navigator.navigate(SettingsAccountScreen, twoPane) },
-                        ) {
-                            Row(
-                                Modifier.padding(16.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(16.dp),
-                            ) {
-                                Icon(
-                                    Icons.Filled.PersonOutline,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(32.dp),
-                                )
-                                Column(Modifier.weight(1f)) {
-                                    Text(label, style = MaterialTheme.typography.titleMedium)
-                                    Text(
-                                        if (authState is AuthState.Authenticated) "Account settings" else "Account and sign in",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    // 3. Authoritative Stitch Grouped Settings Sections
-                    sections.forEach { section ->
-                        item {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 16.dp, vertical = 2.dp),
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    modifier = Modifier.padding(bottom = 6.dp, start = 4.dp),
-                                ) {
-                                    Icon(
-                                        imageVector = section.icon,
-                                        contentDescription = null,
-                                        tint = CinematicTokens.PrimaryCoral,
-                                        modifier = Modifier.size(18.dp),
-                                    )
-                                    Text(
-                                        text = section.title,
-                                        style = CinematicTokens.LabelMediumStyle.copy(
-                                            fontWeight = FontWeight.Bold,
-                                            color = CinematicTokens.TextPrimary,
-                                        ),
-                                    )
-                                }
-
-                                Surface(
-                                    shape = CinematicTokens.ShapeLarge,
-                                    color = CinematicTokens.ElevatedSurface,
-                                    border = BorderStroke(1.dp, CinematicTokens.SubtleBorder),
-                                    modifier = Modifier.fillMaxWidth(),
-                                ) {
-                                    Column {
-                                        section.items.forEachIndexed { itemIndex, item ->
-                                            if (itemIndex > 0) {
-                                                HorizontalDivider(
-                                                    color = CinematicTokens.SubtleBorder.copy(alpha = 0.40f),
-                                                    modifier = Modifier.padding(horizontal = 16.dp),
-                                                )
-                                            }
-                                            val globalIndex = items.indexOf(item)
-                                            val selected = indexSelected == globalIndex
-                                            var modifier: Modifier = Modifier
-                                            var contentColor = LocalContentColor.current
-                                            if (twoPane) {
-                                                modifier = Modifier
-                                                    .padding(horizontal = 8.dp)
-                                                    .clip(RoundedCornerShape(16.dp))
-                                                    .then(
-                                                        if (selected) {
-                                                            Modifier.background(
-                                                                CinematicTokens.SurfaceContainerHighest,
-                                                            )
-                                                        } else {
-                                                            Modifier
-                                                        },
-                                                    )
-                                                if (selected) {
-                                                    contentColor = CinematicTokens.PrimaryCoral
-                                                }
-                                            }
-                                            CompositionLocalProvider(LocalContentColor provides contentColor) {
-                                                TextPreferenceWidget(
-                                                    modifier = modifier,
-                                                    title =
-                                                    item.title
-                                                        ?: item.titleRes?.let { stringResource(it) }.orEmpty(),
-                                                    subtitle = item.formatSubtitle(),
-                                                    icon = item.icon,
-                                                    iconTint = CinematicTokens.PrimaryCoral,
-                                                    onPreferenceClick = { navigator.navigate(item.screen, twoPane) },
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    item {
-                        Spacer(modifier = Modifier.height(16.dp))
+/** One account entry, with only purposeful settings remaining in the root menu. */
+@Composable
+internal fun SettingsMenu(state: AuthState, account: () -> Unit, appearance: () -> Unit,
+    security: () -> Unit, about: () -> Unit, padding: PaddingValues = PaddingValues(),
+) {
+    val user = (state as? AuthState.Authenticated)?.user ?: (state as? AuthState.BackendUnavailable)?.user
+    LazyColumn(contentPadding = padding, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        item {
+            Surface(shape = CinematicTokens.ShapeCard, color = MaterialTheme.colorScheme.surfaceContainer,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).clickable(onClick = account)) {
+                Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Icon(Icons.Filled.PersonOutline, null, Modifier.size(40.dp), tint = MaterialTheme.colorScheme.primary)
+                    Column(Modifier.weight(1f)) {
+                        Text(user?.displayName?.takeIf { it.isNotBlank() } ?: user?.username ?: "Guest", style = MaterialTheme.typography.titleMedium)
+                        Text(user?.email ?: "Sign in or create an account", style = MaterialTheme.typography.bodySmall)
                     }
                 }
-            },
-        )
-    }
-
-    private fun Navigator.navigate(screen: VoyagerScreen, twoPane: Boolean) {
-        if (twoPane) replaceAll(screen) else push(screen)
-    }
-
-    private data class Item(
-        val titleRes: StringResource? = null,
-        val title: String? = null,
-        val subtitleRes: StringResource? = null,
-        val formatSubtitle: @Composable () -> String? = { subtitleRes?.let { stringResource(it) } },
-        val icon: ImageVector,
-        val screen: VoyagerScreen,
-    )
-
-    private data class Section(
-        val title: String,
-        val icon: ImageVector,
-        val items: List<Item>,
-    )
-
-    private val accountItem = Item(
-        title = "Account",
-        formatSubtitle = {
-            val authManager = remember { Injekt.get<AuthManager>() }
-            val authState by authManager.state.collectAsState()
-            when (val state = authState) {
-                is AuthState.Authenticated -> state.user.username
-                is AuthState.BackendUnavailable -> state.user?.username ?: "Offline"
-                else -> "Guest"
             }
-        },
-        icon = Icons.Filled.PersonOutline,
-        screen = SettingsAccountScreen,
-    )
-
-    private val appearanceItem = Item(
-        titleRes = MR.strings.pref_category_appearance,
-        subtitleRes = MR.strings.pref_appearance_summary,
-        icon = Icons.Outlined.Palette,
-        screen = SettingsAppearanceScreen,
-    )
-
-    private val libraryItem = Item(
-        titleRes = MR.strings.pref_category_library,
-        subtitleRes = AYMR.strings.pref_library_summary,
-        icon = Icons.Outlined.CollectionsBookmark,
-        screen = SettingsLibraryScreen,
-    )
-
-    private val playerItem = Item(
-        titleRes = AYMR.strings.label_player,
-        subtitleRes = AYMR.strings.pref_player_settings_summary,
-        icon = Icons.Outlined.VideoSettings,
-        screen = PlayerSettingsScreen(mainSettings = true),
-    )
-
-    private val downloadsItem = Item(
-        titleRes = MR.strings.pref_category_downloads,
-        subtitleRes = MR.strings.pref_downloads_summary,
-        icon = Icons.Outlined.GetApp,
-        screen = SettingsDownloadScreen,
-    )
-
-    private val trackingItem = Item(
-        titleRes = MR.strings.pref_category_tracking,
-        subtitleRes = MR.strings.pref_tracking_summary,
-        icon = Icons.Outlined.Sync,
-        screen = SettingsTrackingScreen,
-    )
-
-    private val dataItem = Item(
-        titleRes = MR.strings.label_data_storage,
-        subtitleRes = MR.strings.pref_backup_summary,
-        icon = Icons.Outlined.Storage,
-        screen = SettingsDataScreen,
-    )
-
-    private val securityItem = Item(
-        titleRes = MR.strings.pref_category_security,
-        subtitleRes = MR.strings.pref_security_summary,
-        icon = Icons.Outlined.Security,
-        screen = SettingsSecurityScreen,
-    )
-
-    private val advancedItem = Item(
-        titleRes = MR.strings.pref_category_advanced,
-        subtitleRes = MR.strings.pref_advanced_summary,
-        icon = Icons.Outlined.Code,
-        screen = SettingsAdvancedScreen,
-    )
-
-    private val aboutItem = Item(
-        titleRes = MR.strings.pref_category_about,
-        formatSubtitle = {
-            "${stringResource(MR.strings.app_name)} ${AboutScreen.getVersionName(
-                withBuildDate = false,
-            )}"
-        },
-        icon = Icons.Outlined.Info,
-        screen = AboutScreen,
-    )
-
-    private val sections = listOf(
-        Section(
-            title = "Account & Profile",
-            icon = Icons.Filled.PersonOutline,
-            items = listOf(accountItem),
-        ),
-        Section(
-            title = "Playback & Library",
-            icon = Icons.Outlined.VideoSettings,
-            items = listOf(playerItem, libraryItem, trackingItem, dataItem),
-        ),
-        Section(
-            title = "Interface & Security",
-            icon = Icons.Outlined.Palette,
-            items = listOf(appearanceItem, securityItem, advancedItem),
-        ),
-        Section(
-            title = "About & Information",
-            icon = Icons.Outlined.Info,
-            items = listOf(aboutItem),
-        ),
-    )
-
-    private val items = sections.flatMap { it.items }
+        }
+        item { TextPreferenceWidget(title = stringResource(MR.strings.pref_category_appearance), onPreferenceClick = appearance) }
+        item { TextPreferenceWidget(title = stringResource(MR.strings.pref_category_security), onPreferenceClick = security) }
+        item { TextPreferenceWidget(title = stringResource(MR.strings.pref_category_about), onPreferenceClick = about) }
+    }
 }
