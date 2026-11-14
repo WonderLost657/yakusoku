@@ -1219,7 +1219,7 @@ private fun LazyGridScope.sharedEpisodeItems(
                     totalSeconds = episodeItem.episode.totalSeconds,
                     lastSecondSeen = episodeItem.episode.lastSecondSeen,
                     fallbackCoverUrl = anime.thumbnailUrl,
-                    feedbackTarget = FeedbackTarget.episode(anime, episodeItem.episode),
+                    feedbackTarget = remember(anime, episodeItem.episode) { FeedbackTarget.episode(anime, episodeItem.episode) },
                     modifier = itemModifier,
                 )
             }

@@ -59,7 +59,17 @@ data class FeedbackTarget(
             return FeedbackTarget(key, anilistId = canonical, providerId = source, catalogEntry = url,
                 features = features.mapValues { (_, values) -> values.map { it.trim().lowercase() }.filter { it.isNotBlank() && it.length <= 120 }.distinct().take(50) })
         }
-        private fun digest(value: String) = MessageDigest.getInstance("SHA-256").digest(value.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
+        private fun digest(value: String): String {
+            val bytes = MessageDigest.getInstance("SHA-256").digest(value.toByteArray(Charsets.UTF_8))
+            val hex = "0123456789abcdef"
+            val output = CharArray(bytes.size * 2)
+            bytes.forEachIndexed { index, byte ->
+                val unsigned = byte.toInt() and 0xff
+                output[index * 2] = hex[unsigned ushr 4]
+                output[index * 2 + 1] = hex[unsigned and 0xf]
+            }
+            return output.concatToString()
+        }
     }
 }
 

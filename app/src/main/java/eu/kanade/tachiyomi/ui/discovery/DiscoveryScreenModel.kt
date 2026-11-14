@@ -16,6 +16,7 @@
 
 package eu.kanade.tachiyomi.ui.discovery
 
+import eu.kanade.domain.feedback.recommendationChanges
 import eu.kanade.domain.feedback.FeedbackRepository
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.collectLatest

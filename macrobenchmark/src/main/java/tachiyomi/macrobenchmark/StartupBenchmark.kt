@@ -20,8 +20,11 @@ import androidx.benchmark.macro.BaselineProfileMode
 import androidx.benchmark.macro.CompilationMode
 import androidx.benchmark.macro.StartupMode
 import androidx.benchmark.macro.StartupTimingMetric
+import androidx.benchmark.macro.FrameTimingMetric
 import androidx.benchmark.macro.junit4.MacrobenchmarkRule
 import androidx.test.internal.runner.junit4.AndroidJUnit4ClassRunner
+import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -67,16 +70,18 @@ abstract class AbstractStartupBenchmark(private val startupMode: StartupMode) {
     )
 
     @Test
-    fun startupBaselineProfile() = startup(
-        CompilationMode.Partial(baselineProfileMode = BaselineProfileMode.Require),
-    )
+    fun startupBaselineProfile() {
+        // Profile-required measurements are opt-in until a bundled profile is available.
+        assumeTrue(InstrumentationRegistry.getArguments().getString("yakusoku.requireBaselineProfile") == "true")
+        startup(CompilationMode.Partial(baselineProfileMode = BaselineProfileMode.Require))
+    }
 
     @Test
     fun startupFullCompilation() = startup(CompilationMode.Full())
 
     private fun startup(compilationMode: CompilationMode) = benchmarkRule.measureRepeated(
-        packageName = "xyz.jmir.tachiyomi.mibenchmark",
-        metrics = listOf(StartupTimingMetric()),
+        packageName = "xyz.jmir.tachiyomi.mi.benchmark",
+        metrics = listOf(StartupTimingMetric(), FrameTimingMetric()),
         compilationMode = compilationMode,
         iterations = 10,
         startupMode = startupMode,
