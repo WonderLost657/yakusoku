@@ -454,21 +454,25 @@ object CinematicTokens {
 }
 
 /**
- * Authoritative Material 3 Typography instance configured with Yakusoku's cinematic scale.
+ * Shared typography must be created after CinematicTokens finishes initializing.
+ * Palette-first startup initializes this file through StitchFont; eager construction here
+ * would read the singleton's not-yet-assigned TextStyles and retain null styles forever.
  */
-val CinematicTypography = Typography(
-    displayLarge = CinematicTokens.DisplayHeroStyle,
-    displayMedium = CinematicTokens.DisplayHeroMobileStyle,
-    headlineLarge = CinematicTokens.ScreenHeadingStyle,
-    headlineMedium = CinematicTokens.SectionHeadingStyle,
-    headlineSmall = CinematicTokens.AnimeTitleMediumStyle,
-    titleLarge = CinematicTokens.SectionHeadingStyle,
-    titleMedium = CinematicTokens.AnimeTitleMediumStyle,
-    titleSmall = CinematicTokens.AnimeTitleSmallStyle,
-    bodyLarge = CinematicTokens.BodyLargeStyle,
-    bodyMedium = CinematicTokens.BodyMediumStyle,
-    bodySmall = CinematicTokens.BodySmallStyle,
-    labelLarge = CinematicTokens.LabelLargeStyle,
-    labelMedium = CinematicTokens.LabelMediumStyle,
-    labelSmall = CinematicTokens.LabelTagStyle,
-)
+val CinematicTypography: Typography by lazy {
+    Typography(
+        displayLarge = CinematicTokens.DisplayHeroStyle,
+        displayMedium = CinematicTokens.DisplayHeroMobileStyle,
+        headlineLarge = CinematicTokens.ScreenHeadingStyle,
+        headlineMedium = CinematicTokens.SectionHeadingStyle,
+        headlineSmall = CinematicTokens.AnimeTitleMediumStyle,
+        titleLarge = CinematicTokens.SectionHeadingStyle,
+        titleMedium = CinematicTokens.AnimeTitleMediumStyle,
+        titleSmall = CinematicTokens.AnimeTitleSmallStyle,
+        bodyLarge = CinematicTokens.BodyLargeStyle,
+        bodyMedium = CinematicTokens.BodyMediumStyle,
+        bodySmall = CinematicTokens.BodySmallStyle,
+        labelLarge = CinematicTokens.LabelLargeStyle,
+        labelMedium = CinematicTokens.LabelMediumStyle,
+        labelSmall = CinematicTokens.LabelTagStyle,
+    )
+}
