@@ -1,5 +1,6 @@
 package eu.kanade.presentation.home
 
+import eu.kanade.tachiyomi.ui.home.toHomeMediaItem
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -47,6 +48,17 @@ class HeroArtworkTest {
     @Test fun `small poster is fitted without enlargement and sufficient art may fill`() {
         assertEquals(androidx.compose.ui.layout.ContentScale.Inside, heroContentScale(230, 345, 1080, 1000))
         assertEquals(androidx.compose.ui.layout.ContentScale.Crop, heroContentScale(1600, 900, 1280, 720))
+    }
+
+    @Test fun `provider supplied landscape background is retained by home presentation mapping`() {
+        val provider = eu.kanade.tachiyomi.animesource.model.SAnime.create().apply {
+            title = "Fixture"; url = "/fixture"
+            thumbnail_url = "https://example.invalid/cover.jpg"
+            background_url = "https://example.invalid/banner.jpg"
+        }
+        val item = provider.toHomeMediaItem()
+        assertEquals(provider.background_url, item.bannerUrl)
+        assertEquals(provider.thumbnail_url, item.coverUrl)
     }
 
 }

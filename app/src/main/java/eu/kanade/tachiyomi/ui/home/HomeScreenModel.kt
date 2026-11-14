@@ -923,7 +923,7 @@ internal fun HomeMediaItem.toSourceUrlOrNull(): String? {
     return null
 }
 
-private fun SAnime.toHomeMediaItem(): HomeMediaItem {
+internal fun SAnime.toHomeMediaItem(): HomeMediaItem {
     val statusText = when (status) {
         SAnime.COMPLETED -> "Completed"
         SAnime.ONGOING -> "Ongoing"
@@ -934,7 +934,7 @@ private fun SAnime.toHomeMediaItem(): HomeMediaItem {
         id = "animekai_${url.trim()}",
         title = title,
         coverUrl = thumbnail_url,
-        bannerUrl = null,
+        bannerUrl = background_url,
         description = description,
         score = extractScoreFromDescription(description),
         format = extractTypeFromDescription(description) ?: "Anime",

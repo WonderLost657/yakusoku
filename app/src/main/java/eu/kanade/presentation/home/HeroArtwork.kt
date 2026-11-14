@@ -74,7 +74,7 @@ internal fun HeroArtwork(item: HomeMediaItem, modifier: Modifier = Modifier) {
             ImageRequest.Builder(context).data(anime).useBackground(true).build()
         }
     }
-    val sources = heroArtworkSources(customBackground, customCover, item.bannerUrl, item.coverUrl)
+    val sources = heroArtworkSources(customBackground, customCover, item.bannerUrl ?: localAnime?.backgroundUrl, item.coverUrl)
     HeroArtworkLayers(sources.first, sources.second, modifier)
 }
 
@@ -169,9 +169,10 @@ internal fun HeroArtworkComposition(painter: Painter, imageWidth: Int, imageHeig
                     contentScale = ContentScale.Fit,
                 )
             }
-            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(
-                Color.Transparent, CinematicTokens.SurfaceContainerLowest.copy(alpha = 0.85f),
-            ))))
         }
+        // Complete the blend within the artwork bounds, even when large text grows the hero below it.
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
+            0.45f to Color.Transparent, 1f to androidx.compose.material3.MaterialTheme.colorScheme.background,
+        )))
     }
 }

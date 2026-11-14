@@ -67,6 +67,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
@@ -173,7 +174,7 @@ fun AnimeSpotlightCarousel(
         Box(Modifier.fillMaxWidth().height(contentHeight.coerceAtLeast(stage).dp)) {
             HorizontalPager(
                 state = pagerState,
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().testTag("hero_pager"),
                 key = { index -> items[index].id },
             ) { page ->
                 val item = items[page]
@@ -190,6 +191,7 @@ fun AnimeSpotlightCarousel(
             Row(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
+                    .testTag("hero_page_indicators")
                     .padding(bottom = 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -199,7 +201,7 @@ fun AnimeSpotlightCarousel(
                     val targetWidth = if (isSelected) 22.dp else 6.dp
                     val width by animateDpAsState(
                         targetValue = targetWidth,
-                        animationSpec = CinematicTokens.fastTween(),
+                        animationSpec = if (eu.kanade.presentation.theme.cinematicMotionEnabled()) CinematicTokens.fastTween() else androidx.compose.animation.core.snap(),
                         label = "spotlightIndicatorWidth",
                     )
                     Box(

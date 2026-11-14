@@ -93,4 +93,52 @@ class HeroCompositionTest {
             assertEquals(1, starts.get())
         } finally { file.delete() }
     }
+    @Test fun pagerSwipeKeepsActionsBoundToTheVisibleAnimeAndIndicatorsBelowThem() {
+        var opened: String? = null
+        fun anime(id: String, title: String) = eu.kanade.tachiyomi.ui.home.HomeMediaItem(
+            id, title, null, null, null, null, "TV", "2025", null,
+        )
+        compose.setContent { MaterialTheme {
+            CompositionLocalProvider(LocalCinematicReducedMotion provides true) {
+                Box(Modifier.requiredSize(360.dp, 700.dp)) {
+                    AnimeSpotlightCarousel(listOf(anime("first", "First featured"), anime("second", "Second featured")), {}, { opened = it.id })
+                }
+            }
+        } }
+        compose.onNodeWithTag("hero_pager").performTouchInput { swipeLeft() }
+        compose.onNodeWithText("Second featured").assertIsDisplayed()
+        compose.onAllNodesWithText("Details").onLast().performClick()
+        assertEquals("second", opened)
+        val action = compose.onAllNodesWithText("Details").onLast().fetchSemanticsNode().boundsInRoot
+        val indicators = compose.onNodeWithTag("hero_page_indicators").fetchSemanticsNode().boundsInRoot
+        assertTrue(action.bottom <= indicators.top)
+    }
+
+    @Test fun returningToCachedArtworkUsesTheSameVariantWithoutARepeatedFadeRequest() {
+        val context = org.robolectric.RuntimeEnvironment.getApplication()
+        val file = java.io.File.createTempFile("hero-cache-", ".png")
+        val bitmap = android.graphics.Bitmap.createBitmap(800, 1200, android.graphics.Bitmap.Config.ARGB_8888)
+        file.outputStream().use { bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+        bitmap.recycle()
+        val sources = java.util.concurrent.CopyOnWriteArrayList<coil3.decode.DataSource>()
+        val request = coil3.request.ImageRequest.Builder(context).data(file)
+            .listener(onSuccess = { _, result -> sources.add(result.dataSource) }).build()
+        var shown by mutableStateOf(true)
+        try {
+            compose.setContent { MaterialTheme {
+                if (shown) HeroArtworkLayers(null, request, Modifier.size(320.dp, 420.dp))
+                else androidx.compose.material3.Text("Away")
+            } }
+            compose.waitUntil(10_000) { sources.isNotEmpty() }
+            compose.runOnIdle { shown = false }
+            compose.onNodeWithText("Away").assertIsDisplayed()
+            compose.runOnIdle { shown = true }
+            compose.waitUntil(10_000) { compose.onAllNodesWithTag("hero_selected_0").fetchSemanticsNodes().isNotEmpty() }
+            // Coil's synchronous painter-cache path may skip a second pipeline listener entirely.
+            assertTrue(sources.size <= 2)
+            if (sources.size == 2) assertEquals(coil3.decode.DataSource.MEMORY_CACHE, sources.last())
+            compose.onNodeWithTag("hero_selected_0").assertIsDisplayed()
+        } finally { file.delete() }
+    }
+
 }
