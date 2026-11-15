@@ -83,9 +83,19 @@ data class SeasonProviderChoice(
 
 class SeasonProviderException(message: String, cause: Throwable? = null) : Exception(message, cause)
 private class ProviderRequestFailure(cause: Exception) : Exception(cause)
-private suspend fun <T> providerCall(block: suspend () -> T): T = try { withTimeout(15_000) { block() } }
+private suspend fun <T> providerCall(block: suspend () -> T): T = try {
+    currentCoroutineContext().ensureActive()
+    withTimeout(15_000) { block() }
+}
 catch (e: TimeoutCancellationException) { throw ProviderRequestFailure(e) }
-catch (e: CancellationException) { throw e } catch (e: Exception) { throw ProviderRequestFailure(e) }
+catch (e: CancellationException) { throw e }
+catch (e: Exception) {
+    currentCoroutineContext().ensureActive()
+    if (e is java.io.IOException && e.message?.contains("cancel", ignoreCase = true) == true) {
+        throw CancellationException("Provider request cancelled", e)
+    }
+    throw ProviderRequestFailure(e)
+}
 
 /** Screen-scoped, bounded evidence cache. Raw provider numbering is retained, never projected numbering. */
 class SeasonResolutionSession {
@@ -132,12 +142,35 @@ class SeasonProviderResolver(
         activeMapping: SeasonProviderMapping? = null,
         knownCatalogLookup: suspend () -> List<SAnime> = { knownCatalogs },
         storedCatalog: SAnime? = null,
+        isCurrent: () -> Boolean = { true },
     ): SeasonProviderResult {
+        fun checkActive() {
+            currentCoroutineContext().ensureActive()
+            check(isCurrent()) { "Season request is no longer current" }
+        }
         val target = timings.measure("canonical_identity") { FranchiseIdentity.requireSeason(graph, activeId, targetId) }
         val offsets = timings.measure("canonical_offsets") { FranchiseOffsetCalculator.calculateOffsets(graph) }
         fun aliases(node: FranchiseNode) = (listOfNotNull(node.title, node.englishTitle, node.romajiTitle, node.nativeTitle) + node.synonyms)
             .filter { it.isNotBlank() }.distinctBy(::normalizedSeasonAlias)
-        val targetAliases = aliases(target)
+        val targetAliases = aliases(target).toMutableList()
+        val targetPart = FranchiseOffsetCalculator.parseSeasonPart(target.title)
+        val baseFranchiseTitle = FranchiseIdentity.stripReleaseDecorations(target.title)
+            .replace(Regex("""(?i)\s+(?:seasons?\s+\d+|part\s+\d+|cour\s+\d+).*$"""), "").trim()
+        if (baseFranchiseTitle.isNotBlank() && targetPart.seasonNumber != null && targetPart.seasonNumber > 1) {
+            val s = targetPart.seasonNumber
+            val roman = when (s) { 2 -> "II"; 3 -> "III"; 4 -> "IV"; 5 -> "V"; 6 -> "VI"; 7 -> "VII"; 8 -> "VIII"; 9 -> "IX"; 10 -> "X"; else -> null }
+            val ordinal = when (s) { 2 -> "2nd"; 3 -> "3rd"; else -> "${s}th" }
+            listOfNotNull(
+                "$baseFranchiseTitle Season $s",
+                "$baseFranchiseTitle $ordinal Season",
+                roman?.let { "$baseFranchiseTitle $it" },
+                "$baseFranchiseTitle S$s",
+            ).forEach { variant ->
+                if (targetAliases.none { normalizedSeasonAlias(it) == normalizedSeasonAlias(variant) }) {
+                    targetAliases.add(variant)
+                }
+            }
+        }
         val sourceId = source.id
         val scope = "${source.id}:${source.baseUrl}:${graph.franchiseId}:"
         val identities = mutableMapOf<String, Int?>()
@@ -149,7 +182,17 @@ class SeasonProviderResolver(
         var discoveryComplete = true
         var unresolvedCatalog = false
         suspend fun inspect(seed: SAnime, trusted: ProviderCatalogEntry? = null, userConfirmed: Boolean = false): SeasonProviderChoice? {
-            currentCoroutineContext().ensureActive()
+            checkActive()
+            val seedPart = FranchiseOffsetCalculator.parseSeasonPart(seed.title)
+            val entryPartNum = seedPart.partNumber
+            val targetPartNum = targetPart.partNumber
+            if (trusted == null && !userConfirmed && seed.getAnilistId() != targetId) {
+                if (!FranchiseIdentity.sameFranchiseTitle(seed.title, targetAliases)) return null
+                if (seedPart.seasonNumber != null && targetPart.seasonNumber != null && seedPart.seasonNumber != targetPart.seasonNumber) return null
+                if (entryPartNum != null && targetPartNum != null && entryPartNum != targetPartNum) return null
+                if (entryPartNum != null && entryPartNum > 1 && (targetPartNum == null || targetPartNum == 1)) return null
+                if (targetPartNum != null && targetPartNum > 1 && (entryPartNum == null || entryPartNum == 1)) return null
+            }
             val details = session.get<SAnime>(scope + "details:" + seed.url)?.takeUnless { userConfirmed }?.copy()
                 ?: seed.copy().takeIf { trusted != null && it.initialized && !userConfirmed }
                 ?: timings.measure("candidate_details") { providerCall { source.getAnimeDetails(seed.copy()) } }
@@ -253,8 +296,18 @@ class SeasonProviderResolver(
             return SeasonProviderChoice(actual, catalog, layout, resolved, verified)
         }
         suspend fun safeInspect(seed: SAnime, trusted: ProviderCatalogEntry? = null): SeasonProviderChoice? = try {
+            checkActive()
             inspect(seed, trusted)
-        } catch (e: CancellationException) { throw e } catch (e: Exception) { if (e is ProviderRequestFailure) networkError = e else unresolvedCatalog = true; null }
+        } catch (e: CancellationException) { throw e } catch (e: Exception) {
+            if (e.message?.contains("Season request is no longer current") == true) throw e
+            if (e is ProviderRequestFailure) {
+                if (e.cause is CancellationException) throw e.cause
+                networkError = e
+            } else {
+                unresolvedCatalog = true
+            }
+            null
+        }
         if (confirmed != null) {
             require(confirmed.layout.targetAnilistId == targetId && confirmed.catalog.providerId == sourceId.toString() && confirmed.catalog.entryId == confirmed.anime.url)
             val fresh = inspect(confirmed.anime, confirmed.catalog, userConfirmed = true)
@@ -295,19 +348,30 @@ class SeasonProviderResolver(
             seeds[catalog.url.substringBefore('#')] = catalog
         }
         // Root/part aliases discover combined catalogs too. They do not authorize navigation.
-        val queries = (targetAliases + graph.canonSeasons.firstOrNull()?.let(::aliases).orEmpty()).distinctBy(::normalizedSeasonAlias)
+        fun isLatin(str: String): Boolean = str.all { it.code < 0x2E80 }
+        val rootAliases = graph.canonSeasons.firstOrNull()?.let(::aliases).orEmpty()
+        val allQueries = (targetAliases + rootAliases).distinctBy(::normalizedSeasonAlias)
+        val queries = if (source.lang.startsWith("en", ignoreCase = true)) {
+            allQueries.sortedByDescending { isLatin(it) }
+        } else {
+            allQueries
+        }
         val inspected = linkedMapOf<String, SeasonProviderChoice?>()
         val conflictingUrls = mutableSetOf<String>()
         var targetQueryTruncated = false
         // Two searches at most; each source still uses its own HTTP rate-limit scheduler.
         // Finish the batch and inspect every known candidate before accepting a winner.
         for (batch in queries.chunked(2)) {
+            checkActive()
+            if (source.lang.startsWith("en", ignoreCase = true) && seeds.isNotEmpty() && batch.all { !isLatin(it) }) {
+                break
+            }
             val responses = coroutineScope {
                 batch.map { query -> async {
                     val pages = mutableListOf<eu.kanade.tachiyomi.animesource.model.AnimesPage>()
                     var failure: Exception? = null
                     for (page in 1..2) {
-                        currentCoroutineContext().ensureActive()
+                        checkActive()
                         val response = try {
                             val key = scope + "search:$page:" + normalizedSeasonAlias(query)
                             session.get<eu.kanade.tachiyomi.animesource.model.AnimesPage>(key)
@@ -315,7 +379,11 @@ class SeasonProviderResolver(
                                     providerCall { source.getSearchAnime(page, query, source.getFilterList()) }
                                 }.also { session.put(key, it) }
                         } catch (e: CancellationException) { throw e }
-                        catch (e: Exception) { failure = e; break }
+                        catch (e: Exception) {
+                            if (e.message?.contains("Season request is no longer current") == true) throw e
+                            failure = e
+                            break
+                        }
                         pages.add(response)
                         if (!response.hasNextPage) break
                     }
@@ -341,29 +409,63 @@ class SeasonProviderResolver(
                         seeds.putIfAbsent(key, candidate)
                     }
             }
-            val hasTargetSeed = seeds.values.any { it.getAnilistId() == targetId || FranchiseIdentity.matchesTitle(it.title, targetAliases) }
+            val hasTargetSeed = seeds.values.any { candidate ->
+                candidate.getAnilistId() == targetId ||
+                    FranchiseIdentity.matchesTitle(candidate.title, targetAliases) ||
+                    (targetPart.seasonNumber != null && FranchiseOffsetCalculator.parseSeasonPart(candidate.title).seasonNumber == targetPart.seasonNumber && FranchiseIdentity.sameFranchiseTitle(candidate.title, targetAliases)) ||
+                    (targetPart.partNumber != null && FranchiseOffsetCalculator.parseSeasonPart(candidate.title).partNumber == targetPart.partNumber && FranchiseIdentity.sameFranchiseTitle(candidate.title, targetAliases))
+            }
             discoveryComplete = !targetQueryTruncated || hasTargetSeed
-            for ((key, seed) in seeds.entries.take(20)) {
-                if (key !in conflictingUrls && !inspected.containsKey(key)) inspected[key] = safeInspect(seed)
+            val prioritizedSeeds = seeds.entries.sortedWith(
+                compareByDescending<Map.Entry<String, SAnime>> { (_, seed) ->
+                    seed.getAnilistId() == targetId
+                }.thenByDescending { (_, seed) ->
+                    FranchiseIdentity.matchesTitle(seed.title, targetAliases)
+                }.thenByDescending { (_, seed) ->
+                    val part = FranchiseOffsetCalculator.parseSeasonPart(seed.title)
+                    part.seasonNumber == targetPart.seasonNumber && part.partNumber == targetPart.partNumber
+                }.thenByDescending { (_, seed) ->
+                    val part = FranchiseOffsetCalculator.parseSeasonPart(seed.title)
+                    part.seasonNumber == null && part.partNumber == null
+                }
+            )
+            for ((key, seed) in prioritizedSeeds.take(20)) {
+                checkActive()
+                if (key !in conflictingUrls && !inspected.containsKey(key)) {
+                    inspected[key] = safeInspect(seed)
+                    val newlyInspected = inspected[key]
+                    if (newlyInspected != null && newlyInspected.verified && newlyInspected.layout.layout == CatalogLayout.EXACT_PART) {
+                        return ready(graph, targetId, newlyInspected)
+                    }
+                }
             }
             val conclusive = inspected.values.filterNotNull().filter { it.verified }
-            if (conclusive.size == 1 && networkError == null && (discoveryComplete || conclusive.single().layout.layout == CatalogLayout.EXACT_PART) && seeds.size <= 20) {
+            if (conclusive.size == 1 && (discoveryComplete || conclusive.single().layout.layout == CatalogLayout.EXACT_PART) && seeds.size <= 20) {
                 return ready(graph, targetId, conclusive.single())
             }
         }
         val choices = inspected.values.filterNotNull()
         val verified = choices.filter { it.verified }
         // An incomplete search cannot establish that a verified result is unambiguous unless layout is EXACT_PART.
-        if (verified.size == 1 && networkError == null && (discoveryComplete || verified.single().layout.layout == CatalogLayout.EXACT_PART) && seeds.size <= 20) return ready(graph, targetId, verified.single())
+        if (verified.size == 1 && (discoveryComplete || verified.single().layout.layout == CatalogLayout.EXACT_PART) && seeds.size <= 20) return ready(graph, targetId, verified.single())
         if (choices.isNotEmpty()) return SeasonProviderResult.Choose(choices)
         session.invalidate(scope) // Failed evidence must not turn an explicit retry into a cached failure.
         val err = networkError
         if (err != null) {
-            val isTimeout = err is ProviderRequestFailure && err.cause is TimeoutCancellationException
+            val isTimeout = err is ProviderRequestFailure && (
+                err.cause is TimeoutCancellationException ||
+                err.cause is java.net.SocketTimeoutException ||
+                err.cause?.javaClass?.name?.contains("Timeout", ignoreCase = true) == true
+            )
             val message = if (isTimeout) "Provider request timed out. Try again." else "Provider request failed. Try again."
             throw SeasonProviderException(message, err)
         }
-        val hasTargetSeed = seeds.values.any { it.getAnilistId() == targetId || FranchiseIdentity.matchesTitle(it.title, targetAliases) }
+        val hasTargetSeed = seeds.values.any { candidate ->
+            candidate.getAnilistId() == targetId ||
+                FranchiseIdentity.matchesTitle(candidate.title, targetAliases) ||
+                (targetPart.seasonNumber != null && FranchiseOffsetCalculator.parseSeasonPart(candidate.title).seasonNumber == targetPart.seasonNumber && FranchiseIdentity.sameFranchiseTitle(candidate.title, targetAliases)) ||
+                (targetPart.partNumber != null && FranchiseOffsetCalculator.parseSeasonPart(candidate.title).partNumber == targetPart.partNumber && FranchiseIdentity.sameFranchiseTitle(candidate.title, targetAliases))
+        }
         if (!discoveryComplete && !hasTargetSeed) throw SeasonProviderException("Provider discovery was incomplete. Try again.")
         if (seeds.isEmpty() || inspected.isEmpty() || inspected.values.all { it == null }) {
             throw SeasonProviderException("Could not find matching provider catalog for this season")

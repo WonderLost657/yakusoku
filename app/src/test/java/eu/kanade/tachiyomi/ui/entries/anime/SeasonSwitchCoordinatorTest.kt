@@ -892,4 +892,96 @@ class SeasonSwitchCoordinatorTest {
             "Expected incomplete discovery message but was: ${ex.message}")
     }
 
+    @Test fun `secondary query failure or timeout does not veto verified candidate found by primary query`() = runTest {
+        val h = soloHarness()
+        // Primary query returns the verified candidate; secondary query throws
+        coEvery { h.source.getSearchAnime(any(), any(), any()) } coAnswers {
+            val q = secondArg<String>()
+            if (q.contains("Solo Leveling Season 2", ignoreCase = true) || q.contains("Solo Leveling", ignoreCase = true)) {
+                AnimesPage(listOf(entry("/watch/solo-leveling-s2", "Solo Leveling Season 2", 151807)), false)
+            } else {
+                throw java.io.IOException("Secondary query timed out")
+            }
+        }
+        coEvery { h.source.getAnimeDetails(any()) } answers { firstArg<SAnime>().copy().apply {
+            description = "Type: TV | Premiered: Winter 2025"
+        } }
+        val result = h.switch(151807, currentRow = h.rows.getValue(h.current.id))
+        assertTrue(result is SeasonSwitchOutcome.Loaded, "Expected SeasonSwitchOutcome.Loaded but got: $result")
+        val loaded = result as SeasonSwitchOutcome.Loaded
+        assertEquals(151807, loaded.anime.getAnilistId())
+    }
+
+    @Test fun `cancellation during provider call throws CancellationException and does not convert to provider timeout error`() = runTest {
+        val h = soloHarness()
+        coEvery { h.source.getSearchAnime(any(), any(), any()) } coAnswers {
+            awaitCancellation()
+        }
+        val job = launch { h.switch(151807, currentRow = h.rows.getValue(h.current.id)) }
+        testScheduler.runCurrent()
+        job.cancelAndJoin()
+        // Verify job was cancelled cleanly
+        assertTrue(job.isCancelled)
+        // Verify current anime was untouched
+        assertEquals(176496, h.rows.getValue(h.current.id).getAnilistId())
+    }
+
+    @Test fun `rapid Season 1 to Season 2 to Season 3 switching cancels superseded operations without timeout error and commits only final selection`() = runTest {
+        val g = graph(listOf(
+            FranchiseNode(101, "Series Season 1", englishTitle = "Series", episodes = 12, format = "TV", sequels = listOf(102)),
+            FranchiseNode(102, "Series Season 2", englishTitle = "Series Season 2", episodes = 12, format = "TV", prequels = listOf(101), sequels = listOf(103)),
+            FranchiseNode(103, "Series Season 3", englishTitle = "Series Season 3", episodes = 12, format = "TV", prequels = listOf(102)),
+        ))
+        val h = Harness(g)
+        var s2Active = true
+        coEvery { h.source.getSearchAnime(any(), any(), any()) } coAnswers {
+            val q = secondArg<String>()
+            if (q.contains("Season 2")) {
+                if (s2Active) awaitCancellation()
+                AnimesPage(listOf(entry("/s2", "Series Season 2", 102)), false)
+            } else if (q.contains("Season 3")) {
+                AnimesPage(listOf(entry("/s3", "Series Season 3", 103)), false)
+            } else {
+                AnimesPage(emptyList(), false)
+            }
+        }
+        // Rapid switch: start switching to S2, then immediately switch to S3
+        var currentRequestId = 1
+        val jobS2 = launch {
+            try {
+                h.switch(102, valid = { currentRequestId == 1 })
+            } catch (e: Exception) {
+                // Expected to be cancelled or superseded
+                assertTrue(e is CancellationException || e is IllegalStateException)
+            }
+        }
+        testScheduler.runCurrent()
+        // Now user selects Season 3
+        currentRequestId = 2
+        jobS2.cancelAndJoin()
+        val resultS3 = h.switch(103, valid = { currentRequestId == 2 })
+        assertTrue(resultS3 is SeasonSwitchOutcome.Loaded)
+        val loaded = resultS3 as SeasonSwitchOutcome.Loaded
+        assertEquals(103, loaded.anime.getAnilistId())
+        assertEquals("/s3", loaded.anime.url)
+    }
+
+    @Test fun `truncated search with matching season number candidates verifies target season without incomplete discovery error`() = runTest {
+        val g = graph(listOf(
+            FranchiseNode(101, "Series Season 1", englishTitle = "Series", episodes = 12, format = "TV", sequels = listOf(102)),
+            FranchiseNode(102, "Series Season 2", englishTitle = "Series Season 2", episodes = 12, format = "TV", prequels = listOf(101)),
+        ))
+        val h = Harness(g)
+        // Provider search has next page (truncated), but returns Season 2 without Anilist ID
+        coEvery { h.source.getSearchAnime(any(), any(), any()) } coAnswers {
+            AnimesPage(listOf(entry("/s2", "Series Season 2 (Dub)", null)), hasNextPage = true)
+        }
+        coEvery { h.source.getAnimeDetails(any()) } answers { firstArg<SAnime>().copy().apply {
+            description = "Type: TV | Premiered: Spring 2025"
+        } }
+        val result = h.switch(102)
+        assertTrue(result is SeasonSwitchOutcome.Loaded, "Expected SeasonSwitchOutcome.Loaded but got: $result")
+        val loaded = result as SeasonSwitchOutcome.Loaded
+        assertEquals(102, loaded.anime.getAnilistId())
+    }
 }

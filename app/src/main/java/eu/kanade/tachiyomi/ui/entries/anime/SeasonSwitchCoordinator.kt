@@ -103,7 +103,7 @@ class SeasonSwitchCoordinator(
         val result = SeasonProviderResolver(source, knownIdentity = { url ->
             repository.getAnimeByUrlAndSourceId(url, source.id)?.getAnilistId()
         }, session = session, timings = timings).resolve(graph, activeId, targetId,
-            cached, confirmed, origin.toSAnime(), activeMapping = activeMapping, knownCatalogLookup = ::knownCatalogs, storedCatalog = storedCatalog)
+            cached, confirmed, origin.toSAnime(), activeMapping = activeMapping, knownCatalogLookup = ::knownCatalogs, storedCatalog = storedCatalog, isCurrent = isCurrent)
         currentCoroutineContext().ensureActive(); checkCurrent()
         if (result is SeasonProviderResult.Choose) return SeasonSwitchOutcome.Choose(result.choices)
         result as SeasonProviderResult.Ready

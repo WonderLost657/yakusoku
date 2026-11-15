@@ -457,6 +457,10 @@ class AnimeScreenModel(
                 }
                 throw e
             } catch (e: Exception) {
+                if (e.message?.contains("Season request is no longer current") == true) {
+                    if (switchRequestId == seasonSwitchRequestId) updateSuccessState { it.copy(isSwitchingSeason = false) }
+                    return@launchIO
+                }
                 logcat(LogPriority.WARN, e) { "Rejected season destination ${target.id}; preserving anime ${current.anime.id}" }
                 if (switchRequestId == seasonSwitchRequestId) updateSuccessState { it.copy(isSwitchingSeason = false) }
                 if (isCurrentRequest()) snackbarHostState.showSnackbar(
