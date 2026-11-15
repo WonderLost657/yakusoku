@@ -62,6 +62,7 @@ import tachiyomi.domain.items.episode.interactor.GetEpisode
 import tachiyomi.domain.library.anime.LibraryAnime
 import tachiyomi.domain.source.anime.service.AnimeSourceManager
 import eu.kanade.domain.recommendation.service.RecommendationPreferences
+import android.os.SystemClock
 import tachiyomi.core.common.util.lang.withUIContext
 import tachiyomi.domain.history.anime.interactor.GetNextEpisodes
 import tachiyomi.i18n.MR
@@ -130,6 +131,7 @@ class HomeScreenModel(
     scope: CoroutineScope? = null,
     private val feedbackRepository: FeedbackRepository? = runCatching { Injekt.get<FeedbackRepository>() }.getOrNull(),
     private val getNextEpisodes: GetNextEpisodes? = runCatching { Injekt.get<GetNextEpisodes>() }.getOrNull(),
+    private val elapsedRealtime: () -> Long = { SystemClock.elapsedRealtime() },
 ) : StateScreenModel<HomeState>(HomeState()) {
 
     private val modelScope = scope ?: screenModelScope
@@ -138,6 +140,8 @@ class HomeScreenModel(
     private var loadDataJob: Job? = null
     @Volatile
     private var lastPlaybackLaunchTime: Long = 0L
+    @Volatile
+    private var lastPlaybackEpisodeId: Long = 0L
 
     @Volatile
     private var recommendationGeneration: Long = 0L
@@ -607,20 +611,24 @@ class HomeScreenModel(
     }
 
     fun resumePlayback(item: ContinueWatchingItem, context: Context, navigator: Navigator? = null) {
-        val now = System.currentTimeMillis()
-        if (now - lastPlaybackLaunchTime < 800L) {
+        val now = elapsedRealtime()
+        if (item.episodeId == lastPlaybackEpisodeId && (now - lastPlaybackLaunchTime < 800L)) {
             return
         }
         lastPlaybackLaunchTime = now
+        lastPlaybackEpisodeId = item.episodeId
 
         modelScope.launch {
             try {
                 val episode = getEpisode.await(item.episodeId)
                 if (episode == null) {
-                    runCatching {
+                    try {
                         withUIContext {
                             context.toast(MR.strings.internal_error)
                         }
+                    } catch (e: Exception) {
+                        if (e is CancellationException) throw e
+                        logcat(LogPriority.WARN, e) { "Failed to display toast for missing episode" }
                     }
                     if (navigator != null) {
                         openAnimeDetails(item.animeId, navigator)
@@ -641,10 +649,13 @@ class HomeScreenModel(
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
                 logcat(LogPriority.ERROR, e) { "Failed to resume playback for animeId=${item.animeId}, episodeId=${item.episodeId}" }
-                runCatching {
+                try {
                     withUIContext {
                         context.toast(MR.strings.internal_error)
                     }
+                } catch (toastEx: Exception) {
+                    if (toastEx is CancellationException) throw toastEx
+                    logcat(LogPriority.WARN, toastEx) { "Failed to display error toast" }
                 }
                 if (navigator != null) {
                     openAnimeDetails(item.animeId, navigator)

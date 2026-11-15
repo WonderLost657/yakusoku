@@ -101,7 +101,10 @@ class Milestone31D24PolishTest {
         unmockkObject(PlayerActivity)
     }
 
-    private fun createScreenModel(scope: CoroutineScope): HomeScreenModel {
+    private fun createScreenModel(
+        scope: CoroutineScope,
+        fakeClock: (() -> Long)? = null,
+    ): HomeScreenModel {
         return HomeScreenModel(
             anilistMetadataService = mockMetadataService,
             getAnimeHistory = mockGetAnimeHistory,
@@ -113,6 +116,7 @@ class Milestone31D24PolishTest {
             ioDispatcher = testDispatcher,
             scope = scope,
             getNextEpisodes = mockGetNextEpisodes,
+            elapsedRealtime = fakeClock ?: { 1000L },
         )
     }
 
@@ -155,7 +159,7 @@ class Milestone31D24PolishTest {
     }
 
     @Test
-    fun `direct playback debounces rapid consecutive taps`() = runTest {
+    fun `direct playback debounces rapid consecutive taps on same episode`() = runTest {
         val animeId = 101L
         val episodeId = 505L
         val episode = Episode.create().copy(
@@ -166,7 +170,8 @@ class Milestone31D24PolishTest {
         )
         coEvery { mockGetEpisode.await(episodeId) } returns episode
 
-        val screenModel = createScreenModel(this)
+        var fakeTime = 1000L
+        val screenModel = createScreenModel(this, fakeClock = { fakeTime })
 
         val item = ContinueWatchingItem(
             animeId = animeId,
@@ -179,13 +184,92 @@ class Milestone31D24PolishTest {
             totalSeconds = 1_400_000L,
         )
 
-        // Rapid duplicate taps
+        // Rapid duplicate taps within 800ms debounce window
         screenModel.resumePlayback(item, mockContext, mockNavigator)
+        fakeTime = 1300L // 300ms later (< 800ms)
         screenModel.resumePlayback(item, mockContext, mockNavigator)
         advanceUntilIdle()
 
         // Only one launch intent should be triggered within the debounce window
         verify(exactly = 1) { PlayerActivity.newIntent(mockContext, animeId, episodeId) }
+    }
+
+    @Test
+    fun `direct playback does not block rapid taps on a different episode`() = runTest {
+        val animeId = 101L
+        val epId1 = 505L
+        val epId2 = 506L
+        val episode1 = Episode.create().copy(id = epId1, animeId = animeId, name = "Episode 1", seen = false)
+        val episode2 = Episode.create().copy(id = epId2, animeId = animeId, name = "Episode 2", seen = false)
+        coEvery { mockGetEpisode.await(epId1) } returns episode1
+        coEvery { mockGetEpisode.await(epId2) } returns episode2
+
+        var fakeTime = 1000L
+        val screenModel = createScreenModel(this, fakeClock = { fakeTime })
+
+        val item1 = ContinueWatchingItem(
+            animeId = animeId,
+            episodeId = epId1,
+            animeTitle = "Blue Lock",
+            episodeNumber = 1.0,
+            coverData = null,
+            progressPercent = 0.5f,
+            lastSecond = 700_000L,
+            totalSeconds = 1_400_000L,
+        )
+        val item2 = ContinueWatchingItem(
+            animeId = animeId,
+            episodeId = epId2,
+            animeTitle = "Blue Lock",
+            episodeNumber = 2.0,
+            coverData = null,
+            progressPercent = 0.1f,
+            lastSecond = 100_000L,
+            totalSeconds = 1_400_000L,
+        )
+
+        // Tap first episode at t=1000ms
+        screenModel.resumePlayback(item1, mockContext, mockNavigator)
+        // Rapid tap on DIFFERENT episode at t=1200ms (200ms < 800ms window)
+        fakeTime = 1200L
+        screenModel.resumePlayback(item2, mockContext, mockNavigator)
+        advanceUntilIdle()
+
+        // Both episodes should launch because tapping a different episode is not blocked
+        verify(exactly = 1) { PlayerActivity.newIntent(mockContext, animeId, epId1) }
+        verify(exactly = 1) { PlayerActivity.newIntent(mockContext, animeId, epId2) }
+    }
+
+    @Test
+    fun `direct playback permits tap on same episode after debounce window expires`() = runTest {
+        val animeId = 101L
+        val episodeId = 505L
+        val episode = Episode.create().copy(id = episodeId, animeId = animeId, name = "Episode 1", seen = false)
+        coEvery { mockGetEpisode.await(episodeId) } returns episode
+
+        var fakeTime = 1000L
+        val screenModel = createScreenModel(this, fakeClock = { fakeTime })
+
+        val item = ContinueWatchingItem(
+            animeId = animeId,
+            episodeId = episodeId,
+            animeTitle = "Blue Lock",
+            episodeNumber = 1.0,
+            coverData = null,
+            progressPercent = 0.5f,
+            lastSecond = 700_000L,
+            totalSeconds = 1_400_000L,
+        )
+
+        // First tap at t=1000ms
+        screenModel.resumePlayback(item, mockContext, mockNavigator)
+        // Second tap after debounce window expires (850ms later at t=1850ms)
+        fakeTime = 1850L
+        screenModel.resumePlayback(item, mockContext, mockNavigator)
+        advanceUntilIdle()
+
+        // Both launches should occur
+        verify(exactly = 2) { PlayerActivity.newIntent(mockContext, animeId, episodeId) }
     }
 
     @Test
