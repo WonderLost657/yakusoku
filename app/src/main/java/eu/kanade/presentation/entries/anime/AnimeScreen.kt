@@ -1181,7 +1181,7 @@ private fun LazyGridScope.sharedEpisodeItems(
                     } else {
                         episodeItem.episode.name
                     },
-                    date = remember(episodeItem.episode.dateUpload) { relativeDateTimeText(episodeItem.episode.dateUpload) },
+                    date = relativeDateTimeText(episodeItem.episode.dateUpload),
                     watchProgress = episodeItem.episode.lastSecondSeen
                         .takeIf { !episodeItem.episode.seen && it > 0L }
                         ?.let {

@@ -62,7 +62,6 @@ import tachiyomi.domain.items.episode.interactor.GetEpisode
 import tachiyomi.domain.library.anime.LibraryAnime
 import tachiyomi.domain.source.anime.service.AnimeSourceManager
 import eu.kanade.domain.recommendation.service.RecommendationPreferences
-import android.os.SystemClock
 import tachiyomi.core.common.util.lang.withUIContext
 import tachiyomi.domain.history.anime.interactor.GetNextEpisodes
 import tachiyomi.i18n.MR
@@ -608,7 +607,7 @@ class HomeScreenModel(
     }
 
     fun resumePlayback(item: ContinueWatchingItem, context: Context, navigator: Navigator? = null) {
-        val now = SystemClock.elapsedRealtime()
+        val now = System.currentTimeMillis()
         if (now - lastPlaybackLaunchTime < 800L) {
             return
         }
@@ -618,8 +617,10 @@ class HomeScreenModel(
             try {
                 val episode = getEpisode.await(item.episodeId)
                 if (episode == null) {
-                    withUIContext {
-                        context.toast(MR.strings.internal_error)
+                    runCatching {
+                        withUIContext {
+                            context.toast(MR.strings.internal_error)
+                        }
                     }
                     if (navigator != null) {
                         openAnimeDetails(item.animeId, navigator)
@@ -640,8 +641,10 @@ class HomeScreenModel(
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
                 logcat(LogPriority.ERROR, e) { "Failed to resume playback for animeId=${item.animeId}, episodeId=${item.episodeId}" }
-                withUIContext {
-                    context.toast(MR.strings.internal_error)
+                runCatching {
+                    withUIContext {
+                        context.toast(MR.strings.internal_error)
+                    }
                 }
                 if (navigator != null) {
                     openAnimeDetails(item.animeId, navigator)

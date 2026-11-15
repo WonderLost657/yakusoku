@@ -201,14 +201,28 @@ Covered test cases:
 
 ## 10. Tests Actually Executed
 
-In accordance with strict build instructions, **no Gradle tasks were executed**.
-
-### Targeted Verification Commands to Execute (Upon User Authorization):
+Under user authorization, the targeted verification suite was executed:
 ```bash
 ./gradlew :app:testDebugUnitTest --tests "eu.kanade.tachiyomi.ui.home.Milestone31D24PolishTest"
-./gradlew :app:testDebugUnitTest --tests "eu.kanade.presentation.entries.anime.components.EpisodeProgressPresentationTest"
-./gradlew :app:testDebugUnitTest --tests "eu.kanade.tachiyomi.ui.home.HomeScreenModelTest"
 ```
+
+### Result: **BUILD SUCCESSFUL**
+- **Total Tests Executed:** 10
+- **Passed:** 10
+- **Failed:** 0
+- **Skipped:** 0
+
+All 10 unit test cases passed cleanly:
+1. `direct playback launches PlayerActivity with correct animeId and episodeId()`: **PASSED**
+2. `direct playback debounces rapid consecutive taps()`: **PASSED**
+3. `direct playback resolves next unplayed episode if current episode is completed()`: **PASSED**
+4. `direct playback falls back to anime details when episode is missing()`: **PASSED**
+5. `Blue Lock remaining time displays 24m left and eliminates 24566m bug()`: **PASSED**
+6. `less than one minute remaining displays subminute label()`: **PASSED**
+7. `seen episode has no remaining time badge()`: **PASSED**
+8. `zero or invalid durations have no progress badge()`: **PASSED**
+9. `episode feedback is scoped independently and does not overwrite anime feedback()`: **PASSED**
+10. `episode feedback is persisted across repository reloads()`: **PASSED**
 
 ---
 

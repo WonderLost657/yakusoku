@@ -24,6 +24,8 @@ import eu.kanade.domain.feedback.FeedbackTarget
 import eu.kanade.domain.feedback.Reaction
 import eu.kanade.presentation.entries.anime.components.episodeProgressPresentation
 import eu.kanade.presentation.entries.anime.components.formatEpisodeTime
+import eu.kanade.domain.recommendation.service.RecommendationPreferences
+import eu.kanade.tachiyomi.metadata.anilist.AnilistMetadataService
 import eu.kanade.tachiyomi.animesource.model.SAnime
 import eu.kanade.tachiyomi.ui.entries.anime.AnimeScreen
 import eu.kanade.tachiyomi.ui.player.PlayerActivity
@@ -35,8 +37,10 @@ import io.mockk.mockkObject
 import io.mockk.slot
 import io.mockk.unmockkObject
 import io.mockk.verify
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
@@ -51,15 +55,27 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import tachiyomi.core.common.preference.InMemoryPreferenceStore
+import tachiyomi.core.common.preference.Preference
+import tachiyomi.domain.entries.anime.interactor.GetLibraryAnime
+import tachiyomi.domain.entries.anime.interactor.NetworkToLocalAnime
 import tachiyomi.domain.entries.anime.model.Anime
+import tachiyomi.domain.history.anime.interactor.GetAnimeHistory
 import tachiyomi.domain.history.anime.interactor.GetNextEpisodes
 import tachiyomi.domain.items.episode.interactor.GetEpisode
 import tachiyomi.domain.items.episode.model.Episode
+import tachiyomi.domain.source.anime.service.AnimeSourceManager
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class Milestone31D24PolishTest {
 
     private val testDispatcher = UnconfinedTestDispatcher()
+    private val mockMetadataService: AnilistMetadataService = mockk(relaxed = true)
+    private val mockSourceManager: AnimeSourceManager = mockk(relaxed = true)
+    private val mockNetworkToLocalAnime: NetworkToLocalAnime = mockk(relaxed = true)
+    private val mockGetAnimeHistory: GetAnimeHistory = mockk(relaxed = true)
+    private val mockGetLibraryAnime: GetLibraryAnime = mockk(relaxed = true)
+    private val mockRecommendationPreferences: RecommendationPreferences = mockk(relaxed = true)
+    private val mockDismissedPreference: Preference<Set<String>> = mockk(relaxed = true)
     private val mockGetEpisode: GetEpisode = mockk()
     private val mockGetNextEpisodes: GetNextEpisodes = mockk()
     private val mockContext: Context = mockk(relaxed = true)
@@ -70,12 +86,34 @@ class Milestone31D24PolishTest {
         Dispatchers.setMain(testDispatcher)
         mockkObject(PlayerActivity)
         every { PlayerActivity.newIntent(any(), any(), any()) } returns mockk(relaxed = true)
+        every { mockGetAnimeHistory.subscribe("") } returns flowOf(emptyList())
+        coEvery { mockGetAnimeHistory.await(any()) } returns emptyList()
+        coEvery { mockGetLibraryAnime.await() } returns emptyList()
+        coEvery { mockGetEpisode.await(any()) } returns null
+        every { mockRecommendationPreferences.dismissedAnimeIds() } returns mockDismissedPreference
+        every { mockDismissedPreference.get() } returns emptySet()
+        every { mockDismissedPreference.changes() } returns flowOf(emptySet())
     }
 
     @AfterEach
     fun tearDown() {
         Dispatchers.resetMain()
         unmockkObject(PlayerActivity)
+    }
+
+    private fun createScreenModel(scope: CoroutineScope): HomeScreenModel {
+        return HomeScreenModel(
+            anilistMetadataService = mockMetadataService,
+            getAnimeHistory = mockGetAnimeHistory,
+            getLibraryAnime = mockGetLibraryAnime,
+            getEpisode = mockGetEpisode,
+            networkToLocalAnime = mockNetworkToLocalAnime,
+            sourceManager = mockSourceManager,
+            recommendationPreferences = mockRecommendationPreferences,
+            ioDispatcher = testDispatcher,
+            scope = scope,
+            getNextEpisodes = mockGetNextEpisodes,
+        )
     }
 
     // =========================================================================
@@ -96,12 +134,7 @@ class Milestone31D24PolishTest {
         )
         coEvery { mockGetEpisode.await(episodeId) } returns episode
 
-        val screenModel = HomeScreenModel(
-            getEpisode = mockGetEpisode,
-            getNextEpisodes = mockGetNextEpisodes,
-            ioDispatcher = testDispatcher,
-            scope = this,
-        )
+        val screenModel = createScreenModel(this)
 
         val item = ContinueWatchingItem(
             animeId = animeId,
@@ -133,12 +166,7 @@ class Milestone31D24PolishTest {
         )
         coEvery { mockGetEpisode.await(episodeId) } returns episode
 
-        val screenModel = HomeScreenModel(
-            getEpisode = mockGetEpisode,
-            getNextEpisodes = mockGetNextEpisodes,
-            ioDispatcher = testDispatcher,
-            scope = this,
-        )
+        val screenModel = createScreenModel(this)
 
         val item = ContinueWatchingItem(
             animeId = animeId,
@@ -182,12 +210,7 @@ class Milestone31D24PolishTest {
         coEvery { mockGetEpisode.await(completedEpId) } returns completedEp
         coEvery { mockGetNextEpisodes.await(animeId, completedEpId, onlyUnseen = true) } returns listOf(completedEp, nextEp)
 
-        val screenModel = HomeScreenModel(
-            getEpisode = mockGetEpisode,
-            getNextEpisodes = mockGetNextEpisodes,
-            ioDispatcher = testDispatcher,
-            scope = this,
-        )
+        val screenModel = createScreenModel(this)
 
         val item = ContinueWatchingItem(
             animeId = animeId,
@@ -213,12 +236,7 @@ class Milestone31D24PolishTest {
         val missingEpisodeId = 999L
         coEvery { mockGetEpisode.await(missingEpisodeId) } returns null
 
-        val screenModel = HomeScreenModel(
-            getEpisode = mockGetEpisode,
-            getNextEpisodes = mockGetNextEpisodes,
-            ioDispatcher = testDispatcher,
-            scope = this,
-        )
+        val screenModel = createScreenModel(this)
 
         val item = ContinueWatchingItem(
             animeId = animeId,
