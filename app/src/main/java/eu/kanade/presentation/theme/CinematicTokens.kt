@@ -186,13 +186,16 @@ object CinematicTokens {
         )
     }
 
-    /** Luminous cyan/violet glow border brush */
-    fun luminousGlowBrush(): Brush {
+    /** Luminous glow border brush with configurable gradient colors or default cyan/violet */
+    fun luminousGlowBrush(
+        startColor: Color = ElectricViolet.copy(alpha = 0.45f),
+        endColor: Color = CyanHighlight.copy(alpha = 0.35f),
+    ): Brush {
         return Brush.horizontalGradient(
             listOf(
-                ElectricViolet.copy(alpha = 0.45f),
-                CyanHighlight.copy(alpha = 0.35f),
-                ElectricViolet.copy(alpha = 0.45f),
+                startColor,
+                endColor,
+                startColor,
             ),
         )
     }
@@ -214,6 +217,7 @@ object CinematicTokens {
     val MidnightCharcoal = Surface
     val DeepSlate = ElevatedSurface
     val YakusokuCoral = PrimaryCoral
+    val AccentCoral = WarmCoral
     val MutedGray = TextSecondary
     val SoftBorder = SubtleBorder
     val StarGold = AccentGold

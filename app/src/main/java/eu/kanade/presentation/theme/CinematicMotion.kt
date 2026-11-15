@@ -211,3 +211,9 @@ internal class CinematicContentTransforms {
     }
     fun forget(key: String) { live.keys.removeAll { it.first == key } }
 }
+
+/**
+ * Top-level kineticSpring helper specification for Project Kinetic animations.
+ */
+fun <T> kineticSpring(): androidx.compose.animation.core.SpringSpec<T> = CinematicTokens.kineticSpring()
+

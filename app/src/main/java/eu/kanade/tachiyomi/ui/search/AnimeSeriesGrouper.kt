@@ -53,6 +53,11 @@ class AnimeSeriesGrouper {
             """(?i)^(.+?)(?:\s*[:\-–]\s*|\s+)(?:Season\s+(\d+)|(\d+)(?:nd|rd|th|st)\s+Season)(?:\s+(?:Part|Cour)\s+(\d+))?(?:\s*[:\-–]\s*(.*)|\s+(.*))?$"""
         )
 
+        // Act installment suffix (e.g. "Ace of Diamond: Act II Second Season", "Ace of Diamond Act II")
+        val ACT_REGEX = Regex(
+            """(?i)^(.+?)(?:\s*[:\-–]\s*|\s+)Act\s+([IVX]+|\d+)(?:\s+(?:Second|2nd|Third|3rd|Fourth|4th)\s+Season|\s+Season\s+(\d+))?(?:\s*[:\-–]\s*(.*)|\s+(.*))?$"""
+        )
+
         // Roman numerals following root title: e.g. "Mob Psycho 100 II", "Sword Art Online II"
         val ROMAN_NUMERAL_REGEX = Regex(
             """(?i)^(.+?)(?:\s*[:\-–]\s*|\s+)(II|III|IV|V|VI|VII|VIII|IX|X)(?:\s*[:\-–]\s*(.*))?$"""
@@ -88,10 +93,32 @@ class AnimeSeriesGrouper {
             val sortKey: Float,
             val suffixLabel: String,
             val subtitle: String? = null,
+            val act: String? = null,
         )
 
         fun parseTitleSeason(title: String): ParsedSeason? {
             val trimmed = title.trim()
+
+            // 0. Check Act installment (e.g. "Ace of Diamond: Act II Second Season", "Ace of Diamond Act II")
+            val actMatch = ACT_REGEX.find(trimmed)
+            if (actMatch != null) {
+                val root = actMatch.groupValues[1].trim()
+                val actStr = actMatch.groupValues[2].trim()
+                val actNum = parseRomanNumeral(actStr) ?: actStr.toIntOrNull() ?: 2
+                val sNum = actMatch.groupValues[3].toIntOrNull()
+                    ?: if (trimmed.contains("Second Season", ignoreCase = true) || trimmed.contains("2nd Season", ignoreCase = true)) 2 else 1
+                val subtitle = actMatch.groupValues[4].ifEmpty { actMatch.groupValues[5] }.trim().takeIf { it.isNotEmpty() }
+                val label = if (sNum > 1) "Act $actStr Season $sNum" else "Act $actStr"
+                val sortKey = (actNum * 100f) + sNum
+                return ParsedSeason(
+                    rootTitle = root,
+                    seasonNumber = sortKey,
+                    sortKey = sortKey,
+                    suffixLabel = label,
+                    subtitle = subtitle,
+                    act = "Act $actStr",
+                )
+            }
 
             // 1. Try compound "Season N Part M" / "Nth Season Part M" / "Season N Cour M" first (more specific)
             val compoundMatch = COMPOUND_SEASON_PART_REGEX.find(trimmed)
@@ -219,6 +246,10 @@ class AnimeSeriesGrouper {
             if (parsed != null && parsed.seasonNumber != null) {
                 val rootNorm = normalize(parsed.rootTitle)
                 if (rootNorm.length >= MIN_ROOT_TITLE_LENGTH_FOR_GROUPING) {
+                    if (parsed.act != null) {
+                        val s = (parsed.seasonNumber % 100).toInt()
+                        return "${rootNorm}_${normalize(parsed.act)}_s$s"
+                    }
                     val sNum = parsed.seasonNumber.toInt()
                     val partNum = ((parsed.sortKey - sNum) * 100).roundToInt()
                     return if (partNum > 0) {
@@ -245,6 +276,7 @@ class AnimeSeriesGrouper {
             val canonInstallments = FranchiseIdentity.selectableSeasons(graph).filter { activeIsCanonical }.mapIndexed { index, node ->
                 val parsed = parseTitleSeason(node.title)
                 val displayLabel = when {
+                    parsed?.act != null -> parsed.suffixLabel
                     parsed != null && parsed.sortKey != parsed.seasonNumber -> parsed.suffixLabel
                     parsed?.seasonNumber != null -> "Season ${parsed.seasonNumber.toInt()}"
                     index == 0 && hasNumberedSeasons -> "Season 1"
@@ -406,7 +438,23 @@ class AnimeSeriesGrouper {
      * @return Consolidated search results where grouped series are represented by their primary entry.
      */
     private fun graphsFromMedia(media: Collection<AnilistMedia>): List<FranchiseGraph> {
-        val nodes = media.distinctBy { it.id }.map { m -> FranchiseNode(
+        val distinctMedia = media.distinctBy { it.id }
+        if (distinctMedia.isEmpty()) return emptyList()
+
+        val byBaseTitle = distinctMedia.groupBy { m ->
+            TitleBasedFranchiseEngine.extractBaseFranchiseTitle(m.preferredTitle).lowercase().trim()
+        }
+
+        val titleBasedGraphs = byBaseTitle.values.filter { it.size > 1 }.map { group ->
+            val primary = group.minByOrNull { it.startDate?.year ?: 9999 } ?: group.first()
+            TitleBasedFranchiseEngine.buildFranchiseGraph(primary.id, primary, group)
+        }
+
+        if (titleBasedGraphs.isNotEmpty()) {
+            return titleBasedGraphs
+        }
+
+        val nodes = distinctMedia.map { m -> FranchiseNode(
             anilistId = m.id, title = m.preferredTitle, englishTitle = m.englishTitle,
             romajiTitle = m.romajiTitle, nativeTitle = m.nativeTitle, synonyms = m.synonyms,
             format = m.format, status = m.status, episodes = m.episodes, seasonYear = m.seasonYear,

@@ -17,9 +17,10 @@ object FranchiseIdentity {
         graph.canonSeasons.distinctBy { it.anilistId }.filterNot(::isUndatedAnnouncement)
 
     fun requireSeason(graph: FranchiseGraph, currentAnilistId: Int, targetAnilistId: Int): FranchiseNode {
-        require(graph.canonSeasons.any { it.anilistId == currentAnilistId }) { "Active anime is outside the canonical franchise" }
+        require(graph.canonSeasons.any { it.anilistId == currentAnilistId } || graph.relatedMedia.any { it.anilistId == currentAnilistId }) { "Active anime is outside the canonical franchise" }
         require(graph.integrity != GraphIntegrity.CONFLICTED && graph.integrity != GraphIntegrity.CYCLIC) { "Franchise identity is unresolved" }
         return selectableSeasons(graph).singleOrNull { it.anilistId == targetAnilistId }
+            ?: graph.relatedMedia.filterNot(::isUndatedAnnouncement).singleOrNull { it.anilistId == targetAnilistId }
             ?: error("Selected installment is not a selectable member of the active canonical franchise")
     }
 

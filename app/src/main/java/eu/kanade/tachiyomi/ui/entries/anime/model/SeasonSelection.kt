@@ -16,7 +16,10 @@ fun requireSeasonSelection(
     require(graph != null && activeId != null) { "Canonical season identity is not ready" }
     val targetId = requireNotNull(target.canonicalId) { "Season identity needs verification" }
     require(target.franchiseId == graph.franchiseId) { "Season belongs to another franchise" }
-    require(group?.installments?.any { it.id == target.id && it.canonicalId == targetId } == true) {
+    require(
+        group?.installments?.any { it.id == target.id && it.canonicalId == targetId } == true ||
+            group?.relatedMedia?.any { it.id == target.id && it.canonicalId == targetId } == true
+    ) {
         "Season is outside the active canonical list"
     }
     FranchiseIdentity.requireSeason(graph, activeId, targetId)

@@ -1748,9 +1748,10 @@ class AnimeScreenModel(
         franchiseDiscoveryJob?.cancel()
         franchiseDiscoveryJob = screenModelScope.launchIO {
             try {
-                val graph = franchiseGraphTraverser.traverse(
+                val graph = TitleBasedFranchiseEngine.discoverFranchiseGraph(
                     seedAnilistId = anilistId,
                     seedMedia = seedMedia,
+                    anilistMetadataService = anilistMetadataService,
                 )
                 kotlinx.coroutines.currentCoroutineContext().ensureActive()
                 if (requestId != franchiseDiscoveryRequestId || successState?.anime?.id != anime.id || successState?.anime?.getAnilistId() != anilistId) return@launchIO

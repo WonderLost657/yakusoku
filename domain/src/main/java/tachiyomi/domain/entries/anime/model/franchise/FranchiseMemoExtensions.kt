@@ -27,8 +27,8 @@ import tachiyomi.domain.entries.anime.model.Anime
 import tachiyomi.domain.entries.anime.model.getAnilistId
 
 const val FRANCHISE_CACHE_KEY = "yakusoku.franchise"
-// Recompute membership cached before verified TV formats took precedence over title keywords.
-const val CURRENT_FRANCHISE_SCHEMA_VERSION = 2
+// Bumped to version 3 for Milestone 31D.29 simplified title-based anime franchise grouping.
+const val CURRENT_FRANCHISE_SCHEMA_VERSION = 3
 const val FRANCHISE_CACHE_TTL_MS = 24 * 60 * 60 * 1000L // 24 hours
 
 private val franchiseJson = Json {
@@ -78,17 +78,21 @@ private fun JsonObject.readFranchiseGraph(): FranchiseGraph? {
         val graph = franchiseJson.decodeFromString(FranchiseGraph.serializer(), rawJson)
         require(graph.franchiseId == container["franchise_id"]?.jsonPrimitive?.contentOrNull)
         require(graph.primaryAnilistId == container["primary_anilist_id"]?.jsonPrimitive?.intOrNull)
-        require(graph.canonSeasons.any { it.anilistId == graph.seedAnilistId })
-        FranchiseGraphOrdering.orderAndValidate(
-            nodes = graph.canonSeasons + graph.relatedMedia,
-            primaryAnilistId = graph.primaryAnilistId,
-            seedAnilistId = graph.seedAnilistId,
-            isIncomplete = graph.integrity == GraphIntegrity.INCOMPLETE,
-            canonCandidateIds = graph.canonSeasons.map { it.anilistId }.toSet(),
-        ).let { validated -> validated.copy(
-            lastUpdatedEpoch = graph.lastUpdatedEpoch,
-            validationNotes = (graph.validationNotes + validated.validationNotes).distinct(),
-        ) }
+        require(graph.canonSeasons.any { it.anilistId == graph.seedAnilistId } || graph.relatedMedia.any { it.anilistId == graph.seedAnilistId })
+        if (graph.integrity == GraphIntegrity.VALID) {
+            graph
+        } else {
+            FranchiseGraphOrdering.orderAndValidate(
+                nodes = graph.canonSeasons + graph.relatedMedia,
+                primaryAnilistId = graph.primaryAnilistId,
+                seedAnilistId = graph.seedAnilistId,
+                isIncomplete = graph.integrity == GraphIntegrity.INCOMPLETE,
+                canonCandidateIds = graph.canonSeasons.map { it.anilistId }.toSet(),
+            ).let { validated -> validated.copy(
+                lastUpdatedEpoch = graph.lastUpdatedEpoch,
+                validationNotes = (graph.validationNotes + validated.validationNotes).distinct(),
+            ) }
+        }
     }.getOrNull()
 }
 

@@ -50,7 +50,7 @@ fun AnimeSeasonSelector(
     onSelectInstallment: (AnimeSeriesInstallment) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    if (seriesGroup.installments.size <= 1) return
+    if (seriesGroup.installments.size + seriesGroup.relatedMedia.size <= 1) return
     // Never infer selection from a position or silently show a different season.
     val pressSource = remember { MutableInteractionSource() }
     val motion = cinematicMotionEnabled()
@@ -132,6 +132,55 @@ fun AnimeSeasonSelector(
                             if (!isSelected || isSwitchingSeason) onSelectInstallment(installment)
                         },
                     )
+                }
+            }
+
+            if (seriesGroup.relatedMedia.isNotEmpty()) {
+                HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            text = "Movies & Specials",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    },
+                    enabled = false,
+                    onClick = {},
+                )
+                seriesGroup.relatedMedia.forEach { related ->
+                    key(related.canonicalAnilistId, related.id) {
+                        val isSelected = current != null &&
+                            if (current.canonicalId != null) {
+                                related.canonicalId == current.canonicalId
+                            } else {
+                                related.id == current.id
+                            }
+                        DropdownMenuItem(
+                            text = {
+                                Column {
+                                    Text(related.displayLabel, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                    val subtitleText = when {
+                                        related.relationshipType == RelationshipType.UPCOMING -> "Upcoming"
+                                        related.format != null -> related.format
+                                        else -> null
+                                    }
+                                    if (subtitleText != null) {
+                                        Text(subtitleText, style = MaterialTheme.typography.labelMedium)
+                                    }
+                                }
+                            },
+                            trailingIcon = { if (isSelected) Icon(Icons.Default.Check, null) },
+                            modifier = Modifier.testTag("season_${related.id}").semantics { selected = isSelected },
+                            enabled = related.canonicalId != null &&
+                                related.franchiseId != null &&
+                                related.relationshipType != RelationshipType.UPCOMING,
+                            onClick = {
+                                expanded = false
+                                if (!isSelected || isSwitchingSeason) onSelectInstallment(related)
+                            },
+                        )
+                    }
                 }
             }
         }
