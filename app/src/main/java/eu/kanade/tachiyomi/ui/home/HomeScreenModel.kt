@@ -398,9 +398,7 @@ class HomeScreenModel(
                 val popularMedia = popularDeferred.await()
                 val releasesMedia = newReleasesDeferred.await()
                 val scoreMedia = scoreDeferred.await()
-                val metadata = (trendingMedia + popularMedia + releasesMedia + scoreMedia).associateBy { it.id.toString() }
-                val grouper = eu.kanade.tachiyomi.ui.search.AnimeSeriesGrouper()
-                fun project(items: List<AnilistMedia>) = grouper.groupSeries("", items.map { it.toHomeMediaItem() }, metadata)
+                fun project(items: List<AnilistMedia>) = items.map { it.toHomeMediaItem() }
                 val (trendingList, popularList, newReleasesList, scoreList) = withContext(defaultDispatcher) {
                     listOf(project(trendingMedia), project(popularMedia), project(releasesMedia), project(scoreMedia))
                 }

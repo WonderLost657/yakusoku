@@ -485,12 +485,7 @@ class DiscoveryScreenModel(
                 candidateCatalogRepository.addCandidates(candidates)
             }
 
-            val defaultDispatcher = if (ioDispatcher == Dispatchers.IO) Dispatchers.Default else ioDispatcher
-            val grouped = withContext(defaultDispatcher) {
-                seriesGrouper.groupSeries(query = "", candidates = candidates)
-            }
-            val franchises = grouped.filter { it.seriesGroup != null && it.seriesGroup.installments.size > 1 }
-            val displayItems = franchises.ifEmpty { grouped }
+            val displayItems = candidates
 
             mutableState.update {
                 it.copy(

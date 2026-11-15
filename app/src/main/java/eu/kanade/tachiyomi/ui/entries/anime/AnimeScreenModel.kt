@@ -1706,6 +1706,8 @@ class AnimeScreenModel(
 
     private var franchiseDiscoveryJob: Job? = null
     private var franchiseDiscoveryRequestId: Long = 0L
+    private var activeDiscoveryAnimeId: Long? = null
+    private var activeDiscoveryAnilistId: Int? = null
 
     fun discoverFranchiseGraph(
         anime: Anime,
@@ -1713,13 +1715,11 @@ class AnimeScreenModel(
         seedMedia: AnilistMedia? = null,
         force: Boolean = false,
     ) {
-        val requestId = ++franchiseDiscoveryRequestId
-        franchiseDiscoveryJob?.cancel()
         val cachedGraph = anime.getFranchiseGraph()
         if (!force && cachedGraph != null && anime.isFranchiseGraphFresh()) {
             val seriesGroup = AnimeSeriesGrouper.buildGroupFromGraph(cachedGraph, anilistId)
             updateSuccessState { currentState ->
-                if (currentState.anime.id == anime.id && currentState.anime.getAnilistId() == anilistId && requestId == franchiseDiscoveryRequestId) {
+                if (currentState.anime.id == anime.id && currentState.anime.getAnilistId() == anilistId) {
                     val initialInstallment = seriesGroup.installments.firstOrNull {
                         it.id == "animekai_${anime.url}" ||
                             it.id.removePrefix("animekai_") == anime.url ||
@@ -1746,7 +1746,15 @@ class AnimeScreenModel(
             return
         }
 
+        if (!force && franchiseDiscoveryJob?.isActive == true && activeDiscoveryAnimeId == anime.id && activeDiscoveryAnilistId == anilistId) {
+            return
+        }
+
+        val requestId = ++franchiseDiscoveryRequestId
         franchiseDiscoveryJob?.cancel()
+        activeDiscoveryAnimeId = anime.id
+        activeDiscoveryAnilistId = anilistId
+
         franchiseDiscoveryJob = screenModelScope.launchIO {
             try {
                 val graph = TitleBasedFranchiseEngine.discoverFranchiseGraph(
@@ -1794,6 +1802,11 @@ class AnimeScreenModel(
                 throw e
             } catch (e: Throwable) {
                 logcat(LogPriority.WARN, e) { "Failed to discover franchise graph for anime ${anime.id} (anilistId=$anilistId)" }
+            } finally {
+                if (requestId == franchiseDiscoveryRequestId) {
+                    activeDiscoveryAnimeId = null
+                    activeDiscoveryAnilistId = null
+                }
             }
         }
     }

@@ -36,7 +36,7 @@ object TitleBasedFranchiseEngine {
     )
 
     private val COMPOUND_SEASON_PART_REGEX = Regex(
-        """(?i)(?:\s*[:\-–]\s*|\s+)(?:Season\s+(\d+)|(\d+)(?:st|nd|rd|th)\s+Season|The\s+Final\s+Season|Final\s+Season|(First|Second|Third|Fourth)\s+Season)(?:\s+(?:Part|Cour)\s+(\d+))?(?:\s*[:\-–]\s*(.*)|\s+(.*))?$"""
+        """(?i)(?:\s*[:\-–]\s*|\s+)(?:Season\s+(\d+)|(\d+)(?:st|nd|rd|th)\s+Season|The\s+Final(?:\s+Season)?|Final\s+Season|(First|Second|Third|Fourth)\s+Season)(?:\s+(?:Part|Cour)\s+(\d+))?(?:\s*[:\-–]\s*(.*)|\s+(.*))?$"""
     )
 
     private val ACT_REGEX = Regex(
@@ -241,7 +241,7 @@ object TitleBasedFranchiseEngine {
                 val sNum = compoundMatch.groupValues[1].toIntOrNull()
                     ?: compoundMatch.groupValues[2].toIntOrNull()
                     ?: parseWordOrdinal(compoundMatch.groupValues[3])
-                    ?: if (compoundMatch.value.contains("Final Season", ignoreCase = true)) 4 else null
+                    ?: if (compoundMatch.value.contains("Final", ignoreCase = true)) 4 else null
                 season = sNum?.toFloat()
                 part = compoundMatch.groupValues[4].toIntOrNull() ?: 0
                 val sub = compoundMatch.groupValues[5].ifEmpty { compoundMatch.groupValues[6] }.trim()
@@ -354,12 +354,14 @@ object TitleBasedFranchiseEngine {
             val aDate = a.startDate?.year ?: 9999
             val bDate = b.startDate?.year ?: 9999
             if (bDate < aDate) return 1
+            if (bDate > aDate) return -1
             if (a.season > 1f) return 1
         }
         if (a.season == null && b.season != null) {
             val aDate = a.startDate?.year ?: 9999
             val bDate = b.startDate?.year ?: 9999
             if (aDate < bDate) return -1
+            if (aDate > bDate) return 1
             if (b.season > 1f) return -1
         }
 
@@ -624,12 +626,8 @@ object TitleBasedFranchiseEngine {
             )
         }
 
-        val baseEnglish = resolvedSeed.englishTitle?.let(::extractBaseFranchiseTitle)?.takeIf { it.isNotBlank() }
-        val baseRomaji = resolvedSeed.romajiTitle?.let(::extractBaseFranchiseTitle)?.takeIf { it.isNotBlank() }
-        val basePreferred = extractBaseFranchiseTitle(resolvedSeed.preferredTitle).takeIf { it.isNotBlank() }
-
-        val searchQueries = listOfNotNull(baseEnglish, baseRomaji, basePreferred)
-            .distinctBy { normalizeTitle(it) }
+        val baseTitles = extractAllBaseTitles(resolvedSeed)
+        val searchQueries = baseTitles.distinctBy { normalizeTitle(it) }
 
         val candidates = mutableListOf<AnilistMedia>()
         candidates.add(resolvedSeed)
