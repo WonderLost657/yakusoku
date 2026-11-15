@@ -18,8 +18,8 @@ package eu.kanade.tachiyomi.data.prefetch
 
 import android.content.Context
 import coil3.ImageLoader
+import coil3.request.ErrorResult
 import coil3.request.ImageRequest
-import coil3.request.Priority
 import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.tachiyomi.metadata.anilist.AnilistMetadataService
 import eu.kanade.tachiyomi.ui.home.HomeMediaItem
@@ -160,9 +160,8 @@ class PrefetchManager(
                     if (!dataSaverActive && !coverUrl.isNullOrBlank() && !isImageNegativelyCached(coverUrl)) {
                         val request = ImageRequest.Builder(context)
                             .data(coverUrl)
-                            .priority(Priority.LOW)
                             .listener(
-                                onError = { _, result ->
+                                onError = { _: ImageRequest, result: ErrorResult ->
                                     recordImageFailure(coverUrl, result.throwable)
                                     logcat(LogPriority.DEBUG, result.throwable) {
                                         "Speculative image prefetch failed for ${item.title}"

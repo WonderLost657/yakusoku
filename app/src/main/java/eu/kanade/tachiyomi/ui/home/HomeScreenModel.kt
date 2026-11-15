@@ -210,7 +210,7 @@ class HomeScreenModel(
 
                 // 1. Primary: Attempt mobile BFF consolidated home feed
                 val bffHome = withContext(ioDispatcher) {
-                    runCatching { bffRepository?.fetchHome(forceRefresh) }.getOrNull()
+                    runCatching { bffRepository?.fetchHome(forceRefresh = refresh) }.getOrNull()
                 }
                 val hasBffContent = bffHome != null && (
                     bffHome.spotlight.items.isNotEmpty() ||

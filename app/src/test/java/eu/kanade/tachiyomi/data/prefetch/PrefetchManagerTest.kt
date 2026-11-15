@@ -35,6 +35,8 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -63,6 +65,12 @@ class PrefetchManagerTest {
             id = id,
             title = title,
             coverUrl = "https://cdn.example.com/$id.jpg",
+            bannerUrl = null,
+            description = null,
+            score = null,
+            format = "TV",
+            year = "2024",
+            status = "Completed",
             anilistId = anilistId,
         )
     }
@@ -96,7 +104,7 @@ class PrefetchManagerTest {
 
     @Test
     fun `M31D27-P5-02 Data saver active suppresses poster preloading`() = runTest(testDispatcher) {
-        every { mockDataSaverPreference.get() } returns SourcePreferences.DataSaver.ALWAYS
+        every { mockDataSaverPreference.get() } returns SourcePreferences.DataSaver.BANDWIDTH_HERO
 
         val items = listOf(createItem("id_1", "Anime 1", 1001))
         coEvery { mockMetadataService.getAnimeById(any()) } returns mockk(relaxed = true)
@@ -184,7 +192,7 @@ class PrefetchManagerTest {
 
         // Temporary error (timeout)
         val timeoutEx = java.net.SocketTimeoutException("Connect timed out")
-        org.junit.jupiter.api.Assertions.assertFalse(manager.isPermanentError(timeoutEx))
+        assertFalse(manager.isPermanentError(timeoutEx))
 
         // Trigger failing AniList prefetch with 404
         val permItem = listOf(createItem("perm_1", "Missing Anime", 9001))
@@ -194,7 +202,7 @@ class PrefetchManagerTest {
         advanceUntilIdle()
 
         val permEntry = manager.getAnilistNegativeCacheEntry(9001)
-        org.junit.jupiter.api.Assertions.assertNotNull(permEntry)
+        assertNotNull(permEntry)
         assertTrue(permEntry!!.isPermanent)
         assertEquals(fakeTime + PrefetchManager.PERMANENT_ERROR_TTL_MS, permEntry.expireAtTimestampMs)
 
