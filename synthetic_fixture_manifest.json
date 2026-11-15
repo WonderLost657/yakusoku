@@ -1,0 +1,1682 @@
+{
+  "schema_version": "1.0",
+  "generated_at": "2026-11-15T10:00:00Z",
+  "milestone": "31D.25",
+  "simulator_agent": "Agent 1 (Synthetic User Data & Behavior Simulator)",
+  "grounded_catalog_count": 42,
+  "grounded_catalog": [
+    {
+      "id": "anidb_9001",
+      "anilistId": 127230,
+      "title": "Chainsaw Man",
+      "genres": [
+        "Action",
+        "Fantasy",
+        "Supernatural"
+      ],
+      "format": "TV",
+      "year": "2022",
+      "score": "86%",
+      "status": "Completed"
+    },
+    {
+      "id": "anidb_9002",
+      "anilistId": 151807,
+      "title": "Solo Leveling",
+      "genres": [
+        "Action",
+        "Adventure",
+        "Fantasy"
+      ],
+      "format": "TV",
+      "year": "2024",
+      "score": "85%",
+      "status": "Completed"
+    },
+    {
+      "id": "anidb_9003",
+      "anilistId": 97940,
+      "title": "Black Clover",
+      "genres": [
+        "Action",
+        "Comedy",
+        "Fantasy",
+        "Shounen"
+      ],
+      "format": "TV",
+      "year": "2021",
+      "score": "81%",
+      "status": "Completed"
+    },
+    {
+      "id": "anidb_9004",
+      "anilistId": 163139,
+      "title": "My Hero Academia Season 7",
+      "genres": [
+        "Action",
+        "Super Power",
+        "Shounen"
+      ],
+      "format": "TV",
+      "year": "2024",
+      "score": "83%",
+      "status": "Airing"
+    },
+    {
+      "id": "anidb_9022",
+      "anilistId": 153288,
+      "title": "Kaiju No. 8",
+      "genres": [
+        "Action",
+        "Sci-Fi",
+        "Shounen"
+      ],
+      "format": "TV",
+      "year": "2024",
+      "score": "84%",
+      "status": "Airing"
+    },
+    {
+      "id": "anidb_9024",
+      "anilistId": 171018,
+      "title": "Dandadan",
+      "genres": [
+        "Action",
+        "Comedy",
+        "Supernatural",
+        "Sci-Fi"
+      ],
+      "format": "TV",
+      "year": "2024",
+      "score": "87%",
+      "status": "Airing"
+    },
+    {
+      "id": "anidb_9101",
+      "anilistId": 101922,
+      "localAnimeId": 101,
+      "title": "Demon Slayer: Kimetsu no Yaiba",
+      "genres": [
+        "Action",
+        "Adventure",
+        "Fantasy",
+        "Shounen",
+        "Supernatural"
+      ],
+      "format": "TV",
+      "year": "2019",
+      "score": "89%",
+      "status": "Completed"
+    },
+    {
+      "id": "anidb_9102",
+      "anilistId": 113415,
+      "localAnimeId": 102,
+      "title": "Jujutsu Kaisen",
+      "genres": [
+        "Action",
+        "Fantasy",
+        "Supernatural",
+        "Shounen"
+      ],
+      "format": "TV",
+      "year": "2020",
+      "score": "88%",
+      "status": "Completed"
+    },
+    {
+      "id": "anidb_9103",
+      "anilistId": 5114,
+      "localAnimeId": 103,
+      "title": "Fullmetal Alchemist: Brotherhood",
+      "genres": [
+        "Action",
+        "Adventure",
+        "Drama",
+        "Fantasy",
+        "Shounen"
+      ],
+      "format": "TV",
+      "year": "2009",
+      "score": "91%",
+      "status": "Completed"
+    },
+    {
+      "id": "anidb_9104",
+      "anilistId": 20,
+      "localAnimeId": 104,
+      "title": "Naruto",
+      "genres": [
+        "Action",
+        "Adventure",
+        "Fantasy",
+        "Shounen"
+      ],
+      "format": "TV",
+      "year": "2002",
+      "score": "80%",
+      "status": "Completed"
+    },
+    {
+      "id": "anidb_9105",
+      "anilistId": 11061,
+      "localAnimeId": 105,
+      "title": "Hunter x Hunter (2011)",
+      "genres": [
+        "Action",
+        "Adventure",
+        "Fantasy",
+        "Shounen"
+      ],
+      "format": "TV",
+      "year": "2011",
+      "score": "90%",
+      "status": "Ongoing"
+    },
+    {
+      "id": "anidb_9106",
+      "anilistId": 269,
+      "localAnimeId": 106,
+      "title": "Bleach",
+      "genres": [
+        "Action",
+        "Adventure",
+        "Supernatural",
+        "Shounen"
+      ],
+      "format": "TV",
+      "year": "2004",
+      "score": "79%",
+      "status": "Ongoing"
+    },
+    {
+      "id": "anidb_8801",
+      "anilistId": 97938,
+      "localAnimeId": 107,
+      "title": "Boruto: Naruto Next Generations",
+      "genres": [
+        "Action",
+        "Adventure",
+        "Shounen"
+      ],
+      "format": "TV",
+      "year": "2017",
+      "score": "62%",
+      "status": "Completed"
+    },
+    {
+      "id": "anidb_9017",
+      "anilistId": 137822,
+      "localAnimeId": 201,
+      "title": "Blue Lock",
+      "genres": [
+        "Sports",
+        "Action",
+        "Drama"
+      ],
+      "format": "TV",
+      "year": "2023",
+      "score": "82%",
+      "status": "Completed"
+    },
+    {
+      "id": "anidb_9018",
+      "anilistId": 106625,
+      "localAnimeId": 202,
+      "title": "Haikyuu!! To the Top",
+      "genres": [
+        "Sports",
+        "Comedy",
+        "Drama",
+        "School"
+      ],
+      "format": "TV",
+      "year": "2020",
+      "score": "87%",
+      "status": "Completed"
+    },
+    {
+      "id": "anidb_9026",
+      "anilistId": 11771,
+      "localAnimeId": 203,
+      "title": "Kuroko's Basketball",
+      "genres": [
+        "Sports",
+        "Comedy",
+        "School",
+        "Shounen"
+      ],
+      "format": "TV",
+      "year": "2012",
+      "score": "83%",
+      "status": "Completed"
+    },
+    {
+      "id": "anidb_9027",
+      "anilistId": 170,
+      "localAnimeId": 204,
+      "title": "Slam Dunk",
+      "genres": [
+        "Sports",
+        "Comedy",
+        "Drama",
+        "School",
+        "Shounen"
+      ],
+      "format": "TV",
+      "year": "1993",
+      "score": "85%",
+      "status": "Completed"
+    },
+    {
+      "id": "anidb_9028",
+      "anilistId": 263,
+      "localAnimeId": 205,
+      "title": "Hajime no Ippo",
+      "genres": [
+        "Sports",
+        "Action",
+        "Comedy",
+        "Drama",
+        "Shounen"
+      ],
+      "format": "TV",
+      "year": "2000",
+      "score": "87%",
+      "status": "Completed"
+    },
+    {
+      "id": "anidb_9029",
+      "anilistId": 20607,
+      "localAnimeId": 206,
+      "title": "Ping Pong the Animation",
+      "genres": [
+        "Sports",
+        "Drama",
+        "Psychological"
+      ],
+      "format": "TV",
+      "year": "2014",
+      "score": "86%",
+      "status": "Completed"
+    },
+    {
+      "id": "anidb_9030",
+      "anilistId": 101903,
+      "localAnimeId": 207,
+      "title": "Run with the Wind",
+      "genres": [
+        "Sports",
+        "Drama"
+      ],
+      "format": "TV",
+      "year": "2018",
+      "score": "84%",
+      "status": "Completed"
+    },
+    {
+      "id": "anidb_9031",
+      "anilistId": 18689,
+      "localAnimeId": 208,
+      "title": "Diamond no Ace",
+      "genres": [
+        "Sports",
+        "Comedy",
+        "School",
+        "Shounen"
+      ],
+      "format": "TV",
+      "year": "2013",
+      "score": "81%",
+      "status": "Completed"
+    },
+    {
+      "id": "anidb_9032",
+      "anilistId": 21709,
+      "localAnimeId": 209,
+      "title": "Yuri!!! on Ice",
+      "genres": [
+        "Sports",
+        "Comedy",
+        "Drama"
+      ],
+      "format": "TV",
+      "year": "2016",
+      "score": "79%",
+      "status": "Completed"
+    },
+    {
+      "id": "anidb_9005",
+      "anilistId": 153152,
+      "title": "The Dangers in My Heart",
+      "genres": [
+        "Comedy",
+        "Romance",
+        "School",
+        "Slice of Life"
+      ],
+      "format": "TV",
+      "year": "2024",
+      "score": "88%",
+      "status": "Completed"
+    },
+    {
+      "id": "anidb_9006",
+      "anilistId": 6045,
+      "title": "Kimi ni Todoke: From Me to You",
+      "genres": [
+        "Drama",
+        "Romance",
+        "School",
+        "Slice of Life"
+      ],
+      "format": "TV",
+      "year": "2024",
+      "score": "82%",
+      "status": "Completed"
+    },
+    {
+      "id": "anidb_9007",
+      "anilistId": 124194,
+      "title": "Fruits Basket: The Final",
+      "genres": [
+        "Drama",
+        "Romance",
+        "Slice of Life",
+        "Supernatural"
+      ],
+      "format": "TV",
+      "year": "2021",
+      "score": "90%",
+      "status": "Completed"
+    },
+    {
+      "id": "anidb_9008",
+      "anilistId": 112641,
+      "title": "Kaguya-sama: Love is War Season 2",
+      "genres": [
+        "Comedy",
+        "Romance",
+        "School",
+        "Psychological"
+      ],
+      "format": "TV",
+      "year": "2020",
+      "score": "89%",
+      "status": "Completed"
+    },
+    {
+      "id": "anidb_9025",
+      "anilistId": 166794,
+      "title": "A Sign of Affection",
+      "genres": [
+        "Romance",
+        "Slice of Life"
+      ],
+      "format": "TV",
+      "year": "2024",
+      "score": "82%",
+      "status": "Completed"
+    },
+    {
+      "id": "anidb_7701",
+      "anilistId": 113813,
+      "localAnimeId": 299,
+      "title": "Rent-a-Girlfriend",
+      "genres": [
+        "Comedy",
+        "Romance"
+      ],
+      "format": "TV",
+      "year": "2020",
+      "score": "68%",
+      "status": "Completed"
+    },
+    {
+      "id": "anidb_9009",
+      "anilistId": 99088,
+      "title": "Pluto",
+      "genres": [
+        "Action",
+        "Mystery",
+        "Psychological",
+        "Sci-Fi"
+      ],
+      "format": "TV",
+      "year": "2023",
+      "score": "88%",
+      "status": "Completed"
+    },
+    {
+      "id": "anidb_9010",
+      "anilistId": 155783,
+      "title": "Heavenly Delusion",
+      "genres": [
+        "Adventure",
+        "Mystery",
+        "Psychological",
+        "Sci-Fi"
+      ],
+      "format": "TV",
+      "year": "2023",
+      "score": "85%",
+      "status": "Completed"
+    },
+    {
+      "id": "anidb_9011",
+      "anilistId": 129201,
+      "title": "Summertime Render",
+      "genres": [
+        "Mystery",
+        "Supernatural",
+        "Suspense",
+        "Thriller"
+      ],
+      "format": "TV",
+      "year": "2022",
+      "score": "86%",
+      "status": "Completed"
+    },
+    {
+      "id": "anidb_9012",
+      "anilistId": 13125,
+      "title": "Shinsekai Yori",
+      "genres": [
+        "Drama",
+        "Horror",
+        "Mystery",
+        "Psychological",
+        "Sci-Fi"
+      ],
+      "format": "TV",
+      "year": "2013",
+      "score": "84%",
+      "status": "Completed"
+    },
+    {
+      "id": "anidb_6601",
+      "anilistId": 10620,
+      "localAnimeId": 399,
+      "title": "Future Diary",
+      "genres": [
+        "Action",
+        "Mystery",
+        "Psychological",
+        "Supernatural",
+        "Thriller"
+      ],
+      "format": "TV",
+      "year": "2011",
+      "score": "74%",
+      "status": "Completed"
+    },
+    {
+      "id": "anidb_5501",
+      "anilistId": 106503,
+      "localAnimeId": 499,
+      "title": "Ex-Arm",
+      "genres": [
+        "Action",
+        "Sci-Fi"
+      ],
+      "format": "TV",
+      "year": "2021",
+      "score": "32%",
+      "status": "Completed"
+    },
+    {
+      "id": "anidb_9019",
+      "anilistId": 154587,
+      "title": "Frieren: Beyond Journey's End",
+      "genres": [
+        "Adventure",
+        "Drama",
+        "Fantasy"
+      ],
+      "format": "TV",
+      "year": "2024",
+      "score": "93%",
+      "status": "Completed"
+    },
+    {
+      "id": "anidb_9020",
+      "anilistId": 130003,
+      "title": "Bocchi the Rock!",
+      "genres": [
+        "Comedy",
+        "Music",
+        "Slice of Life"
+      ],
+      "format": "TV",
+      "year": "2022",
+      "score": "88%",
+      "status": "Completed"
+    },
+    {
+      "id": "anidb_9021",
+      "anilistId": 153518,
+      "title": "Delicious in Dungeon",
+      "genres": [
+        "Adventure",
+        "Comedy",
+        "Fantasy"
+      ],
+      "format": "TV",
+      "year": "2024",
+      "score": "85%",
+      "status": "Ongoing"
+    },
+    {
+      "id": "anidb_9023",
+      "anilistId": 136430,
+      "title": "Vinland Saga Season 2",
+      "genres": [
+        "Action",
+        "Adventure",
+        "Drama",
+        "Historical"
+      ],
+      "format": "TV",
+      "year": "2023",
+      "score": "89%",
+      "status": "Completed"
+    },
+    {
+      "id": "anidb_9013",
+      "anilistId": 151040,
+      "title": "Trigun Stampede",
+      "genres": [
+        "Action",
+        "Comedy",
+        "Sci-Fi"
+      ],
+      "format": "TV",
+      "year": "2023",
+      "score": "80%",
+      "status": "Completed"
+    },
+    {
+      "id": "anidb_9014",
+      "anilistId": 20727,
+      "title": "Blood Blockade Battlefront",
+      "genres": [
+        "Action",
+        "Comedy",
+        "Fantasy",
+        "Supernatural"
+      ],
+      "format": "TV",
+      "year": "2015",
+      "score": "79%",
+      "status": "Completed"
+    },
+    {
+      "id": "anidb_9015",
+      "anilistId": 18679,
+      "title": "Kill la Kill",
+      "genres": [
+        "Action",
+        "Comedy",
+        "Sci-Fi"
+      ],
+      "format": "TV",
+      "year": "2014",
+      "score": "82%",
+      "status": "Completed"
+    },
+    {
+      "id": "anidb_9016",
+      "anilistId": 101338,
+      "title": "Mob Psycho 100 II",
+      "genres": [
+        "Action",
+        "Comedy",
+        "Supernatural"
+      ],
+      "format": "TV",
+      "year": "2019",
+      "score": "89%",
+      "status": "Completed"
+    }
+  ],
+  "profiles": {
+    "profile_a": {
+      "profile_id": "profile_a_action",
+      "account_id": "00000000-0000-0000-0000-00000000000a",
+      "name": "Profile A (Action/Shounen Enthusiast)",
+      "library": [
+        {
+          "id": 101,
+          "title": "Demon Slayer: Kimetsu no Yaiba",
+          "genres": [
+            "Action",
+            "Adventure",
+            "Fantasy",
+            "Shounen",
+            "Supernatural"
+          ],
+          "seenCount": 26,
+          "totalCount": 26,
+          "status": "COMPLETED",
+          "favorite": true
+        },
+        {
+          "id": 102,
+          "title": "Jujutsu Kaisen",
+          "genres": [
+            "Action",
+            "Fantasy",
+            "Supernatural",
+            "Shounen"
+          ],
+          "seenCount": 24,
+          "totalCount": 24,
+          "status": "COMPLETED",
+          "favorite": true
+        },
+        {
+          "id": 103,
+          "title": "Fullmetal Alchemist: Brotherhood",
+          "genres": [
+            "Action",
+            "Adventure",
+            "Drama",
+            "Fantasy",
+            "Shounen"
+          ],
+          "seenCount": 64,
+          "totalCount": 64,
+          "status": "COMPLETED",
+          "favorite": true
+        },
+        {
+          "id": 104,
+          "title": "Naruto",
+          "genres": [
+            "Action",
+            "Adventure",
+            "Fantasy",
+            "Shounen"
+          ],
+          "seenCount": 220,
+          "totalCount": 220,
+          "status": "COMPLETED",
+          "favorite": true
+        },
+        {
+          "id": 105,
+          "title": "Hunter x Hunter (2011)",
+          "genres": [
+            "Action",
+            "Adventure",
+            "Fantasy",
+            "Shounen"
+          ],
+          "seenCount": 75,
+          "totalCount": 148,
+          "status": "ONGOING",
+          "favorite": true
+        },
+        {
+          "id": 106,
+          "title": "Bleach",
+          "genres": [
+            "Action",
+            "Adventure",
+            "Supernatural",
+            "Shounen"
+          ],
+          "seenCount": 20,
+          "totalCount": 366,
+          "status": "ONGOING",
+          "favorite": false
+        },
+        {
+          "id": 107,
+          "title": "Boruto: Naruto Next Generations",
+          "genres": [
+            "Action",
+            "Adventure",
+            "Shounen"
+          ],
+          "seenCount": 5,
+          "totalCount": 293,
+          "status": "ONGOING",
+          "favorite": false
+        }
+      ],
+      "history": [
+        {
+          "animeId": 101,
+          "episodeNumber": 26.0
+        },
+        {
+          "animeId": 102,
+          "episodeNumber": 24.0
+        },
+        {
+          "animeId": 103,
+          "episodeNumber": 64.0
+        },
+        {
+          "animeId": 104,
+          "episodeNumber": 1.0
+        },
+        {
+          "animeId": 104,
+          "episodeNumber": 135.0
+        },
+        {
+          "animeId": 104,
+          "episodeNumber": 220.0
+        },
+        {
+          "animeId": 105,
+          "episodeNumber": 75.0
+        },
+        {
+          "animeId": 106,
+          "episodeNumber": 20.0
+        }
+      ],
+      "user_ratings": {
+        "101": 9.5,
+        "102": 9.0,
+        "103": 10.0,
+        "104": 8.5,
+        "105": 9.0,
+        "106": 7.0,
+        "107": 2.0
+      },
+      "dismissed_tokens": [
+        "8801",
+        "title:borutonarutonextgenerations",
+        "anidb_8801"
+      ],
+      "feedback_records": [
+        {
+          "target_key": "anime|anilist:101922",
+          "target": {
+            "anime_key": "anilist:101922",
+            "episode_key": null,
+            "anilist_id": 101922,
+            "provider_id": 1571236147208399860,
+            "catalog_entry": "/anime/demon-slayer",
+            "episode_entry": null,
+            "features": {
+              "genres": [
+                "action",
+                "fantasy",
+                "shounen"
+              ]
+            }
+          },
+          "reaction": "LIKE",
+          "version": 1001,
+          "device_id": "dcf7fc39-6e4a-4221-b2ee-8dd70ce57dba",
+          "pending": true
+        },
+        {
+          "target_key": "anime|anilist:113415",
+          "target": {
+            "anime_key": "anilist:113415",
+            "episode_key": null,
+            "anilist_id": 113415,
+            "provider_id": 1571236147208399860,
+            "catalog_entry": "/anime/jujutsu-kaisen",
+            "episode_entry": null,
+            "features": {
+              "genres": [
+                "action",
+                "fantasy",
+                "shounen"
+              ]
+            }
+          },
+          "reaction": "LIKE",
+          "version": 1002,
+          "device_id": "dcf7fc39-6e4a-4221-b2ee-8dd70ce57dba",
+          "pending": true
+        },
+        {
+          "target_key": "anime|anilist:97938",
+          "target": {
+            "anime_key": "anilist:97938",
+            "episode_key": null,
+            "anilist_id": 97938,
+            "provider_id": 1571236147208399860,
+            "catalog_entry": "/anime/boruto",
+            "episode_entry": null,
+            "features": {
+              "genres": [
+                "action",
+                "adventure",
+                "shounen"
+              ]
+            }
+          },
+          "reaction": "DISLIKE",
+          "version": 1003,
+          "device_id": "dcf7fc39-6e4a-4221-b2ee-8dd70ce57dba",
+          "pending": true
+        },
+        {
+          "target_key": "episode|anilist:101922|provider:1571236147208399860:36112e19cbf8326344d9dae318b73e0fe028bc533e3113fb0929fe5d657c0ae6",
+          "target": {
+            "anime_key": "anilist:101922",
+            "episode_key": "provider:1571236147208399860:36112e19cbf8326344d9dae318b73e0fe028bc533e3113fb0929fe5d657c0ae6",
+            "anilist_id": 101922,
+            "provider_id": 1571236147208399860,
+            "catalog_entry": "/anime/demon-slayer",
+            "episode_entry": "/episode/1",
+            "features": {
+              "genres": [
+                "action",
+                "fantasy",
+                "shounen"
+              ]
+            }
+          },
+          "reaction": "LIKE",
+          "version": 1004,
+          "device_id": "dcf7fc39-6e4a-4221-b2ee-8dd70ce57dba",
+          "pending": true
+        },
+        {
+          "target_key": "episode|anilist:101922|provider:1571236147208399860:348156f2a064a640636bfc757ce25af2e1f20b9a6ebefefc061bfeadd2407052",
+          "target": {
+            "anime_key": "anilist:101922",
+            "episode_key": "provider:1571236147208399860:348156f2a064a640636bfc757ce25af2e1f20b9a6ebefefc061bfeadd2407052",
+            "anilist_id": 101922,
+            "provider_id": 1571236147208399860,
+            "catalog_entry": "/anime/demon-slayer",
+            "episode_entry": "/episode/2",
+            "features": {
+              "genres": [
+                "action",
+                "fantasy",
+                "shounen"
+              ]
+            }
+          },
+          "reaction": "LIKE",
+          "version": 1005,
+          "device_id": "dcf7fc39-6e4a-4221-b2ee-8dd70ce57dba",
+          "pending": true
+        },
+        {
+          "target_key": "episode|anilist:101922|provider:1571236147208399860:02efb1be138c9ee3ddc450f9ed7f78a2b5a09327d0bfda3e4e2044f21c9e6ecd",
+          "target": {
+            "anime_key": "anilist:101922",
+            "episode_key": "provider:1571236147208399860:02efb1be138c9ee3ddc450f9ed7f78a2b5a09327d0bfda3e4e2044f21c9e6ecd",
+            "anilist_id": 101922,
+            "provider_id": 1571236147208399860,
+            "catalog_entry": "/anime/demon-slayer",
+            "episode_entry": "/episode/3",
+            "features": {
+              "genres": [
+                "action",
+                "fantasy",
+                "shounen"
+              ]
+            }
+          },
+          "reaction": "LIKE",
+          "version": 1006,
+          "device_id": "dcf7fc39-6e4a-4221-b2ee-8dd70ce57dba",
+          "pending": true
+        }
+      ],
+      "top_recommendations": [
+        {
+          "id": "anidb_9001",
+          "title": "Chainsaw Man",
+          "score": 0.721
+        },
+        {
+          "id": "anidb_9002",
+          "title": "Solo Leveling",
+          "score": 0.6523
+        },
+        {
+          "id": "anidb_9003",
+          "title": "Black Clover",
+          "score": 0.6484
+        },
+        {
+          "id": "anidb_9014",
+          "title": "Blood Blockade Battlefront",
+          "score": 0.6241
+        },
+        {
+          "id": "anidb_9019",
+          "title": "Frieren: Beyond Journey's End",
+          "score": 0.6049
+        },
+        {
+          "id": "anidb_9004",
+          "title": "My Hero Academia Season 7",
+          "score": 0.515
+        },
+        {
+          "id": "anidb_9022",
+          "title": "Kaiju No. 8",
+          "score": 0.515
+        },
+        {
+          "id": "anidb_9028",
+          "title": "Hajime no Ippo",
+          "score": 0.4951
+        },
+        {
+          "id": "anidb_9016",
+          "title": "Mob Psycho 100 II",
+          "score": 0.4876
+        },
+        {
+          "id": "anidb_9021",
+          "title": "Delicious in Dungeon",
+          "score": 0.4698
+        }
+      ]
+    },
+    "profile_b": {
+      "profile_id": "profile_b_sports",
+      "account_id": "00000000-0000-0000-0000-00000000000b",
+      "name": "Profile B (Sports Enthusiast)",
+      "library": [
+        {
+          "id": 201,
+          "title": "Blue Lock",
+          "genres": [
+            "Sports",
+            "Action",
+            "Drama"
+          ],
+          "seenCount": 24,
+          "totalCount": 24,
+          "status": "COMPLETED",
+          "favorite": true
+        },
+        {
+          "id": 202,
+          "title": "Haikyuu!! To the Top",
+          "genres": [
+            "Sports",
+            "Comedy",
+            "Drama",
+            "School"
+          ],
+          "seenCount": 25,
+          "totalCount": 25,
+          "status": "COMPLETED",
+          "favorite": true
+        },
+        {
+          "id": 203,
+          "title": "Kuroko's Basketball",
+          "genres": [
+            "Sports",
+            "Comedy",
+            "School",
+            "Shounen"
+          ],
+          "seenCount": 75,
+          "totalCount": 75,
+          "status": "COMPLETED",
+          "favorite": true
+        },
+        {
+          "id": 204,
+          "title": "Slam Dunk",
+          "genres": [
+            "Sports",
+            "Comedy",
+            "Drama",
+            "School",
+            "Shounen"
+          ],
+          "seenCount": 101,
+          "totalCount": 101,
+          "status": "COMPLETED",
+          "favorite": true
+        },
+        {
+          "id": 205,
+          "title": "Hajime no Ippo",
+          "genres": [
+            "Sports",
+            "Action",
+            "Comedy",
+            "Drama",
+            "Shounen"
+          ],
+          "seenCount": 75,
+          "totalCount": 75,
+          "status": "COMPLETED",
+          "favorite": true
+        },
+        {
+          "id": 206,
+          "title": "Ping Pong the Animation",
+          "genres": [
+            "Sports",
+            "Drama",
+            "Psychological"
+          ],
+          "seenCount": 11,
+          "totalCount": 11,
+          "status": "COMPLETED",
+          "favorite": true
+        },
+        {
+          "id": 207,
+          "title": "Run with the Wind",
+          "genres": [
+            "Sports",
+            "Drama"
+          ],
+          "seenCount": 18,
+          "totalCount": 23,
+          "status": "ONGOING",
+          "favorite": true
+        },
+        {
+          "id": 299,
+          "title": "Rent-a-Girlfriend",
+          "genres": [
+            "Comedy",
+            "Romance"
+          ],
+          "seenCount": 2,
+          "totalCount": 12,
+          "status": "ONGOING",
+          "favorite": false
+        },
+        {
+          "id": 499,
+          "title": "Ex-Arm",
+          "genres": [
+            "Action",
+            "Sci-Fi"
+          ],
+          "seenCount": 1,
+          "totalCount": 12,
+          "status": "ONGOING",
+          "favorite": false
+        }
+      ],
+      "history": [
+        {
+          "animeId": 201,
+          "episodeNumber": 24.0
+        },
+        {
+          "animeId": 202,
+          "episodeNumber": 25.0
+        },
+        {
+          "animeId": 203,
+          "episodeNumber": 75.0
+        },
+        {
+          "animeId": 204,
+          "episodeNumber": 101.0
+        },
+        {
+          "animeId": 205,
+          "episodeNumber": 75.0
+        },
+        {
+          "animeId": 206,
+          "episodeNumber": 11.0
+        },
+        {
+          "animeId": 207,
+          "episodeNumber": 18.0
+        },
+        {
+          "animeId": 201,
+          "episodeNumber": 1.0
+        },
+        {
+          "animeId": 202,
+          "episodeNumber": 1.0
+        }
+      ],
+      "user_ratings": {
+        "201": 9.5,
+        "202": 10.0,
+        "203": 9.0,
+        "204": 9.5,
+        "205": 9.5,
+        "206": 9.0,
+        "207": 9.0,
+        "299": 2.0,
+        "499": 1.0
+      },
+      "dismissed_tokens": [
+        "title:exarm",
+        "anidb_5501",
+        "title:rentagirlfriend",
+        "7701",
+        "5501",
+        "anidb_7701"
+      ],
+      "feedback_records": [
+        {
+          "target_key": "anime|anilist:137822",
+          "target": {
+            "anime_key": "anilist:137822",
+            "episode_key": null,
+            "anilist_id": 137822,
+            "provider_id": 1571236147208399860,
+            "catalog_entry": "/anime/blue-lock",
+            "episode_entry": null,
+            "features": {
+              "genres": [
+                "sports",
+                "action",
+                "drama"
+              ]
+            }
+          },
+          "reaction": "LIKE",
+          "version": 2001,
+          "device_id": "e1f1a381-da56-4633-bdbb-7b039b1fe32b",
+          "pending": true
+        },
+        {
+          "target_key": "anime|anilist:106625",
+          "target": {
+            "anime_key": "anilist:106625",
+            "episode_key": null,
+            "anilist_id": 106625,
+            "provider_id": 1571236147208399860,
+            "catalog_entry": "/anime/haikyuu",
+            "episode_entry": null,
+            "features": {
+              "genres": [
+                "sports",
+                "comedy",
+                "drama"
+              ]
+            }
+          },
+          "reaction": "LIKE",
+          "version": 2002,
+          "device_id": "e1f1a381-da56-4633-bdbb-7b039b1fe32b",
+          "pending": true
+        },
+        {
+          "target_key": "anime|anilist:106503",
+          "target": {
+            "anime_key": "anilist:106503",
+            "episode_key": null,
+            "anilist_id": 106503,
+            "provider_id": 1571236147208399860,
+            "catalog_entry": "/anime/ex-arm",
+            "episode_entry": null,
+            "features": {
+              "genres": [
+                "action",
+                "sci-fi"
+              ]
+            }
+          },
+          "reaction": "DISLIKE",
+          "version": 2003,
+          "device_id": "e1f1a381-da56-4633-bdbb-7b039b1fe32b",
+          "pending": true
+        },
+        {
+          "target_key": "episode|anilist:137822|provider:1571236147208399860:953a0ab882300830dc81bb55f61a66454b1e2b4d08f04436e26750e7c5a92461",
+          "target": {
+            "anime_key": "anilist:137822",
+            "episode_key": "provider:1571236147208399860:953a0ab882300830dc81bb55f61a66454b1e2b4d08f04436e26750e7c5a92461",
+            "anilist_id": 137822,
+            "provider_id": 1571236147208399860,
+            "catalog_entry": "/anime/blue-lock",
+            "episode_entry": "/episode/1",
+            "features": {
+              "genres": [
+                "sports",
+                "action",
+                "drama"
+              ]
+            }
+          },
+          "reaction": "LIKE",
+          "version": 2004,
+          "device_id": "e1f1a381-da56-4633-bdbb-7b039b1fe32b",
+          "pending": true
+        },
+        {
+          "target_key": "episode|anilist:137822|provider:1571236147208399860:31ed864270713c57a92c7215b0a3a7c3080a90f2a9066fbf0be24aa5f94a6079",
+          "target": {
+            "anime_key": "anilist:137822",
+            "episode_key": "provider:1571236147208399860:31ed864270713c57a92c7215b0a3a7c3080a90f2a9066fbf0be24aa5f94a6079",
+            "anilist_id": 137822,
+            "provider_id": 1571236147208399860,
+            "catalog_entry": "/anime/blue-lock",
+            "episode_entry": "/episode/2",
+            "features": {
+              "genres": [
+                "sports",
+                "action",
+                "drama"
+              ]
+            }
+          },
+          "reaction": "LIKE",
+          "version": 2005,
+          "device_id": "e1f1a381-da56-4633-bdbb-7b039b1fe32b",
+          "pending": true
+        },
+        {
+          "target_key": "episode|anilist:137822|provider:1571236147208399860:9382e16252b499a041f5909c1585a1e6a326fd955a88ac800468985bec4a8955",
+          "target": {
+            "anime_key": "anilist:137822",
+            "episode_key": "provider:1571236147208399860:9382e16252b499a041f5909c1585a1e6a326fd955a88ac800468985bec4a8955",
+            "anilist_id": 137822,
+            "provider_id": 1571236147208399860,
+            "catalog_entry": "/anime/blue-lock",
+            "episode_entry": "/episode/3",
+            "features": {
+              "genres": [
+                "sports",
+                "action",
+                "drama"
+              ]
+            }
+          },
+          "reaction": "LIKE",
+          "version": 2006,
+          "device_id": "e1f1a381-da56-4633-bdbb-7b039b1fe32b",
+          "pending": true
+        },
+        {
+          "target_key": "episode|anilist:137822|provider:1571236147208399860:cd1e25ab8b3f1d5e20c70e7cc7529e13e35b295d14c8dc23db29d11511f48fa1",
+          "target": {
+            "anime_key": "anilist:137822",
+            "episode_key": "provider:1571236147208399860:cd1e25ab8b3f1d5e20c70e7cc7529e13e35b295d14c8dc23db29d11511f48fa1",
+            "anilist_id": 137822,
+            "provider_id": 1571236147208399860,
+            "catalog_entry": "/anime/blue-lock",
+            "episode_entry": "/episode/4",
+            "features": {
+              "genres": [
+                "sports",
+                "action",
+                "drama"
+              ]
+            }
+          },
+          "reaction": "LIKE",
+          "version": 2007,
+          "device_id": "e1f1a381-da56-4633-bdbb-7b039b1fe32b",
+          "pending": true
+        }
+      ],
+      "top_recommendations": [
+        {
+          "id": "anidb_9032",
+          "title": "Yuri!!! on Ice",
+          "score": 0.794
+        },
+        {
+          "id": "anidb_9031",
+          "title": "Diamond no Ace",
+          "score": 0.7583
+        },
+        {
+          "id": "anidb_9008",
+          "title": "Kaguya-sama: Love is War Season 2",
+          "score": 0.5451
+        },
+        {
+          "id": "anidb_9006",
+          "title": "Kimi ni Todoke: From Me to You",
+          "score": 0.5166
+        },
+        {
+          "id": "anidb_9103",
+          "title": "Fullmetal Alchemist: Brotherhood",
+          "score": 0.5148
+        },
+        {
+          "id": "anidb_9013",
+          "title": "Trigun Stampede",
+          "score": 0.5
+        },
+        {
+          "id": "anidb_9015",
+          "title": "Kill la Kill",
+          "score": 0.5
+        },
+        {
+          "id": "anidb_9003",
+          "title": "Black Clover",
+          "score": 0.4983
+        },
+        {
+          "id": "anidb_9022",
+          "title": "Kaiju No. 8",
+          "score": 0.4875
+        },
+        {
+          "id": "anidb_9023",
+          "title": "Vinland Saga Season 2",
+          "score": 0.4445
+        }
+      ]
+    },
+    "profile_c": {
+      "profile_id": "profile_c_cold_start",
+      "account_id": "00000000-0000-0000-0000-00000000000c",
+      "name": "Profile C (Cold-Start & Progressive Accumulation)",
+      "step_0_cold_start": {
+        "library_count": 0,
+        "feedback_count": 0,
+        "top_candidates": [
+          {
+            "id": "anidb_9001",
+            "title": "Chainsaw Man",
+            "score": 0.15
+          },
+          {
+            "id": "anidb_9002",
+            "title": "Solo Leveling",
+            "score": 0.15
+          },
+          {
+            "id": "anidb_9003",
+            "title": "Black Clover",
+            "score": 0.15
+          },
+          {
+            "id": "anidb_9004",
+            "title": "My Hero Academia Season 7",
+            "score": 0.15
+          },
+          {
+            "id": "anidb_9022",
+            "title": "Kaiju No. 8",
+            "score": 0.15
+          }
+        ]
+      },
+      "step_1_first_like": {
+        "liked_anime": "Frieren: Beyond Journey's End",
+        "taste_weights": {
+          "fantasy": 5.0,
+          "drama": 5.0,
+          "adventure": 5.0
+        },
+        "top_candidates": [
+          {
+            "id": "anidb_9019",
+            "title": "Frieren: Beyond Journey's End",
+            "score": 0.8
+          },
+          {
+            "id": "anidb_9103",
+            "title": "Fullmetal Alchemist: Brotherhood",
+            "score": 0.7
+          },
+          {
+            "id": "anidb_9002",
+            "title": "Solo Leveling",
+            "score": 0.5833
+          },
+          {
+            "id": "anidb_9021",
+            "title": "Delicious in Dungeon",
+            "score": 0.5833
+          },
+          {
+            "id": "anidb_9104",
+            "title": "Naruto",
+            "score": 0.5417
+          }
+        ]
+      },
+      "step_2_watching_progress": {
+        "library": [
+          {
+            "id": 9021,
+            "title": "Delicious in Dungeon",
+            "genres": [
+              "Adventure",
+              "Comedy",
+              "Fantasy"
+            ],
+            "seenCount": 1,
+            "totalCount": 24,
+            "status": "ONGOING",
+            "favorite": true
+          }
+        ],
+        "history": [
+          {
+            "animeId": 9021,
+            "episodeNumber": 1.0
+          }
+        ],
+        "episode_progress": {
+          "episodeId": 9021001,
+          "animeId": 9021,
+          "name": "Episode 1",
+          "lastSecondSeen": 1200,
+          "totalSeconds": 1420,
+          "seen": false
+        },
+        "top_candidates": [
+          {
+            "id": "anidb_9019",
+            "title": "Frieren: Beyond Journey's End",
+            "score": 0.7943
+          },
+          {
+            "id": "anidb_9103",
+            "title": "Fullmetal Alchemist: Brotherhood",
+            "score": 0.6803
+          },
+          {
+            "id": "anidb_9002",
+            "title": "Solo Leveling",
+            "score": 0.6183
+          },
+          {
+            "id": "anidb_9104",
+            "title": "Naruto",
+            "score": 0.5679
+          },
+          {
+            "id": "anidb_9105",
+            "title": "Hunter x Hunter (2011)",
+            "score": 0.5679
+          }
+        ]
+      }
+    }
+  },
+  "test_verification_summary": {
+    "total_tests": 6,
+    "passed": 6,
+    "failed": 0,
+    "blocked": 0,
+    "not_executed": 0,
+    "inconclusive": 0,
+    "results": [
+      {
+        "id": "TEST_1_SIGNAL_DISCOVERY",
+        "description": "Audit of all 13 supported signals in Yakusoku",
+        "status": "PASSED",
+        "details": {
+          "signal_count": 13,
+          "signals": [
+            "ANIME_LIKE",
+            "ANIME_DISLIKE",
+            "ANIME_NEUTRAL_TOMBSTONE",
+            "EPISODE_LIKE",
+            "EPISODE_DISLIKE",
+            "LIBRARY_ADD",
+            "LIBRARY_REMOVE",
+            "WATCH_PROGRESS",
+            "ANIME_COMPLETION",
+            "REWATCH",
+            "USER_RATINGS",
+            "DISMISSAL_TOKENS",
+            "REMOTE_TASTE_MODELS"
+          ]
+        }
+      },
+      {
+        "id": "TEST_2_TRANSITIONS_AND_INVARIANTS",
+        "description": "Mutual exclusivity, tombstone preservation, independent keys, monotonic clocks",
+        "status": "PASSED",
+        "details": {
+          "anime_key": "anime|anilist:101922",
+          "episode_key": "episode|anilist:101922|provider:1571236147208399860:36112e19cbf8326344d9dae318b73e0fe028bc533e3113fb0929fe5d657c0ae6",
+          "clock_progression": [
+            51,
+            52,
+            53,
+            54,
+            57
+          ],
+          "tombstone_present": true
+        }
+      },
+      {
+        "id": "TEST_3_ACCOUNT_ISOLATION",
+        "description": "Strict partition isolation across guest, UUID A, and UUID B",
+        "status": "PASSED",
+        "details": {
+          "guest_keys": [
+            "anime|anilist:127230"
+          ]
+        }
+      },
+      {
+        "id": "TEST_4_PROFILE_A_ACTION",
+        "description": "Profile A shounen enthusiast ranking & negative Boruto exclusion",
+        "status": "PASSED",
+        "details": {
+          "top_genres": [
+            [
+              "fantasy",
+              35.05
+            ],
+            [
+              "action",
+              33.05
+            ],
+            [
+              "shounen",
+              33.05
+            ],
+            [
+              "adventure",
+              22.0
+            ]
+          ],
+          "negative_genres": [
+            "action",
+            "adventure",
+            "shounen"
+          ],
+          "top_5_recommendations": [
+            [
+              "Chainsaw Man",
+              "0.721"
+            ],
+            [
+              "Solo Leveling",
+              "0.652"
+            ],
+            [
+              "Black Clover",
+              "0.648"
+            ],
+            [
+              "Blood Blockade Battlefront",
+              "0.624"
+            ],
+            [
+              "Frieren: Beyond Journey's End",
+              "0.605"
+            ]
+          ],
+          "boruto_excluded": true
+        }
+      },
+      {
+        "id": "TEST_5_PROFILE_B_SPORTS",
+        "description": "Profile B sports enthusiast ranking & negative non-sports exclusion",
+        "status": "PASSED",
+        "details": {
+          "top_genres": [
+            [
+              "sports",
+              45.4
+            ],
+            [
+              "drama",
+              40.4
+            ],
+            [
+              "comedy",
+              25.4
+            ],
+            [
+              "school",
+              15.0
+            ]
+          ],
+          "negative_genres": [
+            "comedy",
+            "romance",
+            "action",
+            "sci-fi"
+          ],
+          "top_5_recommendations": [
+            [
+              "Yuri!!! on Ice",
+              "0.794"
+            ],
+            [
+              "Diamond no Ace",
+              "0.758"
+            ],
+            [
+              "Kaguya-sama: Love is War Season 2",
+              "0.545"
+            ],
+            [
+              "Kimi ni Todoke: From Me to You",
+              "0.517"
+            ],
+            [
+              "Fullmetal Alchemist: Brotherhood",
+              "0.515"
+            ]
+          ],
+          "ex_arm_excluded": true,
+          "rent_a_girlfriend_excluded": true
+        }
+      },
+      {
+        "id": "TEST_6_PROFILE_C_COLD_START",
+        "description": "Profile C cold-start progression across Step 0, Step 1, and Step 2",
+        "status": "PASSED",
+        "details": {
+          "step0_candidates": 42,
+          "step1_fantasy_weight": 5.0,
+          "step2_library_exclusion": true
+        }
+      }
+    ]
+  }
+}
