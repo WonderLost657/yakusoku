@@ -236,14 +236,9 @@ class CacheService:
         if cached is not None:
             return cached
 
-        # 2. In-flight single-flight resolution
+        # 2. In-flight single-flight registration (purely synchronous under lock)
         full_key = self.build_key(namespace, key)
         async with self._locks_guard:
-            # Re-check cache in case another task populated it
-            cached = await self.get(namespace, key)
-            if cached is not None:
-                return cached
-
             if full_key in self._in_flight:
                 fut = self._in_flight[full_key]
                 is_leader = False
@@ -254,9 +249,20 @@ class CacheService:
                 is_leader = True
 
         if not is_leader:
-            return await fut
+            # Followers await outside the lock with shield to isolate from follower cancellation
+            try:
+                return await asyncio.shield(fut)
+            except asyncio.CancelledError:
+                raise
 
         try:
+            # Leader checks cache once more outside lock in case another process populated Redis
+            cached = await self.get(namespace, key)
+            if cached is not None:
+                if not fut.done():
+                    fut.set_result(cached)
+                return cached
+
             result = producer()
             if asyncio.iscoroutine(result):
                 result = await result
@@ -267,6 +273,10 @@ class CacheService:
             if not fut.done():
                 fut.set_result(result)
             return result
+        except asyncio.CancelledError:
+            if not fut.done():
+                fut.cancel()
+            raise
         except BaseException as e:
             if not fut.done():
                 fut.set_exception(e)

@@ -52,18 +52,93 @@ import java.util.concurrent.ConcurrentHashMap
  * - Unavailable images / IDs tracked in bounded negative caches to prevent repeated retries
  * - Cancelable on navigation / screen exit
  */
+data class NegativeCacheEntry(
+    val expireAtTimestampMs: Long,
+    val isPermanent: Boolean,
+)
+
 class PrefetchManager(
     private val context: Context,
     private val imageLoader: ImageLoader = Injekt.get(),
     private val anilistMetadataService: AnilistMetadataService = Injekt.get(),
     private val sourcePreferences: SourcePreferences = Injekt.get(),
     dispatcher: CoroutineDispatcher = Dispatchers.IO.limitedParallelism(2),
+    private val timeProvider: () -> Long = { System.currentTimeMillis() },
 ) {
 
     private val prefetchScope = CoroutineScope(SupervisorJob() + dispatcher)
     private val inFlightPrefetches = ConcurrentHashMap<String, Job>()
-    private val failedImageUrls = Collections.newSetFromMap(ConcurrentHashMap<String, Boolean>())
-    private val failedAnilistIds = Collections.newSetFromMap(ConcurrentHashMap<Int, Boolean>())
+    private val failedImageUrls = ConcurrentHashMap<String, NegativeCacheEntry>()
+    private val failedAnilistIds = ConcurrentHashMap<Int, NegativeCacheEntry>()
+
+    companion object {
+        const val TEMPORARY_ERROR_TTL_MS = 15_000L      // 15s backoff for transient network issues
+        const val PERMANENT_ERROR_TTL_MS = 600_000L     // 10m TTL for 404/410/broken assets
+        const val MAX_NEGATIVE_CACHE_ENTRIES = 500
+    }
+
+    private fun isImageNegativelyCached(url: String): Boolean {
+        val entry = failedImageUrls[url] ?: return false
+        val now = timeProvider()
+        if (now > entry.expireAtTimestampMs) {
+            failedImageUrls.remove(url)
+            return false
+        }
+        return true
+    }
+
+    private fun isAnilistIdNegativelyCached(id: Int): Boolean {
+        val entry = failedAnilistIds[id] ?: return false
+        val now = timeProvider()
+        if (now > entry.expireAtTimestampMs) {
+            failedAnilistIds.remove(id)
+            return false
+        }
+        return true
+    }
+
+    private fun recordImageFailure(url: String, throwable: Throwable?) {
+        val now = timeProvider()
+        if (failedImageUrls.size >= MAX_NEGATIVE_CACHE_ENTRIES) {
+            failedImageUrls.entries.removeIf { now > it.value.expireAtTimestampMs }
+            if (failedImageUrls.size >= MAX_NEGATIVE_CACHE_ENTRIES) return
+        }
+        val isPermanent = isPermanentError(throwable)
+        val ttl = if (isPermanent) PERMANENT_ERROR_TTL_MS else TEMPORARY_ERROR_TTL_MS
+        failedImageUrls[url] = NegativeCacheEntry(expireAtTimestampMs = now + ttl, isPermanent = isPermanent)
+    }
+
+    private fun recordAnilistFailure(id: Int, throwable: Throwable?) {
+        val now = timeProvider()
+        if (failedAnilistIds.size >= MAX_NEGATIVE_CACHE_ENTRIES) {
+            failedAnilistIds.entries.removeIf { now > it.value.expireAtTimestampMs }
+            if (failedAnilistIds.size >= MAX_NEGATIVE_CACHE_ENTRIES) return
+        }
+        val isPermanent = isPermanentError(throwable)
+        val ttl = if (isPermanent) PERMANENT_ERROR_TTL_MS else TEMPORARY_ERROR_TTL_MS
+        failedAnilistIds[id] = NegativeCacheEntry(expireAtTimestampMs = now + ttl, isPermanent = isPermanent)
+    }
+
+    internal fun isPermanentError(throwable: Throwable?): Boolean {
+        if (throwable == null) return false
+        if (throwable is java.net.SocketTimeoutException ||
+            throwable is java.net.ConnectException ||
+            throwable is java.net.UnknownHostException ||
+            throwable is java.io.InterruptedIOException) {
+            return false
+        }
+        val msg = throwable.message.orEmpty()
+        if (msg.contains("404") || msg.contains("410") || msg.contains("Not Found", ignoreCase = true)) {
+            return true
+        }
+        if (throwable::class.simpleName?.contains("HttpException") == true) {
+            if (msg.contains("500") || msg.contains("502") || msg.contains("503") || msg.contains("504")) {
+                return false
+            }
+            return true
+        }
+        return false
+    }
 
     /**
      * Prefetch metadata and poster artwork for top Home spotlight and search candidates.
@@ -82,15 +157,13 @@ class PrefetchManager(
                 try {
                     // 1. Speculatively prefetch poster into Coil disk/memory cache if data saver is off
                     val coverUrl = item.coverUrl
-                    if (!dataSaverActive && !coverUrl.isNullOrBlank() && !failedImageUrls.contains(coverUrl)) {
+                    if (!dataSaverActive && !coverUrl.isNullOrBlank() && !isImageNegativelyCached(coverUrl)) {
                         val request = ImageRequest.Builder(context)
                             .data(coverUrl)
                             .priority(Priority.LOW)
                             .listener(
                                 onError = { _, result ->
-                                    if (failedImageUrls.size < 500) {
-                                        failedImageUrls.add(coverUrl)
-                                    }
+                                    recordImageFailure(coverUrl, result.throwable)
                                     logcat(LogPriority.DEBUG, result.throwable) {
                                         "Speculative image prefetch failed for ${item.title}"
                                     }
@@ -102,15 +175,13 @@ class PrefetchManager(
 
                     // 2. Speculatively warm AniList metadata if anilistId is known and hasn't failed
                     val anilistId = item.anilistId
-                    if (anilistId != null && anilistId > 0 && !failedAnilistIds.contains(anilistId)) {
+                    if (anilistId != null && anilistId > 0 && !isAnilistIdNegativelyCached(anilistId)) {
                         try {
                             anilistMetadataService.getAnimeById(anilistId)
                         } catch (e: CancellationException) {
                             throw e
                         } catch (e: Exception) {
-                            if (failedAnilistIds.size < 500) {
-                                failedAnilistIds.add(anilistId)
-                            }
+                            recordAnilistFailure(anilistId, e)
                             logcat(LogPriority.DEBUG, e) {
                                 "Speculative AniList metadata prefetch failed for id $anilistId"
                             }
@@ -140,4 +211,6 @@ class PrefetchManager(
     internal fun inFlightCount(): Int = inFlightPrefetches.size
     internal fun failedImagesCount(): Int = failedImageUrls.size
     internal fun failedAnilistIdsCount(): Int = failedAnilistIds.size
+    internal fun getImageNegativeCacheEntry(url: String): NegativeCacheEntry? = failedImageUrls[url]
+    internal fun getAnilistNegativeCacheEntry(id: Int): NegativeCacheEntry? = failedAnilistIds[id]
 }

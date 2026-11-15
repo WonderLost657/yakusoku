@@ -244,3 +244,102 @@ def test_single_flight_vs_distributed_semantics():
     service = CacheService(enabled=True)
     assert hasattr(service, "_in_flight"), "In-process single-flight future map must exist"
     assert hasattr(service, "_locks_guard"), "Lock guard for in-flight map must exist"
+
+
+@pytest.mark.asyncio
+async def test_single_flight_follower_cancellation_isolation():
+    """
+    Verifies that when one follower task cancels while awaiting an in-flight Future,
+    the leader and other followers are unharmed and receive the result.
+    """
+    service = CacheService(enabled=False)
+    leader_started = asyncio.Event()
+
+    async def slow_producer():
+        leader_started.set()
+        await asyncio.sleep(0.1)
+        return {"data": "success"}
+
+    # Launch leader
+    leader_task = asyncio.create_task(service.get_or_set("test", "key_cancel", slow_producer))
+    await leader_started.wait()
+
+    # Launch two followers
+    follower1_task = asyncio.create_task(service.get_or_set("test", "key_cancel", slow_producer))
+    follower2_task = asyncio.create_task(service.get_or_set("test", "key_cancel", slow_producer))
+
+    # Give followers a tick to register
+    await asyncio.sleep(0.01)
+
+    # Cancel follower1
+    follower1_task.cancel()
+
+    # follower1 should raise CancelledError
+    with pytest.raises(asyncio.CancelledError):
+        await follower1_task
+
+    # Leader and follower2 must complete successfully
+    leader_result = await leader_task
+    follower2_result = await follower2_task
+
+    assert leader_result == {"data": "success"}
+    assert follower2_result == {"data": "success"}
+    assert len(service._in_flight) == 0, "In-flight future must be cleaned up"
+    await service.close()
+
+
+@pytest.mark.asyncio
+async def test_single_flight_exception_propagation():
+    """
+    Verifies that if the producer raises an exception, the exception propagates
+    to the leader and all waiting followers, and cleans up the in-flight map.
+    """
+    service = CacheService(enabled=False)
+
+    async def failing_producer():
+        await asyncio.sleep(0.05)
+        raise ValueError("Database connection lost")
+
+    tasks = [
+        asyncio.create_task(service.get_or_set("test", "key_fail", failing_producer))
+        for _ in range(5)
+    ]
+
+    for t in tasks:
+        with pytest.raises(ValueError, match="Database connection lost"):
+            await t
+
+    assert len(service._in_flight) == 0, "In-flight map must be empty after exception"
+    await service.close()
+
+
+@pytest.mark.asyncio
+async def test_single_flight_independent_keys_concurrency():
+    """
+    Verifies that different cache keys execute concurrently and do not block each other.
+    """
+    service = CacheService(enabled=False)
+
+    key1_started = asyncio.Event()
+    key2_started = asyncio.Event()
+
+    async def producer_key1():
+        key1_started.set()
+        await key2_started.wait()  # ensures key2 has also started before key1 finishes
+        return {"key": 1}
+
+    async def producer_key2():
+        key2_started.set()
+        await key1_started.wait()  # ensures key1 has also started before key2 finishes
+        return {"key": 2}
+
+    task1 = asyncio.create_task(service.get_or_set("test", "k1", producer_key1))
+    task2 = asyncio.create_task(service.get_or_set("test", "k2", producer_key2))
+
+    res1, res2 = await asyncio.gather(task1, task2)
+
+    assert res1 == {"key": 1}
+    assert res2 == {"key": 2}
+    assert len(service._in_flight) == 0
+    await service.close()
+

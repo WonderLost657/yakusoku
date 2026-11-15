@@ -110,6 +110,7 @@ class MobileBffRepository(
     private val client: OkHttpClient = Injekt.get(),
     private val authPreferences: AuthPreferences = Injekt.get(),
     private val json: Json = Json { ignoreUnknownKeys = true },
+    private val timeProvider: () -> Long = { System.currentTimeMillis() },
 ) {
     // Short timeout client to prevent blocking Home screen on slow backends
     private val bffClient: OkHttpClient = client.newBuilder()
@@ -118,13 +119,29 @@ class MobileBffRepository(
         .callTimeout(5, TimeUnit.SECONDS)
         .build()
 
+    @Volatile
+    private var lastEmptyCatalogTimestamp: Long = 0L
+    private val emptyCatalogCooldownMs: Long = 60_000L // 60 seconds cooldown for empty backend catalog
+
+    fun isEmptyCatalogCooldownActive(): Boolean {
+        val now = timeProvider()
+        return (now - lastEmptyCatalogTimestamp) < emptyCatalogCooldownMs
+    }
+
     fun getBaseUrl(): String? {
         val host = authPreferences.authApiHost().get().trim().removeSuffix("/")
         return host.takeIf { it.isNotBlank() }
     }
 
-    suspend fun fetchHome(): BFFHomeResponseDto? {
+    suspend fun fetchHome(forceRefresh: Boolean = false): BFFHomeResponseDto? {
         val base = getBaseUrl() ?: return null
+
+        val now = timeProvider()
+        if (!forceRefresh && (now - lastEmptyCatalogTimestamp) < emptyCatalogCooldownMs) {
+            logcat(LogPriority.DEBUG) { "BFF Home catalog known to be empty; skipping to avoid waterfall delay" }
+            return null
+        }
+
         val request = Request.Builder()
             .url("$base/api/v1/mobile/home")
             .get()
@@ -142,6 +159,20 @@ class MobileBffRepository(
                 logcat(LogPriority.WARN) { "BFF Home unsupported schema version: ${parsed.schemaVersion}" }
                 return null
             }
+
+            val isEmpty = parsed.spotlight.items.isEmpty() &&
+                parsed.trending.items.isEmpty() &&
+                parsed.popular.items.isEmpty() &&
+                parsed.newReleases.items.isEmpty()
+
+            if (isEmpty) {
+                lastEmptyCatalogTimestamp = now
+                logcat(LogPriority.DEBUG) { "BFF Home catalog is reachable but empty; active cooldown for 60s" }
+                return null
+            } else {
+                lastEmptyCatalogTimestamp = 0L
+            }
+
             // Bound payload size: cap each section at max 50 items
             parsed.copy(
                 spotlight = parsed.spotlight.copy(items = parsed.spotlight.items.take(50)),

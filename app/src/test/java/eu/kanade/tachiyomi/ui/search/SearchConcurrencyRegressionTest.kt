@@ -46,6 +46,7 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import tachiyomi.domain.entries.anime.interactor.NetworkToLocalAnime
 import tachiyomi.domain.source.anime.service.AnimeSourceManager
 import java.io.IOException
 import java.util.concurrent.atomic.AtomicInteger
@@ -59,6 +60,7 @@ class SearchConcurrencyRegressionTest {
     private val mockMetadataService = mockk<AnilistMetadataService>()
     private val mockSourceManager = mockk<AnimeSourceManager>()
     private val mockAnimeKaiSource = mockk<AnimeKaiSource>()
+    private val mockNetworkToLocalAnime = mockk<NetworkToLocalAnime>(relaxed = true)
 
     @BeforeEach
     fun setUp() {
@@ -126,6 +128,7 @@ class SearchConcurrencyRegressionTest {
             initialQuery = "action",
             anilistMetadataService = mockMetadataService,
             sourceManager = mockSourceManager,
+            networkToLocalAnime = mockNetworkToLocalAnime,
             ioDispatcher = testDispatcher,
             scope = testScope,
         )
@@ -168,6 +171,7 @@ class SearchConcurrencyRegressionTest {
             initialQuery = "dup",
             anilistMetadataService = mockMetadataService,
             sourceManager = mockSourceManager,
+            networkToLocalAnime = mockNetworkToLocalAnime,
             ioDispatcher = testDispatcher,
             scope = testScope,
         )
@@ -196,6 +200,7 @@ class SearchConcurrencyRegressionTest {
             initialQuery = "partial",
             anilistMetadataService = mockMetadataService,
             sourceManager = mockSourceManager,
+            networkToLocalAnime = mockNetworkToLocalAnime,
             ioDispatcher = testDispatcher,
             scope = testScope,
         )
@@ -234,6 +239,7 @@ class SearchConcurrencyRegressionTest {
             initialQuery = "query1",
             anilistMetadataService = mockMetadataService,
             sourceManager = mockSourceManager,
+            networkToLocalAnime = mockNetworkToLocalAnime,
             ioDispatcher = testDispatcher,
             scope = testScope,
         )

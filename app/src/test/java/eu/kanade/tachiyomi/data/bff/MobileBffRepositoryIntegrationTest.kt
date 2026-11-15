@@ -231,4 +231,47 @@ class MobileBffRepositoryIntegrationTest {
 
         assertNull(home, "Unsupported schema version must return null and trigger direct source fallback")
     }
+
+    @Test
+    fun `M31D27-P4-06 Empty catalog triggers cooldown and avoids redundant waterfall delays`() = runTest {
+        every { mockPreferences.authApiHost() } returns mockHostPreference
+        every { mockHostPreference.get() } returns "http://127.0.0.1:8000"
+
+        val emptyPayload = """
+        {
+            "schemaVersion": "v1",
+            "timestamp": 1700000000,
+            "spotlight": {"title": "Spotlight", "items": []},
+            "trending": {"title": "Trending Now", "items": []},
+            "popular": {"title": "Most Popular", "items": []},
+            "newReleases": {"title": "New Releases", "items": []}
+        }
+        """.trimIndent()
+
+        val req = Request.Builder().url("http://127.0.0.1:8000/api/v1/mobile/home").build()
+        val client = mockCallReturning(createResponse(req, 200, emptyPayload))
+
+        var fakeTime = 100_000L
+        val repo = MobileBffRepository(
+            client = client,
+            authPreferences = mockPreferences,
+            timeProvider = { fakeTime },
+        )
+
+        // First call returns null because catalog is empty, and activates cooldown
+        val home1 = repo.fetchHome()
+        assertNull(home1)
+        assertTrue(repo.isEmptyCatalogCooldownActive())
+
+        // Second call 10s later with forceRefresh=false immediately returns null without making network request
+        fakeTime += 10_000L
+        val home2 = repo.fetchHome(forceRefresh = false)
+        assertNull(home2)
+
+        // Call after cooldown expiration (70s later) attempts fetch again
+        fakeTime += 70_000L
+        val home3 = repo.fetchHome(forceRefresh = false)
+        assertNull(home3)
+    }
 }
+

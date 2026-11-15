@@ -135,9 +135,13 @@ class PrefetchManagerTest {
         manager.prefetchMediaItems(items, limit = 4)
         manager.prefetchMediaItems(items, limit = 4)
 
+        // In-flight tracking must record 1 job (deduplicated) before completion
+        assertEquals(1, manager.inFlightCount(), "Duplicate in-flight item must be deduplicated")
+
         advanceUntilIdle()
 
-        assertEquals(1, manager.inFlightCount(), "Duplicate in-flight item must be deduplicated")
+        // After completion, in-flight job removes itself
+        assertEquals(0, manager.inFlightCount(), "In-flight job must be cleaned up on completion")
         verify(exactly = 1) { mockImageLoader.enqueue(any()) }
         coVerify(exactly = 1) { mockMetadataService.getAnimeById(1001) }
     }
@@ -161,4 +165,52 @@ class PrefetchManagerTest {
 
         assertEquals(0, manager.inFlightCount())
     }
+
+    @Test
+    fun `M31D27-P5-05 Negative caching distinguishes permanent 404 from temporary timeout and expires`() = runTest(testDispatcher) {
+        var fakeTime = 1_000_000L
+        val manager = PrefetchManager(
+            context = mockContext,
+            imageLoader = mockImageLoader,
+            anilistMetadataService = mockMetadataService,
+            sourcePreferences = mockSourcePreferences,
+            dispatcher = testDispatcher,
+            timeProvider = { fakeTime },
+        )
+
+        // Permanent error (404)
+        val notFoundEx = java.io.IOException("HTTP 404 Not Found")
+        assertTrue(manager.isPermanentError(notFoundEx))
+
+        // Temporary error (timeout)
+        val timeoutEx = java.net.SocketTimeoutException("Connect timed out")
+        org.junit.jupiter.api.Assertions.assertFalse(manager.isPermanentError(timeoutEx))
+
+        // Trigger failing AniList prefetch with 404
+        val permItem = listOf(createItem("perm_1", "Missing Anime", 9001))
+        coEvery { mockMetadataService.getAnimeById(9001) } throws notFoundEx
+
+        manager.prefetchMediaItems(permItem, limit = 4)
+        advanceUntilIdle()
+
+        val permEntry = manager.getAnilistNegativeCacheEntry(9001)
+        org.junit.jupiter.api.Assertions.assertNotNull(permEntry)
+        assertTrue(permEntry!!.isPermanent)
+        assertEquals(fakeTime + PrefetchManager.PERMANENT_ERROR_TTL_MS, permEntry.expireAtTimestampMs)
+
+        // Second prefetch attempt during TTL must be skipped
+        manager.prefetchMediaItems(permItem, limit = 4)
+        advanceUntilIdle()
+        coVerify(exactly = 1) { mockMetadataService.getAnimeById(9001) }
+
+        // Advance time past TTL (10m + 1s)
+        fakeTime += PrefetchManager.PERMANENT_ERROR_TTL_MS + 1000L
+        coEvery { mockMetadataService.getAnimeById(9001) } returns mockk(relaxed = true)
+
+        // Now prefetch should retry because negative entry expired
+        manager.prefetchMediaItems(permItem, limit = 4)
+        advanceUntilIdle()
+        coVerify(exactly = 2) { mockMetadataService.getAnimeById(9001) }
+    }
 }
+
