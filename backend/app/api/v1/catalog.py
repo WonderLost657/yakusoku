@@ -27,6 +27,7 @@ from app.schemas.catalog import (
     ProviderResponse,
 )
 from app.services.auth_service import to_epoch_ms
+from app.services.cache_service import cache_service
 
 router = APIRouter(prefix="/catalog", tags=["Catalog"])
 
@@ -44,31 +45,35 @@ async def list_canonical_anime(
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> CanonicalAnimeListResponse:
-    repo = CrawlRepository(db)
-    items, total = await repo.list_canonical_anime(offset=offset, limit=limit, search=search)
+    cache_key = f"list:{offset}:{limit}:{search or 'all'}"
 
-    summaries = [
-        CanonicalAnimeSummaryResponse(
-            id=item.id,
-            title=item.title,
-            titleNormalized=item.title_normalized,
-            posterUrl=item.poster_url,
-            status=item.status,
-            season=item.season,
-            year=item.year,
-            episodeCount=item.episode_count,
-            providers=[m.provider_id for m in item.provider_mappings],
-            updatedAt=to_epoch_ms(item.updated_at),
-        )
-        for item in items
-    ]
+    async def _fetch():
+        repo = CrawlRepository(db)
+        items, total = await repo.list_canonical_anime(offset=offset, limit=limit, search=search)
+        summaries = [
+            CanonicalAnimeSummaryResponse(
+                id=item.id,
+                title=item.title,
+                titleNormalized=item.title_normalized,
+                posterUrl=item.poster_url,
+                status=item.status,
+                season=item.season,
+                year=item.year,
+                episodeCount=item.episode_count,
+                providers=[m.provider_id for m in item.provider_mappings],
+                updatedAt=to_epoch_ms(item.updated_at),
+            )
+            for item in items
+        ]
+        return CanonicalAnimeListResponse(
+            items=summaries,
+            total=total,
+            offset=offset,
+            limit=limit,
+        ).model_dump()
 
-    return CanonicalAnimeListResponse(
-        items=summaries,
-        total=total,
-        offset=offset,
-        limit=limit,
-    )
+    data = await cache_service.get_or_set("catalog", cache_key, _fetch, ttl_seconds=300)
+    return CanonicalAnimeListResponse(**data)
 
 
 @router.get(
@@ -82,39 +87,45 @@ async def get_canonical_anime(
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> CanonicalAnimeDetailResponse:
-    repo = CrawlRepository(db)
-    anime = await repo.get_canonical_anime_by_id(anime_id)
-    if anime is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Canonical anime with id '{anime_id}' not found.",
-        )
+    cache_key = f"detail:{anime_id}"
 
-    mappings = [
-        ProviderMappingResponse(
-            id=m.id,
-            providerId=m.provider_id,
-            providerAnimeId=m.provider_anime_id,
-            providerUrl=m.provider_url,
-            lastCrawledAt=to_epoch_ms(m.last_crawled_at) if m.last_crawled_at else None,
-        )
-        for m in anime.provider_mappings
-    ]
+    async def _fetch():
+        repo = CrawlRepository(db)
+        anime = await repo.get_canonical_anime_by_id(anime_id)
+        if anime is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Canonical anime with id '{anime_id}' not found.",
+            )
 
-    return CanonicalAnimeDetailResponse(
-        id=anime.id,
-        title=anime.title,
-        titleNormalized=anime.title_normalized,
-        posterUrl=anime.poster_url,
-        synopsis=anime.synopsis,
-        status=anime.status,
-        season=anime.season,
-        year=anime.year,
-        episodeCount=anime.episode_count,
-        providerMappings=mappings,
-        createdAt=to_epoch_ms(anime.created_at),
-        updatedAt=to_epoch_ms(anime.updated_at),
-    )
+        mappings = [
+            ProviderMappingResponse(
+                id=m.id,
+                providerId=m.provider_id,
+                providerAnimeId=m.provider_anime_id,
+                providerUrl=m.provider_url,
+                lastCrawledAt=to_epoch_ms(m.last_crawled_at) if m.last_crawled_at else None,
+            )
+            for m in anime.provider_mappings
+        ]
+
+        return CanonicalAnimeDetailResponse(
+            id=anime.id,
+            title=anime.title,
+            titleNormalized=anime.title_normalized,
+            posterUrl=anime.poster_url,
+            synopsis=anime.synopsis,
+            status=anime.status,
+            season=anime.season,
+            year=anime.year,
+            episodeCount=anime.episode_count,
+            providerMappings=mappings,
+            createdAt=to_epoch_ms(anime.created_at),
+            updatedAt=to_epoch_ms(anime.updated_at),
+        ).model_dump()
+
+    data = await cache_service.get_or_set("catalog", cache_key, _fetch, ttl_seconds=600)
+    return CanonicalAnimeDetailResponse(**data)
 
 
 @router.get(

@@ -41,6 +41,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.update
@@ -204,9 +205,18 @@ class SearchScreenModel(
             mutableState.update { it.copy(results = groupedResults) }
 
             val expanded = anilistResults.associateBy { it.id }.toMutableMap()
-            for (id in animeKaiResults.mapNotNull { it.getSourceAnilistId() }.distinct().filterNot { it in expanded }) {
-                val media = runCatching { withContext(ioDispatcher) { anilistMetadataService.getAnimeById(id) } }.getOrNull()
-                if (media?.id == id) expanded[id] = media
+            val missingIds = animeKaiResults.mapNotNull { it.getSourceAnilistId() }.distinct().filterNot { it in expanded }
+            if (missingIds.isNotEmpty()) {
+                val fetchedMedia = coroutineScope {
+                    missingIds.map { id ->
+                        async(ioDispatcher) {
+                            runCatching { anilistMetadataService.getAnimeById(id) }.getOrNull()
+                        }
+                    }.awaitAll().filterNotNull()
+                }
+                for (media in fetchedMedia) {
+                    expanded[media.id] = media
+                }
             }
             var incompleteGraph = false
             val visited = mutableSetOf<Int>()

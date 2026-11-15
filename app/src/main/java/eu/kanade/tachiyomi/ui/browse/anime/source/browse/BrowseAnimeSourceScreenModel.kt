@@ -109,7 +109,15 @@ class BrowseAnimeSourceScreenModel(
     val animePagerFlowFlow = state.map { it.listing }
         .distinctUntilChanged()
         .map { listing ->
-            Pager(PagingConfig(pageSize = 25)) {
+            Pager(
+                PagingConfig(
+                    pageSize = 25,
+                    prefetchDistance = 25,
+                    initialLoadSize = 50,
+                    maxSize = 150,
+                    enablePlaceholders = false,
+                ),
+            ) {
                 getRemoteAnime.subscribe(sourceId, listing.query ?: "", listing.filters)
             }.flow.map { pagingData ->
                 pagingData.map {

@@ -88,6 +88,13 @@ class Settings(BaseSettings):
     # CORS
     CORS_ORIGINS: List[str] = ["*"]
 
+    # Redis Performance Cache Configuration
+    REDIS_ENABLED: bool = Field(default=True, description="Enable optional Redis caching")
+    REDIS_URL: Optional[str] = Field(default="redis://localhost:6379/0", description="Redis connection URL")
+    REDIS_DEFAULT_TTL_SECONDS: int = 300  # 5 minutes
+    REDIS_MAX_CONNECTIONS: int = 20
+    REDIS_SOCKET_TIMEOUT: float = 2.0
+
     @field_validator("JWT_SECRET_KEY")
     @classmethod
     def validate_jwt_secret(cls, v: str, info) -> str:

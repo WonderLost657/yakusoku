@@ -1213,10 +1213,19 @@ class PlayerActivity : BaseActivity() {
 
         MPVLib.setOptionString("http-header-fields", httpHeaderString)
 
-        // need to fix the cache
-        // MPVLib.setOptionString("cache-on-disk", "yes")
-        // val cacheDir = File(applicationContext.filesDir, "media").path
-        // MPVLib.setOptionString("cache-dir", cacheDir)
+        // Configure Adaptive Bitrate Streaming (ABR) and buffer bounds for streaming resilience
+        val isAdaptiveStream = video.videoUrl.contains(".m3u8", ignoreCase = true) ||
+            video.videoUrl.contains(".mpd", ignoreCase = true)
+
+        if (isAdaptiveStream) {
+            // Enable HTTP keep-alive, auto-reconnect, and dynamic bitrate adaptation
+            MPVLib.setOptionString("hls-bitrate", "max")
+            MPVLib.setOptionString("demuxer-lavf-o", "http_persistent=1,reconnect_at_eof=1,reconnect_streamed=1")
+        }
+
+        // Bounded demuxer read-ahead and back-buffer (32 MiB ahead, 16 MiB back) to avoid memory spikes
+        MPVLib.setOptionString("demuxer-max-bytes", "${32 * 1024 * 1024}")
+        MPVLib.setOptionString("demuxer-max-back-bytes", "${16 * 1024 * 1024}")
     }
 
     /**

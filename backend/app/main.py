@@ -34,6 +34,7 @@ async def lifespan(app: FastAPI):
         await crawler_scheduler.stop()
     for provider in provider_registry.list_providers():
         await provider.close()
+    await cache_service.close()
     await engine.dispose()
 
 
