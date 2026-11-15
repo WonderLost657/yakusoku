@@ -30,6 +30,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -46,10 +47,12 @@ import androidx.compose.ui.util.fastFirstOrNull
 import androidx.compose.ui.util.fastForEach
 import androidx.compose.ui.util.fastMaxBy
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.sample
+import kotlinx.coroutines.launch
 import tachiyomi.presentation.core.components.Scroller.STICKY_HEADER_KEY_PREFIX
 import kotlin.math.abs
 import kotlin.math.max
@@ -86,6 +89,8 @@ fun VerticalFastScroller(
 
             val thumbTopPadding = with(LocalDensity.current) { topContentPadding.toPx() }
             var thumbOffsetY by remember(thumbTopPadding) { mutableFloatStateOf(thumbTopPadding) }
+            val coroutineScope = rememberCoroutineScope()
+            val scrollJob = remember { arrayOfNulls<Job>(1) }
 
             val dragInteractionSource = remember { MutableInteractionSource() }
             val isThumbDragged by dragInteractionSource.collectIsDraggedAsState()
@@ -104,29 +109,17 @@ fun VerticalFastScroller(
             val thumbHeightPx = with(LocalDensity.current) { ThumbLength.toPx() }
             val trackHeightPx = heightPx - thumbHeightPx
 
-            // When thumb dragged
-            LaunchedEffect(thumbOffsetY, isThumbDragged) {
-                val layoutInfo = listState.layoutInfo
-                if (layoutInfo.totalItemsCount == 0 || !isThumbDragged) return@LaunchedEffect
-                val scrollRatio = (thumbOffsetY - thumbTopPadding) / trackHeightPx
-                val scrollItem = layoutInfo.totalItemsCount * scrollRatio
-                val scrollItemRounded = scrollItem.roundToInt()
-                val scrollItemSize = layoutInfo.visibleItemsInfo.find { it.index == scrollItemRounded }?.size ?: 0
-                val scrollItemOffset = scrollItemSize * (scrollItem - scrollItemRounded)
-                listState.scrollToItem(
-                    index = scrollItemRounded,
-                    scrollOffset = scrollItemOffset.roundToInt(),
-                )
-                scrolled.tryEmit(Unit)
-            }
-
             // When list scrolled
             LaunchedEffect(listState.firstVisibleItemIndex, listState.firstVisibleItemScrollOffset) {
                 if (listState.layoutInfo.totalItemsCount == 0 || isThumbDragged) return@LaunchedEffect
                 val scrollOffset = computeScrollOffset(state = listState)
                 val scrollRange = computeScrollRange(state = listState)
-                val proportion = scrollOffset.toFloat() / (scrollRange.toFloat() - heightPx)
-                thumbOffsetY = trackHeightPx * proportion + thumbTopPadding
+                val denominator = (scrollRange.toFloat() - heightPx).takeIf { it > 0f } ?: 1f
+                val proportion = (scrollOffset.toFloat() / denominator).coerceIn(0f, 1f)
+                thumbOffsetY = (trackHeightPx * proportion + thumbTopPadding).coerceIn(
+                    thumbTopPadding,
+                    thumbTopPadding + trackHeightPx,
+                )
                 scrolled.tryEmit(Unit)
             }
 
@@ -154,11 +147,28 @@ fun VerticalFastScroller(
                         orientation = Orientation.Vertical,
                         enabled = thumbAllowed(),
                         state = rememberDraggableState { delta ->
-                            val newOffsetY = thumbOffsetY + delta
-                            thumbOffsetY = newOffsetY.coerceIn(
+                            val newOffsetY = (thumbOffsetY + delta).coerceIn(
                                 thumbTopPadding,
                                 thumbTopPadding + trackHeightPx,
                             )
+                            thumbOffsetY = newOffsetY
+                            val layoutInfo = listState.layoutInfo
+                            if (layoutInfo.totalItemsCount > 0 && trackHeightPx > 0f) {
+                                val scrollRatio = (newOffsetY - thumbTopPadding) / trackHeightPx
+                                val scrollItem = layoutInfo.totalItemsCount * scrollRatio
+                                val scrollItemRounded = scrollItem.roundToInt()
+                                val scrollItemSize = layoutInfo.visibleItemsInfo.find { it.index == scrollItemRounded }?.size ?: 0
+                                val scrollItemOffset = scrollItemSize * (scrollItem - scrollItemRounded)
+                                scrollJob[0]?.cancel()
+                                scrollJob[0] = coroutineScope.launch {
+                                    listState.scrollToItem(
+                                        index = scrollItemRounded,
+                                        scrollOffset = scrollItemOffset.roundToInt(),
+                                    )
+                                    scrolled.tryEmit(Unit)
+                                }
+                            }
+                            scrolled.tryEmit(Unit)
                         },
                     )
                     .then(
@@ -253,6 +263,8 @@ fun VerticalGridFastScroller(
             if (!showScroller) return@subcompose
             val thumbTopPadding = with(LocalDensity.current) { topContentPadding.toPx() }
             var thumbOffsetY by remember(thumbTopPadding) { mutableFloatStateOf(thumbTopPadding) }
+            val coroutineScope = rememberCoroutineScope()
+            val scrollJob = remember { arrayOfNulls<Job>(1) }
 
             val dragInteractionSource = remember { MutableInteractionSource() }
             val isThumbDragged by dragInteractionSource.collectIsDraggedAsState()
@@ -271,44 +283,17 @@ fun VerticalGridFastScroller(
 
             val columnCount = remember { slotSizesSums(constraints).size }
 
-            // When thumb dragged
-            LaunchedEffect(thumbOffsetY, isThumbDragged) {
-                val layoutInfo = state.layoutInfo
-                if (layoutInfo.totalItemsCount == 0 || !isThumbDragged) return@LaunchedEffect
-                val scrollRatio = (thumbOffsetY - thumbTopPadding) / trackHeightPx
-                val scrollItem = layoutInfo.totalItemsCount * scrollRatio
-                // I can't think of anything else rn but this'll do
-                val scrollItemWhole = scrollItem.toInt()
-                val columnNum = ((scrollItemWhole + 1) % columnCount).takeIf { it != 0 } ?: columnCount
-                val scrollItemFraction = if (scrollItemWhole == 0) scrollItem else scrollItem % scrollItemWhole
-                val offsetPerItem = 1f / columnCount
-                val offsetRatio = (offsetPerItem * scrollItemFraction) + (offsetPerItem * (columnNum - 1))
-
-                // TODO: Sometimes item height is not available when scrolling up
-                val scrollItemSize = (1..columnCount).maxOf { num ->
-                    val actualIndex = if (num != columnNum) {
-                        scrollItemWhole + num - columnCount
-                    } else {
-                        scrollItemWhole
-                    }
-                    layoutInfo.visibleItemsInfo.find { it.index == actualIndex }?.size?.height ?: 0
-                }
-                val scrollItemOffset = scrollItemSize * offsetRatio
-
-                state.scrollToItem(
-                    index = scrollItemWhole,
-                    scrollOffset = scrollItemOffset.roundToInt(),
-                )
-                scrolled.tryEmit(Unit)
-            }
-
             // When list scrolled
             LaunchedEffect(state.firstVisibleItemIndex, state.firstVisibleItemScrollOffset) {
                 if (state.layoutInfo.totalItemsCount == 0 || isThumbDragged) return@LaunchedEffect
                 val scrollOffset = computeScrollOffset(state = state)
                 val scrollRange = computeScrollRange(state = state)
-                val proportion = scrollOffset.toFloat() / (scrollRange.toFloat() - heightPx)
-                thumbOffsetY = trackHeightPx * proportion + thumbTopPadding
+                val denominator = (scrollRange.toFloat() - heightPx).takeIf { it > 0f } ?: 1f
+                val proportion = (scrollOffset.toFloat() / denominator).coerceIn(0f, 1f)
+                thumbOffsetY = (trackHeightPx * proportion + thumbTopPadding).coerceIn(
+                    thumbTopPadding,
+                    thumbTopPadding + trackHeightPx,
+                )
                 scrolled.tryEmit(Unit)
             }
 
@@ -336,11 +321,43 @@ fun VerticalGridFastScroller(
                         orientation = Orientation.Vertical,
                         enabled = thumbAllowed(),
                         state = rememberDraggableState { delta ->
-                            val newOffsetY = thumbOffsetY + delta
-                            thumbOffsetY = newOffsetY.coerceIn(
+                            val newOffsetY = (thumbOffsetY + delta).coerceIn(
                                 thumbTopPadding,
                                 thumbTopPadding + trackHeightPx,
                             )
+                            thumbOffsetY = newOffsetY
+                            val layoutInfo = state.layoutInfo
+                            if (layoutInfo.totalItemsCount > 0 && trackHeightPx > 0f) {
+                                val scrollRatio = (newOffsetY - thumbTopPadding) / trackHeightPx
+                                val scrollItem = layoutInfo.totalItemsCount * scrollRatio
+                                // I can't think of anything else rn but this'll do
+                                val scrollItemWhole = scrollItem.toInt()
+                                val columnNum = ((scrollItemWhole + 1) % columnCount).takeIf { it != 0 } ?: columnCount
+                                val scrollItemFraction = if (scrollItemWhole == 0) scrollItem else scrollItem % scrollItemWhole
+                                val offsetPerItem = 1f / columnCount
+                                val offsetRatio = (offsetPerItem * scrollItemFraction) + (offsetPerItem * (columnNum - 1))
+
+                                // TODO: Sometimes item height is not available when scrolling up
+                                val scrollItemSize = (1..columnCount).maxOf { num ->
+                                    val actualIndex = if (num != columnNum) {
+                                        scrollItemWhole + num - columnCount
+                                    } else {
+                                        scrollItemWhole
+                                    }
+                                    layoutInfo.visibleItemsInfo.find { it.index == actualIndex }?.size?.height ?: 0
+                                }
+                                val scrollItemOffset = scrollItemSize * offsetRatio
+
+                                scrollJob[0]?.cancel()
+                                scrollJob[0] = coroutineScope.launch {
+                                    state.scrollToItem(
+                                        index = scrollItemWhole,
+                                        scrollOffset = scrollItemOffset.roundToInt(),
+                                    )
+                                    scrolled.tryEmit(Unit)
+                                }
+                            }
+                            scrolled.tryEmit(Unit)
                         },
                     )
                     .then(
