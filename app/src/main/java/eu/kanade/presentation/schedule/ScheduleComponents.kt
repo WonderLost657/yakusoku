@@ -146,12 +146,48 @@ fun ScheduleDayTabs(
         items(displayedDays, key = { it.date.toString() }) { day ->
             val isSelected = day.date == selectedDate
             val isToday = day.date == today
+            val scale by androidx.compose.animation.core.animateFloatAsState(
+                targetValue = if (isSelected) 1.05f else 1.0f,
+                animationSpec = eu.kanade.presentation.theme.kineticSpring(),
+                label = "day_scale",
+            )
+            val borderModifier = if (isSelected) {
+                Modifier.border(
+                    1.dp,
+                    CinematicTokens.specularBorderBrush(highlightAlpha = 0.5f, baseAlpha = 0.15f),
+                    CinematicTokens.ShapeMedium,
+                )
+            } else if (isToday) {
+                Modifier.border(
+                    1.dp,
+                    CinematicTokens.specularBorderBrush(highlightAlpha = 0.3f, baseAlpha = 0.08f),
+                    CinematicTokens.ShapeMedium,
+                )
+            } else {
+                Modifier
+            }
+
+            val backgroundModifier = if (isSelected) {
+                Modifier.background(
+                    CinematicTokens.luminousGlowBrush(
+                        CinematicTokens.PrimaryCoral,
+                        CinematicTokens.AccentCoral,
+                    ),
+                )
+            } else if (isToday) {
+                Modifier.background(CinematicTokens.GlassSurface)
+            } else {
+                Modifier.background(Color.Transparent)
+            }
+
             Column(
                 modifier = Modifier
                     .width(CinematicTokens.DateCellWidth)
                     .defaultMinSize(minHeight = CinematicTokens.DateCellHeight)
+                    .androidx.compose.ui.draw.scale(scale)
                     .clip(CinematicTokens.ShapeMedium)
-                    .background(if (isSelected) CinematicTokens.CoralContainer else Color.Transparent)
+                    .then(borderModifier)
+                    .then(backgroundModifier)
                     .selectable(selected = isSelected, role = Role.Tab, onClick = { onSelectDate(day.date) })
                     .semantics {
                         contentDescription = day.date.format(DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.FULL))
@@ -164,13 +200,13 @@ fun ScheduleDayTabs(
                 Text(
                     text = day.date.format(DateTimeFormatter.ofPattern("EEE", Locale.getDefault())).uppercase(Locale.getDefault()),
                     style = CinematicTokens.BodySmallStyle.copy(fontSize = 12.sp),
-                    color = if (isSelected) CinematicTokens.OnPrimaryContainer else CinematicTokens.TextSecondary,
+                    color = if (isSelected) Color.White else CinematicTokens.TextSecondary,
                     maxLines = 1,
                 )
                 Text(
                     text = day.date.dayOfMonth.toString(),
                     style = CinematicTokens.AnimeTitleMediumStyle,
-                    color = if (isSelected) CinematicTokens.OnPrimaryContainer else CinematicTokens.TextPrimary,
+                    color = if (isSelected) Color.White else if (isToday) CinematicTokens.CyanHighlight else CinematicTokens.TextPrimary,
                 )
             }
         }
@@ -284,7 +320,12 @@ internal fun ScheduleEpisodeContent(
         modifier = modifier.fillMaxWidth()
             .padding(horizontal = CinematicTokens.ScreenPaddingHorizontal, vertical = CinematicTokens.SpacingTiny)
             .clip(RoundedCornerShape(CinematicTokens.CompactCardRadius))
-            .background(CinematicTokens.Surface)
+            .border(
+                1.dp,
+                CinematicTokens.specularBorderBrush(highlightAlpha = 0.25f, baseAlpha = 0.05f),
+                RoundedCornerShape(CinematicTokens.CompactCardRadius),
+            )
+            .background(CinematicTokens.GlassSurface)
             .cinematicCardAction(item.title, onClick)
             .padding(CinematicTokens.CompactCardPadding),
         verticalAlignment = Alignment.CenterVertically,
@@ -312,13 +353,24 @@ internal fun ScheduleEpisodeContent(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            Text(
-                text = "${item.formattedTime} • ${item.countdownText}",
-                style = CinematicTokens.BodySmallStyle.copy(fontSize = 12.sp),
-                color = CinematicTokens.TextSecondary,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = "${item.formattedTime} • ",
+                    style = CinematicTokens.BodySmallStyle.copy(fontSize = 12.sp),
+                    color = CinematicTokens.TextSecondary,
+                    maxLines = 1,
+                )
+                Text(
+                    text = item.countdownText,
+                    style = CinematicTokens.BodySmallStyle.copy(
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (item.isPremiere) CinematicTokens.CyanHighlight else CinematicTokens.PrimaryCoral,
+                    ),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
         feedback()
     }

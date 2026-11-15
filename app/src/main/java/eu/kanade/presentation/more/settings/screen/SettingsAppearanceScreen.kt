@@ -11,6 +11,7 @@ import androidx.core.app.ActivityCompat
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import eu.kanade.domain.ui.UiPreferences
+import eu.kanade.domain.ui.model.AnimationIntensity
 import eu.kanade.domain.ui.model.NavStyle
 import eu.kanade.domain.ui.model.StartScreen
 import eu.kanade.domain.ui.model.TabletUiMode
@@ -44,6 +45,7 @@ object SettingsAppearanceScreen : SearchableSettings {
 
         return listOf(
             getThemeGroup(uiPreferences = uiPreferences),
+            getMotionGroup(uiPreferences = uiPreferences),
             getDisplayGroup(uiPreferences = uiPreferences),
         )
     }
@@ -69,6 +71,31 @@ object SettingsAppearanceScreen : SearchableSettings {
                         },
                     )
                 },
+            ),
+        )
+    }
+
+    @Composable
+    private fun getMotionGroup(
+        uiPreferences: UiPreferences,
+    ): Preference.PreferenceGroup {
+        return Preference.PreferenceGroup(
+            title = "Motion & Visual Effects",
+            preferenceItems = persistentListOf(
+                Preference.PreferenceItem.ListPreference(
+                    preference = uiPreferences.animationIntensity(),
+                    entries = AnimationIntensity.entries
+                        .associateWith {
+                            when (it) {
+                                AnimationIntensity.FULL -> "Full (Fluid spring physics & elastic gestures)"
+                                AnimationIntensity.BALANCED -> "Balanced (Standard transitions)"
+                                AnimationIntensity.MINIMAL -> "Minimal (Instant & reduced motion)"
+                            }
+                        }
+                        .toImmutableMap(),
+                    title = "Animation Intensity",
+                    subtitle = "%s",
+                ),
             ),
         )
     }

@@ -136,6 +136,77 @@ object CinematicTokens {
     val Info = Color(0xFF4A90E2)
 
     // =========================================================================
+    // Kinetic Cinema Canonical Color Palette (Project Kinetic)
+    // =========================================================================
+
+    /** Obsidian black backdrop: #0B0C10 */
+    val ObsidianBlack = Color(0xFF0B0C10)
+
+    /** Deep midnight container: #0F1017 */
+    val DeepMidnight = Color(0xFF0F1017)
+
+    /** Rich charcoal surface: #161822 */
+    val CharcoalSurface = Color(0xFF161822)
+
+    /** Electric violet primary accent: #7059FF */
+    val ElectricViolet = Color(0xFF7059FF)
+
+    /** Luminous indigo secondary accent: #5D5FEF */
+    val LuminousIndigo = Color(0xFF5D5FEF)
+
+    /** Subtle cyan glowing highlight: #00E5FF */
+    val CyanHighlight = Color(0xFF00E5FF)
+
+    /** Selective warm coral highlight: #FF5376 */
+    val WarmCoral = Color(0xFFFF5376)
+
+    /** Soft white text: #F1F1F5 */
+    val SoftWhite = Color(0xFFF1F1F5)
+
+    // =========================================================================
+    // Glossy Glass Surfaces & Specular Highlights
+    // =========================================================================
+
+    /** Translucent dark glass container background */
+    val GlassSurface = Color(0xCC161822)
+
+    /** Translucent elevated floating dock background */
+    val GlassDockSurface = Color(0xE60F1017)
+
+    /** Subtle specular gradient border for cards and modal surfaces */
+    fun specularBorderBrush(
+        highlightAlpha: Float = 0.28f,
+        baseAlpha: Float = 0.08f,
+        accentAlpha: Float = 0.20f,
+    ): Brush {
+        return Brush.verticalGradient(
+            0.0f to Color.White.copy(alpha = highlightAlpha),
+            0.4f to Color.White.copy(alpha = baseAlpha),
+            1.0f to ElectricViolet.copy(alpha = accentAlpha),
+        )
+    }
+
+    /** Luminous cyan/violet glow border brush */
+    fun luminousGlowBrush(): Brush {
+        return Brush.horizontalGradient(
+            listOf(
+                ElectricViolet.copy(alpha = 0.45f),
+                CyanHighlight.copy(alpha = 0.35f),
+                ElectricViolet.copy(alpha = 0.45f),
+            ),
+        )
+    }
+
+    /** Subtle glass reflection brush */
+    fun glassReflectionBrush(): Brush {
+        return Brush.linearGradient(
+            0.0f to Color.White.copy(alpha = 0.12f),
+            0.5f to Color.White.copy(alpha = 0.02f),
+            1.0f to Color.Transparent,
+        )
+    }
+
+    // =========================================================================
     // Backward-Compatibility Aliases
     // =========================================================================
 
@@ -446,7 +517,7 @@ object CinematicTokens {
     fun brandJapaneseSubtitleStyle(): TextStyle = JapaneseSubtitleStyle
 
     // =========================================================================
-    // 7. Motion Specifications
+    // 7. Kinetic Motion Specifications
     // =========================================================================
 
     const val DurationPressMs = 100
@@ -454,7 +525,9 @@ object CinematicTokens {
     const val DurationTabMs = 220
     const val DurationNavigationMs = 280
     const val DurationArtworkMs = 240
+    const val DurationCinematicMs = 450
     const val PressScale = 0.98f
+    const val PressScaleElastic = 0.96f
 
     const val DurationInstantMs = 100
     const val DurationFastMs = 160
@@ -465,9 +538,23 @@ object CinematicTokens {
     val EasingDecelerate = CubicBezierEasing(0.0f, 0.0f, 0.2f, 1.0f)
     val EasingEmphasized = CubicBezierEasing(0.2f, 0.0f, 0.0f, 1.0f)
 
+    // Spring constants for Project Kinetic
+    const val SpringDampingBouncy = 0.65f
+    const val SpringDampingSubtle = 0.78f
+    const val SpringStiffnessResponsive = 450f
+    const val SpringStiffnessGentle = 260f
+
     fun <T> fastTween() = tween<T>(durationMillis = DurationFastMs, easing = EasingStandard)
     fun <T> mediumTween() = tween<T>(durationMillis = DurationMediumMs, easing = EasingEmphasized)
     fun <T> selectionFeedbackTween() = tween<T>(durationMillis = DurationFastMs, easing = EasingDecelerate)
+    fun <T> kineticSpring() = androidx.compose.animation.core.spring<T>(
+        dampingRatio = SpringDampingBouncy,
+        stiffness = SpringStiffnessResponsive,
+    )
+    fun <T> kineticSubtleSpring() = androidx.compose.animation.core.spring<T>(
+        dampingRatio = SpringDampingSubtle,
+        stiffness = SpringStiffnessResponsive,
+    )
 }
 
 /**

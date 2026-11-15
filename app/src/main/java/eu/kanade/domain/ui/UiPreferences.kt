@@ -1,5 +1,6 @@
 package eu.kanade.domain.ui
 
+import eu.kanade.domain.ui.model.AnimationIntensity
 import eu.kanade.domain.ui.model.AppTheme
 import eu.kanade.domain.ui.model.NavStyle
 import eu.kanade.domain.ui.model.StartScreen
@@ -35,6 +36,8 @@ class UiPreferences(
     fun startScreen() = preferenceStore.getEnum("start_screen", StartScreen.HOME)
 
     fun navStyle() = preferenceStore.getEnum("bottom_rail_nav_style", NavStyle.MOVE_HISTORY_TO_MORE)
+
+    fun animationIntensity() = preferenceStore.getEnum("pref_animation_intensity", AnimationIntensity.FULL)
 
     companion object {
         fun dateFormat(format: String): DateTimeFormatter = when (format) {

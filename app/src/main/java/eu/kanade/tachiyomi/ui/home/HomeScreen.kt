@@ -216,19 +216,48 @@ object HomeScreen : Screen() {
         onSelectTab: (eu.kanade.presentation.util.Tab) -> Unit,
         modifier: Modifier = Modifier,
     ) {
-        Surface(color = MaterialTheme.colorScheme.background, modifier = modifier.fillMaxWidth()) {
-            Row(
-                modifier = Modifier.fillMaxWidth().navigationBarsPadding().height(64.dp).selectableGroup(),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-                verticalAlignment = Alignment.CenterVertically,
+        val dockShape = RoundedCornerShape(32.dp)
+        Box(
+            modifier = modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 6.dp)
+                .navigationBarsPadding(),
+            contentAlignment = Alignment.Center,
+        ) {
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(64.dp)
+                    .androidx.compose.ui.draw.shadow(
+                        elevation = 16.dp,
+                        shape = dockShape,
+                        ambientColor = Color.Black,
+                        spotColor = CinematicTokens.ElectricViolet.copy(alpha = 0.25f),
+                    ),
+                shape = dockShape,
+                color = CinematicTokens.GlassDockSurface,
+                border = BorderStroke(
+                    1.dp,
+                    CinematicTokens.specularBorderBrush(
+                        highlightAlpha = 0.35f,
+                        baseAlpha = 0.08f,
+                        accentAlpha = 0.30f,
+                    ),
+                ),
             ) {
-                tabs.forEach { tab ->
-                    FloatingDockItem(
-                        tab = tab,
-                        selected = currentTab::class == tab::class,
-                        onClick = { onSelectTab(tab) },
-                        modifier = Modifier.weight(1f),
-                    )
+                Row(
+                    modifier = Modifier.fillMaxSize().padding(horizontal = 4.dp).selectableGroup(),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    tabs.forEach { tab ->
+                        FloatingDockItem(
+                            tab = tab,
+                            selected = currentTab::class == tab::class,
+                            onClick = { onSelectTab(tab) },
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
                 }
             }
         }
@@ -243,39 +272,64 @@ object HomeScreen : Screen() {
     ) {
         val pressSource = remember { MutableInteractionSource() }
         val tabTitle = tab.options.title
-        val activeColor = MaterialTheme.colorScheme.primary
-        val inactiveColor = CinematicTokens.TextSecondary.copy(alpha = 0.75f)
+        val activeColor = CinematicTokens.ElectricViolet
+        val inactiveColor = CinematicTokens.TextSecondary.copy(alpha = 0.70f)
+        val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+
         val contentColor by animateColorAsState(
             targetValue = if (selected) activeColor else inactiveColor,
             animationSpec = CinematicTokens.fastTween(),
             label = "navigationItemColor",
         )
 
+        val iconScale by animateFloatAsState(
+            targetValue = if (selected) 1.14f else 1.0f,
+            animationSpec = CinematicTokens.kineticSpring(),
+            label = "dockIconScale",
+        )
+
+        val itemPillShape = RoundedCornerShape(24.dp)
 
         Box(
             modifier = modifier
                 .fillMaxHeight()
-                .cinematicPressFeedback(pressSource)
-                .clip(RoundedCornerShape(20.dp))
+                .padding(vertical = 4.dp, horizontal = 2.dp)
+                .cinematicPressFeedback(pressSource, pressScale = 0.94f)
+                .clip(itemPillShape)
+                .background(
+                    if (selected) CinematicTokens.ElectricViolet.copy(alpha = 0.16f) else Color.Transparent,
+                )
                 .clickable(
                     interactionSource = pressSource,
                     indication = androidx.compose.material3.ripple(bounded = true, color = activeColor),
                     role = Role.Tab,
-                    onClick = onClick,
+                    onClick = {
+                        runCatching {
+                            haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                        }
+                        onClick()
+                    },
                 )
                 .semantics {
                     this.selected = selected
                     this.contentDescription = tabTitle
-                }
-                .padding(vertical = 4.dp),
+                },
             contentAlignment = Alignment.Center,
         ) {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {
-                CompositionLocalProvider(LocalContentColor provides contentColor) {
-                    NavigationIconItem(tab)
+                Box(
+                    modifier = Modifier.androidx.compose.ui.graphics.graphicsLayer {
+                        scaleX = iconScale
+                        scaleY = iconScale
+                    },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    CompositionLocalProvider(LocalContentColor provides contentColor) {
+                        NavigationIconItem(tab)
+                    }
                 }
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
@@ -283,7 +337,7 @@ object HomeScreen : Screen() {
                     style = MaterialTheme.typography.labelSmall.copy(
                         fontSize = 11.sp,
                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                        letterSpacing = 0.3.sp,
+                        letterSpacing = 0.2.sp,
                     ),
                     color = contentColor,
                     maxLines = 1,

@@ -17,6 +17,7 @@
 package eu.kanade.presentation.search
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -79,8 +80,13 @@ fun SearchFilterSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
-                .background(CinematicTokens.ElevatedSurface)
+                .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
+                .border(
+                    width = 1.dp,
+                    brush = CinematicTokens.specularBorderBrush(highlightAlpha = 0.35f, baseAlpha = 0.08f),
+                    shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+                )
+                .background(CinematicTokens.DeepMidnight.copy(alpha = 0.96f))
                 .navigationBarsPadding(),
         ) {
             CinematicBottomSheetDragHandle(
@@ -311,7 +317,12 @@ fun SearchFilterSheet(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(CinematicTokens.SurfaceContainer)
+                    .border(
+                        width = 1.dp,
+                        brush = CinematicTokens.specularBorderBrush(highlightAlpha = 0.25f, baseAlpha = 0.05f),
+                        shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
+                    )
+                    .background(CinematicTokens.GlassSurface)
                     .padding(horizontal = 20.dp, vertical = 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically,

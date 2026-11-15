@@ -4,28 +4,51 @@ import android.database.ContentObserver
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
+import androidx.compose.animation.core.AnimationVector1D
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.runtime.*
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.composed
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import eu.kanade.domain.ui.UiPreferences
+import eu.kanade.domain.ui.model.AnimationIntensity
+import tachiyomi.presentation.core.util.collectAsState
+import uy.kohesive.injekt.Injekt
+import uy.kohesive.injekt.api.get
 
 /** Additional product preference (e.g. Player). It can only reduce system motion. */
 val LocalCinematicReducedMotion = staticCompositionLocalOf { false }
+
+/** Current user-configured kinetic animation intensity level (FULL, BALANCED, MINIMAL). */
+val LocalAnimationIntensity = staticCompositionLocalOf { AnimationIntensity.FULL }
 
 private val LocalSystemMotionScale = staticCompositionLocalOf<Float?> { null }
 
@@ -45,57 +68,119 @@ fun CinematicMotionProvider(content: @Composable () -> Unit) {
         resolver.registerContentObserver(Settings.Global.getUriFor(Settings.Global.ANIMATOR_DURATION_SCALE), false, observer)
         onDispose { resolver.unregisterContentObserver(observer) }
     }
+
+    val uiPreferences = remember { runCatching { Injekt.get<UiPreferences>() }.getOrNull() }
+    val intensityState = uiPreferences?.animationIntensity()?.collectAsState()
+    val intensity = intensityState?.value ?: AnimationIntensity.FULL
+
     val durationScale = rememberCoroutineScope().coroutineContext[MotionDurationScale]
     val enabledScale = if (systemScale > 0f && (durationScale?.scaleFactor ?: 1f) > 0f) 1f else 0f
-    CompositionLocalProvider(LocalSystemMotionScale provides enabledScale, content = content)
+
+    CompositionLocalProvider(
+        LocalSystemMotionScale provides enabledScale,
+        LocalAnimationIntensity provides intensity,
+        content = content,
+    )
 }
 
 /** Compose scales finite animations itself; gate spatial motion and product opt-outs too. */
 @Composable
 fun cinematicMotionEnabled(): Boolean {
+    if (LocalCinematicReducedMotion.current) return false
+    if (LocalAnimationIntensity.current == AnimationIntensity.MINIMAL) return false
     val provided = LocalSystemMotionScale.current
-    if (provided != null) return !LocalCinematicReducedMotion.current && provided > 0f
+    if (provided != null) return provided > 0f
     val scale = rememberCoroutineScope().coroutineContext[MotionDurationScale]
     val fallback = Settings.Global.getFloat(
         LocalContext.current.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f,
     )
-    return !LocalCinematicReducedMotion.current && fallback > 0f && (scale?.scaleFactor ?: 1f) > 0f
+    return fallback > 0f && (scale?.scaleFactor ?: 1f) > 0f
 }
 
-fun <T> cinematicPressSpring() = spring<T>(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium)
+/** Check if full kinetic decorative animations are active. */
+@Composable
+fun isKineticFullMotion(): Boolean {
+    return cinematicMotionEnabled() && LocalAnimationIntensity.current == AnimationIntensity.FULL
+}
+
+/** Default Kinetic Cinema spring curve for responsive physical settling. */
+fun <T> cinematicPressSpring() = spring<T>(
+    dampingRatio = CinematicTokens.SpringDampingBouncy,
+    stiffness = CinematicTokens.SpringStiffnessResponsive,
+)
 
 /** Read the animated value in a layer, so frames do not recompose the control or its rail. */
 @Composable
-internal fun rememberCinematicPressScale(source: InteractionSource, enabled: Boolean = true): State<Float> {
+internal fun rememberCinematicPressScale(
+    source: InteractionSource,
+    enabled: Boolean = true,
+    pressScale: Float = CinematicTokens.PressScale,
+): State<Float> {
     val pressed by source.collectIsPressedAsState()
     val motion = cinematicMotionEnabled()
+    val intensity = LocalAnimationIntensity.current
+    val effectiveScale = if (intensity == AnimationIntensity.BALANCED) 0.99f else pressScale
+
     return animateFloatAsState(
-        targetValue = if (enabled && pressed && motion) CinematicTokens.PressScale else 1f,
-        animationSpec = if (!motion || !enabled) snap() else tween(
-            durationMillis = if (pressed) CinematicTokens.DurationPressMs else CinematicTokens.DurationReleaseMs,
-            easing = CinematicTokens.EasingStandard,
-        ),
+        targetValue = if (enabled && pressed && motion) effectiveScale else 1f,
+        animationSpec = if (!motion || !enabled) {
+            snap()
+        } else if (pressed) {
+            tween(
+                durationMillis = CinematicTokens.DurationPressMs,
+                easing = FastOutSlowInEasing,
+            )
+        } else {
+            spring(
+                dampingRatio = CinematicTokens.SpringDampingBouncy,
+                stiffness = CinematicTokens.SpringStiffnessResponsive,
+            )
+        },
         label = "cinematicPress",
     )
 }
 
 @Composable
-fun Modifier.cinematicPressFeedback(source: InteractionSource, enabled: Boolean = true): Modifier {
-    val scale = rememberCinematicPressScale(source, enabled)
-    return if (enabled && cinematicMotionEnabled()) graphicsLayer { scaleX = scale.value; scaleY = scale.value } else this
+fun Modifier.cinematicPressFeedback(
+    source: InteractionSource,
+    enabled: Boolean = true,
+    pressScale: Float = CinematicTokens.PressScale,
+): Modifier {
+    val scale = rememberCinematicPressScale(source, enabled, pressScale)
+    return if (enabled && cinematicMotionEnabled()) {
+        graphicsLayer {
+            scaleX = scale.value
+            scaleY = scale.value
+        }
+    } else {
+        this
+    }
 }
 
 /** One click owner; pointer cancellation, scroll slop, focus and ripple stay with Compose. */
-fun Modifier.cinematicCardAction(label: String, onClick: () -> Unit): Modifier = composed {
+fun Modifier.cinematicCardAction(
+    label: String,
+    onClick: () -> Unit,
+    pressScale: Float = CinematicTokens.PressScaleElastic,
+): Modifier = composed {
     val source = remember { MutableInteractionSource() }
-    cinematicPressFeedback(source)
-        .clickable(interactionSource = source, indication = LocalIndication.current, role = Role.Button, onClick = onClick)
+    val haptic = LocalHapticFeedback.current
+    cinematicPressFeedback(source, pressScale = pressScale)
+        .clickable(
+            interactionSource = source,
+            indication = LocalIndication.current,
+            role = Role.Button,
+            onClick = {
+                runCatching { haptic.performHapticFeedback(HapticFeedbackType.LongPress) }
+                onClick()
+            },
+        )
         .semantics { contentDescription = label }
 }
 
 /** One short opacity settle per verified content identity, never per episode or recomposition. */
 @Composable
-internal fun rememberContentReplacementMotion(identity: Any): androidx.compose.animation.core.Animatable<Float, androidx.compose.animation.core.AnimationVector1D> {
+internal fun rememberContentReplacementMotion(identity: Any): androidx.compose.animation.core.Animatable<Float, AnimationVector1D> {
     val alpha = remember { androidx.compose.animation.core.Animatable(1f) }
     var previous by remember { mutableStateOf(identity) }
     val motion = cinematicMotionEnabled()
@@ -105,7 +190,9 @@ internal fun rememberContentReplacementMotion(identity: Any): androidx.compose.a
         if (changed && motion) {
             alpha.snapTo(0.88f)
             alpha.animateTo(1f, CinematicTokens.fastTween())
-        } else alpha.snapTo(1f)
+        } else {
+            alpha.snapTo(1f)
+        }
     }
     return alpha
 }

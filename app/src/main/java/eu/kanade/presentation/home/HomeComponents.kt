@@ -370,11 +370,10 @@ fun AnimeRankedContentRail(
     Column(modifier = modifier.fillMaxWidth()) {
         SectionHeader(
             title = title,
-
         )
         LazyRow(
             contentPadding = PaddingValues(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             itemsIndexed(
                 items = items,
@@ -384,10 +383,29 @@ fun AnimeRankedContentRail(
                     modifier = Modifier.padding(bottom = 4.dp),
                     contentAlignment = Alignment.BottomStart,
                 ) {
+                    // Stylized editorial rank watermark
+                    Text(
+                        text = "${index + 1}",
+                        style = androidx.compose.ui.text.TextStyle(
+                            fontFamily = androidx.compose.ui.text.font.FontFamily.SansSerif,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 68.sp,
+                            lineHeight = 68.sp,
+                            brush = androidx.compose.ui.graphics.Brush.verticalGradient(
+                                listOf(
+                                    CinematicTokens.ElectricViolet.copy(alpha = 0.50f),
+                                    CinematicTokens.CyanHighlight.copy(alpha = 0.15f),
+                                    Color.Transparent,
+                                ),
+                            ),
+                        ),
+                        modifier = Modifier
+                            .offset(x = (-8).dp, y = (10).dp),
+                    )
                     AnimePosterCard(
                         item = item,
                         onClick = { onItemClick(item) },
-                        modifier = Modifier,
+                        modifier = Modifier.padding(start = 14.dp),
                     )
                 }
             }
@@ -467,7 +485,11 @@ fun ContinueWatchingCard(
         modifier = modifier
             .width(CinematicTokens.ContinueWatchingWidth)
             .clip(CinematicTokens.ShapeCard)
-            .background(MaterialTheme.colorScheme.surfaceContainer)
+            .border(
+                BorderStroke(1.dp, CinematicTokens.specularBorderBrush(0.28f, 0.06f, 0.22f)),
+                CinematicTokens.ShapeCard,
+            )
+            .background(CinematicTokens.GlassSurface)
             .then(clickModifier),
     ) {
         val epLabel = if (item.episodeNumber > 0) "Ep ${item.episodeNumber.toInt()}" else "Ep"
@@ -487,17 +509,17 @@ fun ContinueWatchingCard(
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(42.dp)
+                            .size(44.dp)
                             .clip(CircleShape)
-                            .background(CinematicTokens.SurfaceContainerLowest.copy(alpha = 0.85f))
-                            .border(BorderStroke(1.dp, CinematicTokens.SubtleBorder), CircleShape),
+                            .background(CinematicTokens.ElectricViolet.copy(alpha = 0.88f))
+                            .border(BorderStroke(1.dp, Color.White.copy(alpha = 0.35f)), CircleShape),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
                             imageVector = Icons.Default.PlayArrow,
                             contentDescription = "Resume",
-                            tint = CinematicTokens.PrimaryCoral,
-                            modifier = Modifier.size(22.dp),
+                            tint = Color.White,
+                            modifier = Modifier.size(24.dp),
                         )
                     }
                 }

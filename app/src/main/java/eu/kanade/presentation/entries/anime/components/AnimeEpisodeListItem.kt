@@ -136,9 +136,9 @@ fun AnimeEpisodeListItem(
         CinematicTokens.SurfaceContainer
     }
     val cardBorder = if (selected) {
-        BorderStroke(1.dp, CinematicTokens.PrimaryCoral)
+        BorderStroke(1.dp, CinematicTokens.ElectricViolet)
     } else {
-        null
+        BorderStroke(1.dp, CinematicTokens.specularBorderBrush(highlightAlpha = 0.22f, baseAlpha = 0.04f))
     }
 
     SwipeableActionsBox(
@@ -419,8 +419,8 @@ fun NextEpisodeAiringListItem(
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 4.dp),
         shape = RoundedCornerShape(12.dp),
-        color = CinematicTokens.SurfaceContainer,
-        border = BorderStroke(1.dp, CinematicTokens.SubtleBorder),
+        color = CinematicTokens.GlassSurface,
+        border = BorderStroke(1.dp, CinematicTokens.specularBorderBrush(highlightAlpha = 0.35f, baseAlpha = 0.08f)),
     ) {
         Row(
             modifier = Modifier.padding(12.dp),

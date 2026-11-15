@@ -11,6 +11,7 @@ import androidx.compose.animation.graphics.res.rememberAnimatedVectorPainter
 import androidx.compose.animation.graphics.vector.AnimatedImageVector
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -252,7 +253,11 @@ private fun CinematicTacticalButton(
     val source = remember { MutableInteractionSource() }
     Surface(
         shape = RoundedCornerShape(12.dp),
-        color = CinematicTokens.SurfaceContainer,
+        color = CinematicTokens.GlassSurface,
+        border = BorderStroke(
+            1.dp,
+            CinematicTokens.specularBorderBrush(highlightAlpha = 0.35f, baseAlpha = 0.08f),
+        ),
         modifier = modifier
             .heightIn(min = CinematicTokens.ControlTouchTarget)
             .cinematicPressFeedback(source)
@@ -291,7 +296,7 @@ private fun CinematicTacticalButton(
 }
 
 /**
- * Prominent Cinematic Watch Now / Resume Primary Hero CTA button.
+ * Prominent Cinematic Watch Now / Resume Primary Hero CTA button with luminous gradient and specular border.
  */
 @Composable
 fun AnimePlayResumeHeroButton(
@@ -306,15 +311,56 @@ fun AnimePlayResumeHeroButton(
         if (nextEpisodeLabel != null) "Watch $nextEpisodeLabel" else stringResource(MR.strings.action_start)
     }
 
-    CinematicPrimaryButton(
-        text = mainText,
-        icon = Icons.Filled.PlayArrow,
-        onClick = onClick,
-        shape = RoundedCornerShape(12.dp),
+    val source = remember { MutableInteractionSource() }
+    val gradientBrush = if (isWatching) {
+        CinematicTokens.luminousGlowBrush(CinematicTokens.ElectricViolet, CinematicTokens.LuminousIndigo)
+    } else {
+        CinematicTokens.luminousGlowBrush(CinematicTokens.PrimaryCoral, CinematicTokens.AccentCoral)
+    }
+
+    Box(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 6.dp),
-    )
+            .padding(horizontal = 16.dp, vertical = 6.dp)
+            .heightIn(min = 50.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(gradientBrush)
+            .border(
+                1.dp,
+                CinematicTokens.specularBorderBrush(highlightAlpha = 0.45f, baseAlpha = 0.15f),
+                RoundedCornerShape(14.dp),
+            )
+            .cinematicPressFeedback(source)
+            .clickable(
+                interactionSource = source,
+                indication = androidx.compose.foundation.LocalIndication.current,
+                role = Role.Button,
+                onClick = onClick,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
+        ) {
+            Icon(
+                imageVector = Icons.Filled.PlayArrow,
+                contentDescription = null,
+                tint = Color.White,
+                modifier = Modifier.size(20.dp),
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = mainText,
+                style = CinematicTokens.LabelLargeStyle.copy(
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White,
+                    letterSpacing = 0.4.sp,
+                ),
+            )
+        }
+    }
 }
 
 @Composable

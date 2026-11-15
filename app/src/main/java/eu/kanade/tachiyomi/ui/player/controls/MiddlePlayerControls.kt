@@ -5,9 +5,12 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -78,9 +81,9 @@ fun MiddlePlayerControls(
         Surface(
             modifier = modifier,
             shape = CinematicTokens.ShapePill,
-            color = CinematicTokens.SurfaceContainerLowest.copy(alpha = 0.92f),
-            border = BorderStroke(1.dp, CinematicTokens.SubtleBorder),
-            shadowElevation = 16.dp,
+            color = CinematicTokens.DeepMidnight.copy(alpha = 0.94f),
+            border = BorderStroke(1.dp, CinematicTokens.specularBorderBrush(highlightAlpha = 0.45f, baseAlpha = 0.12f)),
+            shadowElevation = 24.dp,
         ) {
             Column(
                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
@@ -147,8 +150,8 @@ fun MiddlePlayerControls(
                 size = 48.dp,
                 iconSize = 28.dp,
                 tint = CinematicTokens.TextPrimary,
-                containerColor = CinematicTokens.SurfaceContainerLowest.copy(alpha = 0.60f),
-                border = BorderStroke(1.dp, CinematicTokens.SubtleBorder.copy(alpha = 0.6f)),
+                containerColor = CinematicTokens.GlassDockSurface,
+                border = BorderStroke(1.dp, CinematicTokens.specularBorderBrush(highlightAlpha = 0.35f, baseAlpha = 0.08f)),
             )
 
             // 2. Rewind 10s Button (w-14 h-14)
@@ -160,18 +163,31 @@ fun MiddlePlayerControls(
                     size = 56.dp,
                     iconSize = 36.dp,
                     tint = CinematicTokens.TextPrimary,
-                    containerColor = CinematicTokens.SurfaceContainerLowest.copy(alpha = 0.60f),
-                    border = BorderStroke(1.dp, CinematicTokens.SubtleBorder.copy(alpha = 0.6f)),
+                    containerColor = CinematicTokens.GlassDockSurface,
+                    border = BorderStroke(1.dp, CinematicTokens.specularBorderBrush(highlightAlpha = 0.35f, baseAlpha = 0.08f)),
                 )
             }
 
-            // 3. Center Play/Pause Coral Circle (w-20 h-20 80dp Signature Treatment)
+            // 3. Center Play/Pause Coral Circle (w-20 h-20 80dp Signature Kinetic Treatment)
             val interaction = remember { MutableInteractionSource() }
-            Surface(
+            val centerGlow = CinematicTokens.luminousGlowBrush(CinematicTokens.PrimaryCoral, CinematicTokens.AccentCoral)
+            Box(
                 modifier = Modifier
                     .size(80.dp)
-                    .cinematicPressFeedback(interaction)
+                    .shadow(
+                        elevation = 20.dp,
+                        shape = CircleShape,
+                        ambientColor = CinematicTokens.PrimaryCoral.copy(alpha = 0.50f),
+                        spotColor = CinematicTokens.PrimaryCoral.copy(alpha = 0.50f),
+                    )
                     .clip(CircleShape)
+                    .background(centerGlow)
+                    .border(
+                        2.dp,
+                        CinematicTokens.specularBorderBrush(highlightAlpha = 0.65f, baseAlpha = 0.20f),
+                        CircleShape,
+                    )
+                    .cinematicPressFeedback(interaction)
                     .clickable(
                         interactionSource = interaction,
                         indication = ripple(color = Color.White),
@@ -179,29 +195,15 @@ fun MiddlePlayerControls(
                             clickEvent()
                             onPlayPauseClick()
                         },
-                    )
-                    .shadow(
-                        elevation = 16.dp,
-                        shape = CircleShape,
-                        ambientColor = CinematicTokens.PrimaryCoral.copy(alpha = 0.40f),
-                        spotColor = CinematicTokens.PrimaryCoral.copy(alpha = 0.40f),
                     ),
-                shape = CircleShape,
-                color = CinematicTokens.PrimaryCoral,
-                border = BorderStroke(4.dp, CinematicTokens.PrimaryCoral.copy(alpha = 0.25f)),
+                contentAlignment = Alignment.Center,
             ) {
-                Row(
-                    modifier = Modifier.size(80.dp),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(
-                        imageVector = if (paused) Icons.Filled.PlayArrow else Icons.Filled.Pause,
-                        contentDescription = if (paused) "Play" else "Pause",
-                        tint = Color.White,
-                        modifier = Modifier.size(42.dp),
-                    )
-                }
+                Icon(
+                    imageVector = if (paused) Icons.Filled.PlayArrow else Icons.Filled.Pause,
+                    contentDescription = if (paused) "Play" else "Pause",
+                    tint = Color.White,
+                    modifier = Modifier.size(42.dp),
+                )
             }
 
             // 4. Forward 10s Button (w-14 h-14)
@@ -213,8 +215,8 @@ fun MiddlePlayerControls(
                     size = 56.dp,
                     iconSize = 36.dp,
                     tint = CinematicTokens.TextPrimary,
-                    containerColor = CinematicTokens.SurfaceContainerLowest.copy(alpha = 0.60f),
-                    border = BorderStroke(1.dp, CinematicTokens.SubtleBorder.copy(alpha = 0.6f)),
+                    containerColor = CinematicTokens.GlassDockSurface,
+                    border = BorderStroke(1.dp, CinematicTokens.specularBorderBrush(highlightAlpha = 0.35f, baseAlpha = 0.08f)),
                 )
             }
 
@@ -227,8 +229,8 @@ fun MiddlePlayerControls(
                 size = 48.dp,
                 iconSize = 28.dp,
                 tint = CinematicTokens.TextPrimary,
-                containerColor = CinematicTokens.SurfaceContainerLowest.copy(alpha = 0.60f),
-                border = BorderStroke(1.dp, CinematicTokens.SubtleBorder.copy(alpha = 0.6f)),
+                containerColor = CinematicTokens.GlassDockSurface,
+                border = BorderStroke(1.dp, CinematicTokens.specularBorderBrush(highlightAlpha = 0.35f, baseAlpha = 0.08f)),
             )
         }
     }

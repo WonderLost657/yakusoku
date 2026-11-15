@@ -115,9 +115,12 @@ fun SearchInputField(
     val focusManager = LocalFocusManager.current
 
     Surface(
-        shape = CinematicTokens.ShapeMedium,
-        color = CinematicTokens.SurfaceContainer,
-        border = BorderStroke(1.dp, CinematicTokens.SubtleBorder),
+        shape = CinematicTokens.ShapePill,
+        color = CinematicTokens.GlassSurface,
+        border = BorderStroke(
+            1.dp,
+            if (isFilterActive) CinematicTokens.luminousGlowBrush() else CinematicTokens.specularBorderBrush(0.32f, 0.08f, 0.22f),
+        ),
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 6.dp),
@@ -125,15 +128,15 @@ fun SearchInputField(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 48.dp)
-                .padding(horizontal = 12.dp),
+                .heightIn(min = 50.dp)
+                .padding(horizontal = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Icon(
                 imageVector = Icons.Outlined.Search,
                 contentDescription = "Search",
-                tint = CinematicTokens.PrimaryCoral,
+                tint = if (isFilterActive) CinematicTokens.ElectricViolet else CinematicTokens.PrimaryCoral,
                 modifier = Modifier.size(20.dp),
             )
 
