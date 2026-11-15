@@ -190,9 +190,9 @@ class MetadataCacheInterceptorVerificationTest {
         val mockChain = mockk<Interceptor.Chain>()
         every { mockChain.request() } returns request
         // Initial network request fails
-        every { mockChain.proceed(request) } throws IOException("Network unreachable")
+        every { mockChain.proceed(match { !it.cacheControl.onlyIfCached }) } throws IOException("Network unreachable")
         // Stale retry request succeeds from cache
-        every { mockChain.proceed(capture(staleSlot)) } answers {
+        every { mockChain.proceed(and(capture(staleSlot), match { it.cacheControl.onlyIfCached })) } answers {
             createResponse(staleSlot.captured, code = 200)
         }
 

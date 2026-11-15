@@ -1,13 +1,18 @@
 package eu.kanade.tachiyomi.ui.setting.track
 
+import android.app.Application
 import android.net.Uri
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.ConscryptMode
 
+@ConscryptMode(ConscryptMode.Mode.OFF)
 @RunWith(RobolectricTestRunner::class)
+@Config(sdk = [28], application = Application::class)
 class TrackerLoginSessionTest {
     @Test fun onlyExpectedHostSchemeAndOneTimeStateCanBeConsumed() {
         val context = RuntimeEnvironment.getApplication()

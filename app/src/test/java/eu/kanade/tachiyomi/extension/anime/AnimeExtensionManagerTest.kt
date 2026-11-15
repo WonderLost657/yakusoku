@@ -40,6 +40,7 @@ class AnimeExtensionManagerTest {
     fun setUp() {
         val enabledLanguagesPref: Preference<Set<String>> = mockk(relaxed = true)
         every { enabledLanguagesPref.isSet() } returns true
+        every { enabledLanguagesPref.get() } returns setOf("all", "en")
         every { sourcePreferences.enabledLanguages() } returns enabledLanguagesPref
 
         Injekt.addSingleton(sourcePreferences)

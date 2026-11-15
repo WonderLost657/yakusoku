@@ -105,7 +105,8 @@ fun VerticalFastScroller(
             val trackHeightPx = heightPx - thumbHeightPx
 
             // When thumb dragged
-            LaunchedEffect(thumbOffsetY) {
+            LaunchedEffect(thumbOffsetY, isThumbDragged) {
+                val layoutInfo = listState.layoutInfo
                 if (layoutInfo.totalItemsCount == 0 || !isThumbDragged) return@LaunchedEffect
                 val scrollRatio = (thumbOffsetY - thumbTopPadding) / trackHeightPx
                 val scrollItem = layoutInfo.totalItemsCount * scrollRatio
@@ -120,7 +121,7 @@ fun VerticalFastScroller(
             }
 
             // When list scrolled
-            LaunchedEffect(listState.firstVisibleItemScrollOffset) {
+            LaunchedEffect(listState.firstVisibleItemIndex, listState.firstVisibleItemScrollOffset) {
                 if (listState.layoutInfo.totalItemsCount == 0 || isThumbDragged) return@LaunchedEffect
                 val scrollOffset = computeScrollOffset(state = listState)
                 val scrollRange = computeScrollRange(state = listState)
@@ -148,22 +149,16 @@ fun VerticalFastScroller(
             Box(
                 modifier = Modifier
                     .offset { IntOffset(0, thumbOffsetY.roundToInt()) }
-                    .then(
-                        // Recompose opts
-                        if (isThumbDragged || (isThumbVisible && !listState.isScrollInProgress)) {
-                            Modifier.draggable(
-                                interactionSource = dragInteractionSource,
-                                orientation = Orientation.Vertical,
-                                state = rememberDraggableState { delta ->
-                                    val newOffsetY = thumbOffsetY + delta
-                                    thumbOffsetY = newOffsetY.coerceIn(
-                                        thumbTopPadding,
-                                        thumbTopPadding + trackHeightPx,
-                                    )
-                                },
+                    .draggable(
+                        interactionSource = dragInteractionSource,
+                        orientation = Orientation.Vertical,
+                        enabled = thumbAllowed(),
+                        state = rememberDraggableState { delta ->
+                            val newOffsetY = thumbOffsetY + delta
+                            thumbOffsetY = newOffsetY.coerceIn(
+                                thumbTopPadding,
+                                thumbTopPadding + trackHeightPx,
                             )
-                        } else {
-                            Modifier
                         },
                     )
                     .then(
@@ -277,7 +272,8 @@ fun VerticalGridFastScroller(
             val columnCount = remember { slotSizesSums(constraints).size }
 
             // When thumb dragged
-            LaunchedEffect(thumbOffsetY) {
+            LaunchedEffect(thumbOffsetY, isThumbDragged) {
+                val layoutInfo = state.layoutInfo
                 if (layoutInfo.totalItemsCount == 0 || !isThumbDragged) return@LaunchedEffect
                 val scrollRatio = (thumbOffsetY - thumbTopPadding) / trackHeightPx
                 val scrollItem = layoutInfo.totalItemsCount * scrollRatio
@@ -307,7 +303,7 @@ fun VerticalGridFastScroller(
             }
 
             // When list scrolled
-            LaunchedEffect(state.firstVisibleItemScrollOffset) {
+            LaunchedEffect(state.firstVisibleItemIndex, state.firstVisibleItemScrollOffset) {
                 if (state.layoutInfo.totalItemsCount == 0 || isThumbDragged) return@LaunchedEffect
                 val scrollOffset = computeScrollOffset(state = state)
                 val scrollRange = computeScrollRange(state = state)
@@ -335,22 +331,16 @@ fun VerticalGridFastScroller(
             Box(
                 modifier = Modifier
                     .offset { IntOffset(0, thumbOffsetY.roundToInt()) }
-                    .then(
-                        // Recompose opts
-                        if (isThumbDragged || (isThumbVisible && !state.isScrollInProgress)) {
-                            Modifier.draggable(
-                                interactionSource = dragInteractionSource,
-                                orientation = Orientation.Vertical,
-                                state = rememberDraggableState { delta ->
-                                    val newOffsetY = thumbOffsetY + delta
-                                    thumbOffsetY = newOffsetY.coerceIn(
-                                        thumbTopPadding,
-                                        thumbTopPadding + trackHeightPx,
-                                    )
-                                },
+                    .draggable(
+                        interactionSource = dragInteractionSource,
+                        orientation = Orientation.Vertical,
+                        enabled = thumbAllowed(),
+                        state = rememberDraggableState { delta ->
+                            val newOffsetY = thumbOffsetY + delta
+                            thumbOffsetY = newOffsetY.coerceIn(
+                                thumbTopPadding,
+                                thumbTopPadding + trackHeightPx,
                             )
-                        } else {
-                            Modifier
                         },
                     )
                     .then(

@@ -1,5 +1,6 @@
 package eu.kanade.presentation.startup
 
+import android.app.Application
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -19,9 +20,13 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.ConscryptMode
 import tachiyomi.presentation.core.components.VerticalFastScroller
 
+@ConscryptMode(ConscryptMode.Mode.OFF)
 @RunWith(RobolectricTestRunner::class)
+@Config(sdk = [28], application = Application::class)
 class FastScrollerGestureTest {
     @get:Rule val compose = createComposeRule()
     @Test fun thumbContinuesMovingAfterItsFirstScroll() {

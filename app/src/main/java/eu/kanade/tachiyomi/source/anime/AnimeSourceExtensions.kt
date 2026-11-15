@@ -16,9 +16,12 @@ fun AnimeSource.getPreferenceKey(): String = "source_$id"
 fun AnimeSource.toStubSource(): StubAnimeSource = StubAnimeSource(id = id, lang = lang, name = name)
 
 fun AnimeSource.getNameForAnimeInfo(): String {
-    val preferences = Injekt.get<SourcePreferences>()
-    val enabledLanguages = preferences.enabledLanguages().get()
-        .filterNot { it in listOf("all", "other") }
+    val preferences = runCatching { Injekt.get<SourcePreferences>() }.getOrNull()
+    val rawLanguages = runCatching { preferences?.enabledLanguages()?.get() }.getOrNull()
+    val enabledLanguages = (rawLanguages as? Iterable<*>)
+        ?.filterIsInstance<String>()
+        ?.filterNot { it in listOf("all", "other") }
+        ?: emptyList()
     val hasOneActiveLanguages = enabledLanguages.size == 1
     val isInEnabledLanguages = lang in enabledLanguages
     return when {

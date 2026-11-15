@@ -162,7 +162,7 @@ class MobileBffRepositoryIntegrationTest {
         every { mockPreferences.authApiHost() } returns mockHostPreference
         every { mockHostPreference.get() } returns "" // unconfigured
 
-        val client = mockk<OkHttpClient>()
+        val client = mockCallThrowing(IOException("Unconfigured"))
         val repo = MobileBffRepository(client, mockPreferences)
 
         val home = repo.fetchHome()

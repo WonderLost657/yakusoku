@@ -22,6 +22,7 @@ import eu.kanade.tachiyomi.animesource.model.AnimesPage
 import eu.kanade.tachiyomi.animesource.model.SAnime
 import eu.kanade.tachiyomi.metadata.anilist.AnilistMedia
 import eu.kanade.tachiyomi.metadata.anilist.AnilistMetadataService
+import eu.kanade.tachiyomi.metadata.anilist.withAnilistId
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
@@ -79,6 +80,7 @@ class SearchConcurrencyRegressionTest {
             this.url = url
             this.title = title
             this.description = "[anilist:$anilistId] An epic anime"
+            this.withAnilistId(anilistId.toInt())
         }
     }
 
@@ -106,7 +108,7 @@ class SearchConcurrencyRegressionTest {
     @Test
     fun `M31D27-P2-01 AniList enrichment bounds maximum concurrency to 4`() = runTest(testDispatcher) {
         val animeList = (1..12).map { i ->
-            createMockAnime("/anime/$i", "Anime Title $i", (1000 + i).toLong())
+            createMockAnime("/anime/$i", "Action Anime $i", (1000 + i).toLong())
         }
 
         coEvery { mockAnimeKaiSource.getSearchAnime(1, "action", any()) } returns AnimesPage(animeList, false)
@@ -149,12 +151,12 @@ class SearchConcurrencyRegressionTest {
     fun `M31D27-P2-02 Duplicate AniList IDs in missingIds are deduplicated`() = runTest(testDispatcher) {
         // 6 anime returning only 2 distinct AniList IDs
         val animeList = listOf(
-            createMockAnime("/anime/1", "Show 1", 5001L),
-            createMockAnime("/anime/2", "Show 1 Alt", 5001L),
-            createMockAnime("/anime/3", "Show 1 Dub", 5001L),
-            createMockAnime("/anime/4", "Show 2", 5002L),
-            createMockAnime("/anime/5", "Show 2 Alt", 5002L),
-            createMockAnime("/anime/6", "Show 2 Dub", 5002L),
+            createMockAnime("/anime/1", "Dup Show 1", 5001L),
+            createMockAnime("/anime/2", "Dup Show 1 Alt", 5001L),
+            createMockAnime("/anime/3", "Dup Show 1 Dub", 5001L),
+            createMockAnime("/anime/4", "Dup Show 2", 5002L),
+            createMockAnime("/anime/5", "Dup Show 2 Alt", 5002L),
+            createMockAnime("/anime/6", "Dup Show 2 Dub", 5002L),
         )
 
         coEvery { mockAnimeKaiSource.getSearchAnime(1, "dup", any()) } returns AnimesPage(animeList, false)
@@ -184,17 +186,17 @@ class SearchConcurrencyRegressionTest {
     @Test
     fun `M31D27-P2-03 Individual recoverable failure does not abort remaining enrichment`() = runTest(testDispatcher) {
         val animeList = listOf(
-            createMockAnime("/anime/1", "Good Show 1", 6001L),
-            createMockAnime("/anime/2", "Failing Show", 6002L),
-            createMockAnime("/anime/3", "Good Show 2", 6003L),
+            createMockAnime("/anime/1", "Partial Good Show 1", 6001L),
+            createMockAnime("/anime/2", "Partial Failing Show", 6002L),
+            createMockAnime("/anime/3", "Partial Good Show 2", 6003L),
         )
 
         coEvery { mockAnimeKaiSource.getSearchAnime(1, "partial", any()) } returns AnimesPage(animeList, false)
         coEvery { mockMetadataService.searchAnime("partial", page = 1, perPage = 20) } returns emptyList()
 
-        coEvery { mockMetadataService.getAnimeById(6001) } returns createMedia(6001, "Good Show 1")
+        coEvery { mockMetadataService.getAnimeById(6001) } returns createMedia(6001, "Partial Good Show 1")
         coEvery { mockMetadataService.getAnimeById(6002) } throws IOException("404 Not Found on AniList")
-        coEvery { mockMetadataService.getAnimeById(6003) } returns createMedia(6003, "Good Show 2")
+        coEvery { mockMetadataService.getAnimeById(6003) } returns createMedia(6003, "Partial Good Show 2")
 
         val model = SearchScreenModel(
             initialQuery = "partial",

@@ -96,11 +96,12 @@ fun AnimeFeedbackButtons(
 fun EpisodeFeedbackButtons(
     target: FeedbackTarget?,
     modifier: Modifier = Modifier,
-    repository: FeedbackRepository = Injekt.get(),
+    repository: FeedbackRepository? = null,
 ) {
     if (target == null) return
-    val updates = remember(repository, target.key) { repository.state.observeTarget(target.key) }
-    val control by updates.collectAsStateWithLifecycle(initialValue = repository.state.value.forTarget(target.key))
+    val repo = repository ?: Injekt.get<FeedbackRepository>()
+    val updates = remember(repo, target.key) { repo.state.observeTarget(target.key) }
+    val control by updates.collectAsStateWithLifecycle(initialValue = repo.state.value.forTarget(target.key))
     Row(
         modifier = modifier,
         horizontalArrangement = Arrangement.spacedBy(2.dp),
@@ -138,7 +139,7 @@ fun EpisodeFeedbackButtons(
                     .clickable(
                         interactionSource = interaction,
                         indication = ripple(bounded = true, radius = 14.dp),
-                        onClick = { repository.toggle(target, choice, control.account) },
+                        onClick = { repo.toggle(target, choice, control.account) },
                         role = Role.Button,
                     )
                     .semantics {

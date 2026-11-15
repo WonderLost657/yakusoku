@@ -211,9 +211,11 @@ fun AnimeEpisodeListItem(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
-                            eu.kanade.presentation.feedback.EpisodeFeedbackButtons(
-                                target = feedbackTarget,
-                            )
+                            if (feedbackTarget != null) {
+                                eu.kanade.presentation.feedback.EpisodeFeedbackButtons(
+                                    target = feedbackTarget,
+                                )
+                            }
                             BookmarkIcon(
                                 bookmark = bookmark,
                             )
