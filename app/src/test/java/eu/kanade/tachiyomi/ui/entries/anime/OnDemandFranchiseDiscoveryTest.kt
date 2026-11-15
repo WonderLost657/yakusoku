@@ -20,6 +20,7 @@ import eu.kanade.tachiyomi.animesource.model.SAnime
 import eu.kanade.tachiyomi.metadata.anilist.AnilistDateDto
 import eu.kanade.tachiyomi.metadata.anilist.AnilistMedia
 import eu.kanade.tachiyomi.metadata.anilist.AnilistMetadataService
+import eu.kanade.tachiyomi.ui.home.HomeMediaItem
 import eu.kanade.tachiyomi.ui.search.AnimeSeriesGrouper
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -32,12 +33,11 @@ import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import tachiyomi.domain.entries.anime.model.Anime
-import tachiyomi.domain.entries.anime.model.franchise.GraphIntegrity
 import tachiyomi.domain.entries.anime.model.franchise.TitleBasedFranchiseEngine
-import tachiyomi.domain.entries.anime.model.getFranchiseGraph
-import tachiyomi.domain.entries.anime.model.isFranchiseGraphFresh
+import tachiyomi.domain.entries.anime.model.franchise.getFranchiseGraph
+import tachiyomi.domain.entries.anime.model.franchise.isFranchiseGraphFresh
+import tachiyomi.domain.entries.anime.model.franchise.withFranchiseGraph
 import tachiyomi.domain.entries.anime.model.withAnilistId
-import tachiyomi.domain.entries.anime.model.withFranchiseGraph
 import java.io.IOException
 
 class OnDemandFranchiseDiscoveryTest {
@@ -71,6 +71,20 @@ class OnDemandFranchiseDiscoveryTest {
         format = format,
         averageScore = 80,
         startDate = year?.let { AnilistDateDto(it, month, day) },
+    )
+
+    private fun toHomeMediaItem(media: AnilistMedia): HomeMediaItem = HomeMediaItem(
+        id = media.id.toString(),
+        title = media.preferredTitle,
+        coverUrl = media.coverImageUrl,
+        bannerUrl = media.bannerImageUrl,
+        description = media.description,
+        score = media.averageScore?.let { "$it%" },
+        format = media.format,
+        year = media.seasonYear?.toString(),
+        status = null,
+        genres = media.genres,
+        anilistId = media.id,
     )
 
     // 1. Opening Classroom of the Elite triggers discovery only for that franchise
@@ -122,8 +136,8 @@ class OnDemandFranchiseDiscoveryTest {
             media(8001, "Demon Slayer: Kimetsu no Yaiba", year = 2019),
         )
 
-        // Cards projected directly using toHomeMediaItem without running seriesGrouper.groupSeries
-        val homeItems = mediaCatalog.map { it.toHomeMediaItem() }
+        // Cards projected directly using toHomeMediaItem helper without running seriesGrouper.groupSeries
+        val homeItems: List<HomeMediaItem> = mediaCatalog.map(::toHomeMediaItem)
         assertEquals(3, homeItems.size)
         // Individual cards retain their identity and have no prematurely forced global series group
         assertTrue(homeItems.all { it.seriesGroup == null })
@@ -198,8 +212,12 @@ class OnDemandFranchiseDiscoveryTest {
         val coteGroup = AnimeSeriesGrouper.buildGroupFromGraph(coteGraph, 98659)
         val bleachGroup = AnimeSeriesGrouper.buildGroupFromGraph(bleachGraph, 269)
 
-        assertEquals("title:classroom of the elite", coteGroup.franchiseId)
-        assertEquals("title:bleach", bleachGroup.franchiseId)
+        assertEquals("title:classroom of the elite", coteGraph.franchiseId)
+        assertEquals("title:bleach", bleachGraph.franchiseId)
+        assertEquals("franchise_title:classroom of the elite", coteGroup.seriesId)
+        assertEquals("franchise_title:bleach", bleachGroup.seriesId)
+        assertEquals("anilist_98659", coteGroup.primaryEntryId)
+        assertEquals("anilist_269", bleachGroup.primaryEntryId)
         assertFalse(bleachGroup.installments.any { it.canonicalAnilistId == 98659 })
     }
 
