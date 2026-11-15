@@ -55,10 +55,12 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.layout.ContentScale
@@ -184,7 +186,7 @@ fun ScheduleDayTabs(
                 modifier = Modifier
                     .width(CinematicTokens.DateCellWidth)
                     .defaultMinSize(minHeight = CinematicTokens.DateCellHeight)
-                    .androidx.compose.ui.draw.scale(scale)
+                    .scale(scale)
                     .clip(CinematicTokens.ShapeMedium)
                     .then(borderModifier)
                     .then(backgroundModifier)

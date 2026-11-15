@@ -17,8 +17,9 @@
 package eu.kanade.tachiyomi.ui.search
 
 import eu.kanade.tachiyomi.animesource.model.SAnime
-import eu.kanade.tachiyomi.metadata.anilist.AnilistFuzzyDate
+import eu.kanade.tachiyomi.metadata.anilist.AnilistDateDto
 import eu.kanade.tachiyomi.metadata.anilist.AnilistMedia
+import eu.kanade.tachiyomi.ui.home.HomeMediaItem
 import eu.kanade.tachiyomi.ui.entries.anime.model.RelationshipType
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -54,7 +55,7 @@ class TitleBasedFranchiseRegressionTest {
             status = status,
             episodes = episodes,
             seasonYear = year,
-            startDate = year?.let { AnilistFuzzyDate(it, month, day) },
+            startDate = year?.let { AnilistDateDto(it, month, day) },
             coverImageUrl = "https://example.com/$id.jpg",
             bannerImageUrl = null,
             genres = emptyList(),
@@ -283,5 +284,152 @@ class TitleBasedFranchiseRegressionTest {
 
         assertEquals(graph1.canonSeasons.map { it.anilistId }, graph2.canonSeasons.map { it.anilistId })
         assertEquals(graph1.canonSeasons.map { it.anilistId }, graph3.canonSeasons.map { it.anilistId })
+    }
+
+    // =========================================================================
+    // 9. Deterministic Clustering & Multi-Installment Coverage
+    // =========================================================================
+
+    private fun item(m: AnilistMedia) = HomeMediaItem(
+        id = m.id.toString(),
+        title = m.preferredTitle,
+        coverUrl = null,
+        bannerUrl = null,
+        description = null,
+        score = null,
+        format = m.format,
+        year = m.seasonYear?.toString(),
+        status = null,
+        anilistId = m.id,
+    )
+
+    @Test
+    fun `clusterFranchiseMedia isolates distinct franchises and clusters cross-language installments`() {
+        val slime1 = media(1001, "That Time I Got Reincarnated as a Slime", english = "That Time I Got Reincarnated as a Slime", romaji = "Tensei Shitara Slime Datta Ken", year = 2018)
+        val slime2 = media(1002, "That Time I Got Reincarnated as a Slime Season 2", english = "That Time I Got Reincarnated as a Slime Season 2", romaji = "Tensei Shitara Slime Datta Ken 2nd Season", year = 2021)
+        val slime4p3 = media(1003, "Tensei Shitara Slime Datta Ken 4th Season Part 3", english = "Tensei Shitara Slime Datta Ken 4th Season Part 3", romaji = "Tensei Shitara Slime Datta Ken 4th Season Part 3", year = 2025).copy(englishTitle = null)
+
+        val stone1 = media(2001, "Dr. STONE", english = "Dr. STONE", romaji = "Dr. STONE", year = 2019)
+        val stone2 = media(2002, "Dr. STONE: STONE WARS", english = "Dr. STONE: STONE WARS", romaji = "Dr. STONE: STONE WARS", year = 2021)
+        val stone3 = media(2003, "Dr. STONE New World", english = "Dr. STONE New World", romaji = "Dr. STONE: NEW WORLD", year = 2023)
+
+        val spy1 = media(3001, "SPY x FAMILY", english = "SPY x FAMILY", romaji = "SPY×FAMILY", year = 2022)
+        val spy4 = media(3002, "SPY×FAMILY Season 4", english = "SPY×FAMILY Season 4", romaji = "SPY×FAMILY Season 4", year = 2025).copy(englishTitle = null)
+
+        val specialA = media(4001, "Special A", english = "Special A", romaji = "Special A", year = 2008)
+
+        val catalog = listOf(slime1, stone2, specialA, spy1, slime4p3, stone1, spy4, slime2, stone3)
+        val clusters = TitleBasedFranchiseEngine.clusterFranchiseMedia(catalog)
+
+        assertEquals(4, clusters.size)
+        val clusterIds = clusters.map { group -> group.map { it.id }.toSet() }.toSet()
+
+        assertTrue(clusterIds.contains(setOf(1001, 1002, 1003)))
+        assertTrue(clusterIds.contains(setOf(2001, 2002, 2003)))
+        assertTrue(clusterIds.contains(setOf(3001, 3002)))
+        assertTrue(clusterIds.contains(setOf(4001)))
+    }
+
+    @Test
+    fun `clustering and search grouping are invariant to catalog permutation and seed order`() {
+        val titan1 = media(5001, "Attack on Titan", year = 2013)
+        val titan2 = media(5002, "Attack on Titan Season 2", year = 2017)
+        val titanOva = media(5003, "Attack on Titan: No Regrets", year = 2014, format = "OVA")
+        val titanSpecial = media(5004, "Attack on Titan Final Season THE FINAL CHAPTERS Special 1", year = 2023, format = "SPECIAL")
+
+        val kaguya1 = media(6001, "Kaguya-sama: Love is War", year = 2019)
+        val kaguya2 = media(6002, "Kaguya-sama: Love is War?", year = 2020)
+        val kaguyaMovie = media(6003, "Kaguya-sama: Love Is War -First Kiss That Never Ends-", year = 2022, format = "MOVIE")
+
+        val jujutsu1 = media(7001, "JUJUTSU KAISEN", year = 2020)
+        val jujutsu2 = media(7002, "JUJUTSU KAISEN 2nd Season", year = 2023)
+        val jujutsuMovie = media(7003, "JUJUTSU KAISEN 0", year = 2021, format = "MOVIE")
+
+        val allMedia = listOf(titan1, titan2, titanOva, titanSpecial, kaguya1, kaguya2, kaguyaMovie, jujutsu1, jujutsu2, jujutsuMovie)
+
+        val forwardClusters = TitleBasedFranchiseEngine.clusterFranchiseMedia(allMedia)
+        val reverseClusters = TitleBasedFranchiseEngine.clusterFranchiseMedia(allMedia.reversed())
+        val shuffledClusters = TitleBasedFranchiseEngine.clusterFranchiseMedia(allMedia.shuffled(java.util.Random(42)))
+
+        val normalizeClusters = { list: List<List<AnilistMedia>> ->
+            list.map { c -> c.map { it.id }.sorted() }.sortedBy { it.first() }
+        }
+
+        assertEquals(normalizeClusters(forwardClusters), normalizeClusters(reverseClusters))
+        assertEquals(normalizeClusters(forwardClusters), normalizeClusters(shuffledClusters))
+
+        val mediaMap = allMedia.associateBy { it.id.toString() }
+        val grouper = AnimeSeriesGrouper()
+
+        for (order in listOf(allMedia, allMedia.reversed(), allMedia.shuffled(java.util.Random(101)))) {
+            val rows = grouper.groupSeries("", order.map { item(it) }, mediaMap)
+            // 7 total visible search rows: 3 TV franchise primary rows + 4 standalone non-season media entries
+            assertEquals(7, rows.size)
+
+            val primaryRows = rows.filter { it.seriesGroup != null }
+            assertEquals(3, primaryRows.size)
+            assertEquals(setOf("5001", "6001", "7001"), primaryRows.map { it.id }.toSet())
+            assertEquals(setOf("anilist_5001", "anilist_6001", "anilist_7001"), primaryRows.map { it.seriesGroup?.primaryEntryId }.toSet())
+
+            val standaloneRows = rows.filter { it.seriesGroup == null }
+            assertEquals(4, standaloneRows.size)
+            assertEquals(setOf("5003", "5004", "6003", "7003"), standaloneRows.map { it.id }.toSet())
+
+            val allGroupedCanon = rows.flatMap { it.seriesGroup?.installments.orEmpty() }
+                .map { requireNotNull(it.canonicalAnilistId) { "Installment ${it.id} has null canonicalAnilistId" } }
+            assertEquals(listOf(5001, 5002, 6001, 6002, 7001, 7002), allGroupedCanon.sorted())
+
+            val titanRow = rows.single { it.id == "5001" }
+            assertEquals(listOf(5001, 5002), titanRow.seriesGroup?.installments?.map { requireNotNull(it.canonicalAnilistId) { "Titan installment null" } })
+            assertEquals(listOf(5003, 5004), titanRow.seriesGroup?.relatedMedia?.map { requireNotNull(it.canonicalAnilistId) { "Titan related null" } })
+
+            val kaguyaRow = rows.single { it.id == "6001" }
+            assertEquals(listOf(6001, 6002), kaguyaRow.seriesGroup?.installments?.map { requireNotNull(it.canonicalAnilistId) { "Kaguya installment null" } })
+            assertEquals(listOf(6003), kaguyaRow.seriesGroup?.relatedMedia?.map { requireNotNull(it.canonicalAnilistId) { "Kaguya related null" } })
+
+            val jujutsuRow = rows.single { it.id == "7001" }
+            assertEquals(listOf(7001, 7002), jujutsuRow.seriesGroup?.installments?.map { requireNotNull(it.canonicalAnilistId) { "Jujutsu installment null" } })
+            assertEquals(listOf(7003), jujutsuRow.seriesGroup?.relatedMedia?.map { requireNotNull(it.canonicalAnilistId) { "Jujutsu related null" } })
+        }
+    }
+
+    @Test
+    fun `demon slayer and fruits basket handle same year releases and movies without duplicate rows`() {
+        val demon1 = media(8001, "Demon Slayer: Kimetsu no Yaiba", year = 2019)
+        val demonMovie = media(8002, "Demon Slayer -Kimetsu no Yaiba- The Movie: Mugen Train", year = 2020, format = "MOVIE")
+        val demon2 = media(8003, "Demon Slayer: Kimetsu no Yaiba Mugen Train Arc", year = 2021)
+        val demon3 = media(8004, "Demon Slayer: Kimetsu no Yaiba Entertainment District Arc", year = 2021)
+
+        val fruits1 = media(9001, "Fruits Basket 1st Season", year = 2019)
+        val fruits2 = media(9002, "Fruits Basket 2nd Season", year = 2020)
+        val fruits3 = media(9003, "Fruits Basket The Final", year = 2021)
+        val fruitsMovie = media(9004, "Fruits Basket -prelude-", year = 2022, format = "MOVIE")
+
+        val mediaList = listOf(demon1, demonMovie, demon2, demon3, fruits1, fruits2, fruits3, fruitsMovie)
+        val mediaMap = mediaList.associateBy { it.id.toString() }
+        val grouper = AnimeSeriesGrouper()
+
+        val rows = grouper.groupSeries("", mediaList.map { item(it) }, mediaMap)
+        // 4 total visible search rows: 2 primary franchise rows + 2 standalone movie rows
+        assertEquals(4, rows.size)
+
+        // 2 distinct primary franchise groups without duplicate TV series rows
+        val primaryRows = rows.filter { it.seriesGroup != null }
+        assertEquals(2, primaryRows.size)
+        assertEquals(setOf("8001", "9001"), primaryRows.map { it.id }.toSet())
+        assertEquals(setOf("anilist_8001", "anilist_9001"), primaryRows.map { it.seriesGroup?.primaryEntryId }.toSet())
+
+        // 2 standalone movie entries
+        val standaloneRows = rows.filter { it.seriesGroup == null }
+        assertEquals(2, standaloneRows.size)
+        assertEquals(setOf("8002", "9004"), standaloneRows.map { it.id }.toSet())
+
+        val demonRow = rows.single { it.id == "8001" }
+        assertEquals(listOf(8001, 8003, 8004), demonRow.seriesGroup?.installments?.map { requireNotNull(it.canonicalAnilistId) { "Installment ${it.id} has null canonicalAnilistId" } })
+        assertEquals(listOf(8002), demonRow.seriesGroup?.relatedMedia?.map { requireNotNull(it.canonicalAnilistId) { "Related media ${it.id} has null canonicalAnilistId" } })
+
+        val fruitsRow = rows.single { it.id == "9001" }
+        assertEquals(listOf(9001, 9002, 9003), fruitsRow.seriesGroup?.installments?.map { requireNotNull(it.canonicalAnilistId) { "Installment ${it.id} has null canonicalAnilistId" } })
+        assertEquals(listOf(9004), fruitsRow.seriesGroup?.relatedMedia?.map { requireNotNull(it.canonicalAnilistId) { "Related media ${it.id} has null canonicalAnilistId" } })
     }
 }

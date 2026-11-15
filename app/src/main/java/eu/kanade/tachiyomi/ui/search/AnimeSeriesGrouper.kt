@@ -441,13 +441,22 @@ class AnimeSeriesGrouper {
         val distinctMedia = media.distinctBy { it.id }
         if (distinctMedia.isEmpty()) return emptyList()
 
-        val byBaseTitle = distinctMedia.groupBy { m ->
-            TitleBasedFranchiseEngine.extractBaseFranchiseTitle(m.preferredTitle).lowercase().trim()
-        }
+        val clusters = TitleBasedFranchiseEngine.clusterFranchiseMedia(distinctMedia)
+        val titleBasedGraphs = mutableListOf<FranchiseGraph>()
 
-        val titleBasedGraphs = byBaseTitle.values.filter { it.size > 1 }.map { group ->
-            val primary = group.minByOrNull { it.startDate?.year ?: 9999 } ?: group.first()
-            TitleBasedFranchiseEngine.buildFranchiseGraph(primary.id, primary, group)
+        for (cluster in clusters) {
+            if (cluster.size <= 1) continue
+            // Select canonical seed: TV format first, then earliest release year, then lowest ID
+            val primary = cluster.minWithOrNull(
+                compareBy<AnilistMedia> { if (it.format.equals("TV", ignoreCase = true)) 0 else 1 }
+                    .thenBy { it.startDate?.year ?: it.seasonYear ?: 9999 }
+                    .thenBy { it.id }
+            ) ?: cluster.first()
+
+            val graph = TitleBasedFranchiseEngine.buildFranchiseGraph(primary.id, primary, cluster)
+            if (graph.canonSeasons.size > 1) {
+                titleBasedGraphs.add(graph)
+            }
         }
 
         if (titleBasedGraphs.isNotEmpty()) {
@@ -485,7 +494,7 @@ class AnimeSeriesGrouper {
         val groupedIds = mutableSetOf<String>()
         for (graph in graphsFromMedia(metadata.values).filter { it.canonSeasons.size > 1 }) {
             val ids = graph.canonSeasons.map { it.anilistId }.toSet()
-            val members = allCandidates.filter { identity(it) in ids }
+            val members = allCandidates.filter { identity(it) in ids && it.id !in groupedIds }
             if (members.isEmpty()) continue
             val queryKey = getSeasonIdentityKey(query)
             val selected = metadata.values.firstOrNull { m -> m.id in ids && m.allTitles().any {
@@ -499,7 +508,7 @@ class AnimeSeriesGrouper {
         }
         val uniqueCandidates = allCandidates.filterNot { it.id in groupedIds }
         if (uniqueCandidates.size <= 1) {
-            val single = uniqueCandidates.firstOrNull() ?: return canonicalResults
+            val single = uniqueCandidates.firstOrNull() ?: return canonicalResults.sortedBy { item -> allCandidates.indexOfFirst { it.id == item.id } }
             val remaining = if (isUnconfirmedPlaceholder(single, anilistMediaMap[single.id]) && anilistMediaMap[single.id] == null && single.anilistId == null) {
                 emptyList()
             } else {

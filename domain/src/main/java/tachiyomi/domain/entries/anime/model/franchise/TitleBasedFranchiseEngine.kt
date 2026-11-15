@@ -55,11 +55,15 @@ object TitleBasedFranchiseEngine {
         """(?i)(?:\s*[:\-–]\s*|\s+)?(?:第(\d+)期|第(\d+)クール|第(\d+)部|完結編|前編|後編|シーズン(\d+)|パート(\d+)).*$"""
     )
 
-    private val NON_CANON_FORMATS = setOf("MOVIE", "OVA", "ONA", "SPECIAL", "MUSIC")
+    private val NON_CANON_FORMATS = setOf("MOVIE", "OVA", "SPECIAL", "MUSIC")
 
     private val EXCLUDED_FORMAT_KEYWORDS = listOf(
-        "movie", "gekijouban", "film", "the movie", "ova", "oad", "ona", "special", "specials", "music",
+        "movie", "gekijouban", "film", "the movie", "ova", "oad", "special", "specials", "music",
         "mv", "picture drama", "chibi", "recap", "summary", "digest"
+    )
+
+    private val SUBTITLE_SEPARATOR_REGEX = Regex(
+        """(?::\s+|\s+-\s*|\s*-\s+|\s+–\s*)"""
     )
 
     /**
@@ -67,25 +71,22 @@ object TitleBasedFranchiseEngine {
      * and recognized installment suffixes.
      */
     fun extractBaseFranchiseTitle(title: String): String {
-        var cleaned = stripReleaseDecorations(title)
+        val cleaned = stripReleaseDecorations(title)
 
-        // 1. Check subtitle separators (": ", " - ", " – ")
+        // 1. Check subtitle separators (": ", " -", "- ", " – ")
         // Avoid splitting "Re:Zero" or very short prefixes (length <= 2)
-        val separators = listOf(": ", " - ", " – ")
-        for (sep in separators) {
-            val idx = cleaned.indexOf(sep)
-            if (idx > 0) {
-                val candidatePrefix = cleaned.substring(0, idx).trim()
-                if (candidatePrefix.length > 2 && !candidatePrefix.equals("Re", ignoreCase = true)) {
-                    val strippedPrefix = stripSuffixFromRoot(candidatePrefix)
-                    if (strippedPrefix.length >= 2) {
-                        return strippedPrefix
-                    }
+        val sepMatch = SUBTITLE_SEPARATOR_REGEX.find(cleaned)
+        if (sepMatch != null && sepMatch.range.first > 0) {
+            val candidatePrefix = cleaned.substring(0, sepMatch.range.first).trimEnd(' ', ':', '-', '–', ',').trim()
+            if (candidatePrefix.length > 2 && !candidatePrefix.equals("Re", ignoreCase = true)) {
+                val strippedPrefix = stripSuffixFromRoot(candidatePrefix).trimEnd(' ', ':', '-', '–', ',').trim()
+                if (strippedPrefix.length >= 2) {
+                    return strippedPrefix
                 }
             }
         }
 
-        return stripSuffixFromRoot(cleaned)
+        return stripSuffixFromRoot(cleaned).trimEnd(' ', ':', '-', '–', ',').trim()
     }
 
     private fun stripSuffixFromRoot(title: String): String {
@@ -134,6 +135,8 @@ object TitleBasedFranchiseEngine {
 
     fun normalizeTitle(title: String): String {
         val stripped = stripReleaseDecorations(title)
+            .replace("×", " x ")
+            .replace("\u00d7", " x ")
         return AnilistMatchingHelper.normalizeTitle(stripped)
             .replace(Regex("""\s+"""), " ")
             .trim()
@@ -420,6 +423,76 @@ object TitleBasedFranchiseEngine {
         return result.sortedWith(::compareInstallments)
     }
 
+    fun extractAllBaseTitles(media: AnilistMedia): List<String> {
+        val baseEnglish = media.englishTitle?.let(::extractBaseFranchiseTitle)?.takeIf { it.isNotBlank() }
+        val baseRomaji = media.romajiTitle?.let(::extractBaseFranchiseTitle)?.takeIf { it.isNotBlank() }
+        val baseNative = media.nativeTitle?.let(::extractBaseFranchiseTitle)?.takeIf { it.isNotBlank() }
+        val basePreferred = extractBaseFranchiseTitle(media.preferredTitle).takeIf { it.isNotBlank() }
+        return listOfNotNull(baseEnglish, baseRomaji, baseNative, basePreferred).distinct()
+    }
+
+    /**
+     * Checks whether two media entries belong to the same franchise by evaluating
+     * multi-language base title prefix matching symmetrically in either direction.
+     */
+    fun areInSameFranchise(a: AnilistMedia, b: AnilistMedia): Boolean {
+        if (a.id == b.id) return true
+        val aBases = extractAllBaseTitles(a)
+        if (isFranchiseMatch(b, a.id, aBases)) return true
+        val bBases = extractAllBaseTitles(b)
+        return isFranchiseMatch(a, b.id, bBases)
+    }
+
+    /**
+     * Groups a collection of [AnilistMedia] into deterministic, connected franchise clusters.
+     * Evaluates all candidate pairs symmetrically so input ordering does not affect membership.
+     */
+    fun clusterFranchiseMedia(media: Collection<AnilistMedia>): List<List<AnilistMedia>> {
+        val distinct = media.distinctBy { it.id }
+        if (distinct.size <= 1) return if (distinct.isEmpty()) emptyList() else listOf(distinct)
+
+        val parent = HashMap<Int, Int>(distinct.size)
+        for (m in distinct) {
+            parent[m.id] = m.id
+        }
+
+        fun find(id: Int): Int {
+            var curr = id
+            while (curr != parent[curr]!!) {
+                val p = parent[curr]!!
+                parent[curr] = parent[p]!!
+                curr = p
+            }
+            return curr
+        }
+
+        fun union(id1: Int, id2: Int) {
+            val r1 = find(id1)
+            val r2 = find(id2)
+            if (r1 != r2) {
+                parent[r1] = r2
+            }
+        }
+
+        val list = distinct.toList()
+        for (i in list.indices) {
+            val a = list[i]
+            for (j in i + 1 until list.size) {
+                val b = list[j]
+                if (areInSameFranchise(a, b)) {
+                    union(a.id, b.id)
+                }
+            }
+        }
+
+        val grouped = LinkedHashMap<Int, MutableList<AnilistMedia>>()
+        for (m in list) {
+            grouped.getOrPut(find(m.id)) { mutableListOf() }.add(m)
+        }
+
+        return grouped.values.toList()
+    }
+
     /**
      * Converts a list of candidate [AnilistMedia] matching the seed anime into a validated [FranchiseGraph].
      */
@@ -428,13 +501,11 @@ object TitleBasedFranchiseEngine {
         seedMedia: AnilistMedia,
         candidates: List<AnilistMedia>,
     ): FranchiseGraph {
-        val baseEnglish = seedMedia.englishTitle?.let(::extractBaseFranchiseTitle)?.takeIf { it.isNotBlank() }
-        val baseRomaji = seedMedia.romajiTitle?.let(::extractBaseFranchiseTitle)?.takeIf { it.isNotBlank() }
-        val baseNative = seedMedia.nativeTitle?.let(::extractBaseFranchiseTitle)?.takeIf { it.isNotBlank() }
-        val basePreferred = extractBaseFranchiseTitle(seedMedia.preferredTitle).takeIf { it.isNotBlank() }
-
-        val baseTitles = listOfNotNull(baseEnglish, baseRomaji, baseNative, basePreferred).distinct()
-        val primaryBaseTitle = baseEnglish ?: baseRomaji ?: basePreferred ?: seedMedia.preferredTitle
+        val baseTitles = extractAllBaseTitles(seedMedia)
+        val primaryBaseTitle = seedMedia.englishTitle?.let(::extractBaseFranchiseTitle)?.takeIf { it.isNotBlank() }
+            ?: seedMedia.romajiTitle?.let(::extractBaseFranchiseTitle)?.takeIf { it.isNotBlank() }
+            ?: baseTitles.firstOrNull()
+            ?: seedMedia.preferredTitle
 
         // Filter candidates by anchored token-boundary matching
         val matchingMedia = (candidates + seedMedia).distinctBy { it.id }.filter {

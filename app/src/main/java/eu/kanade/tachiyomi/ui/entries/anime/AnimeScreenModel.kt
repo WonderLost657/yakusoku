@@ -128,6 +128,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import tachiyomi.domain.entries.anime.interactor.NetworkToLocalAnime
 import tachiyomi.domain.entries.anime.model.toAnimeUpdate
 import tachiyomi.domain.entries.anime.model.franchise.FranchiseGraphTraverser
+import tachiyomi.domain.entries.anime.model.franchise.TitleBasedFranchiseEngine
 import tachiyomi.domain.entries.anime.model.franchise.getFranchiseGraph
 import tachiyomi.domain.entries.anime.model.franchise.isFranchiseGraphFresh
 import tachiyomi.domain.entries.anime.model.franchise.withFranchiseGraph

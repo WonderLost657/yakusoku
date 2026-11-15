@@ -185,7 +185,7 @@ class FranchiseGroupingReliabilityTest {
         } finally { Dispatchers.resetMain() }
     }
     @Test fun `similar names without a canonical edge cannot merge verified franchises`() {
-        val unrelated = media[1].copy(id = 199029, relations = emptyList())
+        val unrelated = catalog.single { it.id == 3470 }
         val first = media[0].copy(relations = emptyList())
         val rows = AnimeSeriesGrouper().groupSeries("", listOf(first,unrelated).map(::item), listOf(first,unrelated).associateBy { it.id.toString() })
         assertEquals(2, rows.size)

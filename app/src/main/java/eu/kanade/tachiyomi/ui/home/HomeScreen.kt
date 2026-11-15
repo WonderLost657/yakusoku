@@ -6,11 +6,13 @@ import eu.kanade.presentation.theme.cinematicPressFeedback
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -49,6 +51,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -228,7 +231,7 @@ object HomeScreen : Screen() {
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(64.dp)
-                    .androidx.compose.ui.draw.shadow(
+                    .shadow(
                         elevation = 16.dp,
                         shape = dockShape,
                         ambientColor = Color.Black,
@@ -321,7 +324,7 @@ object HomeScreen : Screen() {
                 verticalArrangement = Arrangement.Center,
             ) {
                 Box(
-                    modifier = Modifier.androidx.compose.ui.graphics.graphicsLayer {
+                    modifier = Modifier.graphicsLayer {
                         scaleX = iconScale
                         scaleY = iconScale
                     },

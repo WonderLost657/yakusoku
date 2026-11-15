@@ -183,7 +183,7 @@ class CinematicMotionInteractionTest {
         var clicks = 0
         compose.setContent { MaterialTheme {
             LazyColumn(Modifier.height(240.dp).testTag("rail")) {
-                items(30, key = { it }) { Text("Anime $it", Modifier.fillMaxWidth().height(80.dp).cinematicCardAction("Anime $it") { clicks++ }) }
+                items(30, key = { it }) { Text("Anime $it", Modifier.fillMaxWidth().height(80.dp).cinematicCardAction("Anime $it", onClick = { clicks++ })) }
             }
         } }
         compose.onNodeWithTag("rail").performTouchInput { swipeUp() }
