@@ -180,7 +180,7 @@ class MainActivity : BaseActivity() {
                 return@setComposeContent
             }
             if (migration.isFailure) {
-                Text(stringResource(eu.kanade.tachiyomi.R.string.startup_migration_error))
+                Text(androidx.compose.ui.res.stringResource(eu.kanade.tachiyomi.R.string.startup_migration_error))
                 return@setComposeContent
             }
             val didMigration = migration.getOrNull() == true

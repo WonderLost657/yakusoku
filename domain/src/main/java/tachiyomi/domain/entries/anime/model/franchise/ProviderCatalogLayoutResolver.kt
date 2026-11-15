@@ -322,7 +322,6 @@ object ProviderCatalogLayoutResolver {
         }
 
         // Cross-part protection: never match Part > 1 to an unnumbered / Part 1 installment
-        val targetPartNum = targetParsed.partNumber
         val entryPartNum = entryParsed.partNumber ?: catalogEntry.partNumber
         val isTargetPartMatch = when {
             entryPartNum != null && entryPartNum > 1 && (targetPartNum == null || targetPartNum == 1) -> false

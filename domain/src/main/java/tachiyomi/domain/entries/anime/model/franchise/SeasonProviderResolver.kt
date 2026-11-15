@@ -185,10 +185,10 @@ class SeasonProviderResolver(
             val format = Regex("(?i)(?:^|[|\\n])\\s*(?:\\*\\*)?Type:?(?:\\*\\*)?\\s*:?\\s*(TV|MOVIE|OVA|ONA|SPECIAL)")
                 .find(actual.description.orEmpty())?.groupValues?.get(1)
             if (format != null && target.format != null && !isFormatCompatible(format, target.format)) return null
+            val cachedRaw = if (target.episodes != null) session.get<List<SEpisode>>(scope + "episodes:" + actual.url) else null
             val raw = normalizedProviderEpisodes(actual.title,
-                session.get<List<SEpisode>>(scope + "episodes:" + actual.url)
-                    ?: timings.measure("episode_retrieval") { providerCall { source.getEpisodeList(actual.copy()) } }
-                        .also { session.put(scope + "episodes:" + actual.url, it) })
+                cachedRaw ?: timings.measure("episode_retrieval") { providerCall { source.getEpisodeList(actual.copy()) } }
+                    .also { if (target.episodes != null) session.put(scope + "episodes:" + actual.url, it) })
             currentCoroutineContext().ensureActive()
             if (raw.isEmpty()) return null
             val providerEpisodes = raw.map { it.toProviderEpisode() }

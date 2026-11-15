@@ -136,6 +136,7 @@ object FranchiseOffsetCalculator {
         val seasonGroupMap = mutableMapOf<Int, MutableList<Triple<FranchiseNode, Int?, Int?>>>()
         var syntheticSeasonCounter = 1000
         val explicitPartSeasons = parsedSeasonParts.filter { it.third != null }.map { it.second ?: 1 }.toSet()
+        val explicitPartOneSeasons = parsedSeasonParts.filter { it.third == 1 }.map { it.second ?: 1 }.toSet()
 
         for (item in parsedSeasonParts) {
             val (node, seasonNum, partNum) = item
@@ -145,8 +146,8 @@ object FranchiseOffsetCalculator {
                 seasonGroupMap.getOrPut(sKey) { mutableListOf() }.add(item)
             } else if (seasonNum != null) {
                 // Explicit season number (e.g. Season 2) without part designator
-                // Only join an existing group if that group has parts belonging to the same season
-                if (seasonNum in explicitPartSeasons) {
+                // Only join an existing group if that group has parts belonging to the same season AND no explicit Part 1
+                if (seasonNum in explicitPartSeasons && seasonNum !in explicitPartOneSeasons) {
                     seasonGroupMap.getOrPut(seasonNum) { mutableListOf() }.add(item)
                 } else {
                     // Standalone season
@@ -258,8 +259,8 @@ object FranchiseOffsetCalculator {
             val (cIdx, tCours, sNum) = courMeta[single.anilistId] ?: Triple(1, 1, 1)
             offsetsMap[single.anilistId] = InstallmentOffsets(
                 anilistId = single.anilistId,
-                courOffset = 0,
-                isCourOffsetVerified = true,
+                courOffset = courOffsets[single.anilistId],
+                isCourOffsetVerified = isCourOffsetVerifiedMap[single.anilistId] == true,
                 absoluteOffset = 0,
                 isAbsoluteOffsetVerified = true,
                 countProvenance = resolved.provenance,
