@@ -26,16 +26,20 @@ import java.util.concurrent.TimeUnit
 /**
  * Intelligent HTTP Response Cache Interceptor for Public Metadata and Catalog Queries.
  *
- * Requirements:
- * - Only handles idempotent read requests (GET/HEAD).
- * - Strictly avoids caching sensitive endpoints (auth, sync, login, user tokens).
- * - Strictly skips requests with Authorization or Supabase apikey headers.
- * - Injects stale-while-revalidate and stale-if-error semantics for eligible static metadata.
- * - Honors client explicit refresh flags (no-cache / no-store).
+ * Requirements & Guarantees:
+ * 1. Only handles idempotent read requests (GET/HEAD). Non-GET requests (e.g. POST/PUT/DELETE) are never cached.
+ * 2. Strict security gate: requests with Authorization, apikey, or targeting auth/sync/feedback endpoints
+ *    bypass caching and are never cached in public namespaces.
+ * 3. Strictly respects upstream `no-store` and `private` response directives; never overrides them with public.
+ * 4. Augments eligible public responses omitting cache bounds with safe max-age and stale bounds.
+ * 5. Supports offline fallback with .onlyIfCached() for eligible metadata when network fails.
+ * 6. Honors client explicit refresh flags (no-cache / no-store).
+ * 7. Note: AniList GraphQL requests are HTTP POSTs and are explicitly NOT cached by OkHttp's HTTP response cache;
+ *    they are handled by AnilistMetadataService's in-memory LRU cache.
  */
 class MetadataCacheInterceptor(
-    private val defaultMaxAgeMinutes: Int = 10,
-    private val defaultStaleDays: Int = 7,
+    val defaultMaxAgeMinutes: Int = 10,
+    val defaultStaleDays: Int = 7,
 ) : Interceptor {
 
     override fun intercept(chain: Interceptor.Chain): Response {
@@ -46,7 +50,7 @@ class MetadataCacheInterceptor(
             return chain.proceed(request)
         }
 
-        // 2. Strict security gate: never cache sensitive auth or sync requests
+        // 2. Strict security gate: never cache sensitive auth, tokens, sync, or user records
         if (isSensitiveRequest(request)) {
             return chain.proceed(request)
         }
@@ -57,17 +61,17 @@ class MetadataCacheInterceptor(
             return chain.proceed(request)
         }
 
+        // 4. Proceed with request; on network failure, attempt offline stale cache retrieval
         val response = try {
             chain.proceed(request)
         } catch (e: IOException) {
-            // If network fails completely and request is an eligible metadata query, attempt stale cache fallback
             if (isEligibleMetadataRequest(request)) {
                 val staleRequest = request.newBuilder()
                     .cacheControl(
                         CacheControl.Builder()
                             .onlyIfCached()
                             .maxStale(defaultStaleDays, TimeUnit.DAYS)
-                            .build()
+                            .build(),
                     )
                     .build()
                 try {
@@ -77,30 +81,53 @@ class MetadataCacheInterceptor(
                     }
                     staleResponse.close()
                 } catch (_: Exception) {
-                    // Fall back to re-throwing original network exception
+                    // Re-throw original IOException
                 }
             }
             throw e
         }
 
-        // 4. Augment eligible responses with cache hints if upstream omitted them
+        return response
+    }
+
+    /**
+     * Network-level interceptor to rewrite upstream response headers for public metadata
+     * before OkHttp's internal CacheInterceptor decides whether to store the response to disk.
+     */
+    fun asNetworkInterceptor(): Interceptor = Interceptor { chain ->
+        val request = chain.request()
+        val response = chain.proceed(request)
+
+        if (request.method != "GET" && request.method != "HEAD") {
+            return@Interceptor response
+        }
+        if (isSensitiveRequest(request)) {
+            return@Interceptor response
+        }
+
+        val upstreamCc = response.cacheControl
+        // Strictly preserve and respect private or no-store directives
+        if (upstreamCc.noStore || upstreamCc.isPrivate) {
+            return@Interceptor response
+        }
+
+        // Augment eligible responses with cache hints if upstream omitted them
         if (response.isSuccessful && isEligibleMetadataRequest(request)) {
             val existingCacheControl = response.header("Cache-Control")
-            if (existingCacheControl.isNullOrBlank() || existingCacheControl.contains("no-cache")) {
-                // If upstream has ETag or Last-Modified or is public metadata, provide safe cache bounds
-                return response.newBuilder()
+            if (existingCacheControl.isNullOrBlank() || (!upstreamCc.noStore && !upstreamCc.isPrivate && upstreamCc.noCache)) {
+                return@Interceptor response.newBuilder()
                     .header(
                         "Cache-Control",
-                        "public, max-age=${defaultMaxAgeMinutes * 60}, stale-while-revalidate=86400, stale-if-error=${defaultStaleDays * 86400}"
+                        "public, max-age=${defaultMaxAgeMinutes * 60}, stale-while-revalidate=86400, stale-if-error=${defaultStaleDays * 86400}",
                     )
                     .build()
             }
         }
 
-        return response
+        response
     }
 
-    private fun isSensitiveRequest(request: Request): Boolean {
+    fun isSensitiveRequest(request: Request): Boolean {
         val url = request.url.encodedPath.lowercase()
         val authHeader = request.header("Authorization")
         val apiKeyHeader = request.header("apikey")
@@ -115,10 +142,11 @@ class MetadataCacheInterceptor(
             url.contains("/register") ||
             url.contains("/tokens") ||
             url.contains("/password") ||
-            url.contains("/feedback")
+            url.contains("/feedback") ||
+            url.contains("/supabase")
     }
 
-    private fun isEligibleMetadataRequest(request: Request): Boolean {
+    fun isEligibleMetadataRequest(request: Request): Boolean {
         val host = request.url.host.lowercase()
         val path = request.url.encodedPath.lowercase()
 

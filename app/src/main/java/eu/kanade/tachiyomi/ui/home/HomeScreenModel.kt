@@ -33,6 +33,9 @@ import eu.kanade.tachiyomi.metadata.anilist.withAnilistId
 import tachiyomi.domain.entries.anime.model.AnimeUpdate
 import tachiyomi.domain.entries.anime.model.getAnilistId
 import tachiyomi.domain.entries.anime.model.withAnilistId
+import eu.kanade.tachiyomi.data.bff.MobileBffRepository
+import eu.kanade.tachiyomi.data.bff.toHomeMediaItem
+import eu.kanade.tachiyomi.data.prefetch.PrefetchManager
 import eu.kanade.tachiyomi.ui.discovery.CandidateCatalogRepository
 import eu.kanade.tachiyomi.ui.entries.anime.AnimeScreen
 import eu.kanade.tachiyomi.ui.player.PlayerActivity
@@ -131,6 +134,8 @@ class HomeScreenModel(
     scope: CoroutineScope? = null,
     private val feedbackRepository: FeedbackRepository? = runCatching { Injekt.get<FeedbackRepository>() }.getOrNull(),
     private val getNextEpisodes: GetNextEpisodes? = runCatching { Injekt.get<GetNextEpisodes>() }.getOrNull(),
+    private val bffRepository: MobileBffRepository? = runCatching { Injekt.get<MobileBffRepository>() }.getOrNull(),
+    private val prefetchManager: PrefetchManager? = runCatching { Injekt.get<PrefetchManager>() }.getOrNull(),
     private val elapsedRealtime: () -> Long = { SystemClock.elapsedRealtime() },
 ) : StateScreenModel<HomeState>(HomeState()) {
 
@@ -203,11 +208,24 @@ class HomeScreenModel(
                     recommendationPreferences.dismissedAnimeIds().get()
                 }.getOrNull() ?: emptySet()
 
-                // 1. Primary: Fetch structured AnimeKai home feed
-                val animeKai = sourceManager.get(AnimeKaiSource.ID) as? AnimeKaiSource ?: AnimeKaiSource()
-                val animeKaiFeed = withContext(ioDispatcher) {
-                    runCatching { animeKai.getHomeFeed(12) }.getOrNull()
+                // 1. Primary: Attempt mobile BFF consolidated home feed
+                val bffHome = withContext(ioDispatcher) {
+                    runCatching { bffRepository?.fetchHome() }.getOrNull()
                 }
+                val hasBffContent = bffHome != null && (
+                    bffHome.spotlight.items.isNotEmpty() ||
+                        bffHome.trending.items.isNotEmpty() ||
+                        bffHome.popular.items.isNotEmpty() ||
+                        bffHome.newReleases.items.isNotEmpty()
+                )
+
+                // 2. Secondary fallback: Fetch structured AnimeKai home feed
+                val animeKaiFeed = if (!hasBffContent) {
+                    val animeKai = sourceManager.get(AnimeKaiSource.ID) as? AnimeKaiSource ?: AnimeKaiSource()
+                    withContext(ioDispatcher) {
+                        runCatching { animeKai.getHomeFeed(12) }.getOrNull()
+                    }
+                } else null
 
                 val hasAnimeKaiContent = animeKaiFeed != null && (
                     animeKaiFeed.spotlight.isNotEmpty() ||
@@ -217,16 +235,35 @@ class HomeScreenModel(
                         animeKaiFeed.featured != null
                 )
 
-                if (hasAnimeKaiContent) {
-                    val feed = animeKaiFeed!!
-                    val spotlightList = feed.spotlight.map { it.toHomeMediaItem() }
-                    val trendingList = feed.trending.map { it.toHomeMediaItem() }
-                    val popularList = feed.popular.map { it.toHomeMediaItem() }
-                    val newReleasesList = feed.topAiring.map { it.toHomeMediaItem() }
+                if (hasBffContent || hasAnimeKaiContent) {
+                    val spotlightList = if (hasBffContent) {
+                        bffHome!!.spotlight.items.map { it.toHomeMediaItem() }
+                    } else {
+                        animeKaiFeed!!.spotlight.map { it.toHomeMediaItem() }
+                    }
+                    val trendingList = if (hasBffContent) {
+                        bffHome!!.trending.items.map { it.toHomeMediaItem() }
+                    } else {
+                        animeKaiFeed!!.trending.map { it.toHomeMediaItem() }
+                    }
+                    val popularList = if (hasBffContent) {
+                        bffHome!!.popular.items.map { it.toHomeMediaItem() }
+                    } else {
+                        animeKaiFeed!!.popular.map { it.toHomeMediaItem() }
+                    }
+                    val newReleasesList = if (hasBffContent) {
+                        bffHome!!.newReleases.items.map { it.toHomeMediaItem() }
+                    } else {
+                        animeKaiFeed!!.topAiring.map { it.toHomeMediaItem() }
+                    }
 
-                    val hero = feed.featured?.toHomeMediaItem()
-                        ?: spotlightList.firstOrNull()
-                        ?: popularList.firstOrNull()
+                    val hero = if (hasBffContent) {
+                        spotlightList.firstOrNull() ?: popularList.firstOrNull()
+                    } else {
+                        animeKaiFeed!!.featured?.toHomeMediaItem()
+                            ?: spotlightList.firstOrNull()
+                            ?: popularList.firstOrNull()
+                    }
 
                     val finalSpotlight = if (spotlightList.isNotEmpty()) {
                         spotlightList.take(6)
@@ -235,6 +272,9 @@ class HomeScreenModel(
                     } else {
                         emptyList()
                     }
+
+                    // Speculatively prefetch top spotlight items
+                    prefetchManager?.prefetchMediaItems(finalSpotlight, limit = 4)
 
                     // Deduplicate across sections so the same anime doesn't repeat down the page
                     val spotlightIds = finalSpotlight.map { it.id }.toSet()
@@ -960,6 +1000,13 @@ class HomeScreenModel(
     internal fun getCachedLocalAnimeMapForTest(): Map<Long, Anime> = cachedLocalAnimeMap
     internal fun setCachedLocalAnimeMapForTest(map: Map<Long, Anime>) { cachedLocalAnimeMap = map }
     internal fun getRecommendationGenerationForTest(): Long = recommendationGeneration
+
+    override fun onDispose() {
+        loadDataJob?.cancel()
+        recommendationJob?.cancel()
+        prefetchManager?.cancelAll()
+        super.onDispose()
+    }
 
     companion object {
         internal const val REWATCH_THRESHOLD_MS = 30 * 60 * 1000L // 30 minutes

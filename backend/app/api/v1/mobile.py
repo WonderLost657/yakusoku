@@ -89,40 +89,27 @@ async def get_mobile_home(
     async def _fetch_home_sections():
         repo = CrawlRepository(db)
 
-        # Execute parallel section queries concurrently
-        async def fetch_spotlight():
-            items, _ = await repo.list_canonical_anime(offset=0, limit=6)
-            return [_to_bff_item(item) for item in items]
+        async def safe_fetch(offset: int, limit: int):
+            try:
+                items, _ = await repo.list_canonical_anime(offset=offset, limit=limit)
+                return [_to_bff_item(item) for item in items]
+            except Exception as e:
+                return e
 
-        async def fetch_trending():
-            items, _ = await repo.list_canonical_anime(offset=0, limit=12)
-            return [_to_bff_item(item) for item in items]
-
-        async def fetch_popular():
-            items, _ = await repo.list_canonical_anime(offset=6, limit=12)
-            return [_to_bff_item(item) for item in items]
-
-        async def fetch_new_releases():
-            items, _ = await repo.list_canonical_anime(offset=12, limit=12)
-            return [_to_bff_item(item) for item in items]
-
-        results = await asyncio.gather(
-            fetch_spotlight(),
-            fetch_trending(),
-            fetch_popular(),
-            fetch_new_releases(),
-            return_exceptions=True,
-        )
+        spotlight_res = await safe_fetch(0, 6)
+        trending_res = await safe_fetch(0, 12)
+        popular_res = await safe_fetch(6, 12)
+        new_releases_res = await safe_fetch(12, 12)
 
         def make_section(title: str, res) -> BFFSection:
             if isinstance(res, Exception):
                 return BFFSection(title=title, items=[], error=str(res))
             return BFFSection(title=title, items=res, freshnessSeconds=300)
 
-        spotlight_sec = make_section("Spotlight", results[0])
-        trending_sec = make_section("Trending Now", results[1])
-        popular_sec = make_section("Most Popular", results[2])
-        new_releases_sec = make_section("New Releases", results[3])
+        spotlight_sec = make_section("Spotlight", spotlight_res)
+        trending_sec = make_section("Trending Now", trending_res)
+        popular_sec = make_section("Most Popular", popular_res)
+        new_releases_sec = make_section("New Releases", new_releases_res)
 
         return BFFHomeResponse(
             schemaVersion="v1",

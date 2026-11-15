@@ -284,6 +284,12 @@ class AppModule(val app: Application) : InjektModule {
             eu.kanade.tachiyomi.data.feedback.SupabaseFeedbackClient(get<NetworkHelper>().client,get())
         }
         addSingletonFactory {
+            eu.kanade.tachiyomi.data.prefetch.PrefetchManager(app)
+        }
+        addSingletonFactory {
+            eu.kanade.tachiyomi.data.bff.MobileBffRepository(client = get<NetworkHelper>().client, authPreferences = get())
+        }
+        addSingletonFactory {
             eu.kanade.tachiyomi.data.feedback.FeedbackSyncEngine(get(),get<eu.kanade.tachiyomi.data.feedback.SupabaseFeedbackClient>(),
                 session = { eu.kanade.tachiyomi.data.feedback.FeedbackSyncEngine.session(get<AuthManager>()) })
         }

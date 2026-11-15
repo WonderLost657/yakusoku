@@ -1,0 +1,1195 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "app_metadata": {
+    "app_name": "Yakusoku",
+    "package_name": "eu.kanade.tachiyomi",
+    "primary_language": "Kotlin",
+    "ui_toolkit": "Jetpack Compose (Voyager navigation)",
+    "video_player_core": "MPV via AniyomiMPVView + Compose PlayerControls overlay",
+    "audit_timestamp": "2026-11-15T16:45:00Z"
+  },
+  "screens": [
+    {
+      "id": "screen_main_host",
+      "name": "MainActivity",
+      "path": "app/src/main/java/eu/kanade/tachiyomi/ui/main/MainActivity.kt",
+      "type": "activity",
+      "status": "active",
+      "route": "MAIN_LAUNCHER",
+      "viewmodel": "MainActivityViewModel",
+      "layout_type": "Voyager Navigator Host with WindowInsets handling",
+      "key_components": ["Navigator", "LocalNavigator", "AuthScreen Gate", "HomeScreen Host"],
+      "transient_elements": ["Biometric unlock prompt", "Update available notification"],
+      "navigation_inputs": ["android.intent.action.MAIN", "SHORTCUT intents", "Deep links"],
+      "navigation_outputs": ["AuthScreen", "HomeScreen", "UnlockActivity", "PlayerActivity", "CrashActivity"]
+    },
+    {
+      "id": "screen_auth_gate",
+      "name": "AuthScreen",
+      "path": "app/src/main/java/eu/kanade/presentation/more/settings/screen/account/AuthScreen.kt",
+      "type": "composable_screen",
+      "status": "active",
+      "route": "AuthScreen(authMode: AuthMode)",
+      "viewmodel": "AuthScreenModel",
+      "layout_type": "Full-bleed Card container with cinematic backdrop",
+      "key_components": [
+        "AuthHeader",
+        "AuthModeSwitcher",
+        "CinematicTextField",
+        "CinematicPrimaryButton",
+        "GuestModeButton",
+        "PasswordVisibilityToggle",
+        "SocialOrDivider"
+      ],
+      "transient_elements": ["Error snackbar", "Verification code prompt"],
+      "navigation_inputs": ["MainActivity startup (if unauthenticated)", "SettingsAccountScreen (Switch account)"],
+      "navigation_outputs": ["HomeScreen (on auth success / guest)", "AuthScreen with AuthMode (LOGIN, SIGN_UP, RECOVER_PASSWORD, EMAIL_VERIFICATION)"]
+    },
+    {
+      "id": "screen_home_root",
+      "name": "HomeScreen",
+      "path": "app/src/main/java/eu/kanade/tachiyomi/ui/home/HomeScreen.kt",
+      "type": "composable_screen",
+      "status": "active",
+      "route": "HomeScreen",
+      "viewmodel": "HomeScreenModel",
+      "layout_type": "TabNavigator container with StitchNavigationBar floating dock",
+      "key_components": [
+        "TabNavigator",
+        "StitchNavigationBar",
+        "FloatingDockItem",
+        "NavigationRail (Tablet/Desktop)",
+        "LocalCinematicReducedMotion",
+        "CinematicMotionProvider"
+      ],
+      "transient_elements": [],
+      "navigation_inputs": ["MainActivity", "AuthScreen"],
+      "navigation_outputs": ["HomeTab", "DiscoveryTab", "SearchTab", "AnimeLibraryTab", "ScheduleTab", "SettingsMainScreen"]
+    },
+    {
+      "id": "screen_home_tab",
+      "name": "HomeTab",
+      "path": "app/src/main/java/eu/kanade/tachiyomi/ui/home/HomeTab.kt",
+      "type": "composable_tab",
+      "status": "active",
+      "route": "Tab: Home",
+      "viewmodel": "HomeTabViewModel",
+      "layout_type": "LazyColumn with edge-to-edge Hero and horizontal content rails",
+      "key_components": [
+        "HomeHeader (Brand mark, Settings icon)",
+        "AnimeSpotlightCarousel",
+        "AnimeHeroBanner",
+        "ContinueWatchingRail",
+        "AnimeContentRail (Trending)",
+        "AnimeRankedContentRail (Top Rated)",
+        "AnimeContentRail (Seasonal)",
+        "CinematicPosterCard",
+        "MediaFeedbackMenu"
+      ],
+      "transient_elements": ["MediaFeedbackMenu", "Quick action menu"],
+      "navigation_inputs": ["HomeScreen dock tab index 0"],
+      "navigation_outputs": ["AnimeScreen", "PlayerActivity", "SettingsMainScreen"]
+    },
+    {
+      "id": "screen_discovery_tab",
+      "name": "DiscoveryTab",
+      "path": "app/src/main/java/eu/kanade/tachiyomi/ui/discovery/DiscoveryTab.kt",
+      "type": "composable_tab",
+      "status": "active",
+      "route": "Tab: Discovery",
+      "viewmodel": "DiscoveryTabViewModel",
+      "layout_type": "Scrollable chips header with adaptive vertical poster grid",
+      "key_components": [
+        "DiscoveryCategoryChipsRow (RECOMMENDED, TRENDING, POPULAR, GENRES, SEASONAL, STUDIOS, FRANCHISES)",
+        "DiscoverySubFilterRow",
+        "DiscoveryAdaptiveGrid",
+        "HeroArtwork",
+        "CinematicPosterCard",
+        "RatingBadge",
+        "CinematicFilterChip"
+      ],
+      "transient_elements": ["Sub-filter bottom sheet", "Genre selector sheet"],
+      "navigation_inputs": ["HomeScreen dock tab index 1", "Legacy BrowseTab redirect"],
+      "navigation_outputs": ["AnimeScreen"]
+    },
+    {
+      "id": "screen_search_tab",
+      "name": "SearchTab",
+      "path": "app/src/main/java/eu/kanade/tachiyomi/ui/search/SearchTab.kt",
+      "type": "composable_tab",
+      "status": "active",
+      "route": "Tab: Search",
+      "viewmodel": "SearchTabViewModel",
+      "layout_type": "Sticky search header, filter pill strip, and responsive anime grid",
+      "key_components": [
+        "SearchInputField",
+        "FilterIconButton",
+        "ActiveFiltersRow",
+        "SearchAnimeGrid",
+        "CinematicPosterCard",
+        "AnimeSeriesGrouper",
+        "CinematicEmptyState",
+        "CinematicErrorState"
+      ],
+      "transient_elements": ["SearchFilterSheet", "SearchSuggestionsMenu"],
+      "navigation_inputs": ["HomeScreen dock tab index 2"],
+      "navigation_outputs": ["AnimeScreen", "SearchFilterSheet", "GlobalAnimeSearchScreen"]
+    },
+    {
+      "id": "screen_anime_library_tab",
+      "name": "AnimeLibraryTab",
+      "path": "app/src/main/java/eu/kanade/tachiyomi/ui/library/anime/AnimeLibraryTab.kt",
+      "type": "composable_tab",
+      "status": "active",
+      "route": "Tab: AnimeLibrary",
+      "viewmodel": "AnimeLibraryViewModel",
+      "layout_type": "Category tab pager with customizable grid/list views and multi-selection mode",
+      "key_components": [
+        "AnimeLibraryToolbar",
+        "AnimeLibraryCategoryTabs",
+        "AnimeLibraryGrid",
+        "AnimeLibraryList",
+        "AnimeLibraryItem",
+        "UnreadCounterBadge",
+        "SharedAnimeBottomActionMenu"
+      ],
+      "transient_elements": [
+        "AnimeLibrarySettingsDialog",
+        "ChangeCategoryDialog",
+        "DeleteLibraryEntryDialog",
+        "SharedAnimeBottomActionMenu"
+      ],
+      "navigation_inputs": [
+        "HomeScreen dock tab index 3",
+        "Legacy HistoriesTab redirect",
+        "Legacy MangaLibraryTab redirect",
+        "Legacy Updates shortcut redirect"
+      ],
+      "navigation_outputs": ["AnimeScreen", "CategoriesTab", "PlayerActivity"]
+    },
+    {
+      "id": "screen_schedule_tab",
+      "name": "ScheduleTab",
+      "path": "app/src/main/java/eu/kanade/tachiyomi/ui/schedule/ScheduleTab.kt",
+      "type": "composable_tab",
+      "status": "active",
+      "route": "Tab: Schedule",
+      "viewmodel": "ScheduleTabViewModel",
+      "layout_type": "Horizontal calendar date scroller with vertical chronological release list",
+      "key_components": [
+        "ScheduleDateCarousel",
+        "ScheduleTimezoneBar",
+        "SchedulePremiereSection",
+        "ScheduleUpcomingSection",
+        "CinematicEpisodeCard",
+        "ScheduleNotificationBellButton"
+      ],
+      "transient_elements": ["ScheduleDatePickerDialog", "ScheduleNotificationDialog"],
+      "navigation_inputs": ["HomeScreen dock tab index 4", "Legacy Updates shortcut redirect"],
+      "navigation_outputs": ["AnimeScreen", "ScheduleDatePickerDialog", "ScheduleNotificationDialog"]
+    },
+    {
+      "id": "screen_anime_details",
+      "name": "AnimeScreen",
+      "path": "app/src/main/java/eu/kanade/tachiyomi/ui/entries/anime/AnimeScreen.kt",
+      "type": "composable_screen",
+      "status": "active",
+      "route": "AnimeScreen(animeId: Long)",
+      "viewmodel": "AnimeScreenModel",
+      "layout_type": "Parallax hero artwork header with 2-pane adaptive episode layout",
+      "key_components": [
+        "AnimeDetailsHeroHeader",
+        "AnimeBackdropScrim",
+        "AnimeInfoBox",
+        "AnimeActionRow (Add to Library, Tracking, Favorite)",
+        "AnimePlayResumeHeroButton",
+        "AnimeFeedbackButtons",
+        "ExpandableAnimeDescription",
+        "AnimeGenreChipsFlowRow",
+        "AnimeSeasonSelector",
+        "AnimeEpisodeFilterBar",
+        "AnimeEpisodeListItem",
+        "EpisodeFeedbackButtons",
+        "SharedAnimeBottomActionMenu",
+        "ExtendedFloatingActionButton"
+      ],
+      "transient_elements": [
+        "EpisodeSettingsDialog",
+        "SeasonSettingsDialog",
+        "AnilistTrackingEditorDialog",
+        "AnilistCandidatePickerDialog",
+        "AnimeImagesDialog",
+        "SetIntervalDialog",
+        "DuplicateAnimeDialog",
+        "MigrateAnimeDialog",
+        "SharedAnimeBottomActionMenu"
+      ],
+      "navigation_inputs": [
+        "HomeTab poster click",
+        "DiscoveryTab poster click",
+        "SearchTab poster click",
+        "AnimeLibraryTab item click",
+        "ScheduleTab episode click",
+        "DeepLinkAnimeScreen"
+      ],
+      "navigation_outputs": [
+        "PlayerActivity",
+        "MigrateAnimeScreen",
+        "BrowseAnimeSourceScreen",
+        "Navigator.pop()"
+      ]
+    },
+    {
+      "id": "screen_player_activity",
+      "name": "PlayerActivity",
+      "path": "app/src/main/java/eu/kanade/tachiyomi/ui/player/PlayerActivity.kt",
+      "type": "activity",
+      "status": "active",
+      "route": "Intent(PlayerActivity)",
+      "viewmodel": "PlayerViewModel",
+      "layout_type": "Full-screen hardware MPV surface + layered Compose gesture & controls overlays",
+      "key_components": [
+        "AniyomiMPVView",
+        "PlayerControls (Compose)",
+        "BrightnessOverlay",
+        "VolumeOverlay",
+        "DoubleTapSeekTriangles",
+        "VerticalSliders",
+        "PlayerTopBar (Title, Subtitle, Quality, Lock, Cast, Pip)",
+        "PlayerCenterControls (Rewind, Play/Pause, FastForward)",
+        "PlayerBottomBar (Time, SeekBar, Fullscreen, Next/Prev)",
+        "ThumbnailPreview",
+        "EpisodeIntroSkipPill"
+      ],
+      "transient_elements": [
+        "QualitySheet",
+        "AudioTracksSheet",
+        "SubtitleTracksSheet",
+        "PlaybackSpeedSheet",
+        "ChaptersSheet",
+        "MoreSheet",
+        "ScreenshotSheet",
+        "AudioDelayPanel",
+        "SubtitleDelayPanel",
+        "SubtitleSettingsPanel",
+        "VideoFiltersPanel",
+        "PlayerEpisodeDrawer",
+        "SkipIntroLengthDialog"
+      ],
+      "navigation_inputs": [
+        "AnimeScreen Play/Episode click",
+        "HomeTab Continue Watching rail click",
+        "AnimeLibraryTab resume click"
+      ],
+      "navigation_outputs": ["finish() -> returns to calling screen"]
+    },
+    {
+      "id": "screen_settings_main",
+      "name": "SettingsMainScreen",
+      "path": "app/src/main/java/eu/kanade/presentation/more/settings/screen/SettingsMainScreen.kt",
+      "type": "composable_screen",
+      "status": "active",
+      "route": "SettingsMainScreen",
+      "viewmodel": "SettingsMainViewModel",
+      "layout_type": "Vertical category list with prominent top account hero card",
+      "key_components": [
+        "SettingsTopAppBar",
+        "SettingsAccountHeroCard",
+        "SettingsCategoryItem (Appearance)",
+        "SettingsCategoryItem (Security)",
+        "SettingsCategoryItem (Data & Storage)",
+        "SettingsCategoryItem (About)",
+        "SettingsSearchAction"
+      ],
+      "transient_elements": [],
+      "navigation_inputs": ["HomeHeader settings icon", "AnimeLibraryToolbar overflow"],
+      "navigation_outputs": [
+        "SettingsAccountScreen",
+        "SettingsAppearanceScreen",
+        "SettingsSecurityScreen",
+        "SettingsDataScreen",
+        "AboutScreen",
+        "SettingsSearchScreen",
+        "Navigator.pop()"
+      ]
+    },
+    {
+      "id": "screen_settings_account",
+      "name": "SettingsAccountScreen",
+      "path": "app/src/main/java/eu/kanade/presentation/more/settings/screen/account/SettingsAccountScreen.kt",
+      "type": "composable_screen",
+      "status": "active",
+      "route": "SettingsAccountScreen",
+      "viewmodel": "SettingsAccountViewModel",
+      "layout_type": "Profile hero card with modular preference action groups",
+      "key_components": [
+        "AccountProfileAvatarHeader",
+        "AccountSyncStatusBadge",
+        "ChangeUsernamePreference",
+        "ChangeEmailPreference",
+        "ChangePasswordPreference",
+        "GuestAccountUpgradeCard",
+        "AccountLogoutButton"
+      ],
+      "transient_elements": ["ChangePasswordDialog", "LogoutConfirmationDialog"],
+      "navigation_inputs": ["SettingsMainScreen account card"],
+      "navigation_outputs": ["AuthScreen (on logout/switch)", "Navigator.pop()"]
+    },
+    {
+      "id": "screen_settings_appearance",
+      "name": "SettingsAppearanceScreen",
+      "path": "app/src/main/java/eu/kanade/presentation/more/settings/screen/SettingsAppearanceScreen.kt",
+      "type": "composable_screen",
+      "status": "active",
+      "route": "SettingsAppearanceScreen",
+      "viewmodel": "SettingsAppearanceViewModel",
+      "layout_type": "Grouped preference list with theme selector chips and toggle rows",
+      "key_components": [
+        "ThemeSelectorGroup",
+        "AmoledModeToggle",
+        "DynamicColorsToggle",
+        "AppLanguageSelectorPreference",
+        "DateFormatSelectorPreference"
+      ],
+      "transient_elements": ["ThemePickerDialog", "LanguagePickerDialog"],
+      "navigation_inputs": ["SettingsMainScreen"],
+      "navigation_outputs": ["AppLanguageScreen", "Navigator.pop()"]
+    },
+    {
+      "id": "screen_settings_security",
+      "name": "SettingsSecurityScreen",
+      "path": "app/src/main/java/eu/kanade/presentation/more/settings/screen/SettingsSecurityScreen.kt",
+      "type": "composable_screen",
+      "status": "active",
+      "route": "SettingsSecurityScreen",
+      "viewmodel": "SettingsSecurityViewModel",
+      "layout_type": "Preference list with lock timeout slider and secure screen toggles",
+      "key_components": [
+        "BiometricLockToggle",
+        "LockTimeoutPreference",
+        "HideNotificationContentToggle",
+        "SecureScreenModeToggle"
+      ],
+      "transient_elements": ["LockTimeoutPickerDialog"],
+      "navigation_inputs": ["SettingsMainScreen"],
+      "navigation_outputs": ["Navigator.pop()"]
+    },
+    {
+      "id": "screen_settings_data",
+      "name": "SettingsDataScreen",
+      "path": "app/src/main/java/eu/kanade/presentation/more/settings/screen/data/SettingsDataScreen.kt",
+      "type": "composable_screen",
+      "status": "active",
+      "route": "SettingsDataScreen",
+      "viewmodel": "SettingsDataViewModel",
+      "layout_type": "Categorized storage, backup, and cache management preference list",
+      "key_components": [
+        "CreateBackupPreference",
+        "RestoreBackupPreference",
+        "AutomaticBackupFrequencyPreference",
+        "StorageLocationSelector",
+        "ClearCachePreferenceGroup (Images, Video, Network)",
+        "ExportLibraryCsvPreference"
+      ],
+      "transient_elements": ["ClearCacheConfirmationDialog", "RestoreWarningDialog"],
+      "navigation_inputs": ["SettingsMainScreen", "AboutScreen"],
+      "navigation_outputs": ["CreateBackupScreen", "RestoreBackupScreen", "Navigator.pop()"]
+    },
+    {
+      "id": "screen_about",
+      "name": "AboutScreen",
+      "path": "app/src/main/java/eu/kanade/presentation/more/about/AboutScreen.kt",
+      "type": "composable_screen",
+      "status": "active",
+      "route": "AboutScreen",
+      "viewmodel": "AboutViewModel",
+      "layout_type": "App branding banner with version metadata and legal link list",
+      "key_components": [
+        "YakusokuBrandLogo",
+        "AppVersionTag",
+        "CheckForUpdatesPreference",
+        "WhatsNewPreference",
+        "OpenSourceLicensesPreference",
+        "PrivacyPolicyLink"
+      ],
+      "transient_elements": ["WhatsNewDialog"],
+      "navigation_inputs": ["SettingsMainScreen"],
+      "navigation_outputs": [
+        "OpenSourceLicensesScreen",
+        "NewUpdateScreen",
+        "SettingsDataScreen",
+        "Navigator.pop()"
+      ]
+    },
+    {
+      "id": "screen_categories_tab",
+      "name": "CategoriesTab",
+      "path": "app/src/main/java/eu/kanade/presentation/category/CategoryScreen.kt",
+      "type": "composable_screen",
+      "status": "active",
+      "route": "CategoriesTab",
+      "viewmodel": "CategoryViewModel",
+      "layout_type": "Reorderable draggable category list with inline edit and create FAB",
+      "key_components": [
+        "CategoryTopAppBar",
+        "ReorderableCategoryList",
+        "CategoryListItem (DragHandle, Name, Rename, Delete)",
+        "CreateCategoryFloatingActionButton"
+      ],
+      "transient_elements": ["CreateCategoryDialog", "RenameCategoryDialog", "DeleteCategoryDialog"],
+      "navigation_inputs": ["AnimeLibraryToolbar menu -> Edit categories"],
+      "navigation_outputs": ["Navigator.pop()"]
+    },
+    {
+      "id": "screen_downloads_tab",
+      "name": "DownloadsTab",
+      "path": "app/src/main/java/eu/kanade/presentation/more/download/DownloadQueueScreen.kt",
+      "type": "composable_screen",
+      "status": "active",
+      "route": "DownloadsTab",
+      "viewmodel": "DownloadQueueViewModel",
+      "layout_type": "Download queue list with pause/resume FAB and progress indicators",
+      "key_components": [
+        "DownloadQueueTopAppBar",
+        "DownloadControlActions (Pause all, Cancel all)",
+        "DownloadQueueList",
+        "DownloadQueueItem (Artwork, Title, Episode, Speed, Progress)",
+        "DownloadQueueFab"
+      ],
+      "transient_elements": ["CancelAllDownloadsDialog"],
+      "navigation_inputs": ["App launcher shortcut: Downloads", "Deep link: yakusoku://downloads"],
+      "navigation_outputs": ["Navigator.pop()"]
+    },
+    {
+      "id": "screen_unlock_activity",
+      "name": "UnlockActivity",
+      "path": "app/src/main/java/eu/kanade/tachiyomi/ui/security/UnlockActivity.kt",
+      "type": "activity",
+      "status": "conditional",
+      "route": "Intent(UnlockActivity)",
+      "viewmodel": "UnlockViewModel",
+      "layout_type": "Transparent biometric / PIN intercept activity",
+      "key_components": ["BiometricPromptHost", "AppUnlockBrandFallback"],
+      "transient_elements": ["BiometricPrompt modal"],
+      "navigation_inputs": ["MainActivity onResume when security lock enabled"],
+      "navigation_outputs": ["finish() on authentication success"]
+    },
+    {
+      "id": "screen_crash_activity",
+      "name": "CrashActivity",
+      "path": "app/src/main/java/eu/kanade/tachiyomi/ui/crash/CrashActivity.kt",
+      "type": "activity",
+      "status": "conditional",
+      "route": "Intent(CrashActivity)",
+      "viewmodel": "CrashViewModel",
+      "layout_type": "Full-bleed error report screen with stacktrace card and restart action",
+      "key_components": [
+        "CrashHeaderIcon",
+        "CrashSummaryText",
+        "CrashStackTraceCard",
+        "CopyCrashLogButton",
+        "RestartApplicationButton"
+      ],
+      "transient_elements": [],
+      "navigation_inputs": ["UncaughtExceptionHandler in YakusokuApplication"],
+      "navigation_outputs": ["MainActivity (restart)", "finish()"]
+    },
+    {
+      "id": "screen_browse_anime_source",
+      "name": "BrowseAnimeSourceScreen",
+      "path": "app/src/main/java/eu/kanade/tachiyomi/ui/browse/anime/source/browse/BrowseAnimeSourceScreen.kt",
+      "type": "composable_screen",
+      "status": "conditional",
+      "route": "BrowseAnimeSourceScreen(sourceId: Long, query: String?)",
+      "viewmodel": "BrowseAnimeSourceViewModel",
+      "layout_type": "Source content grid with search top bar and filter drawer",
+      "key_components": [
+        "BrowseSourceTopBar",
+        "SourceAnimeGrid",
+        "SourceFilterBottomSheet",
+        "SourceSavedSearchesRow"
+      ],
+      "transient_elements": ["SourceFilterBottomSheet"],
+      "navigation_inputs": ["AnimeScreen (source button)", "GlobalAnimeSearchScreen (view more)"],
+      "navigation_outputs": ["AnimeScreen", "Navigator.pop()"]
+    },
+    {
+      "id": "screen_global_anime_search",
+      "name": "GlobalAnimeSearchScreen",
+      "path": "app/src/main/java/eu/kanade/tachiyomi/ui/browse/anime/source/globalsearch/GlobalAnimeSearchScreen.kt",
+      "type": "composable_screen",
+      "status": "conditional",
+      "route": "GlobalAnimeSearchScreen(searchQuery: String)",
+      "viewmodel": "GlobalAnimeSearchViewModel",
+      "layout_type": "Multi-source horizontal rails for federated search queries",
+      "key_components": [
+        "GlobalSearchTopBar",
+        "SourceResultRailList",
+        "SourceResultHeader",
+        "CinematicPosterCard"
+      ],
+      "transient_elements": [],
+      "navigation_inputs": ["SearchTab (global search action)", "DeepLinkAnimeScreen"],
+      "navigation_outputs": ["AnimeScreen", "BrowseAnimeSourceScreen", "Navigator.pop()"]
+    },
+    {
+      "id": "screen_migrate_anime",
+      "name": "MigrateAnimeScreen",
+      "path": "app/src/main/java/eu/kanade/tachiyomi/ui/browse/anime/migration/advanced/design/MigrateAnimeScreen.kt",
+      "type": "composable_screen",
+      "status": "conditional",
+      "route": "MigrateAnimeScreen",
+      "viewmodel": "MigrateAnimeViewModel",
+      "layout_type": "List of source entries with migration candidate search",
+      "key_components": [
+        "MigrationTopBar",
+        "SourceMigrationList",
+        "MigrationTargetSelector"
+      ],
+      "transient_elements": ["MigrateSeasonSelectDialog", "MigrationWarningDialog"],
+      "navigation_inputs": ["AnimeScreen overflow menu -> Migrate", "AnimeLibraryTab bulk menu"],
+      "navigation_outputs": ["MigrateSeasonSelectScreen", "Navigator.pop()"]
+    },
+    {
+      "id": "screen_legacy_histories_tab",
+      "name": "HistoriesTab",
+      "path": "app/src/main/java/eu/kanade/tachiyomi/ui/history/HistoriesTab.kt",
+      "type": "composable_tab",
+      "status": "legacy_redirect",
+      "route": "Tab: HistoriesTab",
+      "viewmodel": "None (delegates immediately)",
+      "layout_type": "None",
+      "key_components": ["RedirectLegacyHistoryTab() Composable redirect"],
+      "transient_elements": [],
+      "navigation_inputs": ["Legacy history deep link or shortcut"],
+      "navigation_outputs": ["LocalTabNavigator.current.current = AnimeLibraryTab"]
+    },
+    {
+      "id": "screen_legacy_manga_library",
+      "name": "MangaLibraryTab",
+      "path": "app/src/main/java/eu/kanade/tachiyomi/ui/library/manga/MangaLibraryTab.kt",
+      "type": "composable_tab",
+      "status": "legacy_orphan",
+      "route": "Tab: MangaLibraryTab",
+      "viewmodel": "MangaLibraryViewModel",
+      "layout_type": "Legacy Tachiyomi manga grid",
+      "key_components": ["Legacy Manga UI"],
+      "transient_elements": [],
+      "navigation_inputs": ["Direct instantiation in code only (NavStyle.tabs excludes it)"],
+      "navigation_outputs": ["Redirected to AnimeLibraryTab via HomeScreen shortcut router"]
+    }
+  ],
+  "overlays": [
+    {
+      "id": "overlay_search_filter_sheet",
+      "name": "SearchFilterSheet",
+      "path": "app/src/main/java/eu/kanade/tachiyomi/ui/search/SearchFilterSheet.kt",
+      "type": "bottom_sheet",
+      "trigger": "Filter button on SearchTab",
+      "dismiss_actions": ["Drag down", "Tap scrim", "Apply button", "Reset button"],
+      "content_summary": "Filter sheet for Sort By, Status, Type, Season, Year, Language, and Multi-select Genre chips."
+    },
+    {
+      "id": "overlay_anime_library_settings_dialog",
+      "name": "AnimeLibrarySettingsDialog",
+      "path": "app/src/main/java/eu/kanade/presentation/library/anime/AnimeLibrarySettingsDialog.kt",
+      "type": "dialog",
+      "trigger": "Filter/Sort icon on AnimeLibraryTab",
+      "dismiss_actions": ["Tap outside", "Close button"],
+      "content_summary": "3-tab dialog with Filter, Sort, and Display tabs controlling library layout and ordering."
+    },
+    {
+      "id": "overlay_player_quality_sheet",
+      "name": "QualitySheet",
+      "path": "app/src/main/java/eu/kanade/tachiyomi/ui/player/viewer/QualitySheet.kt",
+      "type": "bottom_sheet",
+      "trigger": "Quality settings button in Player TopBar",
+      "dismiss_actions": ["Tap scrim", "Select video quality option"],
+      "content_summary": "Radio list of available video streams and resolutions with current bitrate tags."
+    },
+    {
+      "id": "overlay_player_audio_tracks_sheet",
+      "name": "AudioTracksSheet",
+      "path": "app/src/main/java/eu/kanade/tachiyomi/ui/player/viewer/AudioTracksSheet.kt",
+      "type": "bottom_sheet",
+      "trigger": "Audio selector icon in PlayerControls",
+      "dismiss_actions": ["Tap scrim", "Select audio track"],
+      "content_summary": "List of embedded and external audio tracks with codec, language, and channel count."
+    },
+    {
+      "id": "overlay_player_subtitle_tracks_sheet",
+      "name": "SubtitleTracksSheet",
+      "path": "app/src/main/java/eu/kanade/tachiyomi/ui/player/viewer/SubtitleTracksSheet.kt",
+      "type": "bottom_sheet",
+      "trigger": "Subtitle icon in PlayerControls",
+      "dismiss_actions": ["Tap scrim", "Select subtitle track", "Disable subtitles"],
+      "content_summary": "Radio list of subtitle languages, subtitle off option, and external subtitle loader."
+    },
+    {
+      "id": "overlay_player_playback_speed_sheet",
+      "name": "PlaybackSpeedSheet",
+      "path": "app/src/main/java/eu/kanade/tachiyomi/ui/player/viewer/PlaybackSpeedSheet.kt",
+      "type": "bottom_sheet",
+      "trigger": "Speed icon in PlayerControls MoreSheet",
+      "dismiss_actions": ["Tap scrim", "Select speed multiplier"],
+      "content_summary": "Speed preset chips (0.25x, 0.5x, 0.75x, 1.0x, 1.25x, 1.5x, 2.0x, 3.0x) and fine-tuning slider."
+    },
+    {
+      "id": "overlay_player_episode_drawer",
+      "name": "PlayerEpisodeDrawer",
+      "path": "app/src/main/java/eu/kanade/tachiyomi/ui/player/viewer/PlayerEpisodeDrawer.kt",
+      "type": "drawer",
+      "trigger": "Playlist/Episodes button on PlayerControls bottom bar",
+      "dismiss_actions": ["Drag right/left", "Tap scrim", "Select episode to play"],
+      "content_summary": "Modal side sheet containing scrollable episode list with watched state and download status."
+    },
+    {
+      "id": "overlay_player_audio_delay_panel",
+      "name": "AudioDelayPanel",
+      "path": "app/src/main/java/eu/kanade/tachiyomi/ui/player/controls/AudioDelayPanel.kt",
+      "type": "panel",
+      "trigger": "Audio delay action in Player More menu",
+      "dismiss_actions": ["Back button", "Close icon", "Reset delay"],
+      "content_summary": "Slider and +/- 50ms buttons to adjust audio track synchronization offset."
+    },
+    {
+      "id": "overlay_player_subtitle_delay_panel",
+      "name": "SubtitleDelayPanel",
+      "path": "app/src/main/java/eu/kanade/tachiyomi/ui/player/controls/SubtitleDelayPanel.kt",
+      "type": "panel",
+      "trigger": "Subtitle delay action in Player More menu",
+      "dismiss_actions": ["Back button", "Close icon", "Reset delay"],
+      "content_summary": "Slider and +/- 50ms buttons to adjust subtitle display offset."
+    },
+    {
+      "id": "overlay_player_video_filters_panel",
+      "name": "VideoFiltersPanel",
+      "path": "app/src/main/java/eu/kanade/tachiyomi/ui/player/controls/VideoFiltersPanel.kt",
+      "type": "panel",
+      "trigger": "Video filters action in Player More menu",
+      "dismiss_actions": ["Back button", "Close icon", "Reset defaults"],
+      "content_summary": "Controls for Brightness, Contrast, Saturation, Gamma, and Anime Deband filter toggles."
+    },
+    {
+      "id": "overlay_anilist_tracking_dialog",
+      "name": "AnilistTrackingEditorDialog",
+      "path": "app/src/main/java/eu/kanade/presentation/entries/anime/track/AnimeTrackDialog.kt",
+      "type": "dialog",
+      "trigger": "Tracking button on AnimeScreen action row",
+      "dismiss_actions": ["Cancel button", "Save button", "Tap outside"],
+      "content_summary": "Form to edit AniList/MAL status (Watching, Completed, Dropped), score, watched episode count, and dates."
+    },
+    {
+      "id": "overlay_schedule_date_picker_dialog",
+      "name": "ScheduleDatePickerDialog",
+      "path": "app/src/main/java/eu/kanade/tachiyomi/ui/schedule/ScheduleDatePickerDialog.kt",
+      "type": "dialog",
+      "trigger": "Calendar header button on ScheduleTab",
+      "dismiss_actions": ["Cancel", "Select date"],
+      "content_summary": "Modal month/day calendar view allowing quick jump to past or upcoming broadcast dates."
+    },
+    {
+      "id": "overlay_schedule_notification_dialog",
+      "name": "ScheduleNotificationDialog",
+      "path": "app/src/main/java/eu/kanade/tachiyomi/ui/schedule/ScheduleNotificationDialog.kt",
+      "type": "dialog",
+      "trigger": "Bell icon on ScheduleTab episode cards",
+      "dismiss_actions": ["Dismiss", "Confirm reminder"],
+      "content_summary": "Reminder configuration for upcoming anime episode premieres with notification offset options."
+    },
+    {
+      "id": "overlay_change_category_dialog",
+      "name": "ChangeCategoryDialog",
+      "path": "app/src/main/java/eu/kanade/presentation/library/anime/ChangeCategoryDialog.kt",
+      "type": "dialog",
+      "trigger": "Long press anime card -> Set categories, or bulk selection menu",
+      "dismiss_actions": ["Cancel", "Apply"],
+      "content_summary": "Multi-checkbox dialog assigning one or more user categories to selected anime."
+    },
+    {
+      "id": "overlay_delete_library_entry_dialog",
+      "name": "DeleteLibraryEntryDialog",
+      "path": "app/src/main/java/eu/kanade/presentation/library/anime/DeleteLibraryEntryDialog.kt",
+      "type": "dialog",
+      "trigger": "Remove from library action or bulk delete",
+      "dismiss_actions": ["Cancel", "Delete confirm"],
+      "content_summary": "Confirmation dialog with optional checkbox to delete downloaded episodes from device disk."
+    }
+  ],
+  "reusable_components": [
+    {
+      "name": "CinematicPrimaryButton",
+      "file_path": "app/src/main/java/eu/kanade/presentation/theme/CinematicComponents.kt",
+      "category": "Button",
+      "description": "High-prominence button with indigo accent fill, rounded pill corner shape, and spring press feedback.",
+      "props_summary": "text: String, onClick: () -> Unit, enabled: Boolean, modifier: Modifier, icon: ImageVector?"
+    },
+    {
+      "name": "CinematicSecondaryButton",
+      "file_path": "app/src/main/java/eu/kanade/presentation/theme/CinematicComponents.kt",
+      "category": "Button",
+      "description": "Subtle outlined or low-alpha obsidian surface button for secondary dialog and card actions.",
+      "props_summary": "text: String, onClick: () -> Unit, enabled: Boolean, modifier: Modifier"
+    },
+    {
+      "name": "CinematicIconButton",
+      "file_path": "app/src/main/java/eu/kanade/presentation/theme/CinematicComponents.kt",
+      "category": "Button",
+      "description": "Circular icon button with spring scale press feedback and translucent obsidian container.",
+      "props_summary": "icon: ImageVector, contentDescription: String?, onClick: () -> Unit, modifier: Modifier"
+    },
+    {
+      "name": "CinematicPosterCard",
+      "file_path": "app/src/main/java/eu/kanade/presentation/theme/CinematicComponents.kt",
+      "category": "Media Card",
+      "description": "Aspect-ratio 2:3 vertical poster card with 12dp rounded corners, subtle border, title scrim, and press feedback.",
+      "props_summary": "title: String, coverUrl: String?, score: Double?, badgeText: String?, onClick: () -> Unit, onLongClick: (() -> Unit)?"
+    },
+    {
+      "name": "CinematicEpisodeCard",
+      "file_path": "app/src/main/java/eu/kanade/presentation/theme/CinematicComponents.kt",
+      "category": "Media Card",
+      "description": "16:9 horizontal card with thumbnail, episode number badge, title, duration, and progress bar.",
+      "props_summary": "episodeNumber: Float, title: String?, coverUrl: String?, progress: Float, isWatched: Boolean, onClick: () -> Unit"
+    },
+    {
+      "name": "CinematicFilterChip",
+      "file_path": "app/src/main/java/eu/kanade/presentation/theme/CinematicComponents.kt",
+      "category": "Chip",
+      "description": "Toggable pill filter chip with active indigo tint and smooth color animation on selection.",
+      "props_summary": "text: String, selected: Boolean, onClick: () -> Unit, leadingIcon: ImageVector?"
+    },
+    {
+      "name": "RatingBadge",
+      "file_path": "app/src/main/java/eu/kanade/presentation/theme/CinematicComponents.kt",
+      "category": "Badge",
+      "description": "Translucent badge with star glyph and formatted score (e.g. 8.4) for media posters.",
+      "props_summary": "score: Double, modifier: Modifier"
+    },
+    {
+      "name": "UnreadCounterBadge",
+      "file_path": "app/src/main/java/eu/kanade/presentation/theme/CinematicComponents.kt",
+      "category": "Badge",
+      "description": "Pill indicator displaying unwatched episode count with primary indigo container.",
+      "props_summary": "count: Int, modifier: Modifier"
+    },
+    {
+      "name": "CinematicLinearProgressIndicator",
+      "file_path": "app/src/main/java/eu/kanade/presentation/theme/CinematicComponents.kt",
+      "category": "Indicator",
+      "description": "Slim horizontal progress bar indicating watched percentage with rounded end caps.",
+      "props_summary": "progress: Float, modifier: Modifier"
+    },
+    {
+      "name": "StitchNavigationBar",
+      "file_path": "app/src/main/java/eu/kanade/tachiyomi/ui/home/HomeScreen.kt",
+      "category": "Navigation",
+      "description": "Floating pill dock (64dp height, 32dp corner radius) hovering above screen content with backdrop blur.",
+      "props_summary": "tabs: List<Tab>, selectedTab: Tab, onTabSelected: (Tab) -> Unit, modifier: Modifier"
+    },
+    {
+      "name": "FloatingDockItem",
+      "file_path": "app/src/main/java/eu/kanade/tachiyomi/ui/home/HomeScreen.kt",
+      "category": "Navigation",
+      "description": "Interactive item inside StitchNavigationBar with animated scale and icon color transition.",
+      "props_summary": "tab: Tab, isSelected: Boolean, onClick: () -> Unit"
+    },
+    {
+      "name": "AnimeSpotlightCarousel",
+      "file_path": "app/src/main/java/eu/kanade/tachiyomi/ui/home/HomeTab.kt",
+      "category": "Carousel",
+      "description": "Auto-advancing hero banner carousel featuring featured anime with blurred backdrop reflection.",
+      "props_summary": "items: List<Anime>, onAnimeClick: (Long) -> Unit"
+    },
+    {
+      "name": "AnimeHeroBanner",
+      "file_path": "app/src/main/java/eu/kanade/tachiyomi/ui/home/HomeTab.kt",
+      "category": "Hero",
+      "description": "Wide banner displaying anime poster, synopsis gradient scrim, rating, and Quick Play button.",
+      "props_summary": "anime: Anime, onPlayClick: () -> Unit, onDetailsClick: () -> Unit"
+    },
+    {
+      "name": "ContinueWatchingRail",
+      "file_path": "app/src/main/java/eu/kanade/tachiyomi/ui/home/HomeTab.kt",
+      "category": "Rail",
+      "description": "Horizontal rail of in-progress anime episodes with resume play overlay button and progress bar.",
+      "props_summary": "episodes: List<ResumeEpisode>, onEpisodeClick: (ResumeEpisode) -> Unit"
+    },
+    {
+      "name": "AnimeContentRail",
+      "file_path": "app/src/main/java/eu/kanade/tachiyomi/ui/home/HomeTab.kt",
+      "category": "Rail",
+      "description": "Horizontal scroll list of AnimePosterCard items with title header and 'See All' action.",
+      "props_summary": "title: String, items: List<Anime>, onAnimeClick: (Long) -> Unit, onSeeAllClick: (() -> Unit)?"
+    },
+    {
+      "name": "AnimeRankedContentRail",
+      "file_path": "app/src/main/java/eu/kanade/tachiyomi/ui/home/HomeTab.kt",
+      "category": "Rail",
+      "description": "Horizontal rail with oversized typography rank numbers (1 to 10) behind anime posters.",
+      "props_summary": "title: String, items: List<Anime>, onAnimeClick: (Long) -> Unit"
+    },
+    {
+      "name": "AnimeFeedbackButtons",
+      "file_path": "app/src/main/java/eu/kanade/presentation/entries/anime/components/AnimeFeedbackButtons.kt",
+      "category": "Feedback",
+      "description": "Animated Thumbs-Up / Thumbs-Down recommendation feedback toggles for series.",
+      "props_summary": "animeId: Long, currentFeedback: FeedbackState?, onFeedbackChanged: (FeedbackState) -> Unit"
+    },
+    {
+      "name": "EpisodeFeedbackButtons",
+      "file_path": "app/src/main/java/eu/kanade/presentation/entries/anime/components/EpisodeFeedbackButtons.kt",
+      "category": "Feedback",
+      "description": "Micro feedback buttons within episode list items for rating specific episodes.",
+      "props_summary": "episodeId: Long, onFeedback: (FeedbackState) -> Unit"
+    },
+    {
+      "name": "CinematicEmptyState",
+      "file_path": "app/src/main/java/eu/kanade/presentation/theme/CinematicComponents.kt",
+      "category": "Status",
+      "description": "Centered empty illustration or glyph with contextual message and optional call-to-action button.",
+      "props_summary": "message: String, icon: ImageVector, actionLabel: String?, onAction: (() -> Unit)?"
+    },
+    {
+      "name": "CinematicErrorState",
+      "file_path": "app/src/main/java/eu/kanade/presentation/theme/CinematicComponents.kt",
+      "category": "Status",
+      "description": "Error banner with error message and Retry button with spring press feedback.",
+      "props_summary": "errorMessage: String, onRetry: () -> Unit"
+    }
+  ],
+  "navigation_edges": [
+    {
+      "source": "MainActivity",
+      "destination": "AuthScreen",
+      "trigger": "Application launch when user unauthenticated and guest mode inactive",
+      "type": "voyager_push",
+      "parameters": "authMode = AuthMode.WELCOME"
+    },
+    {
+      "source": "AuthScreen",
+      "destination": "HomeScreen",
+      "trigger": "Successful login, signup, or 'Continue as Guest' selection",
+      "type": "voyager_replace",
+      "parameters": "none"
+    },
+    {
+      "source": "HomeScreen",
+      "destination": "HomeTab",
+      "trigger": "Tap dock icon 0",
+      "type": "tab_switch",
+      "parameters": "index = 0"
+    },
+    {
+      "source": "HomeScreen",
+      "destination": "DiscoveryTab",
+      "trigger": "Tap dock icon 1",
+      "type": "tab_switch",
+      "parameters": "index = 1"
+    },
+    {
+      "source": "HomeScreen",
+      "destination": "SearchTab",
+      "trigger": "Tap dock icon 2",
+      "type": "tab_switch",
+      "parameters": "index = 2"
+    },
+    {
+      "source": "HomeScreen",
+      "destination": "AnimeLibraryTab",
+      "trigger": "Tap dock icon 3",
+      "type": "tab_switch",
+      "parameters": "index = 3"
+    },
+    {
+      "source": "HomeScreen",
+      "destination": "ScheduleTab",
+      "trigger": "Tap dock icon 4",
+      "type": "tab_switch",
+      "parameters": "index = 4"
+    },
+    {
+      "source": "HomeTab",
+      "destination": "AnimeScreen",
+      "trigger": "Click anime poster card in carousel or rail",
+      "type": "voyager_push",
+      "parameters": "animeId: Long"
+    },
+    {
+      "source": "DiscoveryTab",
+      "destination": "AnimeScreen",
+      "trigger": "Click anime poster card in discovery grid",
+      "type": "voyager_push",
+      "parameters": "animeId: Long"
+    },
+    {
+      "source": "SearchTab",
+      "destination": "AnimeScreen",
+      "trigger": "Click search result card",
+      "type": "voyager_push",
+      "parameters": "animeId: Long"
+    },
+    {
+      "source": "AnimeLibraryTab",
+      "destination": "AnimeScreen",
+      "trigger": "Click library item",
+      "type": "voyager_push",
+      "parameters": "animeId: Long"
+    },
+    {
+      "source": "ScheduleTab",
+      "destination": "AnimeScreen",
+      "trigger": "Click schedule episode card",
+      "type": "voyager_push",
+      "parameters": "animeId: Long"
+    },
+    {
+      "source": "AnimeScreen",
+      "destination": "PlayerActivity",
+      "trigger": "Click 'Resume' / 'Play' hero button or specific episode row",
+      "type": "intent",
+      "parameters": "animeId: Long, episodeId: Long"
+    },
+    {
+      "source": "HomeTab",
+      "destination": "PlayerActivity",
+      "trigger": "Click episode card in Continue Watching rail",
+      "type": "intent",
+      "parameters": "animeId: Long, episodeId: Long"
+    },
+    {
+      "source": "HomeTab",
+      "destination": "SettingsMainScreen",
+      "trigger": "Click settings icon in HomeHeader",
+      "type": "voyager_push",
+      "parameters": "none"
+    },
+    {
+      "source": "SearchTab",
+      "destination": "SearchFilterSheet",
+      "trigger": "Click filter icon next to search bar",
+      "type": "bottom_sheet",
+      "parameters": "currentFilterState"
+    },
+    {
+      "source": "AnimeLibraryTab",
+      "destination": "AnimeLibrarySettingsDialog",
+      "trigger": "Click filter/sort button in library toolbar",
+      "type": "dialog",
+      "parameters": "none"
+    },
+    {
+      "source": "AnimeLibraryTab",
+      "destination": "CategoriesTab",
+      "trigger": "Overflow menu -> Edit Categories",
+      "type": "voyager_push",
+      "parameters": "none"
+    },
+    {
+      "source": "SettingsMainScreen",
+      "destination": "SettingsAccountScreen",
+      "trigger": "Click account hero card",
+      "type": "voyager_push",
+      "parameters": "none"
+    },
+    {
+      "source": "SettingsMainScreen",
+      "destination": "SettingsAppearanceScreen",
+      "trigger": "Click Appearance category row",
+      "type": "voyager_push",
+      "parameters": "none"
+    },
+    {
+      "source": "SettingsMainScreen",
+      "destination": "SettingsSecurityScreen",
+      "trigger": "Click Security category row",
+      "type": "voyager_push",
+      "parameters": "none"
+    },
+    {
+      "source": "SettingsMainScreen",
+      "destination": "SettingsDataScreen",
+      "trigger": "Click Data & Storage category row",
+      "type": "voyager_push",
+      "parameters": "none"
+    },
+    {
+      "source": "SettingsMainScreen",
+      "destination": "AboutScreen",
+      "trigger": "Click About category row",
+      "type": "voyager_push",
+      "parameters": "none"
+    },
+    {
+      "source": "PlayerActivity",
+      "destination": "QualitySheet",
+      "trigger": "Click quality settings button in top bar",
+      "type": "bottom_sheet",
+      "parameters": "availableQualities"
+    },
+    {
+      "source": "PlayerActivity",
+      "destination": "AudioTracksSheet",
+      "trigger": "Click audio track button",
+      "type": "bottom_sheet",
+      "parameters": "audioTracks"
+    },
+    {
+      "source": "PlayerActivity",
+      "destination": "SubtitleTracksSheet",
+      "trigger": "Click subtitle button",
+      "type": "bottom_sheet",
+      "parameters": "subtitleTracks"
+    },
+    {
+      "source": "PlayerActivity",
+      "destination": "PlayerEpisodeDrawer",
+      "trigger": "Click playlist button in bottom bar",
+      "type": "drawer",
+      "parameters": "episodeList"
+    },
+    {
+      "source": "HistoriesTab",
+      "destination": "AnimeLibraryTab",
+      "trigger": "RedirectLegacyHistoryTab() invoked on tab build",
+      "type": "tab_switch",
+      "parameters": "target = AnimeLibraryTab"
+    }
+  ],
+  "user_flows": [
+    {
+      "flow_id": "flow_first_time_onboarding",
+      "name": "First Time Launch & Guest / Auth Flow",
+      "steps": [
+        "User opens app -> MainActivity checks authentication session.",
+        "No active session found -> Navigate to AuthScreen with AuthMode.WELCOME.",
+        "User chooses between Sign In, Sign Up, or 'Continue as Guest'.",
+        "If Sign In selected: form expands with email and password inputs.",
+        "On submission, token verified -> AuthScreen navigates to HomeScreen.",
+        "If Guest selected: anonymous local session created -> navigates to HomeScreen."
+      ]
+    },
+    {
+      "flow_id": "flow_discover_and_stream",
+      "name": "Discover, Select and Stream Anime",
+      "steps": [
+        "User is on HomeTab -> scrolls through AnimeSpotlightCarousel and Trending rails.",
+        "User taps an anime poster -> App transitions to AnimeScreen via Voyager push.",
+        "Anime details load with parallax backdrop, title, synopsis, rating, and season/episode list.",
+        "User taps 'Resume' hero button or a specific episode item from the list.",
+        "PlayerActivity launches full screen, initializes MPV decoder, and displays PlayerControls.",
+        "User controls playback via double tap seek, scrub bar, or adjusts quality via QualitySheet.",
+        "User exits player -> returns seamlessly to AnimeScreen with updated watch progress."
+      ]
+    },
+    {
+      "flow_id": "flow_search_filter_and_group",
+      "name": "Global Search & Advanced Filtering Flow",
+      "steps": [
+        "User selects SearchTab on floating dock.",
+        "User inputs query into SearchInputField; debounce queries active sources.",
+        "User taps filter icon -> SearchFilterSheet opens from bottom.",
+        "User selects Genre chips (e.g. Action, Sci-Fi), sets Status to Completed, taps Apply.",
+        "Search results update reactively, grouped into distinct franchises via AnimeSeriesGrouper.",
+        "User taps franchise entry to open AnimeScreen."
+      ]
+    },
+    {
+      "flow_id": "flow_library_management",
+      "name": "Library Organization & Category Management",
+      "steps": [
+        "User navigates to AnimeLibraryTab.",
+        "User browses anime grouped under category tabs ('Watching', 'Plan to Watch', 'Completed').",
+        "User opens AnimeLibrarySettingsDialog to switch view between Compact Grid and Detailed List.",
+        "User long-presses an anime entry to enter Multi-Select Action Mode.",
+        "User selects multiple anime and opens ChangeCategoryDialog to reassign categories in batch.",
+        "User confirms, and library lists update immediately."
+      ]
+    },
+    {
+      "flow_id": "flow_schedule_airing_reminder",
+      "name": "Broadcast Schedule & Notification Reminder Flow",
+      "steps": [
+        "User navigates to ScheduleTab.",
+        "Horizontal date carousel highlights current weekday.",
+        "Chronological release schedule displays anime premiering or releasing today.",
+        "User taps ScheduleNotificationBellButton on an upcoming episode.",
+        "ScheduleNotificationDialog opens with options for 15m, 1h, or exact broadcast alerts.",
+        "User confirms; system sets local WorkManager alarm for notification dispatch."
+      ]
+    }
+  ],
+  "design_tokens": {
+    "color_palette": {
+      "ObsidianBg": "#111319",
+      "ObsidianSurface": "#191B22",
+      "ObsidianSurfaceElevated": "#1E1F26",
+      "ObsidianBorder": "#2A2C36",
+      "ObsidianScrim": "#000000CC",
+      "IndigoAccent": "#5D5FEF",
+      "IndigoAccentLight": "#D2BBFF",
+      "TextPrimary": "#E2E2EB",
+      "TextSecondary": "#90909A",
+      "TextTertiary": "#5C5D66",
+      "GoldRating": "#FFB800",
+      "SuccessGreen": "#4CAF50",
+      "ErrorRed": "#FF5252"
+    },
+    "spacing_scale_dp": [0, 2, 4, 8, 12, 16, 20, 24, 32, 48, 64],
+    "corner_radii_dp": {
+      "None": 0,
+      "Small": 4,
+      "Medium": 8,
+      "Card": 12,
+      "Large": 16,
+      "FloatingDock": 32,
+      "Pill": 999
+    },
+    "elevation_levels_dp": {
+      "Flat": 0,
+      "Card": 2,
+      "FloatingDock": 8,
+      "Sheet": 16,
+      "Dialog": 24
+    },
+    "typography": {
+      "font_family": "Inter",
+      "styles": [
+        {"name": "DisplayLarge", "fontSize": "32sp", "fontWeight": "Bold", "lineHeight": "40sp"},
+        {"name": "HeadlineMedium", "fontSize": "22sp", "fontWeight": "SemiBold", "lineHeight": "28sp"},
+        {"name": "TitleMedium", "fontSize": "16sp", "fontWeight": "Medium", "lineHeight": "24sp"},
+        {"name": "BodyLarge", "fontSize": "16sp", "fontWeight": "Normal", "lineHeight": "24sp"},
+        {"name": "BodyMedium", "fontSize": "14sp", "fontWeight": "Normal", "lineHeight": "20sp"},
+        {"name": "LabelLarge", "fontSize": "14sp", "fontWeight": "Medium", "lineHeight": "20sp"},
+        {"name": "LabelSmall", "fontSize": "11sp", "fontWeight": "Medium", "lineHeight": "16sp"}
+      ]
+    },
+    "motion_timing_ms": {
+      "DurationPress": 100,
+      "DurationRelease": 180,
+      "DurationTab": 220,
+      "DurationNavigation": 280,
+      "DurationFast": 160
+    },
+    "motion_scales": {
+      "PressScale": 0.98
+    }
+  },
+  "animation_definitions": {
+    "press_feedback": {
+      "name": "cinematicPressFeedback",
+      "description": "Custom Compose modifier scaling component down to 0.98f on pointer down, bouncing back with fastOutSlowIn spec on release.",
+      "spring_spec": "spring(dampingRatio = 0.7f, stiffness = Spring.StiffnessMedium)"
+    },
+    "tab_transition": {
+      "name": "tabFadeThrough",
+      "enter": "fadeIn(tween(220, easing = FastOutSlowInEasing))",
+      "exit": "fadeOut(tween(160, easing = FastOutLinearInEasing))"
+    },
+    "navigation_transition": {
+      "name": "cinematicScreenTransition",
+      "enter": "slideInHorizontally(tween(280)) + fadeIn(tween(200))",
+      "exit": "slideOutHorizontally(tween(280)) + fadeOut(tween(200))"
+    }
+  }
+}

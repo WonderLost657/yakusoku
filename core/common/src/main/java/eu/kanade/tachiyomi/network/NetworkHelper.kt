@@ -20,6 +20,7 @@ class NetworkHelper(
     val cookieJar = AndroidCookieJar()
 
     private val clientBuilder: OkHttpClient.Builder = run {
+        val metadataCacheInterceptor = MetadataCacheInterceptor()
         val builder = OkHttpClient.Builder()
             .cookieJar(cookieJar)
             .connectTimeout(30, TimeUnit.SECONDS)
@@ -34,7 +35,8 @@ class NetworkHelper(
             )
             .addInterceptor(UncaughtExceptionInterceptor())
             .addInterceptor(BoundedRetryInterceptor())
-            .addInterceptor(MetadataCacheInterceptor())
+            .addInterceptor(metadataCacheInterceptor)
+            .addNetworkInterceptor(metadataCacheInterceptor.asNetworkInterceptor())
             .addInterceptor(UserAgentInterceptor(::defaultUserAgentProvider))
 
         if (preferences.verboseLogging().get()) {

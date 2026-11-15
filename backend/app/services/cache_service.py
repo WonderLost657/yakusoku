@@ -62,8 +62,8 @@ class CacheService:
         self._redis_client = None
         self._is_connected = False
         self._connection_logged = False
-        self._locks: Dict[str, asyncio.Lock] = {}
         self._locks_guard = asyncio.Lock()
+        self._in_flight: Dict[str, asyncio.Future] = {}
         self.telemetry = CacheTelemetry()
 
     async def _get_redis(self):
@@ -227,38 +227,53 @@ class CacheService:
         jitter: bool = True,
     ) -> Any:
         """
-        Cache-aside pattern with single-flight locking to prevent cache stampedes.
-        Multiple concurrent requests for the exact same key will coalesce, with only
-        the first executing the producer coroutine.
+        Cache-aside pattern with single-flight coalescing to prevent cache stampedes.
+        Multiple concurrent coroutines in this process requesting the exact same key coalesce
+        on a single in-flight execution, preventing thundering herds.
         """
         # 1. Fast path: check cache without locking
         cached = await self.get(namespace, key)
         if cached is not None:
             return cached
 
-        # 2. Acquire per-key lock for single-flight resolution
+        # 2. In-flight single-flight resolution
         full_key = self.build_key(namespace, key)
         async with self._locks_guard:
-            if full_key not in self._locks:
-                self._locks[full_key] = asyncio.Lock()
-            key_lock = self._locks[full_key]
-
-        async with key_lock:
-            # Re-check cache in case another task populated it while waiting
+            # Re-check cache in case another task populated it
             cached = await self.get(namespace, key)
             if cached is not None:
                 return cached
 
-            # Execute producer
+            if full_key in self._in_flight:
+                fut = self._in_flight[full_key]
+                is_leader = False
+            else:
+                loop = asyncio.get_running_loop()
+                fut = loop.create_future()
+                self._in_flight[full_key] = fut
+                is_leader = True
+
+        if not is_leader:
+            return await fut
+
+        try:
             result = producer()
             if asyncio.iscoroutine(result):
                 result = await result
 
-            # Populate cache asynchronously
             if result is not None:
                 await self.set(namespace, key, result, ttl_seconds=ttl_seconds, jitter=jitter)
 
+            if not fut.done():
+                fut.set_result(result)
             return result
+        except BaseException as e:
+            if not fut.done():
+                fut.set_exception(e)
+            raise
+        finally:
+            async with self._locks_guard:
+                self._in_flight.pop(full_key, None)
 
     async def get_health_status(self) -> Dict[str, Any]:
         """

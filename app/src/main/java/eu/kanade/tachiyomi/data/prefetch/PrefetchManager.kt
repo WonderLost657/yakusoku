@@ -23,6 +23,7 @@ import coil3.request.Priority
 import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.tachiyomi.metadata.anilist.AnilistMetadataService
 import eu.kanade.tachiyomi.ui.home.HomeMediaItem
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -34,6 +35,7 @@ import logcat.LogPriority
 import tachiyomi.core.common.util.system.logcat
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
+import java.util.Collections
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -47,6 +49,8 @@ import java.util.concurrent.ConcurrentHashMap
  * - In-flight deduplication (never duplicate requests)
  * - Data Saver compliance (suppresses poster preloading on metered or data saver modes)
  * - Non-blocking speculative execution (failures are silently dropped, never impacting UI)
+ * - Unavailable images / IDs tracked in bounded negative caches to prevent repeated retries
+ * - Cancelable on navigation / screen exit
  */
 class PrefetchManager(
     private val context: Context,
@@ -58,6 +62,8 @@ class PrefetchManager(
 
     private val prefetchScope = CoroutineScope(SupervisorJob() + dispatcher)
     private val inFlightPrefetches = ConcurrentHashMap<String, Job>()
+    private val failedImageUrls = Collections.newSetFromMap(ConcurrentHashMap<String, Boolean>())
+    private val failedAnilistIds = Collections.newSetFromMap(ConcurrentHashMap<Int, Boolean>())
 
     /**
      * Prefetch metadata and poster artwork for top Home spotlight and search candidates.
@@ -75,21 +81,43 @@ class PrefetchManager(
             val job = prefetchScope.launch {
                 try {
                     // 1. Speculatively prefetch poster into Coil disk/memory cache if data saver is off
-                    if (!dataSaverActive && !item.coverUrl.isNullOrBlank()) {
+                    val coverUrl = item.coverUrl
+                    if (!dataSaverActive && !coverUrl.isNullOrBlank() && !failedImageUrls.contains(coverUrl)) {
                         val request = ImageRequest.Builder(context)
-                            .data(item.coverUrl)
+                            .data(coverUrl)
                             .priority(Priority.LOW)
+                            .listener(
+                                onError = { _, result ->
+                                    if (failedImageUrls.size < 500) {
+                                        failedImageUrls.add(coverUrl)
+                                    }
+                                    logcat(LogPriority.DEBUG, result.throwable) {
+                                        "Speculative image prefetch failed for ${item.title}"
+                                    }
+                                },
+                            )
                             .build()
                         imageLoader.enqueue(request)
                     }
 
-                    // 2. Speculatively warm AniList metadata if anilistId is known
+                    // 2. Speculatively warm AniList metadata if anilistId is known and hasn't failed
                     val anilistId = item.anilistId
-                    if (anilistId != null && anilistId > 0) {
-                        runCatching {
+                    if (anilistId != null && anilistId > 0 && !failedAnilistIds.contains(anilistId)) {
+                        try {
                             anilistMetadataService.getAnimeById(anilistId)
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            if (failedAnilistIds.size < 500) {
+                                failedAnilistIds.add(anilistId)
+                            }
+                            logcat(LogPriority.DEBUG, e) {
+                                "Speculative AniList metadata prefetch failed for id $anilistId"
+                            }
                         }
                     }
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     logcat(LogPriority.DEBUG, e) { "Speculative prefetch skipped for ${item.title}" }
                 } finally {
@@ -108,4 +136,8 @@ class PrefetchManager(
         prefetchScope.coroutineContext[Job]?.cancelChildren()
         inFlightPrefetches.clear()
     }
+
+    internal fun inFlightCount(): Int = inFlightPrefetches.size
+    internal fun failedImagesCount(): Int = failedImageUrls.size
+    internal fun failedAnilistIdsCount(): Int = failedAnilistIds.size
 }

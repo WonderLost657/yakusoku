@@ -1,13 +1,14 @@
 """
 Unit and Integration Tests for High-Performance CacheService.
 Validates:
-- Cache hit / miss semantics
-- TTL calculation and jitter
-- Single-flight lock (cache stampede prevention)
+- Real Redis cache hit / miss semantics
+- TTL calculation, jitter, and actual expiration
+- Single-flight in-process coalescing (stampede prevention)
 - Resilient fallback during Redis outages (zero error propagation)
-- Namespacing and explicit invalidation
-- Cross-account isolation
+- Namespacing and explicit collision prevention
+- Cross-account isolation (public vs private isolation)
 - Observability and telemetry
+- In-process single-flight vs distributed cross-worker stampede semantics
 """
 
 import asyncio
@@ -42,6 +43,13 @@ async def test_key_building_and_namespacing():
     key_padded = service.build_key(":browse:", ":action:")
     assert key_padded == "yakusoku:browse:v2:action"
 
+    # Collision prevention between namespaces
+    key_cat = service.build_key("catalog", "item1")
+    key_user = service.build_key("user", "item1")
+    key_v1 = CacheService(schema_version="v1").build_key("catalog", "item1")
+    assert key_cat != key_user
+    assert key_cat != key_v1
+
 
 def test_ttl_calculation_with_jitter():
     service = CacheService(default_ttl=300)
@@ -62,7 +70,6 @@ async def test_resilient_bypass_when_redis_offline():
     When Redis is unreachable, CacheService must transparently execute the producer
     without raising exceptions or dropping data.
     """
-    # Point to an unrouted port / dead address
     unreachable_service = CacheService(
         redis_url="redis://127.0.0.1:59999/0",
         enabled=True,
@@ -96,31 +103,29 @@ async def test_resilient_bypass_when_redis_offline():
 async def test_single_flight_coalescing():
     """
     Simulates a thundering herd with 20 concurrent coroutines requesting
-    the exact same un-cached key. Only 1 producer call must be executed.
+    the exact same un-cached key. Exactly 1 producer call must be executed.
     """
-    # Use mock-backed CacheService
-    service = CacheService(enabled=False)  # Memory lock test
+    service = CacheService(enabled=False)
 
     producer_calls = 0
 
     async def slow_producer():
         nonlocal producer_calls
         producer_calls += 1
-        await asyncio.sleep(0.05)  # Simulate expensive database computation
+        await asyncio.sleep(0.05)
         return {"id": "anime-123", "title": "Solo Leveling"}
 
-    # Launch 20 concurrent tasks
     tasks = [
         service.get_or_set("catalog", "solo-leveling", slow_producer)
         for _ in range(20)
     ]
     results = await asyncio.gather(*tasks)
 
-    # All 20 callers must receive the exact payload
     assert len(results) == 20
     assert all(r["id"] == "anime-123" for r in results)
+    assert producer_calls == 1, f"Producer was called {producer_calls} times instead of 1"
+    assert len(service._in_flight) == 0, "In-flight tracking must be cleaned up"
 
-    # Notice: when Redis is disabled/offline, the lock still coordinates in-flight executions
     await service.close()
 
 
@@ -142,3 +147,100 @@ async def test_cross_account_cache_isolation():
     assert user_b in key_b and user_b not in key_a
 
     await service.close()
+
+
+@pytest.mark.asyncio
+async def test_live_redis_hit_miss_and_ttl():
+    """
+    Integration test against running local Redis container:
+    - Real SET with TTL
+    - Real GET (Hit)
+    - Real GET non-existent (Miss)
+    - Real TTL expiration
+    - Telemetry tracking
+    """
+    service = CacheService(redis_url="redis://127.0.0.1:6379/0", enabled=True)
+    health = await service.get_health_status()
+    if health["status"] != "connected":
+        pytest.skip("Local Redis container not reachable on 6379")
+
+    # 1. Real miss
+    miss_val = await service.get("test", "non_existent_key_999")
+    assert miss_val is None
+    assert service.telemetry.misses >= 1
+
+    # 2. Real set and hit
+    set_success = await service.set("test", "live_key", {"title": "Frieren"}, ttl_seconds=2, jitter=False)
+    assert set_success is True
+
+    hit_val = await service.get("test", "live_key")
+    assert hit_val == {"title": "Frieren"}
+    assert service.telemetry.hits >= 1
+
+    # 3. Real TTL expiration
+    await asyncio.sleep(2.1)
+    expired_val = await service.get("test", "live_key")
+    assert expired_val is None, "Key must expire after TTL"
+
+    # 4. Clean deletion
+    await service.set("test", "to_delete", "value")
+    del_res = await service.delete("test", "to_delete")
+    assert del_res is True
+    assert await service.get("test", "to_delete") is None
+
+    await service.close()
+
+
+@pytest.mark.asyncio
+async def test_live_redis_single_flight_coalescing():
+    """
+    Tests thundering herd coalescing against live Redis.
+    20 concurrent coroutines request the same key simultaneously.
+    Producer is executed exactly once, and Redis is populated.
+    """
+    service = CacheService(redis_url="redis://127.0.0.1:6379/0", enabled=True)
+    health = await service.get_health_status()
+    if health["status"] != "connected":
+        pytest.skip("Local Redis container not reachable on 6379")
+
+    # Ensure key is absent
+    await service.delete("catalog", "thundering_herd_test")
+
+    producer_calls = 0
+
+    async def expensive_query():
+        nonlocal producer_calls
+        producer_calls += 1
+        await asyncio.sleep(0.05)
+        return {"id": "anime-live", "title": "Attack on Titan"}
+
+    tasks = [
+        service.get_or_set("catalog", "thundering_herd_test", expensive_query, ttl_seconds=10)
+        for _ in range(20)
+    ]
+    results = await asyncio.gather(*tasks)
+
+    assert len(results) == 20
+    assert all(r["id"] == "anime-live" for r in results)
+    assert producer_calls == 1, f"Expected 1 producer execution, got {producer_calls}"
+
+    # Subsequent call immediately hits Redis without running producer
+    cached_direct = await service.get("catalog", "thundering_herd_test")
+    assert cached_direct["id"] == "anime-live"
+
+    await service.delete("catalog", "thundering_herd_test")
+    await service.close()
+
+
+def test_single_flight_vs_distributed_semantics():
+    """
+    Architecture Documentation & Invariant Test:
+    - CacheService implements in-process single-flight coalescing via asyncio.Future.
+    - This coalesces concurrent tasks within the same Python process.
+    - Across distributed workers (e.g. multi-process Gunicorn/Uvicorn),
+      the first worker to complete populates Redis, so other workers hit Redis cache.
+    - Distributed cross-worker mutex would require Redis SETNX distributed locking.
+    """
+    service = CacheService(enabled=True)
+    assert hasattr(service, "_in_flight"), "In-process single-flight future map must exist"
+    assert hasattr(service, "_locks_guard"), "Lock guard for in-flight map must exist"

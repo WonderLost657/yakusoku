@@ -34,6 +34,7 @@ import eu.kanade.tachiyomi.ui.home.HomeMediaItem
 import tachiyomi.domain.entries.anime.model.AnimeUpdate
 import tachiyomi.domain.entries.anime.model.getAnilistId
 import tachiyomi.domain.entries.anime.model.withAnilistId
+import eu.kanade.tachiyomi.data.prefetch.PrefetchManager
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -46,6 +47,8 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
@@ -76,6 +79,7 @@ class SearchScreenModel(
     private val searchRanker: AnimeSearchRanker = AnimeSearchRanker(),
     private val seriesGrouper: AnimeSeriesGrouper = AnimeSeriesGrouper(),
     private val updateAnime: UpdateAnime? = runCatching { Injekt.get<UpdateAnime>() }.getOrNull(),
+    private val prefetchManager: PrefetchManager? = runCatching { Injekt.get<PrefetchManager>() }.getOrNull(),
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val defaultDispatcher: CoroutineDispatcher = if (ioDispatcher == Dispatchers.IO) Dispatchers.Default else ioDispatcher,
     scope: CoroutineScope? = null,
@@ -99,6 +103,7 @@ class SearchScreenModel(
         ++searchGeneration
         mutableState.update { it.copy(query = newQuery) }
         searchJob?.cancel()
+        prefetchManager?.cancelAll()
 
         if (newQuery.isBlank() && state.value.filters.isEmpty) {
             loadSuggestions()
@@ -207,10 +212,27 @@ class SearchScreenModel(
             val expanded = anilistResults.associateBy { it.id }.toMutableMap()
             val missingIds = animeKaiResults.mapNotNull { it.getSourceAnilistId() }.distinct().filterNot { it in expanded }
             if (missingIds.isNotEmpty()) {
+                val enrichmentSemaphore = Semaphore(MAX_CONCURRENT_ENRICHMENT_REQUESTS)
+                val inFlightIds = mutableSetOf<Int>()
+
                 val fetchedMedia = coroutineScope {
-                    missingIds.map { id ->
+                    missingIds.mapNotNull { id ->
+                        if (!inFlightIds.add(id)) return@mapNotNull null
                         async(ioDispatcher) {
-                            runCatching { anilistMetadataService.getAnimeById(id) }.getOrNull()
+                            try {
+                                enrichmentSemaphore.withPermit {
+                                    coroutineContext.ensureActive()
+                                    if (generation != searchGeneration) {
+                                        throw CancellationException("Search generation changed")
+                                    }
+                                    anilistMetadataService.getAnimeById(id)
+                                }
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (e: Exception) {
+                                logcat(LogPriority.WARN, e) { "Recoverable failure enriching AniList ID $id" }
+                                null
+                            }
                         }
                     }.awaitAll().filterNotNull()
                 }
@@ -246,6 +268,7 @@ class SearchScreenModel(
                         error = null,
                     )
                 }
+                prefetchManager?.prefetchMediaItems(groupedResults, limit = 4)
             }
         } catch (e: Exception) {
             if (e is CancellationException) throw e
@@ -550,6 +573,16 @@ class SearchScreenModel(
     }
     private fun normalizeTitle(title: String): String {
         return title.lowercase().replace(Regex("[^a-z0-9]"), "")
+    }
+
+    override fun onDispose() {
+        searchJob?.cancel()
+        prefetchManager?.cancelAll()
+        super.onDispose()
+    }
+
+    companion object {
+        const val MAX_CONCURRENT_ENRICHMENT_REQUESTS = 4
     }
 }
 
