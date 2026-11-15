@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="startup_migration_error">Unable to finish preparing Yakusoku. Please restart the app.</string>
+</resources>

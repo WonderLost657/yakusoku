@@ -116,7 +116,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 import logcat.LogPriority
 import mihon.core.migration.Migrator
@@ -166,8 +165,6 @@ class MainActivity : BaseActivity() {
 
         super.onCreate(savedInstanceState)
 
-        val didMigration = Migrator.awaitAndRelease()
-
         // Do not let the launcher create a new activity http://stackoverflow.com/questions/16283079
         if (!isTaskRoot) {
             finish()
@@ -175,6 +172,18 @@ class MainActivity : BaseActivity() {
         }
 
         setComposeContent {
+            // Database-dependent content is not composed until the application-owned
+            // migration completes. Recreation cancels only this waiter, not migration.
+            val migration = eu.kanade.presentation.startup.rememberStartupMigration()
+            if (migration == null) {
+                tachiyomi.presentation.core.screens.LoadingScreen()
+                return@setComposeContent
+            }
+            if (migration.isFailure) {
+                Text(stringResource(eu.kanade.tachiyomi.R.string.startup_migration_error))
+                return@setComposeContent
+            }
+            val didMigration = migration.getOrNull() == true
             val context = LocalContext.current
 
             var incognito by remember { mutableStateOf(getMangaIncognitoState.await(null)) }
@@ -330,6 +339,7 @@ class MainActivity : BaseActivity() {
 
         if (isLaunch && libraryPreferences.autoClearItemCache().get()) {
             lifecycleScope.launchIO {
+                Migrator.await()
                 chapterCache.clear()
             }
         }
@@ -341,13 +351,19 @@ class MainActivity : BaseActivity() {
                 val animeId = savedInstanceState?.getLong(SAVED_STATE_ANIME_KEY)
                 val episodeId = savedInstanceState?.getLong(SAVED_STATE_EPISODE_KEY)
 
-                if (animeId != null && episodeId != null) {
-                    runBlocking {
-                        ExternalIntents.externalIntents.initAnime(animeId, episodeId)
+                lifecycleScope.launch {
+                    try {
+                        Migrator.await()
+                        if (animeId != null && episodeId != null) {
+                            ExternalIntents.externalIntents.initAnime(animeId, episodeId)
+                        }
+                        ExternalIntents.externalIntents.onActivityResult(result.data)
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        logcat(LogPriority.ERROR, e)
                     }
                 }
-
-                ExternalIntents.externalIntents.onActivityResult(result.data)
             }
         }
     }
@@ -498,7 +514,7 @@ class MainActivity : BaseActivity() {
 
                     val screenType = intent.getStringExtra(INTENT_SEARCH_TYPE).orEmpty()
                         .ifBlank { "ANIME" }
-                        .let(DeepLinkScreenType::valueOf)
+                        .let { type -> DeepLinkScreenType.entries.firstOrNull { it.name == type } ?: DeepLinkScreenType.ANIME }
 
                     when (screenType) {
                         DeepLinkScreenType.MANGA -> {

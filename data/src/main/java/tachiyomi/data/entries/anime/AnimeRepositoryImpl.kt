@@ -215,7 +215,7 @@ class AnimeRepositoryImpl(
                     animeId = value.id,
                     updateStrategy = value.updateStrategy?.let(AnimeUpdateStrategyColumnAdapter::encode),
                     version = value.version,
-                    isSyncing = 0,
+                    isSyncing = if (value.fromSync) 1 else 0,
                     fetchType = value.fetchType?.let(FetchTypeColumnAdapter::encode),
                     parentId = value.parentId,
                     seasonFlags = value.seasonFlags,
@@ -223,6 +223,7 @@ class AnimeRepositoryImpl(
                     seasonSourceOrder = value.seasonSourceOrder,
                     memo = value.memo?.let(MemoColumnAdapter::encode),
                 )
+                if (value.fromSync) animesQueries.clearSyncFlag(value.id)
             }
         }
     }

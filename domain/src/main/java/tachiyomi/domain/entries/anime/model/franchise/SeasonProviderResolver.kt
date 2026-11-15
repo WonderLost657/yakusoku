@@ -184,7 +184,7 @@ class SeasonProviderResolver(
             if (!relevant) return null
             val format = Regex("(?i)(?:^|[|\\n])\\s*(?:\\*\\*)?Type:?(?:\\*\\*)?\\s*:?\\s*(TV|MOVIE|OVA|ONA|SPECIAL)")
                 .find(actual.description.orEmpty())?.groupValues?.get(1)
-            if (format != null && target.format != null && format.uppercase().removeSuffix("_SHORT") != target.format.uppercase().removeSuffix("_SHORT")) return null
+            if (format != null && target.format != null && !isFormatCompatible(format, target.format)) return null
             val raw = normalizedProviderEpisodes(actual.title,
                 session.get<List<SEpisode>>(scope + "episodes:" + actual.url)
                     ?: timings.measure("episode_retrieval") { providerCall { source.getEpisodeList(actual.copy()) } }
@@ -214,9 +214,14 @@ class SeasonProviderResolver(
             val aggregate = layout.layout in listOf(CatalogLayout.MERGED_SEASON, CatalogLayout.ABSOLUTE_ROOT)
             val entryPart = FranchiseOffsetCalculator.parseSeasonPart(actual.title)
             val targetPart = FranchiseOffsetCalculator.parseSeasonPart(target.title)
-            if (!aggregate && ((entryPart.seasonNumber != null && targetPart.seasonNumber != null &&
-                    entryPart.seasonNumber != targetPart.seasonNumber) ||
-                (entryPart.partNumber != null && targetPart.partNumber != null && entryPart.partNumber != targetPart.partNumber))) return null
+            val entryPartNum = entryPart.partNumber
+            val targetPartNum = targetPart.partNumber
+            if (!aggregate) {
+                if (entryPart.seasonNumber != null && targetPart.seasonNumber != null && entryPart.seasonNumber != targetPart.seasonNumber) return null
+                if (entryPartNum != null && targetPartNum != null && entryPartNum != targetPartNum) return null
+                if (entryPartNum != null && entryPartNum > 1 && (targetPartNum == null || targetPartNum == 1)) return null
+                if (targetPartNum != null && targetPartNum > 1 && (entryPartNum == null || entryPartNum == 1)) return null
+            }
             if (ids.any { it != targetId } && !aggregate) { timings.record("candidate_other_installment"); return null }
             if ((ids.contains(targetId) || userConfirmed) && layout.layout == null && raw.minOf { it.episode_number } == 1f &&
                 (target.episodes == null || raw.count { it.episode_number > 0 } <= target.episodes)) {
@@ -293,6 +298,7 @@ class SeasonProviderResolver(
         val queries = (targetAliases + graph.canonSeasons.firstOrNull()?.let(::aliases).orEmpty()).distinctBy(::normalizedSeasonAlias)
         val inspected = linkedMapOf<String, SeasonProviderChoice?>()
         val conflictingUrls = mutableSetOf<String>()
+        var targetQueryTruncated = false
         // Two searches at most; each source still uses its own HTTP rate-limit scheduler.
         // Finish the batch and inspect every known candidate before accepting a winner.
         for (batch in queries.chunked(2)) {
@@ -313,12 +319,15 @@ class SeasonProviderResolver(
                         pages.add(response)
                         if (!response.hasNextPage) break
                     }
-                    pages to failure
+                    Triple(query, pages, failure)
                 } }.awaitAll()
             }
-            for ((pages, failure) in responses) {
+            for ((query, pages, failure) in responses) {
                 if (failure != null) networkError = failure
-                if (pages.size == 2 && pages.last().hasNextPage) discoveryComplete = false
+                val isTargetQuery = targetAliases.any { normalizedSeasonAlias(it) == normalizedSeasonAlias(query) }
+                if (isTargetQuery && pages.size == 2 && pages.last().hasNextPage) {
+                    targetQueryTruncated = true
+                }
                 pages.flatMap { it.animes }.filter { it.url.isNotBlank() &&
                     (it.getAnilistId() == targetId || FranchiseIdentity.sameFranchiseTitle(it.title, targetAliases)) }
                     .forEach { candidate ->
@@ -332,18 +341,20 @@ class SeasonProviderResolver(
                         seeds.putIfAbsent(key, candidate)
                     }
             }
+            val hasTargetSeed = seeds.values.any { it.getAnilistId() == targetId || FranchiseIdentity.matchesTitle(it.title, targetAliases) }
+            discoveryComplete = !targetQueryTruncated || hasTargetSeed
             for ((key, seed) in seeds.entries.take(20)) {
                 if (key !in conflictingUrls && !inspected.containsKey(key)) inspected[key] = safeInspect(seed)
             }
             val conclusive = inspected.values.filterNotNull().filter { it.verified }
-            if (conclusive.size == 1 && networkError == null && discoveryComplete && seeds.size <= 20) {
+            if (conclusive.size == 1 && networkError == null && (discoveryComplete || conclusive.single().layout.layout == CatalogLayout.EXACT_PART) && seeds.size <= 20) {
                 return ready(graph, targetId, conclusive.single())
             }
         }
         val choices = inspected.values.filterNotNull()
         val verified = choices.filter { it.verified }
-        // An incomplete search cannot establish that a verified result is unambiguous.
-        if (verified.size == 1 && networkError == null && discoveryComplete && seeds.size <= 20) return ready(graph, targetId, verified.single())
+        // An incomplete search cannot establish that a verified result is unambiguous unless layout is EXACT_PART.
+        if (verified.size == 1 && networkError == null && (discoveryComplete || verified.single().layout.layout == CatalogLayout.EXACT_PART) && seeds.size <= 20) return ready(graph, targetId, verified.single())
         if (choices.isNotEmpty()) return SeasonProviderResult.Choose(choices)
         session.invalidate(scope) // Failed evidence must not turn an explicit retry into a cached failure.
         val err = networkError
@@ -352,7 +363,8 @@ class SeasonProviderResolver(
             val message = if (isTimeout) "Provider request timed out. Try again." else "Provider request failed. Try again."
             throw SeasonProviderException(message, err)
         }
-        if (!discoveryComplete) throw SeasonProviderException("Provider discovery was incomplete. Try again.")
+        val hasTargetSeed = seeds.values.any { it.getAnilistId() == targetId || FranchiseIdentity.matchesTitle(it.title, targetAliases) }
+        if (!discoveryComplete && !hasTargetSeed) throw SeasonProviderException("Provider discovery was incomplete. Try again.")
         if (seeds.isEmpty() || inspected.isEmpty() || inspected.values.all { it == null }) {
             throw SeasonProviderException("Could not find matching provider catalog for this season")
         }
@@ -422,6 +434,15 @@ internal fun normalizedSeasonAlias(value: String): String =
     java.text.Normalizer.normalize(value, java.text.Normalizer.Form.NFKC).lowercase(Locale.ROOT)
         .replace(Regex("[^\\p{L}\\p{N}]+"), " ").trim()
 
+internal fun isFormatCompatible(providerFormat: String?, targetFormat: String?): Boolean {
+    if (providerFormat == null || targetFormat == null) return true
+    val p = providerFormat.uppercase(Locale.ROOT).removeSuffix("_SHORT")
+    val t = targetFormat.uppercase(Locale.ROOT).removeSuffix("_SHORT")
+    if (p == t) return true
+    val episodic = setOf("TV", "ONA")
+    return p in episodic && t in episodic
+}
+
 /** Title is only a discriminator: independent release year, format and observed layout must agree. */
 private fun verifiedReleaseIdentity(anime: SAnime, target: FranchiseNode, graph: FranchiseGraph, raw: List<SEpisode>): Boolean {
     if (graph.integrity != GraphIntegrity.VALID) return false
@@ -443,7 +464,7 @@ private fun verifiedReleaseIdentity(anime: SAnime, target: FranchiseNode, graph:
     val matching = graph.canonSeasons.filter { node ->
         val nodeYear = node.seasonYear ?: node.startDate?.year
         (nodeYear == null || nodeYear == year) &&
-            (node.format == null || formatFields.isEmpty() || node.format.uppercase(Locale.ROOT) == format) &&
+            (node.format == null || formatFields.isEmpty() || isFormatCompatible(format, node.format)) &&
             FranchiseIdentity.matchesTitle(anime.title, aliases(node))
     }
     if (matching.singleOrNull()?.anilistId != target.anilistId) return false

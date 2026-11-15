@@ -409,4 +409,22 @@ class FranchiseOffsetCalculatorTest {
         assertTrue(o1?.isAbsoluteOffsetVerified == true)
         assertFalse(table.unverifiedInstallmentIds.contains(101))
     }
+    @Test fun `unparted first cour groups with explicit Part 2 independent of encounter order`() {
+        val first = node(501, "Show Season 3", episodes = 12)
+        val second = node(502, "Show Season 3 Part 2", episodes = 10)
+        for (ordered in listOf(listOf(first, second), listOf(second, first))) {
+            val offset = FranchiseOffsetCalculator.calculateOffsets(graph(ordered)).getOffsets(502)
+            assertEquals(12, offset?.courOffset)
+            assertTrue(offset?.isCourOffsetVerified == true)
+        }
+        val unknown = FranchiseOffsetCalculator.calculateOffsets(graph(listOf(first.copy(episodes = null), second))).getOffsets(502)
+        assertNull(unknown?.courOffset)
+        assertFalse(unknown?.isCourOffsetVerified == true)
+    }
+    @Test fun `isolated later part never claims a verified zero cour offset`() {
+        val offset = FranchiseOffsetCalculator.calculateOffsets(graph(listOf(node(502, "Show Season 3 Part 2")))).getOffsets(502)
+        assertNull(offset?.courOffset)
+        assertFalse(offset?.isCourOffsetVerified == true)
+    }
+
 }

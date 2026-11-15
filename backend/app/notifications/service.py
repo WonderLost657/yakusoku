@@ -61,31 +61,20 @@ class NotificationService:
         if not token:
             raise ValueError("Device token cannot be empty")
 
-        stmt = select(NotificationDevice).where(NotificationDevice.device_token == token)
-        res = await self.db.execute(stmt)
-        existing = res.scalar_one_or_none()
-
+        # Atomic upsert: duplicate/retried registration is safe across processes.
+        if self.db.get_bind().dialect.name == "postgresql":
+            from sqlalchemy.dialects.postgresql import insert
+        else:
+            from sqlalchemy.dialects.sqlite import insert
         now = datetime.now(timezone.utc)
-        if existing:
-            existing.user_id = user_id
-            existing.platform = platform
-            existing.updated_at = now
-            existing.last_seen_at = now
-            await self.db.flush()
-            return existing
-
-        device = NotificationDevice(
-            id=uuid.uuid4(),
-            user_id=user_id,
-            device_token=token,
-            platform=platform,
-            created_at=now,
-            updated_at=now,
-            last_seen_at=now,
-        )
-        self.db.add(device)
-        await self.db.flush()
-        return device
+        stmt = insert(NotificationDevice).values(
+            id=uuid.uuid4(), user_id=user_id, device_token=token, platform=platform,
+            created_at=now, updated_at=now, last_seen_at=now,
+        ).on_conflict_do_update(
+            index_elements=[NotificationDevice.device_token],
+            set_={"user_id": user_id, "platform": platform, "updated_at": now, "last_seen_at": now},
+        ).returning(NotificationDevice)
+        return (await self.db.execute(stmt.execution_options(populate_existing=True))).scalar_one()
 
     async def unregister_device(self, user_id: uuid.UUID, device_token: str) -> bool:
         token = device_token.strip()

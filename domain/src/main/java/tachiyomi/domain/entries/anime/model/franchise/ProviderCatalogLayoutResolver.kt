@@ -321,10 +321,16 @@ object ProviderCatalogLayoutResolver {
             else -> false
         }
 
-        val isTargetPartMatch = targetParsed.partNumber == null ||
-            entryParsed.partNumber == targetParsed.partNumber ||
-            catalogEntry.partNumber == targetParsed.partNumber ||
-            (targetParsed.partNumber == 1 && entryParsed.partNumber == null)
+        // Cross-part protection: never match Part > 1 to an unnumbered / Part 1 installment
+        val targetPartNum = targetParsed.partNumber
+        val entryPartNum = entryParsed.partNumber ?: catalogEntry.partNumber
+        val isTargetPartMatch = when {
+            entryPartNum != null && entryPartNum > 1 && (targetPartNum == null || targetPartNum == 1) -> false
+            targetPartNum != null && targetPartNum > 1 && (entryPartNum == null || entryPartNum == 1) -> false
+            entryPartNum != null && targetPartNum != null -> entryPartNum == targetPartNum
+            entryPartNum == null && (targetPartNum == null || targetPartNum == 1) -> true
+            else -> false
+        }
 
         val targetEpCount = targetNode.episodes
         val countMatchesTarget = targetEpCount != null && (totalProviderEps == targetEpCount || abs(totalProviderEps - targetEpCount) <= 1)

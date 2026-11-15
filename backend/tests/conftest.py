@@ -5,6 +5,8 @@ and concurrency without requiring external network connectivity or database inst
 """
 
 from typing import AsyncGenerator
+from pathlib import Path
+from tempfile import TemporaryDirectory
 import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
@@ -15,7 +17,8 @@ from app.db.session import get_db
 from app.main import app
 
 # Test SQLite file-based engine with schema translation
-TEST_DATABASE_PATH = "/tmp/yakusoku_test_auth.db"
+_test_directory = TemporaryDirectory(prefix="yakusoku-pytest-")
+TEST_DATABASE_PATH = str(Path(_test_directory.name) / "test.db")
 TEST_DATABASE_URL = f"sqlite+aiosqlite:///{TEST_DATABASE_PATH}"
 
 test_engine = create_async_engine(

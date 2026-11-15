@@ -2,8 +2,9 @@
 User Management API Endpoints.
 """
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.exc import IntegrityError
 from app.api.deps import get_current_user_and_session
 from app.db.session import get_db
 from app.schemas.user import UserProfileResponse, UserUpdateRequest
@@ -50,7 +51,20 @@ async def update_my_profile(
     if payload.avatarUrl is not None:
         user.avatar_url = payload.avatarUrl.strip()
 
-    await db.commit()
+    try:
+        await db.commit()
+    except IntegrityError as error:
+        await db.rollback()
+        # Only the username uniqueness contract maps to 409. Do not mask other
+        # integrity failures (or expose driver/database details to clients).
+        cause = getattr(error.orig, "__cause__", None)
+        constraint = getattr(cause, "constraint_name", None) or getattr(error.orig, "constraint_name", None)
+        username_conflict = constraint == "ix_yakusoku_auth_users_username" or (
+            db.get_bind().dialect.name == "sqlite" and "UNIQUE constraint failed: users.username" in str(error.orig)
+        )
+        if username_conflict:
+            raise HTTPException(status_code=409, detail="Username is already in use") from error
+        raise
     await db.refresh(user)
 
     return UserProfileResponse(

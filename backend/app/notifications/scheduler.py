@@ -12,7 +12,7 @@ from app.models.recommendations import TasteProfileRecord
 from app.notifications.fcm import PushDeliveryProvider, PushMessage
 from app.notifications.service import NotificationService
 from app.recommendations.engine import RecommendationEngine
-from app.recommendations.models import TasteProfile
+from app.recommendations.persistence import SqlAlchemyRecommendationRepository
 from app.recommendations.features import build_anime_features
 
 logger = logging.getLogger(__name__)
@@ -41,7 +41,7 @@ class NotificationScheduler:
         """
         stmt = (
             select(CanonicalEpisode, CanonicalAnime)
-            .join(CanonicalAnime, CanonicalEpisode.anime_id == CanonicalAnime.id)
+            .join(CanonicalAnime, CanonicalEpisode.canonical_anime_id == CanonicalAnime.id)
             .where(CanonicalEpisode.created_at >= since)
         )
         res = await self.db.execute(stmt)
@@ -49,14 +49,19 @@ class NotificationScheduler:
 
         enqueued_count = 0
         for ep, anime in episodes_with_anime:
-            anime_slug = anime.slug or anime.id
+            # Sync keys are provider URLs, not titles or canonical UUIDs. Only notify
+            # a library row through a persisted provider mapping for this anime.
+            anime_keys = {m.provider_url for m in anime.provider_mappings if m.provider_url}
+            if not anime_keys:
+                continue
             lib_stmt = select(AnimeLibraryRecord).where(
-                AnimeLibraryRecord.anime_key == anime_slug,
+                AnimeLibraryRecord.anime_key.in_(anime_keys),
                 AnimeLibraryRecord.is_deleted.is_(False),
-                AnimeLibraryRecord.status.in_(["watching", "planned", "on_hold"]),
+                AnimeLibraryRecord.status.in_(["watching", "planned", "paused"]),
             )
             lib_res = await self.db.execute(lib_stmt)
             for lib_entry in lib_res.scalars().all():
+                anime_slug = lib_entry.anime_key
                 dedup_key = f"new_ep:{anime_slug}:{ep.episode_number}"
                 title = "New Episode Available"
                 body = f"{anime.title} - Episode {ep.episode_number} is now available."
@@ -92,22 +97,24 @@ class NotificationScheduler:
 
         catalog_stmt = select(CanonicalAnime).limit(100)
         cat_res = await self.db.execute(catalog_stmt)
-        catalog = [build_anime_features(a) for a in cat_res.scalars().all()]
+        catalog = [
+            build_anime_features(
+                anime_id=m.provider_url, title=a.title, release_year=a.year,
+                season=a.season, status=a.status, total_episodes=a.episode_count,
+                poster_url=a.poster_url, synopsis=a.synopsis,
+            )
+            for a in cat_res.scalars().all()
+            for m in a.provider_mappings if m.provider_url
+        ]
         if not catalog:
             return 0
 
         enqueued_count = 0
         for prof_record in profiles:
             user_id = prof_record.user_id
-            # Build domain TasteProfile
-            user_profile = TasteProfile(
-                user_id=str(user_id),
-                genre_weights=prof_record.genre_weights or {},
-                tag_weights=prof_record.tag_weights or {},
-                preferred_formats=set(prof_record.preferred_formats or []),
-                completed_anime_ids=set(prof_record.completed_anime_ids or []),
-                dropped_anime_ids=set(prof_record.dropped_anime_ids or []),
-            )
+            user_profile = await SqlAlchemyRecommendationRepository(self.db).get_profile(str(user_id))
+            if user_profile is None:
+                continue
 
             rec_response = self.recommendation_engine.recommend(
                 profile=user_profile,
@@ -174,7 +181,6 @@ class NotificationScheduler:
             dev_res = await self.db.execute(dev_stmt)
             devices = dev_res.scalars().all()
             if not devices:
-                delivered_ids.append(notif.id)
                 continue
 
             push_messages = [
@@ -200,7 +206,8 @@ class NotificationScheduler:
                 if r.is_invalid_token:
                     await self.service.unregister_device(notif.user_id, r.token)
 
-            delivered_ids.append(notif.id)
+            if any(result.success for result in results):
+                delivered_ids.append(notif.id)
 
         await self.service.mark_delivered(delivered_ids)
         await self.db.flush()

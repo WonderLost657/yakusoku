@@ -62,6 +62,7 @@ class SyncManager(
 
             syncPreferences.lastSyncStatus().set("SYNCING")
 
+            val syncStartedAt = System.currentTimeMillis()
             val deviceId = syncPreferences.getOrCreateDeviceId()
             val lastTimestamp = if (force) 0L else syncPreferences.lastSyncTimestamp().get()
             val lastVersion = if (force) 0L else syncPreferences.lastSyncVersion().get()
@@ -73,7 +74,7 @@ class SyncManager(
 
             for (libItem in libraryAnime) {
                 val anime = libItem.anime
-                val modified = anime.lastModifiedAt > lastTimestamp || (anime.favoriteModifiedAt ?: 0L) > lastTimestamp || force
+                val modified = SyncTimestamp.modifiedSince(anime.lastModifiedAt, lastTimestamp) || SyncTimestamp.modifiedSince(anime.favoriteModifiedAt ?: 0L, lastTimestamp) || force
                 if (modified) {
                     libraryUpdates.add(
                         AnimeLibrarySyncItem(
@@ -81,7 +82,7 @@ class SyncManager(
                             status = mapStatusToString(anime.status),
                             isFavorite = anime.favorite,
                             clientVersion = anime.version,
-                            clientUpdatedAt = Instant.ofEpochMilli(anime.lastModifiedAt).toString(),
+                            clientUpdatedAt = Instant.ofEpochMilli(SyncTimestamp.epochMillis(anime.lastModifiedAt)).toString(),
                         ),
                     )
                 }
@@ -89,7 +90,7 @@ class SyncManager(
                 // Check episode progress
                 val episodes = episodeRepository.getEpisodeByAnimeId(anime.id)
                 for (ep in episodes) {
-                    val epModified = ep.lastModifiedAt > lastTimestamp || ep.seen || ep.lastSecondSeen > 0 || force
+                    val epModified = SyncTimestamp.modifiedSince(ep.lastModifiedAt, lastTimestamp) || ep.seen || ep.lastSecondSeen > 0 || force
                     if (epModified) {
                         progressUpdates.add(
                             WatchProgressSyncItem(
@@ -99,7 +100,7 @@ class SyncManager(
                                 durationSeconds = ep.totalSeconds.toDouble().takeIf { it > 0 },
                                 completed = ep.seen,
                                 clientVersion = ep.version,
-                                lastWatchedAt = Instant.ofEpochMilli(ep.lastModifiedAt).toString(),
+                                lastWatchedAt = Instant.ofEpochMilli(SyncTimestamp.epochMillis(ep.lastModifiedAt)).toString(),
                             ),
                         )
                     }
@@ -144,6 +145,7 @@ class SyncManager(
                                 favorite = item.isFavorite,
                                 status = mapStringToStatus(item.status),
                                 version = item.clientVersion,
+                                fromSync = true,
                             ),
                         )
                         downloadedCount++
@@ -165,6 +167,7 @@ class SyncManager(
                                     lastSecondSeen = prog.progressSeconds.toLong(),
                                     totalSeconds = prog.durationSeconds?.toLong() ?: ep.totalSeconds,
                                     version = prog.clientVersion,
+                                    fromSync = true,
                                 ),
                             )
                             downloadedCount++
@@ -182,7 +185,7 @@ class SyncManager(
 
             // Commit sync markers
             syncPreferences.lastSyncVersion().set(pullRes.serverVersion)
-            syncPreferences.lastSyncTimestamp().set(System.currentTimeMillis())
+            syncPreferences.lastSyncTimestamp().set(syncStartedAt)
             syncPreferences.lastSyncStatus().set("SUCCESS")
             syncPreferences.lastSyncError().set("")
 

@@ -214,7 +214,10 @@ class SeasonSwitchCoordinator(
         if (row.getAnilistId() != targetId || row.toSAnime().url != mapping.url || !row.initialized) return null
         val own = row.memo.seasonProviderMapping(source.id, targetId, graph.franchiseId) ?: return null
         if (own.url != mapping.url || own.sourceOrigin != source.baseUrl || own.projection != proof || own.layout != mapping.layout || own.catalog != mapping.catalog) return null
-        val selected = timings.measure("episode_cache") { episodes.getEpisodeByAnimeId(row.id) }.filter { proof.episodes[it.url] == it.episodeNumber }
+        val selected = timings.measure("episode_cache") { episodes.getEpisodeByAnimeId(row.id) }
+        // Compare the complete row set before selecting proof members. Filtering
+        // first hides newly aired episodes and falsely validates a stale proof.
+        if (selected.any { proof.episodes[it.url] != it.episodeNumber }) return null
         if (selected.size != proof.episodes.size || selected.any { it.animeId != row.id ||
             it.memo[CANONICAL_EPISODE_KEY]?.jsonPrimitive?.intOrNull.let { tag -> tag != null && tag != targetId } }) return null
         currentCoroutineContext().ensureActive(); checkCurrent()

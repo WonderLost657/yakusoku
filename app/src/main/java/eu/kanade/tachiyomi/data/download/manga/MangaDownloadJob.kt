@@ -19,6 +19,10 @@ import eu.kanade.tachiyomi.util.system.networkStateFlow
 import eu.kanade.tachiyomi.util.system.notificationBuilder
 import eu.kanade.tachiyomi.util.system.setForegroundSafely
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combineTransform
 import kotlinx.coroutines.flow.launchIn
@@ -54,11 +58,11 @@ class MangaDownloadJob(context: Context, workerParams: WorkerParameters) : Corou
     }
 
     override suspend fun doWork(): Result {
-        var networkCheck = checkNetworkState(
+        val networkCheck = checkNetworkState(
             applicationContext.activeNetworkState(),
             downloadPreferences.downloadOnlyOverWifi().get(),
         )
-        var active = networkCheck && downloadManager.downloaderStart()
+        val active = networkCheck && downloadManager.downloaderStart()
 
         if (!active) {
             return Result.failure()
@@ -66,19 +70,17 @@ class MangaDownloadJob(context: Context, workerParams: WorkerParameters) : Corou
 
         setForegroundSafely()
 
-        coroutineScope {
-            combineTransform(
-                applicationContext.networkStateFlow(),
-                downloadPreferences.downloadOnlyOverWifi().changes(),
-                transform = { a, b -> emit(checkNetworkState(a, b)) },
+        try {
+            awaitDownloadCompletion(
+                combineTransform(
+                    applicationContext.networkStateFlow(),
+                    downloadPreferences.downloadOnlyOverWifi().changes(),
+                ) { state, wifi -> emit(checkNetworkState(state, wifi)) },
+                isRunning = { !isStopped && downloadManager.isRunning },
             )
-                .onEach { networkCheck = it }
-                .launchIn(this)
-        }
-
-        // Keep the worker running when needed
-        while (active) {
-            active = !isStopped && downloadManager.isRunning && networkCheck
+        } finally {
+            // WorkManager cancellation must not leave the downloader detached.
+            if (downloadManager.isRunning) downloadManager.downloaderStop()
         }
 
         return Result.success()
@@ -128,5 +130,16 @@ class MangaDownloadJob(context: Context, workerParams: WorkerParameters) : Corou
                 .asFlow()
                 .map { list -> list.count { it.state == WorkInfo.State.RUNNING } == 1 }
         }
+    }
+}
+
+/** Own the observer only for the lifetime of this worker; never busy-wait. */
+internal suspend fun awaitDownloadCompletion(network: Flow<Boolean>, isRunning: () -> Boolean) = coroutineScope {
+    val allowed = MutableStateFlow(true)
+    val observer = network.onEach { allowed.value = it }.launchIn(this)
+    try {
+        while (isActive && isRunning() && allowed.value) delay(250)
+    } finally {
+        observer.cancelAndJoin()
     }
 }

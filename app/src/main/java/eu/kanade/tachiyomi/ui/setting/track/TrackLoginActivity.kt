@@ -7,7 +7,11 @@ import tachiyomi.core.common.util.lang.launchIO
 class TrackLoginActivity : BaseOAuthLoginActivity() {
 
     override fun handleResult(data: Uri?) {
-        when (data?.host) {
+        if (data == null || data.scheme != "aniyomi" || !TrackerLoginSession.consume(this, data)) {
+            finish()
+            return
+        }
+        when (data.host) {
             "anilist-auth" -> handleAnilist(data)
             "bangumi-auth" -> handleBangumi(data)
             "myanimelist-auth" -> handleMyAnimeList(data)
@@ -17,67 +21,61 @@ class TrackLoginActivity : BaseOAuthLoginActivity() {
     }
 
     private fun handleAnilist(data: Uri) {
-        val regex = "(?:access_token=)(.*?)(?:&)".toRegex()
-        val matchResult = regex.find(data.fragment.toString())
-        if (matchResult?.groups?.get(1) != null) {
+        val token = Uri.parse("https://callback.invalid/?${data.fragment.orEmpty()}").getQueryParameter("access_token")
+        if (!token.isNullOrBlank() && !trackerManager.aniList.isLoggedIn) {
             lifecycleScope.launchIO {
-                trackerManager.aniList.login(matchResult.groups[1]!!.value)
+                trackerManager.aniList.login(token)
                 returnToSettings()
             }
         } else {
-            trackerManager.aniList.logout()
             returnToSettings()
         }
     }
 
     private fun handleBangumi(data: Uri) {
         val code = data.getQueryParameter("code")
-        if (code != null) {
+        if (!code.isNullOrBlank() && !trackerManager.bangumi.isLoggedIn) {
             lifecycleScope.launchIO {
                 trackerManager.bangumi.login(code)
                 returnToSettings()
             }
         } else {
-            trackerManager.bangumi.logout()
             returnToSettings()
         }
     }
 
     private fun handleMyAnimeList(data: Uri) {
         val code = data.getQueryParameter("code")
-        if (code != null) {
+        if (!code.isNullOrBlank() && !trackerManager.myAnimeList.isLoggedIn) {
             lifecycleScope.launchIO {
                 trackerManager.myAnimeList.login(code)
                 returnToSettings()
             }
         } else {
-            trackerManager.myAnimeList.logout()
             returnToSettings()
         }
     }
 
     private fun handleShikimori(data: Uri) {
         val code = data.getQueryParameter("code")
-        if (code != null) {
+        if (!code.isNullOrBlank() && !trackerManager.shikimori.isLoggedIn) {
             lifecycleScope.launchIO {
                 trackerManager.shikimori.login(code)
                 returnToSettings()
             }
         } else {
-            trackerManager.shikimori.logout()
             returnToSettings()
         }
     }
 
     private fun handleSimkl(data: Uri?) {
         val code = data?.getQueryParameter("code")
-        if (code != null) {
+        if (!code.isNullOrBlank() && !trackerManager.simkl.isLoggedIn) {
             lifecycleScope.launchIO {
                 trackerManager.simkl.login(code)
                 returnToSettings()
             }
         } else {
-            trackerManager.simkl.logout()
             returnToSettings()
         }
     }

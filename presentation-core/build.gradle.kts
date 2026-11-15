@@ -28,6 +28,7 @@ kotlin {
 }
 
 dependencies {
+    testImplementation(libs.bundles.test)
     api(projects.core.common)
     api(projects.i18n)
 

@@ -135,6 +135,7 @@ object FranchiseOffsetCalculator {
         // Group into split-cour season ONLY when explicit part/cour designators exist
         val seasonGroupMap = mutableMapOf<Int, MutableList<Triple<FranchiseNode, Int?, Int?>>>()
         var syntheticSeasonCounter = 1000
+        val explicitPartSeasons = parsedSeasonParts.filter { it.third != null }.map { it.second ?: 1 }.toSet()
 
         for (item in parsedSeasonParts) {
             val (node, seasonNum, partNum) = item
@@ -145,9 +146,8 @@ object FranchiseOffsetCalculator {
             } else if (seasonNum != null) {
                 // Explicit season number (e.g. Season 2) without part designator
                 // Only join an existing group if that group has parts belonging to the same season
-                val existing = seasonGroupMap[seasonNum]
-                if (existing != null && existing.any { it.third != null }) {
-                    existing.add(item)
+                if (seasonNum in explicitPartSeasons) {
+                    seasonGroupMap.getOrPut(seasonNum) { mutableListOf() }.add(item)
                 } else {
                     // Standalone season
                     seasonGroupMap[syntheticSeasonCounter++] = mutableListOf(item)
@@ -170,11 +170,14 @@ object FranchiseOffsetCalculator {
                 var runningCourOffset: Int? = 0
                 var precedingCountsAllVerified = true
 
-                for (idx in items.indices) {
-                    val node = items[idx].first
-                    val partNum = items[idx].third ?: (idx + 1)
+                // Part evidence, not graph encounter order, defines cour order.
+                val orderedParts = items.sortedBy { it.third ?: 1 }
+                for (idx in orderedParts.indices) {
+                    val node = orderedParts[idx].first
+                    val partNum = orderedParts[idx].third ?: 1
 
-                    if (idx == 0) {
+                    if (partNum != idx + 1) precedingCountsAllVerified = false
+                    if (idx == 0 && partNum == 1) {
                         // Part 1 of a split-cour always has a legitimate verified cour offset of 0
                         courOffsets[node.anilistId] = 0
                         isCourOffsetVerifiedMap[node.anilistId] = true
@@ -187,7 +190,7 @@ object FranchiseOffsetCalculator {
                         isCourOffsetVerifiedMap[node.anilistId] = false
                     }
 
-                    courMeta[node.anilistId] = Triple(partNum, items.size, items[idx].second)
+                    courMeta[node.anilistId] = Triple(partNum, items.size, orderedParts[idx].second)
 
                     val resolved = canonCounts[node.anilistId]
                     val isCountTrusted = resolved?.count != null &&
@@ -207,9 +210,10 @@ object FranchiseOffsetCalculator {
                 // Standalone season or distinct sequel installment: legitimate verified cour offset of 0
                 for (item in items) {
                     val node = item.first
-                    courOffsets[node.anilistId] = 0
-                    isCourOffsetVerifiedMap[node.anilistId] = true
-                    courMeta[node.anilistId] = Triple(1, 1, item.second)
+                    val missingEarlierParts = (item.third ?: 1) > 1
+                    courOffsets[node.anilistId] = if (missingEarlierParts) null else 0
+                    isCourOffsetVerifiedMap[node.anilistId] = !missingEarlierParts
+                    courMeta[node.anilistId] = Triple(item.third ?: 1, 1, item.second)
                 }
             }
         }

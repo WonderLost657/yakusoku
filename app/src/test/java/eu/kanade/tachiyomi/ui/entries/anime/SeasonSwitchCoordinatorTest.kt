@@ -778,4 +778,118 @@ class SeasonSwitchCoordinatorTest {
             "Expected timeout message but was: ${timeoutEx.message}")
     }
 
+    @Test fun `ongoing proof is invalidated when new local episodes are appended`() = runTest {
+        val h = Harness(graph(nodes.map { if (it.anilistId == 102) it.copy(episodes = null) else it }))
+        h.episodeList = raw(5)
+        val second = h.loaded()
+        val progress = second.episodes.first().copy(lastSecondSeen = 123)
+        h.episodeRows[second.anime.id] = listOf(progress) + second.episodes.drop(1) +
+            raw(2, start = 6).mapIndexed { index, ep -> Episode.create().copyFromSEpisode(ep).copy(id = 6L + index, animeId = second.anime.id) }
+        h.episodeList = raw(7)
+        h.calls.clear()
+        val refreshed = h.loaded()
+        assertEquals(7, refreshed.episodes.size)
+        assertTrue(h.calls.any { it.startsWith("episodes:") })
+        // Production SyncEpisodesWithSource preserves existing progress; this harness
+        // exercises invalidation/provider re-resolution rather than replacing that contract.
+    }
+
+    @Test fun `Sakamoto Days ONA format switches to Part 2 with provider TV format and paginated search without false discovery failure`() = runTest {
+        val g = graph(listOf(
+            FranchiseNode(177709, "SAKAMOTO DAYS", englishTitle = "Sakamoto Days", format = "ONA", seasonYear = 2025, episodes = 11, sequels = listOf(184237)),
+            FranchiseNode(184237, "SAKAMOTO DAYS Part 2", englishTitle = "Sakamoto Days Part 2", format = "ONA", seasonYear = 2025, episodes = 11, prequels = listOf(177709)),
+        ))
+        val h = Harness(g)
+        val current = h.current.copy(url = "/watch/sakamoto-days-sfdxz", title = "Sakamoto Days").withAnilistId(177709)
+        h.rows[current.id] = current
+        h.episodeRows[current.id] = raw(11).mapIndexed { i, ep -> Episode.create().copyFromSEpisode(ep).copy(id = i + 1L, animeId = current.id) }
+
+        // Provider search returns page 1 and page 2 (with hasNextPage = true) simulating real AnimeKai multi-page search
+        coEvery { h.source.getSearchAnime(any(), any(), any()) } coAnswers {
+            val page = firstArg<Int>()
+            val candidates = if (page == 1) {
+                listOf(
+                    entry("/watch/sakamoto-days-part-2-ychi1", "Sakamoto Days Part 2", null),
+                    entry("/watch/sakamoto-days-sfdxz", "Sakamoto Days", null),
+                )
+            } else {
+                listOf(entry("/watch/sakamoto-desu-ga", "Haven't You Heard? I'm Sakamoto", null))
+            }
+            AnimesPage(candidates, hasNextPage = true)
+        }
+        coEvery { h.source.getAnimeDetails(any()) } coAnswers {
+            val seed = firstArg<SAnime>()
+            if (seed.url.contains("part-2")) {
+                entry("/watch/sakamoto-days-part-2-ychi1", "Sakamoto Days Part 2", null).apply {
+                    initialized = true
+                    description = "Type: TV | Premiered: Summer 2025 | Date aired: Jul 14, 2025"
+                }
+            } else {
+                entry("/watch/sakamoto-days-sfdxz", "Sakamoto Days", null).apply {
+                    initialized = true
+                    description = "Type: TV | Premiered: Winter 2025 | Date aired: Jan 11, 2025"
+                }
+            }
+        }
+        coEvery { h.source.getEpisodeList(any()) } coAnswers { raw(11) }
+
+        val result = h.switch(184237, currentRow = h.rows.getValue(current.id))
+        assertTrue(result is SeasonSwitchOutcome.Loaded, "Expected SeasonSwitchOutcome.Loaded but got: $result")
+        val loaded = result as SeasonSwitchOutcome.Loaded
+        assertEquals(184237, loaded.anime.getAnilistId())
+        assertEquals(11, loaded.episodes.size)
+        assertEquals("/watch/sakamoto-days-part-2-ychi1", loaded.anime.url)
+    }
+
+    @Test fun `Sakamoto Days preserves cross-part isolation between Part 1 and Part 2`() = runTest {
+        val g = graph(listOf(
+            FranchiseNode(177709, "SAKAMOTO DAYS", englishTitle = "Sakamoto Days", format = "ONA", seasonYear = 2025, episodes = 11, sequels = listOf(184237)),
+            FranchiseNode(184237, "SAKAMOTO DAYS Part 2", englishTitle = "Sakamoto Days Part 2", format = "ONA", seasonYear = 2025, episodes = 11, prequels = listOf(177709)),
+        ))
+        val h = Harness(g)
+        val currentPart2 = h.current.copy(url = "/watch/sakamoto-days-part-2-ychi1", title = "Sakamoto Days Part 2").withAnilistId(184237)
+        h.rows[currentPart2.id] = currentPart2
+        h.episodeRows[currentPart2.id] = raw(11).mapIndexed { i, ep -> Episode.create().copyFromSEpisode(ep).copy(id = i + 1L, animeId = currentPart2.id) }
+
+        h.results = listOf(
+            entry("/watch/sakamoto-days-part-2-ychi1", "Sakamoto Days Part 2", null),
+            entry("/watch/sakamoto-days-sfdxz", "Sakamoto Days", null),
+        )
+        coEvery { h.source.getAnimeDetails(any()) } coAnswers {
+            val seed = firstArg<SAnime>()
+            if (seed.url.contains("part-2")) {
+                entry("/watch/sakamoto-days-part-2-ychi1", "Sakamoto Days Part 2", null).apply {
+                    initialized = true
+                    description = "Type: TV | Premiered: Summer 2025"
+                }
+            } else {
+                entry("/watch/sakamoto-days-sfdxz", "Sakamoto Days", null).apply {
+                    initialized = true
+                    description = "Type: TV | Premiered: Winter 2025"
+                }
+            }
+        }
+        coEvery { h.source.getEpisodeList(any()) } coAnswers { raw(11) }
+
+        // Switch from Part 2 back to Season 1
+        val result = h.switch(177709, currentRow = h.rows.getValue(currentPart2.id))
+        assertTrue(result is SeasonSwitchOutcome.Loaded)
+        val loaded = result as SeasonSwitchOutcome.Loaded
+        assertEquals(177709, loaded.anime.getAnilistId())
+        assertEquals("/watch/sakamoto-days-sfdxz", loaded.anime.url)
+    }
+
+    @Test fun `truncated search without finding target candidate reports incomplete discovery`() = runTest {
+        val h = soloHarness()
+        coEvery { h.source.getSearchAnime(any(), any(), any()) } coAnswers {
+            // Returns irrelevant titles and has next page
+            AnimesPage(listOf(entry("/unrelated", "Completely Unrelated Anime", null)), hasNextPage = true)
+        }
+        val ex = assertThrows(SeasonProviderException::class.java) {
+            runBlocking { h.switch(151807, currentRow = h.rows.getValue(h.current.id)) }
+        }
+        assertTrue(ex.message?.contains("Provider discovery was incomplete. Try again.") == true,
+            "Expected incomplete discovery message but was: ${ex.message}")
+    }
+
 }

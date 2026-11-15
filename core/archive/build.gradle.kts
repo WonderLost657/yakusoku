@@ -9,6 +9,7 @@ android {
 }
 
 dependencies {
+    testImplementation(libs.bundles.test)
     implementation(libs.jsoup)
     implementation(libs.libarchive)
     implementation(libs.unifile)

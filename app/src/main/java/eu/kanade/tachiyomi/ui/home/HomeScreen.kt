@@ -1,6 +1,7 @@
 package eu.kanade.tachiyomi.ui.home
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.runtime.collectAsState
 import eu.kanade.presentation.theme.cinematicPressFeedback
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -75,6 +76,7 @@ import eu.kanade.tachiyomi.ui.more.MoreTab
 import eu.kanade.tachiyomi.ui.schedule.ScheduleTab
 import eu.kanade.tachiyomi.ui.search.SearchTab
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
@@ -94,7 +96,7 @@ object HomeScreen : Screen() {
 
     private val librarySearchEvent = Channel<String>()
     private val openTabEvent = Channel<Tab>()
-    private val showBottomNavEvent = Channel<Boolean>()
+    internal val bottomNavVisible = MutableStateFlow(true)
 
     private const val TAB_FADE_DURATION = CinematicTokens.DurationFastMs
     private const val TAB_NAVIGATOR_KEY = "HomeTabs"
@@ -140,9 +142,7 @@ object HomeScreen : Screen() {
                             }
 
                             if (!isTabletUi()) {
-                                val bottomNavVisible by produceState(initialValue = true) {
-                                    showBottomNavEvent.receiveAsFlow().collectLatest { value = it }
-                                }
+                                val bottomNavVisible by HomeScreen.bottomNavVisible.collectAsState()
                                 AnimatedVisibility(
                                     visible = bottomNavVisible,
                                     enter = slideInVertically(initialOffsetY = { it }) + fadeIn(),
@@ -379,7 +379,7 @@ object HomeScreen : Screen() {
     }
 
     suspend fun showBottomNav(show: Boolean) {
-        showBottomNavEvent.send(show)
+        bottomNavVisible.value = show
     }
 
     sealed interface Tab {

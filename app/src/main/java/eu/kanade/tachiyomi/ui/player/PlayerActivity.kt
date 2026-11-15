@@ -786,11 +786,8 @@ class PlayerActivity : BaseActivity() {
             ),
         )
         builder.setSourceRectHint(pipRect)
-        player.videoH?.let {
-            val height = it
-            val width = it * player.getVideoOutAspect()!!
-            val rational = Rational(height, width.toInt()).toFloat()
-            if (rational in 0.42..2.38) builder.setAspectRatio(Rational(width.toInt(), height))
+        pipVideoDimensions(player.videoH, player.getVideoOutAspect())?.let { (width, height) ->
+            builder.setAspectRatio(Rational(width, height))
         }
         return builder.build()
     }

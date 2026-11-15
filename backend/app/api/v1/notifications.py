@@ -3,6 +3,7 @@ from typing import Any, List, Optional
 import uuid
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.exc import SQLAlchemyError
 
 from app.api.deps import get_current_user, get_db
 from app.notifications.service import NotificationService
@@ -21,6 +22,16 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/notifications", tags=["notifications"])
 
 
+async def commit_notification_mutation(db: AsyncSession) -> None:
+    """Routes own notification transactions; never acknowledge an uncommitted write."""
+    try:
+        await db.commit()
+    except SQLAlchemyError:
+        await db.rollback()
+        raise HTTPException(status_code=503, detail="Notification storage temporarily unavailable")
+
+
+
 @router.post("/devices", status_code=status.HTTP_200_OK)
 async def register_device(
     payload: DeviceRegistrationRequest,
@@ -36,6 +47,7 @@ async def register_device(
             device_token=payload.device_token,
             platform=payload.platform,
         )
+        await commit_notification_mutation(db)
         return {"status": "registered", "device_id": str(device.id)}
     except ValueError as e:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
@@ -51,6 +63,7 @@ async def unregister_device(
     user_id = current_user.id
     service = NotificationService(db)
     success = await service.unregister_device(user_id=user_id, device_token=payload.device_token)
+    await commit_notification_mutation(db)
     return {"status": "unregistered", "success": success}
 
 
@@ -63,6 +76,7 @@ async def get_preferences(
     user_id = current_user.id
     service = NotificationService(db)
     pref = await service.get_or_create_preferences(user_id)
+    await commit_notification_mutation(db)
     return pref
 
 
@@ -77,6 +91,7 @@ async def update_preferences(
     service = NotificationService(db)
     data = payload.model_dump(exclude_unset=True)
     pref = await service.update_preferences(user_id, **data)
+    await commit_notification_mutation(db)
     return pref
 
 
@@ -122,6 +137,7 @@ async def mark_notifications_read(
     user_id = current_user.id
     service = NotificationService(db)
     updated = await service.mark_as_read(user_id, payload.notification_ids)
+    await commit_notification_mutation(db)
     return {"status": "ok", "marked_read": updated}
 
 
@@ -134,4 +150,5 @@ async def mark_all_notifications_read(
     user_id = current_user.id
     service = NotificationService(db)
     updated = await service.mark_all_as_read(user_id)
+    await commit_notification_mutation(db)
     return {"status": "ok", "marked_read": updated}

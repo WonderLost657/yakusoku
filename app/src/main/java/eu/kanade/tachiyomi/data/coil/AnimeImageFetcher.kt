@@ -145,6 +145,7 @@ class AnimeImageFetcher(
                 // Read from disk cache
                 snapshot = writeToDiskCache(response)
                 if (snapshot != null) {
+                    response.close()
                     return SourceFetchResult(
                         source = snapshot.toImageSource(),
                         mimeType = "image/*",
@@ -175,7 +176,7 @@ class AnimeImageFetcher(
             response.close()
             throw IOException(response.message)
         }
-        return response
+        return response.boundedImageResponse()
     }
 
     private fun newRequest(): Request {
@@ -220,27 +221,20 @@ class AnimeImageFetcher(
 
     private fun writeResponseToCoverCache(response: Response, cacheFile: File?): File? {
         if (cacheFile == null || !options.diskCachePolicy.writeEnabled) return null
-        return try {
-            response.peekBody(Long.MAX_VALUE).source().use { input ->
-                writeSourceToCoverCache(input, cacheFile)
-            }
-            cacheFile.takeIf { it.exists() }
-        } catch (e: Exception) {
-            logcat(LogPriority.ERROR, e) { "Failed to write response data to cover cache ${cacheFile.name}" }
-            null
-        }
+        // Consumes the bounded stream. A failed cache write must propagate rather
+        // than pass an already consumed/truncated body to the decoder.
+        response.body.source().use { writeSourceToCoverCache(it, cacheFile) }
+        return cacheFile
     }
 
     private fun writeSourceToCoverCache(input: Source, cacheFile: File) {
         cacheFile.parentFile?.mkdirs()
-        cacheFile.delete()
+        val temporary = File.createTempFile("cover-", ".tmp", cacheFile.parentFile)
         try {
-            cacheFile.sink().buffer().use { output ->
-                output.writeAll(input)
-            }
-        } catch (e: Exception) {
-            cacheFile.delete()
-            throw e
+            temporary.sink().buffer().use { it.writeAll(input) }
+            if (!temporary.renameTo(cacheFile)) throw IOException("Unable to commit cover cache")
+        } finally {
+            temporary.delete()
         }
     }
 
@@ -261,7 +255,7 @@ class AnimeImageFetcher(
             diskCache.fileSystem.write(editor.data) {
                 response.body.source().readAll(this)
             }
-            return editor.commitAndOpenSnapshot()
+            return editor.commitAndOpenSnapshot() ?: throw IOException("Unable to open committed image cache")
         } catch (e: Exception) {
             try {
                 editor.abort()

@@ -119,3 +119,7 @@ WHERE _id = :episodeId;
 
 selectLastInsertedRowId:
 SELECT last_insert_rowid();
+
+-- Reset only inside the repository remote-update transaction. No user field changes.
+clearSyncFlag:
+UPDATE episodes SET is_syncing = 0 WHERE _id = :id;

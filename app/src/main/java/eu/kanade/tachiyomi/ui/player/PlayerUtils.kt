@@ -53,3 +53,11 @@ internal fun Uri.getFileName(context: Context): String? {
         cursor.getString(nameIndex)
     }
 }
+
+/** MPV may report a height before it reports a usable output aspect ratio. */
+internal fun pipVideoDimensions(height: Int?, aspect: Double?): Pair<Int, Int>? {
+    if (height == null || height <= 0 || aspect == null || !aspect.isFinite() || aspect <= 0.0) return null
+    val width = height * aspect
+    if (width < 1 || width > Int.MAX_VALUE || height / width !in 0.42..2.38) return null
+    return width.toInt() to height
+}

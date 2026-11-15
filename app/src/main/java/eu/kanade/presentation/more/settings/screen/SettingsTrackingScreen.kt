@@ -1,6 +1,7 @@
 package eu.kanade.presentation.more.settings.screen
 
 import android.content.Context
+import eu.kanade.tachiyomi.ui.setting.track.TrackerLoginSession
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -162,7 +163,7 @@ object SettingsTrackingScreen : SearchableSettings {
                         tracker = trackerManager.myAnimeList,
                         login = {
                             context.openInBrowser(
-                                MyAnimeListApi.authUrl(),
+                                TrackerLoginSession.begin(context, MyAnimeListApi.authUrl(), "myanimelist-auth"),
                                 forceDefaultBrowser = true,
                             )
                         },
@@ -172,7 +173,7 @@ object SettingsTrackingScreen : SearchableSettings {
                         tracker = trackerManager.aniList,
                         login = {
                             context.openInBrowser(
-                                AnilistApi.authUrl(),
+                                TrackerLoginSession.begin(context, AnilistApi.authUrl(), "anilist-auth"),
                                 forceDefaultBrowser = true,
                             )
                         },
@@ -192,7 +193,7 @@ object SettingsTrackingScreen : SearchableSettings {
                         tracker = trackerManager.shikimori,
                         login = {
                             context.openInBrowser(
-                                ShikimoriApi.authUrl(),
+                                TrackerLoginSession.begin(context, ShikimoriApi.authUrl(), "shikimori-auth"),
                                 forceDefaultBrowser = true,
                             )
                         },
@@ -202,7 +203,7 @@ object SettingsTrackingScreen : SearchableSettings {
                         tracker = trackerManager.simkl,
                         login = {
                             context.openInBrowser(
-                                SimklApi.authUrl(),
+                                TrackerLoginSession.begin(context, SimklApi.authUrl(), "simkl-auth"),
                                 forceDefaultBrowser = true,
                             )
                         },
@@ -212,7 +213,7 @@ object SettingsTrackingScreen : SearchableSettings {
                         tracker = trackerManager.bangumi,
                         login = {
                             context.openInBrowser(
-                                BangumiApi.authUrl(),
+                                TrackerLoginSession.begin(context, BangumiApi.authUrl(), "bangumi-auth"),
                                 forceDefaultBrowser = true,
                             )
                         },

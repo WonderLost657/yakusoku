@@ -58,8 +58,18 @@ class BackupRestorer(
     /**
      * Mapping of source ID to source name from backup data
      */
-    private var animeSourceMapping: Map<Long, String> = emptyMap()
-    private var mangaSourceMapping: Map<Long, String> = emptyMap()
+    internal var animeSourceMapping: Map<Long, String> = emptyMap()
+        private set
+    internal var mangaSourceMapping: Map<Long, String> = emptyMap()
+        private set
+
+    internal fun storeSourceMappings(
+        anime: List<eu.kanade.tachiyomi.data.backup.models.BackupAnimeSource>,
+        manga: List<eu.kanade.tachiyomi.data.backup.models.BackupSource>,
+    ) {
+        animeSourceMapping = anime.associate { it.sourceId to it.name }
+        mangaSourceMapping = manga.associate { it.sourceId to it.name }
+    }
 
     suspend fun restore(uri: Uri, options: RestoreOptions) {
         val startTime = System.currentTimeMillis()
@@ -83,10 +93,7 @@ class BackupRestorer(
         val backup = BackupDecoder(context).decode(uri)
 
         // Store source mapping for error messages
-        val backupAnimeMaps = backup.backupAnimeSources
-        mangaSourceMapping = backupAnimeMaps.associate { it.sourceId to it.name }
-        val backupMangaMaps = backup.backupSources
-        mangaSourceMapping = backupMangaMaps.associate { it.sourceId to it.name }
+        storeSourceMappings(backup.backupAnimeSources, backup.backupSources)
 
         if (options.libraryEntries) {
             restoreAmount += backup.backupManga.size + backup.backupAnime.size

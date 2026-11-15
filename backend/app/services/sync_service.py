@@ -1,7 +1,8 @@
 from datetime import datetime, timezone
 from typing import List, Optional, Tuple
 import uuid
-from sqlalchemy import func, select
+import hashlib
+from sqlalchemy import func, select, text, union
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.sync import (
@@ -22,14 +23,27 @@ from app.schemas.sync import (
 )
 
 
+def as_utc(value: datetime) -> datetime:
+    # Legacy clients/tests may supply naive values. Their contract is UTC, never
+    # server-local time; PostgreSQL normally already returns aware timestamps.
+    return value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value.astimezone(timezone.utc)
+
+
 class SyncService:
     def __init__(self, db: AsyncSession):
         self.db = db
 
+    async def _lock_user_stream(self, user_id: uuid.UUID) -> None:
+        # Transaction-scoped, process-independent lock. Acquire BEFORE creating
+        # device rows or reading the version head; commit/rollback releases it.
+        if self.db.get_bind().dialect.name == "postgresql":
+            key = int.from_bytes(hashlib.sha256(b"yakusoku-sync:" + user_id.bytes).digest()[:8], "big", signed=True)
+            await self.db.execute(text("SELECT pg_advisory_xact_lock(:key)"), {"key": key})
+
     async def get_or_create_device_state(
         self, user_id: uuid.UUID, device_id: uuid.UUID, device_name: Optional[str] = None
     ) -> SyncStateRecord:
-        state = await self.db.get(SyncStateRecord, (user_id, device_id))
+        state = await self.db.get(SyncStateRecord, (user_id, device_id), populate_existing=True)
         if state is None:
             now = datetime.now(timezone.utc)
             state = SyncStateRecord(
@@ -47,6 +61,7 @@ class SyncService:
     async def push_changes(
         self, user_id: uuid.UUID, request: SyncPushRequest
     ) -> SyncPushResponse:
+        await self._lock_user_stream(user_id)
         now = datetime.now(timezone.utc)
         sync_state = await self.get_or_create_device_state(
             user_id, request.device_id, request.device_name
@@ -97,7 +112,7 @@ class SyncService:
             else:
                 # Conflict resolution: version precedence and explicit user intent
                 if item.client_version >= rec.version or (
-                    item.client_updated_at and item.client_updated_at >= rec.updated_at
+                    item.client_updated_at and as_utc(item.client_updated_at) >= as_utc(rec.updated_at)
                 ):
                     rec.status = item.status
                     rec.is_favorite = item.is_favorite
@@ -124,7 +139,7 @@ class SyncService:
             rec = await self.db.get(
                 WatchProgressRecord, (user_id, item.anime_key, item.episode_key)
             )
-            item_watched_at = item.last_watched_at or now
+            item_watched_at = as_utc(item.last_watched_at or now)
 
             if rec is None:
                 rec = WatchProgressRecord(
@@ -144,13 +159,12 @@ class SyncService:
             else:
                 # Completion Protection Rule: Do not allow stale incomplete to overwrite completed
                 if rec.completed and not item.completed:
-                    if item.client_version > rec.version and item_watched_at > rec.last_watched_at:
+                    if item.client_version > rec.version and item_watched_at > as_utc(rec.last_watched_at):
                         rec.completed = False
                         rec.progress_seconds = item.progress_seconds
                         rec.version = new_version
                         rec.last_watched_at = item_watched_at
                         rec.updated_at = now
-                        accepted_prog += 1
                     else:
                         conflicts.append(
                             SyncConflictItem(
@@ -163,7 +177,7 @@ class SyncService:
                         continue
 
                 # Progress Monotonicity & Intent Rule
-                if item.progress_seconds >= rec.progress_seconds or item_watched_at >= rec.last_watched_at:
+                if item.progress_seconds >= rec.progress_seconds or item_watched_at >= as_utc(rec.last_watched_at):
                     rec.progress_seconds = item.progress_seconds
                     if item.duration_seconds is not None:
                         rec.duration_seconds = item.duration_seconds
@@ -201,7 +215,7 @@ class SyncService:
                 accepted_pref = True
             else:
                 if pref_item.client_version >= pref_rec.version or (
-                    pref_item.client_updated_at and pref_item.client_updated_at >= pref_rec.updated_at
+                    pref_item.client_updated_at and as_utc(pref_item.client_updated_at) >= as_utc(pref_rec.updated_at)
                 ):
                     if pref_item.theme is not None:
                         pref_rec.theme = pref_item.theme
@@ -246,22 +260,24 @@ class SyncService:
     async def pull_changes(
         self, user_id: uuid.UUID, device_id: uuid.UUID, since_version: int, limit: int = 200
     ) -> SyncPullResponse:
+        await self._lock_user_stream(user_id)
         now = datetime.now(timezone.utc)
         sync_state = await self.get_or_create_device_state(user_id, device_id)
 
-        # Fetch library changes
-        lib_stmt = (
-            select(AnimeLibraryRecord)
-            .where(
-                AnimeLibraryRecord.user_id == user_id,
-                AnimeLibraryRecord.version > since_version,
-            )
-            .order_by(AnimeLibraryRecord.version.asc())
-            .limit(limit + 1)
-        )
-        lib_records = (await self.db.execute(lib_stmt)).scalars().all()
-        has_more = len(lib_records) > limit
-        lib_records = lib_records[:limit]
+        versions = union(*[
+            select(model.version.label("version")).where(model.user_id == user_id, model.version > since_version)
+            for model in (AnimeLibraryRecord, WatchProgressRecord, UserPreferencesRecord)
+        ]).subquery()
+        page_versions = list((await self.db.execute(
+            select(versions.c.version).order_by(versions.c.version).limit(limit + 1)
+        )).scalars())
+        has_more = len(page_versions) > limit
+        boundary = page_versions[limit - 1] if has_more else (page_versions[-1] if page_versions else since_version)
+        lib_records = (await self.db.execute(select(AnimeLibraryRecord).where(
+            AnimeLibraryRecord.user_id == user_id,
+            AnimeLibraryRecord.version > since_version,
+            AnimeLibraryRecord.version <= boundary,
+        ).order_by(AnimeLibraryRecord.version))).scalars().all()
 
         library_changes = [
             AnimeLibrarySyncItem(
@@ -283,9 +299,9 @@ class SyncService:
             .where(
                 WatchProgressRecord.user_id == user_id,
                 WatchProgressRecord.version > since_version,
+                WatchProgressRecord.version <= boundary,
             )
             .order_by(WatchProgressRecord.version.asc())
-            .limit(limit)
         )
         prog_records = (await self.db.execute(prog_stmt)).scalars().all()
         progress_changes = [
@@ -305,7 +321,7 @@ class SyncService:
         # Fetch preferences if modified
         pref_rec = await self.db.get(UserPreferencesRecord, user_id)
         preference_changes = None
-        if pref_rec and pref_rec.version > since_version:
+        if pref_rec and since_version < pref_rec.version <= boundary:
             preference_changes = UserPreferencesSyncItem(
                 theme=pref_rec.theme,
                 preferred_language=pref_rec.preferred_language,
@@ -326,7 +342,7 @@ class SyncService:
         await self.db.commit()
 
         return SyncPullResponse(
-            server_version=server_version,
+            server_version=boundary if has_more else server_version,
             server_timestamp=now,
             has_more=has_more,
             library_changes=library_changes,
@@ -337,6 +353,7 @@ class SyncService:
     async def get_sync_state(
         self, user_id: uuid.UUID, device_id: uuid.UUID
     ) -> SyncStateResponse:
+        await self._lock_user_stream(user_id)
         sync_state = await self.get_or_create_device_state(user_id, device_id)
         lib_count = (
             await self.db.execute(

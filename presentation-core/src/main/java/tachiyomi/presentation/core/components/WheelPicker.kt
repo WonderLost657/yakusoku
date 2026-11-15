@@ -46,7 +46,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 import tachiyomi.presentation.core.components.material.padding
 import tachiyomi.presentation.core.util.clearFocusOnSoftKeyboardHide
@@ -123,11 +123,12 @@ private fun <T> WheelPicker(
         onSelectionChanged(it)
     }
 
-    LaunchedEffect(lazyListState, onSelectionChanged) {
-        snapshotFlow { lazyListState.firstVisibleItemScrollOffset }
-            .map { calculateSnappedItemIndex(lazyListState) }
+    LaunchedEffect(lazyListState, onSelectionChanged, items) {
+        snapshotFlow { calculateSnappedItemIndex(lazyListState) }
+            .filterNotNull()
             .distinctUntilChanged()
             .collectLatest {
+                if (it !in items.indices) return@collectLatest
                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                 internalOnSelectionChanged(it)
             }
@@ -142,7 +143,7 @@ private fun <T> WheelPicker(
         backgroundContent?.invoke(size)
 
         var showManualInput by remember { mutableStateOf(false) }
-        if (showManualInput) {
+        if (showManualInput && internalIndex in items.indices) {
             val value = rememberSaveable(saver = TextFieldState.Saver) {
                 val currentString = items[internalIndex].toString()
                 TextFieldState(initialText = currentString, initialSelection = TextRange(currentString.length))
@@ -186,7 +187,7 @@ private fun <T> WheelPicker(
                 modifier = Modifier
                     .let {
                         if (manualInputType != null) {
-                            it.clickableNoIndication { showManualInput = true }
+                            it.clickableNoIndication { if (internalIndex in items.indices) showManualInput = true }
                         } else {
                             it
                         }
@@ -238,6 +239,7 @@ private fun calculateAnimatedAlpha(
 ): Float {
     val distanceToIndexSnap = lazyListState.distanceToSnapForIndex(index).absoluteValue
     val viewPortHeight = lazyListState.layoutInfo.viewportSize.height.toFloat()
+    if (viewPortHeight <= 0f) return 0.2f
     val singleViewPortHeight = viewPortHeight / ROW_COUNT
     return if (distanceToIndexSnap in 0..singleViewPortHeight.toInt()) {
         1.2f - (distanceToIndexSnap / singleViewPortHeight)
@@ -246,10 +248,10 @@ private fun calculateAnimatedAlpha(
     }
 }
 
-private fun calculateSnappedItemIndex(lazyListState: LazyListState): Int {
+internal fun calculateSnappedItemIndex(lazyListState: LazyListState): Int? {
     return lazyListState.layoutInfo.visibleItemsInfo
-        .maxBy { calculateAnimatedAlpha(lazyListState, it.index) }
-        .index
+        .maxByOrNull { calculateAnimatedAlpha(lazyListState, it.index) }
+        ?.index
 }
 
 object WheelPickerDefaults {

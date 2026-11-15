@@ -60,16 +60,16 @@ object AnilistMatchingHelper {
     private val YEAR_REGEX = Regex("""\b((?:19|20)\d{2})\b""")
 
     /**
-     * Ordinal season patterns, capturing a numeric value 1-9.
+     * Ordinal season patterns, capturing a positive numeric value.
      * "Part II" is treated as season 2 to cover split-cour conventions.
      */
     private val SEASON_PATTERNS = listOf(
-        Regex("""(?i)season\\s*([1-9])"""),
-        Regex("""(?i)([1-9])(?:st|nd|rd|th)\\s+season"""),
-        Regex("""(?i)([1-9])(?:st|nd|rd|th)\\s+cour"""),
-        Regex("""(?i)part\\s*([1-9])"""),
+        Regex("""(?i)\bseason\s*([1-9]\d*)\b"""),
+        Regex("""(?i)\b([1-9]\d*)(?:st|nd|rd|th)\s+season"""),
+        Regex("""(?i)\b([1-9]\d*)(?:st|nd|rd|th)\s+cour"""),
+        Regex("""(?i)\bpart\s*([1-9]\d*)\b"""),
         // Roman numerals II..IX at word boundary
-        Regex("""(?i)\\b(II|III|IV|V|VI|VII|VIII|IX)\\b""")
+        Regex("""(?i)\b(II|III|IV|V|VI|VII|VIII|IX)\b""")
     )
 
     /** Roman numeral → int for season ordinal detection. */
@@ -332,22 +332,22 @@ object AnilistMatchingHelper {
     private fun extractYear(text: String): Int? =
         YEAR_REGEX.find(text)?.groupValues?.get(1)?.toIntOrNull()
 
-    private fun extractEpisodeCount(queryLower: String): Int? {
-        val pattern = Regex("""(\\d{1,3})\\s*ep(?:isode)?s?""")
+    internal fun extractEpisodeCount(queryLower: String): Int? {
+        val pattern = Regex("""\b(\d{1,3})\s*ep(?:isode)?s?\b""")
         return pattern.find(queryLower)?.groupValues?.get(1)?.toIntOrNull()
     }
 
     /**
      * Returns the inferred AniList format string for the query, or null when no signal.
      */
-    private fun inferQueryFormat(queryLower: String): String? = when {
+    internal fun inferQueryFormat(queryLower: String): String? = when {
         queryLower.contains("movie") ||
             queryLower.contains("film") ||
             queryLower.contains("gekijouban") -> "MOVIE"
         queryLower.contains(" ova") ||
             queryLower.startsWith("ova") ||
             queryLower.contains("special") ||
-            Regex("""\\bsp\\b""").containsMatchIn(queryLower) -> "OVA"
+            Regex("""\bsp\b""").containsMatchIn(queryLower) -> "OVA"
         else -> null
     }
 
@@ -361,12 +361,12 @@ object AnilistMatchingHelper {
      * Extracts a numeric season ordinal from a text string, or null when none is found.
      * Handles patterns like "Season 2", "2nd Season", "Part 2", "II", "2nd Cour".
      */
-    private fun extractSeasonOrdinal(text: String): Int? {
+    internal fun extractSeasonOrdinal(text: String): Int? {
         for (pattern in SEASON_PATTERNS) {
             val match = pattern.find(text) ?: continue
             val raw = match.groupValues[1]
             val ordinal = raw.toIntOrNull() ?: ROMAN[raw.uppercase()]
-            if (ordinal != null && ordinal in 1..9) return ordinal
+            if (ordinal != null && ordinal > 0) return ordinal
         }
         return null
     }
