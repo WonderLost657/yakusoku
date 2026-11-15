@@ -4,7 +4,7 @@ import java.util.Locale
 import java.util.concurrent.TimeUnit
 
 /** Read-only presentation of the legacy episode fields, both stored in milliseconds. */
-internal data class EpisodeProgressPresentation(
+data class EpisodeProgressPresentation(
     val progressFraction: Float?,
     val remainingMs: Long?,
 ) {
@@ -17,7 +17,7 @@ internal data class EpisodeProgressPresentation(
         }
 }
 
-internal fun episodeProgressPresentation(positionMs: Long, durationMs: Long, seen: Boolean): EpisodeProgressPresentation {
+fun episodeProgressPresentation(positionMs: Long, durationMs: Long, seen: Boolean): EpisodeProgressPresentation {
     if (seen) return EpisodeProgressPresentation(1f, null)
     // Never guess units or repair persisted records here. Unknown/sentinel durations have no badge.
     if (durationMs <= 0L || durationMs == Long.MAX_VALUE || positionMs <= 0L || positionMs == Long.MAX_VALUE) {
@@ -27,7 +27,7 @@ internal fun episodeProgressPresentation(positionMs: Long, durationMs: Long, see
     return EpisodeProgressPresentation(fraction, (durationMs - positionMs).takeIf { it > 0L })
 }
 
-internal fun formatEpisodeTime(milliseconds: Long): String {
+fun formatEpisodeTime(milliseconds: Long): String {
     val seconds = TimeUnit.MILLISECONDS.toSeconds(milliseconds.coerceAtLeast(0L))
     return if (seconds >= 3600L) {
         String.format(Locale.ROOT, "%d:%02d:%02d", seconds / 3600L, seconds / 60L % 60L, seconds % 60L)

@@ -101,25 +101,32 @@ fun AnimeEpisodeListItem(
     durationMs: Long = 0L,
     positionMs: Long = 0L,
     fallbackCoverUrl: String? = null,
+    feedbackTarget: eu.kanade.domain.feedback.FeedbackTarget? = null,
 ) {
-    val start = getSwipeAction(
-        action = episodeSwipeStartAction,
-        seen = seen,
-        bookmark = bookmark,
-        fillermark = fillermark,
-        background = CinematicTokens.SecondaryContainer,
-        onSwipe = { onEpisodeSwipe(episodeSwipeStartAction) },
-    )
-    val end = getSwipeAction(
-        action = episodeSwipeEndAction,
-        seen = seen,
-        bookmark = bookmark,
-        fillermark = fillermark,
-        background = CinematicTokens.SecondaryContainer,
-        onSwipe = { onEpisodeSwipe(episodeSwipeEndAction) },
-    )
+    val start = remember(episodeSwipeStartAction, seen, bookmark, fillermark) {
+        getSwipeAction(
+            action = episodeSwipeStartAction,
+            seen = seen,
+            bookmark = bookmark,
+            fillermark = fillermark,
+            background = CinematicTokens.SecondaryContainer,
+            onSwipe = { onEpisodeSwipe(episodeSwipeStartAction) },
+        )
+    }
+    val end = remember(episodeSwipeEndAction, seen, bookmark, fillermark) {
+        getSwipeAction(
+            action = episodeSwipeEndAction,
+            seen = seen,
+            bookmark = bookmark,
+            fillermark = fillermark,
+            background = CinematicTokens.SecondaryContainer,
+            onSwipe = { onEpisodeSwipe(episodeSwipeEndAction) },
+        )
+    }
 
-    val progress = episodeProgressPresentation(positionMs, durationMs, seen)
+    val progress = remember(positionMs, durationMs, seen) {
+        episodeProgressPresentation(positionMs, durationMs, seen)
+    }
 
     val pressSource = remember { MutableInteractionSource() }
     val cardShape = RoundedCornerShape(8.dp)
@@ -200,9 +207,17 @@ fun AnimeEpisodeListItem(
                             ),
                         )
 
-                        BookmarkIcon(
-                            bookmark = bookmark,
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            eu.kanade.presentation.feedback.EpisodeFeedbackButtons(
+                                target = feedbackTarget,
+                            )
+                            BookmarkIcon(
+                                bookmark = bookmark,
+                            )
+                        }
                     }
 
                     // Episode Title
@@ -287,11 +302,15 @@ private fun Episode169Thumbnail(
             .background(CinematicTokens.SurfaceContainerHighest),
     ) {
         if (!previewUrl.isNullOrBlank()) {
-            AsyncImage(
-                model = ImageRequest.Builder(LocalContext.current)
+            val context = LocalContext.current
+            val imageRequest = remember(previewUrl) {
+                ImageRequest.Builder(context)
                     .data(previewUrl)
                     .crossfade(true)
-                    .build(),
+                    .build()
+            }
+            AsyncImage(
+                model = imageRequest,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 filterQuality = FilterQuality.Medium,

@@ -82,3 +82,75 @@ fun AnimeFeedbackButtons(
         }
     }
 }
+
+/** Compact episode-level reaction buttons designed to sit comfortably in the episode row. */
+@Composable
+fun EpisodeFeedbackButtons(
+    target: FeedbackTarget?,
+    modifier: Modifier = Modifier,
+    repository: FeedbackRepository = Injekt.get(),
+) {
+    if (target == null) return
+    val updates = remember(repository, target.key) { repository.state.observeTarget(target.key) }
+    val control by updates.collectAsStateWithLifecycle(initialValue = repository.state.value.forTarget(target.key))
+    Row(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+    ) {
+        listOf(Reaction.LIKE, Reaction.DISLIKE).forEach { choice ->
+            val checked = control.reaction == choice
+            val interaction = remember { MutableInteractionSource() }
+            val pressed by interaction.collectIsPressedAsState()
+            val motion = cinematicMotionEnabled()
+            val scale by androidx.compose.animation.core.animateFloatAsState(
+                if (pressed && motion) 0.86f else 1f,
+                animationSpec = CinematicTokens.fastTween(),
+                label = "episodeReactionPress",
+            )
+            val activeColor = if (choice == Reaction.LIKE) {
+                CinematicTokens.PrimaryCoral
+            } else {
+                MaterialTheme.colorScheme.error.copy(alpha = 0.85f)
+            }
+            val tint by animateColorAsState(
+                if (checked) activeColor else CinematicTokens.TextMuted,
+                animationSpec = CinematicTokens.fastTween(),
+                label = "episodeReactionTint",
+            )
+            val desc = if (choice == Reaction.LIKE) {
+                if (checked) "Liked episode" else "Like episode"
+            } else {
+                if (checked) "Disliked episode" else "Dislike episode"
+            }
+            androidx.compose.foundation.layout.Box(
+                modifier = Modifier
+                    .size(28.dp)
+                    .androidx.compose.ui.draw.clip(androidx.compose.foundation.shape.CircleShape)
+                    .androidx.compose.foundation.clickable(
+                        interactionSource = interaction,
+                        indication = androidx.compose.material3.ripple(bounded = true, radius = 14.dp),
+                        onClick = { repository.toggle(target, choice, control.account) },
+                        role = androidx.compose.ui.semantics.Role.Button,
+                    )
+                    .semantics {
+                        this.selected = checked
+                        this.contentDescription = desc
+                    },
+                contentAlignment = androidx.compose.ui.Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = if (choice == Reaction.LIKE) Icons.Default.ThumbUp else Icons.Default.ThumbDown,
+                    contentDescription = null,
+                    tint = tint,
+                    modifier = Modifier
+                        .size(15.dp)
+                        .graphicsLayer {
+                            scaleX = scale
+                            scaleY = scale
+                        },
+                )
+            }
+        }
+    }
+}

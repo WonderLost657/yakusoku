@@ -22,6 +22,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import eu.kanade.presentation.entries.anime.components.episodeProgressPresentation
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -416,6 +418,7 @@ fun ContinueWatchingRail(
     items: List<ContinueWatchingItem>,
     onItemClick: (ContinueWatchingItem) -> Unit,
     onResumeClick: (ContinueWatchingItem) -> Unit,
+    onLongClick: ((ContinueWatchingItem) -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     if (items.isEmpty()) return
@@ -436,6 +439,7 @@ fun ContinueWatchingRail(
                     item = item,
                     onClick = { onItemClick(item) },
                     onResumeClick = { onResumeClick(item) },
+                    onLongClick = onLongClick?.let { { it(item) } },
                 )
             }
         }
@@ -447,14 +451,24 @@ fun ContinueWatchingCard(
     item: ContinueWatchingItem,
     onClick: () -> Unit,
     onResumeClick: () -> Unit,
+    onLongClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
+    val clickModifier = if (onLongClick != null) {
+        Modifier.combinedClickable(
+            onClick = onClick,
+            onLongClick = onLongClick,
+        )
+    } else {
+        Modifier.clickable(onClick = onClick)
+    }
+
     Column(
         modifier = modifier
             .width(CinematicTokens.ContinueWatchingWidth)
             .clip(CinematicTokens.ShapeCard)
             .background(MaterialTheme.colorScheme.surfaceContainer)
-            .clickable(onClick = onClick),
+            .then(clickModifier),
     ) {
         val epLabel = if (item.episodeNumber > 0) "Ep ${item.episodeNumber.toInt()}" else "Ep"
         CinematicEpisodeCard(
@@ -531,15 +545,13 @@ fun ContinueWatchingCard(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            if (item.progressPercent > 0f) {
+            val progressPresentation = remember(item.lastSecond, item.totalSeconds) {
+                episodeProgressPresentation(item.lastSecond, item.totalSeconds, seen = false)
+            }
+            val remainingLabel = progressPresentation.remainingLabel
+            if (item.progressPercent > 0f && !remainingLabel.isNullOrBlank()) {
                 Text(
-                    text = if (item.totalSeconds >
-                        item.lastSecond
-                    ) {
-                        "• ${(item.totalSeconds - item.lastSecond) / 60}m left"
-                    } else {
-                        ""
-                    },
+                    text = "• $remainingLabel",
                     style = CinematicTokens.BodySmallStyle.copy(
                         fontSize = 12.sp,
                         color = CinematicTokens.PrimaryCoral,

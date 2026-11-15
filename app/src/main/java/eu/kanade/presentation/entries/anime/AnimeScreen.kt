@@ -1181,7 +1181,7 @@ private fun LazyGridScope.sharedEpisodeItems(
                     } else {
                         episodeItem.episode.name
                     },
-                    date = relativeDateTimeText(episodeItem.episode.dateUpload),
+                    date = remember(episodeItem.episode.dateUpload) { relativeDateTimeText(episodeItem.episode.dateUpload) },
                     watchProgress = episodeItem.episode.lastSecondSeen
                         .takeIf { !episodeItem.episode.seen && it > 0L }
                         ?.let {
@@ -1220,6 +1220,9 @@ private fun LazyGridScope.sharedEpisodeItems(
                     durationMs = episodeItem.episode.totalSeconds,
                     positionMs = episodeItem.episode.lastSecondSeen,
                     fallbackCoverUrl = anime.thumbnailUrl,
+                    feedbackTarget = remember(anime, episodeItem.episode) {
+                        FeedbackTarget.episode(anime, episodeItem.episode)
+                    },
                     modifier = itemModifier,
                 )
             }

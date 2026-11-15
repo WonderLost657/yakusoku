@@ -221,7 +221,7 @@ fun CinematicIconButton(
             .clip(shape)
             .clickable(
                 interactionSource = interactionSource,
-                indication = androidx.compose.material3.ripple(bounded = false, radius = 24.dp),
+                indication = androidx.compose.material3.ripple(bounded = true),
                 enabled = enabled,
                 role = Role.Button,
                 onClick = onClick,

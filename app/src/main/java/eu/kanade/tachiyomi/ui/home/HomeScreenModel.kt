@@ -62,6 +62,10 @@ import tachiyomi.domain.items.episode.interactor.GetEpisode
 import tachiyomi.domain.library.anime.LibraryAnime
 import tachiyomi.domain.source.anime.service.AnimeSourceManager
 import eu.kanade.domain.recommendation.service.RecommendationPreferences
+import android.os.SystemClock
+import tachiyomi.core.common.util.lang.withUIContext
+import tachiyomi.domain.history.anime.interactor.GetNextEpisodes
+import tachiyomi.i18n.MR
 import eu.kanade.tachiyomi.util.system.toast
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
@@ -126,12 +130,15 @@ class HomeScreenModel(
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     scope: CoroutineScope? = null,
     private val feedbackRepository: FeedbackRepository? = runCatching { Injekt.get<FeedbackRepository>() }.getOrNull(),
+    private val getNextEpisodes: GetNextEpisodes? = runCatching { Injekt.get<GetNextEpisodes>() }.getOrNull(),
 ) : StateScreenModel<HomeState>(HomeState()) {
 
     private val modelScope = scope ?: screenModelScope
     private val defaultDispatcher = if (ioDispatcher == Dispatchers.IO) Dispatchers.Default else ioDispatcher
     private var currentHistory: List<AnimeHistoryWithRelations> = emptyList()
     private var loadDataJob: Job? = null
+    @Volatile
+    private var lastPlaybackLaunchTime: Long = 0L
 
     @Volatile
     private var recommendationGeneration: Long = 0L
@@ -600,9 +607,47 @@ class HomeScreenModel(
         }
     }
 
-    fun resumePlayback(item: ContinueWatchingItem, context: Context) {
-        val intent = PlayerActivity.newIntent(context, item.animeId, item.episodeId)
-        context.startActivity(intent)
+    fun resumePlayback(item: ContinueWatchingItem, context: Context, navigator: Navigator? = null) {
+        val now = SystemClock.elapsedRealtime()
+        if (now - lastPlaybackLaunchTime < 800L) {
+            return
+        }
+        lastPlaybackLaunchTime = now
+
+        modelScope.launch {
+            try {
+                val episode = getEpisode.await(item.episodeId)
+                if (episode == null) {
+                    withUIContext {
+                        context.toast(MR.strings.internal_error)
+                    }
+                    if (navigator != null) {
+                        openAnimeDetails(item.animeId, navigator)
+                    }
+                    return@launch
+                }
+
+                val targetEpisodeId = if (episode.seen) {
+                    val nextEpisodes = runCatching { getNextEpisodes?.await(item.animeId, item.episodeId, onlyUnseen = true) }.getOrNull()
+                    val next = nextEpisodes?.firstOrNull { it.id != item.episodeId }
+                    next?.id ?: item.episodeId
+                } else {
+                    item.episodeId
+                }
+
+                val intent = PlayerActivity.newIntent(context, item.animeId, targetEpisodeId)
+                context.startActivity(intent)
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                logcat(LogPriority.ERROR, e) { "Failed to resume playback for animeId=${item.animeId}, episodeId=${item.episodeId}" }
+                withUIContext {
+                    context.toast(MR.strings.internal_error)
+                }
+                if (navigator != null) {
+                    openAnimeDetails(item.animeId, navigator)
+                }
+            }
+        }
     }
 
     fun openAnimeDetails(animeId: Long, navigator: Navigator) {
