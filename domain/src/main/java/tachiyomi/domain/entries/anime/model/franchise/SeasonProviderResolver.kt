@@ -144,7 +144,7 @@ class SeasonProviderResolver(
         storedCatalog: SAnime? = null,
         isCurrent: () -> Boolean = { true },
     ): SeasonProviderResult {
-        fun checkActive() {
+        suspend fun checkActive() {
             currentCoroutineContext().ensureActive()
             check(isCurrent()) { "Season request is no longer current" }
         }
@@ -184,14 +184,14 @@ class SeasonProviderResolver(
         suspend fun inspect(seed: SAnime, trusted: ProviderCatalogEntry? = null, userConfirmed: Boolean = false): SeasonProviderChoice? {
             checkActive()
             val seedPart = FranchiseOffsetCalculator.parseSeasonPart(seed.title)
-            val entryPartNum = seedPart.partNumber
-            val targetPartNum = targetPart.partNumber
+            val preEntryPartNum = seedPart.partNumber
+            val preTargetPartNum = targetPart.partNumber
             if (trusted == null && !userConfirmed && seed.getAnilistId() != targetId) {
                 if (!FranchiseIdentity.sameFranchiseTitle(seed.title, targetAliases)) return null
                 if (seedPart.seasonNumber != null && targetPart.seasonNumber != null && seedPart.seasonNumber != targetPart.seasonNumber) return null
-                if (entryPartNum != null && targetPartNum != null && entryPartNum != targetPartNum) return null
-                if (entryPartNum != null && entryPartNum > 1 && (targetPartNum == null || targetPartNum == 1)) return null
-                if (targetPartNum != null && targetPartNum > 1 && (entryPartNum == null || entryPartNum == 1)) return null
+                if (preEntryPartNum != null && preTargetPartNum != null && preEntryPartNum != preTargetPartNum) return null
+                if (preEntryPartNum != null && preEntryPartNum > 1 && (preTargetPartNum == null || preTargetPartNum == 1)) return null
+                if (preTargetPartNum != null && preTargetPartNum > 1 && (preEntryPartNum == null || preEntryPartNum == 1)) return null
             }
             val details = session.get<SAnime>(scope + "details:" + seed.url)?.takeUnless { userConfirmed }?.copy()
                 ?: seed.copy().takeIf { trusted != null && it.initialized && !userConfirmed }
@@ -301,7 +301,8 @@ class SeasonProviderResolver(
         } catch (e: CancellationException) { throw e } catch (e: Exception) {
             if (e.message?.contains("Season request is no longer current") == true) throw e
             if (e is ProviderRequestFailure) {
-                if (e.cause is CancellationException) throw e.cause
+                val cause = e.cause
+                if (cause is CancellationException) throw cause
                 networkError = e
             } else {
                 unresolvedCatalog = true
