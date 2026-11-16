@@ -28,6 +28,8 @@ import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import tachiyomi.domain.entries.anime.model.Anime
+import tachiyomi.domain.entries.anime.model.franchise.FranchiseGraph
+import tachiyomi.domain.entries.anime.model.franchise.FranchiseNode
 import tachiyomi.domain.items.episode.model.Episode
 
 class AnimeDetailsSeasonTest {
@@ -282,5 +284,119 @@ class AnimeDetailsSeasonTest {
         val nullFormat: String? = null
         val tagText = nullFormat?.takeIf { it.isNotBlank() }
         assertEquals(null, tagText, "Missing media format must not claim 4K UHD")
+    }
+
+    @Test
+    fun `M31D-01 AnimeSeriesGroup and State Success hold franchiseGraph`() {
+        val node1 = FranchiseNode(101, "Test Season 1")
+        val node2 = FranchiseNode(102, "Test Season 2")
+        val graph = FranchiseGraph(
+            franchiseId = "anilist:101",
+            rootAnilistId = 101,
+            primaryAnilistId = 101,
+            seedAnilistId = 101,
+            canonSeasons = listOf(node1, node2),
+            relatedMedia = emptyList(),
+            integrity = tachiyomi.domain.entries.anime.model.franchise.GraphIntegrity.VALID,
+            lastUpdatedEpoch = System.currentTimeMillis(),
+        )
+        val inst1 = AnimeSeriesInstallment("anilist_101", "Test Season 1", "Season 1", seasonNumber = 1.0f, canonicalAnilistId = 101)
+        val inst2 = AnimeSeriesInstallment("anilist_102", "Test Season 2", "Season 2", seasonNumber = 2.0f, canonicalAnilistId = 102)
+        val group = AnimeSeriesGroup(
+            seriesId = "test_series",
+            displayTitle = "Test Series",
+            primaryEntryId = "anilist_101",
+            installments = listOf(inst1, inst2),
+            franchiseGraph = graph,
+        )
+
+        val mockSource = mockk<AnimeSource>(relaxed = true)
+        val anime = createSampleAnime(1L, "Test", "test_url")
+        val state = AnimeScreenModel.State.Success(
+            anime = anime,
+            source = mockSource,
+            isFromSource = true,
+            episodes = emptyList(),
+            seasons = emptyList(),
+            seriesGroup = group,
+            selectedInstallment = inst1,
+            franchiseGraph = graph,
+        )
+
+        assertEquals(graph, group.franchiseGraph)
+        assertEquals(graph, state.franchiseGraph)
+        assertEquals("anilist:101", state.franchiseGraph?.franchiseId)
+    }
+
+    @Test
+    fun `M31D-02 FranchiseGraph and AnimeSeriesGroup survive Java serialization roundtrip`() {
+        val node1 = FranchiseNode(101, "Test Season 1", sequels = listOf(102))
+        val node2 = FranchiseNode(102, "Test Season 2", prequels = listOf(101))
+        val graph = FranchiseGraph(
+            franchiseId = "anilist:101",
+            rootAnilistId = 101,
+            primaryAnilistId = 101,
+            seedAnilistId = 101,
+            canonSeasons = listOf(node1, node2),
+            relatedMedia = emptyList(),
+            integrity = tachiyomi.domain.entries.anime.model.franchise.GraphIntegrity.VALID,
+            lastUpdatedEpoch = System.currentTimeMillis(),
+        )
+        val inst1 = AnimeSeriesInstallment("anilist_101", "Test Season 1", "Season 1", seasonNumber = 1.0f, canonicalAnilistId = 101)
+        val inst2 = AnimeSeriesInstallment("anilist_102", "Test Season 2", "Season 2", seasonNumber = 2.0f, canonicalAnilistId = 102)
+        val group = AnimeSeriesGroup(
+            seriesId = "test_series",
+            displayTitle = "Test Series",
+            primaryEntryId = "anilist_101",
+            installments = listOf(inst1, inst2),
+            franchiseGraph = graph,
+        )
+
+        val baos = java.io.ByteArrayOutputStream()
+        java.io.ObjectOutputStream(baos).use { it.writeObject(group) }
+        val bais = java.io.ByteArrayInputStream(baos.toByteArray())
+        val restored = java.io.ObjectInputStream(bais).use { it.readObject() } as AnimeSeriesGroup
+
+        assertEquals(group.seriesId, restored.seriesId)
+        assertEquals(group.displayTitle, restored.displayTitle)
+        assertEquals(group.installments.size, restored.installments.size)
+        assertNotNull(restored.franchiseGraph)
+        assertEquals(graph.franchiseId, restored.franchiseGraph?.franchiseId)
+        assertEquals(graph.canonSeasons.map { it.anilistId }, restored.franchiseGraph?.canonSeasons?.map { it.anilistId })
+    }
+
+    @Test
+    fun `M31D-03 requireSeasonSelection verifies canonical membership`() {
+        val node1 = FranchiseNode(101, "Test Season 1", sequels = listOf(102))
+        val node2 = FranchiseNode(102, "Test Season 2", prequels = listOf(101))
+        val graph = FranchiseGraph(
+            franchiseId = "anilist:101",
+            rootAnilistId = 101,
+            primaryAnilistId = 101,
+            seedAnilistId = 101,
+            canonSeasons = listOf(node1, node2),
+            relatedMedia = emptyList(),
+            integrity = tachiyomi.domain.entries.anime.model.franchise.GraphIntegrity.VALID,
+            lastUpdatedEpoch = System.currentTimeMillis(),
+        )
+        val inst1 = AnimeSeriesInstallment("anilist_101", "Test Season 1", "Season 1", seasonNumber = 1.0f, canonicalAnilistId = 101, franchiseId = "anilist:101")
+        val inst2 = AnimeSeriesInstallment("anilist_102", "Test Season 2", "Season 2", seasonNumber = 2.0f, canonicalAnilistId = 102, franchiseId = "anilist:101")
+        val group = AnimeSeriesGroup(
+            seriesId = "test_series",
+            displayTitle = "Test Series",
+            primaryEntryId = "anilist_101",
+            installments = listOf(inst1, inst2),
+            franchiseGraph = graph,
+        )
+
+        // Valid selection returns matching node
+        val selectedNode = eu.kanade.tachiyomi.ui.entries.anime.model.requireSeasonSelection(graph, 101, group, inst2)
+        assertEquals(102, selectedNode.anilistId)
+
+        // Outside franchise throws
+        val outsider = AnimeSeriesInstallment("anilist_999", "Outsider", "Special", canonicalAnilistId = 999, franchiseId = "anilist:999")
+        org.junit.jupiter.api.assertThrows<IllegalArgumentException> {
+            eu.kanade.tachiyomi.ui.entries.anime.model.requireSeasonSelection(graph, 101, group, outsider)
+        }
     }
 }

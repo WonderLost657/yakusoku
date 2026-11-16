@@ -33,6 +33,7 @@ data class AnimeSeriesGroup(
     val confidence: GroupingConfidence = GroupingConfidence.VERIFIED,
     val relatedMedia: List<AnimeSeriesInstallment> = emptyList(),
     val isComplete: Boolean = false,
+    val franchiseGraph: tachiyomi.domain.entries.anime.model.franchise.FranchiseGraph? = null,
 ) : Serializable {
 
     val seasonCountLabel: String

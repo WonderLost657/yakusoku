@@ -257,6 +257,7 @@ class AnimeScreenModel(
                                 anime = anime,
                                 episodes = episodes.toEpisodeListItems(anime),
                                 seasons = seasons.toAnimeSeasonItems(),
+                                franchiseGraph = it.franchiseGraph ?: anime.getFranchiseGraph(),
                             )
                         } else {
                             it
@@ -294,25 +295,43 @@ class AnimeScreenModel(
             val needRefreshSeason = seasons.isEmpty() && anime.fetchType == FetchType.Seasons
 
             val cachedGraph = anime.getFranchiseGraph()
-            val effectiveSeriesGroup = if (cachedGraph != null && anime.isFranchiseGraphFresh()) {
-                AnimeSeriesGrouper.buildGroupFromGraph(cachedGraph, anime.getAnilistId())
+            val initialGraph = cachedGraph ?: initialSeriesGroup?.franchiseGraph
+            var activeAnime = anime
+            if (cachedGraph == null && initialGraph != null) {
+                activeAnime = anime.withFranchiseGraph(initialGraph)
+                screenModelScope.launchIO {
+                    try {
+                        updateAnime.await(AnimeUpdate(id = activeAnime.id, memo = activeAnime.memo))
+                        logcat.logcat("YakusokuSeasonSwitch", LogPriority.DEBUG) {
+                            "Hydrated and persisted franchise graph from initialSeriesGroup for anime ${activeAnime.id}: ${initialGraph.franchiseId}"
+                        }
+                    } catch (e: Exception) {
+                        logcat(LogPriority.WARN, e) {
+                            "[YakusokuSeasonSwitch] Failed to persist hydrated franchise graph for anime ${activeAnime.id}"
+                        }
+                    }
+                }
+            }
+            val effectiveSeriesGroup = if (initialGraph != null && (cachedGraph == null || anime.isFranchiseGraphFresh())) {
+                initialSeriesGroup?.takeIf { it.franchiseGraph == initialGraph }
+                    ?: AnimeSeriesGrouper.buildGroupFromGraph(initialGraph, activeAnime.getAnilistId())
             } else {
                 initialSeriesGroup?.takeIf { group ->
-                    val confirmed = anime.getAnilistId()
+                    val confirmed = activeAnime.getAnilistId()
                     confirmed != null && group.installments.any { it.canonicalAnilistId == confirmed }
                 }
             }
 
-            val confirmedAnilistId = anime.getAnilistId()
+            val confirmedAnilistId = activeAnime.getAnilistId()
             val anilistIdStr = confirmedAnilistId?.let { "anilist_$it" }
             val initialInstallment = effectiveSeriesGroup?.installments?.firstOrNull { it.canonicalId == confirmedAnilistId }
                 ?: effectiveSeriesGroup?.installments?.firstOrNull {
-                it.id == "animekai_${anime.url}" ||
-                    it.id.removePrefix("animekai_") == anime.url ||
-                    it.id == "anidb_${anime.url}" ||
-                    it.id.removePrefix("anidb_") == anime.url ||
+                it.id == "animekai_${activeAnime.url}" ||
+                    it.id.removePrefix("animekai_") == activeAnime.url ||
+                    it.id == "anidb_${activeAnime.url}" ||
+                    it.id.removePrefix("anidb_") == activeAnime.url ||
                     (anilistIdStr != null && it.id == anilistIdStr) ||
-                    it.id == anime.url
+                    it.id == activeAnime.url
             } ?: if (anilistIdStr != null) {
                 effectiveSeriesGroup?.installments?.firstOrNull { it.id == anilistIdStr }
                     ?: effectiveSeriesGroup?.relatedMedia?.firstOrNull { it.id == anilistIdStr }
@@ -323,7 +342,7 @@ class AnimeScreenModel(
             // Show what we have earlier
             mutableState.update {
                 State.Success(
-                    anime = anime,
+                    anime = activeAnime,
                     source = source,
                     isFromSource = isFromSource,
                     episodes = episodes,
@@ -333,6 +352,7 @@ class AnimeScreenModel(
                     seriesGroup = effectiveSeriesGroup,
                     selectedInstallment = initialInstallment,
                     isSwitchingSeason = false,
+                    franchiseGraph = initialGraph ?: effectiveSeriesGroup?.franchiseGraph,
                 )
             }
             // Start observe tracking since it only needs animeId
@@ -343,12 +363,12 @@ class AnimeScreenModel(
 
             // Immediate franchise discovery and metadata matching initiated at card tap time
             if (confirmedAnilistId != null) {
-                discoverFranchiseGraph(anime, confirmedAnilistId)
+                discoverFranchiseGraph(activeAnime, confirmedAnilistId)
             } else {
-                fetchAnilistMetadata(anime)
+                fetchAnilistMetadata(activeAnime)
             }
-            if (cachedGraph != null) {
-                prewarmFranchiseMappings(anime, cachedGraph)
+            if (initialGraph != null) {
+                prewarmFranchiseMappings(activeAnime, initialGraph)
             }
 
             // Fetch info-episodes when needed
@@ -389,6 +409,41 @@ class AnimeScreenModel(
     private var pendingSeasonTarget: Int? = null
     private var seasonSwitchRequestId = 0L
 
+    private data class DeferredSeasonRequest(
+        val switchRequestId: Long,
+        val animeId: Long,
+        val target: AnimeSeriesInstallment,
+        val confirmed: tachiyomi.domain.entries.anime.model.franchise.SeasonProviderChoice? = null,
+    )
+    private var pendingDeferredSeasonTarget: DeferredSeasonRequest? = null
+
+    private fun checkDeferredSeasonSwitch(animeId: Long, graph: tachiyomi.domain.entries.anime.model.franchise.FranchiseGraph) {
+        val deferred = pendingDeferredSeasonTarget ?: return
+        if (deferred.switchRequestId == seasonSwitchRequestId && deferred.animeId == animeId) {
+            pendingDeferredSeasonTarget = null
+            pendingSeasonTarget = null
+            logcat.logcat("YakusokuSeasonSwitch", LogPriority.INFO) {
+                "Completing deferred season switch for target=${deferred.target.id} (canonicalId=${deferred.target.canonicalId}) with verified graph: ${graph.franchiseId}"
+            }
+            switchSeasonInstallmentInternal(deferred.target, deferred.confirmed)
+        }
+    }
+
+    private fun failDeferredSeasonSwitch(animeId: Long, errorMessage: String? = null) {
+        val deferred = pendingDeferredSeasonTarget ?: return
+        if (deferred.animeId == animeId) {
+            val requestId = deferred.switchRequestId
+            pendingDeferredSeasonTarget = null
+            if (seasonSwitchRequestId == requestId) {
+                pendingSeasonTarget = null
+                updateSuccessState { it.copy(isSwitchingSeason = false) }
+                screenModelScope.launch {
+                    snackbarHostState.showSnackbar(errorMessage ?: "Season identity could not be verified. Current anime unchanged.")
+                }
+            }
+        }
+    }
+
     fun switchSeasonInstallment(target: AnimeSeriesInstallment) = switchSeasonInstallmentInternal(target)
 
     fun confirmSeasonProvider(choice: tachiyomi.domain.entries.anime.model.franchise.SeasonProviderChoice) {
@@ -418,13 +473,54 @@ class AnimeScreenModel(
         confirmed: tachiyomi.domain.entries.anime.model.franchise.SeasonProviderChoice? = null,
     ) {
         val current = successState ?: return
-        val graph = current.anime.getFranchiseGraph()
+        val graph = current.franchiseGraph ?: current.seriesGroup?.franchiseGraph ?: current.anime.getFranchiseGraph()
         val activeId = current.anime.getAnilistId() ?: current.selectedInstallment?.canonicalId ?: graph?.seedAnilistId ?: graph?.primaryAnilistId
         val targetId = target.canonicalId
+
+        if (graph == null || activeId == null) {
+            val inGroup = current.seriesGroup == null ||
+                current.seriesGroup.installments.any { it.id == target.id || (targetId != null && it.canonicalId == targetId) } ||
+                current.seriesGroup.relatedMedia.any { it.id == target.id || (targetId != null && it.canonicalId == targetId) }
+            if (targetId == null || !inGroup) {
+                logcat.logcat("YakusokuSeasonSwitch", LogPriority.WARN) {
+                    "Rejected season mapping: anime=${current.anime.id}, activeId=$activeId, target=${target.id}, targetId=$targetId, franchise=${target.franchiseId}, graphFranchise=${graph?.franchiseId}: Canonical season identity is not ready and target not in displayed group"
+                }
+                screenModelScope.launch { snackbarHostState.showSnackbar("Season identity could not be verified. Current anime unchanged.") }
+                return
+            }
+
+            // Defer selection until franchise graph is hydrated / discovered
+            val switchRequestId = ++seasonSwitchRequestId
+            pendingSeasonTarget = targetId
+            pendingDeferredSeasonTarget = DeferredSeasonRequest(
+                switchRequestId = switchRequestId,
+                animeId = current.anime.id,
+                target = target,
+                confirmed = confirmed,
+            )
+            updateSuccessState { it.copy(isSwitchingSeason = true, dialog = null) }
+            logcat.logcat("YakusokuSeasonSwitch", LogPriority.INFO) {
+                "Deferred season switch for target=${target.id} (canonicalId=$targetId) while franchise graph is resolving: anime=${current.anime.id}, requestId=$switchRequestId"
+            }
+
+            val confirmedAnilistId = current.anime.getAnilistId() ?: activeId
+            if (confirmedAnilistId != null) {
+                discoverFranchiseGraph(current.anime, confirmedAnilistId)
+            } else {
+                fetchAnilistMetadata(current.anime, force = true)
+            }
+            return
+        }
+
         val valid = runCatching { requireSeasonSelection(graph, activeId, current.seriesGroup, target) }
         if (valid.isFailure) {
-            logcat(LogPriority.WARN) { "Rejected season mapping: anime=${current.anime.id}, activeId=$activeId, target=${target.id}, targetId=$targetId, franchise=${target.franchiseId}, graphFranchise=${graph?.franchiseId}: ${valid.exceptionOrNull()?.message}" }
+            logcat.logcat("YakusokuSeasonSwitch", LogPriority.WARN) {
+                "Rejected season mapping: anime=${current.anime.id}, activeId=$activeId, target=${target.id}, targetId=$targetId, franchise=${target.franchiseId}, graphFranchise=${graph.franchiseId}: ${valid.exceptionOrNull()?.message}"
+            }
             screenModelScope.launch { snackbarHostState.showSnackbar("Season identity could not be verified. Current anime unchanged.") }
+            if (current.isSwitchingSeason && pendingSeasonTarget == targetId) {
+                updateSuccessState { it.copy(isSwitchingSeason = false) }
+            }
             return
         }
         if (current.isSwitchingSeason && pendingSeasonTarget == targetId) return
@@ -445,8 +541,8 @@ class AnimeScreenModel(
         fun isCurrentRequest() = switchRequestId == seasonSwitchRequestId && seasonAccount() == account &&
             successState?.anime?.id == current.anime.id && successState?.source?.id == current.source.id &&
             (successState?.source as? AnimeHttpSource)?.baseUrl == sourceUrl
-        updateSuccessState { it.copy(isSwitchingSeason = true, dialog = null) }
-        logcat { "SeasonSwitch stage=ui_acknowledgment durationMs=${(System.nanoTime() - acknowledgmentStart) / 1_000_000}" }
+        updateSuccessState { it.copy(isSwitchingSeason = true, dialog = null, franchiseGraph = graph) }
+        logcat.logcat("YakusokuSeasonSwitch", LogPriority.INFO) { "SeasonSwitch stage=ui_acknowledgment durationMs=${(System.nanoTime() - acknowledgmentStart) / 1_000_000}" }
         seasonSwitchJob = screenModelScope.launchIO {
             try {
                 val source = current.source as? AnimeHttpSource ?: error("No compatible streaming provider")
@@ -458,15 +554,15 @@ class AnimeScreenModel(
                 when (outcome) {
                     is SeasonSwitchOutcome.Choose -> updateSuccessState {
                         it.copy(isSwitchingSeason = false, dialog = Dialog.SelectSeasonProvider(current.anime.id,
-                            source.id, account, target, outcome.choices))
+                            source.id, account, target, outcome.choices), franchiseGraph = graph)
                     }
                     is SeasonSwitchOutcome.Loaded -> {
                         val episodes = outcome.episodes.toEpisodeListItems(outcome.anime)
                         tachiyomi.domain.entries.anime.model.franchise.SeasonSwitchTimings { stage, ms ->
-                            logcat { "SeasonSwitch stage=$stage durationMs=$ms" }
+                            logcat.logcat("YakusokuSeasonSwitch", LogPriority.INFO) { "SeasonSwitch stage=$stage durationMs=$ms" }
                         }.measure("ui_publication") {
                             updateSuccessState { it.copy(anime = outcome.anime, source = source, episodes = episodes, seasons = emptyList(),
-                                selectedInstallment = target, isSwitchingSeason = false, anilistMedia = null, dialog = null) }
+                                selectedInstallment = target, isSwitchingSeason = false, anilistMedia = null, dialog = null, franchiseGraph = graph) }
                         }
                         currentAnimeId.value = outcome.anime.id
                         fetchAnilistMetadata(outcome.anime, force = false)
@@ -482,7 +578,7 @@ class AnimeScreenModel(
                     if (switchRequestId == seasonSwitchRequestId) updateSuccessState { it.copy(isSwitchingSeason = false) }
                     return@launchIO
                 }
-                logcat(LogPriority.WARN, e) { "Rejected season destination ${target.id}; preserving anime ${current.anime.id}" }
+                logcat(LogPriority.WARN, e) { "[YakusokuSeasonSwitch] Rejected season destination ${target.id}; preserving anime ${current.anime.id}" }
                 if (switchRequestId == seasonSwitchRequestId) updateSuccessState { it.copy(isSwitchingSeason = false) }
                 if (isCurrentRequest()) snackbarHostState.showSnackbar(
                     (e as? tachiyomi.domain.entries.anime.model.franchise.SeasonProviderException)?.message
@@ -1667,6 +1763,7 @@ class AnimeScreenModel(
                                 currentState
                             }
                         }
+                        failDeferredSeasonSwitch(targetAnime.id, "Ambiguous franchise match. Select candidate to proceed.")
                     }
                 },
                 onNoMatch = {
@@ -1678,6 +1775,7 @@ class AnimeScreenModel(
                                 currentState
                             }
                         }
+                        failDeferredSeasonSwitch(targetAnime.id, "No Anilist metadata match found for franchise.")
                     }
                 },
                 onError = {
@@ -1689,6 +1787,7 @@ class AnimeScreenModel(
                                 currentState
                             }
                         }
+                        failDeferredSeasonSwitch(targetAnime.id, "Error fetching metadata for franchise.")
                     }
                 },
             )
@@ -1765,12 +1864,14 @@ class AnimeScreenModel(
                     currentState.copy(
                         seriesGroup = seriesGroup,
                         selectedInstallment = matchingInstallment,
+                        franchiseGraph = cachedGraph,
                     )
                 } else {
                     currentState
                 }
             }
             prewarmFranchiseMappings(anime, cachedGraph)
+            checkDeferredSeasonSwitch(anime.id, cachedGraph)
             return
         }
 
@@ -1823,16 +1924,19 @@ class AnimeScreenModel(
                             anime = updatedAnime,
                             seriesGroup = seriesGroup,
                             selectedInstallment = matchingInstallment,
+                            franchiseGraph = graph,
                         )
                     } else {
                         currentState
                     }
                 }
                 prewarmFranchiseMappings(updatedAnime, graph)
+                checkDeferredSeasonSwitch(anime.id, graph)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
                 logcat(LogPriority.WARN, e) { "Failed to discover franchise graph for anime ${anime.id} (anilistId=$anilistId)" }
+                failDeferredSeasonSwitch(anime.id, "Failed to discover franchise graph for season switch.")
             } finally {
                 if (requestId == franchiseDiscoveryRequestId) {
                     activeDiscoveryAnimeId = null
@@ -2157,6 +2261,7 @@ class AnimeScreenModel(
             val seriesGroup: AnimeSeriesGroup? = null,
             val selectedInstallment: AnimeSeriesInstallment? = null,
             val isSwitchingSeason: Boolean = false,
+            val franchiseGraph: tachiyomi.domain.entries.anime.model.franchise.FranchiseGraph? = null,
         ) : State {
 
             val processedSeasons by lazy {

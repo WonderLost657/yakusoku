@@ -348,6 +348,7 @@ class AnimeSeriesGrouper {
                 confidence = GroupingConfidence.VERIFIED,
                 relatedMedia = relatedInstallments,
                 isComplete = graph.integrity == GraphIntegrity.VALID,
+                franchiseGraph = graph,
             )
         }
 

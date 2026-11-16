@@ -34,6 +34,8 @@ import eu.kanade.tachiyomi.ui.home.HomeMediaItem
 import tachiyomi.domain.entries.anime.model.AnimeUpdate
 import tachiyomi.domain.entries.anime.model.getAnilistId
 import tachiyomi.domain.entries.anime.model.withAnilistId
+import tachiyomi.domain.entries.anime.model.franchise.getFranchiseGraph
+import tachiyomi.domain.entries.anime.model.franchise.withFranchiseGraph
 import eu.kanade.tachiyomi.data.prefetch.PrefetchManager
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.CancellationException
@@ -501,21 +503,29 @@ class SearchScreenModel(
                     val localAnime = withContext(ioDispatcher) {
                         val created = networkToLocalAnime.await(sAnime.toDomainAnime(AnimeKaiSource.ID))
                         val currentId = created.getAnilistId()
-                        if (confirmedAnilistId != null && currentId != confirmedAnilistId) {
+                        val base = if (confirmedAnilistId != null && currentId != confirmedAnilistId) {
                             require(currentId == null) { "Provider entry has a conflicting confirmed AniList identity" }
-                            val updated = created.withAnilistId(confirmedAnilistId)
-                            try {
-                                val success = updateAnime?.await(AnimeUpdate(id = created.id, memo = updated.memo)) ?: false
-                                if (!success) {
-                                    logcat(LogPriority.WARN) { "Confirmed AniList ID $confirmedAnilistId could not be durably saved to database for anime ${created.id}" }
-                                }
-                            } catch (e: Exception) {
-                                logcat(LogPriority.ERROR, e) { "Failed to persist confirmed AniList ID $confirmedAnilistId for anime ${created.id}" }
-                            }
-                            updated
+                            created.withAnilistId(confirmedAnilistId)
                         } else {
                             created
                         }
+                        val graphToPersist = effectiveSeriesGroup?.franchiseGraph
+                        val updated = if (graphToPersist != null && base.getFranchiseGraph() == null) {
+                            base.withFranchiseGraph(graphToPersist)
+                        } else {
+                            base
+                        }
+                        if (updated.memo != created.memo) {
+                            try {
+                                val success = updateAnime?.await(AnimeUpdate(id = created.id, memo = updated.memo)) ?: false
+                                if (!success) {
+                                    logcat(LogPriority.WARN) { "Confirmed identity and graph could not be durably saved to database for anime ${created.id}" }
+                                }
+                            } catch (e: Exception) {
+                                logcat(LogPriority.ERROR, e) { "Failed to persist confirmed identity and graph for anime ${created.id}" }
+                            }
+                        }
+                        updated
                     }
                     kotlinx.coroutines.currentCoroutineContext().ensureActive()
                     navigator.push(AnimeScreen(localAnime.id, fromSource = true, seriesGroup = effectiveSeriesGroup))
@@ -538,21 +548,29 @@ class SearchScreenModel(
                             if (confirmedAnilistId != null) it.withAnilistId(confirmedAnilistId) else it
                         })
                         val currentId = created.getAnilistId()
-                        if (confirmedAnilistId != null && currentId != confirmedAnilistId) {
+                        val base = if (confirmedAnilistId != null && currentId != confirmedAnilistId) {
                             require(currentId == null) { "Provider entry has a conflicting confirmed AniList identity" }
-                            val updated = created.withAnilistId(confirmedAnilistId)
-                            try {
-                                val success = updateAnime?.await(AnimeUpdate(id = created.id, memo = updated.memo)) ?: false
-                                if (!success) {
-                                    logcat(LogPriority.WARN) { "Confirmed AniList ID $confirmedAnilistId could not be durably saved to database for anime ${created.id}" }
-                                }
-                            } catch (e: Exception) {
-                                logcat(LogPriority.ERROR, e) { "Failed to persist confirmed AniList ID $confirmedAnilistId for anime ${created.id}" }
-                            }
-                            updated
+                            created.withAnilistId(confirmedAnilistId)
                         } else {
                             created
                         }
+                        val graphToPersist = effectiveSeriesGroup?.franchiseGraph
+                        val updated = if (graphToPersist != null && base.getFranchiseGraph() == null) {
+                            base.withFranchiseGraph(graphToPersist)
+                        } else {
+                            base
+                        }
+                        if (updated.memo != created.memo) {
+                            try {
+                                val success = updateAnime?.await(AnimeUpdate(id = created.id, memo = updated.memo)) ?: false
+                                if (!success) {
+                                    logcat(LogPriority.WARN) { "Confirmed identity and graph could not be durably saved to database for anime ${created.id}" }
+                                }
+                            } catch (e: Exception) {
+                                logcat(LogPriority.ERROR, e) { "Failed to persist confirmed identity and graph for anime ${created.id}" }
+                            }
+                        }
+                        updated
                     }
                     kotlinx.coroutines.currentCoroutineContext().ensureActive()
                     navigator.push(AnimeScreen(localAnime.id, fromSource = true, seriesGroup = effectiveSeriesGroup))

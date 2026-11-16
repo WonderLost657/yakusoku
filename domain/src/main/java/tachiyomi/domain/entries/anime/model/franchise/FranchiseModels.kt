@@ -26,7 +26,7 @@ data class FranchiseDate(
     val year: Int? = null,
     val month: Int? = null,
     val day: Int? = null,
-) : Comparable<FranchiseDate> {
+) : Comparable<FranchiseDate>, java.io.Serializable {
 
     override fun compareTo(other: FranchiseDate): Int {
         val y1 = year ?: 9999
@@ -54,7 +54,7 @@ data class FranchiseEdge(
     val relationType: String,
     val targetFormat: String? = null,
     val targetTitle: String? = null,
-)
+) : java.io.Serializable
 
 /**
  * Canonical node representing a verified anime installment within a franchise graph.
@@ -77,7 +77,7 @@ data class FranchiseNode(
     val relatedMedia: List<FranchiseEdge> = emptyList(),
     val nativeTitle: String? = null,
     val synonyms: List<String> = emptyList(),
-)
+) : java.io.Serializable
 
 /**
  * Integrity validation state of the assembled franchise graph.
@@ -124,7 +124,7 @@ data class FranchiseGraph(
     val integrity: GraphIntegrity,
     val lastUpdatedEpoch: Long,
     val validationNotes: List<String> = emptyList(),
-) {
+) : java.io.Serializable {
     val totalInstallmentsCount: Int get() = canonSeasons.size + relatedMedia.size
 
     fun containsAnilistId(id: Int): Boolean {
