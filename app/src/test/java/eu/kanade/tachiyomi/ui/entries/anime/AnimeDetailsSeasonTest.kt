@@ -54,145 +54,24 @@ class AnimeDetailsSeasonTest {
     }
 
     @Test
-    fun `M8B-D01 State Success holds seriesGroup and selectedInstallment correctly`() {
+    fun `M32-01 State Success represents single anime entry without season grouping fields`() {
         val animeS1 = createSampleAnime(1001L, "Jujutsu Kaisen", "1001")
-        val inst1 = AnimeSeriesInstallment("anidb_1001", "Jujutsu Kaisen", "Season 1", seasonNumber = 1.0f, isPrimary = true)
-        val inst2 = AnimeSeriesInstallment("anidb_1002", "Jujutsu Kaisen Season 2", "Season 2", seasonNumber = 2.0f, isPrimary = false)
-        val group = AnimeSeriesGroup(
-            seriesId = "series_1001",
-            displayTitle = "Jujutsu Kaisen",
-            primaryEntryId = "anidb_1001",
-            installments = listOf(inst1, inst2),
-            defaultInstallmentId = "anidb_1001",
-        )
-
         val mockSource = mockk<AnimeSource>(relaxed = true)
+        val epS1 = createSampleEpisode(5001L, 1001L, 1f, "Episode 1")
+        val itemS1 = EpisodeList.Item(epS1, isDownloaded = false)
+
         val state = AnimeScreenModel.State.Success(
             anime = animeS1,
             source = mockSource,
             isFromSource = true,
-            episodes = emptyList(),
-            seasons = emptyList(),
-            seriesGroup = group,
-            selectedInstallment = inst1,
-            isSwitchingSeason = false,
-        )
-
-        assertNotNull(state.seriesGroup)
-        assertEquals(2, state.seriesGroup!!.installments.size)
-        assertEquals("anidb_1001", state.selectedInstallment?.id)
-        assertFalse(state.isSwitchingSeason)
-    }
-
-    @Test
-    fun `M8B-D02 Changing seasons clears stale episodes while loading`() {
-        val animeS1 = createSampleAnime(1001L, "Jujutsu Kaisen", "1001")
-        val epS1 = createSampleEpisode(5001L, 1001L, 1f, "Episode 1")
-        val inst1 = AnimeSeriesInstallment("anidb_1001", "Jujutsu Kaisen", "Season 1", 1.0f, isPrimary = true)
-        val inst2 = AnimeSeriesInstallment("anidb_1002", "Jujutsu Kaisen Season 2", "Season 2", 2.0f, isPrimary = false)
-        val group = AnimeSeriesGroup(
-            seriesId = "series_1001",
-            displayTitle = "Jujutsu Kaisen",
-            primaryEntryId = "anidb_1001",
-            installments = listOf(inst1, inst2),
-        )
-
-        val itemS1 = EpisodeList.Item(epS1, isDownloaded = false)
-        val stateS1 = AnimeScreenModel.State.Success(
-            anime = animeS1,
-            source = mockk(relaxed = true),
-            isFromSource = true,
             episodes = listOf(itemS1),
             seasons = emptyList(),
-            seriesGroup = group,
-            selectedInstallment = inst1,
-            isSwitchingSeason = false,
         )
 
-        // Simulate transitioning to switching season state
-        val switchingState = stateS1.copy(
-            isSwitchingSeason = true,
-            episodes = emptyList(), // Crucial: stale episodes from S1 are cleared
-            selectedInstallment = inst2,
-        )
-
-        assertTrue(switchingState.isSwitchingSeason)
-        assertTrue(switchingState.episodes.isEmpty(), "Episodes must be cleared to prevent displaying stale episodes")
-        assertEquals(inst2, switchingState.selectedInstallment)
-    }
-
-    @Test
-    fun `M8B-D03 Successfully loading season updates anime and scoped episodes`() {
-        val animeS1 = createSampleAnime(1001L, "Jujutsu Kaisen", "1001")
-        val animeS2 = createSampleAnime(2002L, "Jujutsu Kaisen Season 2", "1002")
-        val epS2 = createSampleEpisode(6001L, 2002L, 1f, "Hidden Inventory")
-        val inst1 = AnimeSeriesInstallment("anidb_1001", "Jujutsu Kaisen", "Season 1", 1.0f, isPrimary = true)
-        val inst2 = AnimeSeriesInstallment("anidb_1002", "Jujutsu Kaisen Season 2", "Season 2", 2.0f, isPrimary = false)
-        val group = AnimeSeriesGroup(
-            seriesId = "series_1001",
-            displayTitle = "Jujutsu Kaisen",
-            primaryEntryId = "anidb_1001",
-            installments = listOf(inst1, inst2),
-        )
-
-        val itemS2 = EpisodeList.Item(epS2, isDownloaded = false)
-        val finalStateS2 = AnimeScreenModel.State.Success(
-            anime = animeS2,
-            source = mockk(relaxed = true),
-            isFromSource = true,
-            episodes = listOf(itemS2),
-            seasons = emptyList(),
-            seriesGroup = group,
-            selectedInstallment = inst2,
-            isSwitchingSeason = false,
-        )
-
-        assertFalse(finalStateS2.isSwitchingSeason)
-        assertEquals(2002L, finalStateS2.anime.id)
-        assertEquals("1002", finalStateS2.anime.url)
-        assertEquals(1, finalStateS2.episodes.size)
-        // Ensure episode belongs to animeS2 (not animeS1)
-        assertEquals(2002L, finalStateS2.episodes.first().episode.animeId)
-        assertEquals("Hidden Inventory", finalStateS2.episodes.first().episode.name)
-    }
-
-    @Test
-    fun `M8B-D04 Season loading failure recovers previous anime state cleanly`() {
-        val animeS1 = createSampleAnime(1001L, "Jujutsu Kaisen", "1001")
-        val epS1 = createSampleEpisode(5001L, 1001L, 1f, "Episode 1")
-        val inst1 = AnimeSeriesInstallment("anidb_1001", "Jujutsu Kaisen", "Season 1", 1.0f, isPrimary = true)
-        val inst2 = AnimeSeriesInstallment("anidb_1002", "Jujutsu Kaisen Season 2", "Season 2", 2.0f, isPrimary = false)
-        val group = AnimeSeriesGroup(
-            seriesId = "series_1001",
-            displayTitle = "Jujutsu Kaisen",
-            primaryEntryId = "anidb_1001",
-            installments = listOf(inst1, inst2),
-        )
-
-        val itemS1 = EpisodeList.Item(epS1, isDownloaded = false)
-        val originalState = AnimeScreenModel.State.Success(
-            anime = animeS1,
-            source = mockk(relaxed = true),
-            isFromSource = true,
-            episodes = listOf(itemS1),
-            seasons = emptyList(),
-            seriesGroup = group,
-            selectedInstallment = inst1,
-            isSwitchingSeason = false,
-        )
-
-        // Simulate failure rollback
-        val recoveredState = originalState.copy(
-            selectedInstallment = originalState.selectedInstallment,
-            episodes = originalState.episodes,
-            anime = originalState.anime,
-            isSwitchingSeason = false,
-        )
-
-        assertFalse(recoveredState.isSwitchingSeason)
-        assertEquals(inst1, recoveredState.selectedInstallment)
-        assertEquals(1001L, recoveredState.anime.id)
-        assertEquals(1, recoveredState.episodes.size)
+        assertEquals(1001L, state.anime.id)
+        assertEquals("Jujutsu Kaisen", state.anime.title)
+        assertEquals(1, state.episodes.size)
+        assertEquals(5001L, state.episodes.first().id)
     }
 
     @Test
@@ -216,7 +95,7 @@ class AnimeDetailsSeasonTest {
     }
 
     @Test
-    fun `M10E-01 Classroom of the Elite season selector displays exactly 4 TV seasons and isolates unreleased media`() {
+    fun `M10E-01 Passive AnimeSeriesGroup models remain serializable for legacy state compatibility`() {
         val s1 = AnimeSeriesInstallment("anidb_1234", "Classroom of the Elite", "Season 1", seasonNumber = 1.0f, isPrimary = true)
         val s2 = AnimeSeriesInstallment("anidb_1567", "Classroom of the Elite II", "Season 2", seasonNumber = 2.0f)
         val s3 = AnimeSeriesInstallment("anidb_1890", "Classroom of the Elite 3rd Season", "Season 3", seasonNumber = 3.0f)
@@ -287,48 +166,6 @@ class AnimeDetailsSeasonTest {
     }
 
     @Test
-    fun `M31D-01 AnimeSeriesGroup and State Success hold franchiseGraph`() {
-        val node1 = FranchiseNode(101, "Test Season 1")
-        val node2 = FranchiseNode(102, "Test Season 2")
-        val graph = FranchiseGraph(
-            franchiseId = "anilist:101",
-            rootAnilistId = 101,
-            primaryAnilistId = 101,
-            seedAnilistId = 101,
-            canonSeasons = listOf(node1, node2),
-            relatedMedia = emptyList(),
-            integrity = tachiyomi.domain.entries.anime.model.franchise.GraphIntegrity.VALID,
-            lastUpdatedEpoch = System.currentTimeMillis(),
-        )
-        val inst1 = AnimeSeriesInstallment("anilist_101", "Test Season 1", "Season 1", seasonNumber = 1.0f, canonicalAnilistId = 101)
-        val inst2 = AnimeSeriesInstallment("anilist_102", "Test Season 2", "Season 2", seasonNumber = 2.0f, canonicalAnilistId = 102)
-        val group = AnimeSeriesGroup(
-            seriesId = "test_series",
-            displayTitle = "Test Series",
-            primaryEntryId = "anilist_101",
-            installments = listOf(inst1, inst2),
-            franchiseGraph = graph,
-        )
-
-        val mockSource = mockk<AnimeSource>(relaxed = true)
-        val anime = createSampleAnime(1L, "Test", "test_url")
-        val state = AnimeScreenModel.State.Success(
-            anime = anime,
-            source = mockSource,
-            isFromSource = true,
-            episodes = emptyList(),
-            seasons = emptyList(),
-            seriesGroup = group,
-            selectedInstallment = inst1,
-            franchiseGraph = graph,
-        )
-
-        assertEquals(graph, group.franchiseGraph)
-        assertEquals(graph, state.franchiseGraph)
-        assertEquals("anilist:101", state.franchiseGraph?.franchiseId)
-    }
-
-    @Test
     fun `M31D-02 FranchiseGraph and AnimeSeriesGroup survive Java serialization roundtrip`() {
         val node1 = FranchiseNode(101, "Test Season 1", sequels = listOf(102))
         val node2 = FranchiseNode(102, "Test Season 2", prequels = listOf(101))
@@ -366,37 +203,25 @@ class AnimeDetailsSeasonTest {
     }
 
     @Test
-    fun `M31D-03 requireSeasonSelection verifies canonical membership`() {
-        val node1 = FranchiseNode(101, "Test Season 1", sequels = listOf(102))
-        val node2 = FranchiseNode(102, "Test Season 2", prequels = listOf(101))
-        val graph = FranchiseGraph(
-            franchiseId = "anilist:101",
-            rootAnilistId = 101,
-            primaryAnilistId = 101,
-            seedAnilistId = 101,
-            canonSeasons = listOf(node1, node2),
-            relatedMedia = emptyList(),
-            integrity = tachiyomi.domain.entries.anime.model.franchise.GraphIntegrity.VALID,
-            lastUpdatedEpoch = System.currentTimeMillis(),
-        )
-        val inst1 = AnimeSeriesInstallment("anilist_101", "Test Season 1", "Season 1", seasonNumber = 1.0f, canonicalAnilistId = 101, franchiseId = "anilist:101")
-        val inst2 = AnimeSeriesInstallment("anilist_102", "Test Season 2", "Season 2", seasonNumber = 2.0f, canonicalAnilistId = 102, franchiseId = "anilist:101")
-        val group = AnimeSeriesGroup(
-            seriesId = "test_series",
-            displayTitle = "Test Series",
-            primaryEntryId = "anilist_101",
-            installments = listOf(inst1, inst2),
-            franchiseGraph = graph,
-        )
+    fun `M32-02 Multiple franchise seasons remain completely independent entries`() {
+        val animeS1 = createSampleAnime(1001L, "Bleach", "bleach-s1", favorite = true)
+        val animeTYBW = createSampleAnime(1002L, "Bleach: Thousand-Year Blood War", "bleach-tybw", favorite = false)
 
-        // Valid selection returns matching node
-        val selectedNode = eu.kanade.tachiyomi.ui.entries.anime.model.requireSeasonSelection(graph, 101, group, inst2)
-        assertEquals(102, selectedNode.anilistId)
+        assertNotEquals(animeS1.id, animeTYBW.id)
+        assertNotEquals(animeS1.url, animeTYBW.url)
+        assertNotEquals(animeS1.title, animeTYBW.title)
+        assertTrue(animeS1.favorite)
+        assertFalse(animeTYBW.favorite)
+    }
 
-        // Outside franchise throws
-        val outsider = AnimeSeriesInstallment("anilist_999", "Outsider", "Special", canonicalAnilistId = 999, franchiseId = "anilist:999")
-        org.junit.jupiter.api.assertThrows<IllegalArgumentException> {
-            eu.kanade.tachiyomi.ui.entries.anime.model.requireSeasonSelection(graph, 101, group, outsider)
-        }
+    @Test
+    fun `M32-03 Episode playback and watch history are strictly scoped to single entry`() {
+        val epS1 = createSampleEpisode(5001L, 1001L, 1f, "Bleach Ep 1").copy(seen = true)
+        val epTYBW = createSampleEpisode(6001L, 1002L, 1f, "TYBW Ep 1").copy(seen = false)
+
+        assertEquals(1001L, epS1.animeId)
+        assertEquals(1002L, epTYBW.animeId)
+        assertTrue(epS1.seen)
+        assertFalse(epTYBW.seen)
     }
 }

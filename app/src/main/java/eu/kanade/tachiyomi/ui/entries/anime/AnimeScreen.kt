@@ -98,7 +98,7 @@ class AnimeScreen(
         val scope = rememberCoroutineScope()
         val lifecycleOwner = LocalLifecycleOwner.current
         val screenModel =
-            rememberScreenModel { AnimeScreenModel(context, lifecycleOwner.lifecycle, animeId, fromSource, initialSeriesGroup = seriesGroup) }
+            rememberScreenModel { AnimeScreenModel(context, lifecycleOwner.lifecycle, animeId, fromSource) }
 
         val state by screenModel.state.collectAsStateWithLifecycle()
 
@@ -206,7 +206,6 @@ class AnimeScreen(
             relatedAnimeDisplayMode = screenModel.relatedAnimeDisplayMode,
             onRefreshAnilistTracking = screenModel::refreshAnilistTracking,
             onEditAnilistTracking = screenModel::openAnilistTrackingEditor,
-            onSelectSeasonInstallment = screenModel::switchSeasonInstallment,
         )
 
         val onDismissRequest = {
@@ -248,35 +247,6 @@ class AnimeScreen(
                     onClickTitle = { navigator.push(AnimeScreen(dialog.oldAnime.id)) },
                     onClickSeasons = { navigator.push(MigrateSeasonSelectScreen(dialog.oldAnime, dialog.newAnime)) },
                     onPopScreen = { navigator.replace(AnimeScreen(dialog.newAnime.id)) },
-                )
-            }
-            is AnimeScreenModel.Dialog.SelectSeasonProvider -> {
-                androidx.compose.material3.AlertDialog(
-                    onDismissRequest = onDismissRequest,
-                    title = { androidx.compose.material3.Text(
-                        if (dialog.choices.size == 1) "Confirm provider entry" else "Select provider entry for ${dialog.target.displayLabel}",
-                    ) },
-                    text = {
-                        if (dialog.choices.size == 1) {
-                            val choice = dialog.choices.single()
-                            androidx.compose.material3.Text("Use ${choice.anime.title} (${choice.episodes.size} episodes) for ${dialog.target.displayLabel}? Identity could not be verified automatically.")
-                        } else androidx.compose.foundation.lazy.LazyColumn {
-                            items(dialog.choices.size) { index ->
-                                val choice = dialog.choices[index]
-                                androidx.compose.material3.TextButton(onClick = { screenModel.confirmSeasonProvider(choice) }) {
-                                    androidx.compose.material3.Text("${choice.anime.title} · ${choice.episodes.size} episodes\n${choice.anime.url.substringBefore('#')}")
-                                }
-                            }
-                        }
-                    },
-                    confirmButton = {
-                        if (dialog.choices.size == 1) androidx.compose.material3.TextButton(
-                            onClick = { screenModel.confirmSeasonProvider(dialog.choices.single()) },
-                        ) { androidx.compose.material3.Text("Use this entry") }
-                    },
-                    dismissButton = { androidx.compose.material3.TextButton(onClick = onDismissRequest) {
-                        androidx.compose.material3.Text("Cancel")
-                    } },
                 )
             }
             is AnimeScreenModel.Dialog.SelectAnilistCandidate -> {

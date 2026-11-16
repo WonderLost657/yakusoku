@@ -74,13 +74,11 @@ import eu.kanade.presentation.entries.anime.components.AnimeEpisodeListItem
 import eu.kanade.presentation.entries.anime.components.AnimeInfoBox
 import eu.kanade.presentation.entries.anime.components.AnimePlayResumeHeroButton
 import eu.kanade.presentation.entries.anime.components.AnimeSeasonListItem
-import eu.kanade.presentation.entries.anime.components.AnimeSeasonSelector
 import eu.kanade.presentation.entries.anime.components.ExpandableAnimeDescription
 import eu.kanade.presentation.entries.anime.components.NextEpisodeAiringListItem
 import eu.kanade.presentation.entries.components.EntryBottomActionMenu
 import eu.kanade.presentation.entries.components.EntryToolbar
 import eu.kanade.presentation.entries.components.ItemHeader
-import eu.kanade.tachiyomi.ui.entries.anime.model.AnimeSeriesInstallment
 import eu.kanade.presentation.entries.components.MissingItemCountListItem
 import eu.kanade.presentation.util.formatEpisodeNumber
 import eu.kanade.tachiyomi.animesource.ConfigurableAnimeSource
@@ -166,7 +164,6 @@ fun AnimeScreen(
     relatedAnimeDisplayMode: LibraryDisplayMode,
     onRefreshAnilistTracking: (() -> Unit)? = null,
     onEditAnilistTracking: (() -> Unit)? = null,
-    onSelectSeasonInstallment: ((AnimeSeriesInstallment) -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val onCopyTagToClipboard: (tag: String) -> Unit = {
@@ -220,7 +217,6 @@ fun AnimeScreen(
             relatedAnimeDisplayMode = relatedAnimeDisplayMode,
             onRefreshAnilistTracking = onRefreshAnilistTracking,
             onEditAnilistTracking = onEditAnilistTracking,
-            onSelectSeasonInstallment = onSelectSeasonInstallment,
         )
     } else {
         AnimeScreenLargeImpl(
@@ -262,7 +258,6 @@ fun AnimeScreen(
             relatedAnimeDisplayMode = relatedAnimeDisplayMode,
             onRefreshAnilistTracking = onRefreshAnilistTracking,
             onEditAnilistTracking = onEditAnilistTracking,
-            onSelectSeasonInstallment = onSelectSeasonInstallment,
         )
     }
 }
@@ -325,7 +320,6 @@ private fun AnimeScreenSmallImpl(
     relatedAnimeDisplayMode: LibraryDisplayMode,
     onRefreshAnilistTracking: (() -> Unit)? = null,
     onEditAnilistTracking: (() -> Unit)? = null,
-    onSelectSeasonInstallment: ((AnimeSeriesInstallment) -> Unit)? = null,
 ) {
     val density = LocalDensity.current
     val offsetGridPaddingPx = with(density) { GRID_PADDING.roundToPx() }
@@ -570,28 +564,6 @@ private fun AnimeScreenSmallImpl(
                         )
                     }
 
-                    if (state.seriesGroup != null && state.seriesGroup.installments.size > 1 && onSelectSeasonInstallment != null) {
-                        item(
-                            key = "season_selector",
-                            contentType = "season_selector",
-                            span = { GridItemSpan(maxLineSpan) },
-                        ) {
-                            AnimeSeasonSelector(
-                                seriesGroup = state.seriesGroup,
-                                selectedInstallment = state.selectedInstallment,
-                                isSwitchingSeason = state.isSwitchingSeason,
-                                onSelectInstallment = onSelectSeasonInstallment,
-                                modifier = Modifier.ignorePadding(offsetGridPaddingPx),
-                            )
-                        }
-                    }
-
-                    if (state.isSwitchingSeason) {
-                        item(key = "season_loading", span = { GridItemSpan(maxLineSpan) }) {
-                            androidx.compose.material3.LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                        }
-                    }
-
                     item(
                         key = EntryScreenItem.ITEM_HEADER,
                         contentType = EntryScreenItem.ITEM_HEADER,
@@ -739,7 +711,6 @@ fun AnimeScreenLargeImpl(
     relatedAnimeDisplayMode: LibraryDisplayMode,
     onRefreshAnilistTracking: (() -> Unit)? = null,
     onEditAnilistTracking: (() -> Unit)? = null,
-    onSelectSeasonInstallment: ((AnimeSeriesInstallment) -> Unit)? = null,
 ) {
     val layoutDirection = LocalLayoutDirection.current
     val density = LocalDensity.current
@@ -956,28 +927,6 @@ fun AnimeScreenLargeImpl(
                                 bottom = contentPadding.calculateBottomPadding(),
                             ),
                         ) {
-                            if (state.seriesGroup != null && state.seriesGroup.installments.size > 1 && onSelectSeasonInstallment != null) {
-                                item(
-                                    key = "season_selector",
-                                    contentType = "season_selector",
-                                    span = { GridItemSpan(maxLineSpan) },
-                                ) {
-                                    AnimeSeasonSelector(
-                                        seriesGroup = state.seriesGroup,
-                                        selectedInstallment = state.selectedInstallment,
-                                        isSwitchingSeason = state.isSwitchingSeason,
-                                        onSelectInstallment = onSelectSeasonInstallment,
-                                        modifier = Modifier.ignorePadding(offsetGridPaddingPx),
-                                    )
-                                }
-                            }
-
-                            if (state.isSwitchingSeason) {
-                                item(key = "season_loading", span = { GridItemSpan(maxLineSpan) }) {
-                                    androidx.compose.material3.LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                                }
-                            }
-
                             item(
                                 key = EntryScreenItem.ITEM_HEADER,
                                 contentType = EntryScreenItem.ITEM_HEADER,

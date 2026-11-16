@@ -54,8 +54,8 @@ class FranchiseGroupingReliabilityTest {
             val model = SearchScreenModel(initialQuery = "A Returner's Magic Should Be Special", anilistMetadataService = api,
                 sourceManager = sources, networkToLocalAnime = mockk<NetworkToLocalAnime>(), ioDispatcher = dispatcher, scope = this)
             advanceUntilIdle()
-            assertEquals(1, model.state.value.results.size)
-            assertEquals(listOf(163142, 172192), model.state.value.results.single().seriesGroup!!.installments.map { it.canonicalAnilistId })
+            assertEquals(2, model.state.value.results.size)
+            assertTrue(model.state.value.results.all { it.seriesGroup == null })
         } finally { Dispatchers.resetMain() }
     }
     private val evaluation = json.parseToJsonElement(requireNotNull(javaClass.getResource("/milestone30-franchises.json")).readText()).jsonObject
@@ -149,39 +149,35 @@ class FranchiseGroupingReliabilityTest {
             val model = searchModel(service, "A Returner's Magic Should Be Special", dispatcher, this, providers)
             runCurrent(); assertTrue(model.state.value.isLoading)
             gate.complete(media); advanceUntilIdle()
-            assertEquals(1, model.state.value.results.size)
-            assertEquals(2, model.state.value.results.single().seriesGroup!!.installments.size)
+            assertEquals(2, model.state.value.results.size)
+            assertTrue(model.state.value.results.all { it.seriesGroup == null })
         } finally { Dispatchers.resetMain() }
     }
-    @Test fun `missing sequel metadata reconciles an initially incomplete visible search group`() = runTest {
+    @Test fun `search presents verified installment independently without background sequel expansion`() = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler); Dispatchers.setMain(dispatcher)
         try {
-            val gate = CompletableDeferred<AnilistMedia?>(); val service = api()
+            val service = api()
             coEvery { service.searchAnime(any(), any(), any()) } returns listOf(media[0])
-            coEvery { service.getAnimeById(172192) } coAnswers { gate.await() }
             val model = searchModel(service, "A Returner's Magic Should Be Special", dispatcher, this)
-            runCurrent(); assertEquals(1, model.state.value.results.size)
+            advanceUntilIdle()
+            assertEquals(1, model.state.value.results.size)
             assertNull(model.state.value.results.single().seriesGroup)
-            gate.complete(media[1]); advanceUntilIdle()
-            assertEquals(listOf(163142,172192), model.state.value.results.single().seriesGroup!!.installments.map { it.canonicalAnilistId })
         } finally { Dispatchers.resetMain() }
     }
-    @Test fun `stale sequel lookup cannot overwrite a newer franchise search`() = runTest {
+    @Test fun `stale search cannot overwrite a newer franchise search`() = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler); Dispatchers.setMain(dispatcher)
         try {
-            val gate = CompletableDeferred<Unit>(); val entered = CompletableDeferred<Unit>(); val service = api()
+            val gate = CompletableDeferred<List<AnilistMedia>>(); val service = api()
             val other = catalog.single { it.id == 199029 }
-            coEvery { service.searchAnime("Returner", any(), any()) } returns listOf(media[0])
+            coEvery { service.searchAnime("Returner", any(), any()) } coAnswers { gate.await() }
             coEvery { service.searchAnime("Rent-a-Girlfriend", any(), any()) } returns listOf(other)
-            coEvery { service.getAnimeById(172192) } coAnswers {
-                entered.complete(Unit); withContext(NonCancellable) { gate.await() }; media[1]
-            }
             val model = searchModel(service, "Returner", dispatcher, this)
-            runCurrent(); assertTrue(entered.isCompleted)
+            runCurrent()
             model.updateQuery("Rent-a-Girlfriend"); advanceTimeBy(351); runCurrent()
-            gate.complete(Unit); advanceUntilIdle()
+            gate.complete(listOf(media[0])); advanceUntilIdle()
             assertEquals("Rent-a-Girlfriend", model.state.value.query)
-            assertFalse(model.state.value.results.any { row -> row.anilistId == 163142 || row.seriesGroup?.installments?.any { it.canonicalAnilistId == 163142 } == true })
+            assertFalse(model.state.value.results.any { row -> row.anilistId == 163142 })
+            assertTrue(model.state.value.results.any { row -> row.anilistId == 199029 })
         } finally { Dispatchers.resetMain() }
     }
     @Test fun `similar names without a canonical edge cannot merge verified franchises`() {

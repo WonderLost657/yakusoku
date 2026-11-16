@@ -25,7 +25,6 @@ import eu.kanade.domain.entries.anime.model.toDomainAnime
 import eu.kanade.tachiyomi.animesource.builtin.animekai.AnimeKaiSource
 import eu.kanade.tachiyomi.animesource.model.SAnime
 import eu.kanade.tachiyomi.metadata.anilist.getAnilistId as getSourceAnilistId
-import tachiyomi.domain.entries.anime.model.franchise.FranchiseGraphTraverser
 import eu.kanade.tachiyomi.metadata.anilist.AnilistMedia
 import eu.kanade.tachiyomi.metadata.anilist.AnilistMetadataService
 import eu.kanade.tachiyomi.metadata.anilist.withAnilistId
@@ -34,8 +33,6 @@ import eu.kanade.tachiyomi.ui.home.HomeMediaItem
 import tachiyomi.domain.entries.anime.model.AnimeUpdate
 import tachiyomi.domain.entries.anime.model.getAnilistId
 import tachiyomi.domain.entries.anime.model.withAnilistId
-import tachiyomi.domain.entries.anime.model.franchise.getFranchiseGraph
-import tachiyomi.domain.entries.anime.model.franchise.withFranchiseGraph
 import eu.kanade.tachiyomi.data.prefetch.PrefetchManager
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.CancellationException
@@ -79,7 +76,6 @@ class SearchScreenModel(
     private val sourceManager: AnimeSourceManager = Injekt.get(),
     private val networkToLocalAnime: NetworkToLocalAnime = Injekt.get(),
     private val searchRanker: AnimeSearchRanker = AnimeSearchRanker(),
-    private val seriesGrouper: AnimeSeriesGrouper = AnimeSeriesGrouper(),
     private val updateAnime: UpdateAnime? = runCatching { Injekt.get<UpdateAnime>() }.getOrNull(),
     private val prefetchManager: PrefetchManager? = runCatching { Injekt.get<PrefetchManager>() }.getOrNull(),
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
@@ -242,24 +238,12 @@ class SearchScreenModel(
                     expanded[media.id] = media
                 }
             }
-            var incompleteGraph = false
-            val visited = mutableSetOf<Int>()
-            for (seed in expanded.values.toList()) {
-                val missing = seed.relations.any { it.relationType in setOf("PREQUEL", "SEQUEL") && it.id !in expanded }
-                if (!missing || seed.id in visited) continue
-                val graph = withContext(ioDispatcher) {
-                    FranchiseGraphTraverser(anilistMetadataService).traverse(seed.id, seedMedia = seed,
-                        knownMedia = expanded.toMap(), onMedia = { expanded[it.id] = it })
-                }
-                if (graph.integrity != tachiyomi.domain.entries.anime.model.franchise.GraphIntegrity.VALID) incompleteGraph = true
-                visited.addAll(graph.canonSeasons.map { it.anilistId })
-            }
             kotlinx.coroutines.currentCoroutineContext().ensureActive()
             if (generation != searchGeneration) return
             if (expanded.size != anilistResults.size) {
                 groupedResults = withContext(defaultDispatcher) { projectSearchResults(query, animeKaiResults, expanded.values.toList()) }
             }
-            if (expanded.isEmpty() || incompleteGraph) lastExecutedQuery = null
+            if (expanded.isEmpty()) lastExecutedQuery = null
 
             // Guard against stale results overwriting a newer query
             if (generation == searchGeneration && state.value.query.trim() == query && state.value.filters == currentFilters) {
@@ -291,39 +275,28 @@ class SearchScreenModel(
         animeKaiResults: List<SAnime>,
         anilistResults: List<AnilistMedia>,
     ): List<HomeMediaItem> {
-        // Index AniList results by normalized titles and season keys
         val titleCandidates = anilistResults.flatMap { m -> m.allTitles().map { searchRanker.normalizeCompact(it) to m } }
         val anilistByNormTitle = titleCandidates.filter { it.first.isNotEmpty() }.groupBy { it.first }
             .mapNotNull { (key, values) -> values.map { it.second }.distinctBy { it.id }.singleOrNull()?.let { key to it } }.toMap()
-        val anilistBySeasonKey = anilistResults.flatMap { m -> m.allTitles().mapNotNull { t ->
-            seriesGrouper.getSeasonIdentityKey(t)?.let { it to m }
-        } }.groupBy { it.first }.mapNotNull { (key, values) ->
-            values.map { it.second }.distinctBy { it.id }.singleOrNull()?.let { key to it }
-        }.toMap()
 
-        // Merge and deduplicate by canonical identity, prioritizing AnimeKai primary items
         val combined = mutableListOf<HomeMediaItem>()
         val seenCanonicalTitles = mutableSetOf<String>()
-        val seenSeasonKeys = mutableSetOf<String>()
         val seenAnilistIds = mutableSetOf<Int>()
         val seenIds = mutableSetOf<String>()
 
         animeKaiResults.forEach { sAnime ->
             val norm = searchRanker.normalizeCompact(sAnime.title)
-            val seasonKey = seriesGrouper.getSeasonIdentityKey(sAnime.title)
             val id = "animekai_${sAnime.url.trim()}"
             if (seenIds.add(id)) {
                 seenCanonicalTitles.add(norm)
-                if (seasonKey != null) seenSeasonKeys.add(seasonKey)
 
-                val matchedAnilist = sAnime.getSourceAnilistId()?.let { id -> anilistResults.singleOrNull { it.id == id } }
-                    ?: anilistByNormTitle[norm] ?: (seasonKey?.let { anilistBySeasonKey[it] })
+                val matchedAnilist = sAnime.getSourceAnilistId()?.let { aid -> anilistResults.singleOrNull { it.id == aid } }
+                    ?: anilistByNormTitle[norm]
                 if (matchedAnilist != null) {
                     seenAnilistIds.add(matchedAnilist.id)
                     matchedAnilist.allTitles().forEach { t ->
                         val altNorm = searchRanker.normalizeCompact(t)
                         if (altNorm.isNotEmpty()) seenCanonicalTitles.add(altNorm)
-                        seriesGrouper.getSeasonIdentityKey(t)?.let { seenSeasonKeys.add(it) }
                     }
                 }
 
@@ -357,36 +330,16 @@ class SearchScreenModel(
 
         anilistResults.forEach { media ->
             val id = media.id.toString()
-            val mediaSeasonKey = media.allTitles().firstNotNullOfOrNull { seriesGrouper.getSeasonIdentityKey(it) }
-
             val alreadySeen = seenAnilistIds.contains(media.id)
 
             if (!alreadySeen && seenIds.add(id)) {
                 val norm = searchRanker.normalizeCompact(media.preferredTitle)
                 seenCanonicalTitles.add(norm)
-                if (mediaSeasonKey != null) seenSeasonKeys.add(mediaSeasonKey)
                 combined.add(media.toHomeMediaItem())
             }
         }
 
-        val rankedAndFiltered = searchRanker.rankAndFilter(query, combined)
-
-        val anilistMediaMap = mutableMapOf<String, AnilistMedia>()
-        anilistResults.forEach { media ->
-            anilistMediaMap[media.id.toString()] = media
-        }
-        anilistByNormTitle.forEach { (key, value) -> anilistMediaMap[key] = value }
-        anilistBySeasonKey.forEach { (key, value) -> anilistMediaMap[key] = value }
-        combined.forEach { item ->
-            val matched = item.anilistId?.let { id -> anilistResults.singleOrNull { it.id == id } }
-                ?: anilistByNormTitle[searchRanker.normalizeCompact(item.title)]
-                ?: seriesGrouper.getSeasonIdentityKey(item.title)?.let { anilistBySeasonKey[it] }
-            if (matched != null) {
-                anilistMediaMap[item.id] = matched
-            }
-        }
-
-        return seriesGrouper.groupSeries(query, rankedAndFiltered, anilistMediaMap)
+        return searchRanker.rankAndFilter(query, combined)
     }
 
 
@@ -455,34 +408,14 @@ class SearchScreenModel(
     private var navigationJob: Job? = null
 
     fun resolveAndOpenAnime(item: HomeMediaItem, navigator: Navigator) {
-        val defaultInst = item.seriesGroup?.defaultInstallment
-        val targetItem = if (defaultInst != null) {
-            HomeMediaItem(
-                id = defaultInst.id,
-                title = defaultInst.title,
-                coverUrl = defaultInst.coverUrl ?: item.coverUrl,
-                bannerUrl = item.bannerUrl,
-                description = defaultInst.description ?: item.description,
-                score = defaultInst.score ?: item.score,
-                format = defaultInst.format ?: item.format,
-                year = defaultInst.year ?: item.year,
-                status = item.status,
-                localAnimeId = null,
-                seriesGroup = item.seriesGroup,
-                anilistId = defaultInst.canonicalAnilistId,
-                alternateTitles = defaultInst.alternateTitles,
-            )
-        } else {
-            item
-        }
+        val targetItem = item
         navigationJob?.cancel()
         val confirmedAnilistId = targetItem.anilistId ?: targetItem.id.removePrefix("anilist_").toIntOrNull()
-        val effectiveSeriesGroup = item.seriesGroup
 
-        if (item.localAnimeId != null && defaultInst == null) {
+        if (item.localAnimeId != null) {
             navigationJob = modelScope.launch {
                 kotlinx.coroutines.currentCoroutineContext().ensureActive()
-                navigator.push(AnimeScreen(item.localAnimeId, seriesGroup = effectiveSeriesGroup))
+                navigator.push(AnimeScreen(item.localAnimeId))
             }
             return
         }
@@ -503,32 +436,26 @@ class SearchScreenModel(
                     val localAnime = withContext(ioDispatcher) {
                         val created = networkToLocalAnime.await(sAnime.toDomainAnime(AnimeKaiSource.ID))
                         val currentId = created.getAnilistId()
-                        val base = if (confirmedAnilistId != null && currentId != confirmedAnilistId) {
+                        val updated = if (confirmedAnilistId != null && currentId != confirmedAnilistId) {
                             require(currentId == null) { "Provider entry has a conflicting confirmed AniList identity" }
                             created.withAnilistId(confirmedAnilistId)
                         } else {
                             created
                         }
-                        val graphToPersist = effectiveSeriesGroup?.franchiseGraph
-                        val updated = if (graphToPersist != null && base.getFranchiseGraph() == null) {
-                            base.withFranchiseGraph(graphToPersist)
-                        } else {
-                            base
-                        }
                         if (updated.memo != created.memo) {
                             try {
                                 val success = updateAnime?.await(AnimeUpdate(id = created.id, memo = updated.memo)) ?: false
                                 if (!success) {
-                                    logcat(LogPriority.WARN) { "Confirmed identity and graph could not be durably saved to database for anime ${created.id}" }
+                                    logcat(LogPriority.WARN) { "Confirmed identity could not be durably saved to database for anime ${created.id}" }
                                 }
                             } catch (e: Exception) {
-                                logcat(LogPriority.ERROR, e) { "Failed to persist confirmed identity and graph for anime ${created.id}" }
+                                logcat(LogPriority.ERROR, e) { "Failed to persist confirmed identity for anime ${created.id}" }
                             }
                         }
                         updated
                     }
                     kotlinx.coroutines.currentCoroutineContext().ensureActive()
-                    navigator.push(AnimeScreen(localAnime.id, fromSource = true, seriesGroup = effectiveSeriesGroup))
+                    navigator.push(AnimeScreen(localAnime.id, fromSource = true))
                     return@launch
                 }
 
@@ -548,32 +475,26 @@ class SearchScreenModel(
                             if (confirmedAnilistId != null) it.withAnilistId(confirmedAnilistId) else it
                         })
                         val currentId = created.getAnilistId()
-                        val base = if (confirmedAnilistId != null && currentId != confirmedAnilistId) {
+                        val updated = if (confirmedAnilistId != null && currentId != confirmedAnilistId) {
                             require(currentId == null) { "Provider entry has a conflicting confirmed AniList identity" }
                             created.withAnilistId(confirmedAnilistId)
                         } else {
                             created
                         }
-                        val graphToPersist = effectiveSeriesGroup?.franchiseGraph
-                        val updated = if (graphToPersist != null && base.getFranchiseGraph() == null) {
-                            base.withFranchiseGraph(graphToPersist)
-                        } else {
-                            base
-                        }
                         if (updated.memo != created.memo) {
                             try {
                                 val success = updateAnime?.await(AnimeUpdate(id = created.id, memo = updated.memo)) ?: false
                                 if (!success) {
-                                    logcat(LogPriority.WARN) { "Confirmed identity and graph could not be durably saved to database for anime ${created.id}" }
+                                    logcat(LogPriority.WARN) { "Confirmed identity could not be durably saved to database for anime ${created.id}" }
                                 }
                             } catch (e: Exception) {
-                                logcat(LogPriority.ERROR, e) { "Failed to persist confirmed identity and graph for anime ${created.id}" }
+                                logcat(LogPriority.ERROR, e) { "Failed to persist confirmed identity for anime ${created.id}" }
                             }
                         }
                         updated
                     }
                     kotlinx.coroutines.currentCoroutineContext().ensureActive()
-                    navigator.push(AnimeScreen(localAnime.id, fromSource = true, seriesGroup = effectiveSeriesGroup))
+                    navigator.push(AnimeScreen(localAnime.id, fromSource = true))
                 } else {
                     mutableState.update {
                         it.copy(error = "No streaming source available on AnimeKai for \"${targetItem.title}\"")

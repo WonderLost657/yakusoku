@@ -100,9 +100,6 @@ data class SearchTab(
         val state by screenModel.state.collectAsState()
 
         val displayedItems = state.results
-        val groupedItems = remember(displayedItems) {
-            displayedItems.filter { it.seriesGroup != null }
-        }
         val activeGenre = state.filters.genres.firstOrNull() ?: "All"
 
         Column(

@@ -524,7 +524,7 @@ class SearchScreenModelTest {
     }
 
     @Test
-    fun `M8B-18 SearchScreenModel groups verified seasons into single parent entry`() = runTest {
+    fun `M8B-18 SearchScreenModel preserves all verified seasons as independent search results`() = runTest {
         val s1 = SAnime.create().apply {
             title = "Jujutsu Kaisen"
             url = "10001"
@@ -551,15 +551,12 @@ class SearchScreenModelTest {
         advanceUntilIdle()
 
         val state = screenModel.state.value
-        assertEquals(1, state.results.size, "Both seasons should be grouped under 1 parent entry in search results")
-        val primary = state.results[0]
-        assertEquals("animekai_10001", primary.id)
-        assertNotNull(primary.seriesGroup)
-        assertEquals(2, primary.seriesGroup!!.installments.size)
+        assertEquals(2, state.results.size, "Both seasons must appear independently in search results")
+        assertTrue(state.results.all { it.seriesGroup == null })
     }
 
     @Test
-    fun `M8B-19 SearchScreenModel resolveAndOpenAnime with seriesGroup targets default installment and preserves group`() = runTest {
+    fun `M8B-19 SearchScreenModel resolveAndOpenAnime opens anime directly without redirection`() = runTest {
         val screenModel = SearchScreenModel(
             initialQuery = "",
             anilistMetadataService = mockMetadataService,
@@ -570,30 +567,8 @@ class SearchScreenModelTest {
         )
         advanceUntilIdle()
 
-        val inst1 = eu.kanade.tachiyomi.ui.entries.anime.model.AnimeSeriesInstallment(
-            id = "anidb_1001",
-            title = "Jujutsu Kaisen",
-            displayLabel = "Season 1",
-            seasonNumber = 1.0f,
-            isPrimary = true,
-        )
-        val inst2 = eu.kanade.tachiyomi.ui.entries.anime.model.AnimeSeriesInstallment(
-            id = "anidb_1002",
-            title = "Jujutsu Kaisen Season 2",
-            displayLabel = "Season 2",
-            seasonNumber = 2.0f,
-            isPrimary = false,
-        )
-        val group = eu.kanade.tachiyomi.ui.entries.anime.model.AnimeSeriesGroup(
-            seriesId = "series_anidb_1001",
-            displayTitle = "Jujutsu Kaisen",
-            primaryEntryId = "anidb_1001",
-            installments = listOf(inst1, inst2),
-            defaultInstallmentId = "anidb_1002", // Target season 2
-        )
-
         val item = HomeMediaItem(
-            id = "anidb_1001",
+            id = "animekai_1001",
             title = "Jujutsu Kaisen",
             coverUrl = "https://example.com/s1.jpg",
             bannerUrl = null,
@@ -602,7 +577,6 @@ class SearchScreenModelTest {
             format = "TV",
             year = "2020",
             status = "Completed",
-            seriesGroup = group,
         )
 
         val localAnime = mockk<Anime>(relaxed = true)
@@ -613,8 +587,8 @@ class SearchScreenModelTest {
         screenModel.resolveAndOpenAnime(item, mockNavigator)
         advanceUntilIdle()
 
-        // SAnime URL resolved should be the default installment's URL (1002)
-        coVerify(exactly = 1) { mockNetworkToLocalAnime.await(match { it.url == "1002" }) }
+        // SAnime URL resolved should be the anime's direct URL (1001)
+        coVerify(exactly = 1) { mockNetworkToLocalAnime.await(match { it.url == "1001" }) }
         val screenSlot = slot<AnimeScreen>()
         coVerify(exactly = 1) { mockNavigator.push(capture(screenSlot)) }
         assertNotNull(screenSlot.captured)
@@ -754,14 +728,8 @@ class SearchScreenModelTest {
         advanceUntilIdle()
 
         val state = screenModel.state.value
-        assertEquals(1, state.results.size, "Must group all into 1 series entry")
-        val group = state.results[0].seriesGroup
-        assertNotNull(group)
-        assertEquals(4, group!!.installments.size, "Must have exactly 4 television seasons in installments")
-        assertEquals("anilist_98659", group.installments[0].id)
-        assertEquals("anilist_145545", group.installments[1].id)
-        assertEquals("anilist_146066", group.installments[2].id)
-        assertEquals("anilist_180745", group.installments[3].id)
+        assertTrue(state.results.size >= 4, "Must return seasons as independent entries")
+        assertTrue(state.results.all { it.seriesGroup == null }, "No entry should have a seriesGroup")
     }
 
     @Test
