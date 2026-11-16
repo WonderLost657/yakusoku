@@ -135,6 +135,12 @@ import tachiyomi.domain.entries.anime.model.franchise.withFranchiseGraph
 import eu.kanade.tachiyomi.ui.search.AnimeSeriesGrouper
 import eu.kanade.tachiyomi.ui.entries.anime.model.GroupingConfidence
 import eu.kanade.tachiyomi.animesource.online.AnimeHttpSource
+import eu.kanade.domain.entries.anime.model.toSAnime
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+import tachiyomi.domain.entries.anime.model.franchise.seasonProviderMapping
+import tachiyomi.domain.entries.anime.model.franchise.SeasonResolutionSession
+import tachiyomi.domain.entries.anime.model.franchise.SeasonProviderResolver
 
 class AnimeScreenModel(
     private val context: Context,
@@ -335,6 +341,16 @@ class AnimeScreenModel(
             observeRelatedAnime()
             syncRelatedAnime()
 
+            // Immediate franchise discovery and metadata matching initiated at card tap time
+            if (confirmedAnilistId != null) {
+                discoverFranchiseGraph(anime, confirmedAnilistId)
+            } else {
+                fetchAnilistMetadata(anime)
+            }
+            if (cachedGraph != null) {
+                prewarmFranchiseMappings(anime, cachedGraph)
+            }
+
             // Fetch info-episodes when needed
             if ((needRefreshInfo || needRefreshEpisode || needRefreshSeason) && screenModelScope.isActive) {
                 fetchAllFromSource(
@@ -347,9 +363,12 @@ class AnimeScreenModel(
 
             // Initial loading finished
             updateSuccessState { it.copy(isRefreshingData = false) }
-            fetchAnilistMetadata(anime)
+            if (confirmedAnilistId == null) {
+                fetchAnilistMetadata(anime)
+            }
         }
     }
+
 
     fun fetchAllFromSource(manualFetch: Boolean = true) {
         screenModelScope.launch {
@@ -420,6 +439,7 @@ class AnimeScreenModel(
         ++franchiseDiscoveryRequestId
         anilistTrackingJob?.cancel()
         ++anilistTrackingRequestId
+        prewarmJob?.cancel()
         val account = seasonAccount()
         val sourceUrl = (current.source as? AnimeHttpSource)?.baseUrl
         fun isCurrentRequest() = switchRequestId == seasonSwitchRequestId && seasonAccount() == account &&
@@ -1747,6 +1767,7 @@ class AnimeScreenModel(
                     currentState
                 }
             }
+            prewarmFranchiseMappings(anime, cachedGraph)
             return
         }
 
@@ -1802,6 +1823,7 @@ class AnimeScreenModel(
                         currentState
                     }
                 }
+                prewarmFranchiseMappings(updatedAnime, graph)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
@@ -1814,6 +1836,83 @@ class AnimeScreenModel(
             }
         }
     }
+
+    private var prewarmJob: Job? = null
+    private val inFlightPrewarmKeys = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+
+    private fun prewarmFranchiseMappings(
+        activeAnime: Anime,
+        graph: tachiyomi.domain.entries.anime.model.franchise.FranchiseGraph,
+    ) {
+        val source = (successState?.source ?: sourceManager.getOrStub(activeAnime.source)) as? AnimeHttpSource ?: return
+        val activeId = activeAnime.getAnilistId() ?: return
+        val canon = graph.canonSeasons
+        val activeNode = canon.firstOrNull { it.anilistId == activeId }
+        val adjacentIds = listOfNotNull(activeNode?.prequels?.firstOrNull(), activeNode?.sequels?.firstOrNull()).toSet()
+
+        // Priority order: selected -> adjacent -> remaining mainline -> movies/specials
+        val prioritizedTargets = LinkedHashSet<Int>().apply {
+            addAll(adjacentIds)
+            addAll(canon.map { it.anilistId })
+            addAll(graph.relatedMedia.map { it.anilistId })
+        }.filter { it != activeId }
+
+        if (prioritizedTargets.isEmpty()) return
+
+        prewarmJob?.cancel()
+        prewarmJob = screenModelScope.launchIO {
+            val metadataSemaphore = Semaphore(3)
+            val providerSemaphore = Semaphore(2)
+
+            for (targetId in prioritizedTargets) {
+                if (!isActive) break
+                val key = "${source.id}:${source.baseUrl}:${graph.franchiseId}:$targetId"
+                if (!inFlightPrewarmKeys.add(key)) continue
+
+                launch {
+                    try {
+                        // 1. Prewarm metadata with bounded concurrency
+                        metadataSemaphore.withPermit {
+                            if (!isActive) return@withPermit
+                            try {
+                                anilistMetadataService.getAnimeById(targetId)
+                            } catch (_: Throwable) {}
+                        }
+
+                        // 2. Prewarm source-specific provider mapping with bounded concurrency
+                        providerSemaphore.withPermit {
+                            if (!isActive) return@withPermit
+                            try {
+                                val session = SeasonResolutionSession()
+                                val resolver = SeasonProviderResolver(
+                                    source = source,
+                                    knownIdentity = { url -> animeRepository.getAnimeByUrlAndSourceId(url, source.id)?.getAnilistId() },
+                                    session = session,
+                                )
+                                val cached = activeAnime.memo.seasonProviderMapping(source.id, targetId, graph.franchiseId)
+                                if (cached == null) {
+                                    resolver.resolve(
+                                        graph = graph,
+                                        activeId = activeId,
+                                        targetId = targetId,
+                                        cached = null,
+                                        confirmed = null,
+                                        currentCatalog = activeAnime.toSAnime(),
+                                        isCurrent = { isActive },
+                                    )
+                                }
+                            } catch (_: Throwable) {
+                                // Silent fallback: background prewarming must never disrupt UI
+                            }
+                        }
+                    } finally {
+                        inFlightPrewarmKeys.remove(key)
+                    }
+                }
+            }
+        }
+    }
+
 
     private var anilistTrackingJob: Job? = null
     private var anilistTrackingRequestId: Long = 0L

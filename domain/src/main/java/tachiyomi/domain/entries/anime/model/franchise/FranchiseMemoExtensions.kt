@@ -42,16 +42,34 @@ private val franchiseJson = Json {
  * Preserves all existing, unrelated memo keys.
  */
 fun JsonObject.withFranchiseGraph(graph: FranchiseGraph): JsonObject {
+    val validatedGraph = if (graph.canonSeasons.isNotEmpty()) {
+        FranchiseGraphOrdering.orderAndValidate(
+            nodes = graph.canonSeasons + graph.relatedMedia,
+            primaryAnilistId = graph.primaryAnilistId,
+            seedAnilistId = graph.seedAnilistId,
+            isIncomplete = graph.integrity == GraphIntegrity.INCOMPLETE,
+            canonCandidateIds = graph.canonSeasons.map { it.anilistId }.toSet(),
+        ).let { validated ->
+            validated.copy(
+                franchiseId = graph.franchiseId.takeIf { it.isNotBlank() } ?: validated.franchiseId,
+                lastUpdatedEpoch = graph.lastUpdatedEpoch,
+                validationNotes = (graph.validationNotes + validated.validationNotes).distinct(),
+            )
+        }
+    } else {
+        graph
+    }
+
     val serialized = runCatching {
-        franchiseJson.encodeToString(FranchiseGraph.serializer(), graph)
+        franchiseJson.encodeToString(FranchiseGraph.serializer(), validatedGraph)
     }.getOrNull() ?: return this
 
     val payload = mapOf(
         "schema_version" to JsonPrimitive(CURRENT_FRANCHISE_SCHEMA_VERSION),
-        "franchise_id" to JsonPrimitive(graph.franchiseId),
-        "primary_anilist_id" to JsonPrimitive(graph.primaryAnilistId),
-        "integrity" to JsonPrimitive(graph.integrity.name),
-        "last_updated_epoch" to JsonPrimitive(graph.lastUpdatedEpoch),
+        "franchise_id" to JsonPrimitive(validatedGraph.franchiseId),
+        "primary_anilist_id" to JsonPrimitive(validatedGraph.primaryAnilistId),
+        "integrity" to JsonPrimitive(validatedGraph.integrity.name),
+        "last_updated_epoch" to JsonPrimitive(validatedGraph.lastUpdatedEpoch),
         "payload" to JsonPrimitive(serialized),
     )
 
@@ -79,19 +97,18 @@ private fun JsonObject.readFranchiseGraph(): FranchiseGraph? {
         require(graph.franchiseId == container["franchise_id"]?.jsonPrimitive?.contentOrNull)
         require(graph.primaryAnilistId == container["primary_anilist_id"]?.jsonPrimitive?.intOrNull)
         require(graph.canonSeasons.any { it.anilistId == graph.seedAnilistId } || graph.relatedMedia.any { it.anilistId == graph.seedAnilistId })
-        if (graph.integrity == GraphIntegrity.VALID) {
-            graph
-        } else {
-            FranchiseGraphOrdering.orderAndValidate(
-                nodes = graph.canonSeasons + graph.relatedMedia,
-                primaryAnilistId = graph.primaryAnilistId,
-                seedAnilistId = graph.seedAnilistId,
-                isIncomplete = graph.integrity == GraphIntegrity.INCOMPLETE,
-                canonCandidateIds = graph.canonSeasons.map { it.anilistId }.toSet(),
-            ).let { validated -> validated.copy(
+        FranchiseGraphOrdering.orderAndValidate(
+            nodes = graph.canonSeasons + graph.relatedMedia,
+            primaryAnilistId = graph.primaryAnilistId,
+            seedAnilistId = graph.seedAnilistId,
+            isIncomplete = graph.integrity == GraphIntegrity.INCOMPLETE,
+            canonCandidateIds = graph.canonSeasons.map { it.anilistId }.toSet(),
+        ).let { validated ->
+            validated.copy(
+                franchiseId = graph.franchiseId.takeIf { it.isNotBlank() } ?: validated.franchiseId,
                 lastUpdatedEpoch = graph.lastUpdatedEpoch,
                 validationNotes = (graph.validationNotes + validated.validationNotes).distinct(),
-            ) }
+            )
         }
     }.getOrNull()
 }

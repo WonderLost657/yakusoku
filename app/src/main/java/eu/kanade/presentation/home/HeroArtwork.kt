@@ -152,10 +152,10 @@ internal fun HeroArtworkComposition(painter: Painter, imageWidth: Int, imageHeig
                 alignment = Alignment.Center, contentScale = ContentScale.Crop)
         } else {
             // A subdued full-bleed texture masks limited source resolution; no runtime blur.
-            Image(painter, null, Modifier.fillMaxSize().graphicsLayer { alpha = 0.38f }.testTag("hero_portrait_backdrop"),
+            Image(painter, null, Modifier.fillMaxSize().graphicsLayer { alpha = 0.50f }.testTag("hero_portrait_backdrop"),
                 contentScale = ContentScale.Crop, alignment = Alignment.TopCenter)
             Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(
-                CinematicTokens.SurfaceContainerLowest.copy(alpha = 0.75f), Color.Transparent,
+                CinematicTokens.SurfaceContainerLowest.copy(alpha = 0.60f), Color.Transparent,
             ))))
             val availableHeight = (maxHeight - 80.dp).coerceAtLeast(0.dp)
             val pixelWidth = with(density) { (imageWidth * 1.2f).toDp() }
@@ -170,9 +170,10 @@ internal fun HeroArtworkComposition(painter: Painter, imageWidth: Int, imageHeig
                 )
             }
         }
-        // Complete the blend within the artwork bounds, even when large text grows the hero below it.
+        // Controlled bottom gradient preserves legibility while allowing vibrant artwork to shine through
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
-            0.45f to Color.Transparent, 1f to androidx.compose.material3.MaterialTheme.colorScheme.background,
+            0.55f to Color.Transparent, 1f to androidx.compose.material3.MaterialTheme.colorScheme.background.copy(alpha = 0.90f),
         )))
+
     }
 }

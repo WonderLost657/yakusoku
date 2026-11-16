@@ -1,0 +1,16 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "yakusoku-core"
+version = "0.1.0"
+description = "Yakusoku cross-platform franchise identity, graph ordering, and title normalization core"
+readme = "README.md"
+requires-python = ">=3.9"
+authors = [{ name = "Yakusoku Contributors" }]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "License :: OSI Approved :: Apache Software License",
+    "Operating System :: OS Independent",
+]

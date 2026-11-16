@@ -306,8 +306,8 @@ object CinematicTokens {
     fun heroScrim(backgroundColor: Color = Background): Brush {
         return Brush.verticalGradient(
             0.0f to Color.Transparent,
-            0.25f to Color.Transparent,
-            0.70f to backgroundColor.copy(alpha = 0.75f),
+            0.40f to Color.Transparent,
+            0.75f to backgroundColor.copy(alpha = 0.65f),
             1.0f to backgroundColor,
         )
     }

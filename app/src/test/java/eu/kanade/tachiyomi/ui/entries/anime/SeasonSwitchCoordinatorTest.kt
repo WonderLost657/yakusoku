@@ -985,4 +985,39 @@ class SeasonSwitchCoordinatorTest {
         val loaded = result as SeasonSwitchOutcome.Loaded
         assertEquals(102, loaded.anime.getAnilistId())
     }
+
+    @Test fun `exhausted search without candidates reports NOT_FOUND outcome category`() = runTest {
+        val h = soloHarness()
+        coEvery { h.source.getSearchAnime(any(), any(), any()) } coAnswers {
+            AnimesPage(emptyList(), hasNextPage = false)
+        }
+        val ex = assertThrows(SeasonProviderException::class.java) {
+            runBlocking { h.switch(151807, currentRow = h.rows.getValue(h.current.id)) }
+        }
+        assertEquals(tachiyomi.domain.entries.anime.model.franchise.SeasonProviderOutcome.NOT_FOUND, ex.outcome)
+        assertTrue(ex.message?.contains("Could not find matching provider catalog for this season") == true)
+        assertEquals(false, ex.diagnostics?.isTruncated)
+    }
+
+    @Test fun `truncated search with multiple viable candidates presents manual selection instead of failing`() = runTest {
+        val g = graph(listOf(
+            FranchiseNode(101, "Series Season 1", englishTitle = "Series", episodes = 12, format = "TV", sequels = listOf(102)),
+            FranchiseNode(102, "Series Season 2", englishTitle = "Series Season 2", episodes = 12, format = "TV", prequels = listOf(101)),
+        ))
+        val h = Harness(g)
+        coEvery { h.source.getSearchAnime(any(), any(), any()) } coAnswers {
+            AnimesPage(listOf(
+                entry("/s2-sub", "Series Season 2 (Sub)", null),
+                entry("/s2-dub", "Series Season 2 (Dub)", null),
+            ), hasNextPage = true)
+        }
+        coEvery { h.source.getAnimeDetails(any()) } answers { firstArg<SAnime>().copy().apply {
+            description = "Type: TV | Premiered: Spring 2025"
+        } }
+        val result = h.switch(102)
+        assertTrue(result is SeasonSwitchOutcome.Choose, "Expected SeasonSwitchOutcome.Choose but got: $result")
+        val choose = result as SeasonSwitchOutcome.Choose
+        assertEquals(2, choose.choices.size)
+    }
 }
+

@@ -1155,11 +1155,12 @@ class HomeScreenModelTest {
             networkToLocalAnime = mockNetworkToLocalAnime, getAnimeHistory = mockGetAnimeHistory,
             getLibraryAnime = mockGetLibraryAnime, getEpisode = mockGetEpisode, ioDispatcher = testDispatcher, scope = this)
         advanceUntilIdle()
-        assertEquals(1, model.state.value.trending.size)
-        val group = model.state.value.trending.single().seriesGroup!!
-        assertEquals(listOf(163142,172192), group.installments.map { it.canonicalAnilistId })
-        assertEquals("franchise_anilist:163142", group.seriesId)
-        assertEquals(163142, model.state.value.trending.single().anilistId)
+        val trending = model.state.value.trending
+        assertEquals(2, trending.size)
+        val ids = trending.map { it.anilistId }.toSet()
+        assertEquals(setOf(163142, 172192), ids)
+        assertEquals(2, trending.distinctBy { it.anilistId }.size)
+        assertTrue(trending.all { it.seriesGroup == null })
     }
 
     @Test

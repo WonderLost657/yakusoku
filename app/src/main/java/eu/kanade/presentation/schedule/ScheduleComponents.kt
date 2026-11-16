@@ -186,7 +186,6 @@ fun ScheduleDayTabs(
                 modifier = Modifier
                     .width(CinematicTokens.DateCellWidth)
                     .defaultMinSize(minHeight = CinematicTokens.DateCellHeight)
-                    .scale(scale)
                     .clip(CinematicTokens.ShapeMedium)
                     .then(borderModifier)
                     .then(backgroundModifier)
@@ -199,17 +198,23 @@ fun ScheduleDayTabs(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {
-                Text(
-                    text = day.date.format(DateTimeFormatter.ofPattern("EEE", Locale.getDefault())).uppercase(Locale.getDefault()),
-                    style = CinematicTokens.BodySmallStyle.copy(fontSize = 12.sp),
-                    color = if (isSelected) Color.White else CinematicTokens.TextSecondary,
-                    maxLines = 1,
-                )
-                Text(
-                    text = day.date.dayOfMonth.toString(),
-                    style = CinematicTokens.AnimeTitleMediumStyle,
-                    color = if (isSelected) Color.White else if (isToday) CinematicTokens.CyanHighlight else CinematicTokens.TextPrimary,
-                )
+                Column(
+                    modifier = Modifier.scale(scale),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    Text(
+                        text = day.date.format(DateTimeFormatter.ofPattern("EEE", Locale.getDefault())).uppercase(Locale.getDefault()),
+                        style = CinematicTokens.BodySmallStyle.copy(fontSize = 12.sp),
+                        color = if (isSelected) Color.White else CinematicTokens.TextSecondary,
+                        maxLines = 1,
+                    )
+                    Text(
+                        text = day.date.dayOfMonth.toString(),
+                        style = CinematicTokens.AnimeTitleMediumStyle,
+                        color = if (isSelected) Color.White else if (isToday) CinematicTokens.CyanHighlight else CinematicTokens.TextPrimary,
+                    )
+                }
             }
         }
     }
@@ -355,24 +360,26 @@ internal fun ScheduleEpisodeContent(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = "${item.formattedTime} • ",
-                    style = CinematicTokens.BodySmallStyle.copy(fontSize = 12.sp),
-                    color = CinematicTokens.TextSecondary,
-                    maxLines = 1,
-                )
-                Text(
-                    text = item.countdownText,
-                    style = CinematicTokens.BodySmallStyle.copy(
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = if (item.isPremiere) CinematicTokens.CyanHighlight else CinematicTokens.PrimaryCoral,
-                    ),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
+            Text(
+                text = androidx.compose.ui.text.buildAnnotatedString {
+                    append("${item.formattedTime} • ")
+
+                    val countdownStart = length
+                    append(item.countdownText)
+
+                    addStyle(
+                        style = androidx.compose.ui.text.SpanStyle(
+                            fontWeight =
+                                androidx.compose.ui.text.font.FontWeight.SemiBold,
+                        ),
+                        start = countdownStart,
+                        end = length,
+                    )
+                },
+                style = CinematicTokens.BodySmallStyle.copy(fontSize = 12.sp, color = CinematicTokens.TextSecondary),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
         feedback()
     }

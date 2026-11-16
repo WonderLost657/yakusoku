@@ -297,7 +297,7 @@ class DiscoveryScreenModelTest {
     }
 
     @Test
-    fun `M25-06 selectCategory FRANCHISES groups candidates using AnimeSeriesGrouper`() = runTest {
+    fun `M25-06 selectCategory FRANCHISES displays catalog candidates without eager franchise grouping`() = runTest {
         val franchiseCandidates = listOf(
             HomeMediaItem(
                 id = "a1",
@@ -331,10 +331,16 @@ class DiscoveryScreenModelTest {
         val state = screenModel.state.value
         assertEquals(DiscoveryCategory.FRANCHISES, state.selectedCategory)
         assertFalse(state.isLoading)
-        assertTrue(state.items.isNotEmpty())
-        val groupedItem = state.items.firstOrNull { it.seriesGroup != null }
-        assertNotNull(groupedItem)
-        assertEquals(2, groupedItem?.seriesGroup?.installments?.size)
+        assertEquals(4, state.items.size)
+        assertEquals(4, state.items.distinctBy { it.id }.size)
+        assertTrue(state.items.any { it.title == "Vinland Saga" })
+        assertTrue(state.items.any { it.title == "Vinland Saga Season 2" })
+        assertTrue(state.items.any { it.title == "Chainsaw Man" })
+        assertTrue(state.items.any { it.title == "Jujutsu Kaisen" })
+        // Global franchise grouping must not be triggered eagerly during Browse/Discovery;
+        // individual anime identities are preserved for on-demand grouping upon selection.
+        assertTrue(state.items.all { it.seriesGroup == null })
+        assertEquals(state.items, state.franchiseGroups)
     }
 
     @Test
