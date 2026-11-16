@@ -149,6 +149,8 @@ data object DownloadsTab : Tab {
                 ) {
                     val mangaIsRunning by mangaScreenModel.isDownloaderRunning.collectAsState()
                     ExtendedFloatingActionButton(
+                        containerColor = eu.kanade.presentation.theme.CinematicTokens.PrimaryCoral,
+                        contentColor = androidx.compose.ui.graphics.Color.White,
                         text = {
                             val id = if (mangaIsRunning) {
                                 MR.strings.action_pause

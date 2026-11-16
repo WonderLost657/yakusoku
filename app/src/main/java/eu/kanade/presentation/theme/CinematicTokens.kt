@@ -164,11 +164,23 @@ object CinematicTokens {
     val SoftWhite = Color(0xFFF1F1F5)
 
     // =========================================================================
-    // Glossy Glass Surfaces & Specular Highlights
+    // Glossy Glass Surfaces & Specular Highlights (YKDS Liquid-Glass Tiers)
     // =========================================================================
 
+    /** Glass Subtle: For small metadata chips, micro badges, and secondary controls */
+    val GlassSubtle = Color(0x66161822)
+
+    /** Glass Standard: For floating navigation, search capsules, and media actions */
+    val GlassStandard = Color(0xCC161822)
+
+    /** Glass Elevated: For bottom sheets, floating menus, and modal dialogs */
+    val GlassElevated = Color(0xEB1E1F26)
+
+    /** Glass Cinematic: Signature hero controls and featured content surfaces */
+    val GlassCinematic = Color(0xF2111319)
+
     /** Translucent dark glass container background */
-    val GlassSurface = Color(0xCC161822)
+    val GlassSurface = GlassStandard
 
     /** Translucent elevated floating dock background */
     val GlassDockSurface = Color(0xE60F1017)
@@ -183,6 +195,29 @@ object CinematicTokens {
             0.0f to Color.White.copy(alpha = highlightAlpha),
             0.4f to Color.White.copy(alpha = baseAlpha),
             1.0f to ElectricViolet.copy(alpha = accentAlpha),
+        )
+    }
+
+    /** Directional fine border for subtle glass chips and labels */
+    fun glassSubtleBorder(
+        alpha: Float = 0.15f,
+    ): Brush {
+        return Brush.verticalGradient(
+            0.0f to Color.White.copy(alpha = alpha),
+            1.0f to Color.White.copy(alpha = alpha * 0.4f),
+        )
+    }
+
+    /** Elevated glass border with prominent top specular sheen */
+    fun glassElevatedBorder(
+        topAlpha: Float = 0.35f,
+        bottomAlpha: Float = 0.10f,
+        accentColor: Color = ElectricViolet,
+    ): Brush {
+        return Brush.verticalGradient(
+            0.0f to Color.White.copy(alpha = topAlpha),
+            0.6f to Color.White.copy(alpha = bottomAlpha),
+            1.0f to accentColor.copy(alpha = 0.25f),
         )
     }
 
@@ -206,6 +241,19 @@ object CinematicTokens {
             0.0f to Color.White.copy(alpha = 0.12f),
             0.5f to Color.White.copy(alpha = 0.02f),
             1.0f to Color.Transparent,
+        )
+    }
+
+    /**
+     * Ambient artwork lighting gradient helper.
+     * Blends artwork accent color subtly into obsidian background.
+     */
+    fun ambientArtworkScrim(accent: Color? = null, baseColor: Color = Background): Brush {
+        val ambient = accent ?: ElectricViolet
+        return Brush.verticalGradient(
+            0.0f to ambient.copy(alpha = 0.22f),
+            0.35f to baseColor.copy(alpha = 0.70f),
+            1.0f to baseColor,
         )
     }
 
@@ -543,10 +591,14 @@ object CinematicTokens {
     val EasingEmphasized = CubicBezierEasing(0.2f, 0.0f, 0.0f, 1.0f)
 
     // Spring constants for Project Kinetic
-    const val SpringDampingBouncy = 0.65f
+    const val SpringDampingPlayful = 0.65f
+    const val SpringDampingBouncy = SpringDampingPlayful
+    const val SpringDampingBalanced = 0.80f
     const val SpringDampingSubtle = 0.78f
+    const val SpringDampingRestrained = 1.0f
     const val SpringStiffnessResponsive = 450f
     const val SpringStiffnessGentle = 260f
+    const val SpringStiffnessStiff = 500f
 
     fun <T> fastTween() = tween<T>(durationMillis = DurationFastMs, easing = EasingStandard)
     fun <T> mediumTween() = tween<T>(durationMillis = DurationMediumMs, easing = EasingEmphasized)
@@ -558,6 +610,18 @@ object CinematicTokens {
     fun <T> kineticSubtleSpring() = androidx.compose.animation.core.spring<T>(
         dampingRatio = SpringDampingSubtle,
         stiffness = SpringStiffnessResponsive,
+    )
+    fun <T> springPlayful() = androidx.compose.animation.core.spring<T>(
+        dampingRatio = SpringDampingPlayful,
+        stiffness = SpringStiffnessResponsive,
+    )
+    fun <T> springBalanced() = androidx.compose.animation.core.spring<T>(
+        dampingRatio = SpringDampingBalanced,
+        stiffness = SpringStiffnessResponsive,
+    )
+    fun <T> springRestrained() = androidx.compose.animation.core.spring<T>(
+        dampingRatio = SpringDampingRestrained,
+        stiffness = SpringStiffnessStiff,
     )
 }
 

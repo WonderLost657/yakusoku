@@ -6,6 +6,7 @@ import eu.kanade.presentation.theme.cinematicPressFeedback
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -19,6 +20,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -29,7 +31,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Badge
@@ -220,6 +224,8 @@ object HomeScreen : Screen() {
         modifier: Modifier = Modifier,
     ) {
         val dockShape = RoundedCornerShape(32.dp)
+        val selectedIndex = tabs.indexOfFirst { currentTab::class == it::class }.coerceAtLeast(0)
+
         Box(
             modifier = modifier
                 .fillMaxWidth()
@@ -248,18 +254,45 @@ object HomeScreen : Screen() {
                     ),
                 ),
             ) {
-                Row(
-                    modifier = Modifier.fillMaxSize().padding(horizontal = 4.dp).selectableGroup(),
-                    horizontalArrangement = Arrangement.SpaceEvenly,
-                    verticalAlignment = Alignment.CenterVertically,
+                BoxWithConstraints(
+                    modifier = Modifier.fillMaxSize().padding(horizontal = 4.dp),
                 ) {
-                    tabs.forEach { tab ->
-                        FloatingDockItem(
-                            tab = tab,
-                            selected = currentTab::class == tab::class,
-                            onClick = { onSelectTab(tab) },
-                            modifier = Modifier.weight(1f),
-                        )
+                    val tabCount = tabs.size.coerceAtLeast(1)
+                    val tabWidth = maxWidth / tabCount
+                    val animatedOffset by animateDpAsState(
+                        targetValue = tabWidth * selectedIndex,
+                        animationSpec = CinematicTokens.springPlayful(),
+                        label = "dockGliderOffset",
+                    )
+
+                    // Kinetic morphing/gliding selection capsule
+                    Box(
+                        modifier = Modifier
+                            .offset(x = animatedOffset)
+                            .width(tabWidth)
+                            .fillMaxHeight()
+                            .padding(vertical = 4.dp, horizontal = 2.dp)
+                            .clip(RoundedCornerShape(24.dp))
+                            .background(CinematicTokens.ElectricViolet.copy(alpha = 0.18f))
+                            .border(
+                                BorderStroke(1.dp, CinematicTokens.ElectricViolet.copy(alpha = 0.32f)),
+                                RoundedCornerShape(24.dp),
+                            ),
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxSize().selectableGroup(),
+                        horizontalArrangement = Arrangement.SpaceEvenly,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        tabs.forEach { tab ->
+                            FloatingDockItem(
+                                tab = tab,
+                                selected = currentTab::class == tab::class,
+                                onClick = { onSelectTab(tab) },
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
                     }
                 }
             }
@@ -286,8 +319,8 @@ object HomeScreen : Screen() {
         )
 
         val iconScale by animateFloatAsState(
-            targetValue = if (selected) 1.14f else 1.0f,
-            animationSpec = CinematicTokens.kineticSpring(),
+            targetValue = if (selected) 1.08f else 1.0f,
+            animationSpec = CinematicTokens.springPlayful(),
             label = "dockIconScale",
         )
 
@@ -297,18 +330,15 @@ object HomeScreen : Screen() {
             modifier = modifier
                 .fillMaxHeight()
                 .padding(vertical = 4.dp, horizontal = 2.dp)
-                .cinematicPressFeedback(pressSource, pressScale = 0.94f)
+                .cinematicPressFeedback(pressSource, pressScale = 0.95f)
                 .clip(itemPillShape)
-                .background(
-                    if (selected) CinematicTokens.ElectricViolet.copy(alpha = 0.16f) else Color.Transparent,
-                )
                 .clickable(
                     interactionSource = pressSource,
                     indication = androidx.compose.material3.ripple(bounded = true, color = activeColor),
                     role = Role.Tab,
                     onClick = {
                         runCatching {
-                            haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                            haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
                         }
                         onClick()
                     },

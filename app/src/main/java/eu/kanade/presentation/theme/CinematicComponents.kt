@@ -39,9 +39,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material.icons.filled.PlayArrow
@@ -803,6 +808,192 @@ fun CinematicDialogContainer(
         border = BorderStroke(1.dp, CinematicTokens.SubtleBorder),
     ) {
         content()
+    }
+}
+
+/**
+ * Glass Elevated container for all modal dialogs.
+ */
+@Composable
+fun KineticDialogSurface(
+    modifier: Modifier = Modifier,
+    shape: Shape = RoundedCornerShape(24.dp),
+    content: @Composable () -> Unit,
+) {
+    Surface(
+        modifier = modifier.shadow(
+            elevation = 24.dp,
+            shape = shape,
+            ambientColor = Color.Black,
+            spotColor = CinematicTokens.ElectricViolet.copy(alpha = 0.20f),
+        ),
+        shape = shape,
+        color = CinematicTokens.GlassElevated,
+        border = BorderStroke(1.dp, CinematicTokens.glassElevatedBorder()),
+    ) {
+        content()
+    }
+}
+
+/**
+ * Authoritative Kinetic Dialog conforming to the YKDS Glass Elevated standard.
+ */
+@Composable
+fun KineticDialog(
+    onDismissRequest: () -> Unit,
+    title: String,
+    modifier: Modifier = Modifier,
+    icon: ImageVector? = null,
+    message: String? = null,
+    confirmText: String? = "Confirm",
+    onConfirm: (() -> Unit)? = null,
+    confirmEnabled: Boolean = true,
+    dismissText: String? = "Cancel",
+    onDismiss: (() -> Unit)? = onDismissRequest,
+    isDestructive: Boolean = false,
+    content: @Composable (() -> Unit)? = null,
+) {
+    Dialog(
+        onDismissRequest = onDismissRequest,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        KineticDialogSurface(
+            modifier = modifier
+                .fillMaxWidth(0.92f)
+                .padding(vertical = 16.dp),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(24.dp),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    if (icon != null) {
+                        Box(
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    if (isDestructive) CinematicTokens.Error.copy(alpha = 0.15f)
+                                    else CinematicTokens.ElectricViolet.copy(alpha = 0.15f),
+                                )
+                                .border(
+                                    BorderStroke(
+                                        1.dp,
+                                        if (isDestructive) CinematicTokens.Error.copy(alpha = 0.35f)
+                                        else CinematicTokens.ElectricViolet.copy(alpha = 0.35f),
+                                    ),
+                                    CircleShape,
+                                ),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = icon,
+                                contentDescription = null,
+                                tint = if (isDestructive) CinematicTokens.Error else CinematicTokens.ElectricViolet,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
+                    }
+                    Text(
+                        text = title,
+                        style = CinematicTokens.HeadlineMediumStyle.copy(
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 18.sp,
+                            color = CinematicTokens.TextPrimary,
+                        ),
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+
+                if (message != null) {
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Text(
+                        text = message,
+                        style = CinematicTokens.BodyMediumStyle.copy(
+                            color = CinematicTokens.TextSecondary,
+                            fontSize = 14.sp,
+                            lineHeight = 20.sp,
+                        ),
+                    )
+                }
+
+                if (content != null) {
+                    Spacer(modifier = Modifier.height(16.dp))
+                    content()
+                }
+
+                Spacer(modifier = Modifier.height(24.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (dismissText != null && onDismiss != null) {
+                        CinematicTextButton(
+                            text = dismissText,
+                            onClick = onDismiss,
+                            contentColor = CinematicTokens.TextSecondary,
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                    }
+                    if (confirmText != null && onConfirm != null) {
+                        if (isDestructive) {
+                            Button(
+                                onClick = onConfirm,
+                                enabled = confirmEnabled,
+                                shape = CinematicTokens.ShapeMedium,
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = CinematicTokens.Error,
+                                    contentColor = Color.White,
+                                ),
+                            ) {
+                                Text(
+                                    text = confirmText,
+                                    style = CinematicTokens.LabelLargeStyle.copy(fontWeight = FontWeight.Bold),
+                                )
+                            }
+                        } else {
+                            CinematicPrimaryButton(
+                                text = confirmText,
+                                onClick = onConfirm,
+                                enabled = confirmEnabled,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Standardized bottom sheet surface adhering to YKDS Glass Elevated.
+ */
+@Composable
+fun CinematicModalSheetSurface(
+    modifier: Modifier = Modifier,
+    shape: Shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = shape,
+        color = CinematicTokens.GlassElevated,
+        border = BorderStroke(1.dp, CinematicTokens.glassElevatedBorder()),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            CinematicBottomSheetDragHandle()
+            content()
+        }
     }
 }
 

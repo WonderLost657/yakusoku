@@ -100,22 +100,16 @@ fun DuplicateAnimeDialog(
             Row(
                 modifier = Modifier
                     .sizeIn(minHeight = minHeight)
-                    .clickable { onDismissRequest.invoke() }
                     .padding(ButtonPadding)
                     .fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.Center,
             ) {
-                OutlinedButton(onClick = onDismissRequest, modifier = Modifier.fillMaxWidth()) {
-                    Text(
-                        modifier = Modifier
-                            .padding(vertical = 8.dp),
-                        text = stringResource(MR.strings.action_cancel),
-                        color = MaterialTheme.colorScheme.primary,
-                        style = MaterialTheme.typography.titleLarge,
-                        fontSize = 16.sp,
-                    )
-                }
+                eu.kanade.presentation.theme.CinematicSecondaryButton(
+                    text = stringResource(MR.strings.action_cancel),
+                    onClick = onDismissRequest,
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
         }
     }

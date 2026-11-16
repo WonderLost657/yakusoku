@@ -211,45 +211,35 @@ internal fun SetAsDefaultDialog(
     onConfirmed: (optionalChecked: Boolean) -> Unit,
 ) {
     var optionalChecked by rememberSaveable { mutableStateOf(false) }
-    AlertDialog(
+    eu.kanade.presentation.theme.KineticDialog(
         onDismissRequest = onDismissRequest,
-        title = {
-            Text(
-                text = if (isEpisode) {
-                    stringResource(
-                        AYMR.strings.episode_settings,
-                    )
-                } else {
-                    stringResource(AYMR.strings.season_settings)
-                },
-            )
+        title = if (isEpisode) {
+            stringResource(AYMR.strings.episode_settings)
+        } else {
+            stringResource(AYMR.strings.season_settings)
         },
-        text = {
+        confirmText = stringResource(MR.strings.action_ok),
+        onConfirm = {
+            onConfirmed(optionalChecked)
+            onDismissRequest()
+        },
+        dismissText = stringResource(MR.strings.action_cancel),
+        content = {
             Column(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Text(text = stringResource(MR.strings.confirm_set_chapter_settings))
+                Text(
+                    text = stringResource(MR.strings.confirm_set_chapter_settings),
+                    style = eu.kanade.presentation.theme.CinematicTokens.BodyMediumStyle.copy(
+                        color = eu.kanade.presentation.theme.CinematicTokens.TextSecondary,
+                    ),
+                )
 
                 LabeledCheckbox(
                     label = stringResource(AYMR.strings.also_set_episode_settings_for_library),
                     checked = optionalChecked,
                     onCheckedChange = { optionalChecked = it },
                 )
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismissRequest) {
-                Text(text = stringResource(MR.strings.action_cancel))
-            }
-        },
-        confirmButton = {
-            TextButton(
-                onClick = {
-                    onConfirmed(optionalChecked)
-                    onDismissRequest()
-                },
-            ) {
-                Text(text = stringResource(MR.strings.action_ok))
             }
         },
     )

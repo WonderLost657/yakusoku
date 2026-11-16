@@ -51,7 +51,7 @@ internal fun PlayerEpisodeDrawer(title: String, onDismissRequest: () -> Unit, co
     var closing by remember { mutableStateOf(false) }
     val progress = animateFloatAsState(
         targetValue = if (visible) 1f else 0f,
-        animationSpec = androidx.compose.animation.core.tween(if (motion) CinematicTokens.DurationMediumMs else 0, easing = CinematicTokens.EasingEmphasized),
+        animationSpec = if (motion) CinematicTokens.springPlayful() else androidx.compose.animation.core.snap(),
         label = "episodeDrawer",
     )
     LaunchedEffect(Unit) { visible = true }
@@ -70,7 +70,7 @@ internal fun PlayerEpisodeDrawer(title: String, onDismissRequest: () -> Unit, co
     ) {
         BackHandler(onBack = close)
         Box(
-            Modifier.fillMaxSize().drawBehind { drawRect(Color.Black.copy(alpha = 0.38f * progress.value)) }
+            Modifier.fillMaxSize().drawBehind { drawRect(Color.Black.copy(alpha = 0.50f * progress.value)) }
                 .clickable(
                     interactionSource = remember {
                         MutableInteractionSource()
@@ -79,7 +79,7 @@ internal fun PlayerEpisodeDrawer(title: String, onDismissRequest: () -> Unit, co
                     onClick = close,
                 ),
         ) {
-            val distance = with(LocalDensity.current) { 32.dp.toPx() }
+            val distance = with(LocalDensity.current) { 48.dp.toPx() }
             Surface(
                 modifier = Modifier.align(Alignment.CenterEnd).systemBarsPadding()
                     .widthIn(max = 380.dp).fillMaxWidth(0.9f).fillMaxHeight()
@@ -95,8 +95,9 @@ internal fun PlayerEpisodeDrawer(title: String, onDismissRequest: () -> Unit, co
                         onClick = {},
                     )
                     .semantics { paneTitle = title },
-                shape = CinematicTokens.ShapeLarge,
-                color = CinematicTokens.ElevatedSurface,
+                shape = RoundedCornerShape(topStart = 24.dp, bottomStart = 24.dp),
+                color = CinematicTokens.GlassElevated,
+                border = BorderStroke(1.dp, CinematicTokens.glassElevatedBorder()),
             ) {
                 Column(Modifier.padding(16.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {

@@ -171,11 +171,33 @@ fun Modifier.cinematicCardAction(
             indication = LocalIndication.current,
             role = Role.Button,
             onClick = {
-                runCatching { haptic.performHapticFeedback(HapticFeedbackType.LongPress) }
+                runCatching { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
                 onClick()
             },
         )
         .semantics { contentDescription = label }
+}
+
+/** Standard interactive action with subtle press compression and light feedback */
+fun Modifier.cinematicAction(
+    onClick: () -> Unit,
+    role: Role = Role.Button,
+    enabled: Boolean = true,
+    pressScale: Float = CinematicTokens.PressScale,
+): Modifier = composed {
+    val source = remember { MutableInteractionSource() }
+    val haptic = LocalHapticFeedback.current
+    cinematicPressFeedback(source, enabled = enabled, pressScale = pressScale)
+        .clickable(
+            interactionSource = source,
+            indication = androidx.compose.material3.ripple(bounded = true),
+            enabled = enabled,
+            role = role,
+            onClick = {
+                runCatching { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
+                onClick()
+            },
+        )
 }
 
 /** One short opacity settle per verified content identity, never per episode or recomposition. */
@@ -216,4 +238,7 @@ internal class CinematicContentTransforms {
  * Top-level kineticSpring helper specification for Project Kinetic animations.
  */
 fun <T> kineticSpring(): androidx.compose.animation.core.SpringSpec<T> = CinematicTokens.kineticSpring()
+fun <T> springPlayful(): androidx.compose.animation.core.SpringSpec<T> = CinematicTokens.springPlayful()
+fun <T> springBalanced(): androidx.compose.animation.core.SpringSpec<T> = CinematicTokens.springBalanced()
+fun <T> springRestrained(): androidx.compose.animation.core.SpringSpec<T> = CinematicTokens.springRestrained()
 

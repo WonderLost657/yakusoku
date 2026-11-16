@@ -25,6 +25,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import eu.kanade.presentation.theme.CinematicPrimaryButton
+import eu.kanade.presentation.theme.CinematicTextButton
+import eu.kanade.presentation.theme.CinematicTokens
+import eu.kanade.presentation.theme.KineticDialog
+import eu.kanade.presentation.theme.KineticDialogSurface
 import eu.kanade.core.preference.asToggleableState
 import eu.kanade.presentation.category.visualName
 import kotlinx.collections.immutable.ImmutableList
@@ -48,30 +59,20 @@ fun CategoryCreateDialog(
     val focusRequester = remember { FocusRequester() }
     val nameAlreadyExists = remember(name) { categories.contains(name) }
 
-    AlertDialog(
+    KineticDialog(
         onDismissRequest = onDismissRequest,
-        confirmButton = {
-            TextButton(
-                enabled = name.isNotEmpty() && !nameAlreadyExists,
-                onClick = {
-                    onCreate(name)
-                    onDismissRequest()
-                },
-            ) {
-                Text(text = stringResource(MR.strings.action_add))
-            }
+        title = stringResource(MR.strings.action_add_category),
+        confirmText = stringResource(MR.strings.action_add),
+        confirmEnabled = name.isNotEmpty() && !nameAlreadyExists,
+        onConfirm = {
+            onCreate(name)
+            onDismissRequest()
         },
-        dismissButton = {
-            TextButton(onClick = onDismissRequest) {
-                Text(text = stringResource(MR.strings.action_cancel))
-            }
-        },
-        title = {
-            Text(text = stringResource(MR.strings.action_add_category))
-        },
-        text = {
+        dismissText = stringResource(MR.strings.action_cancel),
+        content = {
             OutlinedTextField(
                 modifier = Modifier
+                    .fillMaxWidth()
                     .focusRequester(focusRequester),
                 value = name,
                 onValueChange = { name = it },
@@ -112,30 +113,21 @@ fun CategoryRenameDialog(
     val focusRequester = remember { FocusRequester() }
     val nameAlreadyExists = remember(name) { categories.contains(name) }
 
-    AlertDialog(
+    KineticDialog(
         onDismissRequest = onDismissRequest,
-        confirmButton = {
-            TextButton(
-                enabled = valueHasChanged && !nameAlreadyExists,
-                onClick = {
-                    onRename(name)
-                    onDismissRequest()
-                },
-            ) {
-                Text(text = stringResource(MR.strings.action_ok))
-            }
+        title = stringResource(MR.strings.action_rename_category),
+        confirmText = stringResource(MR.strings.action_ok),
+        confirmEnabled = valueHasChanged && !nameAlreadyExists,
+        onConfirm = {
+            onRename(name)
+            onDismissRequest()
         },
-        dismissButton = {
-            TextButton(onClick = onDismissRequest) {
-                Text(text = stringResource(MR.strings.action_cancel))
-            }
-        },
-        title = {
-            Text(text = stringResource(MR.strings.action_rename_category))
-        },
-        text = {
+        dismissText = stringResource(MR.strings.action_cancel),
+        content = {
             OutlinedTextField(
-                modifier = Modifier.focusRequester(focusRequester),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .focusRequester(focusRequester),
                 value = name,
                 onValueChange = {
                     valueHasChanged = name != it
@@ -169,27 +161,17 @@ fun CategoryDeleteDialog(
     onDelete: () -> Unit,
     category: String,
 ) {
-    AlertDialog(
+    KineticDialog(
         onDismissRequest = onDismissRequest,
-        confirmButton = {
-            TextButton(onClick = {
-                onDelete()
-                onDismissRequest()
-            }) {
-                Text(text = stringResource(MR.strings.action_ok))
-            }
+        title = stringResource(MR.strings.delete_category),
+        message = stringResource(MR.strings.delete_category_confirmation, category),
+        confirmText = stringResource(MR.strings.action_ok),
+        onConfirm = {
+            onDelete()
+            onDismissRequest()
         },
-        dismissButton = {
-            TextButton(onClick = onDismissRequest) {
-                Text(text = stringResource(MR.strings.action_cancel))
-            }
-        },
-        title = {
-            Text(text = stringResource(MR.strings.delete_category))
-        },
-        text = {
-            Text(text = stringResource(MR.strings.delete_category_confirmation, category))
-        },
+        dismissText = stringResource(MR.strings.action_cancel),
+        isDestructive = true,
     )
 }
 
@@ -201,103 +183,122 @@ fun ChangeCategoryDialog(
     onConfirm: (List<Long>, List<Long>) -> Unit,
 ) {
     if (initialSelection.isEmpty()) {
-        AlertDialog(
+        KineticDialog(
             onDismissRequest = onDismissRequest,
-            confirmButton = {
-                tachiyomi.presentation.core.components.material.TextButton(
-                    onClick = {
-                        onDismissRequest()
-                        onEditCategories()
-                    },
-                ) {
-                    Text(text = stringResource(MR.strings.action_edit_categories))
-                }
+            title = stringResource(MR.strings.action_move_category),
+            message = stringResource(MR.strings.information_empty_category_dialog),
+            confirmText = stringResource(MR.strings.action_edit_categories),
+            onConfirm = {
+                onDismissRequest()
+                onEditCategories()
             },
-            title = {
-                Text(text = stringResource(MR.strings.action_move_category))
-            },
-            text = {
-                Text(text = stringResource(MR.strings.information_empty_category_dialog))
-            },
+            dismissText = stringResource(MR.strings.action_cancel),
         )
         return
     }
     var selection by remember { mutableStateOf(initialSelection) }
-    AlertDialog(
+    Dialog(
         onDismissRequest = onDismissRequest,
-        confirmButton = {
-            Row {
-                tachiyomi.presentation.core.components.material.TextButton(onClick = {
-                    onDismissRequest()
-                    onEditCategories()
-                }) {
-                    Text(text = stringResource(MR.strings.action_edit))
-                }
-                Spacer(modifier = Modifier.weight(1f))
-                tachiyomi.presentation.core.components.material.TextButton(onClick = onDismissRequest) {
-                    Text(text = stringResource(MR.strings.action_cancel))
-                }
-                tachiyomi.presentation.core.components.material.TextButton(
-                    onClick = {
-                        onDismissRequest()
-                        onConfirm(
-                            selection
-                                .filter { it is CheckboxState.State.Checked || it is CheckboxState.TriState.Include }
-                                .map { it.value.id },
-                            selection
-                                .filter { it is CheckboxState.State.None || it is CheckboxState.TriState.None }
-                                .map { it.value.id },
-                        )
-                    },
-                ) {
-                    Text(text = stringResource(MR.strings.action_ok))
-                }
-            }
-        },
-        title = {
-            Text(text = stringResource(MR.strings.action_move_category))
-        },
-        text = {
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        KineticDialogSurface(
+            modifier = Modifier
+                .fillMaxWidth(0.92f)
+                .padding(vertical = 16.dp),
+        ) {
             Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(24.dp),
             ) {
-                selection.forEach { checkbox ->
-                    val onChange: (CheckboxState<Category>) -> Unit = {
-                        val index = selection.indexOf(it)
-                        if (index != -1) {
-                            val mutableList = selection.toMutableList()
-                            mutableList[index] = it.next()
-                            selection = mutableList.toList().toImmutableList()
-                        }
-                    }
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { onChange(checkbox) },
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        when (checkbox) {
-                            is CheckboxState.TriState -> {
-                                TriStateCheckbox(
-                                    state = checkbox.asToggleableState(),
-                                    onClick = { onChange(checkbox) },
-                                )
-                            }
-                            is CheckboxState.State -> {
-                                Checkbox(
-                                    checked = checkbox.isChecked,
-                                    onCheckedChange = { onChange(checkbox) },
-                                )
+                Text(
+                    text = stringResource(MR.strings.action_move_category),
+                    style = CinematicTokens.HeadlineMediumStyle.copy(
+                        fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                        fontSize = 18.sp,
+                        color = CinematicTokens.TextPrimary,
+                    ),
+                )
+                Spacer(modifier = Modifier.height(16.dp))
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState()),
+                ) {
+                    selection.forEach { checkbox ->
+                        val onChange: (CheckboxState<Category>) -> Unit = {
+                            val index = selection.indexOf(it)
+                            if (index != -1) {
+                                val mutableList = selection.toMutableList()
+                                mutableList[index] = it.next()
+                                selection = mutableList.toList().toImmutableList()
                             }
                         }
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { onChange(checkbox) }
+                                .padding(vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            when (checkbox) {
+                                is CheckboxState.TriState -> {
+                                    TriStateCheckbox(
+                                        state = checkbox.asToggleableState(),
+                                        onClick = { onChange(checkbox) },
+                                    )
+                                }
+                                is CheckboxState.State -> {
+                                    Checkbox(
+                                        checked = checkbox.isChecked,
+                                        onCheckedChange = { onChange(checkbox) },
+                                    )
+                                }
+                            }
 
-                        Text(
-                            text = checkbox.value.visualName,
-                            modifier = Modifier.padding(horizontal = MaterialTheme.padding.medium),
-                        )
+                            Text(
+                                text = checkbox.value.visualName,
+                                style = CinematicTokens.BodyMediumStyle.copy(color = CinematicTokens.TextPrimary),
+                                modifier = Modifier.padding(horizontal = MaterialTheme.padding.medium),
+                            )
+                        }
                     }
                 }
+                Spacer(modifier = Modifier.height(24.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    CinematicTextButton(
+                        text = stringResource(MR.strings.action_edit),
+                        onClick = {
+                            onDismissRequest()
+                            onEditCategories()
+                        },
+                    )
+                    Spacer(modifier = Modifier.weight(1f))
+                    CinematicTextButton(
+                        text = stringResource(MR.strings.action_cancel),
+                        onClick = onDismissRequest,
+                        contentColor = CinematicTokens.TextSecondary,
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    CinematicPrimaryButton(
+                        text = stringResource(MR.strings.action_ok),
+                        onClick = {
+                            onDismissRequest()
+                            onConfirm(
+                                selection
+                                    .filter { it is CheckboxState.State.Checked || it is CheckboxState.TriState.Include }
+                                    .map { it.value.id },
+                                selection
+                                    .filter { it is CheckboxState.State.None || it is CheckboxState.TriState.None }
+                                    .map { it.value.id },
+                            )
+                        },
+                    )
+                }
             }
-        },
-    )
+        }
+    }
 }

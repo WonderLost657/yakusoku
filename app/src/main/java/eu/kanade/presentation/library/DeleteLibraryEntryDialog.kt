@@ -16,6 +16,8 @@ import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.presentation.core.components.LabeledCheckbox
 import tachiyomi.presentation.core.i18n.stringResource
 
+import eu.kanade.presentation.theme.KineticDialog
+
 @Composable
 fun DeleteLibraryEntryDialog(
     containsLocalEntry: Boolean,
@@ -35,47 +37,38 @@ fun DeleteLibraryEntryDialog(
             },
         )
     }
-    AlertDialog(
+    KineticDialog(
         onDismissRequest = onDismissRequest,
-        dismissButton = {
-            TextButton(onClick = onDismissRequest) {
-                Text(text = stringResource(MR.strings.action_cancel))
+        title = stringResource(MR.strings.action_remove),
+        confirmText = stringResource(MR.strings.action_ok),
+        onConfirm = if (list.any { it.isChecked }) {
+            {
+                onDismissRequest()
+                onConfirm(
+                    list[0].isChecked,
+                    list.getOrElse(1) { CheckboxState.State.None(0) }.isChecked,
+                )
             }
-        },
-        confirmButton = {
-            TextButton(
-                enabled = list.any { it.isChecked },
-                onClick = {
-                    onDismissRequest()
-                    onConfirm(
-                        list[0].isChecked,
-                        list.getOrElse(1) { CheckboxState.State.None(0) }.isChecked,
-                    )
-                },
-            ) {
-                Text(text = stringResource(MR.strings.action_ok))
+        } else null,
+        dismissText = stringResource(MR.strings.action_cancel),
+        onDismiss = onDismissRequest,
+        isDestructive = true,
+    ) {
+        Column {
+            list.forEach { state ->
+                LabeledCheckbox(
+                    label = stringResource(state.value),
+                    checked = state.isChecked,
+                    onCheckedChange = {
+                        val index = list.indexOf(state)
+                        if (index != -1) {
+                            val mutableList = list.toMutableList()
+                            mutableList[index] = state.next() as CheckboxState.State<StringResource>
+                            list = mutableList.toList()
+                        }
+                    },
+                )
             }
-        },
-        title = {
-            Text(text = stringResource(MR.strings.action_remove))
-        },
-        text = {
-            Column {
-                list.forEach { state ->
-                    LabeledCheckbox(
-                        label = stringResource(state.value),
-                        checked = state.isChecked,
-                        onCheckedChange = {
-                            val index = list.indexOf(state)
-                            if (index != -1) {
-                                val mutableList = list.toMutableList()
-                                mutableList[index] = state.next() as CheckboxState.State<StringResource>
-                                list = mutableList.toList()
-                            }
-                        },
-                    )
-                }
-            }
-        },
-    )
+        }
+    }
 }

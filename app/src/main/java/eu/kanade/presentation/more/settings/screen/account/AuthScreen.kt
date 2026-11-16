@@ -58,6 +58,8 @@ import eu.kanade.domain.auth.model.LoginCredentials
 import eu.kanade.domain.auth.model.RegisterCredentials
 import eu.kanade.domain.auth.service.AuthManager
 import eu.kanade.presentation.components.AppBar
+import eu.kanade.presentation.theme.CinematicPrimaryButton
+import eu.kanade.presentation.theme.CinematicSecondaryButton
 import eu.kanade.presentation.theme.CinematicTokens
 import eu.kanade.presentation.util.Screen
 import eu.kanade.tachiyomi.R
@@ -217,33 +219,27 @@ data class AuthScreen(
                     }
 
                     item {
-                        Button(
+                        CinematicPrimaryButton(
+                            text = "Sign In",
                             onClick = {
                                 clientValidationError = null
                                 authManager.dismissError()
                                 currentMode = AuthMode.LOGIN
                             },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(50.dp),
-                        ) {
-                            Text(text = "Sign In")
-                        }
+                            modifier = Modifier.fillMaxWidth(),
+                        )
                     }
 
                     item {
-                        OutlinedButton(
+                        CinematicSecondaryButton(
+                            text = "Create Account",
                             onClick = {
                                 clientValidationError = null
                                 authManager.dismissError()
                                 currentMode = AuthMode.SIGN_UP
                             },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(50.dp),
-                        ) {
-                            Text(text = "Create Account")
-                        }
+                            modifier = Modifier.fillMaxWidth().height(48.dp),
+                        )
                     }
 
                     item {

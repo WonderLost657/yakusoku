@@ -179,8 +179,8 @@ fun PlayerSheet(
                         .only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
                 ),
             shape = MaterialTheme.shapes.extraLarge.copy(bottomEnd = ZeroCornerSize, bottomStart = ZeroCornerSize),
-            color = CinematicTokens.ElevatedSurface,
-            border = BorderStroke(1.dp, CinematicTokens.SubtleBorder),
+            color = CinematicTokens.GlassElevated,
+            border = BorderStroke(1.dp, CinematicTokens.glassElevatedBorder()),
             tonalElevation = tonalElevation,
             content = {
                 BackHandler(
