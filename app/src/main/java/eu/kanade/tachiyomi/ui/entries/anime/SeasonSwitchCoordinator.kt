@@ -43,12 +43,12 @@ class SeasonSwitchCoordinator(
         isCurrent: () -> Boolean = { true },
     ): SeasonSwitchOutcome {
         fun checkCurrent() { check(isCurrent()) { "Season request is no longer current" } }
-        val activeId = requireNotNull(current.getAnilistId())
+        val activeId = requireNotNull(current.getAnilistId() ?: graph.seedAnilistId.takeIf { graph.containsAnilistId(it) } ?: graph.primaryAnilistId)
         require(current.source == source.id)
         val target = timings.measure("canonical_identity") { FranchiseIdentity.requireSeason(graph, activeId, targetId) }
         // Read the latest memo, not the screen snapshot captured before an earlier switch.
         var origin = repository.getAnimeById(current.id)
-        require(origin.source == source.id && origin.getAnilistId() == activeId) { "Active catalog identity changed" }
+        require(origin.source == source.id && (origin.getAnilistId() == null || origin.getAnilistId() == activeId || graph.containsAnilistId(origin.getAnilistId()!!))) { "Active catalog identity changed" }
         // Cancelling a pending switch by choosing the already displayed installment needs no discovery.
         // This restores existing content only; it does not infer a new catalog mapping or offsets.
         if (confirmed == null && targetId == activeId && origin.initialized &&
@@ -100,10 +100,19 @@ class SeasonSwitchCoordinator(
                 if (row.url != url) memo = JsonObject(memo - "yakusoku.anilist_id")
             }
         } else null
+        val cleanOriginCatalog = origin.toSAnime().apply {
+            val providerUrl = origin.memo[PROVIDER_URL_KEY]?.jsonPrimitive?.contentOrNull
+            if (providerUrl != null) {
+                url = providerUrl
+            } else {
+                url = url.replace(Regex("""(?:\?|&)yakusoku_installment=\d+"""), "")
+                    .let { if (it.contains("?") || !it.contains("&")) it else it.replaceFirst("&", "?") }
+            }
+        }
         val result = SeasonProviderResolver(source, knownIdentity = { url ->
             repository.getAnimeByUrlAndSourceId(url, source.id)?.getAnilistId()
         }, session = session, timings = timings).resolve(graph, activeId, targetId,
-            cached, confirmed, origin.toSAnime(), activeMapping = activeMapping, knownCatalogLookup = ::knownCatalogs, storedCatalog = storedCatalog, isCurrent = isCurrent)
+            cached, confirmed, cleanOriginCatalog, activeMapping = activeMapping, knownCatalogLookup = ::knownCatalogs, storedCatalog = storedCatalog, isCurrent = isCurrent)
         currentCoroutineContext().ensureActive(); checkCurrent()
         if (result is SeasonProviderResult.Choose) return SeasonSwitchOutcome.Choose(result.choices)
         result as SeasonProviderResult.Ready
@@ -177,7 +186,9 @@ class SeasonSwitchCoordinator(
     /** A confirmed local canonical row plus observed 1-based episodes proves a separate catalog. */
     private suspend fun ensureExactProjection(row: Anime, graph: FranchiseGraph, source: AnimeHttpSource, checkCurrent: () -> Unit): SeasonProviderMapping? {
         val id = row.getAnilistId() ?: return null
-        val target = graph.canonSeasons.singleOrNull { it.anilistId == id } ?: return null
+        val target = graph.canonSeasons.firstOrNull { it.anilistId == id }
+            ?: graph.relatedMedia.firstOrNull { it.anilistId == id }
+            ?: return null
         val aliases = listOfNotNull(target.title, target.englishTitle, target.romajiTitle, target.nativeTitle) + target.synonyms
         if (!FranchiseIdentity.sameFranchiseTitle(row.title, aliases)) return null
         val existing = row.memo.seasonProviderMapping(source.id, id, graph.franchiseId)
@@ -204,10 +215,12 @@ class SeasonSwitchCoordinator(
     private suspend fun storedProjection(mapping: SeasonProviderMapping, graph: FranchiseGraph, targetId: Int, source: AnimeHttpSource, checkCurrent: () -> Unit): SeasonSwitchOutcome.Loaded? {
         if (!mapping.isValidFor(source.id, targetId, graph.franchiseId, source.baseUrl) || mapping.sourceOrigin != source.baseUrl) return null
         val proof = mapping.projection ?: return null
-        val target = graph.canonSeasons.single { it.anilistId == targetId }
+        val target = graph.canonSeasons.firstOrNull { it.anilistId == targetId }
+            ?: graph.relatedMedia.firstOrNull { it.anilistId == targetId }
+            ?: return null
         val aliases = listOfNotNull(target.title, target.englishTitle, target.romajiTitle, target.nativeTitle) + target.synonyms
         if (!FranchiseIdentity.sameFranchiseTitle(mapping.catalog.title, aliases) ||
-            mapping.catalog.matchedAnilistIds.any { id -> graph.canonSeasons.none { it.anilistId == id } }) return null
+            mapping.catalog.matchedAnilistIds.any { id -> !graph.containsAnilistId(id) }) return null
         if (proof.targetEpisodeCount != target.episodes || proof.episodes.isEmpty() || mapping.layout == null) return null
         if (mapping.layout != CatalogLayout.EXACT_PART && proof.offsets != FranchiseOffsetCalculator.calculateOffsets(graph)) return null
         val row = repository.getAnimeByUrlAndSourceId(proof.localUrl, source.id) ?: return null

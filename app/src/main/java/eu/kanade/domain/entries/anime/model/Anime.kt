@@ -54,7 +54,10 @@ fun Anime.seasonsFiltered(): Boolean {
 
 fun Anime.toSAnime(): SAnime = SAnime.create().also {
     val providerUrl = memo[PROVIDER_URL_KEY]?.jsonPrimitive?.contentOrNull
-    it.url = if (providerUrl != null && getAnilistId()?.let { scopedSeasonUrl(providerUrl, it) == url } == true) providerUrl else url
+    val cleanUrl = url.replace(Regex("""(?:\?|&)yakusoku_installment=\d+"""), "").let { u ->
+        if (u.contains("?") || !u.contains("&")) u else u.replaceFirst("&", "?")
+    }
+    it.url = providerUrl ?: cleanUrl
     it.title = title
     it.artist = artist
     it.author = author

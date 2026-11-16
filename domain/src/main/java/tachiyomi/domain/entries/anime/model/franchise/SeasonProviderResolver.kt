@@ -256,7 +256,7 @@ class SeasonProviderResolver(
                 detailUrl?.let { identity(it.substringBefore('#')) }) + linkedIds).distinct()
             // Explicit single-installment identities cannot be overwritten, even by confirmation.
             if (ids.size > 1) { timings.record("candidate_identity_conflict"); return null }
-            if (ids.any { id -> graph.canonSeasons.none { it.anilistId == id } }) { timings.record("candidate_cross_franchise"); return null }
+            if (ids.any { id -> !graph.containsAnilistId(id) }) { timings.record("candidate_cross_franchise"); return null }
             val relevant = FranchiseIdentity.sameFranchiseTitle(actual.title, targetAliases)
             if (!relevant) return null
             val format = Regex("(?i)(?:^|[|\\n])\\s*(?:\\*\\*)?Type:?(?:\\*\\*)?\\s*:?\\s*(TV|MOVIE|OVA|ONA|SPECIAL)")
@@ -570,7 +570,9 @@ fun projectSeasonEpisodes(
     graph: FranchiseGraph, targetId: Int, catalog: ProviderCatalogEntry, rawEpisodes: List<SEpisode>,
     knownLayout: ProviderCatalogLayout? = null,
 ): List<SEpisode> {
-    val target = graph.canonSeasons.single { it.anilistId == targetId }
+    val target = graph.canonSeasons.firstOrNull { it.anilistId == targetId }
+        ?: graph.relatedMedia.firstOrNull { it.anilistId == targetId }
+        ?: error("Installment $targetId not found in franchise graph")
     val raw = normalizedProviderEpisodes(catalog.title, rawEpisodes)
     val offsets = FranchiseOffsetCalculator.calculateOffsets(graph)
     val provider = raw.map { it.toProviderEpisode() }
@@ -637,12 +639,14 @@ private fun verifiedReleaseIdentity(anime: SAnime, target: FranchiseNode, graph:
     }
     val format = formatFields.firstOrNull() ?: target.format?.uppercase(Locale.ROOT) ?: return false
     fun aliases(node: FranchiseNode) = listOfNotNull(node.title, node.englishTitle, node.romajiTitle, node.nativeTitle) + node.synonyms
-    val matching = graph.canonSeasons.filter { node ->
+    val allNodes = (graph.canonSeasons + graph.relatedMedia).distinctBy { it.anilistId }
+    val matching = allNodes.filter { node ->
         val nodeYear = node.seasonYear ?: node.startDate?.year
         (nodeYear == null || nodeYear == year) &&
             (node.format == null || formatFields.isEmpty() || isFormatCompatible(format, node.format)) &&
             FranchiseIdentity.matchesTitle(anime.title, aliases(node))
     }
+
     if (matching.singleOrNull()?.anilistId != target.anilistId) return false
     val count = target.episodes?.takeIf { it > 0 }
     val integerEpisodes = raw.filterNot {

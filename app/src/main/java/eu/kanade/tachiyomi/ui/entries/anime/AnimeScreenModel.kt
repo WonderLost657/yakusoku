@@ -419,11 +419,11 @@ class AnimeScreenModel(
     ) {
         val current = successState ?: return
         val graph = current.anime.getFranchiseGraph()
-        val activeId = current.anime.getAnilistId()
+        val activeId = current.anime.getAnilistId() ?: current.selectedInstallment?.canonicalId ?: graph?.seedAnilistId ?: graph?.primaryAnilistId
         val targetId = target.canonicalId
         val valid = runCatching { requireSeasonSelection(graph, activeId, current.seriesGroup, target) }
         if (valid.isFailure) {
-            logcat(LogPriority.WARN) { "Rejected season mapping: anime=${current.anime.id}, target=${target.id}, franchise=${target.franchiseId}: ${valid.exceptionOrNull()?.message}" }
+            logcat(LogPriority.WARN) { "Rejected season mapping: anime=${current.anime.id}, activeId=$activeId, target=${target.id}, targetId=$targetId, franchise=${target.franchiseId}, graphFranchise=${graph?.franchiseId}: ${valid.exceptionOrNull()?.message}" }
             screenModelScope.launch { snackbarHostState.showSnackbar("Season identity could not be verified. Current anime unchanged.") }
             return
         }
@@ -450,7 +450,8 @@ class AnimeScreenModel(
         seasonSwitchJob = screenModelScope.launchIO {
             try {
                 val source = current.source as? AnimeHttpSource ?: error("No compatible streaming provider")
-                val outcome = seasonSwitchCoordinator.switch(current.anime, requireNotNull(graph), requireNotNull(targetId),
+                val activeAnime = if (activeId != null && current.anime.getAnilistId() == null) current.anime.withAnilistId(activeId) else current.anime
+                val outcome = seasonSwitchCoordinator.switch(activeAnime, requireNotNull(graph), requireNotNull(targetId),
                     source, confirmed, ::isCurrentRequest)
                 kotlinx.coroutines.currentCoroutineContext().ensureActive()
                 check(isCurrentRequest()) { "Season request is no longer current" }
@@ -1744,18 +1745,20 @@ class AnimeScreenModel(
             val seriesGroup = AnimeSeriesGrouper.buildGroupFromGraph(cachedGraph, anilistId)
             updateSuccessState { currentState ->
                 if (currentState.anime.id == anime.id && currentState.anime.getAnilistId() == anilistId) {
-                    val initialInstallment = seriesGroup.installments.firstOrNull {
-                        it.id == "animekai_${anime.url}" ||
+                    val allInstallments = seriesGroup.installments + seriesGroup.relatedMedia
+                    val initialInstallment = allInstallments.firstOrNull {
+                        it.canonicalId == anilistId ||
+                            it.id == "animekai_${anime.url}" ||
                             it.id.removePrefix("animekai_") == anime.url ||
                             it.id == "anidb_${anime.url}" ||
                             it.id.removePrefix("anidb_") == anime.url ||
                             it.id == "anilist_$anilistId" ||
                             it.id == anime.url
-                    } ?: seriesGroup.defaultInstallment ?: seriesGroup.installments.firstOrNull()
+                    } ?: seriesGroup.defaultInstallment ?: allInstallments.firstOrNull()
 
-                    val matchingInstallment = seriesGroup.installments.firstOrNull { inst ->
+                    val matchingInstallment = allInstallments.firstOrNull { inst ->
                         currentState.selectedInstallment?.let { prev ->
-                            inst.id == prev.id
+                            (prev.canonicalId != null && inst.canonicalId == prev.canonicalId) || inst.id == prev.id
                         } == true
                     } ?: initialInstallment
 
@@ -1799,18 +1802,20 @@ class AnimeScreenModel(
                 val seriesGroup = AnimeSeriesGrouper.buildGroupFromGraph(graph, anilistId)
                 updateSuccessState { currentState ->
                     if (currentState.anime.id == anime.id && currentState.anime.getAnilistId() == anilistId && requestId == franchiseDiscoveryRequestId) {
-                        val initialInstallment = seriesGroup.installments.firstOrNull {
-                            it.id == "animekai_${updatedAnime.url}" ||
+                        val allInstallments = seriesGroup.installments + seriesGroup.relatedMedia
+                        val initialInstallment = allInstallments.firstOrNull {
+                            it.canonicalId == anilistId ||
+                                it.id == "animekai_${updatedAnime.url}" ||
                                 it.id.removePrefix("animekai_") == updatedAnime.url ||
                                 it.id == "anidb_${updatedAnime.url}" ||
                                 it.id.removePrefix("anidb_") == updatedAnime.url ||
                                 it.id == "anilist_$anilistId" ||
                                 it.id == updatedAnime.url
-                        } ?: seriesGroup.defaultInstallment ?: seriesGroup.installments.firstOrNull()
+                        } ?: seriesGroup.defaultInstallment ?: allInstallments.firstOrNull()
 
-                        val matchingInstallment = seriesGroup.installments.firstOrNull { inst ->
+                        val matchingInstallment = allInstallments.firstOrNull { inst ->
                             currentState.selectedInstallment?.let { prev ->
-                                inst.id == prev.id
+                                (prev.canonicalId != null && inst.canonicalId == prev.canonicalId) || inst.id == prev.id
                             } == true
                         } ?: initialInstallment
 

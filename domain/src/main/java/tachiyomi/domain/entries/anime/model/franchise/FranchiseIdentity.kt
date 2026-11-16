@@ -16,13 +16,17 @@ object FranchiseIdentity {
     fun selectableSeasons(graph: FranchiseGraph): List<FranchiseNode> =
         graph.canonSeasons.distinctBy { it.anilistId }.filterNot(::isUndatedAnnouncement)
 
+    fun selectableRelatedMedia(graph: FranchiseGraph): List<FranchiseNode> =
+        graph.relatedMedia.distinctBy { it.anilistId }.filterNot(::isUndatedAnnouncement)
+
     fun requireSeason(graph: FranchiseGraph, currentAnilistId: Int, targetAnilistId: Int): FranchiseNode {
-        require(graph.canonSeasons.any { it.anilistId == currentAnilistId } || graph.relatedMedia.any { it.anilistId == currentAnilistId }) { "Active anime is outside the canonical franchise" }
+        require(graph.containsAnilistId(currentAnilistId)) { "Active anime is outside the canonical franchise" }
         require(graph.integrity != GraphIntegrity.CONFLICTED && graph.integrity != GraphIntegrity.CYCLIC) { "Franchise identity is unresolved" }
-        return selectableSeasons(graph).singleOrNull { it.anilistId == targetAnilistId }
-            ?: graph.relatedMedia.filterNot(::isUndatedAnnouncement).singleOrNull { it.anilistId == targetAnilistId }
+        return selectableSeasons(graph).firstOrNull { it.anilistId == targetAnilistId }
+            ?: selectableRelatedMedia(graph).firstOrNull { it.anilistId == targetAnilistId }
             ?: error("Selected installment is not a selectable member of the active canonical franchise")
     }
+
 
     private val RELEASE_DECORATION_REGEX = Regex(
         """(?i)(?:\s*[\(\[](?:sub|dub|softsub|dual\s+audio|raw|uncensored|tv)[\)\]]|\s*\((?:19|20)\d{2}\)|\s+\b(?:sub|dub|softsub|raw)\b$)"""

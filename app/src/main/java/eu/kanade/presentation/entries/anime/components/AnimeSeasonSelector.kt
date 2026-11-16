@@ -113,7 +113,7 @@ fun AnimeSeasonSelector(
                                 Text(installment.displayLabel, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                 if (installment.relationshipType == RelationshipType.UPCOMING) {
                                     Text("Upcoming", style = MaterialTheme.typography.labelMedium)
-                                } else if (installment.canonicalId == null || installment.franchiseId == null) {
+                                } else if (installment.canonicalId == null) {
                                     Text(
                                         "Unavailable — season could not be verified",
                                         style = MaterialTheme.typography.labelMedium,
@@ -124,9 +124,8 @@ fun AnimeSeasonSelector(
                         trailingIcon = { if (isSelected) Icon(Icons.Default.Check, null) },
                         modifier = Modifier.testTag("season_${installment.id}").semantics { selected = isSelected },
                         enabled =
-                        installment.canonicalId != null &&
-                            installment.franchiseId != null &&
-                            installment.relationshipType != RelationshipType.UPCOMING,
+                            installment.canonicalId != null &&
+                                installment.relationshipType != RelationshipType.UPCOMING,
                         onClick = {
                             expanded = false
                             if (!isSelected || isSwitchingSeason) onSelectInstallment(installment)
@@ -173,7 +172,6 @@ fun AnimeSeasonSelector(
                             trailingIcon = { if (isSelected) Icon(Icons.Default.Check, null) },
                             modifier = Modifier.testTag("season_${related.id}").semantics { selected = isSelected },
                             enabled = related.canonicalId != null &&
-                                related.franchiseId != null &&
                                 related.relationshipType != RelationshipType.UPCOMING,
                             onClick = {
                                 expanded = false

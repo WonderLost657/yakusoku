@@ -271,9 +271,8 @@ class AnimeSeriesGrouper {
             graph: FranchiseGraph,
             currentAnilistId: Int? = null,
         ): AnimeSeriesGroup {
-            val activeIsCanonical = currentAnilistId == null || graph.canonSeasons.any { it.anilistId == currentAnilistId }
             val hasNumberedSeasons = graph.canonSeasons.any { parseTitleSeason(it.title)?.seasonNumber != null }
-            val canonInstallments = FranchiseIdentity.selectableSeasons(graph).filter { activeIsCanonical }.mapIndexed { index, node ->
+            val canonInstallments = FranchiseIdentity.selectableSeasons(graph).mapIndexed { index, node ->
                 val parsed = parseTitleSeason(node.title)
                 val displayLabel = when {
                     parsed?.act != null -> parsed.suffixLabel
@@ -779,6 +778,9 @@ class AnimeSeriesGrouper {
         )
         val primaryItem = sortedByChronology.first().first
         val primaryAnilist = sortedByChronology.first().third
+        val inferredFranchiseId = primaryItem.anilistId?.let { "anilist:$it" }
+            ?: primaryAnilist?.id?.let { "anilist:$it" }
+            ?: "title:${normalize(rootTitle)}"
 
         val installments = sortedByChronology.map { (item, p, itemAnilist) ->
             val isPrimary = item.id == primaryItem.id
@@ -831,6 +833,7 @@ class AnimeSeriesGrouper {
                     coverUrl = item.coverUrl,
                     description = item.description,
                     source = if (item.id.startsWith("animekai_")) "AnimeKai" else if (item.id.startsWith("anidb_")) "AniDB" else "AniList",
+                    franchiseId = inferredFranchiseId,
                 ),
                 sortKey,
             )
@@ -874,8 +877,12 @@ class AnimeSeriesGrouper {
                 coverUrl = item.coverUrl,
                 description = item.description,
                 source = if (item.id.startsWith("animekai_")) "AnimeKai" else if (item.id.startsWith("anidb_")) "AniDB" else "AniList",
+                canonicalAnilistId = item.anilistId ?: itemAnilist?.id
+                    ?: Regex("^anilist_([0-9]+)$").matchEntire(item.id)?.groupValues?.get(1)?.toIntOrNull(),
+                franchiseId = inferredFranchiseId,
             )
         }
+
 
         // Determine default installment based on user query
         val normalizedQuery = normalize(query)
