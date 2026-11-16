@@ -4,15 +4,15 @@
 
 # Yakusoku (約束)
 
-### A Cinematic Anime Streaming & Discovery Experience for Android
+### A Cinematic Anime Streaming, Discovery & Franchise Experience for Android
 
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg?style=flat-square)](/LICENSE)
 [![Android: 8.0+](https://img.shields.io/badge/Android-8.0%2B-3DDC84.svg?style=flat-square&logo=android&logoColor=white)](#requirements)
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.x-7F52FF.svg?style=flat-square&logo=kotlin&logoColor=white)](#tech-stack)
-[![FastAPI](https://img.shields.io/badge/FastAPI-Python_3.12%2B-009688.svg?style=flat-square&logo=fastapi&logoColor=white)](#backend--recommendation-engine)
+[![FastAPI](https://img.shields.io/badge/FastAPI-Python_3.12%2B-009688.svg?style=flat-square&logo=fastapi&logoColor=white)](#backend--bff-service)
 [![Supabase](https://img.shields.io/badge/Supabase-Auth_%26_PostgreSQL-3ECF8E.svg?style=flat-square&logo=supabase&logoColor=white)](#cloud--database)
 
-**Yakusoku** combines native streaming performance, rich metadata tracking, an intelligent recommendation engine, and a fluid, cinematic Material3 design.
+**Yakusoku** combines high-performance native streaming, deterministic franchise graph ordering, instant season switching, an intelligent recommendation engine, and a fluid, cinematic Material3 design.
 
 </div>
 
@@ -20,13 +20,19 @@
 
 ## Highlights
 
-- 🎬 **Cinematic UI/UX**: Custom floating dock navigation, hero spotlight carousels, watermarked ranking rails, tactile ripple feedback, and comprehensive shimmer skeleton loading across Home, Details, Episodes, Search, and Library tabs.
-- ⚡ **Native AnimeKai Playback Engine**: Native Kotlin source implementation delivering episode discovery and fast, reliable stream resolution.
-- 📊 **AniList & Kitsu Integration**: Automated watch progress synchronization, tracking status updates, seasonal air schedules, and detailed metadata enrichment.
-- 🧠 **Personalized Recommendation Engine**: Powered by an asynchronous Python FastAPI service with taste profiling, NDCG-optimized candidate ranking, and MMR diversity backfill with strict franchise grouping (zero duplicate seasons in Top-K).
-- 🎥 **Hardware-Accelerated MPV Player**: Built-in video player featuring anime-specific skip intro/outro dialogs, gesture controls, subtitle styling, and audio track switching.
-- 💾 **Offline-First & Multi-Device Sync**: SQLDelight local database caching for seamless offline usage, paired with Supabase Auth and Row Level Security (RLS) PostgreSQL sync for bookmarks and watch history.
-- 🛡️ **Hardened Performance & Security**: Coil 3 image caching pipeline (25% heap memory + 150MB disk cache), OkHttp bounded exponential backoff with jitter, strict Supabase JWT claims verification (`sub`, `aud`, `iss`, `exp`), and cleartext traffic disabled in release builds.
+- 🎬 **Cinematic UI/UX & Hero Artwork**: Dynamic landscape banners and portrait backdrop compositions (`HeroArtwork`) with calibrated scrims, floating dock navigation, hero spotlight carousels, watermarked ranking rails, tactile feedback, and comprehensive shimmer skeletons across Home, Details, Schedule, Search, and Library.
+- 🔄 **Deterministic Franchise Engine & Instant Season Switching**:
+  - **Topological Graph Ordering**: Directed graph traversal with cycle/contradiction detection and deterministic Kahn's algorithm ordering (`FranchiseGraphOrdering`).
+  - **Instant Tap-Time Preparation**: Parallel franchise graph discovery and metadata matching initiated immediately at card tap time.
+  - **Bounded Prewarming**: Background prewarming queue with bounded concurrency (3 metadata, 2 provider operations) that preheats season mappings in prioritized order (Selected $\rightarrow$ Adjacent $\rightarrow$ Mainline $\rightarrow$ Specials) and yields cleanly on user interaction.
+  - **In-Place Season Switching**: Instant transition between seasons and split-cours (`SeasonSwitchCoordinator`) with automated offset calculation, combined catalog projection, and safe manual fallback.
+- ⚡ **Native Streaming Engine**: Native Kotlin source implementation delivering rapid episode discovery, resilient stream resolution, and rate-limit-conscious pagination.
+- 📊 **AniList & Kitsu Integration**: Automated watch progress synchronization, status updates, airing countdowns, and rich metadata enrichment with high-confidence title/year matching (`AnilistMatchingHelper`).
+- 🧠 **Recommendation Engine & BFF Service**: Asynchronous Python FastAPI backend providing mobile BFF endpoints, taste profiling, NDCG-optimized candidate ranking, and MMR diversity backfill with strict franchise grouping.
+- 🌐 **Shared Core (`yakusoku_core`)**: Cross-language vertical slice providing exact behavioral parity between Android Kotlin domain modules and Python backend crawler services for title normalization, decoration stripping, and graph ordering.
+- 🎥 **Hardware-Accelerated MPV Player**: Integrated player featuring anime-specific skip intro/outro dialogs, gesture controls, subtitle styling, and audio track switching.
+- 💾 **Offline-First & Multi-Device Sync**: SQLDelight local database caching for offline playback and library management, paired with Supabase Auth and Row Level Security (RLS) PostgreSQL sync for bookmarks and watch history.
+- 🛡️ **Hardened Performance & Security**: Coil 3 image caching pipeline (memory + disk cache), OkHttp bounded exponential backoff with jitter, strict Supabase GoTrue JWT claims verification, and zero cleartext traffic in release builds.
 
 ---
 
@@ -34,15 +40,16 @@
 
 Yakusoku enforces clear boundaries between client, services, and backend components:
 
-| Responsibility | Owner |
-| :--- | :--- |
-| **Playback Identity & Stream URLs** | **AnimeKai** (Native Kotlin source) |
-| **Metadata Enrichment** | **Kitsu** |
-| **Anime Tracking & Sync** | **AniList** |
-| **Recommendation Scoring & Ranking** | **Python FastAPI Service** |
-| **Presentation, Local Storage & UI** | **Android Client** (Jetpack Compose + SQLDelight) |
-| **Privileged Business Logic & Sync** | **FastAPI Backend** |
-| **Hosted Identity & Cloud User Data** | **Supabase** (PostgreSQL + Row-Level Security) |
+| Responsibility | Component | Implementation |
+| :--- | :--- | :--- |
+| **Presentation, UI & Interaction** | Android Client | Jetpack Compose, Material3, Voyager navigation |
+| **Franchise Graph & Season Switching** | Mobile Domain & UI | `TitleBasedFranchiseEngine`, `SeasonSwitchCoordinator`, `SeasonProviderResolver` |
+| **Shared Portable Core** | `yakusoku_core` | Pure Python package (`packages/yakusoku_core/`, `backend/app/yakusoku_core/`) |
+| **Playback & Video Decoding** | Android Client | MPV (hardware accelerated via libmpv) |
+| **Streaming Sources & Catalog Discovery** | Android Client / Backend | Native Kotlin HTTP sources (`AnimeKai`) & Python crawler engine |
+| **Metadata & Airing Schedules** | External APIs | AniList GraphQL API & Kitsu |
+| **Backend-For-Frontend (BFF) & Recommendations** | Backend Service | FastAPI, SQLAlchemy (Asyncio), Redis/PostgreSQL caching |
+| **User Identity & Cloud State Sync** | Cloud Services | Supabase Auth (GoTrue) & PostgreSQL (Row Level Security) |
 
 ---
 
@@ -55,13 +62,36 @@ Yakusoku enforces clear boundaries between client, services, and backend compone
 - **Local Persistence**: SQLDelight
 - **Image Pipeline**: Coil 3 (memory + disk caching)
 - **Networking**: OkHttp 5, Kotlinx Serialization, custom bounded retry interceptor with jitter
+- **Testing**: JUnit 5, MockK, Robolectric, Kotest assertions (1,000+ unit tests)
 
 ### Backend & Recommendation Service
 - **Framework**: FastAPI (Python 3.12+)
-- **Database ORM**: SQLAlchemy (Asyncio) + PostgreSQL
+- **Database ORM**: SQLAlchemy (Asyncio) + Alembic migrations
+- **Shared Algorithms**: `yakusoku_core` (title normalization, graph ordering, candidate scoring)
 - **Algorithms**: Content-based filtering, taste profiling, NDCG@K ranking, MMR diversity
 - **Security**: Supabase GoTrue JWT claims verification, PostgreSQL-backed distributed rate limiting
-- **Observability**: Health & readiness probes (`/health/live`, `/health/ready`), structured JSON request logging with timing headers
+- **Observability**: Health & readiness probes (`/health/live`, `/health/ready`), structured JSON request logging
+
+---
+
+## Repository Structure
+
+```
+yakusoku-repo/
+├── app/                  # Android application module (Compose UI, ViewModels, MPV Player)
+├── domain/               # Core domain models, franchise engine, and business logic
+├── source-api/           # Anime source and metadata provider interfaces
+├── backend/              # Python FastAPI backend, crawler, and recommendation engine
+│   ├── app/
+│   │   ├── api/          # BFF and mobile endpoints
+│   │   ├── crawler/      # Provider discovery and entity identity resolution
+│   │   ├── recommendations/ # Taste profiling and ranking engines
+│   │   └── yakusoku_core/   # Shared portable core algorithms
+│   └── tests/            # Pytest test suite (including cross-language parity tests)
+├── packages/
+│   └── yakusoku_core/    # Standalone shared Python core package
+└── supabase/             # Database migrations, RLS policies, and index definitions
+```
 
 ---
 
@@ -79,8 +109,8 @@ Yakusoku enforces clear boundaries between client, services, and backend compone
 git clone https://github.com/BhaswatPritamKalita215/yakusoku.git
 cd yakusoku
 
-# Run unit tests
-./gradlew :domain:testDebugUnitTest :app:testDebugUnitTest
+# Run Android unit and regression tests
+./gradlew testDebugUnitTest
 
 # Assemble debug APK
 ./gradlew assembleDebug
@@ -89,7 +119,7 @@ The output APKs will be located at `app/build/outputs/apk/debug/`.
 
 ---
 
-### Backend Recommendation Service Setup
+### Backend Service Setup
 
 **Requirements**:
 - Python 3.12+
@@ -109,7 +139,7 @@ pip install -r requirements.txt
 cp .env.example .env
 # Edit .env with your Supabase / PostgreSQL credentials
 
-# Run tests
+# Run backend unit tests and cross-language parity suite
 pytest tests/
 
 # Launch development server
@@ -123,9 +153,9 @@ uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
 Reversible PostgreSQL migrations for query performance indexes and Supabase Row Level Security (RLS) are located in `supabase/migrations/`:
 
 ```bash
-# Apply Milestone 20 security and index migrations via Supabase CLI or SQL editor:
+# Apply migrations via Supabase CLI:
 supabase db push
-# or execute supabase/migrations/20261103_m20_security_and_indexes.sql
+# or execute SQL migrations in supabase/migrations/
 ```
 
 ---
