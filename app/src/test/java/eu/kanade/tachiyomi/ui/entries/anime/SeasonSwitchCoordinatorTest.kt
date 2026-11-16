@@ -53,6 +53,7 @@ class SeasonSwitchCoordinatorTest {
         init {
             every { source.id } returns 7L
             every { source.baseUrl } returns "https://example.invalid"
+            every { source.lang } returns "en"
             every { source.getFilterList() } returns AnimeFilterList()
             coEvery { source.getSearchAnime(any(), any(), any()) } coAnswers {
                 searchCount++; calls.add("search:${secondArg<String>()}")

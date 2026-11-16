@@ -152,7 +152,8 @@ class SeasonProviderResolver(
         val offsets = timings.measure("canonical_offsets") { FranchiseOffsetCalculator.calculateOffsets(graph) }
         fun aliases(node: FranchiseNode) = (listOfNotNull(node.title, node.englishTitle, node.romajiTitle, node.nativeTitle) + node.synonyms)
             .filter { it.isNotBlank() }.distinctBy(::normalizedSeasonAlias)
-        val targetAliases = aliases(target).toMutableList()
+        val canonicalTargetAliases = aliases(target)
+        val targetAliases = canonicalTargetAliases.toMutableList()
         val targetPart = FranchiseOffsetCalculator.parseSeasonPart(target.title)
         val baseFranchiseTitle = FranchiseIdentity.stripReleaseDecorations(target.title)
             .replace(Regex("""(?i)\s+(?:seasons?\s+\d+|part\s+\d+|cour\s+\d+).*$"""), "").trim()
@@ -351,11 +352,12 @@ class SeasonProviderResolver(
         // Root/part aliases discover combined catalogs too. They do not authorize navigation.
         fun isLatin(str: String): Boolean = str.all { it.code < 0x2E80 }
         val rootAliases = graph.canonSeasons.firstOrNull()?.let(::aliases).orEmpty()
-        val allQueries = (targetAliases + rootAliases).distinctBy(::normalizedSeasonAlias)
+        val primaryQueries = (canonicalTargetAliases + rootAliases).distinctBy(::normalizedSeasonAlias)
+        val variantQueries = targetAliases.filter { v -> primaryQueries.none { normalizedSeasonAlias(it) == normalizedSeasonAlias(v) } }
         val queries = if (source.lang.startsWith("en", ignoreCase = true)) {
-            allQueries.sortedByDescending { isLatin(it) }
+            primaryQueries.sortedByDescending { isLatin(it) } + variantQueries.sortedByDescending { isLatin(it) }
         } else {
-            allQueries
+            primaryQueries + variantQueries
         }
         val inspected = linkedMapOf<String, SeasonProviderChoice?>()
         val conflictingUrls = mutableSetOf<String>()
@@ -443,6 +445,9 @@ class SeasonProviderResolver(
             val conclusive = inspected.values.filterNotNull().filter { it.verified }
             if (conclusive.size == 1 && (discoveryComplete || conclusive.single().layout.layout == CatalogLayout.EXACT_PART) && seeds.size <= 20) {
                 return ready(graph, targetId, conclusive.single())
+            }
+            if (hasTargetSeed && seeds.isNotEmpty()) {
+                break
             }
         }
         val choices = inspected.values.filterNotNull()
