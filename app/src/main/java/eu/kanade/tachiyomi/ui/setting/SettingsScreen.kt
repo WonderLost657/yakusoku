@@ -38,6 +38,7 @@ class SettingsScreen(
                     Destination.About.id -> AboutScreen
                     Destination.DataAndStorage.id -> SettingsDataScreen
                     Destination.Tracking.id -> SettingsTrackingScreen
+                    Destination.Extensions.id -> eu.kanade.tachiyomi.ui.browse.anime.extension.ExtensionHubScreen()
                     else -> SettingsMainScreen
                 },
                 content = {
@@ -59,6 +60,7 @@ class SettingsScreen(
                     Destination.About.id -> AboutScreen
                     Destination.DataAndStorage.id -> SettingsDataScreen
                     Destination.Tracking.id -> SettingsTrackingScreen
+                    Destination.Extensions.id -> eu.kanade.tachiyomi.ui.browse.anime.extension.ExtensionHubScreen()
                     else -> SettingsAppearanceScreen
                 },
             ) {
@@ -82,5 +84,6 @@ class SettingsScreen(
         data object About : Destination(0)
         data object DataAndStorage : Destination(1)
         data object Tracking : Destination(2)
+        data object Extensions : Destination(3)
     }
 }

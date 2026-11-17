@@ -33,6 +33,7 @@ import eu.kanade.tachiyomi.animesource.AnimeSource
 import eu.kanade.tachiyomi.animesource.UnmeteredSource
 import eu.kanade.tachiyomi.animesource.model.FetchType
 import eu.kanade.tachiyomi.animesource.model.SAnime
+import eu.kanade.tachiyomi.animesource.online.AnimeHttpSource
 import eu.kanade.tachiyomi.data.download.anime.AnimeDownloadCache
 import eu.kanade.tachiyomi.data.download.anime.AnimeDownloadManager
 import eu.kanade.tachiyomi.data.torrent.service.TorrentServerService
@@ -56,9 +57,11 @@ import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.ensureActive
@@ -117,6 +120,13 @@ import tachiyomi.source.local.entries.anime.isLocal
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import java.util.Calendar
+import eu.kanade.tachiyomi.extension.anime.AnimeExtensionManager
+import eu.kanade.tachiyomi.extension.anime.util.AnimeExtensionLoader
+import eu.kanade.tachiyomi.source.anime.isLocalOrStub
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonPrimitive
+import tachiyomi.source.local.entries.anime.LocalAnimeSource
 import kotlin.math.floor
 import kotlinx.coroutines.flow.MutableStateFlow
 
@@ -134,6 +144,7 @@ class AnimeScreenModel(
     private val trackerManager: TrackerManager = Injekt.get(),
     private val trackEpisode: TrackEpisode = Injekt.get(),
     private val sourceManager: AnimeSourceManager = Injekt.get(),
+    private val extensionManager: AnimeExtensionManager = Injekt.get(),
     private val downloadManager: AnimeDownloadManager = Injekt.get(),
     private val downloadCache: AnimeDownloadCache = Injekt.get(),
     private val getAnimeAndEpisodesAndSeasons: GetAnimeWithEpisodesAndSeasons = Injekt.get(),
@@ -162,6 +173,7 @@ class AnimeScreenModel(
         anilistMetadataService = anilistMetadataService,
         updateAnime = updateAnime,
     ),
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     val snackbarHostState: SnackbarHostState = SnackbarHostState(),
 ) : StateScreenModel<AnimeScreenModel.State>(State.Loading) {
 
@@ -215,7 +227,7 @@ class AnimeScreenModel(
     private val currentAnimeId = MutableStateFlow(animeId)
 
     init {
-        screenModelScope.launchIO {
+        screenModelScope.launch(ioDispatcher) {
             currentAnimeId
                 .flatMapLatest { id ->
                     combine(
@@ -240,7 +252,7 @@ class AnimeScreenModel(
         }
 
 
-        screenModelScope.launchIO {
+        screenModelScope.launch(ioDispatcher) {
             val anime = getAnimeAndEpisodesAndSeasons.awaitAnime(animeId)
             val source = sourceManager.getOrStub(anime.source)
 
@@ -286,19 +298,210 @@ class AnimeScreenModel(
             syncRelatedAnime()
 
             fetchAnilistMetadata(anime)
-
-            // Fetch info-episodes when needed
-            if ((needRefreshInfo || needRefreshEpisode || needRefreshSeason) && screenModelScope.isActive) {
-                fetchAllFromSource(
-                    manualFetch = false,
-                    fetchDetails = needRefreshInfo,
-                    fetchEpisodes = needRefreshEpisode,
-                    fetchSeasons = needRefreshSeason,
-                )
-            }
+            observeAvailableExtensionSources(anime)
 
             // Initial loading finished
             updateSuccessState { it.copy(isRefreshingData = false) }
+        }
+    }
+
+    private fun observeAvailableExtensionSources(anime: Anime) {
+        screenModelScope.launch(ioDispatcher) {
+            combine(
+                extensionManager.installedExtensionsFlow,
+                sourcePreferences.disabledAnimeSources().changes(),
+            ) { installed, disabledSet ->
+                installed.flatMap { ext ->
+                    if (!AnimeExtensionLoader.supportsLibraryVersion(ext.libVersion)) {
+                        emptyList()
+                    } else {
+                        ext.sources.filter { source ->
+                            source.id.toString() !in disabledSet && !source.isLocalOrStub()
+                        }
+                    }
+                }.distinctBy { it.id }
+            }.collectLatest { sources ->
+                val savedSourceId = getSavedSelectedSourceId(anime)
+                val validSelected = if (savedSourceId != null && sources.any { it.id == savedSourceId }) {
+                    savedSourceId
+                } else if (anime.source != LocalAnimeSource.ID && sources.any { it.id == anime.source }) {
+                    anime.source
+                } else null
+
+                updateSuccessState { success ->
+                    success.copy(
+                        availableExtensionSources = sources,
+                        selectedSourceId = validSelected,
+                    )
+                }
+
+                if (validSelected != null && successState?.episodes?.isEmpty() == true) {
+                    selectSource(validSelected)
+                }
+            }
+        }
+    }
+
+    private var episodeLoadJob: Job? = null
+
+    fun selectSource(sourceId: Long?) {
+        val state = successState ?: return
+        episodeLoadJob?.cancel()
+
+        screenModelScope.launch(ioDispatcher) {
+            saveSelectedSourceId(state.anime, sourceId)
+        }
+
+        if (sourceId == null) {
+            updateSuccessState {
+                it.copy(
+                    selectedSourceId = null,
+                    episodes = emptyList(),
+                    isEpisodesLoading = false,
+                    episodesError = null,
+                    providerCandidates = null,
+                )
+            }
+            return
+        }
+
+        val selectedSource = state.availableExtensionSources.find { it.id == sourceId }
+            ?: sourceManager.get(sourceId)
+            ?: return
+
+        updateSuccessState {
+            it.copy(
+                selectedSourceId = sourceId,
+                source = selectedSource,
+                isEpisodesLoading = true,
+                episodesError = null,
+                providerCandidates = null,
+            )
+        }
+
+        episodeLoadJob = screenModelScope.launch(ioDispatcher) {
+            try {
+                val anime = state.anime
+                val providerUrlKey = "yakusoku.provider_url_$sourceId"
+                val mappedUrl = anime.memo[providerUrlKey]?.jsonPrimitive?.content
+
+                val resolvedAnimeUrl = if (mappedUrl != null) {
+                    mappedUrl
+                } else {
+                    val searchResult: List<SAnime> = if (selectedSource is AnimeHttpSource) {
+                        withContext(ioDispatcher) {
+                            selectedSource.getSearchAnime(1, anime.title, selectedSource.getFilterList()).animes
+                        }
+                    } else emptyList()
+
+                    val matched = tachiyomi.domain.entries.anime.model.franchise.FranchiseIdentity.matchProvider(
+                        searchResult,
+                        anime.getAnilistId(),
+                        listOf(anime.title),
+                    )
+
+                    if (matched != null) {
+                        val updatedMemoMap = anime.memo.toMutableMap()
+                        updatedMemoMap[providerUrlKey] = kotlinx.serialization.json.JsonPrimitive(matched.url)
+                        val newMemo = kotlinx.serialization.json.JsonObject(updatedMemoMap)
+                        try {
+                            updateAnime.await(AnimeUpdate(id = anime.id, memo = newMemo))
+                        } catch (e: Exception) {
+                            logcat(LogPriority.ERROR, e) { "Failed to persist provider URL mapping" }
+                        }
+                        matched.url
+                    } else if (searchResult.size > 1) {
+                        updateSuccessState {
+                            it.copy(
+                                isEpisodesLoading = false,
+                                providerCandidates = searchResult,
+                            )
+                        }
+                        return@launch
+                    } else {
+                        updateSuccessState {
+                            it.copy(
+                                isEpisodesLoading = false,
+                                episodesError = "Anime not found in this source.",
+                            )
+                        }
+                        return@launch
+                    }
+                }
+
+                val targetAnime = anime.copy(url = resolvedAnimeUrl, source = sourceId)
+                updateAnimeFromRemote.awaitEpisodesUpdate(
+                    source = selectedSource,
+                    anime = targetAnime,
+                    fetchDetails = false,
+                    fetchEpisodes = true,
+                    manualFetch = true,
+                ).getOrThrow()
+
+                val freshEpisodes = getAnimeAndEpisodesAndSeasons.awaitEpisodes(anime.id)
+                    .toEpisodeListItems(anime)
+
+                updateSuccessState {
+                    it.copy(
+                        source = selectedSource,
+                        episodes = freshEpisodes,
+                        isEpisodesLoading = false,
+                        episodesError = if (freshEpisodes.isEmpty()) "No episodes found in this source." else null,
+                    )
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                logcat(LogPriority.ERROR, e) { "Failed to load episodes for source $sourceId" }
+                updateSuccessState {
+                    it.copy(
+                        isEpisodesLoading = false,
+                        episodesError = "Failed to load episodes: ${e.message}",
+                    )
+                }
+            }
+        }
+    }
+
+    fun selectProviderCandidate(candidate: SAnime) {
+        val state = successState ?: return
+        val sourceId = state.selectedSourceId ?: return
+        screenModelScope.launch(ioDispatcher) {
+            val providerUrlKey = "yakusoku.provider_url_$sourceId"
+            val updatedMemoMap = state.anime.memo.toMutableMap()
+            updatedMemoMap[providerUrlKey] = kotlinx.serialization.json.JsonPrimitive(candidate.url)
+            val newMemo = kotlinx.serialization.json.JsonObject(updatedMemoMap)
+            try {
+                updateAnime.await(AnimeUpdate(id = state.anime.id, memo = newMemo))
+            } catch (e: Exception) {
+                logcat(LogPriority.ERROR, e) { "Failed to persist chosen candidate mapping" }
+            }
+            selectSource(sourceId)
+        }
+    }
+
+    fun selectTab(tabIndex: Int) {
+        updateSuccessState { it.copy(selectedTab = tabIndex) }
+    }
+
+    private fun getSavedSelectedSourceId(anime: Anime): Long? {
+        return anime.memo["yakusoku.selected_source_id"]?.jsonPrimitive?.content?.toLongOrNull()
+    }
+
+    private suspend fun saveSelectedSourceId(anime: Anime, sourceId: Long?) {
+        val currentMemoMap = anime.memo.toMutableMap()
+        if (sourceId != null) {
+            currentMemoMap["yakusoku.selected_source_id"] = kotlinx.serialization.json.JsonPrimitive(sourceId.toString())
+        } else {
+            currentMemoMap.remove("yakusoku.selected_source_id")
+        }
+        val newMemo = kotlinx.serialization.json.JsonObject(currentMemoMap)
+        if (newMemo != anime.memo) {
+            try {
+                updateAnime.await(AnimeUpdate(id = anime.id, memo = newMemo))
+            } catch (e: Exception) {
+                logcat(LogPriority.ERROR, e) { "Failed to persist selected source ID" }
+            }
         }
     }
 
@@ -1779,6 +1982,12 @@ class AnimeScreenModel(
                 anime.nextEpisodeToAir,
                 anime.nextEpisodeAiringAt,
             ),
+            val selectedTab: Int = 0,
+            val selectedSourceId: Long? = null,
+            val availableExtensionSources: List<AnimeSource> = emptyList(),
+            val isEpisodesLoading: Boolean = false,
+            val episodesError: String? = null,
+            val providerCandidates: List<SAnime>? = null,
         ) : State {
 
             val processedSeasons by lazy {

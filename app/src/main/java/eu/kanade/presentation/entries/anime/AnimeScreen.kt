@@ -9,10 +9,15 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
@@ -20,21 +25,46 @@ import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.outlined.TravelExplore
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import eu.kanade.tachiyomi.animesource.AnimeSource
+import eu.kanade.tachiyomi.animesource.model.SAnime
+import eu.kanade.tachiyomi.ui.browse.anime.extension.ExtensionHubScreen
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -83,7 +113,6 @@ import eu.kanade.presentation.entries.components.MissingItemCountListItem
 import eu.kanade.presentation.util.formatEpisodeNumber
 import eu.kanade.tachiyomi.animesource.ConfigurableAnimeSource
 import eu.kanade.tachiyomi.animesource.model.FetchType
-import eu.kanade.tachiyomi.animesource.model.SAnime
 import eu.kanade.tachiyomi.source.anime.getNameForAnimeInfo
 import eu.kanade.tachiyomi.ui.browse.anime.extension.details.AnimeSourcePreferencesScreen
 import eu.kanade.tachiyomi.ui.entries.anime.AnimeScreenModel
@@ -164,6 +193,9 @@ fun AnimeScreen(
     relatedAnimeDisplayMode: LibraryDisplayMode,
     onRefreshAnilistTracking: (() -> Unit)? = null,
     onEditAnilistTracking: (() -> Unit)? = null,
+    onSelectTab: (Int) -> Unit = {},
+    onSelectSource: (Long?) -> Unit = {},
+    onSelectProviderCandidate: (SAnime) -> Unit = {},
 ) {
     val context = LocalContext.current
     val onCopyTagToClipboard: (tag: String) -> Unit = {
@@ -217,6 +249,9 @@ fun AnimeScreen(
             relatedAnimeDisplayMode = relatedAnimeDisplayMode,
             onRefreshAnilistTracking = onRefreshAnilistTracking,
             onEditAnilistTracking = onEditAnilistTracking,
+            onSelectTab = onSelectTab,
+            onSelectSource = onSelectSource,
+            onSelectProviderCandidate = onSelectProviderCandidate,
         )
     } else {
         AnimeScreenLargeImpl(
@@ -258,6 +293,9 @@ fun AnimeScreen(
             relatedAnimeDisplayMode = relatedAnimeDisplayMode,
             onRefreshAnilistTracking = onRefreshAnilistTracking,
             onEditAnilistTracking = onEditAnilistTracking,
+            onSelectTab = onSelectTab,
+            onSelectSource = onSelectSource,
+            onSelectProviderCandidate = onSelectProviderCandidate,
         )
     }
 }
@@ -320,6 +358,9 @@ private fun AnimeScreenSmallImpl(
     relatedAnimeDisplayMode: LibraryDisplayMode,
     onRefreshAnilistTracking: (() -> Unit)? = null,
     onEditAnilistTracking: (() -> Unit)? = null,
+    onSelectTab: (Int) -> Unit = {},
+    onSelectSource: (Long?) -> Unit = {},
+    onSelectProviderCandidate: (SAnime) -> Unit = {},
 ) {
     val density = LocalDensity.current
     val offsetGridPaddingPx = with(density) { GRID_PADDING.roundToPx() }
@@ -711,6 +752,9 @@ fun AnimeScreenLargeImpl(
     relatedAnimeDisplayMode: LibraryDisplayMode,
     onRefreshAnilistTracking: (() -> Unit)? = null,
     onEditAnilistTracking: (() -> Unit)? = null,
+    onSelectTab: (Int) -> Unit = {},
+    onSelectSource: (Long?) -> Unit = {},
+    onSelectProviderCandidate: (SAnime) -> Unit = {},
 ) {
     val layoutDirection = LocalLayoutDirection.current
     val density = LocalDensity.current
@@ -1230,5 +1274,285 @@ private fun Modifier.ignorePadding(gridPadding: Int) = layout { measurable, cons
 
     layout(placeable.width, placeable.height) {
         placeable.placeRelative(0, 0)
+    }
+}
+
+@Composable
+fun AnimeDetailsSegmentedTabs(
+    selectedTab: Int,
+    onTabSelected: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        shape = RoundedCornerShape(24.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(4.dp),
+        ) {
+            val tabs = listOf("Overview", "Episodes")
+            tabs.forEachIndexed { index, title ->
+                val isSelected = selectedTab == index
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(
+                            if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent,
+                        )
+                        .clickable { onTabSelected(index) }
+                        .padding(vertical = 10.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                        color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun AnimeSourcePicker(
+    selectedSourceId: Long?,
+    availableSources: List<AnimeSource>,
+    onSourceSelected: (Long?) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val selectedSource = remember(selectedSourceId, availableSources) {
+        availableSources.find { it.id == selectedSourceId }
+    }
+
+    Card(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 6.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { expanded = true }
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "STREAMING PROVIDER SOURCE",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.Bold,
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = selectedSource?.let { "${it.name} (${it.lang.uppercase()})" } ?: "No source selected",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+            Icon(
+                imageVector = Icons.Default.ArrowDropDown,
+                contentDescription = "Select Source",
+            )
+        }
+
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+        ) {
+            DropdownMenuItem(
+                text = { Text("None (Empty state)", color = MaterialTheme.colorScheme.error) },
+                onClick = {
+                    onSourceSelected(null)
+                    expanded = false
+                },
+            )
+            HorizontalDivider()
+            if (availableSources.isEmpty()) {
+                DropdownMenuItem(
+                    text = { Text("No compatible installed sources available") },
+                    onClick = { expanded = false },
+                    enabled = false,
+                )
+            } else {
+                availableSources.forEach { source ->
+                    DropdownMenuItem(
+                        text = {
+                            Column {
+                                Text(source.name, fontWeight = FontWeight.SemiBold)
+                                Text(
+                                    "Lang: ${source.lang.uppercase()} • ID: ${source.id}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        },
+                        onClick = {
+                            onSourceSelected(source.id)
+                            expanded = false
+                        },
+                        leadingIcon = if (source.id == selectedSourceId) {
+                            { Icon(Icons.Default.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary) }
+                        } else null,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun EmptySourceSelectionCard(
+    hasAvailableSources: Boolean,
+    onOpenExtensionHub: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Card(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(16.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+    ) {
+        Column(
+            modifier = Modifier.padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.TravelExplore,
+                contentDescription = null,
+                modifier = Modifier.size(48.dp),
+                tint = MaterialTheme.colorScheme.primary,
+            )
+            Spacer(Modifier.height(12.dp))
+            Text(
+                text = "Choose a source to view episodes.",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = if (hasAvailableSources) {
+                    "Select an installed extension provider from the source picker dropdown above to load playable streams."
+                } else {
+                    "No compatible anime extension sources are currently installed or enabled. Install a provider from Extension Hub."
+                },
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            if (!hasAvailableSources) {
+                Spacer(Modifier.height(16.dp))
+                Button(onClick = onOpenExtensionHub) {
+                    Icon(Icons.Default.Extension, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Manage Extensions")
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun ProviderCandidateSelectionCard(
+    candidates: List<SAnime>,
+    onCandidateSelected: (SAnime) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Card(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(16.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text(
+                text = "Multiple Provider Matches Found",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.primary,
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = "Select the correct entry for this source:",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(12.dp))
+
+            candidates.forEach { candidate ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 6.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = candidate.title,
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        if (candidate.url.isNotBlank()) {
+                            Text(
+                                text = candidate.url,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                                maxLines = 1,
+                            )
+                        }
+                    }
+                    Button(onClick = { onCandidateSelected(candidate) }) {
+                        Text("Select")
+                    }
+                }
+                HorizontalDivider(color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.2f))
+            }
+        }
+    }
+}
+
+@Composable
+fun SourceErrorCard(
+    errorMessage: String,
+    onRetry: () -> Unit,
+    onChangeSource: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Card(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(16.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.4f)),
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text(
+                text = errorMessage,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.error,
+            )
+            Spacer(Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = onRetry) {
+                    Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("Retry")
+                }
+                OutlinedButton(onClick = onChangeSource) {
+                    Text("Change Source")
+                }
+            }
+        }
     }
 }

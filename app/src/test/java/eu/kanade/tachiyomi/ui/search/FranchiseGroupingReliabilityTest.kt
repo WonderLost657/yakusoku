@@ -43,6 +43,7 @@ class FranchiseGroupingReliabilityTest {
         try {
             val api = api(); coEvery { api.searchAnime(any(), any(), any()) } returns media
             val source = mockk<AnimeHttpSource> {
+                every { id } returns 12345L
                 every { getFilterList() } returns AnimeFilterList()
                 coEvery { getSearchAnime(any(), any(), any()) } returns AnimesPage(media.map { m -> SAnime.create().apply {
                     url = "fixture/provider-${m.id}"; title = m.preferredTitle; status = SAnime.COMPLETED
@@ -133,6 +134,7 @@ class FranchiseGroupingReliabilityTest {
     private fun searchModel(api: AnilistMetadataService, query: String, dispatcher: kotlinx.coroutines.CoroutineDispatcher, scope: CoroutineScope,
                             provider: List<SAnime> = emptyList()): SearchScreenModel {
         val source = mockk<AnimeHttpSource> {
+            every { id } returns 12345L
             every { getFilterList() } returns AnimeFilterList()
             coEvery { getSearchAnime(any(), any(), any()) } returns AnimesPage(provider, false)
         }

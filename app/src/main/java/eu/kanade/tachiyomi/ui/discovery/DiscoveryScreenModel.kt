@@ -25,6 +25,7 @@ import eu.kanade.domain.feedback.FeedbackRepository
 import eu.kanade.domain.feedback.recommendationChanges
 import eu.kanade.domain.recommendation.service.RecommendationPreferences
 import eu.kanade.tachiyomi.animesource.model.SAnime
+import eu.kanade.tachiyomi.metadata.anilist.withAnilistId
 import tachiyomi.source.local.entries.anime.LocalAnimeSource
 import eu.kanade.tachiyomi.ui.entries.anime.AnimeScreen
 import eu.kanade.tachiyomi.ui.home.HomeMediaItem
@@ -32,12 +33,14 @@ import eu.kanade.tachiyomi.ui.home.LocalAnimeRecommendationEngine
 import eu.kanade.tachiyomi.ui.home.toSourceUrlOrNull
 import eu.kanade.tachiyomi.ui.player.PlayerActivity
 import eu.kanade.tachiyomi.ui.search.AnimeSeriesGrouper
-import eu.kanade.tachiyomi.ui.search.SearchTab
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import tachiyomi.domain.entries.anime.model.getAnilistId
+import tachiyomi.domain.entries.anime.model.withAnilistId
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.drop
@@ -546,46 +549,32 @@ class DiscoveryScreenModel(
                     return@launch
                 }
 
-                val sourceUrl = item.toSourceUrlOrNull()
-                if (sourceUrl != null) {
-                    val sAnime = SAnime.create().apply {
-                        url = sourceUrl
-                        title = item.title
-                        thumbnail_url = item.coverUrl
-                        description = item.description
-                    }
-                    val targetSourceId = item.sourceId ?: sourceManager.getOnlineSources().firstOrNull()?.id ?: LocalAnimeSource.ID
-                    val localAnime = networkToLocalAnime.await(sAnime.toDomainAnime(targetSourceId))
-                    navigator.push(AnimeScreen(localAnime.id, fromSource = true))
-                    return@launch
-                }
+                val confirmedAnilistId = item.anilistId ?: item.id.removePrefix("anilist_").toIntOrNull()
+                val sourceUrl = item.toSourceUrlOrNull() ?: item.id
+                val targetSourceId = item.sourceId ?: LocalAnimeSource.ID
 
-                val onlineSource = sourceManager.getOnlineSources().firstOrNull()
-                val matchedAnime = if (onlineSource != null) {
-                    val searchResult = withContext(ioDispatcher) {
-                        onlineSource.getSearchAnime(1, item.title, onlineSource.getFilterList())
-                    }
-                    val normTarget = recommendationEngine.normalizeTitle(item.title)
-                    searchResult.animes.firstOrNull { sAnime ->
-                        val normCandidate = recommendationEngine.normalizeTitle(sAnime.title)
-                        normTarget.isNotEmpty() &&
-                            (
-                                normTarget == normCandidate ||
-                                    normCandidate.contains(normTarget) ||
-                                    normTarget.contains(normCandidate)
-                            )
-                    }
-                } else null
-
-                if (matchedAnime != null && onlineSource != null) {
-                    val localAnime = networkToLocalAnime.await(matchedAnime.toDomainAnime(onlineSource.id))
-                    navigator.push(AnimeScreen(localAnime.id, fromSource = true))
-                } else {
-                    navigator.push(SearchTab(initialQuery = item.title))
+                val sAnime = SAnime.create().apply {
+                    url = sourceUrl
+                    title = item.title
+                    thumbnail_url = item.coverUrl
+                    description = item.description
                 }
+                if (confirmedAnilistId != null) {
+                    sAnime.withAnilistId(confirmedAnilistId)
+                }
+                val localAnime = withContext(ioDispatcher) {
+                    val created = networkToLocalAnime.await(sAnime.toDomainAnime(targetSourceId))
+                    val currentId = created.getAnilistId()
+                    if (confirmedAnilistId != null && currentId != confirmedAnilistId) {
+                        created.withAnilistId(confirmedAnilistId)
+                    } else {
+                        created
+                    }
+                }
+                currentCoroutineContext().ensureActive()
+                navigator.push(AnimeScreen(localAnime.id))
             } catch (e: Exception) {
-                logcat(LogPriority.ERROR, e) { "DiscoveryScreenModel failed to play/resolve: ${item.title}" }
-                navigator.push(SearchTab(initialQuery = item.title))
+                logcat(LogPriority.ERROR, e) { "DiscoveryScreenModel failed to open anime: ${item.title}" }
             }
         }
     }

@@ -431,7 +431,6 @@ class SearchScreenModel(
 
         navigationJob = modelScope.launch {
             try {
-                // If item has a direct source URL, resolve directly without search
                 val directUrl = when {
                     targetItem.id.startsWith("animekai_") -> targetItem.id.removePrefix("animekai_")
                     targetItem.id.startsWith("anidb_") -> targetItem.id.removePrefix("anidb_")
@@ -440,101 +439,47 @@ class SearchScreenModel(
                         val parts = after.split("_", limit = 2)
                         if (parts.size == 2 && parts[0].toLongOrNull() != null) parts[1] else after
                     }
-                    else -> null
+                    else -> targetItem.id
                 }
                 val onlineSource = sourceManager.getOnlineSources().firstOrNull()
                 val targetSourceId = targetItem.sourceId ?: onlineSource?.id ?: LocalAnimeSource.ID
 
-                if (directUrl != null) {
-                    val sAnime = SAnime.create().apply {
-                        url = directUrl.trim()
-                        title = targetItem.title
-                        thumbnail_url = targetItem.coverUrl
-                        description = targetItem.description
-                    }
-                    if (confirmedAnilistId != null) {
-                        sAnime.withAnilistId(confirmedAnilistId)
-                    }
-                    val localAnime = withContext(ioDispatcher) {
-                        val created = networkToLocalAnime.await(sAnime.toDomainAnime(targetSourceId))
-                        val currentId = created.getAnilistId()
-                        val updated = if (confirmedAnilistId != null && currentId != confirmedAnilistId) {
-                            require(currentId == null) { "Provider entry has a conflicting confirmed AniList identity" }
-                            created.withAnilistId(confirmedAnilistId)
-                        } else {
-                            created
-                        }
-                        if (updated.memo != created.memo) {
-                            try {
-                                val success = updateAnime?.await(AnimeUpdate(id = created.id, memo = updated.memo)) ?: false
-                                if (!success) {
-                                    logcat(LogPriority.WARN) { "Confirmed identity could not be durably saved to database for anime ${created.id}" }
-                                }
-                            } catch (e: Exception) {
-                                logcat(LogPriority.ERROR, e) { "Failed to persist confirmed identity for anime ${created.id}" }
-                            }
-                        }
-                        updated
-                    }
-                    kotlinx.coroutines.currentCoroutineContext().ensureActive()
-                    navigator.push(AnimeScreen(localAnime.id, fromSource = true))
-                    return@launch
+                val sAnime = SAnime.create().apply {
+                    url = directUrl.trim()
+                    title = targetItem.title
+                    thumbnail_url = targetItem.coverUrl
+                    description = targetItem.description
                 }
-
-                // Fallback: search online source by title
-                val searchResult = if (onlineSource != null) {
-                    withContext(ioDispatcher) {
-                        onlineSource.getSearchAnime(1, targetItem.title, onlineSource.getFilterList())
-                    }
-                } else null
-
-                val matchedAnime = if (searchResult != null) {
-                    tachiyomi.domain.entries.anime.model.franchise.FranchiseIdentity.matchProvider(
-                        searchResult.animes, confirmedAnilistId, listOf(targetItem.title) + targetItem.alternateTitles,
-                    )
-                } else null
-
-                if (matchedAnime != null && onlineSource != null) {
-                    val localAnime = withContext(ioDispatcher) {
-                        val created = networkToLocalAnime.await(matchedAnime.toDomainAnime(onlineSource.id).let {
-                            if (confirmedAnilistId != null) it.withAnilistId(confirmedAnilistId) else it
-                        })
-                        val currentId = created.getAnilistId()
-                        val updated = if (confirmedAnilistId != null && currentId != confirmedAnilistId) {
-                            require(currentId == null) { "Provider entry has a conflicting confirmed AniList identity" }
-                            created.withAnilistId(confirmedAnilistId)
-                        } else {
-                            created
-                        }
-                        if (updated.memo != created.memo) {
-                            try {
-                                val success = updateAnime?.await(AnimeUpdate(id = created.id, memo = updated.memo)) ?: false
-                                if (!success) {
-                                    logcat(LogPriority.WARN) { "Confirmed identity could not be durably saved to database for anime ${created.id}" }
-                                }
-                            } catch (e: Exception) {
-                                logcat(LogPriority.ERROR, e) { "Failed to persist confirmed identity for anime ${created.id}" }
-                            }
-                        }
-                        updated
-                    }
-                    kotlinx.coroutines.currentCoroutineContext().ensureActive()
-                    navigator.push(AnimeScreen(localAnime.id, fromSource = true))
-                } else {
-                    mutableState.update {
-                        it.copy(error = "No streaming source available for \"${targetItem.title}\"")
-                    }
+                if (confirmedAnilistId != null) {
+                    sAnime.withAnilistId(confirmedAnilistId)
                 }
-            } catch (e: kotlinx.coroutines.CancellationException) {
+                val localAnime = withContext(ioDispatcher) {
+                    val created = networkToLocalAnime.await(sAnime.toDomainAnime(targetSourceId))
+                    val currentId = created.getAnilistId()
+                    val updated = if (confirmedAnilistId != null && currentId != confirmedAnilistId) {
+                        created.withAnilistId(confirmedAnilistId)
+                    } else {
+                        created
+                    }
+                    if (updated.memo != created.memo) {
+                        try {
+                            updateAnime?.await(AnimeUpdate(id = created.id, memo = updated.memo))
+                        } catch (e: Exception) {
+                            logcat(LogPriority.ERROR, e) { "Failed to persist confirmed identity for anime ${created.id}" }
+                        }
+                    }
+                    updated
+                }
+                kotlinx.coroutines.currentCoroutineContext().ensureActive()
+                navigator.push(AnimeScreen(localAnime.id, fromSource = targetItem.sourceId != null))
+            } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                logcat(LogPriority.ERROR, e) { "Failed to resolve anime from search" }
-                mutableState.update {
-                    it.copy(error = "Failed to resolve anime: ${e.message}")
-                }
+                logcat(LogPriority.ERROR, e) { "Failed to resolve anime for search item: ${targetItem.title}" }
             }
         }
     }
+
     private fun normalizeTitle(title: String): String {
         return title.lowercase().replace(Regex("[^a-z0-9]"), "")
     }

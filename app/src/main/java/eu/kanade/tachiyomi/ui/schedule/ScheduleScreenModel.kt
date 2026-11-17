@@ -21,17 +21,21 @@ import androidx.compose.runtime.Immutable
 import cafe.adriel.voyager.core.model.StateScreenModel
 import cafe.adriel.voyager.core.model.screenModelScope
 import cafe.adriel.voyager.navigator.Navigator
+import eu.kanade.domain.entries.anime.interactor.UpdateAnime
 import eu.kanade.domain.entries.anime.model.toDomainAnime
 import eu.kanade.domain.schedule.service.AiringNotificationPreferences
 import eu.kanade.tachiyomi.animesource.model.SAnime
 import eu.kanade.tachiyomi.data.notification.airing.EpisodeAiringNotificationJob
 import eu.kanade.tachiyomi.metadata.anilist.AnilistAiringEpisode
 import eu.kanade.tachiyomi.metadata.anilist.AnilistMetadataService
+import eu.kanade.tachiyomi.metadata.anilist.withAnilistId
 import eu.kanade.tachiyomi.ui.entries.anime.AnimeScreen
-import eu.kanade.tachiyomi.ui.search.SearchTab
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
@@ -40,7 +44,11 @@ import kotlinx.coroutines.withContext
 import logcat.LogPriority
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.entries.anime.interactor.NetworkToLocalAnime
+import tachiyomi.domain.entries.anime.model.AnimeUpdate
+import tachiyomi.domain.entries.anime.model.getAnilistId
+import tachiyomi.domain.entries.anime.model.withAnilistId
 import tachiyomi.domain.source.anime.service.AnimeSourceManager
+import tachiyomi.source.local.entries.anime.LocalAnimeSource
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import java.time.Instant
@@ -94,6 +102,7 @@ class ScheduleScreenModel(
     private val anilistMetadataService: AnilistMetadataService = Injekt.get(),
     private val networkToLocalAnime: NetworkToLocalAnime = Injekt.get(),
     private val sourceManager: AnimeSourceManager = Injekt.get(),
+    private val updateAnime: UpdateAnime? = runCatching { Injekt.get<UpdateAnime>() }.getOrNull(),
     private val airingNotificationPreferences: AiringNotificationPreferences = Injekt.get(),
     val zoneId: ZoneId = ZoneId.systemDefault(),
     val is24Hour: Boolean = false,
@@ -257,23 +266,32 @@ class ScheduleScreenModel(
     fun resolveAndOpenAnime(item: ScheduleEpisodeItem, navigator: Navigator) {
         modelScope.launch {
             try {
-                val onlineSource = sourceManager.getOnlineSources().firstOrNull()
-                val matchedAnime = if (onlineSource != null) {
-                    val searchResult = withContext(ioDispatcher) {
-                        onlineSource.getSearchAnime(1, item.title, onlineSource.getFilterList())
-                    }
-                    searchResult.animes.firstOrNull()
-                } else null
+                val sAnime = SAnime.create().apply {
+                    url = "anilist_${item.mediaId}"
+                    title = item.title
+                    thumbnail_url = item.coverUrl
+                }.withAnilistId(item.mediaId)
 
-                if (matchedAnime != null && onlineSource != null) {
-                    val localAnime = networkToLocalAnime.await(matchedAnime.toDomainAnime(onlineSource.id))
-                    navigator.push(AnimeScreen(localAnime.id, fromSource = true))
-                } else {
-                    navigator.push(SearchTab(initialQuery = item.title))
+                val localAnime = withContext(ioDispatcher) {
+                    val created = networkToLocalAnime.await(sAnime.toDomainAnime(LocalAnimeSource.ID))
+                    if (created.getAnilistId() != item.mediaId) {
+                        val updated = created.withAnilistId(item.mediaId)
+                        try {
+                            updateAnime?.await(AnimeUpdate(id = created.id, memo = updated.memo))
+                        } catch (e: Exception) {
+                            logcat(LogPriority.ERROR, e) { "Failed to persist AniList ID for schedule item ${created.id}" }
+                        }
+                        updated
+                    } else {
+                        created
+                    }
                 }
+                currentCoroutineContext().ensureActive()
+                navigator.push(AnimeScreen(localAnime.id))
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                logcat(LogPriority.ERROR, e) { "Failed to resolve anime for schedule" }
-                navigator.push(SearchTab(initialQuery = item.title))
+                logcat(LogPriority.ERROR, e) { "Failed to resolve anime for schedule: ${item.title}" }
             }
         }
     }

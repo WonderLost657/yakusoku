@@ -33,14 +33,17 @@ class LibraryProgressPreservationTest {
         val holder = "saved-library-test-${java.util.UUID.randomUUID()}"
         val preferences = LibraryPreferences(InMemoryPreferenceStore())
         val library = MutableStateFlow(listOf(
-            LibraryAnime(Anime.create().copy(id = 1, source = 7, title = "Alpha", favorite = true), 0, 12, 0, 0, 0, 0, 0, 1234),
-            LibraryAnime(Anime.create().copy(id = 2, source = 7, title = "Zulu", favorite = true), 0, 12, 12, 0, 0, 0, 0, 5678),
+            LibraryAnime(Anime.create().copy(id = 1, source = 0L, title = "Alpha", favorite = true), 0, 12, 0, 0, 0, 0, 0, 1234),
+            LibraryAnime(Anime.create().copy(id = 2, source = 0L, title = "Zulu", favorite = true), 0, 12, 12, 0, 0, 0, 0, 5678),
         ))
         val categories = MutableStateFlow(listOf(Category(0, "Default", 0, AnimeLibrarySort.default.flag, false)))
         val seen = mockk<SetSeenStatus>(relaxed = true)
         val model: AnimeLibraryScreenModel
         init {
             val source = mockk<AnimeSourceManager>(relaxed = true)
+            every { source.getOrStub(any()) } returns mockk(relaxed = true)
+            every { source.get(any()) } returns mockk(relaxed = true)
+            every { source.getOnlineSources() } returns emptyList()
             Injekt.addSingleton(source)
             Injekt.addSingleton(eu.kanade.domain.source.service.SourcePreferences(InMemoryPreferenceStore()))
             val getLibrary = mockk<GetLibraryAnime>(); every { getLibrary.subscribe() } returns library

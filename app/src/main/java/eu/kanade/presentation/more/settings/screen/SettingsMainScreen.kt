@@ -27,6 +27,8 @@ import eu.kanade.presentation.more.settings.screen.account.SettingsAccountScreen
 import eu.kanade.presentation.more.settings.screen.about.AboutScreen
 import eu.kanade.presentation.theme.CinematicTokens
 import eu.kanade.presentation.util.LocalBackPress
+import androidx.compose.material.icons.outlined.Extension
+import eu.kanade.tachiyomi.ui.browse.anime.extension.ExtensionHubScreen
 import eu.kanade.presentation.util.Screen
 import kotlinx.collections.immutable.persistentListOf
 import tachiyomi.i18n.MR
@@ -53,16 +55,31 @@ object SettingsMainScreen : Screen() {
                         Icons.Outlined.Search, onClick = { open(SettingsSearchScreen()) })))
                 })
         }) { padding ->
-            SettingsMenu(state, { open(SettingsAccountScreen) }, { open(SettingsAppearanceScreen) },
-                { open(SettingsSecurityScreen) }, { open(AboutScreen) }, padding, manager)
+            SettingsMenu(
+                state = state,
+                account = { open(SettingsAccountScreen) },
+                appearance = { open(SettingsAppearanceScreen) },
+                security = { open(SettingsSecurityScreen) },
+                about = { open(AboutScreen) },
+                extensions = { open(ExtensionHubScreen()) },
+                padding = padding,
+                manager = manager,
+            )
         }
     }
 }
 
 /** One account entry and a single cohesive group of purposeful settings. */
 @Composable
-internal fun SettingsMenu(state: AuthState, account: () -> Unit, appearance: () -> Unit,
-    security: () -> Unit, about: () -> Unit, padding: PaddingValues = PaddingValues(), manager: AuthManager? = null,
+internal fun SettingsMenu(
+    state: AuthState,
+    account: () -> Unit,
+    appearance: () -> Unit,
+    security: () -> Unit,
+    about: () -> Unit,
+    extensions: () -> Unit = {},
+    padding: PaddingValues = PaddingValues(),
+    manager: AuthManager? = null,
 ) {
     val user = (state as? AuthState.Authenticated)?.user ?: (state as? AuthState.BackendUnavailable)?.user
     val avatar = rememberAccountAvatar(user, manager)
@@ -88,6 +105,8 @@ internal fun SettingsMenu(state: AuthState, account: () -> Unit, appearance: () 
         }
         item {
             SettingsGroup(Modifier.padding(horizontal = 16.dp)) {
+                SettingsActionRow("Extensions", "Installed providers, repositories and sources", Icons.Outlined.Extension, extensions)
+                SettingsRowDivider()
                 SettingsActionRow(stringResource(MR.strings.pref_category_appearance), "Theme, colors and display", Icons.Outlined.Palette, appearance)
                 SettingsRowDivider()
                 SettingsActionRow(stringResource(MR.strings.pref_category_security), "App lock and privacy controls", Icons.Outlined.Shield, security)

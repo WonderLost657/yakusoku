@@ -66,6 +66,7 @@ class SearchConcurrencyRegressionTest {
     @BeforeEach
     fun setUp() {
         Dispatchers.setMain(testDispatcher)
+        every { mockOnlineSource.id } returns 12345L
         every { mockSourceManager.getOnlineSources() } returns listOf(mockOnlineSource)
         every { mockSourceManager.get(any()) } returns mockOnlineSource
         every { mockOnlineSource.getFilterList() } returns AnimeFilterList()

@@ -19,6 +19,8 @@ package eu.kanade.tachiyomi.ui.browse.anime.extension
 import androidx.compose.runtime.Immutable
 import cafe.adriel.voyager.core.model.StateScreenModel
 import cafe.adriel.voyager.core.model.screenModelScope
+import eu.kanade.domain.source.anime.interactor.ToggleAnimeSource
+import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.tachiyomi.extension.InstallStep
 import eu.kanade.tachiyomi.extension.anime.AnimeExtensionManager
 import eu.kanade.tachiyomi.extension.anime.model.AnimeExtension
@@ -42,6 +44,7 @@ data class ExtensionHubState(
     val installedExtensions: List<AnimeExtension.Installed> = emptyList(),
     val untrustedExtensions: List<AnimeExtension.Untrusted> = emptyList(),
     val availableExtensions: List<AnimeExtension.Available> = emptyList(),
+    val disabledSources: Set<String> = emptySet(),
     val installSteps: Map<String, InstallStep> = emptyMap(),
     val errorMessage: String? = null,
     val successMessage: String? = null,
@@ -53,6 +56,8 @@ class ExtensionHubScreenModel(
     private val addAnimeExtensionStore: AddAnimeExtensionStore = Injekt.get(),
     private val removeAnimeExtensionStore: RemoveAnimeExtensionStore = Injekt.get(),
     private val updateAnimeExtensionStores: UpdateAnimeExtensionStores = Injekt.get(),
+    private val sourcePreferences: SourcePreferences = Injekt.get(),
+    private val toggleAnimeSource: ToggleAnimeSource = ToggleAnimeSource(sourcePreferences),
 ) : StateScreenModel<ExtensionHubState>(ExtensionHubState()) {
 
     init {
@@ -89,6 +94,12 @@ class ExtensionHubScreenModel(
                     mutableState.update { it.copy(availableExtensions = available) }
                 }
         }
+        screenModelScope.launch {
+            sourcePreferences.disabledAnimeSources().changes()
+                .collectLatest { disabled ->
+                    mutableState.update { it.copy(disabledSources = disabled) }
+                }
+        }
     }
 
     fun selectTab(index: Int) {
@@ -112,6 +123,15 @@ class ExtensionHubScreenModel(
                 mutableState.update { it.copy(isLoading = false, errorMessage = e.message) }
             }
         }
+    }
+
+    fun toggleExtension(extension: AnimeExtension.Installed, enable: Boolean) {
+        val sourceIds = extension.sources.map { it.id }
+        toggleAnimeSource.await(sourceIds, enable)
+    }
+
+    fun toggleSource(sourceId: Long, enable: Boolean) {
+        toggleAnimeSource.await(sourceId, enable)
     }
 
     fun addRepository(url: String) {

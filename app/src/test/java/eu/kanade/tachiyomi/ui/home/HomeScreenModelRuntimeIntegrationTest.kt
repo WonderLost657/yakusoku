@@ -137,6 +137,9 @@ class HomeScreenModelRuntimeIntegrationTest {
     @BeforeEach
     fun setUp() {
         Dispatchers.setMain(testDispatcher)
+        Injekt.addSingleton<eu.kanade.tachiyomi.metadata.anilist.AnilistMetadataService>(mockMetadataService)
+        Injekt.addSingleton<tachiyomi.domain.source.anime.service.AnimeSourceManager>(mockSourceManager)
+        eu.kanade.tachiyomi.ui.discovery.CandidateCatalogRepository.SHARED_INSTANCE.clear()
         every { mockContext.packageName } returns "eu.kanade.tachiyomi"
         every { mockGetAnimeHistory.subscribe("") } returns flowOf(emptyList())
         coEvery { mockGetAnimeHistory.await(any()) } returns emptyList()
@@ -492,6 +495,7 @@ class HomeScreenModelRuntimeIntegrationTest {
         )
 
         // Launch generation 1 then immediately generation 2
+        eu.kanade.tachiyomi.ui.discovery.CandidateCatalogRepository.SHARED_INSTANCE.clear()
         screenModel.refreshRecommendations(
             candidates = listOf(candidateGen1),
             history = emptyList(),
@@ -499,6 +503,7 @@ class HomeScreenModelRuntimeIntegrationTest {
         )
         val gen1Id = screenModel.getRecommendationGenerationForTest()
 
+        eu.kanade.tachiyomi.ui.discovery.CandidateCatalogRepository.SHARED_INSTANCE.clear()
         screenModel.refreshRecommendations(
             candidates = listOf(candidateGen2),
             history = emptyList(),

@@ -152,6 +152,9 @@ class HomeScreenModelTest {
     @BeforeEach
     fun setUp() {
         Dispatchers.setMain(testDispatcher)
+        uy.kohesive.injekt.Injekt.addSingleton<eu.kanade.tachiyomi.metadata.anilist.AnilistMetadataService>(mockMetadataService)
+        uy.kohesive.injekt.Injekt.addSingleton<tachiyomi.domain.source.anime.service.AnimeSourceManager>(mockSourceManager)
+        eu.kanade.tachiyomi.ui.discovery.CandidateCatalogRepository.SHARED_INSTANCE.clear()
         every { mockContext.packageName } returns "eu.kanade.tachiyomi"
         every { mockGetAnimeHistory.subscribe("") } returns flowOf(emptyList())
         coEvery { mockGetAnimeHistory.await(any()) } returns emptyList()

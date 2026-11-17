@@ -206,6 +206,9 @@ class AnimeScreen(
             relatedAnimeDisplayMode = screenModel.relatedAnimeDisplayMode,
             onRefreshAnilistTracking = screenModel::refreshAnilistTracking,
             onEditAnilistTracking = screenModel::openAnilistTrackingEditor,
+            onSelectTab = screenModel::selectTab,
+            onSelectSource = screenModel::selectSource,
+            onSelectProviderCandidate = screenModel::selectProviderCandidate,
         )
 
         val onDismissRequest = {

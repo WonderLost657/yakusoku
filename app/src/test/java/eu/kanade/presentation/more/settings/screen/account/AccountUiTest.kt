@@ -34,15 +34,16 @@ class AccountUiTest {
         listOf("Account", "Player", "Library", "Tracking", "Data and storage", "Advanced").forEach {
             compose.onNodeWithText(it, ignoreCase = true).assertDoesNotExist()
         }
-        compose.onAllNodes(hasClickAction()).assertCountEquals(4)
+        compose.onAllNodes(hasClickAction()).assertCountEquals(5)
     }
     @Test fun remainingSettingsDestinationsAreClickable() {
-        var appearance = 0; var security = 0; var about = 0
-        compose.setContent { MaterialTheme { SettingsMenu(AuthState.Guest, {}, { appearance++ }, { security++ }, { about++ }) } }
+        var extensions = 0; var appearance = 0; var security = 0; var about = 0
+        compose.setContent { MaterialTheme { SettingsMenu(AuthState.Guest, {}, { appearance++ }, { security++ }, { about++ }, { extensions++ }) } }
+        compose.onNodeWithText("Extensions").performClick()
         compose.onNodeWithText("Appearance").performClick()
         compose.onNodeWithText("Security and privacy", ignoreCase = true).performClick()
-        compose.onNodeWithText("About").performClick()
-        assertEquals(1, appearance); assertEquals(1, security); assertEquals(1, about)
+        compose.onNodeWithText("About").performScrollTo().performClick()
+        assertEquals(1, extensions); assertEquals(1, appearance); assertEquals(1, security); assertEquals(1, about)
     }
     @Test fun guestHasSignInOptionsAndNoNonfunctionalEditorsOrHealthButton() {
         var signIn = 0; var register = 0

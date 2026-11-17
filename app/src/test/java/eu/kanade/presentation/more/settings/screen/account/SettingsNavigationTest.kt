@@ -42,10 +42,11 @@ class SettingsNavigationTest {
                 if (nav.lastItem == Root) SettingsMainScreen.Content(false) else Text("Destination")
             }
         } }
-        compose.onNodeWithText(label).performClick()
+        compose.onNodeWithText(label).performScrollTo().performClick()
         compose.runOnIdle { assertTrue(expected.isInstance(navigator.lastItem)); assertEquals(2, navigator.items.size) }
     }
     @Test fun accountCardOpensProductionProfileRoute() = check("Guest", SettingsAccountScreen::class.java)
+    @Test fun extensionsOpensExtensionHubRoute() = check("Extensions", eu.kanade.tachiyomi.ui.browse.anime.extension.ExtensionHubScreen::class.java)
     @Test fun appearanceOpensExistingRoute() = check("Appearance", SettingsAppearanceScreen::class.java)
     @Test fun securityOpensExistingRoute() = check("Security and privacy", SettingsSecurityScreen::class.java)
     @Test fun aboutOpensExistingRoute() = check("About", AboutScreen::class.java)
@@ -66,12 +67,14 @@ class SettingsNavigationTest {
         every { manager.state } returns MutableStateFlow(AuthState.Guest)
         Injekt.addSingleton(manager)
         compose.setContent { MaterialTheme { Navigator(Root) { SettingsMainScreen.Content(false) } } }
-        compose.onNodeWithText("Appearance").assertIsDisplayed()
-        compose.onNodeWithText("Theme, colors and display").assertIsDisplayed()
-        compose.onNodeWithText("Security and privacy").assertIsDisplayed()
-        compose.onNodeWithText("App lock and privacy controls").assertIsDisplayed()
-        compose.onNodeWithText("About").assertIsDisplayed()
-        compose.onNodeWithText("Version, licenses and project").assertIsDisplayed()
+        compose.onNodeWithText("Extensions").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Installed providers, repositories and sources").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Appearance").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Theme, colors and display").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Security and privacy").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("App lock and privacy controls").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("About").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Version, licenses and project").performScrollTo().assertIsDisplayed()
 
         listOf("Player", "Tracking", "Data and storage", "Advanced").forEach { legacy ->
             compose.onNodeWithText(legacy, substring = true, ignoreCase = true).assertDoesNotExist()

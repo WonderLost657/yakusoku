@@ -262,11 +262,10 @@ class SearchScreenModelTest {
         val screenSlot = slot<AnimeScreen>()
         coVerify(exactly = 1) { mockNavigator.push(capture(screenSlot)) }
         assertNotNull(screenSlot.captured)
-        assertTrue(screenSlot.captured.fromSource)
     }
 
     @Test
-    fun `resolveAndOpenAnime with AniList candidate resolves by title in AniDB`() = runTest {
+    fun `resolveAndOpenAnime with AniList candidate resolves metadata and opens AnimeScreen directly`() = runTest {
         val screenModel = SearchScreenModel(
             initialQuery = "",
             anilistMetadataService = mockMetadataService,
@@ -289,15 +288,6 @@ class SearchScreenModelTest {
             status = null,
         )
 
-        val matchedAnime = SAnime.create().apply {
-            title = "Fullmetal Alchemist: Brotherhood"
-            url = "1000001234"
-        }
-        coEvery { mockOnlineSource.getSearchAnime(1, "Fullmetal Alchemist: Brotherhood", any()) } returns AnimesPage(
-            listOf(matchedAnime),
-            false,
-        )
-
         val localAnime = mockk<Anime>(relaxed = true)
         every { localAnime.id } returns 777L
         coEvery { mockNetworkToLocalAnime.await(any()) } returns localAnime
@@ -306,16 +296,14 @@ class SearchScreenModelTest {
         screenModel.resolveAndOpenAnime(item, mockNavigator)
         advanceUntilIdle()
 
-        coVerify(exactly = 1) { mockOnlineSource.getSearchAnime(1, "Fullmetal Alchemist: Brotherhood", any()) }
-        coVerify(exactly = 1) { mockNetworkToLocalAnime.await(match { it.url == "1000001234" }) }
+        coVerify(exactly = 1) { mockNetworkToLocalAnime.await(match { it.url == "5114" }) }
         val screenSlot = slot<AnimeScreen>()
         coVerify(exactly = 1) { mockNavigator.push(capture(screenSlot)) }
         assertNotNull(screenSlot.captured)
-        assertTrue(screenSlot.captured.fromSource)
     }
 
     @Test
-    fun `resolveAndOpenAnime with unresolvable title sets error and does not push navigation`() = runTest {
+    fun `resolveAndOpenAnime with unresolvable title opens AnimeScreen metadata-first`() = runTest {
         val screenModel = SearchScreenModel(
             initialQuery = "",
             anilistMetadataService = mockMetadataService,
@@ -338,18 +326,17 @@ class SearchScreenModelTest {
             status = null,
         )
 
-        coEvery { mockOnlineSource.getSearchAnime(1, "Obscure Anime", any()) } returns AnimesPage(
-            emptyList(),
-            false,
-        )
+        val localAnime = mockk<Anime>(relaxed = true)
+        every { localAnime.id } returns 9999L
+        coEvery { mockNetworkToLocalAnime.await(any()) } returns localAnime
 
         val mockNavigator = mockk<Navigator>(relaxed = true)
         screenModel.resolveAndOpenAnime(item, mockNavigator)
         advanceUntilIdle()
 
-        coVerify(exactly = 0) { mockNavigator.push(any<cafe.adriel.voyager.core.screen.Screen>()) }
-        assertNotNull(screenModel.state.value.error)
-        assertTrue(screenModel.state.value.error!!.contains("No streaming source available"))
+        val screenSlot = slot<AnimeScreen>()
+        coVerify(exactly = 1) { mockNavigator.push(capture(screenSlot)) }
+        assertNotNull(screenSlot.captured)
     }
 
     @Test
@@ -411,7 +398,7 @@ class SearchScreenModelTest {
         assertEquals(2, state.results.size)
         // Exact canonical match "Naruto" is placed first
         assertEquals("Naruto", state.results[0].title)
-        assertEquals("animekai_1000003686", state.results[0].id)
+        assertEquals("source_1000003686", state.results[0].id)
         assertEquals("Naruto the Movie: Ninja Clash in the Land of Snow", state.results[1].title)
     }
 
@@ -594,7 +581,6 @@ class SearchScreenModelTest {
         val screenSlot = slot<AnimeScreen>()
         coVerify(exactly = 1) { mockNavigator.push(capture(screenSlot)) }
         assertNotNull(screenSlot.captured)
-        assertTrue(screenSlot.captured.fromSource)
     }
 
     @Test
