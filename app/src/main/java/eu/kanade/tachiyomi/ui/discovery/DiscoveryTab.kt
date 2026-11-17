@@ -56,6 +56,18 @@ import cafe.adriel.voyager.navigator.Navigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import cafe.adriel.voyager.navigator.tab.LocalTabNavigator
 import cafe.adriel.voyager.navigator.tab.TabOptions
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import eu.kanade.presentation.theme.CinematicBadge
+import eu.kanade.presentation.theme.CinematicBadgeVariant
+import eu.kanade.presentation.theme.RatingBadge
+import eu.kanade.presentation.theme.cinematicMotionEnabled
 import eu.kanade.presentation.theme.CinematicEmptyState
 import eu.kanade.presentation.theme.CinematicErrorState
 import eu.kanade.presentation.theme.CinematicIconButton
@@ -133,90 +145,166 @@ data object DiscoveryTab : Tab {
                     val navBarPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
                     val bottomDockPadding = 24.dp
 
-                    when {
-                        state.isLoading -> {
-                            DiscoveryLoadingSkeleton(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .padding(bottom = bottomDockPadding),
-                            )
-                        }
-                        state.error != null && state.items.isEmpty() -> {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .padding(bottom = bottomDockPadding),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                CinematicErrorState(
-                                    message = state.error ?: "Check your network connection and retry.",
-                                    title = "Unable to load discovery",
-                                    onRetry = { screenModel.refresh() },
+                    AnimatedContent(
+                        targetState = state.selectedCategory,
+                        transitionSpec = {
+                            if (cinematicMotionEnabled()) {
+                                (fadeIn(animationSpec = androidx.compose.animation.core.tween(220)) +
+                                    slideInHorizontally(
+                                        animationSpec = androidx.compose.animation.core.spring(
+                                            dampingRatio = 0.82f,
+                                            stiffness = 380f,
+                                        ),
+                                        initialOffsetX = { 40 },
+                                    )).togetherWith(
+                                    fadeOut(animationSpec = androidx.compose.animation.core.tween(150)),
+                                )
+                            } else {
+                                androidx.compose.animation.EnterTransition.None.togetherWith(
+                                    androidx.compose.animation.ExitTransition.None,
                                 )
                             }
-                        }
-                        state.items.isEmpty() -> {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .padding(bottom = bottomDockPadding),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                CinematicEmptyState(
-                                    title = "No anime found",
-                                    subtitle = "Try exploring another category, genre, or season.",
+                        },
+                        label = "discovery_category_transition",
+                        modifier = Modifier.fillMaxSize(),
+                    ) { targetCategory ->
+                        when {
+                            state.isLoading -> {
+                                DiscoveryLoadingSkeleton(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .padding(bottom = bottomDockPadding),
                                 )
                             }
-                        }
-                        else -> {
-                            DiscoveryAdaptiveGrid(
-                                items = state.items,
-                                onItemClick = { item ->
-                                    screenModel.playOrResolveAnime(item, context, navigator, resumePlayback = false)
-                                },
-                                headerContent = if (state.selectedCategory == DiscoveryCategory.RECOMMENDED &&
-                                    state.spotlightHero != null
+                            state.error != null && state.items.isEmpty() -> {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .padding(bottom = bottomDockPadding),
+                                    contentAlignment = Alignment.Center,
                                 ) {
-                                    {
-                                        val featured = state.spotlightHero!!
-                                        Column(
-                                            Modifier.fillMaxWidth().clip(CinematicTokens.ShapeCard)
-                                                .background(MaterialTheme.colorScheme.surfaceContainer),
-                                        ) {
-                                            eu.kanade.presentation.home.HeroArtwork(
-                                                featured,
-                                                Modifier.fillMaxWidth().height(176.dp),
-                                            )
-                                            Column(Modifier.padding(16.dp)) {
-                                                Text(featured.title, style = MaterialTheme.typography.titleLarge)
-                                                Spacer(Modifier.height(8.dp))
-                                                eu.kanade.presentation.theme.CinematicPrimaryButton(
-                                                    text = "View details",
-                                                    onClick = {
-                                                        screenModel.playOrResolveAnime(
-                                                            featured,
-                                                            context,
-                                                            navigator,
-                                                            resumePlayback = false,
-                                                        )
-                                                    },
-                                                )
+                                    CinematicErrorState(
+                                        message = state.error ?: "Check your network connection and retry.",
+                                        title = "Unable to load discovery",
+                                        onRetry = { screenModel.refresh() },
+                                    )
+                                }
+                            }
+                            state.items.isEmpty() -> {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .padding(bottom = bottomDockPadding),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    CinematicEmptyState(
+                                        title = "No anime found",
+                                        subtitle = "Try exploring another category, genre, or season.",
+                                    )
+                                }
+                            }
+                            else -> {
+                                DiscoveryAdaptiveGrid(
+                                    items = state.items,
+                                    onItemClick = { item ->
+                                        screenModel.playOrResolveAnime(item, context, navigator, resumePlayback = false)
+                                    },
+                                    headerContent = if (targetCategory == DiscoveryCategory.RECOMMENDED &&
+                                        state.spotlightHero != null
+                                    ) {
+                                        {
+                                            val featured = state.spotlightHero!!
+                                            Column(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(bottom = 12.dp)
+                                                    .clip(CinematicTokens.ShapeCard)
+                                                    .border(
+                                                        BorderStroke(
+                                                            1.dp,
+                                                            CinematicTokens.specularBorderBrush(0.35f, 0.08f),
+                                                        ),
+                                                        CinematicTokens.ShapeCard,
+                                                    )
+                                                    .background(CinematicTokens.GlassSurface),
+                                            ) {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .height(180.dp),
+                                                ) {
+                                                    eu.kanade.presentation.home.HeroArtwork(
+                                                        featured,
+                                                        Modifier.fillMaxSize(),
+                                                    )
+                                                    Box(
+                                                        Modifier
+                                                            .fillMaxSize()
+                                                            .background(
+                                                                CinematicTokens.heroScrim(
+                                                                    CinematicTokens.GlassSurface,
+                                                                ),
+                                                            ),
+                                                    )
+                                                }
+                                                Column(modifier = Modifier.padding(16.dp)) {
+                                                    Text(
+                                                        text = featured.title,
+                                                        style = CinematicTokens.AnimeTitleLargeStyle,
+                                                        color = CinematicTokens.TextPrimary,
+                                                        maxLines = 2,
+                                                    )
+                                                    Row(
+                                                        modifier = Modifier.padding(top = 6.dp, bottom = 12.dp),
+                                                        verticalAlignment = Alignment.CenterVertically,
+                                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                                    ) {
+                                                        if (!featured.format.isNullOrBlank()) {
+                                                            CinematicBadge(
+                                                                text = featured.format,
+                                                                variant = CinematicBadgeVariant.OUTLINE,
+                                                            )
+                                                        }
+                                                        if (!featured.year.isNullOrBlank()) {
+                                                            CinematicBadge(
+                                                                text = featured.year,
+                                                                variant = CinematicBadgeVariant.SURFACE,
+                                                            )
+                                                        }
+                                                        if (!featured.score.isNullOrBlank()) {
+                                                            RatingBadge(
+                                                                score = featured.score,
+                                                            )
+                                                        }
+                                                    }
+                                                    eu.kanade.presentation.theme.CinematicPrimaryButton(
+                                                        text = "View details",
+                                                        onClick = {
+                                                            screenModel.playOrResolveAnime(
+                                                                featured,
+                                                                context,
+                                                                navigator,
+                                                                resumePlayback = false,
+                                                            )
+                                                        },
+                                                    )
+                                                }
                                             }
                                         }
-                                    }
-                                } else {
-                                    null
-                                },
-                                onLoadMore = { screenModel.loadMore() },
-                                isPaginating = state.isPaginating,
-                                hasNextPage = state.hasNextPage,
-                                contentPadding = PaddingValues(
-                                    start = 16.dp,
-                                    end = 16.dp,
-                                    top = 8.dp,
-                                    bottom = bottomDockPadding,
-                                ),
-                            )
+                                    } else {
+                                        null
+                                    },
+                                    onLoadMore = { screenModel.loadMore() },
+                                    isPaginating = state.isPaginating,
+                                    hasNextPage = state.hasNextPage,
+                                    contentPadding = PaddingValues(
+                                        start = 16.dp,
+                                        end = 16.dp,
+                                        top = 8.dp,
+                                        bottom = bottomDockPadding,
+                                    ),
+                                )
+                            }
                         }
                     }
                 }

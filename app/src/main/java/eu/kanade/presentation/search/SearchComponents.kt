@@ -99,6 +99,10 @@ import eu.kanade.tachiyomi.ui.home.HomeMediaItem
 import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.presentation.core.i18n.stringResource
 
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.ui.focus.onFocusChanged
+
 // =============================================================================
 // 1. Search Header & Interactive Input Module
 // =============================================================================
@@ -113,14 +117,28 @@ fun SearchInputField(
     modifier: Modifier = Modifier,
 ) {
     val focusManager = LocalFocusManager.current
+    var isFocused by remember { mutableStateOf(false) }
+
+    val borderBrush = when {
+        isFilterActive -> CinematicTokens.luminousGlowBrush(CinematicTokens.ElectricViolet, CinematicTokens.CyanHighlight)
+        isFocused -> CinematicTokens.luminousGlowBrush(CinematicTokens.PrimaryCoral, CinematicTokens.ElectricViolet)
+        else -> CinematicTokens.specularBorderBrush(0.32f, 0.08f, 0.22f)
+    }
+
+    val elevation by androidx.compose.animation.core.animateDpAsState(
+        targetValue = if (isFocused) 8.dp else 2.dp,
+        animationSpec = androidx.compose.animation.core.spring(
+            dampingRatio = 0.8f,
+            stiffness = 350f,
+        ),
+        label = "search_elevation",
+    )
 
     Surface(
         shape = CinematicTokens.ShapePill,
         color = CinematicTokens.GlassSurface,
-        border = BorderStroke(
-            1.dp,
-            if (isFilterActive) CinematicTokens.luminousGlowBrush() else CinematicTokens.specularBorderBrush(0.32f, 0.08f, 0.22f),
-        ),
+        border = BorderStroke(1.dp, borderBrush),
+        shadowElevation = elevation,
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 6.dp),
@@ -136,7 +154,11 @@ fun SearchInputField(
             Icon(
                 imageVector = Icons.Outlined.Search,
                 contentDescription = "Search",
-                tint = if (isFilterActive) CinematicTokens.ElectricViolet else CinematicTokens.PrimaryCoral,
+                tint = when {
+                    isFilterActive -> CinematicTokens.ElectricViolet
+                    isFocused -> CinematicTokens.PrimaryCoral
+                    else -> CinematicTokens.TextSecondary
+                },
                 modifier = Modifier.size(20.dp),
             )
 
@@ -172,11 +194,17 @@ fun SearchInputField(
                             onSearch()
                         },
                     ),
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .onFocusChanged { isFocused = it.isFocused },
                 )
             }
 
-            if (query.isNotEmpty()) {
+            AnimatedVisibility(
+                visible = query.isNotEmpty(),
+                enter = fadeIn() + scaleIn(),
+                exit = fadeOut() + scaleOut(),
+            ) {
                 CinematicIconButton(
                     icon = Icons.Outlined.Close,
                     contentDescription = "Clear search",

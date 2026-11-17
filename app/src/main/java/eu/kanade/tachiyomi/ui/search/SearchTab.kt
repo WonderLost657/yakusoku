@@ -39,6 +39,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.animation.togetherWith
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -126,30 +127,51 @@ data class SearchTab(
 
             // Results Container
             Box(modifier = Modifier.fillMaxSize()) {
-                when {
-                    state.isLoading -> {
-                        SearchLoadingSkeleton()
-                    }
-                    state.error != null -> {
-                        eu.kanade.presentation.home.HomeErrorState(
-                            message = "Couldn’t load search results.",
-                            onRetry = screenModel::search,
-                        )
-                    }
-                    displayedItems.isEmpty() -> {
-                        SearchEmptyState(
-                            message = state.error ?: "No anime results found",
-                            onReset = {
-                                screenModel.resetFilters()
-                                screenModel.updateQuery("")
-                            },
-                        )
-                    }
-                    else -> {
-                        SearchAnimeGrid(
-                            items = displayedItems,
-                            onItemClick = { screenModel.resolveAndOpenAnime(it, navigator) },
-                        )
+                val searchStateKey = when {
+                    state.isLoading -> 0
+                    state.error != null -> 1
+                    displayedItems.isEmpty() -> 2
+                    else -> 3
+                }
+                androidx.compose.animation.AnimatedContent(
+                    targetState = searchStateKey,
+                    transitionSpec = {
+                        if (eu.kanade.presentation.theme.cinematicMotionEnabled()) {
+                            androidx.compose.animation.fadeIn(animationSpec = androidx.compose.animation.core.tween(200))
+                                .togetherWith(androidx.compose.animation.fadeOut(animationSpec = androidx.compose.animation.core.tween(150)))
+                        } else {
+                            androidx.compose.animation.EnterTransition.None
+                                .togetherWith(androidx.compose.animation.ExitTransition.None)
+                        }
+                    },
+                    label = "search_results_transition",
+                    modifier = Modifier.fillMaxSize(),
+                ) { key ->
+                    when (key) {
+                        0 -> {
+                            SearchLoadingSkeleton()
+                        }
+                        1 -> {
+                            eu.kanade.presentation.home.HomeErrorState(
+                                message = "Couldn’t load search results.",
+                                onRetry = screenModel::search,
+                            )
+                        }
+                        2 -> {
+                            SearchEmptyState(
+                                message = state.error ?: "No anime results found",
+                                onReset = {
+                                    screenModel.resetFilters()
+                                    screenModel.updateQuery("")
+                                },
+                            )
+                        }
+                        else -> {
+                            SearchAnimeGrid(
+                                items = displayedItems,
+                                onItemClick = { screenModel.resolveAndOpenAnime(it, navigator) },
+                            )
+                        }
                     }
                 }
             }

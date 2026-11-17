@@ -244,7 +244,7 @@ data object HomeTab : Tab {
                             // 5. Top Rated / Popular Anime (Ranked numbers)
                             if (state.popular.isNotEmpty()) {
                                 item(key = "popular") {
-                                    AnimeContentRail(
+                                    AnimeRankedContentRail(
                                         title = stringResource(AYMR.strings.home_popular),
                                         items = state.popular,
                                         onItemClick = { item ->

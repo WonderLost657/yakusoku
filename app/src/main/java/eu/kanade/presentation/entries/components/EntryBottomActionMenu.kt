@@ -7,6 +7,8 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -301,8 +303,14 @@ fun LibraryBottomActionMenu(
 ) {
     AnimatedVisibility(
         visible = visible,
-        enter = expandVertically(animationSpec = tween(delayMillis = 300)),
-        exit = shrinkVertically(animationSpec = tween()),
+        enter = slideInVertically(
+            animationSpec = androidx.compose.animation.core.spring(dampingRatio = 0.8f, stiffness = 380f),
+            initialOffsetY = { it },
+        ) + fadeIn(),
+        exit = slideOutVertically(
+            animationSpec = androidx.compose.animation.core.spring(dampingRatio = 0.85f, stiffness = 400f),
+            targetOffsetY = { it },
+        ) + fadeOut(),
     ) {
         val scope = rememberCoroutineScope()
         Surface(
@@ -311,7 +319,12 @@ fun LibraryBottomActionMenu(
                 bottomEnd = ZeroCornerSize,
                 bottomStart = ZeroCornerSize,
             ),
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            color = eu.kanade.presentation.theme.CinematicTokens.GlassSurface,
+            border = androidx.compose.foundation.BorderStroke(
+                1.dp,
+                eu.kanade.presentation.theme.CinematicTokens.specularBorderBrush(0.35f, 0.08f),
+            ),
+            shadowElevation = eu.kanade.presentation.theme.CinematicTokens.ElevationMenu,
         ) {
             val haptic = LocalHapticFeedback.current
             val confirm = remember { mutableStateListOf(false, false, false, false, false) }

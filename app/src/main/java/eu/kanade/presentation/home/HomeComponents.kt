@@ -258,6 +258,22 @@ fun AnimeHeroSlide(
     }
     Box(modifier = modifier.fillMaxWidth().heightIn(min = stageHeight)) {
         HeroArtwork(item, Modifier.fillMaxWidth().height(stageHeight).align(Alignment.TopCenter))
+        // Artwork-driven ambient backlight mesh
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(stageHeight)
+                .align(Alignment.TopCenter)
+                .background(
+                    androidx.compose.ui.graphics.Brush.radialGradient(
+                        colors = listOf(
+                            CinematicTokens.ElectricViolet.copy(alpha = 0.24f),
+                            CinematicTokens.PrimaryCoral.copy(alpha = 0.12f),
+                            Color.Transparent,
+                        ),
+                    ),
+                ),
+        )
         Box(Modifier.matchParentSize().background(CinematicTokens.heroScrim(MaterialTheme.colorScheme.background)))
         Column(
             Modifier.fillMaxWidth().padding(top = maxOf(88.dp, stageHeight * 0.52f))
@@ -268,16 +284,30 @@ fun AnimeHeroSlide(
                 style = CinematicTokens.DisplayHeroMobileStyle,
                 color = CinematicTokens.TextPrimary,
             )
-            val metadata = listOfNotNull(item.format, item.year).filter { it.isNotBlank() }.joinToString(" • ")
-            if (metadata.isNotEmpty()) {
-                Text(
-                    metadata,
-                    style = CinematicTokens.BodySmallStyle,
-                    color = CinematicTokens.TextSecondary,
-                    modifier = Modifier.padding(top = 4.dp),
-                )
+            Row(
+                modifier = Modifier.padding(top = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                if (!item.format.isNullOrBlank()) {
+                    CinematicBadge(
+                        text = item.format,
+                        variant = CinematicBadgeVariant.OUTLINE,
+                    )
+                }
+                if (!item.year.isNullOrBlank()) {
+                    CinematicBadge(
+                        text = item.year,
+                        variant = CinematicBadgeVariant.SURFACE,
+                    )
+                }
+                if (!item.score.isNullOrBlank()) {
+                    RatingBadge(
+                        score = item.score,
+                    )
+                }
             }
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(14.dp))
             androidx.compose.foundation.layout.FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),

@@ -89,6 +89,8 @@ import eu.kanade.domain.entries.anime.model.hasCustomBackground
 import eu.kanade.domain.entries.anime.model.hasCustomCover
 import eu.kanade.presentation.components.DropdownMenu
 import eu.kanade.presentation.entries.components.DotSeparatorText
+import eu.kanade.presentation.theme.CinematicBadge
+import eu.kanade.presentation.theme.CinematicBadgeVariant
 import eu.kanade.presentation.theme.CinematicGenreChip
 import eu.kanade.presentation.theme.CinematicPosterCard
 import eu.kanade.presentation.theme.CinematicPrimaryButton
@@ -140,7 +142,7 @@ fun AnimeInfoBox(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(280.dp),
+                .height(300.dp),
         ) {
             AsyncImage(
                 model = ImageRequest.Builder(LocalContext.current)
@@ -159,6 +161,21 @@ fun AnimeInfoBox(
                         drawRect(brush = CinematicTokens.heroScrim(scrimColor))
                     }
                     .alpha(1f),
+            )
+            // Artwork-driven ambient backlight glow mesh
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .background(
+                        androidx.compose.ui.graphics.Brush.radialGradient(
+                            colors = listOf(
+                                CinematicTokens.ElectricViolet.copy(alpha = 0.28f),
+                                CinematicTokens.PrimaryCoral.copy(alpha = 0.14f),
+                                Color.Transparent,
+                            ),
+                            radius = 600f,
+                        ),
+                    ),
             )
         }
 
@@ -631,14 +648,28 @@ private fun ColumnScope.AnimeContentInfo(
         textAlign = textAlign,
     )
 
-    val essentialMetadata = listOfNotNull(anilistMedia?.format, anilistMedia?.seasonYear?.toString())
-    if (essentialMetadata.isNotEmpty()) {
-        Text(
-            essentialMetadata.joinToString(" • "),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = 4.dp),
-        )
+    Row(
+        modifier = Modifier.padding(top = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        if (!anilistMedia?.format.isNullOrBlank()) {
+            CinematicBadge(
+                text = anilistMedia.format,
+                variant = CinematicBadgeVariant.OUTLINE,
+            )
+        }
+        if (anilistMedia?.seasonYear != null) {
+            CinematicBadge(
+                text = anilistMedia.seasonYear.toString(),
+                variant = CinematicBadgeVariant.SURFACE,
+            )
+        }
+        if (anilistMedia?.averageScore != null && anilistMedia.averageScore > 0) {
+            RatingBadge(
+                score = "${anilistMedia.averageScore}%",
+            )
+        }
     }
     var metadataExpanded by rememberSaveable { mutableStateOf(false) }
     androidx.compose.material3.TextButton(onClick = { metadataExpanded = !metadataExpanded }) {

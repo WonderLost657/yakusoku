@@ -39,6 +39,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.NotificationsActive
@@ -145,69 +150,92 @@ data object ScheduleTab : Tab {
 
             // Main Content Area
             Box(modifier = Modifier.fillMaxSize()) {
-                when {
-                    state.isLoading -> {
-                        ScheduleLoadingSkeleton()
-                    }
-                    state.error != null -> {
-                        HomeErrorState(
-                            message = state.error!!,
-                            onRetry = { screenModel.retry() },
-                        )
-                    }
-                    state.episodes.isEmpty() && state.premieres.isEmpty() -> {
-                        ScheduleEmptyState(
-                            onReturnToToday = if (!state.isToday) {
-                                { screenModel.selectToday() }
-                            } else {
-                                null
-                            },
-                        )
-                    }
-                    else -> {
-                        LazyColumn(
-                            modifier = Modifier.fillMaxSize(),
-                        ) {
-                            // Premieres section
-                            if (state.premieres.isNotEmpty()) {
-                                item(key = "premieres_header") {
-                                    ScheduleSectionHeader(
-                                        title = stringResource(AYMR.strings.schedule_premieres_title),
-                                        badgeText = "${state.premieres.size} PREMIERES",
-                                    )
+                AnimatedContent(
+                    targetState = state.selectedDate,
+                    transitionSpec = {
+                        if (eu.kanade.presentation.theme.cinematicMotionEnabled()) {
+                            (fadeIn(animationSpec = androidx.compose.animation.core.tween(220)) +
+                                slideInHorizontally(
+                                    animationSpec = androidx.compose.animation.core.spring(
+                                        dampingRatio = 0.82f,
+                                        stiffness = 380f,
+                                    ),
+                                    initialOffsetX = { 50 },
+                                )).togetherWith(
+                                fadeOut(animationSpec = androidx.compose.animation.core.tween(150)),
+                            )
+                        } else {
+                            androidx.compose.animation.EnterTransition.None
+                                .togetherWith(androidx.compose.animation.ExitTransition.None)
+                        }
+                    },
+                    label = "schedule_date_transition",
+                    modifier = Modifier.fillMaxSize(),
+                ) { _ ->
+                    when {
+                        state.isLoading -> {
+                            ScheduleLoadingSkeleton()
+                        }
+                        state.error != null -> {
+                            HomeErrorState(
+                                message = state.error!!,
+                                onRetry = { screenModel.retry() },
+                            )
+                        }
+                        state.episodes.isEmpty() && state.premieres.isEmpty() -> {
+                            ScheduleEmptyState(
+                                onReturnToToday = if (!state.isToday) {
+                                    { screenModel.selectToday() }
+                                } else {
+                                    null
+                                },
+                            )
+                        }
+                        else -> {
+                            LazyColumn(
+                                modifier = Modifier.fillMaxSize(),
+                            ) {
+                                // Premieres section
+                                if (state.premieres.isNotEmpty()) {
+                                    item(key = "premieres_header") {
+                                        ScheduleSectionHeader(
+                                            title = stringResource(AYMR.strings.schedule_premieres_title),
+                                            badgeText = "${state.premieres.size} PREMIERES",
+                                        )
+                                    }
+                                    items(
+                                        items = state.premieres,
+                                        key = { "prem_${it.id}" },
+                                    ) { item ->
+                                        ScheduleEpisodeCard(
+                                            item = item,
+                                            onClick = { screenModel.resolveAndOpenAnime(item, navigator) },
+                                        )
+                                    }
                                 }
-                                items(
-                                    items = state.premieres,
-                                    key = { "prem_${it.id}" },
-                                ) { item ->
-                                    ScheduleEpisodeCard(
-                                        item = item,
-                                        onClick = { screenModel.resolveAndOpenAnime(item, navigator) },
-                                    )
-                                }
-                            }
 
-                            // Upcoming episodes section
-                            if (state.episodes.isNotEmpty()) {
-                                item(key = "episodes_header") {
-                                    ScheduleSectionHeader(
-                                        title = stringResource(AYMR.strings.schedule_episodes_title),
-                                        badgeText = "${state.episodes.size} EPISODES",
-                                    )
+                                // Upcoming episodes section
+                                if (state.episodes.isNotEmpty()) {
+                                    item(key = "episodes_header") {
+                                        ScheduleSectionHeader(
+                                            title = stringResource(AYMR.strings.schedule_episodes_title),
+                                            badgeText = "${state.episodes.size} EPISODES",
+                                        )
+                                    }
+                                    items(
+                                        items = state.episodes,
+                                        key = { "ep_${it.id}" },
+                                    ) { item ->
+                                        ScheduleEpisodeCard(
+                                            item = item,
+                                            onClick = { screenModel.resolveAndOpenAnime(item, navigator) },
+                                        )
+                                    }
                                 }
-                                items(
-                                    items = state.episodes,
-                                    key = { "ep_${it.id}" },
-                                ) { item ->
-                                    ScheduleEpisodeCard(
-                                        item = item,
-                                        onClick = { screenModel.resolveAndOpenAnime(item, navigator) },
-                                    )
-                                }
-                            }
 
-                            item(key = "bottom_space") {
-                                Spacer(modifier = Modifier.height(24.dp))
+                                item(key = "bottom_space") {
+                                    Spacer(modifier = Modifier.height(24.dp))
+                                }
                             }
                         }
                     }
