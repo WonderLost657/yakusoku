@@ -23,7 +23,6 @@ import cafe.adriel.voyager.core.model.screenModelScope
 import cafe.adriel.voyager.navigator.Navigator
 import eu.kanade.domain.entries.anime.model.toDomainAnime
 import eu.kanade.domain.schedule.service.AiringNotificationPreferences
-import eu.kanade.tachiyomi.animesource.builtin.animekai.AnimeKaiSource
 import eu.kanade.tachiyomi.animesource.model.SAnime
 import eu.kanade.tachiyomi.data.notification.airing.EpisodeAiringNotificationJob
 import eu.kanade.tachiyomi.metadata.anilist.AnilistAiringEpisode
@@ -258,14 +257,16 @@ class ScheduleScreenModel(
     fun resolveAndOpenAnime(item: ScheduleEpisodeItem, navigator: Navigator) {
         modelScope.launch {
             try {
-                val animeKai = sourceManager.get(AnimeKaiSource.ID) as? AnimeKaiSource ?: AnimeKaiSource()
-                val searchResult = withContext(ioDispatcher) {
-                    animeKai.getSearchAnime(1, item.title, animeKai.getFilterList())
-                }
+                val onlineSource = sourceManager.getOnlineSources().firstOrNull()
+                val matchedAnime = if (onlineSource != null) {
+                    val searchResult = withContext(ioDispatcher) {
+                        onlineSource.getSearchAnime(1, item.title, onlineSource.getFilterList())
+                    }
+                    searchResult.animes.firstOrNull()
+                } else null
 
-                val matchedAnime = searchResult.animes.firstOrNull()
-                if (matchedAnime != null) {
-                    val localAnime = networkToLocalAnime.await(matchedAnime.toDomainAnime(AnimeKaiSource.ID))
+                if (matchedAnime != null && onlineSource != null) {
+                    val localAnime = networkToLocalAnime.await(matchedAnime.toDomainAnime(onlineSource.id))
                     navigator.push(AnimeScreen(localAnime.id, fromSource = true))
                 } else {
                     navigator.push(SearchTab(initialQuery = item.title))

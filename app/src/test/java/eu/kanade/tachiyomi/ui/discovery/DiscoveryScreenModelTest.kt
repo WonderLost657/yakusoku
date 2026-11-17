@@ -19,7 +19,7 @@ package eu.kanade.tachiyomi.ui.discovery
 import android.content.Context
 import cafe.adriel.voyager.navigator.Navigator
 import eu.kanade.domain.recommendation.service.RecommendationPreferences
-import eu.kanade.tachiyomi.animesource.builtin.animekai.AnimeKaiSource
+import eu.kanade.tachiyomi.animesource.online.AnimeHttpSource
 import eu.kanade.tachiyomi.animesource.model.AnimesPage
 import eu.kanade.tachiyomi.animesource.model.SAnime
 import kotlinx.coroutines.flow.flowOf
@@ -78,7 +78,7 @@ class DiscoveryScreenModelTest {
     private val mockDismissedPreference = mockk<Preference<Set<String>>>(relaxed = true)
     private val mockNavigator = mockk<Navigator>(relaxed = true)
     private val mockContext = mockk<Context>(relaxed = true)
-    private val mockAnimeKaiSource = mockk<AnimeKaiSource>(relaxed = true)
+    private val mockOnlineSource = mockk<AnimeHttpSource>(relaxed = true)
 
     private lateinit var repository: CandidateCatalogRepository
     private lateinit var screenModel: DiscoveryScreenModel
@@ -153,7 +153,8 @@ class DiscoveryScreenModelTest {
         coEvery { mockGetLibraryAnime.await() } returns emptyList()
         coEvery { mockGetAnimeHistory.await(any()) } returns emptyList()
         every { mockGetAnimeHistory.subscribe(any()) } returns flowOf(emptyList())
-        every { mockSourceManager.get(AnimeKaiSource.ID) } returns mockAnimeKaiSource
+        every { mockSourceManager.getOnlineSources() } returns listOf(mockOnlineSource)
+        every { mockSourceManager.get(any()) } returns mockOnlineSource
 
         coEvery {
             mockMetadataService.getCuratedAnime(any(), any(), any())

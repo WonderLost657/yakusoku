@@ -19,7 +19,7 @@ package eu.kanade.tachiyomi.ui.entries.anime
 import cafe.adriel.voyager.navigator.Navigator
 import eu.kanade.domain.entries.anime.interactor.UpdateAnime
 import eu.kanade.domain.entries.anime.model.toDomainAnime
-import eu.kanade.tachiyomi.animesource.builtin.animekai.AnimeKaiSource
+import eu.kanade.tachiyomi.animesource.online.AnimeHttpSource
 import eu.kanade.tachiyomi.animesource.model.AnimesPage
 import eu.kanade.tachiyomi.animesource.model.SAnime
 import eu.kanade.tachiyomi.metadata.anilist.AnilistMetadataService
@@ -63,7 +63,8 @@ class AnimeMetadataPersistenceVerificationTest {
     private lateinit var updateAnime: UpdateAnime
     private lateinit var networkToLocalAnime: NetworkToLocalAnime
     private lateinit var mockMetadataService: AnilistMetadataService
-    private lateinit var mockAnimeKaiSource: AnimeKaiSource
+    private val TEST_SOURCE_ID = 1571236147208399860L
+    private lateinit var mockOnlineSource: AnimeHttpSource
 
     @BeforeEach
     fun setup() {
@@ -74,9 +75,11 @@ class AnimeMetadataPersistenceVerificationTest {
         updateAnime = UpdateAnime(animeRepository, fetchInterval)
         networkToLocalAnime = NetworkToLocalAnime(animeRepository, sourceManager)
         mockMetadataService = mockk(relaxed = true)
-        mockAnimeKaiSource = mockk<AnimeKaiSource>(relaxed = true)
-        coEvery { sourceManager.get(AnimeKaiSource.ID) } returns mockAnimeKaiSource
-        coEvery { sourceManager.getOrStub(AnimeKaiSource.ID) } returns mockAnimeKaiSource
+        mockOnlineSource = mockk<AnimeHttpSource>(relaxed = true)
+        coEvery { mockOnlineSource.id } returns TEST_SOURCE_ID
+        coEvery { sourceManager.get(TEST_SOURCE_ID) } returns mockOnlineSource
+        coEvery { sourceManager.getOrStub(TEST_SOURCE_ID) } returns mockOnlineSource
+        coEvery { sourceManager.getOnlineSources() } returns listOf(mockOnlineSource)
     }
 
     @AfterEach
@@ -90,10 +93,10 @@ class AnimeMetadataPersistenceVerificationTest {
         val networkAnime = Anime.create().copy(
             url = "/anime/pokemon-1",
             title = "Pocket Monsters",
-            source = AnimeKaiSource.ID,
+            source = TEST_SOURCE_ID,
         ).withAnilistId(confirmedId)
 
-        coEvery { animeRepository.getAnimeByUrlAndSourceId(networkAnime.url, AnimeKaiSource.ID) } returns null
+        coEvery { animeRepository.getAnimeByUrlAndSourceId(networkAnime.url, TEST_SOURCE_ID) } returns null
         coEvery { animeRepository.insertAnime(any()) } returns 101L
 
         val local = networkToLocalAnime.await(networkAnime)
@@ -113,17 +116,17 @@ class AnimeMetadataPersistenceVerificationTest {
             id = 50L,
             url = "/anime/pokemon-existing",
             title = "Pocket Monsters (1997)",
-            source = AnimeKaiSource.ID,
+            source = TEST_SOURCE_ID,
             favorite = true,
         ).withAnilistId(existingConfirmedId)
 
         val incomingNetwork = Anime.create().copy(
             url = "/anime/pokemon-existing",
             title = "Pokemon Network",
-            source = AnimeKaiSource.ID,
+            source = TEST_SOURCE_ID,
         ) // Unconfirmed network metadata must retain the existing confirmed identity.
 
-        coEvery { animeRepository.getAnimeByUrlAndSourceId(incomingNetwork.url, AnimeKaiSource.ID) } returns existingLocal
+        coEvery { animeRepository.getAnimeByUrlAndSourceId(incomingNetwork.url, TEST_SOURCE_ID) } returns existingLocal
 
         val result = networkToLocalAnime.await(incomingNetwork)
 
@@ -134,7 +137,7 @@ class AnimeMetadataPersistenceVerificationTest {
 
     @Test
     fun `conflicting confirmed network identity is rejected without changing local identity`() = runTest {
-        val existing = Anime.create().copy(id = 50, source = AnimeKaiSource.ID, url = "/anime/pokemon-existing").withAnilistId(527)
+        val existing = Anime.create().copy(id = 50, source = TEST_SOURCE_ID, url = "/anime/pokemon-existing").withAnilistId(527)
         val incoming = existing.copy(id = -1).withAnilistId(9999)
         coEvery { animeRepository.getAnimeByUrlAndSourceId(incoming.url, incoming.source) } returns existing
         val failure = runCatching { networkToLocalAnime.await(incoming) }.exceptionOrNull()
@@ -152,7 +155,7 @@ class AnimeMetadataPersistenceVerificationTest {
             id = targetId,
             url = "/anime/target",
             title = "Target Anime",
-            source = AnimeKaiSource.ID,
+            source = TEST_SOURCE_ID,
         )
 
         val updatedAnime = localAnime.withAnilistId(confirmedId)
@@ -174,7 +177,7 @@ class AnimeMetadataPersistenceVerificationTest {
             id = targetId,
             url = "/anime/fail-target",
             title = "Fail Target",
-            source = AnimeKaiSource.ID,
+            source = TEST_SOURCE_ID,
         )
 
         val updatedAnime = localAnime.withAnilistId(confirmedId)
@@ -230,10 +233,10 @@ class AnimeMetadataPersistenceVerificationTest {
             id = 701L,
             url = "1000004979",
             title = "Steel Ball Run",
-            source = AnimeKaiSource.ID,
+            source = TEST_SOURCE_ID,
         ).withAnilistId(sharedAnilistId)
 
-        coEvery { animeRepository.getAnimeByUrlAndSourceId("1000004979", AnimeKaiSource.ID) } returns localAnime
+        coEvery { animeRepository.getAnimeByUrlAndSourceId("1000004979", TEST_SOURCE_ID) } returns localAnime
 
         val mockSearchNavigator = mockk<Navigator>(relaxed = true)
         val mockHomeNavigator = mockk<Navigator>(relaxed = true)
@@ -262,7 +265,7 @@ class AnimeMetadataPersistenceVerificationTest {
             id = 801L,
             url = "/anime/reloaded",
             title = "Reloaded Anime",
-            source = AnimeKaiSource.ID,
+            source = TEST_SOURCE_ID,
         ).withAnilistId(confirmedId)
 
         coEvery { animeRepository.getAnimeById(801L) } returns anime

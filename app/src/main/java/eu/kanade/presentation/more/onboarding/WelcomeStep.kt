@@ -81,7 +81,7 @@ internal class WelcomeStep(
             }
 
             Text(
-                text = "Your standalone cinematic anime streaming application featuring native AnimeKai catalog, AniList tracking, and local library management.",
+                text = "Your standalone cinematic anime streaming application featuring extensible catalog sources, AniList tracking, and local library management.",
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.secondaryItemAlpha(),
             )
@@ -93,7 +93,7 @@ internal class WelcomeStep(
             FeatureItem(
                 icon = Icons.Outlined.VideoLibrary,
                 title = "High-Quality Anime Streaming",
-                description = "Direct streaming powered by AnimeKai with native MPV hardware-accelerated playback.",
+                description = "Cinematic streaming powered by extensible sources with native MPV hardware-accelerated playback.",
             )
 
             FeatureItem(

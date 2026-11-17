@@ -36,18 +36,18 @@ class AnimeExtensionStoreRepositoryImpl(
     }
 
     override suspend fun refreshAll() {
-        try {
-            handler.awaitList { extension_storeQueries.getAll() }.forEach { store ->
-                service.fetch(store.index_url)
-                    .mapCatching { upsert(it) }
-                    .onFailure {
-                        logcat(LogPriority.ERROR, it) {
-                            "Failed to refresh extension store '${store.name} (${store.index_url})'"
-                        }
+        val stores = handler.awaitList { extension_storeQueries.getAll() }
+        val refreshResults = stores.map { store ->
+            service.fetch(store.index_url)
+                .mapCatching { upsert(it) }
+                .onFailure {
+                    logcat(LogPriority.ERROR, it) {
+                        "Failed to refresh extension store '${store.name} (${store.index_url})'"
                     }
-            }
-        } catch (e: Exception) {
-            logcat(LogPriority.ERROR, e)
+                }
+        }
+        if (refreshResults.isNotEmpty() && refreshResults.all { it.isFailure }) {
+            throw refreshResults.firstNotNullOf { it.exceptionOrNull() }
         }
     }
 
@@ -67,24 +67,25 @@ class AnimeExtensionStoreRepositoryImpl(
     }
 
     override suspend fun fetchExtensions(): List<AnimeExtension.Available> {
-        return try {
-            supervisorScope {
-                handler.awaitList { extension_storeQueries.getAll(::extensionStoreMapper) }.map { store ->
-                    async {
-                        service.getExtensions(store).onFailure {
-                            this@AnimeExtensionStoreRepositoryImpl.logcat(LogPriority.ERROR, it) {
-                                "Failed to fetch extensions for store '${store.name} (${store.indexUrl})'"
-                            }
+        val stores = handler.awaitList { extension_storeQueries.getAll(::extensionStoreMapper) }
+        if (stores.isEmpty()) return emptyList()
+
+        val results = supervisorScope {
+            stores.map { store ->
+                async {
+                    service.getExtensions(store).onFailure {
+                        logcat(LogPriority.ERROR, it) {
+                            "Failed to fetch extensions for store '${store.name} (${store.indexUrl})'"
                         }
                     }
                 }
-                    .awaitAll()
-                    .flatMap { it.getOrDefault(emptyList()) }
             }
-        } catch (e: Exception) {
-            logcat(LogPriority.ERROR, e)
-            emptyList()
+                .awaitAll()
         }
+        if (results.all { it.isFailure }) {
+            throw results.firstNotNullOf { it.exceptionOrNull() }
+        }
+        return results.flatMap { it.getOrDefault(emptyList()) }
     }
 
     override suspend fun getAll(): List<AnimeExtensionStore> {

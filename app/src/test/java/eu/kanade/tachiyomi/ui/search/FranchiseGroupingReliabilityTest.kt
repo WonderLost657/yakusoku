@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.ui.search
 
-import eu.kanade.tachiyomi.animesource.builtin.animekai.AnimeKaiSource
+import eu.kanade.tachiyomi.animesource.online.AnimeHttpSource
 import eu.kanade.tachiyomi.animesource.model.*
 import eu.kanade.tachiyomi.metadata.anilist.*
 import eu.kanade.tachiyomi.ui.home.HomeMediaItem
@@ -42,15 +42,16 @@ class FranchiseGroupingReliabilityTest {
         val dispatcher = UnconfinedTestDispatcher(testScheduler); Dispatchers.setMain(dispatcher)
         try {
             val api = api(); coEvery { api.searchAnime(any(), any(), any()) } returns media
-            val source = mockk<AnimeKaiSource> {
+            val source = mockk<AnimeHttpSource> {
                 every { getFilterList() } returns AnimeFilterList()
                 coEvery { getSearchAnime(any(), any(), any()) } returns AnimesPage(media.map { m -> SAnime.create().apply {
                     url = "fixture/provider-${m.id}"; title = m.preferredTitle; status = SAnime.COMPLETED
                 } }, false)
-                coEvery { getHomeFeed(any()) } throws IllegalStateException("No fixture home feed")
             }
             coEvery { api.getCuratedAnime(any(), any(), any()) } returns emptyList()
-            val sources = mockk<AnimeSourceManager> { every { get(AnimeKaiSource.ID) } returns source }
+            val sources = mockk<AnimeSourceManager>()
+            every { sources.getOnlineSources() } returns listOf(source)
+            every { sources.get(any()) } returns source
             val model = SearchScreenModel(initialQuery = "A Returner's Magic Should Be Special", anilistMetadataService = api,
                 sourceManager = sources, networkToLocalAnime = mockk<NetworkToLocalAnime>(), ioDispatcher = dispatcher, scope = this)
             advanceUntilIdle()
@@ -131,13 +132,15 @@ class FranchiseGroupingReliabilityTest {
 
     private fun searchModel(api: AnilistMetadataService, query: String, dispatcher: kotlinx.coroutines.CoroutineDispatcher, scope: CoroutineScope,
                             provider: List<SAnime> = emptyList()): SearchScreenModel {
-        val source = mockk<AnimeKaiSource> {
+        val source = mockk<AnimeHttpSource> {
             every { getFilterList() } returns AnimeFilterList()
             coEvery { getSearchAnime(any(), any(), any()) } returns AnimesPage(provider, false)
-            coEvery { getHomeFeed(any()) } throws IllegalStateException("No fixture home feed")
         }
         coEvery { api.getCuratedAnime(any(), any(), any()) } returns emptyList()
-        return SearchScreenModel(query, api, mockk { every { get(AnimeKaiSource.ID) } returns source }, mockk(),
+        val sources = mockk<AnimeSourceManager>()
+        every { sources.getOnlineSources() } returns listOf(source)
+        every { sources.get(any()) } returns source
+        return SearchScreenModel(query, api, sources, mockk(),
             ioDispatcher = dispatcher, scope = scope)
     }
     @Test fun `missing initial AniList identities reconcile after asynchronous metadata arrives`() = runTest {
@@ -190,7 +193,7 @@ class FranchiseGroupingReliabilityTest {
 
     @Test fun `Japanese provider title resolves only to its inspected canonical installment`() = runTest {
         val graph = FranchiseGraphTraverser(api()).traverse(163142)
-        val source = mockk<AnimeKaiSource> {
+        val source = mockk<AnimeHttpSource> {
             every { getFilterList() } returns AnimeFilterList()
             coEvery { getSearchAnime(any(), any(), any()) } returns AnimesPage(listOf(SAnime.create().apply {
                 title = media[1].nativeTitle!!; url = "fixture/japanese-season2"
@@ -202,7 +205,7 @@ class FranchiseGroupingReliabilityTest {
     @Test fun `synonym shared by both inspected seasons cannot prove a provider installment identity`() = runTest {
         val shared = media[0].allTitles().intersect(media[1].allTitles().toSet()).single()
         val graph = FranchiseGraphTraverser(api()).traverse(163142)
-        val source = mockk<AnimeKaiSource> {
+        val source = mockk<AnimeHttpSource> {
             every { getFilterList() } returns AnimeFilterList()
             coEvery { getSearchAnime(any(), any(), any()) } returns AnimesPage(listOf(SAnime.create().apply {
                 title = shared; url = "fixture/ambiguous-season"

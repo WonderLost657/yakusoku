@@ -17,7 +17,6 @@
 package eu.kanade.tachiyomi.ui.search
 
 import androidx.compose.runtime.Immutable
-import eu.kanade.tachiyomi.animesource.builtin.animekai.AnimeKaiFilters
 import eu.kanade.tachiyomi.animesource.model.AnimeFilterList
 
 enum class FilterCategory(val displayName: String) {
@@ -58,7 +57,7 @@ data class SearchFilterState(
     fun toActiveFilterItems(): List<ActiveFilterItem> {
         val list = mutableListOf<ActiveFilterItem>()
         if (sort != "default" && sort.isNotBlank()) {
-            val sortLabel = AnimeKaiFilters.SORTS.find { it.second == sort }?.first ?: sort
+            val sortLabel = AnimeSearchFilters.SORTS.find { it.second == sort }?.first ?: sort
             list.add(ActiveFilterItem(FilterCategory.SORT, sort, sortLabel))
         }
         genres.forEach { name ->
@@ -86,41 +85,41 @@ data class SearchFilterState(
     }
 
     fun toAnimeFilterList(): AnimeFilterList {
-        val sortFilter = AnimeKaiFilters.SortFilter()
-        val sortIndex = AnimeKaiFilters.SORTS.indexOfFirst { it.second == sort }.coerceAtLeast(0)
+        val sortFilter = AnimeSearchFilters.SortFilter()
+        val sortIndex = AnimeSearchFilters.SORTS.indexOfFirst { it.second == sort }.coerceAtLeast(0)
         sortFilter.state = sortIndex
 
-        val genreFilter = AnimeKaiFilters.GenreFilter()
+        val genreFilter = AnimeSearchFilters.GenreFilter()
         genreFilter.state.forEach { cb ->
             if (cb.name in genres) cb.state = true
         }
 
-        val seasonFilter = AnimeKaiFilters.SeasonFilter()
+        val seasonFilter = AnimeSearchFilters.SeasonFilter()
         seasonFilter.state.forEach { cb ->
             if (cb.name in seasons) cb.state = true
         }
 
-        val yearFilter = AnimeKaiFilters.YearFilter()
+        val yearFilter = AnimeSearchFilters.YearFilter()
         yearFilter.state.forEach { cb ->
             if (cb.name in years) cb.state = true
         }
 
-        val typeFilter = AnimeKaiFilters.TypeFilter()
+        val typeFilter = AnimeSearchFilters.TypeFilter()
         typeFilter.state.forEach { cb ->
             if (cb.name in types) cb.state = true
         }
 
-        val statusFilter = AnimeKaiFilters.StatusFilter()
+        val statusFilter = AnimeSearchFilters.StatusFilter()
         statusFilter.state.forEach { cb ->
             if (cb.name in statuses) cb.state = true
         }
 
-        val languageFilter = AnimeKaiFilters.LanguageFilter()
+        val languageFilter = AnimeSearchFilters.LanguageFilter()
         languageFilter.state.forEach { cb ->
             if (cb.name in languages) cb.state = true
         }
 
-        val ratingFilter = AnimeKaiFilters.RatingFilter()
+        val ratingFilter = AnimeSearchFilters.RatingFilter()
         ratingFilter.state.forEach { cb ->
             if (cb.name in ratings) cb.state = true
         }

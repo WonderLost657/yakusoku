@@ -8,6 +8,7 @@ import kotlinx.serialization.decodeFromByteArray
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.okio.decodeFromBufferedSource
 import kotlinx.serialization.protobuf.ProtoBuf
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import logcat.LogPriority
 import mihon.data.extension.anime.model.NetworkAnimeExtensionStore
 import mihon.data.extension.anime.model.NetworkLegacyAnimeExtension
@@ -26,9 +27,13 @@ class AnimeExtensionStoreService(
     private val protoBuf: ProtoBuf,
 ) {
     suspend fun fetch(indexUrl: String): Result<AnimeExtensionStore> {
+        if (indexUrl.toHttpUrlOrNull()?.isHttps != true) {
+            return Result.failure(IllegalArgumentException("Extension repositories must use HTTPS."))
+        }
         var updatedIndexUrl: String = indexUrl
         return try {
             val response = network.client.newCall(GET(updatedIndexUrl)).awaitSuccess()
+            require(response.request.url.isHttps) { "Extension repository redirected to an insecure URL." }
             val store = response.body.source().decompressIfGzipped().use { source ->
                 val networkStore = when (source.peek().readByte()) {
                     // "[..."
@@ -37,7 +42,11 @@ class AnimeExtensionStoreService(
                             throw IllegalArgumentException("Provided legacy store url is not valid")
                         }
                         updatedIndexUrl = indexUrl.replace("/index.min.json", "/repo.json")
-                        network.client.newCall(GET(updatedIndexUrl)).awaitSuccess().body.source().use {
+                        val repoResponse = network.client.newCall(GET(updatedIndexUrl)).awaitSuccess()
+                        require(repoResponse.request.url.isHttps) {
+                            "Extension repository redirected to an insecure URL."
+                        }
+                        repoResponse.body.source().use {
                             json.decodeFromBufferedSource<NetworkLegacyAnimeExtensionRepo>(it)
                         }
                     }
@@ -69,8 +78,16 @@ class AnimeExtensionStoreService(
 
     suspend fun getExtensions(store: AnimeExtensionStore): Result<List<AnimeExtension.Available>> {
         return try {
-            val extensions = if (store.extensionListUrl != null) {
-                val response = network.client.newCall(GET(store.extensionListUrl!!)).awaitSuccess()
+            require(store.indexUrl.toHttpUrlOrNull()?.isHttps == true) {
+                "Extension repositories must use HTTPS."
+            }
+            val extensionListUrl = store.extensionListUrl
+            val extensions = if (extensionListUrl != null) {
+                require(extensionListUrl.toHttpUrlOrNull()?.isHttps == true) {
+                    "Extension catalog URLs must use HTTPS."
+                }
+                val response = network.client.newCall(GET(extensionListUrl)).awaitSuccess()
+                require(response.request.url.isHttps) { "Extension catalog redirected to an insecure URL." }
                 response.body.source().decompressIfGzipped().use { source ->
                     when (source.peek().readByte()) {
                         // "{..."
@@ -83,6 +100,7 @@ class AnimeExtensionStoreService(
                 }
             } else if (!store.isLegacy) {
                 val response = network.client.newCall(GET(store.indexUrl)).awaitSuccess()
+                require(response.request.url.isHttps) { "Extension catalog redirected to an insecure URL." }
                 response.body.source().decompressIfGzipped().use { source ->
                     when (source.peek().readByte()) {
                         // "{..."
@@ -94,7 +112,12 @@ class AnimeExtensionStoreService(
                 }
             } else {
                 val storeBaseUrl = store.indexUrl.removeSuffix("/repo.json")
-                val response = network.client.newCall(GET("$storeBaseUrl/index.min.json")).awaitSuccess()
+                val extensionsUrl = "$storeBaseUrl/index.min.json"
+                require(extensionsUrl.toHttpUrlOrNull()?.isHttps == true) {
+                    "Extension catalog URLs must use HTTPS."
+                }
+                val response = network.client.newCall(GET(extensionsUrl)).awaitSuccess()
+                require(response.request.url.isHttps) { "Extension catalog redirected to an insecure URL." }
                 response.body.source().use { source ->
                     json.decodeFromBufferedSource<List<NetworkLegacyAnimeExtension>>(source)
                         .map { it.toAvailableExtension(store, storeBaseUrl) }

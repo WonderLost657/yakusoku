@@ -18,15 +18,20 @@ package eu.kanade.tachiyomi.source.anime
 
 import android.content.Context
 import eu.kanade.tachiyomi.animesource.AnimeSource
-import eu.kanade.tachiyomi.animesource.builtin.animekai.AnimeKaiSource
 import eu.kanade.tachiyomi.data.download.anime.AnimeDownloadManager
 import eu.kanade.tachiyomi.extension.anime.AnimeExtensionManager
+import eu.kanade.tachiyomi.extension.anime.model.AnimeExtension
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
@@ -81,18 +86,31 @@ class AndroidAnimeSourceManagerTest {
         assertNotNull(localSource, "LocalAnimeSource must be registered")
         assertTrue(localSource is LocalAnimeSource)
 
-        val animeKaiSource = manager.get(AnimeKaiSource.ID)
-        assertNotNull(animeKaiSource, "AnimeKaiSource must be registered")
-        assertTrue(animeKaiSource is AnimeKaiSource)
-
         val allSources = manager.getAll()
-        assertEquals(2, allSources.size, "Only built-in Local and AnimeKai sources should be registered")
+        assertEquals(1, allSources.size, "Only built-in Local anime source should be registered initially")
         assertTrue(allSources.any { it.id == LocalAnimeSource.ID })
-        assertTrue(allSources.any { it.id == AnimeKaiSource.ID })
     }
 
     @Test
-    fun `unknown source produces stub without loading third party extensions`() {
+    fun `legacy AnimeKai ID produces stub with unavailable name gracefully`() {
+        val legacyAnimeKaiId = 1571236147208399860L
+        val manager = AndroidAnimeSourceManager(
+            context = context,
+            extensionManager = extensionManager,
+            sourceRepository = stubSourceRepository,
+        )
+
+        assertNull(manager.get(legacyAnimeKaiId), "AnimeKai source is retired and not in get()")
+
+        val stub = manager.getOrStub(legacyAnimeKaiId)
+        assertNotNull(stub, "getOrStub must return a stub source for legacy AnimeKai")
+        assertTrue(stub is StubAnimeSource)
+        assertEquals(legacyAnimeKaiId, stub.id)
+        assertEquals("AnimeKai (Unavailable)", stub.name)
+    }
+
+    @Test
+    fun `unknown source produces stub without crashing`() {
         val unknownId = 123456789L
         coEvery { stubSourceRepository.getStubAnimeSource(unknownId) } returns null
         val manager = AndroidAnimeSourceManager(
@@ -108,4 +126,58 @@ class AndroidAnimeSourceManagerTest {
         assertTrue(stub is StubAnimeSource)
         assertEquals(unknownId, stub.id)
     }
+
+    @Test
+    fun `built in and first extension registrations win duplicate source IDs`() = runBlocking {
+        val sourceId = 987654321L
+        val firstSource = mockk<AnimeSource>()
+        every { firstSource.id } returns sourceId
+        every { firstSource.name } returns "First"
+        every { firstSource.lang } returns "en"
+
+        val duplicateSource = mockk<AnimeSource>()
+        every { duplicateSource.id } returns sourceId
+        every { duplicateSource.name } returns "Duplicate"
+        every { duplicateSource.lang } returns "en"
+
+        val installed = MutableStateFlow(
+            listOf(
+                installedExtension("a.first", firstSource),
+                installedExtension("b.duplicate", duplicateSource),
+                installedExtension("c.builtin-collision", mockk<AnimeSource>().also {
+                    every { it.id } returns LocalAnimeSource.ID
+                }),
+            ),
+        )
+        every { extensionManager.installedExtensionsFlow } returns installed
+
+        val manager = AndroidAnimeSourceManager(
+            context = context,
+            extensionManager = extensionManager,
+            sourceRepository = stubSourceRepository,
+        )
+
+        withTimeout(5_000) {
+            while (manager.get(sourceId) == null) delay(10)
+        }
+
+        assertSame(firstSource, manager.get(sourceId))
+        assertTrue(manager.get(LocalAnimeSource.ID) is LocalAnimeSource)
+        assertEquals(1, manager.getAll().count { it.id == sourceId })
+    }
+
+    private fun installedExtension(pkgName: String, source: AnimeSource) = AnimeExtension.Installed(
+        name = pkgName,
+        pkgName = pkgName,
+        versionName = "1.0",
+        versionCode = 1L,
+        libVersion = 16.0,
+        lang = "en",
+        isNsfw = false,
+        isTorrent = false,
+        pkgFactory = null,
+        sources = listOf(source),
+        icon = null,
+        isShared = true,
+    )
 }

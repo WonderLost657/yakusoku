@@ -16,6 +16,8 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import logcat.LogPriority
+import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.source.anime.model.StubAnimeSource
 import tachiyomi.domain.source.anime.repository.AnimeStubSourceRepository
 import tachiyomi.domain.source.anime.service.AnimeSourceManager
@@ -45,7 +47,7 @@ class AndroidAnimeSourceManager(
     override val sources: Flow<List<AnimeSource>> = sourcesMapFlow.map { it.values.toList() }
 
     init {
-        // Built-in sources only: Local anime and AnimeKai (Unoriginal) anime source
+        // Built-in sources only: Local anime
         val builtInSources = ConcurrentHashMap<Long, AnimeSource>(
             mapOf(
                 LocalAnimeSource.ID to LocalAnimeSource(
@@ -56,19 +58,37 @@ class AndroidAnimeSourceManager(
                     Injekt.get(),
                     Injekt.get(),
                 ),
-                eu.kanade.tachiyomi.animesource.builtin.animekai.AnimeKaiSource.ID to eu.kanade.tachiyomi.animesource.builtin.animekai.AnimeKaiSource(),
             ),
         )
         sourcesMapFlow.value = builtInSources
         _isInitialized.value = true
 
         scope.launch {
+            extensionManager.installedExtensionsFlow
+                .collectLatest { installedExtensions ->
+                    val newSourcesMap = ConcurrentHashMap<Long, AnimeSource>(builtInSources)
+                    installedExtensions.sortedBy { it.pkgName }.forEach { extension ->
+                        extension.sources.forEach sourceLoop@{ source ->
+                            if (newSourcesMap.putIfAbsent(source.id, source) != null) {
+                                logcat(LogPriority.WARN) {
+                                    "Ignoring duplicate anime source ID ${source.id} from extension ${extension.pkgName}"
+                                }
+                                return@sourceLoop
+                            }
+                            registerStubSource(
+                                StubAnimeSource(id = source.id, lang = source.lang, name = source.name),
+                            )
+                        }
+                    }
+                    sourcesMapFlow.value = newSourcesMap
+                }
+        }
+
+        scope.launch {
             sourceRepository.subscribeAllAnime()
                 .collectLatest { sources ->
-                    val mutableMap = stubSourcesMap.toMutableMap()
-                    sources.forEach {
-                        mutableMap[it.id] = it
-                    }
+                    stubSourcesMap.clear()
+                    sources.forEach { stubSourcesMap[it.id] = it }
                 }
         }
     }
@@ -106,6 +126,9 @@ class AndroidAnimeSourceManager(
     }
 
     private suspend fun createStubSource(id: Long): StubAnimeSource {
+        if (id == 1571236147208399860L) {
+            return StubAnimeSource(id = id, lang = "en", name = "AnimeKai (Unavailable)")
+        }
         sourceRepository.getStubAnimeSource(id)?.let {
             return it
         }

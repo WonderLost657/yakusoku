@@ -16,8 +16,7 @@
 
 package eu.kanade.tachiyomi.ui.discovery
 
-import eu.kanade.tachiyomi.animesource.builtin.animekai.AnimeKaiFilters
-import eu.kanade.tachiyomi.animesource.builtin.animekai.AnimeKaiSource
+import eu.kanade.tachiyomi.ui.search.AnimeSearchFilters
 import eu.kanade.tachiyomi.animesource.model.AnimeFilterList
 import eu.kanade.tachiyomi.animesource.model.SAnime
 import eu.kanade.tachiyomi.metadata.anilist.AnilistMedia
@@ -168,11 +167,11 @@ class CandidateCatalogRepository(
             val results = if (!anilistMedia.isNullOrEmpty()) {
                 anilistMedia.map { it.toCandidateHomeMediaItem() }
             } else {
-                val animeKaiItems = fetchAnimeKaiGenre(genre, page)
-                if (animeKaiItems.isEmpty() && anilistResult.isFailure) {
+                val onlineItems = fetchOnlineSourceGenre(genre, page)
+                if (onlineItems.isEmpty() && anilistResult.isFailure) {
                     throw anilistResult.exceptionOrNull() ?: Exception("Failed to fetch $genre anime")
                 }
-                animeKaiItems
+                onlineItems
             }
 
             if (results.isNotEmpty()) {
@@ -296,15 +295,15 @@ class CandidateCatalogRepository(
         }
     }
 
-    private suspend fun fetchAnimeKaiGenre(genreName: String, page: Int): List<HomeMediaItem> {
-        val animeKai = sourceManager.get(AnimeKaiSource.ID) as? AnimeKaiSource ?: return emptyList()
+    private suspend fun fetchOnlineSourceGenre(genreName: String, page: Int): List<HomeMediaItem> {
+        val onlineSource = sourceManager.getOnlineSources().firstOrNull() ?: return emptyList()
         val filterList = AnimeFilterList(
-            AnimeKaiFilters.GenreFilter().apply {
+            AnimeSearchFilters.GenreFilter().apply {
                 state.find { it.name.equals(genreName, ignoreCase = true) }?.state = true
             },
         )
         val pageResult = runCatching {
-            animeKai.getSearchAnime(page, "", filterList)
+            onlineSource.getSearchAnime(page, "", filterList)
         }.getOrNull() ?: return emptyList()
 
         return pageResult.animes.map { it.toCandidateHomeMediaItem() }
@@ -343,7 +342,7 @@ class CandidateCatalogRepository(
             else -> null
         }
         return HomeMediaItem(
-            id = "animekai_${url.trim()}",
+            id = "source_${url.trim()}",
             title = title,
             coverUrl = thumbnail_url,
             bannerUrl = null,

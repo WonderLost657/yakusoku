@@ -22,7 +22,6 @@ import cafe.adriel.voyager.core.model.screenModelScope
 import cafe.adriel.voyager.navigator.Navigator
 import eu.kanade.domain.entries.anime.interactor.UpdateAnime
 import eu.kanade.domain.entries.anime.model.toDomainAnime
-import eu.kanade.tachiyomi.animesource.builtin.animekai.AnimeKaiSource
 import eu.kanade.tachiyomi.animesource.model.SAnime
 import eu.kanade.tachiyomi.metadata.anilist.getAnilistId as getSourceAnilistId
 import eu.kanade.tachiyomi.metadata.anilist.AnilistMedia
@@ -33,6 +32,7 @@ import eu.kanade.tachiyomi.ui.home.HomeMediaItem
 import tachiyomi.domain.entries.anime.model.AnimeUpdate
 import tachiyomi.domain.entries.anime.model.getAnilistId
 import tachiyomi.domain.entries.anime.model.withAnilistId
+import tachiyomi.source.local.entries.anime.LocalAnimeSource
 import eu.kanade.tachiyomi.data.prefetch.PrefetchManager
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.CancellationException
@@ -181,11 +181,15 @@ class SearchScreenModel(
 
         try {
             val filterList = currentFilters.toAnimeFilterList()
-            val (animeKaiResults, anilistResults) = coroutineScope {
-                val animeKaiDeferred = async(ioDispatcher) {
+            val (sourceResults, anilistResults) = coroutineScope {
+                val sourceDeferred = async(ioDispatcher) {
                     runCatching {
-                        val animeKai = sourceManager.get(AnimeKaiSource.ID) as? AnimeKaiSource ?: AnimeKaiSource()
-                        animeKai.getSearchAnime(1, query, filterList).animes
+                        val onlineSource = sourceManager.getOnlineSources().firstOrNull()
+                        if (onlineSource != null) {
+                            onlineSource.getSearchAnime(1, query, filterList).animes
+                        } else {
+                            emptyList()
+                        }
                     }.getOrDefault(emptyList())
                 }
 
@@ -199,16 +203,16 @@ class SearchScreenModel(
                     }
                 }
 
-                Pair(animeKaiDeferred.await(), anilistDeferred.await())
+                Pair(sourceDeferred.await(), anilistDeferred.await())
             }
 
-            var groupedResults = withContext(defaultDispatcher) { projectSearchResults(query, animeKaiResults, anilistResults) }
+            var groupedResults = withContext(defaultDispatcher) { projectSearchResults(query, sourceResults, anilistResults) }
             if (generation != searchGeneration) return
             kotlinx.coroutines.currentCoroutineContext().ensureActive()
             mutableState.update { it.copy(results = groupedResults) }
 
             val expanded = anilistResults.associateBy { it.id }.toMutableMap()
-            val missingIds = animeKaiResults.mapNotNull { it.getSourceAnilistId() }.distinct().filterNot { it in expanded }
+            val missingIds = sourceResults.mapNotNull { it.getSourceAnilistId() }.distinct().filterNot { it in expanded }
             if (missingIds.isNotEmpty()) {
                 val enrichmentSemaphore = Semaphore(MAX_CONCURRENT_ENRICHMENT_REQUESTS)
                 val inFlightIds = mutableSetOf<Int>()
@@ -241,7 +245,7 @@ class SearchScreenModel(
             kotlinx.coroutines.currentCoroutineContext().ensureActive()
             if (generation != searchGeneration) return
             if (expanded.size != anilistResults.size) {
-                groupedResults = withContext(defaultDispatcher) { projectSearchResults(query, animeKaiResults, expanded.values.toList()) }
+                groupedResults = withContext(defaultDispatcher) { projectSearchResults(query, sourceResults, expanded.values.toList()) }
             }
             if (expanded.isEmpty()) lastExecutedQuery = null
 
@@ -272,7 +276,7 @@ class SearchScreenModel(
 
     private fun projectSearchResults(
         query: String,
-        animeKaiResults: List<SAnime>,
+        sourceResults: List<SAnime>,
         anilistResults: List<AnilistMedia>,
     ): List<HomeMediaItem> {
         val titleCandidates = anilistResults.flatMap { m -> m.allTitles().map { searchRanker.normalizeCompact(it) to m } }
@@ -284,9 +288,11 @@ class SearchScreenModel(
         val seenAnilistIds = mutableSetOf<Int>()
         val seenIds = mutableSetOf<String>()
 
-        animeKaiResults.forEach { sAnime ->
+        val onlineSource = sourceManager.getOnlineSources().firstOrNull()
+
+        sourceResults.forEach { sAnime ->
             val norm = searchRanker.normalizeCompact(sAnime.title)
-            val id = "animekai_${sAnime.url.trim()}"
+            val id = "source_${sAnime.url.trim()}"
             if (seenIds.add(id)) {
                 seenCanonicalTitles.add(norm)
 
@@ -306,6 +312,7 @@ class SearchScreenModel(
                 combined.add(
                     HomeMediaItem(
                         id = id,
+                        sourceId = onlineSource?.id,
                         title = sAnime.title,
                         coverUrl = matchedAnilist?.coverImageUrl ?: sAnime.thumbnail_url,
                         bannerUrl = matchedAnilist?.bannerImageUrl,
@@ -351,14 +358,16 @@ class SearchScreenModel(
         searchJob = modelScope.launch {
             mutableState.update { it.copy(isLoading = true, error = null) }
             try {
-                // Load suggestions primarily from AnimeKai trending / popular
-                val animeKaiSuggestions = withContext(ioDispatcher) {
+                // Load suggestions primarily from first online source or trending / popular
+                val onlineSuggestions = withContext(ioDispatcher) {
                     runCatching {
-                        val animeKai = sourceManager.get(AnimeKaiSource.ID) as? AnimeKaiSource ?: AnimeKaiSource()
-                        val feed = animeKai.getHomeFeed(10)
-                        (feed.trending + feed.popular).distinctBy { it.url }.map { sAnime ->
+                        val onlineSource = sourceManager.getOnlineSources().firstOrNull() ?: return@runCatching emptyList()
+                        val popular = onlineSource.getPopularAnime(1).animes
+                        val latest = runCatching { onlineSource.getLatestUpdates(1).animes }.getOrDefault(emptyList())
+                        (popular + latest).distinctBy { it.url }.map { sAnime ->
                             HomeMediaItem(
-                                id = "animekai_${sAnime.url.trim()}",
+                                id = "source_${onlineSource.id}_${sAnime.url.trim()}",
+                                sourceId = onlineSource.id,
                                 title = sAnime.title,
                                 coverUrl = sAnime.thumbnail_url,
                                 bannerUrl = null,
@@ -376,8 +385,8 @@ class SearchScreenModel(
                     }.getOrDefault(emptyList())
                 }
 
-                val finalSuggestions = if (animeKaiSuggestions.isNotEmpty()) {
-                    animeKaiSuggestions
+                val finalSuggestions = if (onlineSuggestions.isNotEmpty()) {
+                    onlineSuggestions
                 } else {
                     withContext(ioDispatcher) {
                         runCatching {
@@ -422,10 +431,23 @@ class SearchScreenModel(
 
         navigationJob = modelScope.launch {
             try {
-                // If item has a direct AnimeKai/source URL, resolve directly without search
-                if (targetItem.id.startsWith("animekai_") || targetItem.id.startsWith("anidb_")) {
+                // If item has a direct source URL, resolve directly without search
+                val directUrl = when {
+                    targetItem.id.startsWith("animekai_") -> targetItem.id.removePrefix("animekai_")
+                    targetItem.id.startsWith("anidb_") -> targetItem.id.removePrefix("anidb_")
+                    targetItem.id.startsWith("source_") -> {
+                        val after = targetItem.id.removePrefix("source_")
+                        val parts = after.split("_", limit = 2)
+                        if (parts.size == 2 && parts[0].toLongOrNull() != null) parts[1] else after
+                    }
+                    else -> null
+                }
+                val onlineSource = sourceManager.getOnlineSources().firstOrNull()
+                val targetSourceId = targetItem.sourceId ?: onlineSource?.id ?: LocalAnimeSource.ID
+
+                if (directUrl != null) {
                     val sAnime = SAnime.create().apply {
-                        url = targetItem.id.removePrefix("animekai_").removePrefix("anidb_").trim()
+                        url = directUrl.trim()
                         title = targetItem.title
                         thumbnail_url = targetItem.coverUrl
                         description = targetItem.description
@@ -434,7 +456,7 @@ class SearchScreenModel(
                         sAnime.withAnilistId(confirmedAnilistId)
                     }
                     val localAnime = withContext(ioDispatcher) {
-                        val created = networkToLocalAnime.await(sAnime.toDomainAnime(AnimeKaiSource.ID))
+                        val created = networkToLocalAnime.await(sAnime.toDomainAnime(targetSourceId))
                         val currentId = created.getAnilistId()
                         val updated = if (confirmedAnilistId != null && currentId != confirmedAnilistId) {
                             require(currentId == null) { "Provider entry has a conflicting confirmed AniList identity" }
@@ -459,19 +481,22 @@ class SearchScreenModel(
                     return@launch
                 }
 
-                // Fallback: search built-in AnimeKai by title with strict verification against unrelated matches
-                val animeKai = sourceManager.get(AnimeKaiSource.ID) as? AnimeKaiSource ?: AnimeKaiSource()
-                val searchResult = withContext(ioDispatcher) {
-                    animeKai.getSearchAnime(1, targetItem.title, animeKai.getFilterList())
-                }
+                // Fallback: search online source by title
+                val searchResult = if (onlineSource != null) {
+                    withContext(ioDispatcher) {
+                        onlineSource.getSearchAnime(1, targetItem.title, onlineSource.getFilterList())
+                    }
+                } else null
 
-                val matchedAnime = tachiyomi.domain.entries.anime.model.franchise.FranchiseIdentity.matchProvider(
-                    searchResult.animes, confirmedAnilistId, listOf(targetItem.title) + targetItem.alternateTitles,
-                )
+                val matchedAnime = if (searchResult != null) {
+                    tachiyomi.domain.entries.anime.model.franchise.FranchiseIdentity.matchProvider(
+                        searchResult.animes, confirmedAnilistId, listOf(targetItem.title) + targetItem.alternateTitles,
+                    )
+                } else null
 
-                if (matchedAnime != null) {
+                if (matchedAnime != null && onlineSource != null) {
                     val localAnime = withContext(ioDispatcher) {
-                        val created = networkToLocalAnime.await(matchedAnime.toDomainAnime(AnimeKaiSource.ID).let {
+                        val created = networkToLocalAnime.await(matchedAnime.toDomainAnime(onlineSource.id).let {
                             if (confirmedAnilistId != null) it.withAnilistId(confirmedAnilistId) else it
                         })
                         val currentId = created.getAnilistId()
@@ -497,7 +522,7 @@ class SearchScreenModel(
                     navigator.push(AnimeScreen(localAnime.id, fromSource = true))
                 } else {
                     mutableState.update {
-                        it.copy(error = "No streaming source available on AnimeKai for \"${targetItem.title}\"")
+                        it.copy(error = "No streaming source available for \"${targetItem.title}\"")
                     }
                 }
             } catch (e: kotlinx.coroutines.CancellationException) {

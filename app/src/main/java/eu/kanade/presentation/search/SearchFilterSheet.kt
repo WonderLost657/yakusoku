@@ -58,7 +58,7 @@ import eu.kanade.presentation.theme.CinematicIconButton
 import eu.kanade.presentation.theme.CinematicPrimaryButton
 import eu.kanade.presentation.theme.CinematicSecondaryButton
 import eu.kanade.presentation.theme.CinematicTokens
-import eu.kanade.tachiyomi.animesource.builtin.animekai.AnimeKaiFilters
+import eu.kanade.tachiyomi.ui.search.AnimeSearchFilters
 import eu.kanade.tachiyomi.ui.search.FilterCategory
 import eu.kanade.tachiyomi.ui.search.SearchFilterState
 
@@ -166,7 +166,7 @@ fun SearchFilterSheet(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        AnimeKaiFilters.SORTS.forEach { (display, id) ->
+                        AnimeSearchFilters.SORTS.forEach { (display, id) ->
                             val isSelected = draftFilters.sort == id
                             CinematicFilterChip(
                                 selected = isSelected,
@@ -185,7 +185,7 @@ fun SearchFilterSheet(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        AnimeKaiFilters.TYPES.forEach { (display, _) ->
+                        AnimeSearchFilters.TYPES.forEach { (display, _) ->
                             val isSelected = display in draftFilters.types
                             CinematicFilterChip(
                                 selected = isSelected,
@@ -204,7 +204,7 @@ fun SearchFilterSheet(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        AnimeKaiFilters.STATUSES.forEach { (display, _) ->
+                        AnimeSearchFilters.STATUSES.forEach { (display, _) ->
                             val isSelected = display in draftFilters.statuses
                             CinematicFilterChip(
                                 selected = isSelected,
@@ -223,7 +223,7 @@ fun SearchFilterSheet(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        AnimeKaiFilters.LANGUAGES.forEach { (display, _) ->
+                        AnimeSearchFilters.LANGUAGES.forEach { (display, _) ->
                             val isSelected = display in draftFilters.languages
                             CinematicFilterChip(
                                 selected = isSelected,
@@ -242,7 +242,7 @@ fun SearchFilterSheet(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        AnimeKaiFilters.SEASONS.forEach { (display, _) ->
+                        AnimeSearchFilters.SEASONS.forEach { (display, _) ->
                             val isSelected = display in draftFilters.seasons
                             CinematicFilterChip(
                                 selected = isSelected,
@@ -261,7 +261,7 @@ fun SearchFilterSheet(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        AnimeKaiFilters.YEARS.take(16).forEach { (display, _) ->
+                        AnimeSearchFilters.YEARS.take(16).forEach { (display, _) ->
                             val isSelected = display in draftFilters.years
                             CinematicFilterChip(
                                 selected = isSelected,
@@ -280,7 +280,7 @@ fun SearchFilterSheet(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        AnimeKaiFilters.RATINGS.forEach { (display, _) ->
+                        AnimeSearchFilters.RATINGS.forEach { (display, _) ->
                             val isSelected = display in draftFilters.ratings
                             CinematicFilterChip(
                                 selected = isSelected,
@@ -299,7 +299,7 @@ fun SearchFilterSheet(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        AnimeKaiFilters.GENRES.forEach { (display, _) ->
+                        AnimeSearchFilters.GENRES.forEach { (display, _) ->
                             val isSelected = display in draftFilters.genres
                             CinematicFilterChip(
                                 selected = isSelected,

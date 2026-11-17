@@ -5,7 +5,6 @@ import eu.kanade.domain.entries.anime.model.toSAnime
 import eu.kanade.domain.items.episode.model.copyFromSEpisode
 import eu.kanade.domain.items.episode.model.toSEpisode
 import eu.kanade.tachiyomi.animesource.AnimeSource
-import eu.kanade.tachiyomi.animesource.builtin.animekai.AnimeKaiSource
 import eu.kanade.tachiyomi.animesource.model.SEpisode
 import eu.kanade.tachiyomi.animesource.online.AnimeHttpSource
 import eu.kanade.tachiyomi.data.download.anime.AnimeDownloadManager
@@ -84,7 +83,7 @@ class SyncEpisodesWithSource(
         val reconciledDbIds = matchedSourceMap.values.map { it.id }.toSet()
 
         val isKitsuSync = sourceEpisodes.any { it.url.startsWith("kitsu:episode:") } ||
-            source.id == AnimeKaiSource.ID ||
+            source.id == 1571236147208399860L ||
             source.id == 3556703948634317295L ||
             dbEpisodes.any { it.url.startsWith("kitsu:episode:") }
 

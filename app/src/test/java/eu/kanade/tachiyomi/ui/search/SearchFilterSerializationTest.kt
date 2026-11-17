@@ -16,7 +16,6 @@
 
 package eu.kanade.tachiyomi.ui.search
 
-import eu.kanade.tachiyomi.animesource.builtin.animekai.AnimeKaiFilters
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -45,7 +44,7 @@ class SearchFilterSerializationTest {
     }
 
     @Test
-    fun `multi-category filters serialize correctly to AnimeKai provider parameters`() {
+    fun `multi-category filters serialize correctly to AnimeFilterList`() {
         val state = SearchFilterState(
             sort = "score",
             genres = setOf("Action", "Fantasy"),
@@ -60,17 +59,24 @@ class SearchFilterSerializationTest {
         assertEquals(9, state.activeFilterCount)
 
         val filterList = state.toAnimeFilterList()
-        val params = AnimeKaiFilters.getSearchParameters(filterList)
+        val sortFilter = filterList.filterIsInstance<AnimeSearchFilters.SortFilter>().first()
+        val genreFilter = filterList.filterIsInstance<AnimeSearchFilters.GenreFilter>().first()
+        val seasonFilter = filterList.filterIsInstance<AnimeSearchFilters.SeasonFilter>().first()
+        val yearFilter = filterList.filterIsInstance<AnimeSearchFilters.YearFilter>().first()
+        val typeFilter = filterList.filterIsInstance<AnimeSearchFilters.TypeFilter>().first()
+        val statusFilter = filterList.filterIsInstance<AnimeSearchFilters.StatusFilter>().first()
+        val languageFilter = filterList.filterIsInstance<AnimeSearchFilters.LanguageFilter>().first()
+        val ratingFilter = filterList.filterIsInstance<AnimeSearchFilters.RatingFilter>().first()
 
-        assertEquals("score", params.sort)
-        assertTrue(params.genres.contains("1")) // Action
-        assertTrue(params.genres.contains("3")) // Fantasy
-        assertEquals(listOf("TV"), params.types)
-        assertEquals(listOf("fall"), params.seasons)
-        assertEquals(listOf("2025"), params.years)
-        assertEquals(listOf("finished-airing"), params.statuses)
-        assertEquals(listOf("sub"), params.languages)
-        assertEquals(listOf("PG-13"), params.ratings)
+        assertEquals("score", sortFilter.toQueryPart())
+        assertTrue(genreFilter.toQueryPart().contains("1")) // Action
+        assertTrue(genreFilter.toQueryPart().contains("3")) // Fantasy
+        assertEquals(listOf("TV"), typeFilter.toQueryPart())
+        assertEquals(listOf("fall"), seasonFilter.toQueryPart())
+        assertEquals(listOf("2025"), yearFilter.toQueryPart())
+        assertEquals(listOf("finished-airing"), statusFilter.toQueryPart())
+        assertEquals(listOf("sub"), languageFilter.toQueryPart())
+        assertEquals(listOf("PG-13"), ratingFilter.toQueryPart())
     }
 
     @Test

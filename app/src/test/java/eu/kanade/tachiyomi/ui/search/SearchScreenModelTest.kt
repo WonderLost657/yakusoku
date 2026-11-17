@@ -17,8 +17,7 @@
 package eu.kanade.tachiyomi.ui.search
 
 import cafe.adriel.voyager.navigator.Navigator
-import eu.kanade.tachiyomi.animesource.builtin.animekai.AnimeKaiHomeFeed
-import eu.kanade.tachiyomi.animesource.builtin.animekai.AnimeKaiSource
+import eu.kanade.tachiyomi.animesource.online.AnimeHttpSource
 import eu.kanade.tachiyomi.animesource.model.AnimeFilterList
 import eu.kanade.tachiyomi.animesource.model.AnimesPage
 import eu.kanade.tachiyomi.animesource.model.SAnime
@@ -60,7 +59,7 @@ class SearchScreenModelTest {
     private val mockMetadataService = mockk<AnilistMetadataService>()
     private val mockSourceManager = mockk<AnimeSourceManager>()
     private val mockNetworkToLocalAnime = mockk<NetworkToLocalAnime>()
-    private val mockAnimeKaiSource = mockk<AnimeKaiSource>()
+    private val mockOnlineSource = mockk<AnimeHttpSource>()
 
     private val sampleAnilistResult = listOf(
         AnilistMedia(
@@ -86,10 +85,13 @@ class SearchScreenModelTest {
     @BeforeEach
     fun setUp() {
         Dispatchers.setMain(testDispatcher)
-        every { mockSourceManager.get(AnimeKaiSource.ID) } returns mockAnimeKaiSource
-        every { mockAnimeKaiSource.getFilterList() } returns AnimeFilterList()
+        every { mockOnlineSource.id } returns 12345L
+        every { mockSourceManager.getOnlineSources() } returns listOf(mockOnlineSource)
+        every { mockSourceManager.get(any()) } returns mockOnlineSource
+        every { mockOnlineSource.getFilterList() } returns AnimeFilterList()
         coEvery { mockMetadataService.getCuratedAnime(any(), any(), any()) } returns emptyList()
-        coEvery { mockAnimeKaiSource.getHomeFeed(any()) } throws RuntimeException("No AniDB home feed in fallback tests")
+        coEvery { mockOnlineSource.getPopularAnime(any()) } returns AnimesPage(emptyList(), false)
+        coEvery { mockOnlineSource.getLatestUpdates(any()) } returns AnimesPage(emptyList(), false)
     }
 
     @AfterEach
@@ -132,7 +134,7 @@ class SearchScreenModelTest {
             thumbnail_url = "https://example.com/busou.jpg"
             status = SAnime.COMPLETED
         }
-        coEvery { mockAnimeKaiSource.getSearchAnime(1, "Alchemist", any()) } returns AnimesPage(
+        coEvery { mockOnlineSource.getSearchAnime(1, "Alchemist", any()) } returns AnimesPage(
             listOf(anidbExactDuplicate, anidbUnique),
             false,
         )
@@ -149,21 +151,21 @@ class SearchScreenModelTest {
 
         val state = screenModel.state.value
         assertFalse(state.isLoading)
-        // Expected: AniDB results are primary and prioritized:
-        // 1. FMAB (AniDB)
-        // 2. Busou Renkin (AniDB)
+        // Expected: online source results are primary and prioritized:
+        // 1. FMAB
+        // 2. Busou Renkin
         // The duplicate AniList FMAB is deduplicated!
         assertEquals(2, state.results.size)
         assertEquals("Fullmetal Alchemist: Brotherhood", state.results[0].title)
-        assertEquals("animekai_/anime/fmab", state.results[0].id)
+        assertEquals("source_/anime/fmab", state.results[0].id)
         assertEquals("Busou Renkin", state.results[1].title)
-        assertEquals("animekai_/anime/busou", state.results[1].id)
+        assertEquals("source_/anime/busou", state.results[1].id)
     }
 
     @Test
     fun `blank query loads suggestions`() = runTest {
         coEvery { mockMetadataService.searchAnime(query = "test", page = 1, perPage = 20) } returns sampleAnilistResult
-        coEvery { mockAnimeKaiSource.getSearchAnime(any(), any(), any()) } returns AnimesPage(emptyList(), false)
+        coEvery { mockOnlineSource.getSearchAnime(any(), any(), any()) } returns AnimesPage(emptyList(), false)
 
         val screenModel = SearchScreenModel(
             initialQuery = "test",
@@ -197,9 +199,9 @@ class SearchScreenModelTest {
             url = "1000004444"
             thumbnail_url = "https://example.com/ds.jpg"
         }
-        coEvery { mockAnimeKaiSource.getHomeFeed(any()) } returns AnimeKaiHomeFeed(
-            trending = listOf(sTrending),
-            popular = listOf(sPopular),
+        coEvery { mockOnlineSource.getPopularAnime(1) } returns AnimesPage(
+            listOf(sTrending, sPopular),
+            false,
         )
 
         val screenModel = SearchScreenModel(
@@ -215,9 +217,9 @@ class SearchScreenModelTest {
         val state = screenModel.state.value
         assertEquals(2, state.results.size)
         assertEquals("Jujutsu Kaisen", state.results[0].title)
-        assertEquals("animekai_1000005555", state.results[0].id)
+        assertEquals("source_12345_1000005555", state.results[0].id)
         assertEquals("Demon Slayer", state.results[1].title)
-        assertEquals("animekai_1000004444", state.results[1].id)
+        assertEquals("source_12345_1000004444", state.results[1].id)
 
         // AniList suggestions were not queried because AniDB succeeded
         coVerify(exactly = 0) { mockMetadataService.getCuratedAnime(any(), any(), any()) }
@@ -255,7 +257,7 @@ class SearchScreenModelTest {
         screenModel.resolveAndOpenAnime(item, mockNavigator)
         advanceUntilIdle()
 
-        coVerify(exactly = 0) { mockAnimeKaiSource.getSearchAnime(any(), any(), any()) }
+        coVerify(exactly = 0) { mockOnlineSource.getSearchAnime(any(), any(), any()) }
         coVerify(exactly = 1) { mockNetworkToLocalAnime.await(match { it.url == "1000004979" }) }
         val screenSlot = slot<AnimeScreen>()
         coVerify(exactly = 1) { mockNavigator.push(capture(screenSlot)) }
@@ -291,7 +293,7 @@ class SearchScreenModelTest {
             title = "Fullmetal Alchemist: Brotherhood"
             url = "1000001234"
         }
-        coEvery { mockAnimeKaiSource.getSearchAnime(1, "Fullmetal Alchemist: Brotherhood", any()) } returns AnimesPage(
+        coEvery { mockOnlineSource.getSearchAnime(1, "Fullmetal Alchemist: Brotherhood", any()) } returns AnimesPage(
             listOf(matchedAnime),
             false,
         )
@@ -304,7 +306,7 @@ class SearchScreenModelTest {
         screenModel.resolveAndOpenAnime(item, mockNavigator)
         advanceUntilIdle()
 
-        coVerify(exactly = 1) { mockAnimeKaiSource.getSearchAnime(1, "Fullmetal Alchemist: Brotherhood", any()) }
+        coVerify(exactly = 1) { mockOnlineSource.getSearchAnime(1, "Fullmetal Alchemist: Brotherhood", any()) }
         coVerify(exactly = 1) { mockNetworkToLocalAnime.await(match { it.url == "1000001234" }) }
         val screenSlot = slot<AnimeScreen>()
         coVerify(exactly = 1) { mockNavigator.push(capture(screenSlot)) }
@@ -336,7 +338,7 @@ class SearchScreenModelTest {
             status = null,
         )
 
-        coEvery { mockAnimeKaiSource.getSearchAnime(1, "Obscure Anime", any()) } returns AnimesPage(
+        coEvery { mockOnlineSource.getSearchAnime(1, "Obscure Anime", any()) } returns AnimesPage(
             emptyList(),
             false,
         )
@@ -347,13 +349,13 @@ class SearchScreenModelTest {
 
         coVerify(exactly = 0) { mockNavigator.push(any<cafe.adriel.voyager.core.screen.Screen>()) }
         assertNotNull(screenModel.state.value.error)
-        assertTrue(screenModel.state.value.error!!.contains("No streaming source available on AnimeKai"))
+        assertTrue(screenModel.state.value.error!!.contains("No streaming source available"))
     }
 
     @Test
     fun `search failure sets error in state`() = runTest {
         coEvery { mockMetadataService.searchAnime(any(), any(), any()) } throws IOException("Search failed")
-        coEvery { mockAnimeKaiSource.getSearchAnime(any(), any(), any()) } throws IOException("AniDB failed")
+        coEvery { mockOnlineSource.getSearchAnime(any(), any(), any()) } throws IOException("AniDB failed")
 
         val screenModel = SearchScreenModel(
             initialQuery = "fail",
@@ -387,7 +389,7 @@ class SearchScreenModelTest {
             url = "1000000675"
         }
 
-        coEvery { mockAnimeKaiSource.getSearchAnime(1, "Naruto", any()) } returns AnimesPage(
+        coEvery { mockOnlineSource.getSearchAnime(1, "Naruto", any()) } returns AnimesPage(
             listOf(sMovie, sUnrelated, sExact),
             false,
         )
@@ -439,7 +441,7 @@ class SearchScreenModelTest {
         )
 
         // Querying for romanized alternate title "Shingeki no Kyojin"
-        coEvery { mockAnimeKaiSource.getSearchAnime(1, "Shingeki no Kyojin", any()) } returns AnimesPage(
+        coEvery { mockOnlineSource.getSearchAnime(1, "Shingeki no Kyojin", any()) } returns AnimesPage(
             listOf(sAot),
             false,
         )
@@ -457,8 +459,8 @@ class SearchScreenModelTest {
 
         val state = screenModel.state.value
         assertEquals(1, state.results.size)
-        // Enriched AnimeKai item preserved with playable ID
-        assertEquals("animekai_1000000457", state.results[0].id)
+        // Enriched item preserved with playable ID
+        assertEquals("source_1000000457", state.results[0].id)
         assertEquals("Attack on Titan", state.results[0].title)
         // Alternate titles include romaji title
         assertTrue(state.results[0].alternateTitles.contains("Shingeki no Kyojin"))
@@ -470,7 +472,7 @@ class SearchScreenModelTest {
             title = "Unrelated Show"
             url = "1000009999"
         }
-        coEvery { mockAnimeKaiSource.getSearchAnime(1, "xyznotfound", any()) } returns AnimesPage(
+        coEvery { mockOnlineSource.getSearchAnime(1, "xyznotfound", any()) } returns AnimesPage(
             listOf(sUnrelated),
             false,
         )
@@ -501,7 +503,7 @@ class SearchScreenModelTest {
             title = "One Piece"
             url = "1000003921"
         }
-        coEvery { mockAnimeKaiSource.getSearchAnime(1, "nartuo", any()) } returns AnimesPage(
+        coEvery { mockOnlineSource.getSearchAnime(1, "nartuo", any()) } returns AnimesPage(
             listOf(sUnrelated, sNaruto),
             false,
         )
@@ -520,7 +522,7 @@ class SearchScreenModelTest {
         val state = screenModel.state.value
         assertEquals(1, state.results.size)
         assertEquals("Naruto", state.results[0].title)
-        assertEquals("animekai_1000003686", state.results[0].id)
+        assertEquals("source_1000003686", state.results[0].id)
     }
 
     @Test
@@ -533,7 +535,7 @@ class SearchScreenModelTest {
             title = "Jujutsu Kaisen Season 2"
             url = "10002"
         }
-        coEvery { mockAnimeKaiSource.getSearchAnime(1, "jujutsu kaisen", any()) } returns AnimesPage(
+        coEvery { mockOnlineSource.getSearchAnime(1, "jujutsu kaisen", any()) } returns AnimesPage(
             listOf(s1, s2),
             false,
         )
@@ -626,7 +628,7 @@ class SearchScreenModelTest {
             status = SAnime.ONGOING
         }
 
-        coEvery { mockAnimeKaiSource.getSearchAnime(1, "classroom of the elite", any()) } returns AnimesPage(
+        coEvery { mockOnlineSource.getSearchAnime(1, "classroom of the elite", any()) } returns AnimesPage(
             listOf(s1AniDb, s2AniDb, s3AniDb, s4AniDb),
             false,
         )
@@ -763,7 +765,7 @@ class SearchScreenModelTest {
             status = SAnime.ONGOING
         }
 
-        coEvery { mockAnimeKaiSource.getSearchAnime(1, "classroom of the elite", any()) } returns AnimesPage(
+        coEvery { mockOnlineSource.getSearchAnime(1, "classroom of the elite", any()) } returns AnimesPage(
             listOf(s1AniDb, s2AniDb, s3AniDb, s4AniDb),
             false,
         )

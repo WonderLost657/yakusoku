@@ -24,9 +24,8 @@ import cafe.adriel.voyager.core.model.screenModelScope
 import cafe.adriel.voyager.navigator.Navigator
 import eu.kanade.domain.entries.anime.interactor.UpdateAnime
 import eu.kanade.domain.entries.anime.model.toDomainAnime
-import eu.kanade.tachiyomi.animesource.builtin.animekai.AnimeKaiHomeFeed
-import eu.kanade.tachiyomi.animesource.builtin.animekai.AnimeKaiSource
 import eu.kanade.tachiyomi.animesource.model.SAnime
+import tachiyomi.source.local.entries.anime.LocalAnimeSource
 import eu.kanade.tachiyomi.metadata.anilist.AnilistMedia
 import eu.kanade.tachiyomi.metadata.anilist.AnilistMetadataService
 import eu.kanade.tachiyomi.metadata.anilist.withAnilistId
@@ -73,6 +72,14 @@ import eu.kanade.tachiyomi.util.system.toast
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 
+data class AnimeHomeFeed(
+    val featured: SAnime? = null,
+    val spotlight: List<SAnime> = emptyList(),
+    val trending: List<SAnime> = emptyList(),
+    val popular: List<SAnime> = emptyList(),
+    val topAiring: List<SAnime> = emptyList(),
+)
+
 @Immutable
 data class HomeState(
     val isLoading: Boolean = true,
@@ -107,6 +114,7 @@ data class HomeMediaItem(
     val relatedIds: List<String> = emptyList(),
     val anilistId: Int? = null,
     val studio: String? = null,
+    val sourceId: Long? = null,
 ) : java.io.Serializable
 
 data class ContinueWatchingItem(
@@ -219,48 +227,61 @@ class HomeScreenModel(
                         bffHome.newReleases.items.isNotEmpty()
                 )
 
-                // 2. Secondary fallback: Fetch structured AnimeKai home feed
-                val animeKaiFeed = if (!hasBffContent) {
-                    val animeKai = sourceManager.get(AnimeKaiSource.ID) as? AnimeKaiSource ?: AnimeKaiSource()
+                // 2. Secondary fallback: Fetch structured home feed from first online source
+                val onlineSource = if (!hasBffContent) {
+                    sourceManager.getOnlineSources().firstOrNull()
+                } else null
+
+                val onlineFeed = if (onlineSource != null) {
                     withContext(ioDispatcher) {
-                        runCatching { animeKai.getHomeFeed(12) }.getOrNull()
+                        runCatching {
+                            val popularList = onlineSource.getPopularAnime(1).animes
+                            val latestList = runCatching { onlineSource.getLatestUpdates(1).animes }.getOrDefault(emptyList())
+                            AnimeHomeFeed(
+                                featured = popularList.firstOrNull(),
+                                spotlight = popularList.take(6),
+                                trending = popularList.drop(6).take(10),
+                                popular = popularList,
+                                topAiring = latestList,
+                            )
+                        }.getOrNull()
                     }
                 } else null
 
-                val hasAnimeKaiContent = animeKaiFeed != null && (
-                    animeKaiFeed.spotlight.isNotEmpty() ||
-                        animeKaiFeed.trending.isNotEmpty() ||
-                        animeKaiFeed.popular.isNotEmpty() ||
-                        animeKaiFeed.topAiring.isNotEmpty() ||
-                        animeKaiFeed.featured != null
+                val hasOnlineContent = onlineFeed != null && (
+                    onlineFeed.spotlight.isNotEmpty() ||
+                        onlineFeed.trending.isNotEmpty() ||
+                        onlineFeed.popular.isNotEmpty() ||
+                        onlineFeed.topAiring.isNotEmpty() ||
+                        onlineFeed.featured != null
                 )
 
-                if (hasBffContent || hasAnimeKaiContent) {
+                if (hasBffContent || hasOnlineContent) {
                     val spotlightList = if (hasBffContent) {
                         bffHome!!.spotlight.items.map { it.toHomeMediaItem() }
                     } else {
-                        animeKaiFeed!!.spotlight.map { it.toHomeMediaItem() }
+                        onlineFeed!!.spotlight.map { it.toHomeMediaItem() }
                     }
                     val trendingList = if (hasBffContent) {
                         bffHome!!.trending.items.map { it.toHomeMediaItem() }
                     } else {
-                        animeKaiFeed!!.trending.map { it.toHomeMediaItem() }
+                        onlineFeed!!.trending.map { it.toHomeMediaItem() }
                     }
                     val popularList = if (hasBffContent) {
                         bffHome!!.popular.items.map { it.toHomeMediaItem() }
                     } else {
-                        animeKaiFeed!!.popular.map { it.toHomeMediaItem() }
+                        onlineFeed!!.popular.map { it.toHomeMediaItem() }
                     }
                     val newReleasesList = if (hasBffContent) {
                         bffHome!!.newReleases.items.map { it.toHomeMediaItem() }
                     } else {
-                        animeKaiFeed!!.topAiring.map { it.toHomeMediaItem() }
+                        onlineFeed!!.topAiring.map { it.toHomeMediaItem() }
                     }
 
                     val hero = if (hasBffContent) {
                         spotlightList.firstOrNull() ?: popularList.firstOrNull()
                     } else {
-                        animeKaiFeed!!.featured?.toHomeMediaItem()
+                        onlineFeed!!.featured?.toHomeMediaItem()
                             ?: spotlightList.firstOrNull()
                             ?: popularList.firstOrNull()
                     }
@@ -407,7 +428,7 @@ class HomeScreenModel(
                 currentHistory = historyList
 
                 val finalPopular = if (popularList.isEmpty()) {
-                    loadAnimeKaiPopularFallback()
+                    loadOnlinePopularFallback()
                 } else {
                     popularList
                 }
@@ -520,13 +541,13 @@ class HomeScreenModel(
         }
     }
 
-    private suspend fun loadAnimeKaiPopularFallback(): List<HomeMediaItem> = withContext(ioDispatcher) {
+    private suspend fun loadOnlinePopularFallback(): List<HomeMediaItem> = withContext(ioDispatcher) {
+        val onlineSource = sourceManager.getOnlineSources().firstOrNull() ?: return@withContext emptyList()
         try {
-            val animeKai = sourceManager.get(AnimeKaiSource.ID) as? AnimeKaiSource ?: AnimeKaiSource()
-            val page = animeKai.getPopularAnime(1)
+            val page = onlineSource.getPopularAnime(1)
             page.animes.map { it.toHomeMediaItem() }
         } catch (e: Exception) {
-            logcat(LogPriority.WARN, e) { "AnimeKai popular fallback also failed" }
+            logcat(LogPriority.WARN, e) { "Online source popular fallback failed" }
             emptyList()
         }
     }
@@ -748,9 +769,11 @@ class HomeScreenModel(
                     return@launch
                 }
 
-                // If item has a direct AnimeKai/source URL, resolve directly without title search
+                // If item has a direct source URL, resolve directly without title search
                 val sourceUrl = item.toSourceUrlOrNull()
                 val confirmedAnilistId = item.anilistId ?: item.id.removePrefix("anilist_").toIntOrNull()
+                val targetSource = sourceManager.getOnlineSources().firstOrNull() ?: sourceManager.get(LocalAnimeSource.ID)
+                val targetSourceId = item.sourceId ?: targetSource?.id ?: LocalAnimeSource.ID
                 if (sourceUrl != null) {
                     val sAnime = SAnime.create().apply {
                         url = sourceUrl
@@ -761,7 +784,7 @@ class HomeScreenModel(
                     if (confirmedAnilistId != null) {
                         sAnime.withAnilistId(confirmedAnilistId)
                     }
-                    val created = networkToLocalAnime.await(sAnime.toDomainAnime(AnimeKaiSource.ID))
+                    val created = networkToLocalAnime.await(sAnime.toDomainAnime(targetSourceId))
                     val currentId = created.getAnilistId()
                     val localAnime = if (confirmedAnilistId != null && currentId != confirmedAnilistId) {
                         require(currentId == null) { "Provider entry has a conflicting confirmed AniList identity" }
@@ -783,16 +806,20 @@ class HomeScreenModel(
                     return@launch
                 }
 
-                val animeKai = sourceManager.get(AnimeKaiSource.ID) as? AnimeKaiSource ?: AnimeKaiSource()
-                val searchResult = withContext(ioDispatcher) {
-                    animeKai.getSearchAnime(1, item.title, animeKai.getFilterList())
-                }
+                val onlineSource = sourceManager.getOnlineSources().firstOrNull()
+                val searchResult = if (onlineSource != null) {
+                    withContext(ioDispatcher) {
+                        onlineSource.getSearchAnime(1, item.title, onlineSource.getFilterList())
+                    }
+                } else null
 
-                val matchedAnime = tachiyomi.domain.entries.anime.model.franchise.FranchiseIdentity.matchProvider(
-                    searchResult.animes, confirmedAnilistId, listOf(item.title) + item.alternateTitles,
-                )
-                if (matchedAnime != null) {
-                    val created = networkToLocalAnime.await(matchedAnime.toDomainAnime(AnimeKaiSource.ID).let {
+                val matchedAnime = if (searchResult != null) {
+                    tachiyomi.domain.entries.anime.model.franchise.FranchiseIdentity.matchProvider(
+                        searchResult.animes, confirmedAnilistId, listOf(item.title) + item.alternateTitles,
+                    )
+                } else null
+                if (matchedAnime != null && onlineSource != null) {
+                    val created = networkToLocalAnime.await(matchedAnime.toDomainAnime(onlineSource.id).let {
                             if (confirmedAnilistId != null) it.withAnilistId(confirmedAnilistId) else it
                         })
                     val currentId = created.getAnilistId()
@@ -844,8 +871,10 @@ class HomeScreenModel(
 
         navigationJob = modelScope.launch {
             try {
-                // If item has a direct AnimeKai/source URL, resolve directly without title search
+                // If item has a direct source URL, resolve directly without title search
                 val sourceUrl = item.toSourceUrlOrNull()
+                val targetSource = sourceManager.getOnlineSources().firstOrNull() ?: sourceManager.get(LocalAnimeSource.ID)
+                val targetSourceId = item.sourceId ?: targetSource?.id ?: LocalAnimeSource.ID
                 if (sourceUrl != null) {
                     val sAnime = SAnime.create().apply {
                         url = sourceUrl
@@ -857,7 +886,7 @@ class HomeScreenModel(
                         sAnime.withAnilistId(confirmedAnilistId)
                     }
                     val localAnime = withContext(ioDispatcher) {
-                        val created = networkToLocalAnime.await(sAnime.toDomainAnime(AnimeKaiSource.ID))
+                        val created = networkToLocalAnime.await(sAnime.toDomainAnime(targetSourceId))
                         val currentId = created.getAnilistId()
                         if (confirmedAnilistId != null && currentId != confirmedAnilistId) {
                             require(currentId == null) { "Provider entry has a conflicting confirmed AniList identity" }
@@ -880,18 +909,22 @@ class HomeScreenModel(
                     return@launch
                 }
 
-                // Fallback: Search built-in AnimeKai for the title with verified match check
-                val animeKai = sourceManager.get(AnimeKaiSource.ID) as? AnimeKaiSource ?: AnimeKaiSource()
-                val searchResult = withContext(ioDispatcher) {
-                    animeKai.getSearchAnime(1, item.title, animeKai.getFilterList())
-                }
+                // Fallback: Search online sources for the title with verified match check
+                val onlineSource = sourceManager.getOnlineSources().firstOrNull()
+                val searchResult = if (onlineSource != null) {
+                    withContext(ioDispatcher) {
+                        onlineSource.getSearchAnime(1, item.title, onlineSource.getFilterList())
+                    }
+                } else null
 
-                val matchedAnime = tachiyomi.domain.entries.anime.model.franchise.FranchiseIdentity.matchProvider(
-                    searchResult.animes, confirmedAnilistId, listOf(item.title) + item.alternateTitles,
-                )
-                if (matchedAnime != null) {
+                val matchedAnime = if (searchResult != null) {
+                    tachiyomi.domain.entries.anime.model.franchise.FranchiseIdentity.matchProvider(
+                        searchResult.animes, confirmedAnilistId, listOf(item.title) + item.alternateTitles,
+                    )
+                } else null
+                if (matchedAnime != null && onlineSource != null) {
                     val localAnime = withContext(ioDispatcher) {
-                        val created = networkToLocalAnime.await(matchedAnime.toDomainAnime(AnimeKaiSource.ID).let {
+                        val created = networkToLocalAnime.await(matchedAnime.toDomainAnime(onlineSource.id).let {
                             if (confirmedAnilistId != null) it.withAnilistId(confirmedAnilistId) else it
                         })
                         val currentId = created.getAnilistId()
@@ -921,7 +954,7 @@ class HomeScreenModel(
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
-                logcat(LogPriority.ERROR, e) { "Failed to resolve anime from AnimeKai" }
+                logcat(LogPriority.ERROR, e) { "Failed to resolve anime from online source" }
                 kotlinx.coroutines.currentCoroutineContext().ensureActive()
                 navigator.push(SearchTab(initialQuery = item.title))
             }
@@ -1012,6 +1045,10 @@ class HomeScreenModel(
 }
 
 internal fun HomeMediaItem.toSourceUrlOrNull(): String? {
+    if (id.startsWith("source_")) {
+        val raw = id.removePrefix("source_").trim()
+        if (raw.isNotEmpty()) return raw
+    }
     if (id.startsWith("animekai_")) {
         val raw = id.removePrefix("animekai_").trim()
         if (raw.isNotEmpty()) return raw
@@ -1035,7 +1072,7 @@ internal fun SAnime.toHomeMediaItem(): HomeMediaItem {
     }
 
     return HomeMediaItem(
-        id = "animekai_${url.trim()}",
+        id = "source_${url.trim()}",
         title = title,
         coverUrl = thumbnail_url,
         bannerUrl = background_url,

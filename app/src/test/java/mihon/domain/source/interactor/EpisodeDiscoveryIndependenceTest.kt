@@ -3,7 +3,7 @@ package mihon.domain.source.interactor
 import eu.kanade.domain.entries.anime.interactor.SyncSeasonsWithSource
 import eu.kanade.domain.items.episode.interactor.SyncEpisodesWithSource
 import eu.kanade.tachiyomi.animesource.AnimeSource
-import eu.kanade.tachiyomi.animesource.builtin.animekai.AnimeKaiSource
+import eu.kanade.tachiyomi.animesource.online.AnimeHttpSource
 import eu.kanade.tachiyomi.animesource.model.AnimeUpdateStrategy
 import eu.kanade.tachiyomi.animesource.model.FetchType
 import eu.kanade.tachiyomi.animesource.model.Hoster
@@ -33,6 +33,7 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import okhttp3.Headers
 import tachiyomi.core.common.preference.InMemoryPreferenceStore
 import tachiyomi.domain.entries.anime.model.Anime
 import tachiyomi.domain.entries.anime.model.AnimeUpdate
@@ -47,6 +48,8 @@ import uy.kohesive.injekt.api.addSingleton
 import java.io.IOException
 
 class EpisodeDiscoveryIndependenceTest {
+
+    private val TEST_SOURCE_ID = 1571236147208399860L
 
     private lateinit var animeRepository: AnimeRepository
     private lateinit var episodeRepository: EpisodeRepository
@@ -114,7 +117,7 @@ class EpisodeDiscoveryIndependenceTest {
         initialized: Boolean = false,
     ): Anime = Anime(
         id = id,
-        source = AnimeKaiSource.ID,
+        source = TEST_SOURCE_ID,
         favorite = false,
         lastUpdate = 0L,
         nextUpdate = 0L,
@@ -222,17 +225,27 @@ class EpisodeDiscoveryIndependenceTest {
 
     @Test
     fun `Episode discovery does not call play anidb app`() {
-        val mockHttpClient = mockk<okhttp3.OkHttpClient>(relaxed = true)
-        val animeKaiSource = AnimeKaiSource(client = mockHttpClient)
+        val mockHttpSource = TestAnimeHttpSource()
         val sAnime = SAnime.create().apply {
             url = "/watch/test-anime-42"
             title = "Test Anime"
         }
 
-        val request = animeKaiSource.episodeListRequest(sAnime)
+        val request = mockHttpSource.requestFor(sAnime)
 
         assertFalse(request.url.toString().contains("play.anidb.app"))
-        assertTrue(request.url.toString().startsWith("https://kitsu.io/api/edge"))
+        assertEquals("https://example.com/watch/test-anime-42", request.url.toString())
+    }
+
+    private class TestAnimeHttpSource : AnimeHttpSource() {
+        override val name = "Test"
+        override val baseUrl = "https://example.com"
+        override val lang = "en"
+        override val supportsLatest = true
+
+        override fun headersBuilder() = Headers.Builder()
+
+        fun requestFor(anime: SAnime) = episodeListRequest(anime)
     }
 
     // =========================================================================

@@ -34,6 +34,11 @@ fun Screen.animeSourcesTab(): TabContent {
         titleRes = AYMR.strings.label_anime_sources,
         actions = persistentListOf(
             AppBar.Action(
+                title = "Extension Hub",
+                icon = Icons.Outlined.TravelExplore,
+                onClick = { navigator.push(eu.kanade.tachiyomi.ui.browse.anime.extension.ExtensionHubScreen()) },
+            ),
+            AppBar.Action(
                 title = stringResource(MR.strings.action_global_search),
                 icon = Icons.Outlined.TravelExplore,
                 onClick = { navigator.push(GlobalAnimeSearchScreen()) },

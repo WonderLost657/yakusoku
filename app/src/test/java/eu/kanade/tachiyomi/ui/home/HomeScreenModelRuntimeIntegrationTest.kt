@@ -19,7 +19,7 @@ package eu.kanade.tachiyomi.ui.home
 import android.content.Context
 import cafe.adriel.voyager.navigator.Navigator
 import eu.kanade.domain.recommendation.service.RecommendationPreferences
-import eu.kanade.tachiyomi.animesource.builtin.animekai.AnimeKaiSource
+import eu.kanade.tachiyomi.animesource.online.AnimeHttpSource
 import eu.kanade.tachiyomi.animesource.model.SAnime
 import eu.kanade.tachiyomi.metadata.anilist.AnilistMedia
 import eu.kanade.tachiyomi.metadata.anilist.AnilistMetadataService
@@ -68,7 +68,7 @@ class HomeScreenModelRuntimeIntegrationTest {
     private val mockGetAnimeHistory = mockk<GetAnimeHistory>()
     private val mockGetLibraryAnime = mockk<GetLibraryAnime>()
     private val mockGetEpisode = mockk<GetEpisode>()
-    private val mockAnimeKaiSource = mockk<AnimeKaiSource>()
+    private val mockOnlineSource = mockk<AnimeHttpSource>(relaxed = true)
     private val mockRecommendationPreferences = mockk<RecommendationPreferences>(relaxed = true)
     private val mockDismissedPreference = mockk<Preference<Set<String>>>(relaxed = true)
     private val mockNavigator = mockk<Navigator>(relaxed = true)
@@ -142,9 +142,9 @@ class HomeScreenModelRuntimeIntegrationTest {
         coEvery { mockGetAnimeHistory.await(any()) } returns emptyList()
         coEvery { mockGetLibraryAnime.await() } returns emptyList()
         coEvery { mockGetEpisode.await(any()) } returns null
-        every { mockSourceManager.get(AnimeKaiSource.ID) } returns mockAnimeKaiSource
+        every { mockSourceManager.getOnlineSources() } returns listOf(mockOnlineSource)
+        every { mockSourceManager.get(any()) } returns mockOnlineSource
         every { mockMetadataService.clearCache() } returns Unit
-        coEvery { mockAnimeKaiSource.getHomeFeed(any()) } throws RuntimeException("AnimeKai feed offline in integration tests")
 
         every { mockRecommendationPreferences.dismissedAnimeIds() } returns mockDismissedPreference
         every { mockDismissedPreference.get() } returns emptySet()
@@ -540,10 +540,9 @@ class HomeScreenModelRuntimeIntegrationTest {
         val onlineRecs = screenModel.state.value.recommended
         assertTrue(onlineRecs.isNotEmpty(), "Recommendations must be available online")
 
-        // Network goes offline: AniDB and AniList fail
+        // Network goes offline: online sources and AniList fail
         coEvery { mockMetadataService.getCuratedAnime(any(), any(), any()) } throws IOException("No internet connection")
-        coEvery { mockAnimeKaiSource.getHomeFeed(any()) } throws IOException("No internet connection")
-        coEvery { mockAnimeKaiSource.getPopularAnime(any()) } throws IOException("No internet connection")
+        coEvery { mockOnlineSource.getPopularAnime(any()) } throws IOException("No internet connection")
 
         // User triggers reload while offline
         screenModel.loadData(refresh = false)

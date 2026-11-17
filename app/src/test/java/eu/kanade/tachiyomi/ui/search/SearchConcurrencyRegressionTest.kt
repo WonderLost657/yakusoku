@@ -16,7 +16,7 @@
 
 package eu.kanade.tachiyomi.ui.search
 
-import eu.kanade.tachiyomi.animesource.builtin.animekai.AnimeKaiSource
+import eu.kanade.tachiyomi.animesource.online.AnimeHttpSource
 import eu.kanade.tachiyomi.animesource.model.AnimeFilterList
 import eu.kanade.tachiyomi.animesource.model.AnimesPage
 import eu.kanade.tachiyomi.animesource.model.SAnime
@@ -60,14 +60,15 @@ class SearchConcurrencyRegressionTest {
 
     private val mockMetadataService = mockk<AnilistMetadataService>()
     private val mockSourceManager = mockk<AnimeSourceManager>()
-    private val mockAnimeKaiSource = mockk<AnimeKaiSource>()
+    private val mockOnlineSource = mockk<AnimeHttpSource>()
     private val mockNetworkToLocalAnime = mockk<NetworkToLocalAnime>(relaxed = true)
 
     @BeforeEach
     fun setUp() {
         Dispatchers.setMain(testDispatcher)
-        every { mockSourceManager.get(AnimeKaiSource.ID) } returns mockAnimeKaiSource
-        every { mockAnimeKaiSource.getFilterList() } returns AnimeFilterList()
+        every { mockSourceManager.getOnlineSources() } returns listOf(mockOnlineSource)
+        every { mockSourceManager.get(any()) } returns mockOnlineSource
+        every { mockOnlineSource.getFilterList() } returns AnimeFilterList()
     }
 
     @AfterEach
@@ -111,7 +112,7 @@ class SearchConcurrencyRegressionTest {
             createMockAnime("/anime/$i", "Action Anime $i", (1000 + i).toLong())
         }
 
-        coEvery { mockAnimeKaiSource.getSearchAnime(1, "action", any()) } returns AnimesPage(animeList, false)
+        coEvery { mockOnlineSource.getSearchAnime(1, "action", any()) } returns AnimesPage(animeList, false)
         coEvery { mockMetadataService.searchAnime("action", page = 1, perPage = 20) } returns emptyList()
 
         val activeConcurrency = AtomicInteger(0)
@@ -159,7 +160,7 @@ class SearchConcurrencyRegressionTest {
             createMockAnime("/anime/6", "Dup Show 2 Dub", 5002L),
         )
 
-        coEvery { mockAnimeKaiSource.getSearchAnime(1, "dup", any()) } returns AnimesPage(animeList, false)
+        coEvery { mockOnlineSource.getSearchAnime(1, "dup", any()) } returns AnimesPage(animeList, false)
         coEvery { mockMetadataService.searchAnime("dup", page = 1, perPage = 20) } returns emptyList()
 
         val requestCount = AtomicInteger(0)
@@ -191,7 +192,7 @@ class SearchConcurrencyRegressionTest {
             createMockAnime("/anime/3", "Partial Good Show 2", 6003L),
         )
 
-        coEvery { mockAnimeKaiSource.getSearchAnime(1, "partial", any()) } returns AnimesPage(animeList, false)
+        coEvery { mockOnlineSource.getSearchAnime(1, "partial", any()) } returns AnimesPage(animeList, false)
         coEvery { mockMetadataService.searchAnime("partial", page = 1, perPage = 20) } returns emptyList()
 
         coEvery { mockMetadataService.getAnimeById(6001) } returns createMedia(6001, "Partial Good Show 1")
@@ -216,7 +217,7 @@ class SearchConcurrencyRegressionTest {
         // 6001 and 6003 have their AniList metadata populated, 6002 falls back to AnimeKai data
         assertNotNull(state.results.find { it.anilistId == 6001 })
         assertNotNull(state.results.find { it.anilistId == 6003 })
-        assertNull(state.results.find { it.id == "animekai_/anime/2" }?.anilistId)
+        assertNull(state.results.find { it.id == "source_/anime/2" }?.anilistId)
     }
 
     @Test
@@ -226,14 +227,14 @@ class SearchConcurrencyRegressionTest {
 
         val enrichmentBlocker = CompletableDeferred<Unit>()
 
-        coEvery { mockAnimeKaiSource.getSearchAnime(1, "query1", any()) } returns AnimesPage(animeQuery1, false)
+        coEvery { mockOnlineSource.getSearchAnime(1, "query1", any()) } returns AnimesPage(animeQuery1, false)
         coEvery { mockMetadataService.searchAnime("query1", page = 1, perPage = 20) } returns emptyList()
         coEvery { mockMetadataService.getAnimeById(7001) } coAnswers {
             enrichmentBlocker.await() // block until query2 finishes
             createMedia(7001, "Old Title")
         }
 
-        coEvery { mockAnimeKaiSource.getSearchAnime(1, "query2", any()) } returns AnimesPage(animeQuery2, false)
+        coEvery { mockOnlineSource.getSearchAnime(1, "query2", any()) } returns AnimesPage(animeQuery2, false)
         coEvery { mockMetadataService.searchAnime("query2", page = 1, perPage = 20) } returns emptyList()
         coEvery { mockMetadataService.getAnimeById(7002) } returns createMedia(7002, "New Title")
 

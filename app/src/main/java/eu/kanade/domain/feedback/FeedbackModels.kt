@@ -1,6 +1,5 @@
 package eu.kanade.domain.feedback
 
-import eu.kanade.tachiyomi.animesource.builtin.animekai.AnimeKaiSource
 import eu.kanade.tachiyomi.ui.home.HomeMediaItem
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -42,7 +41,7 @@ data class FeedbackTarget(
             val installment = item.seriesGroup?.defaultInstallment
             val id = installment?.canonicalAnilistId ?: item.anilistId ?: item.id.removePrefix("anilist_").toIntOrNull()
             val direct = item.id.startsWith("animekai_") || item.id.startsWith("anidb_")
-            return create(id, if (direct) AnimeKaiSource.ID else null,
+            return create(id, if (direct) 1571236147208399860L else null,
                 if (direct) item.id.removePrefix("animekai_").removePrefix("anidb_") else null,
                 mapOf("genres" to item.genres, "formats" to listOfNotNull(item.format), "studios" to listOfNotNull(item.studio)))
         }

@@ -17,7 +17,6 @@
 package eu.kanade.tachiyomi.data.playback
 
 import eu.kanade.tachiyomi.animesource.model.Track
-import eu.kanade.tachiyomi.data.playback.animekai.AnimeKaiPlaybackProvider
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -227,29 +226,5 @@ class OnlinePlaybackProviderTest {
 
         val notFoundEx = PlaybackNotFoundException("Episode missing")
         assertEquals("Episode missing", notFoundEx.message)
-    }
-
-    // =========================================================================
-    // 5. AnimeKai Feasibility and Unsuitability Verification
-    // =========================================================================
-
-    @Test
-    fun `AnimeKaiPlaybackProvider evaluates to unauthorized and unavailable`() = runBlocking {
-        val animeKai = AnimeKaiPlaybackProvider()
-
-        assertEquals("animekai", animeKai.providerId)
-        assertEquals("AnimeKai", animeKai.displayName)
-        assertFalse(animeKai.isAuthorized)
-        assertFalse(animeKai.isAvailable())
-
-        // Attempting to match anime or episodes rejects with PlaybackAuthorizationException
-        val animeQuery = OnlineAnimeQuery.fromAnime(baseAnime)
-        assertThrows(PlaybackAuthorizationException::class.java) {
-            runBlocking { animeKai.matchAnime(animeQuery) }
-        }
-
-        assertThrows(PlaybackAuthorizationException::class.java) {
-            runBlocking { animeKai.getHosters(baseAnime, baseEpisode) }
-        }
     }
 }

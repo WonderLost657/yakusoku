@@ -24,8 +24,8 @@ import eu.kanade.domain.entries.anime.model.toDomainAnime
 import eu.kanade.domain.feedback.FeedbackRepository
 import eu.kanade.domain.feedback.recommendationChanges
 import eu.kanade.domain.recommendation.service.RecommendationPreferences
-import eu.kanade.tachiyomi.animesource.builtin.animekai.AnimeKaiSource
 import eu.kanade.tachiyomi.animesource.model.SAnime
+import tachiyomi.source.local.entries.anime.LocalAnimeSource
 import eu.kanade.tachiyomi.ui.entries.anime.AnimeScreen
 import eu.kanade.tachiyomi.ui.home.HomeMediaItem
 import eu.kanade.tachiyomi.ui.home.LocalAnimeRecommendationEngine
@@ -425,15 +425,15 @@ class DiscoveryScreenModel(
         try {
             var studioItems = candidateCatalogRepository.getStudioCandidates(studio)
             if (studioItems.isEmpty()) {
-                val animeKai = sourceManager.get(AnimeKaiSource.ID) as? AnimeKaiSource
-                if (animeKai != null) {
+                val onlineSource = sourceManager.getOnlineSources().firstOrNull()
+                if (onlineSource != null) {
                     val searchResult = withContext(ioDispatcher) {
-                        runCatching { animeKai.getSearchAnime(1, studio, animeKai.getFilterList()) }.getOrNull()
+                        runCatching { onlineSource.getSearchAnime(1, studio, onlineSource.getFilterList()) }.getOrNull()
                     }
                     if (searchResult != null) {
                         val mapped = searchResult.animes.map { sAnime ->
                             HomeMediaItem(
-                                id = "animekai_${sAnime.url.trim()}",
+                                id = "source_${sAnime.url.trim()}",
                                 title = sAnime.title,
                                 coverUrl = sAnime.thumbnail_url,
                                 bannerUrl = null,
@@ -446,6 +446,7 @@ class DiscoveryScreenModel(
                                     it.trim()
                                 }?.filter { it.isNotEmpty() }.orEmpty(),
                                 studio = sAnime.author?.takeIf { it.isNotBlank() } ?: studio,
+                                sourceId = onlineSource.id,
                             )
                         }
                         candidateCatalogRepository.addCandidates(mapped)
@@ -553,28 +554,31 @@ class DiscoveryScreenModel(
                         thumbnail_url = item.coverUrl
                         description = item.description
                     }
-                    val localAnime = networkToLocalAnime.await(sAnime.toDomainAnime(AnimeKaiSource.ID))
+                    val targetSourceId = item.sourceId ?: sourceManager.getOnlineSources().firstOrNull()?.id ?: LocalAnimeSource.ID
+                    val localAnime = networkToLocalAnime.await(sAnime.toDomainAnime(targetSourceId))
                     navigator.push(AnimeScreen(localAnime.id, fromSource = true))
                     return@launch
                 }
 
-                val animeKai = sourceManager.get(AnimeKaiSource.ID) as? AnimeKaiSource ?: AnimeKaiSource()
-                val searchResult = withContext(ioDispatcher) {
-                    animeKai.getSearchAnime(1, item.title, animeKai.getFilterList())
-                }
-
-                val normTarget = recommendationEngine.normalizeTitle(item.title)
-                val matchedAnime = searchResult.animes.firstOrNull { sAnime ->
-                    val normCandidate = recommendationEngine.normalizeTitle(sAnime.title)
-                    normTarget.isNotEmpty() &&
-                        (
-                            normTarget == normCandidate ||
-                                normCandidate.contains(normTarget) ||
-                                normTarget.contains(normCandidate)
+                val onlineSource = sourceManager.getOnlineSources().firstOrNull()
+                val matchedAnime = if (onlineSource != null) {
+                    val searchResult = withContext(ioDispatcher) {
+                        onlineSource.getSearchAnime(1, item.title, onlineSource.getFilterList())
+                    }
+                    val normTarget = recommendationEngine.normalizeTitle(item.title)
+                    searchResult.animes.firstOrNull { sAnime ->
+                        val normCandidate = recommendationEngine.normalizeTitle(sAnime.title)
+                        normTarget.isNotEmpty() &&
+                            (
+                                normTarget == normCandidate ||
+                                    normCandidate.contains(normTarget) ||
+                                    normTarget.contains(normCandidate)
                             )
-                }
-                if (matchedAnime != null) {
-                    val localAnime = networkToLocalAnime.await(matchedAnime.toDomainAnime(AnimeKaiSource.ID))
+                    }
+                } else null
+
+                if (matchedAnime != null && onlineSource != null) {
+                    val localAnime = networkToLocalAnime.await(matchedAnime.toDomainAnime(onlineSource.id))
                     navigator.push(AnimeScreen(localAnime.id, fromSource = true))
                 } else {
                     navigator.push(SearchTab(initialQuery = item.title))
