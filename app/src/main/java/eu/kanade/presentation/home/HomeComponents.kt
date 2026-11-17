@@ -167,9 +167,9 @@ fun AnimeSpotlightCarousel(
         val actionRows = if (fontScale > 1.3f) 2 else 1
         val contentHeight = maxOf(88f, stage * 0.52f) +
             with(density) { titleHeight.toDp().value } +
-            24f *
+            32f *
             fontScale +
-            12f +
+            16f +
             actionRows *
             (24f + 20f * fontScale).coerceAtLeast(48f) +
             48f
@@ -292,13 +292,13 @@ fun AnimeHeroSlide(
                 if (!item.format.isNullOrBlank()) {
                     CinematicBadge(
                         text = item.format,
-                        variant = CinematicBadgeVariant.OUTLINE,
+                        variant = CinematicBadgeVariant.Outline,
                     )
                 }
                 if (!item.year.isNullOrBlank()) {
                     CinematicBadge(
                         text = item.year,
-                        variant = CinematicBadgeVariant.SURFACE,
+                        variant = CinematicBadgeVariant.Neutral,
                     )
                 }
                 if (!item.score.isNullOrBlank()) {

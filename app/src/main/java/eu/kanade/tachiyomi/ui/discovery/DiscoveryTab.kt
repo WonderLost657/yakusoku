@@ -144,11 +144,12 @@ data object DiscoveryTab : Tab {
                     // Content Area
                     val navBarPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
                     val bottomDockPadding = 24.dp
+                    val motionEnabled = cinematicMotionEnabled()
 
                     AnimatedContent(
                         targetState = state.selectedCategory,
                         transitionSpec = {
-                            if (cinematicMotionEnabled()) {
+                            if (motionEnabled) {
                                 (fadeIn(animationSpec = androidx.compose.animation.core.tween(220)) +
                                     slideInHorizontally(
                                         animationSpec = androidx.compose.animation.core.spring(
@@ -250,7 +251,7 @@ data object DiscoveryTab : Tab {
                                                 Column(modifier = Modifier.padding(16.dp)) {
                                                     Text(
                                                         text = featured.title,
-                                                        style = CinematicTokens.AnimeTitleLargeStyle,
+                                                        style = CinematicTokens.AnimeTitleMediumStyle,
                                                         color = CinematicTokens.TextPrimary,
                                                         maxLines = 2,
                                                     )
@@ -262,13 +263,13 @@ data object DiscoveryTab : Tab {
                                                         if (!featured.format.isNullOrBlank()) {
                                                             CinematicBadge(
                                                                 text = featured.format,
-                                                                variant = CinematicBadgeVariant.OUTLINE,
+                                                                variant = CinematicBadgeVariant.Outline,
                                                             )
                                                         }
                                                         if (!featured.year.isNullOrBlank()) {
                                                             CinematicBadge(
                                                                 text = featured.year,
-                                                                variant = CinematicBadgeVariant.SURFACE,
+                                                                variant = CinematicBadgeVariant.Neutral,
                                                             )
                                                         }
                                                         if (!featured.score.isNullOrBlank()) {

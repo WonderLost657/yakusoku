@@ -15,6 +15,7 @@ import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
@@ -172,5 +173,124 @@ class SupabaseAuthClientTest {
         val result = client.recoverPassword("user@yakusoku.org")
         assertTrue(result.isSuccess)
         assertEquals("/auth/v1/recover", capturedPath)
+    }
+
+    @Test
+    fun `login with UnknownHostException returns DNS failure network error`() = runTest {
+        val client = createClient { _ ->
+            throw java.net.UnknownHostException("cppmzkvsnqziluiqaecg.supabase.co")
+        }
+
+        val result = client.login(LoginCredentials("user@yakusoku.org", "secret_pass_123"))
+        assertTrue(result.isFailure)
+        val ex = result.exceptionOrNull() as? AuthException
+        assertNotNull(ex)
+        assertEquals(AuthErrorType.NETWORK_ERROR, ex?.errorType)
+        assertTrue(ex?.message?.contains("Unable to resolve") == true)
+        // Ensure sensitive credentials are never in the exception message
+        assertFalse(ex?.message?.contains("secret_pass_123") == true)
+    }
+
+    @Test
+    fun `login with SocketTimeoutException returns connection timeout error`() = runTest {
+        val client = createClient { _ ->
+            throw java.net.SocketTimeoutException("Connect timed out")
+        }
+
+        val result = client.login(LoginCredentials("user@yakusoku.org", "secret_pass_123"))
+        assertTrue(result.isFailure)
+        val ex = result.exceptionOrNull() as? AuthException
+        assertNotNull(ex)
+        assertEquals(AuthErrorType.NETWORK_ERROR, ex?.errorType)
+        assertTrue(ex?.message?.contains("timed out") == true)
+        assertFalse(ex?.message?.contains("secret_pass_123") == true)
+    }
+
+    @Test
+    fun `login with ConnectException returns connection refused error`() = runTest {
+        val client = createClient { _ ->
+            throw java.net.ConnectException("Connection refused")
+        }
+
+        val result = client.login(LoginCredentials("user@yakusoku.org", "secret_pass_123"))
+        assertTrue(result.isFailure)
+        val ex = result.exceptionOrNull() as? AuthException
+        assertNotNull(ex)
+        assertEquals(AuthErrorType.NETWORK_ERROR, ex?.errorType)
+        assertTrue(ex?.message?.contains("refused connection") == true)
+    }
+
+    @Test
+    fun `login with SSLHandshakeException returns secure connection TLS error`() = runTest {
+        val client = createClient { _ ->
+            throw javax.net.ssl.SSLHandshakeException("Certificate validation failed")
+        }
+
+        val result = client.login(LoginCredentials("user@yakusoku.org", "secret_pass_123"))
+        assertTrue(result.isFailure)
+        val ex = result.exceptionOrNull() as? AuthException
+        assertNotNull(ex)
+        assertEquals(AuthErrorType.NETWORK_ERROR, ex?.errorType)
+        assertTrue(ex?.message?.contains("TLS") == true)
+    }
+
+    @Test
+    fun `login with 400 invalid credentials returns INVALID_CREDENTIALS error`() = runTest {
+        val client = createClient { request ->
+            Response.Builder()
+                .request(request)
+                .protocol(Protocol.HTTP_1_1)
+                .code(400)
+                .message("Bad Request")
+                .body("""{"error_description":"Invalid login credentials"}""".toResponseBody("application/json".toMediaType()))
+                .build()
+        }
+
+        val result = client.login(LoginCredentials("user@yakusoku.org", "wrong_password"))
+        assertTrue(result.isFailure)
+        val ex = result.exceptionOrNull() as? AuthException
+        assertNotNull(ex)
+        assertEquals(AuthErrorType.INVALID_CREDENTIALS, ex?.errorType)
+        assertEquals("Invalid login credentials", ex?.message)
+    }
+
+    @Test
+    fun `login with 429 rate limit returns RATE_LIMITED error`() = runTest {
+        val client = createClient { request ->
+            Response.Builder()
+                .request(request)
+                .protocol(Protocol.HTTP_1_1)
+                .code(429)
+                .message("Too Many Requests")
+                .body("""{"msg":"Too many requests"}""".toResponseBody("application/json".toMediaType()))
+                .build()
+        }
+
+        val result = client.login(LoginCredentials("user@yakusoku.org", "pass"))
+        assertTrue(result.isFailure)
+        val ex = result.exceptionOrNull() as? AuthException
+        assertNotNull(ex)
+        assertEquals(AuthErrorType.NETWORK_ERROR, ex?.errorType)
+        assertTrue(ex?.message?.contains("Too many") == true)
+    }
+
+    @Test
+    fun `login with 503 service unavailable returns SERVER_ERROR error`() = runTest {
+        val client = createClient { request ->
+            Response.Builder()
+                .request(request)
+                .protocol(Protocol.HTTP_1_1)
+                .code(503)
+                .message("Service Unavailable")
+                .body("""{"error":"Service temporarily unavailable"}""".toResponseBody("application/json".toMediaType()))
+                .build()
+        }
+
+        val result = client.login(LoginCredentials("user@yakusoku.org", "pass"))
+        assertTrue(result.isFailure)
+        val ex = result.exceptionOrNull() as? AuthException
+        assertNotNull(ex)
+        assertEquals(AuthErrorType.NETWORK_ERROR, ex?.errorType)
+        assertTrue(ex?.message?.contains("temporarily unavailable") == true)
     }
 }

@@ -8,13 +8,13 @@ object SupabaseConfig {
     const val PLACEHOLDER_ANON_KEY = "your-anon-key"
 
     fun getUrl(authPreferences: AuthPreferences? = null): String {
-        val prefHost = authPreferences?.authApiHost()?.get()
-        if (prefHost != null && prefHost.isEmpty()) {
-            return PLACEHOLDER_URL
-        }
         val sysProp = System.getProperty("supabase.url")
         if (sysProp != null) {
             return sysProp.ifBlank { PLACEHOLDER_URL }.trimEnd('/')
+        }
+        val prefHost = authPreferences?.authApiHost()?.get()
+        if (prefHost != null && prefHost.isEmpty()) {
+            return PLACEHOLDER_URL
         }
         val buildConfigUrl = try {
             BuildConfig.SUPABASE_URL.trim().trimEnd('/')
@@ -25,7 +25,12 @@ object SupabaseConfig {
             return buildConfigUrl
         }
         val prefUrl = prefHost?.trim()
-        if (!prefUrl.isNullOrBlank() && prefUrl != PLACEHOLDER_URL && prefUrl.startsWith("http")) {
+        if (!prefUrl.isNullOrBlank() &&
+            prefUrl != PLACEHOLDER_URL &&
+            prefUrl != AuthPreferences.DEFAULT_DEV_HOST &&
+            prefUrl != AuthPreferences.DEFAULT_PROD_HOST &&
+            prefUrl.startsWith("http")
+        ) {
             return prefUrl.trimEnd('/')
         }
         return PLACEHOLDER_URL

@@ -324,7 +324,7 @@ fun LibraryBottomActionMenu(
                 1.dp,
                 eu.kanade.presentation.theme.CinematicTokens.specularBorderBrush(0.35f, 0.08f),
             ),
-            shadowElevation = eu.kanade.presentation.theme.CinematicTokens.ElevationMenu,
+            shadowElevation = eu.kanade.presentation.theme.CinematicTokens.ElevationModal,
         ) {
             val haptic = LocalHapticFeedback.current
             val confirm = remember { mutableStateListOf(false, false, false, false, false) }

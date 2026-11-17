@@ -150,10 +150,11 @@ data object ScheduleTab : Tab {
 
             // Main Content Area
             Box(modifier = Modifier.fillMaxSize()) {
+                val motionEnabled = eu.kanade.presentation.theme.cinematicMotionEnabled()
                 AnimatedContent(
                     targetState = state.selectedDate,
                     transitionSpec = {
-                        if (eu.kanade.presentation.theme.cinematicMotionEnabled()) {
+                        if (motionEnabled) {
                             (fadeIn(animationSpec = androidx.compose.animation.core.tween(220)) +
                                 slideInHorizontally(
                                     animationSpec = androidx.compose.animation.core.spring(

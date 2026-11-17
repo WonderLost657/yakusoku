@@ -37,6 +37,15 @@ class SupabaseAuthClient(
 
     private fun checkConfigured() {
         if (!SupabaseConfig.isConfigured(authPreferences)) {
+            val targetHost = YakusokuAuthLogger.sanitizeEndpoint(baseUrl())
+            YakusokuAuthLogger.logFailure(
+                provider = "Supabase",
+                targetHost = targetHost,
+                category = YakusokuAuthLogger.FailureCategory.CONFIGURATION_ERROR,
+                exceptionClass = null,
+                statusCode = null,
+                elapsedMs = 0L,
+            )
             throw AuthException(
                 AuthErrorType.UNCONFIGURED,
                 "Supabase is not configured. Running in local/guest mode.",
@@ -59,6 +68,10 @@ class SupabaseAuthClient(
     }
 
     override suspend fun login(credentials: LoginCredentials): Result<AuthResponse> {
+        val startTime = System.currentTimeMillis()
+        val targetHost = YakusokuAuthLogger.sanitizeEndpoint(baseUrl())
+        YakusokuAuthLogger.logLoginStart("Supabase", targetHost)
+
         return runCatching {
             checkConfigured()
             val payload = buildJsonObject {
@@ -70,7 +83,25 @@ class SupabaseAuthClient(
                 method = "POST",
                 body = payload.toString().toRequestBody(jsonMediaType),
             )
-            executeAuthTokenRequest(request)
+            val authResponse = executeAuthTokenRequest(request)
+            val elapsedMs = System.currentTimeMillis() - startTime
+            YakusokuAuthLogger.logSuccess("Supabase", targetHost, elapsedMs)
+            authResponse
+        }.onFailure { e ->
+            val elapsedMs = System.currentTimeMillis() - startTime
+            if (e is AuthException && e.errorType == AuthErrorType.UNCONFIGURED) {
+                // Logged in checkConfigured
+            } else if (e !is AuthException || e.cause !is IOException) {
+                val (category, _) = YakusokuAuthLogger.classifyException(e)
+                YakusokuAuthLogger.logFailure(
+                    provider = "Supabase",
+                    targetHost = targetHost,
+                    category = category,
+                    exceptionClass = e::class.java.name,
+                    statusCode = null,
+                    elapsedMs = elapsedMs,
+                )
+            }
         }
     }
 
@@ -210,28 +241,44 @@ class SupabaseAuthClient(
     }
 
     private suspend fun executeAuthTokenRequest(request: Request): AuthResponse {
+        val reqStart = System.currentTimeMillis()
+        val targetHost = YakusokuAuthLogger.sanitizeEndpoint(request.url.toString())
+        val path = YakusokuAuthLogger.sanitizePath(request.url.toString())
+        YakusokuAuthLogger.logRequestStart("Supabase", targetHost, request.method, path)
+
         val response = try {
             okHttpClient.newCall(request).await()
         } catch (e: IOException) {
-            throw AuthException(AuthErrorType.NETWORK_ERROR, "Network connection error.", e)
+            val elapsedMs = System.currentTimeMillis() - reqStart
+            val (category, message) = YakusokuAuthLogger.classifyException(e)
+            val rootCause = YakusokuAuthLogger.getRootCause(e)
+            YakusokuAuthLogger.logFailure(
+                provider = "Supabase",
+                targetHost = targetHost,
+                category = category,
+                exceptionClass = rootCause::class.java.name,
+                statusCode = null,
+                elapsedMs = elapsedMs,
+            )
+            throw AuthException(AuthErrorType.NETWORK_ERROR, message, e)
         }
+
+        val elapsedMs = System.currentTimeMillis() - reqStart
+        YakusokuAuthLogger.logResponse("Supabase", targetHost, response.code, elapsedMs)
 
         val bodyString = response.body.string()
         if (!response.isSuccessful) {
             val errorMsg = parseErrorMessage(bodyString)
-            val errorType = when (response.code) {
-                400 -> if (errorMsg.contains("invalid", ignoreCase = true) || errorMsg.contains("grant", ignoreCase = true)) {
-                    AuthErrorType.INVALID_CREDENTIALS
-                } else if (errorMsg.contains("confirm", ignoreCase = true)) {
-                    AuthErrorType.EMAIL_NOT_CONFIRMED
-                } else {
-                    AuthErrorType.VALIDATION_ERROR
-                }
-                401 -> AuthErrorType.INVALID_CREDENTIALS
-                429 -> AuthErrorType.NETWORK_ERROR
-                else -> AuthErrorType.UNKNOWN
-            }
-            throw AuthException(errorType, errorMsg)
+            val (category, errorType, classifiedMsg) = YakusokuAuthLogger.classifyHttpError(response.code, errorMsg)
+            YakusokuAuthLogger.logFailure(
+                provider = "Supabase",
+                targetHost = targetHost,
+                category = category,
+                exceptionClass = null,
+                statusCode = response.code,
+                elapsedMs = elapsedMs,
+            )
+            throw AuthException(errorType, classifiedMsg)
         }
 
         val jsonTree = json.parseToJsonElement(bodyString).jsonObject
@@ -250,21 +297,49 @@ class SupabaseAuthClient(
     }
 
     private suspend fun executeSignUpRequest(request: Request, fallbackUsername: String, fallbackEmail: String): AuthResponse {
+        val reqStart = System.currentTimeMillis()
+        val targetHost = YakusokuAuthLogger.sanitizeEndpoint(request.url.toString())
+        val path = YakusokuAuthLogger.sanitizePath(request.url.toString())
+        YakusokuAuthLogger.logRequestStart("Supabase", targetHost, request.method, path)
+
         val response = try {
             okHttpClient.newCall(request).await()
         } catch (e: IOException) {
-            throw AuthException(AuthErrorType.NETWORK_ERROR, "Network connection error.", e)
+            val elapsedMs = System.currentTimeMillis() - reqStart
+            val (category, message) = YakusokuAuthLogger.classifyException(e)
+            val rootCause = YakusokuAuthLogger.getRootCause(e)
+            YakusokuAuthLogger.logFailure(
+                provider = "Supabase",
+                targetHost = targetHost,
+                category = category,
+                exceptionClass = rootCause::class.java.name,
+                statusCode = null,
+                elapsedMs = elapsedMs,
+            )
+            throw AuthException(AuthErrorType.NETWORK_ERROR, message, e)
         }
+
+        val elapsedMs = System.currentTimeMillis() - reqStart
+        YakusokuAuthLogger.logResponse("Supabase", targetHost, response.code, elapsedMs)
 
         val bodyString = response.body.string()
         if (!response.isSuccessful) {
             val errorMsg = parseErrorMessage(bodyString)
+            val (category, defaultErrorType, classifiedMsg) = YakusokuAuthLogger.classifyHttpError(response.code, errorMsg)
             val errorType = if (errorMsg.contains("already registered", ignoreCase = true) || response.code == 422) {
                 AuthErrorType.USER_ALREADY_EXISTS
             } else {
-                AuthErrorType.VALIDATION_ERROR
+                defaultErrorType
             }
-            throw AuthException(errorType, errorMsg)
+            YakusokuAuthLogger.logFailure(
+                provider = "Supabase",
+                targetHost = targetHost,
+                category = category,
+                exceptionClass = null,
+                statusCode = response.code,
+                elapsedMs = elapsedMs,
+            )
+            throw AuthException(errorType, classifiedMsg)
         }
 
         val jsonTree = json.parseToJsonElement(bodyString).jsonObject

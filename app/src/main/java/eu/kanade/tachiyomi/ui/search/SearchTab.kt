@@ -133,10 +133,11 @@ data class SearchTab(
                     displayedItems.isEmpty() -> 2
                     else -> 3
                 }
+                val motionEnabled = eu.kanade.presentation.theme.cinematicMotionEnabled()
                 androidx.compose.animation.AnimatedContent(
                     targetState = searchStateKey,
                     transitionSpec = {
-                        if (eu.kanade.presentation.theme.cinematicMotionEnabled()) {
+                        if (motionEnabled) {
                             androidx.compose.animation.fadeIn(animationSpec = androidx.compose.animation.core.tween(200))
                                 .togetherWith(androidx.compose.animation.fadeOut(animationSpec = androidx.compose.animation.core.tween(150)))
                         } else {

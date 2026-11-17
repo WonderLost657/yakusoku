@@ -22,6 +22,7 @@ import eu.kanade.tachiyomi.data.auth.NetworkAuthClient
 import eu.kanade.tachiyomi.data.auth.SupabaseAuthClient
 import eu.kanade.tachiyomi.data.auth.storage.AndroidKeystoreTokenStorage
 import eu.kanade.tachiyomi.data.auth.storage.TokenStorage
+import eu.kanade.tachiyomi.network.interceptor.UserAgentInterceptor
 import eu.kanade.domain.track.manga.store.DelayedMangaTrackingStore
 import eu.kanade.tachiyomi.BuildConfig
 import eu.kanade.tachiyomi.data.cache.AnimeBackgroundCache
@@ -256,11 +257,15 @@ class AppModule(val app: Application) : InjektModule {
             )
         }
         addSingletonFactory<AuthClient> {
+            val networkHelper = get<NetworkHelper>()
             SupabaseAuthClient(
-                okHttpClient = get<NetworkHelper>().client.newBuilder().apply {
+                okHttpClient = networkHelper.client.newBuilder().apply {
                     // Authentication bodies and bearer headers must never reach provider logging interceptors.
                     interceptors().clear()
                     networkInterceptors().clear()
+                    addInterceptor(UserAgentInterceptor(networkHelper::defaultUserAgentProvider))
+                    connectTimeout(20, java.util.concurrent.TimeUnit.SECONDS)
+                    readTimeout(20, java.util.concurrent.TimeUnit.SECONDS)
                     callTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
                 }.build(),
                 authPreferences = get(),

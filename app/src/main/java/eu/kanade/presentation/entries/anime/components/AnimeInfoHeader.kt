@@ -653,22 +653,26 @@ private fun ColumnScope.AnimeContentInfo(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        if (!anilistMedia?.format.isNullOrBlank()) {
+        anilistMedia?.format?.let { format ->
+            if (format.isNotBlank()) {
+                CinematicBadge(
+                    text = format,
+                    variant = CinematicBadgeVariant.Outline,
+                )
+            }
+        }
+        anilistMedia?.seasonYear?.let { year ->
             CinematicBadge(
-                text = anilistMedia.format,
-                variant = CinematicBadgeVariant.OUTLINE,
+                text = year.toString(),
+                variant = CinematicBadgeVariant.Neutral,
             )
         }
-        if (anilistMedia?.seasonYear != null) {
-            CinematicBadge(
-                text = anilistMedia.seasonYear.toString(),
-                variant = CinematicBadgeVariant.SURFACE,
-            )
-        }
-        if (anilistMedia?.averageScore != null && anilistMedia.averageScore > 0) {
-            RatingBadge(
-                score = "${anilistMedia.averageScore}%",
-            )
+        anilistMedia?.averageScore?.let { score ->
+            if (score > 0) {
+                RatingBadge(
+                    score = "${score}%",
+                )
+            }
         }
     }
     var metadataExpanded by rememberSaveable { mutableStateOf(false) }
