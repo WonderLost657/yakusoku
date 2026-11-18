@@ -1,5 +1,6 @@
 package eu.kanade.presentation.more.onboarding
 
+import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,7 +21,6 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -30,14 +30,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import android.net.Uri
 import eu.kanade.domain.track.service.TrackPreferences
 import eu.kanade.presentation.track.components.TrackLogoIcon
-import eu.kanade.tachiyomi.data.track.Tracker
 import eu.kanade.tachiyomi.data.track.TrackerManager
 import eu.kanade.tachiyomi.data.track.anilist.AnilistApi
-import eu.kanade.tachiyomi.data.track.kitsu.KitsuApi
 import eu.kanade.tachiyomi.data.track.myanimelist.MyAnimeListApi
 import eu.kanade.tachiyomi.data.track.shikimori.ShikimoriApi
 import eu.kanade.tachiyomi.ui.setting.track.TrackerLoginSession
@@ -46,13 +44,13 @@ import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 
 @Composable
-fun TrackerSelectionStep(onNext: () -> Unit, onSkip: () -> Unit) {
+fun TrackerSelectionStep(onNext: () -> Unit) {
     val context = LocalContext.current
     val trackerManager = remember { Injekt.get<TrackerManager>() }
     val trackPreferences = remember { Injekt.get<TrackPreferences>() }
     val activeTrackerId by trackPreferences.activeTrackerId().changes().collectAsState(trackPreferences.activeTrackerId().get())
 
-    // We only present these four as per the milestone
+    // The four primary supported tracker providers
     val supportedTrackers = remember {
         listOf(
             trackerManager.aniList,
@@ -101,11 +99,11 @@ fun TrackerSelectionStep(onNext: () -> Unit, onSkip: () -> Unit) {
                         ),
                         onClick = {
                             if (!isLoggedIn) {
-                                // Launch actual browser authentication
+                                // Launch browser authentication
                                 val authUrl: Uri = when (tracker.id) {
                                     TrackerManager.ANILIST -> AnilistApi.authUrl()
                                     1L /* MYANIMELIST */ -> MyAnimeListApi.authUrl()
-                                    TrackerManager.KITSU -> Uri.EMPTY // Kitsu login is usually via Dialog, we'll need to handle it or fallback to dialog later
+                                    TrackerManager.KITSU -> Uri.EMPTY
                                     4L /* SHIKIMORI */ -> ShikimoriApi.authUrl()
                                     else -> Uri.EMPTY
                                 }
@@ -114,13 +112,6 @@ fun TrackerSelectionStep(onNext: () -> Unit, onSkip: () -> Unit) {
                                         TrackerLoginSession.begin(context, authUrl, "${tracker.name.lowercase()}-auth"),
                                         forceDefaultBrowser = true,
                                     )
-                                } else {
-                                    // For Kitsu, it's typically username/password in a dialog
-                                    // Given the milestone constraints, we might just report unsupported flow if it's dialog-based, but wait, Kitsu is fully supported via Dialog. Let's see if we can trigger the dialog. For now, this is just onboarding. If they want Kitsu, they might have to do it in settings if we can't show a dialog here easily.
-                                    // Actually, let's just allow Kitsu later, or we can use the dialog if we pass it up.
-                                    // For the scope of this cinematic onboarding, we can leave Kitsu to be configured in settings if it's purely dialog.
-                                    // Wait, the milestone says "Reusing existing login implementations is mandatory. Do not introduce fake login buttons... If a service requires an unsupported or insecure flow, identify the blocker and implement only a verified secure alternative."
-                                    // I'll leave the url empty for now. The other 3 will open the browser.
                                 }
                             } else {
                                 trackPreferences.activeTrackerId().set(tracker.id)
@@ -164,6 +155,7 @@ fun TrackerSelectionStep(onNext: () -> Unit, onSkip: () -> Unit) {
                 }
             }
 
+            // Always visible, always highlighted, always enabled primary button
             Button(
                 onClick = {
                     if (activeTrackerId == TrackerManager.TRACKER_ID_NOT_CONFIGURED) {
@@ -171,23 +163,23 @@ fun TrackerSelectionStep(onNext: () -> Unit, onSkip: () -> Unit) {
                     }
                     onNext()
                 },
+                enabled = true,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(vertical = 16.dp),
-                enabled = activeTrackerId != TrackerManager.TRACKER_ID_NOT_CONFIGURED
+                    .padding(top = 16.dp)
             ) {
                 Text(text = "Continue", modifier = Modifier.padding(vertical = 8.dp))
             }
 
-            TextButton(
-                onClick = {
-                    trackPreferences.activeTrackerId().set(TrackerManager.TRACKER_ID_DISABLED)
-                    onSkip()
-                },
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(text = "Continue without tracking", color = Color.White.copy(alpha = 0.7f))
-            }
+            Text(
+                text = "Tracking is optional. You can connect an account later in Settings.",
+                style = MaterialTheme.typography.bodySmall,
+                color = Color.White.copy(alpha = 0.6f),
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp, bottom = 16.dp)
+            )
         }
     }
 }

@@ -53,6 +53,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -118,6 +119,34 @@ object HomeScreen : Screen() {
         val navStyle by uiPreferences.navStyle().collectAsState()
         val navigator = LocalNavigator.currentOrThrow
         val scope = rememberCoroutineScope()
+
+        val basePreferences = remember { Injekt.get<eu.kanade.domain.base.BasePreferences>() }
+        val authPreferences = remember { Injekt.get<eu.kanade.domain.auth.service.AuthPreferences>() }
+        val shownOnboarding by basePreferences.shownOnboardingFlow().collectAsState()
+        val accountInvitationSeen by basePreferences.accountInvitationSeen().collectAsState()
+        val isLoggedIn by authPreferences.isLoggedIn().collectAsState()
+
+        var showAccountInvitationDialog by remember { androidx.compose.runtime.mutableStateOf(false) }
+
+        LaunchedEffect(shownOnboarding, accountInvitationSeen, isLoggedIn) {
+            if (shownOnboarding && !accountInvitationSeen && !isLoggedIn) {
+                showAccountInvitationDialog = true
+            }
+        }
+
+        if (showAccountInvitationDialog) {
+            eu.kanade.presentation.components.YakusokuAccountInvitationDialog(
+                onSignIn = {
+                    basePreferences.accountInvitationSeen().set(true)
+                    showAccountInvitationDialog = false
+                    navigator.push(eu.kanade.presentation.more.settings.screen.account.SettingsAccountScreen)
+                },
+                onDismiss = {
+                    basePreferences.accountInvitationSeen().set(true)
+                    showAccountInvitationDialog = false
+                },
+            )
+        }
         TabNavigator(
             tab = defaultTab,
             key = TAB_NAVIGATOR_KEY,

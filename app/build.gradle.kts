@@ -8,6 +8,7 @@ plugins {
     id("mihon.android.application")
     id("mihon.android.application.compose")
     id("com.github.zellius.shortcut-helper")
+    id("com.google.gms.google-services")
     kotlin("plugin.serialization")
     alias(libs.plugins.aboutLibraries)
 }
@@ -229,6 +230,14 @@ dependencies {
     implementation(projects.domain)
     implementation(projects.presentationCore)
     implementation(projects.presentationWidget)
+
+    // Firebase & Credential Manager
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.auth)
+    implementation(libs.cred.manager)
+    implementation(libs.cred.manager.play)
+    implementation(libs.googleid)
+    implementation(libs.coroutines.playservices)
 
     // Compose
     implementation(compose.activity)

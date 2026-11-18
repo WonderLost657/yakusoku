@@ -161,17 +161,14 @@ object SettingsTrackingScreen : SearchableSettings {
             Preference.PreferenceGroup(
                 title = stringResource(MR.strings.services),
                 preferenceItems = persistentListOf(
-                    Preference.PreferenceItem.TrackerPreference(
-                        tracker = trackerManager.myAnimeList,
-                        login = {
-                            context.openInBrowser(
-                                TrackerLoginSession.begin(context, MyAnimeListApi.authUrl(), "myanimelist-auth"),
-                                forceDefaultBrowser = true,
-                            )
+                    Preference.PreferenceItem.TextPreference(
+                        title = "Disable Active Tracking",
+                        subtitle = if (activeTrackerId == TrackerManager.TRACKER_ID_DISABLED || activeTrackerId == TrackerManager.TRACKER_ID_NOT_CONFIGURED) "No active tracker selected" else "Current active tracker: ${trackerManager.get(activeTrackerId)?.name ?: "None"}",
+                        enabled = activeTrackerId != TrackerManager.TRACKER_ID_DISABLED && activeTrackerId != TrackerManager.TRACKER_ID_NOT_CONFIGURED,
+                        onClick = {
+                            trackPreferences.activeTrackerId().set(TrackerManager.TRACKER_ID_DISABLED)
+                            context.toast("Active tracking disabled")
                         },
-                        logout = { dialog = LogoutDialog(trackerManager.myAnimeList) },
-                        isActive = activeTrackerId == trackerManager.myAnimeList.id,
-                        setActive = { trackPreferences.activeTrackerId().set(trackerManager.myAnimeList.id) },
                     ),
                     Preference.PreferenceItem.TrackerPreference(
                         tracker = trackerManager.aniList,
@@ -184,6 +181,18 @@ object SettingsTrackingScreen : SearchableSettings {
                         logout = { dialog = LogoutDialog(trackerManager.aniList) },
                         isActive = activeTrackerId == trackerManager.aniList.id,
                         setActive = { trackPreferences.activeTrackerId().set(trackerManager.aniList.id) },
+                    ),
+                    Preference.PreferenceItem.TrackerPreference(
+                        tracker = trackerManager.myAnimeList,
+                        login = {
+                            context.openInBrowser(
+                                TrackerLoginSession.begin(context, MyAnimeListApi.authUrl(), "myanimelist-auth"),
+                                forceDefaultBrowser = true,
+                            )
+                        },
+                        logout = { dialog = LogoutDialog(trackerManager.myAnimeList) },
+                        isActive = activeTrackerId == trackerManager.myAnimeList.id,
+                        setActive = { trackPreferences.activeTrackerId().set(trackerManager.myAnimeList.id) },
                     ),
                     Preference.PreferenceItem.TrackerPreference(
                         tracker = trackerManager.kitsu,

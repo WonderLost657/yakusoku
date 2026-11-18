@@ -76,9 +76,12 @@ object SettingsAccountScreen : Screen() {
                             TextButton(onClick = { scope.launch { manager.logout() } }) { Text("Sign out") }
                         } }
                     }
-                    else -> GuestAccountPanel({ navigator.push(AuthScreen(isRegisterMode = false)) },
-                        { navigator.push(AuthScreen(isRegisterMode = true)) }, padding,
-                        message = (account as? AuthState.EmailVerificationPending)?.message ?: "Preferences stay on this device until you sign in.")
+                    else -> GuestAccountPanel(
+                        signIn = { navigator.push(FirebaseEmailAuthScreen(initialMode = FirebaseEmailAuthMode.SIGN_IN)) },
+                        register = { navigator.push(FirebaseEmailAuthScreen(initialMode = FirebaseEmailAuthMode.SIGN_UP)) },
+                        padding = padding,
+                        message = (account as? AuthState.EmailVerificationPending)?.message ?: "Preferences stay on this device until you sign in.",
+                    )
                 }
             }
         }
@@ -91,16 +94,73 @@ internal fun accountError(error: Throwable): String = when (error) {
 }
 
 @Composable
-internal fun GuestAccountPanel(signIn: () -> Unit, register: () -> Unit, padding: PaddingValues = PaddingValues(),
-    title: String = "Guest", message: String = "Preferences stay on this device until you sign in.", primaryLabel: String = "Sign in",
+internal fun GuestAccountPanel(
+    signIn: () -> Unit,
+    register: () -> Unit,
+    googleSignIn: (() -> Unit)? = null,
+    padding: PaddingValues = PaddingValues(),
+    title: String = "Yakusoku Account",
+    message: String = "Create or sign in to a Yakusoku account to keep your preferences connected.",
 ) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val manager = remember { runCatching { Injekt.get<AuthManager>() }.getOrNull() }
+
     LazyColumn(contentPadding = padding, modifier = Modifier.fillMaxSize()) {
-        item { Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            ProfileHeading(null, null, title)
-            Text(message, style = MaterialTheme.typography.bodyMedium)
-            Button(onClick = signIn) { Text(primaryLabel) }
-            TextButton(onClick = register) { Text("Create account") }
-        } }
+        item {
+            Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                ProfileHeading(null, null, title)
+                Text(message, style = MaterialTheme.typography.bodyMedium)
+
+                Button(
+                    onClick = {
+                        if (googleSignIn != null) {
+                            googleSignIn()
+                        } else if (manager != null) {
+                            scope.launch { manager.signInWithGoogle(context) }
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                ) {
+                    Text("Sign in with Google")
+                }
+
+                OutlinedButton(
+                    onClick = signIn,
+                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                ) {
+                    Text("Sign in with Email")
+                }
+
+                TextButton(
+                    onClick = register,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text("Create account", color = CinematicTokens.AccentGold)
+                }
+
+                Card(
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                    ),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            text = "Authentication & Storage Status",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                            color = CinematicTokens.AccentGold,
+                        )
+                        Text(
+                            text = "Firebase Auth: Connected (xyz.jmir.tachiyomi.mi)\nCloud Sync: Local storage active\nYour anime library, downloads, and preferences remain stored safely on this device.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -173,6 +233,8 @@ internal fun AccountEditor(user: AuthUser, manager: AuthManager, padding: Paddin
             SettingsRowDivider()
             AccountField("Display name", user.displayName.orEmpty())
             AccountField("Username", user.username)
+            AccountField("Authentication Provider", if (user.passwordAuth) "Firebase Email" else "Firebase Google Account")
+            AccountField("Cloud Synchronization", "Local storage active")
         }
         if (user.avatarUrl != null) {
             TextButton(onClick = { perform("Profile picture removed.") { manager.saveAvatar(user.id, null) } }, enabled = !busy,

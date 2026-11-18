@@ -45,6 +45,8 @@ class SettingsNavigationTest {
         compose.onNodeWithText(label).performScrollTo().performClick()
         compose.runOnIdle { assertTrue(expected.isInstance(navigator.lastItem)); assertEquals(2, navigator.items.size) }
     }
+
+    @Test fun animeTrackingOpensSettingsTrackingScreenRoute() = check("Anime Tracking", SettingsTrackingScreen::class.java)
     @Test fun accountCardOpensProductionProfileRoute() = check("Guest", SettingsAccountScreen::class.java)
     @Test fun extensionsOpensExtensionHubRoute() = check("Extensions", eu.kanade.tachiyomi.ui.browse.anime.extension.ExtensionHubScreen::class.java)
     @Test fun appearanceOpensExistingRoute() = check("Appearance", SettingsAppearanceScreen::class.java)
@@ -67,6 +69,8 @@ class SettingsNavigationTest {
         every { manager.state } returns MutableStateFlow(AuthState.Guest)
         Injekt.addSingleton(manager)
         compose.setContent { MaterialTheme { Navigator(Root) { SettingsMainScreen.Content(false) } } }
+        compose.onNodeWithText("Anime Tracking").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Connect accounts and choose your active tracker").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Extensions").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Installed providers, repositories and sources").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Appearance").performScrollTo().assertIsDisplayed()
@@ -76,7 +80,9 @@ class SettingsNavigationTest {
         compose.onNodeWithText("About").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Version, licenses and project").performScrollTo().assertIsDisplayed()
 
-        listOf("Player", "Tracking", "Data and storage", "Advanced").forEach { legacy ->
+        compose.onNodeWithText("Setup & Onboarding").assertDoesNotExist()
+
+        listOf("Player", "Data and storage", "Advanced").forEach { legacy ->
             compose.onNodeWithText(legacy, substring = true, ignoreCase = true).assertDoesNotExist()
         }
     }

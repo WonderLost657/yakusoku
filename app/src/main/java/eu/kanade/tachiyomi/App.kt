@@ -178,15 +178,32 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
 
     private fun initializeMigrator() {
         val preferenceStore = Injekt.get<PreferenceStore>()
-        val preference = preferenceStore.getInt(Preference.appStateKey("last_version_code"), 0)
-        logcat { "Migration from ${preference.get()} to ${BuildConfig.VERSION_CODE}" }
+        val lastVersionPref = preferenceStore.getInt(Preference.appStateKey("last_version_code"), 0)
+        val oldVersion = lastVersionPref.get()
+
+        val onboardingStatePref = preferenceStore.getInt(
+            Preference.appStateKey("onboarding_state"),
+            0,
+        )
+        val onboardingCompletePref = preferenceStore.getBoolean(
+            Preference.appStateKey("onboarding_complete"),
+            false,
+        )
+
+        if (oldVersion > 0 && onboardingStatePref.get() == 0 && !onboardingCompletePref.get()) {
+            logcat { "Existing installation upgrading from $oldVersion. Marking legacy onboarding complete." }
+            onboardingStatePref.set(3 /* LEGACY_EXISTING_USER */)
+            onboardingCompletePref.set(true)
+        }
+
+        logcat { "Migration from $oldVersion to ${BuildConfig.VERSION_CODE}" }
         Migrator.initialize(
-            old = preference.get(),
+            old = oldVersion,
             new = BuildConfig.VERSION_CODE,
             migrations = migrations,
             onMigrationComplete = {
                 logcat { "Updating last version to ${BuildConfig.VERSION_CODE}" }
-                preference.set(BuildConfig.VERSION_CODE)
+                lastVersionPref.set(BuildConfig.VERSION_CODE)
             },
         )
     }

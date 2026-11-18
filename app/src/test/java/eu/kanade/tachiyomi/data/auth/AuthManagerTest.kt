@@ -349,6 +349,23 @@ class AuthManagerTest {
         assertEquals(AuthState.Guest, authManager.state.value)
     }
 
+    @Test
+    fun `sendFirebasePasswordReset with empty email fails validation`() = runTest(testDispatcher) {
+        val result = authManager.sendFirebasePasswordReset("")
+        assertTrue(result.isFailure)
+    }
+
+    @Test
+    fun `firebase auth logout preserves local preferences and guest mode`() = runTest(testDispatcher) {
+        val user = AuthUser(id = "fb_usr_1", username = "firebase_user", email = "fb@yakusoku.app")
+        authPreferences.saveUser(user)
+
+        val logoutResult = authManager.logout()
+        assertTrue(logoutResult.isSuccess)
+        assertEquals(AuthState.Guest, authManager.state.value)
+        assertTrue(authManager.isGuest())
+    }
+
     private class FakeAuthClient : AuthClient {
         var loginResult: Result<AuthResponse> = Result.failure(UnsupportedOperationException())
         var registerResult: Result<AuthResponse> = Result.failure(UnsupportedOperationException())

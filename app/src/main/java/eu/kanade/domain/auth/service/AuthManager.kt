@@ -38,6 +38,14 @@ class AuthManager(
     fun isGuest(): Boolean = _state.value is AuthState.Guest
 
     fun restoreSession(): AuthState {
+        val firebaseUser = FirebaseAuthService.getCurrentFirebaseUser()
+        if (firebaseUser != null) {
+            val user = firebaseUser.toAuthUser()
+            authPreferences.saveUser(user)
+            _state.value = AuthState.Authenticated(user, AuthTokens("firebase_${user.id}"))
+            return _state.value
+        }
+
         val user = authPreferences.currentUser()
         val tokens = tokenStorage.getTokens()
 
@@ -64,6 +72,84 @@ class AuthManager(
         }
 
         return _state.value
+    }
+
+    suspend fun signInWithGoogle(context: android.content.Context): Result<AuthUser> = mutex.withLock {
+        val generation = ++sessionGeneration
+        val previous = _state.value
+        _state.value = AuthState.Loading
+
+        val result = FirebaseAuthService.signInWithGoogle(context)
+        result.onSuccess { user ->
+            check(generation == sessionGeneration)
+            authPreferences.saveUser(user)
+            authPreferences.isGuestMode().set(false)
+            _state.value = AuthState.Authenticated(user, AuthTokens("firebase_${user.id}"))
+        }.onFailure { e ->
+            if (generation == sessionGeneration) {
+                val errorType = (e as? AuthException)?.errorType ?: AuthErrorType.UNKNOWN
+                val msg = e.message ?: "Google sign-in failed."
+                _state.value = AuthState.Error(msg, errorType, previousState = previous)
+            }
+        }
+        result
+    }
+
+    suspend fun signInWithFirebaseEmail(email: String, password: String): Result<AuthUser> = mutex.withLock {
+        if (email.isBlank() || password.isEmpty()) {
+            val error = AuthState.Error("Email and password cannot be empty.", AuthErrorType.VALIDATION_ERROR, _state.value)
+            _state.value = error
+            return Result.failure(AuthException(error.errorType, error.message))
+        }
+        val generation = ++sessionGeneration
+        val previous = _state.value
+        _state.value = AuthState.Loading
+
+        val result = FirebaseAuthService.signInWithEmail(email, password)
+        result.onSuccess { user ->
+            check(generation == sessionGeneration)
+            authPreferences.saveUser(user)
+            authPreferences.isGuestMode().set(false)
+            _state.value = AuthState.Authenticated(user, AuthTokens("firebase_${user.id}"))
+        }.onFailure { e ->
+            if (generation == sessionGeneration) {
+                val msg = e.message ?: "Sign-in failed."
+                _state.value = AuthState.Error(msg, AuthErrorType.INVALID_CREDENTIALS, previousState = previous)
+            }
+        }
+        result
+    }
+
+    suspend fun registerWithFirebaseEmail(email: String, password: String, displayName: String?): Result<AuthUser> = mutex.withLock {
+        if (email.isBlank() || password.isEmpty()) {
+            val error = AuthState.Error("Email and password cannot be empty.", AuthErrorType.VALIDATION_ERROR, _state.value)
+            _state.value = error
+            return Result.failure(AuthException(error.errorType, error.message))
+        }
+        val generation = ++sessionGeneration
+        val previous = _state.value
+        _state.value = AuthState.Loading
+
+        val result = FirebaseAuthService.registerWithEmail(email, password, displayName)
+        result.onSuccess { user ->
+            check(generation == sessionGeneration)
+            authPreferences.saveUser(user)
+            authPreferences.isGuestMode().set(false)
+            _state.value = AuthState.Authenticated(user, AuthTokens("firebase_${user.id}"))
+        }.onFailure { e ->
+            if (generation == sessionGeneration) {
+                val msg = e.message ?: "Registration failed."
+                _state.value = AuthState.Error(msg, AuthErrorType.USER_ALREADY_EXISTS, previousState = previous)
+            }
+        }
+        result
+    }
+
+    suspend fun sendFirebasePasswordReset(email: String): Result<Unit> {
+        if (email.isBlank()) {
+            return Result.failure(IllegalArgumentException("Email cannot be empty."))
+        }
+        return FirebaseAuthService.sendPasswordReset(email)
     }
 
     suspend fun login(credentials: LoginCredentials): Result<AuthUser> = mutex.withLock {
@@ -259,6 +345,7 @@ class AuthManager(
     suspend fun logout(): Result<Unit> {
         ++sessionGeneration
         val token = tokenStorage.getTokens()?.accessToken
+        FirebaseAuthService.signOut()
         tokenStorage.clearTokens()
         authPreferences.clearUser()
         authPreferences.isGuestMode().set(false)

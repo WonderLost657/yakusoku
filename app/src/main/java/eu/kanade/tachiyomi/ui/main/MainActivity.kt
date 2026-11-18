@@ -60,8 +60,6 @@ import cafe.adriel.voyager.navigator.NavigatorDisposeBehavior
 import cafe.adriel.voyager.navigator.currentOrThrow
 import eu.kanade.domain.auth.service.AuthPreferences
 import eu.kanade.domain.base.BasePreferences
-import eu.kanade.presentation.more.settings.screen.account.AuthMode
-import eu.kanade.presentation.more.settings.screen.account.AuthScreen
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import eu.kanade.domain.source.anime.interactor.GetAnimeIncognitoState
@@ -209,9 +207,7 @@ class MainActivity : BaseActivity() {
                 )
             }
 
-            val authPreferences = remember { Injekt.get<AuthPreferences>() }
-            val hasValidSession = authPreferences.isLoggedIn().get() || authPreferences.isGuestMode().get()
-            val initialScreen = if (hasValidSession) HomeScreen else AuthScreen(initialMode = AuthMode.WELCOME)
+            val initialScreen = HomeScreen
 
             Navigator(
                 screen = initialScreen,
@@ -420,19 +416,12 @@ class MainActivity : BaseActivity() {
     private fun ShowOnboarding() {
         val navigator = LocalNavigator.currentOrThrow
         val shownOnboarding by preferences.shownOnboardingFlow().collectAsState()
-        val isUpgrade = remember {
-            Injekt.get<tachiyomi.core.common.preference.PreferenceStore>().getInt(
-                tachiyomi.core.common.preference.Preference.appStateKey("last_version_code"), 0
-            ).get() > 0
-        }
+        val onboardingState by preferences.onboardingState().collectAsState()
 
-        LaunchedEffect(shownOnboarding) {
-            if (!shownOnboarding) {
-                if (isUpgrade) {
-                    preferences.shownOnboardingFlow().set(true)
-                } else {
-                    navigator.push(YakusokuOnboardingScreen())
-                }
+        LaunchedEffect(shownOnboarding, onboardingState) {
+            val isFreshOrInProgress = !shownOnboarding && (onboardingState == 0 || onboardingState == 1)
+            if (isFreshOrInProgress) {
+                navigator.push(YakusokuOnboardingScreen())
             }
         }
     }

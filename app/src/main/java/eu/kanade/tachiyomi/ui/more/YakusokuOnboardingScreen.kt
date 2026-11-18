@@ -21,10 +21,13 @@ import cafe.adriel.voyager.core.screen.ScreenKey
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import eu.kanade.domain.base.BasePreferences
+import eu.kanade.presentation.more.onboarding.ExtensionInstallationStep
+import eu.kanade.presentation.more.onboarding.ExtensionStoreSetupStep
+import eu.kanade.presentation.more.onboarding.OnboardingCompleteStep
 import eu.kanade.presentation.more.onboarding.TrackerSelectionStep
 import eu.kanade.presentation.more.onboarding.WelcomeStep
 import eu.kanade.presentation.util.Screen
-import kotlinx.coroutines.flow.MutableStateFlow
+import eu.kanade.tachiyomi.ui.home.HomeScreen
 import tachiyomi.core.common.preference.PreferenceStore
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
@@ -52,16 +55,24 @@ class YakusokuOnboardingScreen(
 
         val finishOnboarding: () -> Unit = {
             basePreferences.shownOnboardingFlow().set(true)
+            basePreferences.onboardingState().set(2 /* COMPLETED */)
             onboardingStepPref.delete()
-            navigator.pop()
+            if (navigator.canPop && navigator.items.size > 1) {
+                navigator.popUntilRoot()
+            } else {
+                navigator.replaceAll(HomeScreen)
+            }
         }
 
         BackHandler(enabled = true) {
             if (currentStep > 0) {
                 onboardingStepPref.set(currentStep - 1)
             } else {
-                // Exit app if we are at step 0
-                (context as? Activity)?.finish()
+                if (navigator.canPop && navigator.items.size > 1) {
+                    navigator.pop()
+                } else {
+                    (context as? Activity)?.finish()
+                }
             }
         }
 
@@ -78,8 +89,22 @@ class YakusokuOnboardingScreen(
                 label = "onboarding_step_transition"
             ) { step ->
                 when (step) {
-                    0 -> WelcomeStep(onNext = { onboardingStepPref.set(1) })
-                    1 -> TrackerSelectionStep(onNext = finishOnboarding, onSkip = finishOnboarding)
+                    0 -> WelcomeStep(
+                        onNext = { onboardingStepPref.set(1) }
+                    )
+                    1 -> TrackerSelectionStep(
+                        onNext = { onboardingStepPref.set(2) }
+                    )
+                    2 -> ExtensionStoreSetupStep(
+                        onNext = { onboardingStepPref.set(3) }
+                    )
+                    3 -> ExtensionInstallationStep(
+                        onNext = { onboardingStepPref.set(4) },
+                        onGoToStoreSetup = { onboardingStepPref.set(2) }
+                    )
+                    4 -> OnboardingCompleteStep(
+                        onFinish = finishOnboarding
+                    )
                     else -> finishOnboarding()
                 }
             }

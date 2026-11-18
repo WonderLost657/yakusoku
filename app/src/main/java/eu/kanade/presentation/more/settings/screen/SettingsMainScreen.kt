@@ -37,6 +37,8 @@ import tachiyomi.presentation.core.i18n.stringResource
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 
+import androidx.compose.material.icons.outlined.TrackChanges
+
 object SettingsMainScreen : Screen() {
     @Composable override fun Content() = Content(false)
 
@@ -58,6 +60,7 @@ object SettingsMainScreen : Screen() {
             SettingsMenu(
                 state = state,
                 account = { open(SettingsAccountScreen) },
+                tracking = { open(SettingsTrackingScreen) },
                 appearance = { open(SettingsAppearanceScreen) },
                 security = { open(SettingsSecurityScreen) },
                 about = { open(AboutScreen) },
@@ -77,6 +80,7 @@ internal fun SettingsMenu(
     appearance: () -> Unit,
     security: () -> Unit,
     about: () -> Unit,
+    tracking: () -> Unit = {},
     extensions: () -> Unit = {},
     padding: PaddingValues = PaddingValues(),
     manager: AuthManager? = null,
@@ -105,6 +109,8 @@ internal fun SettingsMenu(
         }
         item {
             SettingsGroup(Modifier.padding(horizontal = 16.dp)) {
+                SettingsActionRow("Anime Tracking", "Connect accounts and choose your active tracker", Icons.Outlined.TrackChanges, tracking)
+                SettingsRowDivider()
                 SettingsActionRow("Extensions", "Installed providers, repositories and sources", Icons.Outlined.Extension, extensions)
                 SettingsRowDivider()
                 SettingsActionRow(stringResource(MR.strings.pref_category_appearance), "Theme, colors and display", Icons.Outlined.Palette, appearance)

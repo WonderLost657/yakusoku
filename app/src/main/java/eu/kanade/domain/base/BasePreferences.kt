@@ -28,6 +28,10 @@ class BasePreferences(
 
     fun shownOnboardingFlow() = preferenceStore.getBoolean(Preference.appStateKey("onboarding_complete"), false)
 
+    fun onboardingState() = preferenceStore.getInt(Preference.appStateKey("onboarding_state"), 0)
+
+    fun accountInvitationSeen() = preferenceStore.getBoolean(Preference.appStateKey("account_invitation_seen"), false)
+
     enum class ExtensionInstaller(val titleRes: StringResource, val requiresSystemPermission: Boolean) {
         LEGACY(MR.strings.ext_installer_legacy, true),
         PACKAGEINSTALLER(MR.strings.ext_installer_packageinstaller, true),
