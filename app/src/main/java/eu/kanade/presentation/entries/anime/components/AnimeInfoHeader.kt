@@ -16,6 +16,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
@@ -392,17 +394,39 @@ fun ExpandableAnimeDescription(
     onRelatedLongClick: (Anime) -> Unit,
     relatedDisplayMode: LibraryDisplayMode,
     modifier: Modifier = Modifier,
+    anilistMedia: eu.kanade.tachiyomi.metadata.anilist.AnilistMedia? = null,
 ) {
     Column(modifier = modifier) {
-        val (expanded, onExpanded) = rememberSaveable {
-            mutableStateOf(false)
-        }
+        val (expanded, onExpanded) = rememberSaveable { mutableStateOf(false) }
         val desc = description.takeIf { !it.isNullOrBlank() } ?: stringResource(MR.strings.description_placeholder)
-        val trimmedDescription = remember(desc) {
-            desc.replace(whitespaceLineRegex, "\n").trimEnd()
+        val trimmedDescription = remember(desc) { desc.replace(whitespaceLineRegex, "\n").trimEnd() }
+
+        // Section A & D: Quick Info
+        if (anilistMedia != null) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                anilistMedia.averageScore?.let { score ->
+                    CinematicGenreChip(text = "⭐ $score%")
+                }
+                anilistMedia.seasonYear?.let { year ->
+                    CinematicGenreChip(text = "$year")
+                }
+                anilistMedia.format?.let { format ->
+                    CinematicGenreChip(text = format)
+                }
+                anilistMedia.episodes?.let { eps ->
+                    CinematicGenreChip(text = "$eps Eps")
+                }
+            }
         }
 
-        // Stitch Synopsis Module
+        // Section B: Rich Synopsis
         Surface(
             shape = RoundedCornerShape(8.dp),
             color = Color.Transparent,
@@ -457,20 +481,10 @@ fun ExpandableAnimeDescription(
                         modifier = Modifier.size(16.dp),
                     )
                 }
-
-                if (relations.isNotEmpty()) {
-                    Spacer(modifier = Modifier.height(8.dp))
-                    RelatedAnimeRows(
-                        relations = relations,
-                        onRelatedClick = onRelatedClick,
-                        onRelatedLongClick = onRelatedLongClick,
-                        displayMode = relatedDisplayMode,
-                    )
-                }
             }
         }
 
-        // Stitch Genre Tags Strip
+        // Section C: Genres and Themes
         val tags = tagsProvider()
         if (!tags.isNullOrEmpty()) {
             Box(
@@ -513,6 +527,83 @@ fun ExpandableAnimeDescription(
                             },
                         )
                     }
+                }
+            }
+        }
+
+        // Section D: Anime Information (Rich Metadata)
+        if (expanded && anilistMedia != null) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 12.dp)
+            ) {
+                Text(
+                    text = "Information",
+                    style = CinematicTokens.LabelMediumStyle.copy(
+                        fontWeight = FontWeight.SemiBold,
+                        color = CinematicTokens.TextPrimary,
+                    ),
+                    modifier = Modifier.padding(bottom = 8.dp)
+                )
+                
+                val infoList = buildList {
+                    anilistMedia.englishTitle?.let { add("English" to it) }
+                    anilistMedia.nativeTitle?.let { add("Native" to it) }
+                    anilistMedia.romajiTitle?.let { add("Romaji" to it) }
+                    anilistMedia.startDate?.let { date -> 
+                        if (date.year != null) {
+                            add("Start Date" to "${date.year}-${date.month?.toString()?.padStart(2, '0') ?: "01"}-${date.day?.toString()?.padStart(2, '0') ?: "01"}")
+                        }
+                    }
+                }
+                
+                infoList.forEach { (label, value) ->
+                    Row(
+                        modifier = Modifier.padding(vertical = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = label,
+                            style = CinematicTokens.LabelTagStyle.copy(
+                                color = CinematicTokens.TextSecondary,
+                                fontWeight = FontWeight.Medium
+                            ),
+                            modifier = Modifier.width(80.dp)
+                        )
+                        Text(
+                            text = value,
+                            style = CinematicTokens.LabelTagStyle.copy(
+                                color = CinematicTokens.TextPrimary
+                            )
+                        )
+                    }
+                }
+            }
+        }
+
+        // Section E: Related Anime
+        if (relations.isNotEmpty()) {
+            Spacer(modifier = Modifier.height(8.dp))
+            Surface(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                color = Color.Transparent
+            ) {
+                Column {
+                    Text(
+                        text = "Related Anime",
+                        style = CinematicTokens.LabelMediumStyle.copy(
+                            fontWeight = FontWeight.SemiBold,
+                            color = CinematicTokens.TextPrimary,
+                        ),
+                        modifier = Modifier.padding(bottom = 8.dp)
+                    )
+                    RelatedAnimeRows(
+                        relations = relations,
+                        onRelatedClick = onRelatedClick,
+                        onRelatedLongClick = onRelatedLongClick,
+                        displayMode = relatedDisplayMode,
+                    )
                 }
             }
         }

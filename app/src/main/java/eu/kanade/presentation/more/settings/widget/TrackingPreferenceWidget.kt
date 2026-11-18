@@ -27,7 +27,9 @@ fun TrackingPreferenceWidget(
     modifier: Modifier = Modifier,
     tracker: Tracker,
     checked: Boolean,
+    isActive: Boolean,
     onClick: (() -> Unit)? = null,
+    onSetActive: (() -> Unit)? = null,
 ) {
     val highlighted = LocalPreferenceHighlighted.current
     Box(modifier = Modifier.highlightBackground(highlighted)) {
@@ -49,14 +51,20 @@ fun TrackingPreferenceWidget(
                 fontSize = TitleFontSize,
             )
             if (checked) {
-                Icon(
-                    imageVector = Icons.Outlined.Done,
-                    modifier = Modifier
-                        .padding(4.dp)
-                        .size(32.dp),
-                    tint = Color(0xFF4CAF50),
-                    contentDescription = stringResource(MR.strings.login_success),
-                )
+                if (!isActive) {
+                    androidx.compose.material3.TextButton(onClick = { onSetActive?.invoke() }) {
+                        Text(text = "Set Active")
+                    }
+                } else {
+                    Icon(
+                        imageVector = Icons.Outlined.Done,
+                        modifier = Modifier
+                            .padding(4.dp)
+                            .size(32.dp),
+                        tint = Color(0xFF4CAF50),
+                        contentDescription = stringResource(MR.strings.login_success),
+                    )
+                }
             }
         }
     }

@@ -360,6 +360,7 @@ class AnimeScreenModel(
                     isEpisodesLoading = false,
                     episodesError = null,
                     providerCandidates = null,
+                    matchingStatus = MatchingStatus.Idle,
                 )
             }
             return
@@ -369,6 +370,9 @@ class AnimeScreenModel(
             ?: sourceManager.get(sourceId)
             ?: return
 
+        val providerUrlKey = "yakusoku.provider_url_$sourceId"
+        val mappedUrl = state.anime.memo[providerUrlKey]?.jsonPrimitive?.content
+
         updateSuccessState {
             it.copy(
                 selectedSourceId = sourceId,
@@ -376,28 +380,42 @@ class AnimeScreenModel(
                 isEpisodesLoading = true,
                 episodesError = null,
                 providerCandidates = null,
+                matchingStatus = if (mappedUrl != null) MatchingStatus.LoadingEpisodes else MatchingStatus.Searching,
             )
         }
 
         episodeLoadJob = screenModelScope.launch(ioDispatcher) {
             try {
                 val anime = state.anime
-                val providerUrlKey = "yakusoku.provider_url_$sourceId"
-                val mappedUrl = anime.memo[providerUrlKey]?.jsonPrimitive?.content
 
                 val resolvedAnimeUrl = if (mappedUrl != null) {
                     mappedUrl
                 } else {
+                    val aliases = buildList {
+                        add(anime.title)
+                        state.anilistMedia?.preferredTitle?.let { add(it) }
+                        state.anilistMedia?.englishTitle?.let { add(it) }
+                        state.anilistMedia?.romajiTitle?.let { add(it) }
+                        state.anilistMedia?.nativeTitle?.let { add(it) }
+                        state.anilistMedia?.synonyms?.let { addAll(it) }
+                    }.filter { it.isNotBlank() }.distinct()
+
                     val searchResult: List<SAnime> = if (selectedSource is AnimeHttpSource) {
                         withContext(ioDispatcher) {
                             selectedSource.getSearchAnime(1, anime.title, selectedSource.getFilterList()).animes
                         }
                     } else emptyList()
 
+                    coroutineContext.ensureActive()
+
+                    updateSuccessState { it.copy(matchingStatus = MatchingStatus.Comparing) }
+
+                    updateSuccessState { it.copy(matchingStatus = MatchingStatus.Verifying) }
+
                     val matched = tachiyomi.domain.entries.anime.model.franchise.FranchiseIdentity.matchProvider(
                         searchResult,
                         anime.getAnilistId(),
-                        listOf(anime.title),
+                        aliases,
                     )
 
                     if (matched != null) {
@@ -409,20 +427,15 @@ class AnimeScreenModel(
                         } catch (e: Exception) {
                             logcat(LogPriority.ERROR, e) { "Failed to persist provider URL mapping" }
                         }
+                        updateSuccessState { it.copy(matchingStatus = MatchingStatus.Matched) }
+                        updateSuccessState { it.copy(matchingStatus = MatchingStatus.LoadingEpisodes) }
                         matched.url
-                    } else if (searchResult.size > 1) {
-                        updateSuccessState {
-                            it.copy(
-                                isEpisodesLoading = false,
-                                providerCandidates = searchResult,
-                            )
-                        }
-                        return@launch
                     } else {
                         updateSuccessState {
                             it.copy(
                                 isEpisodesLoading = false,
-                                episodesError = "Anime not found in this source.",
+                                episodesError = "No unambiguous provider identity found for ${anime.title}. Matching failed safely.",
+                                matchingStatus = MatchingStatus.Failed,
                             )
                         }
                         return@launch
@@ -447,6 +460,7 @@ class AnimeScreenModel(
                         episodes = freshEpisodes,
                         isEpisodesLoading = false,
                         episodesError = if (freshEpisodes.isEmpty()) "No episodes found in this source." else null,
+                        matchingStatus = if (freshEpisodes.isEmpty()) MatchingStatus.Failed else MatchingStatus.Matched,
                     )
                 }
             } catch (e: CancellationException) {
@@ -457,6 +471,7 @@ class AnimeScreenModel(
                     it.copy(
                         isEpisodesLoading = false,
                         episodesError = "Failed to load episodes: ${e.message}",
+                        matchingStatus = MatchingStatus.Failed,
                     )
                 }
             }
@@ -1957,6 +1972,17 @@ class AnimeScreenModel(
         }
     }
 
+    enum class MatchingStatus {
+        Idle,
+        Searching,
+        Comparing,
+        Verifying,
+        Matched,
+        LoadingEpisodes,
+        Ambiguous,
+        Failed,
+    }
+
     sealed interface State {
         @Immutable
         data object Loading : State
@@ -1988,6 +2014,7 @@ class AnimeScreenModel(
             val isEpisodesLoading: Boolean = false,
             val episodesError: String? = null,
             val providerCandidates: List<SAnime>? = null,
+            val matchingStatus: MatchingStatus = MatchingStatus.Idle,
         ) : State {
 
             val processedSeasons by lazy {

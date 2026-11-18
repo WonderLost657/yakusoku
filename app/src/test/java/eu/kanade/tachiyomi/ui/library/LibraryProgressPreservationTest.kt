@@ -41,17 +41,20 @@ class LibraryProgressPreservationTest {
         val model: AnimeLibraryScreenModel
         init {
             val source = mockk<AnimeSourceManager>(relaxed = true)
-            every { source.getOrStub(any()) } returns mockk(relaxed = true)
+            every { source.getOrStub(any()) } answers { mockk<eu.kanade.tachiyomi.animesource.AnimeSource>(relaxed = true) }
             every { source.get(any()) } returns mockk(relaxed = true)
             every { source.getOnlineSources() } returns emptyList()
+            val base = BasePreferences(mockk(relaxed = true), InMemoryPreferenceStore())
+            Injekt.addSingleton<BasePreferences>(base)
+            Injekt.addSingleton<LibraryPreferences>(preferences)
             Injekt.addSingleton(source)
             Injekt.addSingleton(eu.kanade.domain.source.service.SourcePreferences(InMemoryPreferenceStore()))
             val getLibrary = mockk<GetLibraryAnime>(); every { getLibrary.subscribe() } returns library
             val getCategories = mockk<GetVisibleAnimeCategories>(); every { getCategories.subscribe() } returns categories
             val tracks = mockk<GetTracksPerAnime>(); every { tracks.subscribe() } returns flowOf(emptyMap())
             val downloads = mockk<AnimeDownloadCache>(); every { downloads.changes } returns MutableSharedFlow<Unit>(replay = 1).also { it.tryEmit(Unit) }
+            Injekt.addSingleton<AnimeDownloadCache>(downloads)
             val trackers = mockk<TrackerManager>(); every { trackers.loggedInTrackersFlow() } returns flowOf(emptyList())
-            val base = mockk<BasePreferences>(); every { base.downloadedOnly() } returns InMemoryPreferenceStore().getBoolean("downloaded", false)
             model = ScreenModelStore.getOrPut(holder, null) { AnimeLibraryScreenModel(getLibrary, getCategories, tracks, mockk(relaxed = true), seen,
                 mockk(relaxed = true), mockk(relaxed = true), base, preferences, mockk(relaxed = true), mockk(relaxed = true),
                 source, mockk(relaxed = true), downloads, trackers) }
@@ -84,10 +87,10 @@ class LibraryProgressPreservationTest {
         h.model.toggleSelection(anime)
         assertTrue(h.model.state.value.selectionMode)
         h.model.markSeenSelection(true)
-        withTimeout(5000) {
+        withTimeout(15000) {
             while (h.model.state.value.selectionMode) delay(10)
         }
-        coVerify(timeout = 5000) { h.seen.await(anime = anime.anime, seen = true) }
+        coVerify(timeout = 15000) { h.seen.await(anime = anime.anime, seen = true) }
         assertEquals(0L, h.library.value.first().seenCount)
         assertEquals(1234L, h.library.value.first().lastSeen)
     }

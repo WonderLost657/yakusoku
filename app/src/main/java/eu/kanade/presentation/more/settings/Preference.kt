@@ -224,6 +224,8 @@ sealed class Preference {
             val tracker: Tracker,
             val login: () -> Unit,
             val logout: () -> Unit,
+            val setActive: () -> Unit,
+            val isActive: Boolean,
         ) : PreferenceItem<String>() {
             override val title: String = ""
             override val enabled: Boolean = true

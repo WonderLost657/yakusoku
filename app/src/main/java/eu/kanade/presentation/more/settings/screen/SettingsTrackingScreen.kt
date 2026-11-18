@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import dev.icerock.moko.resources.StringResource
 import eu.kanade.domain.track.model.AutoTrackState
 import eu.kanade.domain.track.service.TrackPreferences
+import androidx.compose.runtime.collectAsState
 import eu.kanade.presentation.more.settings.Preference
 import eu.kanade.tachiyomi.data.track.EnhancedAnimeTracker
 import eu.kanade.tachiyomi.data.track.EnhancedMangaTracker
@@ -94,6 +95,7 @@ object SettingsTrackingScreen : SearchableSettings {
         val mangaSourceManager = remember { Injekt.get<MangaSourceManager>() }
         val animeSourceManager = remember { Injekt.get<AnimeSourceManager>() }
         val autoTrackStatePref = trackPreferences.autoUpdateTrackOnMarkRead()
+        val activeTrackerId by trackPreferences.activeTrackerId().changes().collectAsState(trackPreferences.activeTrackerId().get())
 
         var dialog by remember { mutableStateOf<Any?>(null) }
         dialog?.run {
@@ -168,6 +170,8 @@ object SettingsTrackingScreen : SearchableSettings {
                             )
                         },
                         logout = { dialog = LogoutDialog(trackerManager.myAnimeList) },
+                        isActive = activeTrackerId == trackerManager.myAnimeList.id,
+                        setActive = { trackPreferences.activeTrackerId().set(trackerManager.myAnimeList.id) },
                     ),
                     Preference.PreferenceItem.TrackerPreference(
                         tracker = trackerManager.aniList,
@@ -178,16 +182,22 @@ object SettingsTrackingScreen : SearchableSettings {
                             )
                         },
                         logout = { dialog = LogoutDialog(trackerManager.aniList) },
+                        isActive = activeTrackerId == trackerManager.aniList.id,
+                        setActive = { trackPreferences.activeTrackerId().set(trackerManager.aniList.id) },
                     ),
                     Preference.PreferenceItem.TrackerPreference(
                         tracker = trackerManager.kitsu,
                         login = { dialog = LoginDialog(trackerManager.kitsu, MR.strings.email) },
                         logout = { dialog = LogoutDialog(trackerManager.kitsu) },
+                        isActive = activeTrackerId == trackerManager.kitsu.id,
+                        setActive = { trackPreferences.activeTrackerId().set(trackerManager.kitsu.id) },
                     ),
                     Preference.PreferenceItem.TrackerPreference(
                         tracker = trackerManager.mangaUpdates,
                         login = { dialog = LoginDialog(trackerManager.mangaUpdates, MR.strings.username) },
                         logout = { dialog = LogoutDialog(trackerManager.mangaUpdates) },
+                        isActive = activeTrackerId == trackerManager.mangaUpdates.id,
+                        setActive = { trackPreferences.activeTrackerId().set(trackerManager.mangaUpdates.id) },
                     ),
                     Preference.PreferenceItem.TrackerPreference(
                         tracker = trackerManager.shikimori,
@@ -198,6 +208,8 @@ object SettingsTrackingScreen : SearchableSettings {
                             )
                         },
                         logout = { dialog = LogoutDialog(trackerManager.shikimori) },
+                        isActive = activeTrackerId == trackerManager.shikimori.id,
+                        setActive = { trackPreferences.activeTrackerId().set(trackerManager.shikimori.id) },
                     ),
                     Preference.PreferenceItem.TrackerPreference(
                         tracker = trackerManager.simkl,
@@ -208,6 +220,8 @@ object SettingsTrackingScreen : SearchableSettings {
                             )
                         },
                         logout = { dialog = LogoutDialog(trackerManager.simkl) },
+                        isActive = activeTrackerId == trackerManager.simkl.id,
+                        setActive = { trackPreferences.activeTrackerId().set(trackerManager.simkl.id) },
                     ),
                     Preference.PreferenceItem.TrackerPreference(
                         tracker = trackerManager.bangumi,
@@ -218,6 +232,8 @@ object SettingsTrackingScreen : SearchableSettings {
                             )
                         },
                         logout = { dialog = LogoutDialog(trackerManager.bangumi) },
+                        isActive = activeTrackerId == trackerManager.bangumi.id,
+                        setActive = { trackPreferences.activeTrackerId().set(trackerManager.bangumi.id) },
                     ),
                     Preference.PreferenceItem.InfoPreference(stringResource(MR.strings.tracking_info)),
                 ),
@@ -231,6 +247,8 @@ object SettingsTrackingScreen : SearchableSettings {
                                 tracker = service,
                                 login = { (service as EnhancedMangaTracker).loginNoop() },
                                 logout = service::logout,
+                                isActive = activeTrackerId == service.id,
+                                setActive = { trackPreferences.activeTrackerId().set(service.id) },
                             )
                         } +
                         enhancedAnimeTrackers.first
@@ -239,6 +257,8 @@ object SettingsTrackingScreen : SearchableSettings {
                                     tracker = service,
                                     login = { (service as EnhancedAnimeTracker).loginNoop() },
                                     logout = service::logout,
+                                    isActive = activeTrackerId == service.id,
+                                    setActive = { trackPreferences.activeTrackerId().set(service.id) },
                                 )
                             } +
                         listOf(Preference.PreferenceItem.InfoPreference(enhancedTrackerInfo))

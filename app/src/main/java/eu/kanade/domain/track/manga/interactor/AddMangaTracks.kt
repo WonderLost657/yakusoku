@@ -80,29 +80,27 @@ class AddMangaTracks(
 
     suspend fun bindEnhancedTrackers(manga: Manga, source: MangaSource) = withNonCancellableContext {
         withIOContext {
-            trackerManager.loggedInTrackers()
-                .filterIsInstance<EnhancedMangaTracker>()
-                .filter { it.accept(source) }
-                .forEach { service ->
-                    try {
-                        service.match(manga)?.let { track ->
-                            track.manga_id = manga.id
-                            (service as Tracker).mangaService.bind(track)
-                            insertTrack.await(track.toDomainTrack(idRequired = false)!!)
+            val activeTracker = trackerManager.activeTracker() ?: return@withIOContext
+            if (activeTracker !is EnhancedMangaTracker || !activeTracker.accept(source)) return@withIOContext
 
-                            syncChapterProgressWithTrack.await(
-                                manga.id,
-                                track.toDomainTrack(idRequired = false)!!,
-                                service.mangaService,
-                            )
-                        }
-                    } catch (e: Exception) {
-                        logcat(
-                            LogPriority.WARN,
-                            e,
-                        ) { "Could not match manga: ${manga.title} with service $service" }
-                    }
+            try {
+                activeTracker.match(manga)?.let { track ->
+                    track.manga_id = manga.id
+                    (activeTracker as Tracker).mangaService.bind(track)
+                    insertTrack.await(track.toDomainTrack(idRequired = false)!!)
+
+                    syncChapterProgressWithTrack.await(
+                        manga.id,
+                        track.toDomainTrack(idRequired = false)!!,
+                        activeTracker.mangaService,
+                    )
                 }
+            } catch (e: Exception) {
+                logcat(
+                    LogPriority.WARN,
+                    e,
+                ) { "Could not match manga: ${manga.title} with service $activeTracker" }
+            }
         }
     }
 }

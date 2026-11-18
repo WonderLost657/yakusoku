@@ -1,0 +1,88 @@
+package eu.kanade.tachiyomi.ui.more
+
+import android.app.Activity
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import cafe.adriel.voyager.core.screen.ScreenKey
+import cafe.adriel.voyager.navigator.LocalNavigator
+import cafe.adriel.voyager.navigator.currentOrThrow
+import eu.kanade.domain.base.BasePreferences
+import eu.kanade.presentation.more.onboarding.TrackerSelectionStep
+import eu.kanade.presentation.more.onboarding.WelcomeStep
+import eu.kanade.presentation.util.Screen
+import kotlinx.coroutines.flow.MutableStateFlow
+import tachiyomi.core.common.preference.PreferenceStore
+import uy.kohesive.injekt.Injekt
+import uy.kohesive.injekt.api.get
+
+const val GETTING_STARTED_URL = "https://aniyomi.org/docs/guides/getting-started"
+
+class YakusokuOnboardingScreen(
+    val uniqueId: String = java.util.UUID.randomUUID().toString(),
+) : Screen() {
+
+    override val key: ScreenKey = "YakusokuOnboardingScreen_$uniqueId"
+
+    @Composable
+    override fun Content() {
+        val navigator = LocalNavigator.currentOrThrow
+        val context = LocalContext.current
+        val basePreferences = remember { Injekt.get<BasePreferences>() }
+
+        // We persist the current step to preferences so process death doesn't reset it
+        val preferenceStore = remember { Injekt.get<PreferenceStore>() }
+        val onboardingStepPref = remember {
+            preferenceStore.getInt("onboarding_current_step", 0)
+        }
+        val currentStep by onboardingStepPref.changes().collectAsState(onboardingStepPref.get())
+
+        val finishOnboarding: () -> Unit = {
+            basePreferences.shownOnboardingFlow().set(true)
+            onboardingStepPref.delete()
+            navigator.pop()
+        }
+
+        BackHandler(enabled = true) {
+            if (currentStep > 0) {
+                onboardingStepPref.set(currentStep - 1)
+            } else {
+                // Exit app if we are at step 0
+                (context as? Activity)?.finish()
+            }
+        }
+
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black) // Cinematic dark background
+        ) {
+            AnimatedContent(
+                targetState = currentStep,
+                transitionSpec = {
+                    fadeIn(animationSpec = tween(0)) togetherWith fadeOut(animationSpec = tween(0))
+                },
+                label = "onboarding_step_transition"
+            ) { step ->
+                when (step) {
+                    0 -> WelcomeStep(onNext = { onboardingStepPref.set(1) })
+                    1 -> TrackerSelectionStep(onNext = finishOnboarding, onSkip = finishOnboarding)
+                    else -> finishOnboarding()
+                }
+            }
+        }
+    }
+}

@@ -98,7 +98,7 @@ import eu.kanade.tachiyomi.ui.entries.anime.AnimeScreen
 import eu.kanade.tachiyomi.ui.entries.manga.MangaScreen
 import eu.kanade.tachiyomi.ui.home.HomeScreen
 import eu.kanade.tachiyomi.ui.more.NewUpdateScreen
-import eu.kanade.tachiyomi.ui.more.OnboardingScreen
+import eu.kanade.tachiyomi.ui.more.YakusokuOnboardingScreen
 import eu.kanade.tachiyomi.ui.player.ExternalIntents
 import eu.kanade.tachiyomi.ui.player.PlayerActivity
 import eu.kanade.tachiyomi.util.system.dpToPx
@@ -418,10 +418,22 @@ class MainActivity : BaseActivity() {
 
     @Composable
     private fun ShowOnboarding() {
-        // Obsolete legacy Aniyomi onboarding replaced by Yakusoku AuthScreen.
-        // Ensure legacy preference is marked so it never triggers.
-        LaunchedEffect(Unit) {
-            preferences.shownOnboardingFlow().set(true)
+        val navigator = LocalNavigator.currentOrThrow
+        val shownOnboarding by preferences.shownOnboardingFlow().collectAsState()
+        val isUpgrade = remember {
+            Injekt.get<tachiyomi.core.common.preference.PreferenceStore>().getInt(
+                tachiyomi.core.common.preference.Preference.appStateKey("last_version_code"), 0
+            ).get() > 0
+        }
+
+        LaunchedEffect(shownOnboarding) {
+            if (!shownOnboarding) {
+                if (isUpgrade) {
+                    preferences.shownOnboardingFlow().set(true)
+                } else {
+                    navigator.push(YakusokuOnboardingScreen())
+                }
+            }
         }
     }
 

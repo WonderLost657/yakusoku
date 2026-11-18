@@ -11,6 +11,8 @@ class TrackPreferences(
     private val preferenceStore: PreferenceStore,
 ) {
 
+    fun activeTrackerId() = preferenceStore.getLong("pref_active_tracker_id", -1L)
+
     fun trackUsername(tracker: Tracker) = preferenceStore.getString(
         Preference.privateKey("pref_mangasync_username_${tracker.id}"),
         "",

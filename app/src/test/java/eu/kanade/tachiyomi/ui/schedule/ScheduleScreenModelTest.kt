@@ -26,6 +26,7 @@ import io.mockk.coVerify
 import io.mockk.mockk
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
@@ -48,10 +49,11 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
-@OptIn(ExperimentalCoroutinesApi::class)
+@OptIn(ExperimentalCoroutinesApi::class, cafe.adriel.voyager.core.annotation.InternalVoyagerApi::class)
 class ScheduleScreenModelTest {
 
     private val testDispatcher = UnconfinedTestDispatcher()
+    private var holderKey = ""
 
     private val mockMetadataService = mockk<AnilistMetadataService>()
     private val mockSourceManager = mockk<AnimeSourceManager>()
@@ -100,10 +102,12 @@ class ScheduleScreenModelTest {
     @BeforeEach
     fun setUp() {
         Dispatchers.setMain(testDispatcher)
+        holderKey = "schedule-test-${java.util.UUID.randomUUID()}"
     }
 
     @AfterEach
     fun tearDown() {
+        cafe.adriel.voyager.core.model.ScreenModelStore.onDisposeNavigator(holderKey)
         Dispatchers.resetMain()
     }
 
@@ -112,15 +116,18 @@ class ScheduleScreenModelTest {
         is24Hour: Boolean = false,
         preferences: AiringNotificationPreferences = AiringNotificationPreferences(InMemoryPreferenceStore()),
     ): ScheduleScreenModel {
-        return ScheduleScreenModel(
-            anilistMetadataService = mockMetadataService,
-            networkToLocalAnime = mockNetworkToLocalAnime,
-            sourceManager = mockSourceManager,
-            airingNotificationPreferences = preferences,
-            zoneId = zoneId,
-            is24Hour = is24Hour,
-            ioDispatcher = testDispatcher,
-        )
+        return cafe.adriel.voyager.core.model.ScreenModelStore.getOrPut(holderKey, null) {
+            ScheduleScreenModel(
+                anilistMetadataService = mockMetadataService,
+                networkToLocalAnime = mockNetworkToLocalAnime,
+                sourceManager = mockSourceManager,
+                updateAnime = null,
+                airingNotificationPreferences = preferences,
+                zoneId = zoneId,
+                is24Hour = is24Hour,
+                ioDispatcher = testDispatcher,
+            )
+        }
     }
 
     @Test

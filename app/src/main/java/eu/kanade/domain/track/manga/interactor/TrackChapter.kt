@@ -26,12 +26,18 @@ class TrackChapter(
             val tracks = getTracks.await(mangaId)
             if (tracks.isEmpty()) return@withNonCancellableContext
 
+            val activeTracker = trackerManager.activeTracker()
+
             tracks.mapNotNull { track ->
                 val service = trackerManager.get(track.trackerId)
                 if (service == null || !service.isLoggedIn || chapterNumber <= track.lastChapterRead) {
                     if (service == null || !service.isLoggedIn || chapterNumber <= track.lastChapterRead) {
                         return@mapNotNull null
                     }
+                }
+
+                if (activeTracker != null && activeTracker.id != service.id) {
+                    return@mapNotNull null
                 }
 
                 async {

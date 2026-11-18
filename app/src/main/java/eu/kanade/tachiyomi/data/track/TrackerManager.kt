@@ -14,7 +14,11 @@ import eu.kanade.tachiyomi.data.track.simkl.Simkl
 import eu.kanade.tachiyomi.data.track.suwayomi.Suwayomi
 import kotlinx.coroutines.flow.combine
 
-class TrackerManager(context: Context) {
+import eu.kanade.domain.track.service.TrackPreferences
+import uy.kohesive.injekt.Injekt
+import uy.kohesive.injekt.api.get
+
+class TrackerManager(context: Context, private val trackPreferences: TrackPreferences = Injekt.get()) {
 
     companion object {
         const val ANILIST = 2L
@@ -22,6 +26,9 @@ class TrackerManager(context: Context) {
         const val KAVITA = 8L
         const val SIMKL = 101L
         const val JELLYFIN = 102L
+
+        const val TRACKER_ID_DISABLED = 0L
+        const val TRACKER_ID_NOT_CONFIGURED = -1L
     }
 
     val myAnimeList = MyAnimeList(1L)
@@ -40,6 +47,20 @@ class TrackerManager(context: Context) {
         myAnimeList, aniList, kitsu, shikimori, bangumi,
         komga, mangaUpdates, kavita, suwayomi, simkl, jellyfin,
     )
+
+    fun activeTracker(): Tracker? {
+        val id = trackPreferences.activeTrackerId().get()
+        if (id == TRACKER_ID_DISABLED) return null
+        if (id != TRACKER_ID_NOT_CONFIGURED) return get(id)
+        // Fallback for legacy users
+        return loggedInTrackers().firstOrNull()
+    }
+
+    fun activeTrackerFlow() = combine(trackPreferences.activeTrackerId().changes(), loggedInTrackersFlow()) { id, loggedIn ->
+        if (id == TRACKER_ID_DISABLED) null
+        else if (id != TRACKER_ID_NOT_CONFIGURED) get(id)
+        else loggedIn.firstOrNull()
+    }
 
     fun loggedInTrackers() = trackers.filter { it.isLoggedIn }
 

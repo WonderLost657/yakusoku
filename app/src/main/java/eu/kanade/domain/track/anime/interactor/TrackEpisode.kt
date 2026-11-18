@@ -67,9 +67,15 @@ class TrackEpisode(
             val tracks = getTracks.await(animeId)
             if (tracks.isEmpty()) return@withNonCancellableContext
 
+            val activeTracker = trackerManager.activeTracker()
+
             tracks.mapNotNull { track ->
                 val service = trackerManager.get(track.trackerId)
                 if (service == null || !service.isLoggedIn || episodeNumber <= track.lastEpisodeSeen) {
+                    return@mapNotNull null
+                }
+
+                if (activeTracker != null && activeTracker.id != service.id) {
                     return@mapNotNull null
                 }
 

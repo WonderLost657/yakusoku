@@ -80,29 +80,27 @@ class AddAnimeTracks(
 
     suspend fun bindEnhancedTrackers(anime: Anime, source: AnimeSource) = withNonCancellableContext {
         withIOContext {
-            trackerManager.loggedInTrackers()
-                .filterIsInstance<EnhancedAnimeTracker>()
-                .filter { it.accept(source) }
-                .forEach { service ->
-                    try {
-                        service.match(anime)?.let { track ->
-                            track.anime_id = anime.id
-                            (service as Tracker).animeService.bind(track)
-                            insertTrack.await(track.toDomainTrack(idRequired = false)!!)
+            val activeTracker = trackerManager.activeTracker() ?: return@withIOContext
+            if (activeTracker !is EnhancedAnimeTracker || !activeTracker.accept(source)) return@withIOContext
 
-                            syncChapterProgressWithTrack.await(
-                                anime.id,
-                                track.toDomainTrack(idRequired = false)!!,
-                                service.animeService,
-                            )
-                        }
-                    } catch (e: Exception) {
-                        logcat(
-                            LogPriority.WARN,
-                            e,
-                        ) { "Could not match anime: ${anime.title} with service $service" }
-                    }
+            try {
+                activeTracker.match(anime)?.let { track ->
+                    track.anime_id = anime.id
+                    (activeTracker as Tracker).animeService.bind(track)
+                    insertTrack.await(track.toDomainTrack(idRequired = false)!!)
+
+                    syncChapterProgressWithTrack.await(
+                        anime.id,
+                        track.toDomainTrack(idRequired = false)!!,
+                        activeTracker.animeService,
+                    )
                 }
+            } catch (e: Exception) {
+                logcat(
+                    LogPriority.WARN,
+                    e,
+                ) { "Could not match anime: ${anime.title} with service $activeTracker" }
+            }
         }
     }
 }

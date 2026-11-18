@@ -223,7 +223,9 @@ internal fun PreferenceItem(
                 TrackingPreferenceWidget(
                     tracker = item.tracker,
                     checked = isLoggedIn,
+                    isActive = item.isActive,
                     onClick = { if (isLoggedIn) item.logout() else item.login() },
+                    onSetActive = item.setActive,
                 )
             }
             is Preference.PreferenceItem.InfoPreference -> {

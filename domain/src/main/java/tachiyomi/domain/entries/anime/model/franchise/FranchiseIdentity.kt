@@ -62,12 +62,56 @@ object FranchiseIdentity {
             .trim()
     }
 
-    fun matchProvider(candidates: List<SAnime>, targetAnilistId: Int?, aliases: List<String>): SAnime? =
-        candidates.distinctBy { it.url }.filter { candidate ->
-            candidate.url.isNotBlank() &&
-                (candidate.getAnilistId() == null || candidate.getAnilistId() == targetAnilistId) &&
-                matchesTitle(candidate.title, aliases)
-        }.singleOrNull()
+    fun matchProvider(candidates: List<SAnime>, targetAnilistId: Int?, aliases: List<String>): SAnime? {
+        val uniqueCandidates = candidates.distinctBy { it.url }.filter { it.url.isNotBlank() }
+
+        val scoredCandidates = uniqueCandidates.mapNotNull { candidate ->
+            val candidateId = candidate.getAnilistId()
+            if (candidateId != null && targetAnilistId != null && candidateId != targetAnilistId) {
+                return@mapNotNull null
+            }
+
+            var score = 0
+
+            if (candidateId != null && candidateId == targetAnilistId) {
+                score += 100
+            }
+
+            val normalizedTitle = normalize(candidate.title)
+            val isExactAlias = aliases.any { normalize(it) == normalizedTitle }
+            val isSubDubLabelOnly = aliases.any { normalize(it) == normalize(stripReleaseDecorations(candidate.title)) }
+
+            if (isExactAlias) {
+                score += 50
+            } else if (isSubDubLabelOnly) {
+                score += 40
+            } else if (matchesTitle(candidate.title, aliases)) {
+                score += 20
+            } else if (sameFranchiseTitle(candidate.title, aliases)) {
+                score += 5
+            } else {
+                return@mapNotNull null
+            }
+
+            if (candidate.title.contains("sub", ignoreCase = true)) score += 1
+            if (candidate.title.contains("dub", ignoreCase = true)) score -= 1
+
+            Pair(candidate, score)
+        }
+
+        if (scoredCandidates.isEmpty()) return null
+        if (scoredCandidates.size == 1) return scoredCandidates.first().first
+
+        val sorted = scoredCandidates.sortedByDescending { it.second }
+        val best = sorted[0]
+        val runnerUp = sorted[1]
+
+        if (best.second > runnerUp.second) {
+            return best.first
+        }
+
+        return null
+    }
 
     suspend fun resolveSeason(
         graph: FranchiseGraph,

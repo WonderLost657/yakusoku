@@ -59,6 +59,7 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import mihon.domain.source.interactor.UpdateAnimeFromRemote
+import mihon.domain.source.models.RemoteAnimeEpisodeUpdate
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -708,5 +709,197 @@ class AnimeDetailsMetadataAndSourceTest {
             model.state.filterIsInstance<AnimeScreenModel.State.Success>().first()
         }
         assertEquals(8888L, success.selectedSourceId)
+    }
+
+    @Test
+    fun `selectSource with unmapped source performs title matching and saves memo`() = runTest(testDispatcher) {
+        val validSource = mockk<AnimeHttpSource>(relaxed = true)
+        every { validSource.id } returns 7777L
+        every { validSource.name } returns "Auto Match Source"
+        every { mockSourceManager.get(7777L) } returns validSource
+
+        val candidate = eu.kanade.tachiyomi.animesource.model.SAnime.create().apply {
+            title = "Jujutsu Kaisen"
+            url = "/anime/jjk"
+        }
+        coEvery { validSource.getSearchAnime(1, "Jujutsu Kaisen", any()) } returns eu.kanade.tachiyomi.animesource.model.AnimesPage(
+            listOf(candidate),
+            false,
+        )
+
+        val installedExt = AnimeExtension.Installed(
+            name = "Auto Match Ext",
+            pkgName = "com.automatch.ext",
+            versionName = "1.0",
+            versionCode = 1,
+            libVersion = 14.0,
+            lang = "en",
+            isNsfw = false,
+            isTorrent = false,
+            pkgFactory = null,
+            sources = listOf(validSource),
+            icon = null,
+            hasUpdate = false,
+            isObsolete = false,
+            isShared = false,
+            store = null,
+        )
+        installedExtensionsFlow.value = listOf(installedExt)
+
+        val anime = mockk<Anime>(relaxed = true)
+        every { anime.id } returns 600L
+        every { anime.title } returns "Jujutsu Kaisen"
+        every { anime.memo } returns kotlinx.serialization.json.JsonObject(emptyMap())
+        coEvery { mockGetAnimeAndEpisodesAndSeasons.awaitAnime(600L) } returns anime
+        coEvery { mockGetAnimeAndEpisodesAndSeasons.awaitEpisodes(600L) } returns listOf(mockk(relaxed = true))
+        coEvery { mockUpdateAnimeFromRemote.awaitEpisodesUpdate(any<eu.kanade.tachiyomi.animesource.AnimeSource>(), any<Anime>(), any(), any(), any(), any()) } returns Result.success(mockk(relaxed = true))
+
+        val model = AnimeScreenModel(
+            context = mockContext,
+            lifecycle = mockLifecycle,
+            animeId = 600L,
+            isFromSource = false,
+            libraryPreferences = mockLibraryPreferences,
+            trackPreferences = mockTrackPreferences,
+            playerPreferences = mockPlayerPreferences,
+            gesturePreferences = mockGesturePreferences,
+            torrentPreferences = mockTorrentPreferences,
+            sourcePreferences = mockSourcePreferences,
+            trackerManager = mockTrackerManager,
+            trackEpisode = mockTrackEpisode,
+            sourceManager = mockSourceManager,
+            extensionManager = mockExtensionManager,
+            downloadManager = mockDownloadManager,
+            downloadCache = mockDownloadCache,
+            getAnimeAndEpisodesAndSeasons = mockGetAnimeAndEpisodesAndSeasons,
+            getDuplicateLibraryAnime = mockGetDuplicateLibraryAnime,
+            setAnimeEpisodeFlags = mockSetAnimeEpisodeFlags,
+            setAnimeDefaultEpisodeFlags = mockSetAnimeDefaultEpisodeFlags,
+            setAnimeSeasonFlags = mockSetAnimeSeasonFlags,
+            setAnimeDefaultSeasonFlags = mockSetAnimeDefaultSeasonFlags,
+            getRelatedAnime = mockGetRelatedAnime,
+            syncRelatedAnimeWithSource = mockSyncRelatedAnimeWithSource,
+            setSeenStatus = mockSetSeenStatus,
+            updateEpisode = mockUpdateEpisode,
+            updateAnime = mockUpdateAnime,
+            getCategories = mockGetCategories,
+            getTracks = mockGetTracks,
+            insertTrack = mockInsertTrack,
+            addTracks = mockAddTracks,
+            setAnimeCategories = mockSetAnimeCategories,
+            animeRepository = mockAnimeRepository,
+            getEpisodesByAnimeId = mockGetEpisodesByAnimeId,
+            updateAnimeFromRemote = mockUpdateAnimeFromRemote,
+            torrentServerUtils = mockTorrentServerUtils,
+            setAnimeViewerFlags = mockSetAnimeViewerFlags,
+            anilistMetadataService = mockAnilistMetadataService,
+            ioDispatcher = testDispatcher,
+        )
+        advanceUntilIdle()
+
+        model.selectSource(7777L)
+        advanceUntilIdle()
+
+        val success = model.state.value as AnimeScreenModel.State.Success
+        assertEquals(7777L, success.selectedSourceId)
+        assertEquals(AnimeScreenModel.MatchingStatus.Matched, success.matchingStatus)
+        coVerify(atLeast = 1) { mockUpdateAnime.await(any()) }
+    }
+
+    @Test
+    fun `selectSource with ambiguous title candidates fails safely without arbitrary selection`() = runTest(testDispatcher) {
+        val validSource = mockk<AnimeHttpSource>(relaxed = true)
+        every { validSource.id } returns 6666L
+        every { validSource.name } returns "Ambiguous Source"
+        every { mockSourceManager.get(6666L) } returns validSource
+
+        val cand1 = eu.kanade.tachiyomi.animesource.model.SAnime.create().apply {
+            title = "Different Title 1"
+            url = "/anime/diff1"
+        }
+        val cand2 = eu.kanade.tachiyomi.animesource.model.SAnime.create().apply {
+            title = "Different Title 2"
+            url = "/anime/diff2"
+        }
+        coEvery { validSource.getSearchAnime(1, "Ambiguous Anime", any()) } returns eu.kanade.tachiyomi.animesource.model.AnimesPage(
+            listOf(cand1, cand2),
+            false,
+        )
+
+        val installedExt = AnimeExtension.Installed(
+            name = "Ambiguous Ext",
+            pkgName = "com.ambiguous.ext",
+            versionName = "1.0",
+            versionCode = 1,
+            libVersion = 14.0,
+            lang = "en",
+            isNsfw = false,
+            isTorrent = false,
+            pkgFactory = null,
+            sources = listOf(validSource),
+            icon = null,
+            hasUpdate = false,
+            isObsolete = false,
+            isShared = false,
+            store = null,
+        )
+        installedExtensionsFlow.value = listOf(installedExt)
+
+        val anime = mockk<Anime>(relaxed = true)
+        every { anime.id } returns 700L
+        every { anime.title } returns "Ambiguous Anime"
+        every { anime.memo } returns kotlinx.serialization.json.JsonObject(emptyMap())
+        coEvery { mockGetAnimeAndEpisodesAndSeasons.awaitAnime(700L) } returns anime
+
+        val model = AnimeScreenModel(
+            context = mockContext,
+            lifecycle = mockLifecycle,
+            animeId = 700L,
+            isFromSource = false,
+            libraryPreferences = mockLibraryPreferences,
+            trackPreferences = mockTrackPreferences,
+            playerPreferences = mockPlayerPreferences,
+            gesturePreferences = mockGesturePreferences,
+            torrentPreferences = mockTorrentPreferences,
+            sourcePreferences = mockSourcePreferences,
+            trackerManager = mockTrackerManager,
+            trackEpisode = mockTrackEpisode,
+            sourceManager = mockSourceManager,
+            extensionManager = mockExtensionManager,
+            downloadManager = mockDownloadManager,
+            downloadCache = mockDownloadCache,
+            getAnimeAndEpisodesAndSeasons = mockGetAnimeAndEpisodesAndSeasons,
+            getDuplicateLibraryAnime = mockGetDuplicateLibraryAnime,
+            setAnimeEpisodeFlags = mockSetAnimeEpisodeFlags,
+            setAnimeDefaultEpisodeFlags = mockSetAnimeDefaultEpisodeFlags,
+            setAnimeSeasonFlags = mockSetAnimeSeasonFlags,
+            setAnimeDefaultSeasonFlags = mockSetAnimeDefaultSeasonFlags,
+            getRelatedAnime = mockGetRelatedAnime,
+            syncRelatedAnimeWithSource = mockSyncRelatedAnimeWithSource,
+            setSeenStatus = mockSetSeenStatus,
+            updateEpisode = mockUpdateEpisode,
+            updateAnime = mockUpdateAnime,
+            getCategories = mockGetCategories,
+            getTracks = mockGetTracks,
+            insertTrack = mockInsertTrack,
+            addTracks = mockAddTracks,
+            setAnimeCategories = mockSetAnimeCategories,
+            animeRepository = mockAnimeRepository,
+            getEpisodesByAnimeId = mockGetEpisodesByAnimeId,
+            updateAnimeFromRemote = mockUpdateAnimeFromRemote,
+            torrentServerUtils = mockTorrentServerUtils,
+            setAnimeViewerFlags = mockSetAnimeViewerFlags,
+            anilistMetadataService = mockAnilistMetadataService,
+            ioDispatcher = testDispatcher,
+        )
+        advanceUntilIdle()
+
+        model.selectSource(6666L)
+        advanceUntilIdle()
+
+        val success = model.state.value as AnimeScreenModel.State.Success
+        assertEquals(6666L, success.selectedSourceId)
+        assertEquals(AnimeScreenModel.MatchingStatus.Failed, success.matchingStatus)
+        assertEquals("No unambiguous provider identity found for Ambiguous Anime. Matching failed safely.", success.episodesError)
     }
 }
