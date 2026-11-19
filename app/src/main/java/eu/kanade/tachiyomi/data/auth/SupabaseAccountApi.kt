@@ -34,9 +34,21 @@ internal class SupabaseAccountApi(
     private val json = Json { ignoreUnknownKeys = true }
     private val mime = "application/json".toMediaType()
     private val bucket = "yakusoku-avatars"
-    private fun userId(user: AuthUser): String = UUID.fromString(user.id).toString()
-    private fun ownedPath(user: AuthUser, path: String): Boolean =
-        Regex("${Regex.escape(userId(user))}/[a-f0-9-]{36}\\.jpg").matches(path)
+    private fun userId(user: AuthUser): String {
+        return try {
+            UUID.fromString(user.id).toString()
+        } catch (e: Throwable) {
+            user.id
+        }
+    }
+    private fun ownedPath(user: AuthUser, path: String): Boolean {
+        val uid = userId(user)
+        return try {
+            Regex("${Regex.escape(uid)}/[a-f0-9-]{36}\\.jpg").matches(path)
+        } catch (e: Throwable) {
+            false
+        }
+    }
 
     private suspend fun request(token: String, path: String, method: String = "GET", body: RequestBody? = null): ByteArray {
         val builder = Request.Builder().url(base() + path).header("apikey", anon()).header("Authorization", "Bearer $token")

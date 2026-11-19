@@ -28,6 +28,9 @@ sealed interface AuthState {
     data object Guest : AuthState
     data object Loading : AuthState
     data object RestoringSession : AuthState
+    data class FirebaseAuthenticated(
+        val user: AuthUser,
+    ) : AuthState
     data class Authenticated(
         val user: AuthUser,
         val tokens: AuthTokens,

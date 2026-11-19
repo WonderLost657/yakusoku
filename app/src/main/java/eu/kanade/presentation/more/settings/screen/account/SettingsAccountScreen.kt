@@ -38,11 +38,13 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
+import eu.kanade.domain.auth.model.AuthErrorType
 import eu.kanade.domain.auth.model.AuthState
 import eu.kanade.domain.auth.model.AuthUser
 import eu.kanade.domain.auth.service.AuthManager
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.util.LocalBackPress
+import eu.kanade.tachiyomi.util.system.toast
 import eu.kanade.presentation.util.Screen
 import eu.kanade.tachiyomi.data.auth.*
 import kotlinx.coroutines.CancellationException
@@ -59,14 +61,15 @@ object SettingsAccountScreen : Screen() {
         val state by manager.state.collectAsState()
         val scope = rememberCoroutineScope()
         var error by remember(state::class) { mutableStateOf<String?>(null) }
-        val id = (state as? AuthState.Authenticated)?.user?.id
+        val id = (state as? AuthState.Authenticated)?.user?.id ?: (state as? AuthState.FirebaseAuthenticated)?.user?.id
         LaunchedEffect(id) {
-            if (id != null) manager.getCurrentUser().onSuccess { error = null }.onFailure { error = accountError(it) }
+            if (id != null && state !is AuthState.FirebaseAuthenticated) manager.getCurrentUser().onSuccess { error = null }.onFailure { error = accountError(it) }
         }
         Scaffold(topBar = { behavior -> AppBar(title = "Profile", navigateUp = back ?: { navigator.pop(); Unit }, scrollBehavior = behavior) }) { padding ->
             key(id, state::class) {
                 when (val account = state) {
                     is AuthState.Authenticated -> AccountEditor(account.user, manager, padding, error) { scope.launch { manager.logout() } }
+                    is AuthState.FirebaseAuthenticated -> AccountEditor(account.user, manager, padding, error) { scope.launch { manager.logout() } }
                     AuthState.Loading, AuthState.RestoringSession -> Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
                     is AuthState.BackendUnavailable -> LazyColumn(contentPadding = padding) {
                         item { Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -80,7 +83,9 @@ object SettingsAccountScreen : Screen() {
                         signIn = { navigator.push(FirebaseEmailAuthScreen(initialMode = FirebaseEmailAuthMode.SIGN_IN)) },
                         register = { navigator.push(FirebaseEmailAuthScreen(initialMode = FirebaseEmailAuthMode.SIGN_UP)) },
                         padding = padding,
-                        message = (account as? AuthState.EmailVerificationPending)?.message ?: "Preferences stay on this device until you sign in.",
+                        message = (account as? AuthState.EmailVerificationPending)?.message
+                            ?: (account as? AuthState.Error)?.message
+                            ?: "Preferences stay on this device until you sign in.",
                     )
                 }
             }
@@ -106,6 +111,8 @@ internal fun GuestAccountPanel(
     val scope = rememberCoroutineScope()
     val manager = remember { runCatching { Injekt.get<AuthManager>() }.getOrNull() }
 
+    var isGoogleLoading by remember { mutableStateOf(false) }
+
     LazyColumn(contentPadding = padding, modifier = Modifier.fillMaxSize()) {
         item {
             Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -114,19 +121,39 @@ internal fun GuestAccountPanel(
 
                 Button(
                     onClick = {
+                        if (isGoogleLoading) return@Button
                         if (googleSignIn != null) {
                             googleSignIn()
                         } else if (manager != null) {
-                            scope.launch { manager.signInWithGoogle(context) }
+                            isGoogleLoading = true
+                            scope.launch {
+                                val result = manager.signInWithGoogle(context)
+                                isGoogleLoading = false
+                                result.onFailure { e ->
+                                    if (e !is AuthException || e.errorType != AuthErrorType.CANCELLED) {
+                                        context.toast(e.message ?: "Google sign-in failed")
+                                    }
+                                }
+                            }
                         }
                     },
+                    enabled = !isGoogleLoading,
                     modifier = Modifier.fillMaxWidth().height(48.dp),
                 ) {
-                    Text("Sign in with Google")
+                    if (isGoogleLoading) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(24.dp),
+                            color = MaterialTheme.colorScheme.onPrimary,
+                            strokeWidth = 2.dp,
+                        )
+                    } else {
+                        Text("Sign in with Google")
+                    }
                 }
 
                 OutlinedButton(
                     onClick = signIn,
+                    enabled = !isGoogleLoading,
                     modifier = Modifier.fillMaxWidth().height(48.dp),
                 ) {
                     Text("Sign in with Email")
@@ -134,6 +161,7 @@ internal fun GuestAccountPanel(
 
                 TextButton(
                     onClick = register,
+                    enabled = !isGoogleLoading,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text("Create account", color = CinematicTokens.AccentGold)

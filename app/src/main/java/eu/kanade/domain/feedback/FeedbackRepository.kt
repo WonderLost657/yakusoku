@@ -33,10 +33,9 @@ class FeedbackRepository(
     }
     @Synchronized fun selectAccount(account: String?) {
         val key = account ?: "guest"
-        require(key == "guest" || runCatching { UUID.fromString(key) }.isSuccess)
         if (key == state.value.account) return
-        mutableState.value = FeedbackState(key,read(key))
-        if (key != "guest") scheduleSync()
+        mutableState.value = FeedbackState(key, read(key))
+        if (key != "guest" && !key.startsWith("firebase_")) scheduleSync()
     }
     @Synchronized fun toggle(target: FeedbackTarget, selected: Reaction, expectedAccount: String = state.value.account) {
         require(target.isValid()) { "Feedback requires a verified or fully scoped content identity" }

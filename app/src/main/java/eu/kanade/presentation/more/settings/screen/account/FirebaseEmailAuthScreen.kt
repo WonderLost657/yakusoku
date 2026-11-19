@@ -98,7 +98,7 @@ data class FirebaseEmailAuthScreen(
         }
 
         LaunchedEffect(authState) {
-            if (authState is AuthState.Authenticated) {
+            if (authState is AuthState.Authenticated || authState is AuthState.FirebaseAuthenticated) {
                 if (navigator.canPop) {
                     navigator.pop()
                 }

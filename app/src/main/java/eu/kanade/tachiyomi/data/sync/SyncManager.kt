@@ -50,7 +50,7 @@ class SyncManager(
             }
 
             val tokens = tokenStorage.getTokens()
-            if (tokens == null) {
+            if (tokens == null || tokens.accessToken.startsWith("firebase_")) {
                 return@runCatching SyncResult.GuestSkipped
             }
 

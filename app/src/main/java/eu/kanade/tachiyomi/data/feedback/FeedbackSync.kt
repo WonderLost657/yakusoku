@@ -70,6 +70,7 @@ class FeedbackSyncEngine(
     companion object {
         fun account(state: AuthState): String? = when (state) {
             is AuthState.Authenticated -> state.user.id
+            is AuthState.FirebaseAuthenticated -> state.user.id
             is AuthState.BackendUnavailable -> state.user?.id
             is AuthState.Error -> account(state.previousState)
             else -> null
@@ -78,6 +79,7 @@ class FeedbackSyncEngine(
             val before = manager.state.value
             val owner = account(before) ?: return null
             if (before is AuthState.Authenticated && !before.tokens.isExpired()) return FeedbackSession(owner,before.tokens.accessToken)
+            if (before is AuthState.FirebaseAuthenticated) return null // Firebase user cannot sync feedback via Supabase JWT
             manager.refreshToken().getOrNull() ?: return null
             val refreshed = manager.state.value as? AuthState.Authenticated ?: return null
             return refreshed.takeIf { it.user.id == owner }?.let { FeedbackSession(it.user.id,it.tokens.accessToken) }

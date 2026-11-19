@@ -18,6 +18,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import com.google.firebase.auth.FirebaseAuth
+import logcat.LogPriority
+import logcat.logcat
 
 class AuthManager(
     private val authClient: AuthClient,
@@ -33,63 +36,95 @@ class AuthManager(
 
     init {
         restoreSession()
+        FirebaseAuthService.addAuthStateListener(com.google.firebase.auth.FirebaseAuth.AuthStateListener { firebaseAuth ->
+            val firebaseUser = firebaseAuth.currentUser
+            if (firebaseUser != null) {
+                val user = firebaseUser.toAuthUser()
+                authPreferences.saveUser(user)
+                authPreferences.isGuestMode().set(false)
+                _state.value = AuthState.FirebaseAuthenticated(user)
+                logcat(LogPriority.INFO) { "YK_AUTH: AuthStateListener received authenticated state for uid=${user.id}" }
+            } else {
+                if (_state.value is AuthState.FirebaseAuthenticated) {
+                    _state.value = AuthState.Guest
+                }
+            }
+        })
     }
 
     fun isGuest(): Boolean = _state.value is AuthState.Guest
 
     fun restoreSession(): AuthState {
-        val firebaseUser = FirebaseAuthService.getCurrentFirebaseUser()
-        if (firebaseUser != null) {
-            val user = firebaseUser.toAuthUser()
-            authPreferences.saveUser(user)
-            _state.value = AuthState.Authenticated(user, AuthTokens("firebase_${user.id}"))
-            return _state.value
-        }
+        return try {
+            val firebaseUser = FirebaseAuthService.getCurrentFirebaseUser()
+            if (firebaseUser != null) {
+                val user = firebaseUser.toAuthUser()
+                authPreferences.saveUser(user)
+                val state = AuthState.FirebaseAuthenticated(user)
+                _state.value = state
+                logcat(LogPriority.INFO) { "YK_AUTH: Session restored from active FirebaseUser uid=${user.id}" }
+                return state
+            }
 
-        val user = authPreferences.currentUser()
-        val tokens = tokenStorage.getTokens()
+            val user = authPreferences.currentUser()
+            val tokens = tokenStorage.getTokens()
 
-        if (user != null && tokens != null) {
-            if (tokens.isExpired()) {
-                if (!tokens.refreshToken.isNullOrBlank()) {
-                    _state.value = AuthState.RestoringSession
-                    scope.launch {
-                        refreshToken()
+            if (user != null) {
+                if (tokens == null || tokens.accessToken.startsWith("firebase_")) {
+                    val state = AuthState.FirebaseAuthenticated(user)
+                    _state.value = state
+                    logcat(LogPriority.INFO) { "YK_AUTH: Session restored from preferences for Firebase user id=${user.id}" }
+                    return state
+                }
+
+                if (tokens.isExpired()) {
+                    if (!tokens.refreshToken.isNullOrBlank()) {
+                        _state.value = AuthState.RestoringSession
+                        scope.launch {
+                            refreshToken()
+                        }
+                    } else {
+                        tokenStorage.clearTokens()
+                        authPreferences.clearUser()
+                        _state.value = AuthState.Guest
                     }
                 } else {
-                    tokenStorage.clearTokens()
-                    authPreferences.clearUser()
-                    _state.value = AuthState.Guest
+                    _state.value = AuthState.Authenticated(user, tokens)
+                    scope.launch {
+                        runCatching { getCurrentUser() }
+                    }
                 }
-            } else {
-                _state.value = AuthState.Authenticated(user, tokens)
-                scope.launch {
-                    runCatching { getCurrentUser() }
-                }
+                return _state.value
             }
-        } else {
-            _state.value = AuthState.Guest
-        }
 
-        return _state.value
+            _state.value = AuthState.Guest
+            AuthState.Guest
+        } catch (e: Throwable) {
+            logcat(LogPriority.ERROR) { "YK_AUTH: Error restoring session: ${e.message}" }
+            _state.value = AuthState.Guest
+            AuthState.Guest
+        }
     }
 
     suspend fun signInWithGoogle(context: android.content.Context): Result<AuthUser> = mutex.withLock {
         val generation = ++sessionGeneration
         val previous = _state.value
-        _state.value = AuthState.Loading
 
         val result = FirebaseAuthService.signInWithGoogle(context)
         result.onSuccess { user ->
             check(generation == sessionGeneration)
             authPreferences.saveUser(user)
             authPreferences.isGuestMode().set(false)
-            _state.value = AuthState.Authenticated(user, AuthTokens("firebase_${user.id}"))
+            _state.value = AuthState.FirebaseAuthenticated(user)
         }.onFailure { e ->
             if (generation == sessionGeneration) {
-                val errorType = (e as? AuthException)?.errorType ?: AuthErrorType.UNKNOWN
-                val msg = e.message ?: "Google sign-in failed."
-                _state.value = AuthState.Error(msg, errorType, previousState = previous)
+                if (e is AuthException && e.errorType == AuthErrorType.CANCELLED) {
+                    _state.value = previous
+                } else {
+                    val errorType = (e as? AuthException)?.errorType ?: AuthErrorType.UNKNOWN
+                    val msg = e.message ?: "Google sign-in failed."
+                    _state.value = AuthState.Error(msg, errorType, previousState = previous)
+                }
             }
         }
         result
@@ -110,7 +145,7 @@ class AuthManager(
             check(generation == sessionGeneration)
             authPreferences.saveUser(user)
             authPreferences.isGuestMode().set(false)
-            _state.value = AuthState.Authenticated(user, AuthTokens("firebase_${user.id}"))
+            _state.value = AuthState.FirebaseAuthenticated(user)
         }.onFailure { e ->
             if (generation == sessionGeneration) {
                 val msg = e.message ?: "Sign-in failed."
@@ -135,7 +170,7 @@ class AuthManager(
             check(generation == sessionGeneration)
             authPreferences.saveUser(user)
             authPreferences.isGuestMode().set(false)
-            _state.value = AuthState.Authenticated(user, AuthTokens("firebase_${user.id}"))
+            _state.value = AuthState.FirebaseAuthenticated(user)
         }.onFailure { e ->
             if (generation == sessionGeneration) {
                 val msg = e.message ?: "Registration failed."
@@ -293,6 +328,14 @@ class AuthManager(
     }
 
     suspend fun getCurrentUser(): Result<AuthUser> = mutex.withLock {
+        val firebaseUser = FirebaseAuthService.getCurrentFirebaseUser()
+        if (firebaseUser != null) {
+            val user = firebaseUser.toAuthUser()
+            authPreferences.saveUser(user)
+            _state.value = AuthState.FirebaseAuthenticated(user)
+            return Result.success(user)
+        }
+
         val generation = sessionGeneration
         val currentTokens = tokenStorage.getTokens()
             ?: return Result.failure(IllegalStateException("Not authenticated"))

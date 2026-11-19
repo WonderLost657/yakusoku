@@ -85,7 +85,7 @@ internal fun SettingsMenu(
     padding: PaddingValues = PaddingValues(),
     manager: AuthManager? = null,
 ) {
-    val user = (state as? AuthState.Authenticated)?.user ?: (state as? AuthState.BackendUnavailable)?.user
+    val user = (state as? AuthState.Authenticated)?.user ?: (state as? AuthState.FirebaseAuthenticated)?.user ?: (state as? AuthState.BackendUnavailable)?.user
     val avatar = rememberAccountAvatar(user, manager)
     LazyColumn(contentPadding = padding, verticalArrangement = Arrangement.spacedBy(20.dp)) {
         item {

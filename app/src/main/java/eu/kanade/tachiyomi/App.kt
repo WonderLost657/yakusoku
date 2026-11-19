@@ -113,10 +113,25 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
         val scope = ProcessLifecycleOwner.get().lifecycleScope
         val feedback = Injekt.get<eu.kanade.domain.feedback.FeedbackRepository>()
         Injekt.get<eu.kanade.domain.auth.service.AuthManager>().state
-            .onEach { feedback.selectAccount(eu.kanade.tachiyomi.data.feedback.FeedbackSyncEngine.account(it)) }
+            .onEach { authState ->
+                if (authState is eu.kanade.domain.auth.model.AuthState.FirebaseAuthenticated) {
+                    feedback.selectAccount("guest")
+                } else {
+                    feedback.selectAccount(eu.kanade.tachiyomi.data.feedback.FeedbackSyncEngine.account(authState))
+                }
+            }
             .launchIn(scope)
-        eu.kanade.tachiyomi.data.feedback.FeedbackSyncJob.setup(this)
-        eu.kanade.tachiyomi.data.feedback.FeedbackSyncJob.enqueue(this)
+
+        val processName = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
+            Application.getProcessName()
+        } else {
+            packageName
+        }
+
+        if (packageName == processName) {
+            eu.kanade.tachiyomi.data.feedback.FeedbackSyncJob.setup(this)
+            eu.kanade.tachiyomi.data.feedback.FeedbackSyncJob.enqueue(this)
+        }
 
         // Show notification to disable Incognito Mode when it's enabled
         basePreferences.incognitoMode().changes()
