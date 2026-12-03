@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.ui.player.loader
 
+import eu.kanade.domain.items.episode.model.playbackSourceId
 import eu.kanade.domain.items.episode.model.toSEpisode
 import eu.kanade.tachiyomi.animesource.AnimeSource
 import eu.kanade.tachiyomi.animesource.model.Hoster
@@ -14,6 +15,7 @@ import eu.kanade.tachiyomi.data.playback.PlaybackNotFoundException
 import eu.kanade.tachiyomi.ui.player.controls.components.sheets.HosterState
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.JsonPrimitive
 import tachiyomi.domain.entries.anime.model.franchise.CANONICAL_EPISODE_KEY
 import kotlinx.coroutines.CancellationException
 import tachiyomi.domain.entries.anime.model.Anime
@@ -89,11 +91,16 @@ class EpisodeLoader {
             val getEpisodesByAnimeId: GetEpisodesByAnimeId = runCatching { Injekt.get<GetEpisodesByAnimeId>() }.getOrNull() ?: return episode
             val localEpisodes = runCatching { getEpisodesByAnimeId.await(anime.id) }.getOrNull() ?: return episode
             val updateAnime: UpdateAnime? = runCatching { Injekt.get<UpdateAnime>() }.getOrNull()
+            val providerUrl = if (source.id == anime.source) {
+                anime.url
+            } else {
+                (anime.memo["yakusoku.provider_url_${source.id}"] as? JsonPrimitive)?.content ?: return episode
+            }
             return resolvePlaybackEpisodeInternal(
                 episode = episode,
-                anime = anime,
+                anime = anime.copy(url = providerUrl),
                 sourceId = source.id.toString(),
-                localEpisodes = localEpisodes,
+                localEpisodes = localEpisodes.filter { it.playbackSourceId(anime.source) == source.id },
                 updateAnime = updateAnime,
             )
         }

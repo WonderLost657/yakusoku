@@ -22,6 +22,7 @@ import eu.kanade.domain.entries.anime.interactor.UpdateAnime
 import eu.kanade.domain.entries.anime.model.downloadedFilter
 import eu.kanade.domain.entries.anime.model.seasonDownloadedFilter
 import eu.kanade.domain.items.episode.interactor.SetSeenStatus
+import eu.kanade.domain.items.episode.model.playbackSourceId
 import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.domain.track.anime.interactor.AddAnimeTracks
 import eu.kanade.domain.track.anime.interactor.RefreshAnimeTracks
@@ -335,7 +336,11 @@ class AnimeScreenModel(
                     )
                 }
 
-                if (validSelected != null && successState?.episodes?.isEmpty() == true) {
+                val state = successState ?: return@collectLatest
+                val needsProviderSync = validSelected != null && validSelected != state.anime.source &&
+                    state.anime.memo.containsKey("yakusoku.provider_url_$validSelected") &&
+                    state.episodes.none { it.episode.playbackSourceId(state.anime.source) == validSelected }
+                if (validSelected != null && (state.episodes.isEmpty() || needsProviderSync)) {
                     selectSource(validSelected)
                 }
             }
@@ -442,7 +447,7 @@ class AnimeScreenModel(
                     }
                 }
 
-                val targetAnime = anime.copy(url = resolvedAnimeUrl, source = sourceId)
+                val targetAnime = anime.copy(url = resolvedAnimeUrl)
                 updateAnimeFromRemote.awaitEpisodesUpdate(
                     source = selectedSource,
                     anime = targetAnime,
@@ -522,6 +527,12 @@ class AnimeScreenModel(
 
 
     fun fetchAllFromSource(manualFetch: Boolean = true) {
+        val state = successState ?: return
+        val selectedSourceId = state.selectedSourceId
+        if (selectedSourceId != null && selectedSourceId != state.anime.source) {
+            selectSource(selectedSourceId)
+            return
+        }
         screenModelScope.launch {
             updateSuccessState { it.copy(isRefreshingData = true) }
             fetchAllFromSource(

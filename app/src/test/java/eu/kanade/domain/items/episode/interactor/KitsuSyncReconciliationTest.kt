@@ -17,6 +17,7 @@
 package eu.kanade.domain.items.episode.interactor
 
 import eu.kanade.domain.entries.anime.interactor.UpdateAnime
+import eu.kanade.domain.items.episode.model.PLAYBACK_SOURCE_ID_KEY
 import eu.kanade.tachiyomi.animesource.AnimeSource
 import eu.kanade.tachiyomi.animesource.model.SEpisode
 import eu.kanade.tachiyomi.data.download.anime.AnimeDownloadManager
@@ -111,6 +112,7 @@ class KitsuSyncReconciliationTest {
             bookmark = true,
             lastSecondSeen = 1250L,
             totalSeconds = 1420L,
+            memo = JsonObject(mapOf(PLAYBACK_SOURCE_ID_KEY to JsonPrimitive(800L))),
         )
         coEvery { getEpisodesByAnimeId.await(anime.id) } returns listOf(legacyEpisode)
 
@@ -146,12 +148,44 @@ class KitsuSyncReconciliationTest {
         assertEquals(42L, update.id)
         // Milestone 15B: AniLab playback URL is preserved, never overwritten by kitsu:episode:
         assertEquals("/anime/steins-gate/episode-1", update.url)
+        assertEquals(JsonPrimitive(800L), update.memo?.get(PLAYBACK_SOURCE_ID_KEY))
         assertEquals("86680", update.memo?.get("yakusoku.kitsu_episode_id")?.jsonPrimitive?.content)
         assertEquals("Turning Point", update.name)
         assertEquals(true, update.seen)
         assertEquals(true, update.bookmark)
         assertEquals(1250L, update.lastSecondSeen)
         assertEquals(1420L, update.totalSeconds)
+    }
+
+    @Test
+    fun `provider sync records the source of the episode URL without changing its library identity`() = runBlocking {
+        val oldEpisode = Episode.create().copy(
+            id = 42L,
+            animeId = anime.id,
+            url = "kitsu:episode:86680",
+            name = "Episode 1",
+            episodeNumber = 1.0,
+            bookmark = true,
+            lastSecondSeen = 1250L,
+        )
+        coEvery { getEpisodesByAnimeId.await(anime.id) } returns listOf(oldEpisode)
+        val updates = slot<List<EpisodeUpdate>>()
+        coEvery { updateEpisode.awaitAll(capture(updates)) } returns Unit
+        val selectedSource = mockk<AnimeSource> { every { id } returns 800L }
+        val providerEpisode = SEpisode.create().apply {
+            url = "/provider/episode/1"
+            name = "Episode 1"
+            episode_number = 1.0f
+        }
+
+        syncEpisodesWithSource.await(listOf(providerEpisode), anime, selectedSource)
+
+        val updated = updates.captured.single()
+        assertEquals(oldEpisode.id, updated.id)
+        assertEquals(providerEpisode.url, updated.url)
+        assertEquals(JsonPrimitive(selectedSource.id), updated.memo?.get(PLAYBACK_SOURCE_ID_KEY))
+        assertEquals(oldEpisode.bookmark, updated.bookmark)
+        assertEquals(oldEpisode.lastSecondSeen, updated.lastSecondSeen)
     }
 
     @Test

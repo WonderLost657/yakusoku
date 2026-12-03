@@ -11,6 +11,7 @@ import android.os.Bundle
 import androidx.core.content.FileProvider
 import androidx.core.net.toUri
 import eu.kanade.domain.base.BasePreferences
+import eu.kanade.domain.items.episode.model.playbackSourceId
 import eu.kanade.domain.track.anime.model.toDbTrack
 import eu.kanade.domain.track.anime.service.DelayedAnimeTrackingUpdateJob
 import eu.kanade.domain.track.anime.store.DelayedAnimeTrackingStore
@@ -31,6 +32,7 @@ import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.flow.first
 import logcat.LogPriority
 import tachiyomi.core.common.util.lang.launchIO
 import tachiyomi.core.common.util.lang.launchUI
@@ -84,15 +86,14 @@ class ExternalIntents {
         chosenVideo: Video?,
     ): Intent? {
         if (!initAnime(animeId, episodeId)) return null
-        val hosters = EpisodeLoader.getHosters(episode, anime, source)
-
-        val video = chosenVideo
-            ?: HosterLoader.getBestVideo(source, hosters)
+        val video = if (chosenVideo == null) {
+            HosterLoader.getBestVideo(source, EpisodeLoader.getHosters(episode, anime, source))
+        } else {
+            HosterLoader.getResolvedVideo(source, chosenVideo)
+        }
             ?: throw Exception("Video list is empty")
 
-        var videoUrl = getVideoUrl(source, context, video) ?: return null
-
-        if (video.usesHttpServer()) {
+        val playableVideo = if (video.usesHttpServer()) {
             val (success, port) = MainActivity.startHttpServerService(context, source.id)
             if (!success) {
                 launchUI {
@@ -101,8 +102,11 @@ class ExternalIntents {
                 return null
             }
 
-            videoUrl = getVideoUrl(source, context, video.copyHttpServer(port)) ?: return null
+            video.copyHttpServer(port)
+        } else {
+            video
         }
+        val videoUrl = getVideoUrl(context, playableVideo) ?: return null
 
         val pkgName = playerPreferences.externalPlayerPreference().get()
 
@@ -110,17 +114,18 @@ class ExternalIntents {
             Intent(Intent.ACTION_VIEW).apply {
                 setDataAndTypeAndNormalize(videoUrl, getMime(videoUrl))
                 addExtrasAndFlags(false, this)
-                addVideoHeaders(false, video, this)
+                addVideoHeaders(false, playableVideo, this)
             }
         } else {
-            getIntentForPackage(pkgName, context, videoUrl, video)
+            getIntentForPackage(pkgName, context, videoUrl, playableVideo)
         }
     }
 
     suspend fun initAnime(animeId: Long, episodeId: Long): Boolean {
         anime = getAnime.await(animeId) ?: return false
-        source = sourceManager.get(anime.source) ?: return false
         episode = getEpisodesByAnimeId.await(anime.id).find { it.id == episodeId } ?: return false
+        sourceManager.isInitialized.first { it }
+        source = sourceManager.get(episode.playbackSourceId(anime.source)) ?: return false
 
         this.animeId = animeId
         this.episodeId = episodeId
@@ -134,14 +139,12 @@ class ExternalIntents {
      * @param context the application context.
      * @param video the video being sent to the external player.
      */
-    private suspend fun getVideoUrl(source: AnimeSource, context: Context, video: Video): Uri? {
-        val resolvedVideo = HosterLoader.getResolvedVideo(source, video)
-
-        if (resolvedVideo == null || resolvedVideo.videoUrl.isEmpty()) {
+    private suspend fun getVideoUrl(context: Context, video: Video): Uri? {
+        if (video.videoUrl.isEmpty()) {
             makeErrorToast(context, Exception("Video URL is empty."))
             return null
         } else {
-            val uri = resolvedVideo.videoUrl.toUri()
+            val uri = video.videoUrl.toUri()
 
             val isOnDevice = if (anime.source == LocalAnimeSource.ID) {
                 true

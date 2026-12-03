@@ -44,6 +44,7 @@ import androidx.lifecycle.viewmodel.CreationExtras
 import dev.icerock.moko.resources.StringResource
 import eu.kanade.domain.base.BasePreferences
 import eu.kanade.domain.entries.anime.interactor.SetAnimeViewerFlags
+import eu.kanade.domain.items.episode.model.playbackSourceId
 import eu.kanade.domain.items.episode.model.toDbEpisode
 import eu.kanade.domain.source.anime.interactor.GetAnimeIncognitoState
 import eu.kanade.domain.track.anime.interactor.TrackEpisode
@@ -1264,7 +1265,8 @@ class PlayerViewModel @JvmOverloads constructor(
                 updateEpisodeList(initEpisodeList(anime))
 
                 val episode = currentPlaylist.value.first { it.id == episodeId }
-                val source = sourceManager.getOrStub(anime.source)
+                val domainEpisode = checkNotNull(episode.toDomainEpisode())
+                val source = sourceManager.getOrStub(domainEpisode.playbackSourceId(anime.source))
 
                 _currentEpisode.update { _ -> episode }
                 _currentSource.update { _ -> source }
@@ -1284,8 +1286,6 @@ class PlayerViewModel @JvmOverloads constructor(
                     },
                 )
 
-                val currentEp = currentEpisode.value
-                    ?: throw ExceptionWithStringResource("No episode loaded", AYMR.strings.no_episode_loaded)
                 if (hostList.isNotBlank()) {
                     currentHosterList = hostList.toHosterList().ifEmpty {
                         currentHosterList = null
@@ -1296,7 +1296,7 @@ class PlayerViewModel @JvmOverloads constructor(
                     }
                     qualityIndex = Pair(hostIndex, vidIndex)
                 } else {
-                    EpisodeLoader.getHosters(currentEp.toDomainEpisode()!!, anime, source)
+                    EpisodeLoader.getHosters(domainEpisode, anime, source)
                         .takeIf { it.isNotEmpty() }
                         ?.also { currentHosterList = it }
                         ?: run {
@@ -1613,25 +1613,22 @@ class PlayerViewModel @JvmOverloads constructor(
 
     suspend fun loadEpisode(episodeId: Long?): EpisodeLoadResult? {
         val anime = currentAnime.value ?: return null
-        val source = sourceManager.getOrStub(anime.source)
-
         val chosenEpisode = currentPlaylist.value.firstOrNull { ep -> ep.id == episodeId } ?: return null
+        val domainEpisode = chosenEpisode.toDomainEpisode() ?: return null
+        val source = sourceManager.getOrStub(domainEpisode.playbackSourceId(anime.source))
 
         _currentEpisode.update { _ -> chosenEpisode }
+        _currentSource.update { _ -> source }
         updateEpisode(chosenEpisode)
 
         return withIOContext {
+            currentHosterList = null
             try {
-                val currentEpisode =
-                    currentEpisode.value
-                        ?: throw ExceptionWithStringResource("No episode loaded", AYMR.strings.no_episode_loaded)
-                currentHosterList = EpisodeLoader.getHosters(
-                    currentEpisode.toDomainEpisode()!!,
-                    anime,
-                    source,
-                )
+                currentHosterList = EpisodeLoader.getHosters(domainEpisode, anime, source)
 
-                this@PlayerViewModel.episodeId = currentEpisode.id!!
+                this@PlayerViewModel.episodeId = domainEpisode.id
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 logcat(LogPriority.ERROR, e) { e.message ?: "Error getting links" }
             }

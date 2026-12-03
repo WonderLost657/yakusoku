@@ -61,7 +61,7 @@ fun Screen.animeUpdatesTab(
         val playerPreferences: PlayerPreferences by injectLazy()
         val update = updateItem.update
         val extPlayer = playerPreferences.alwaysUseExternalPlayer().get() != altPlayer
-        MainActivity.startPlayerActivity(context, update.animeId, update.episodeId, extPlayer, update.sourceId)
+        MainActivity.startPlayerActivity(context, update.animeId, update.episodeId, extPlayer)
     }
 
     return TabContent(

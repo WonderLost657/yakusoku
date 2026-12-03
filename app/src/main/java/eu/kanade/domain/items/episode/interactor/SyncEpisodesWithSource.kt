@@ -2,6 +2,7 @@ package eu.kanade.domain.items.episode.interactor
 
 import eu.kanade.domain.entries.anime.interactor.UpdateAnime
 import eu.kanade.domain.entries.anime.model.toSAnime
+import eu.kanade.domain.items.episode.model.PLAYBACK_SOURCE_ID_KEY
 import eu.kanade.domain.items.episode.model.copyFromSEpisode
 import eu.kanade.domain.items.episode.model.toSEpisode
 import eu.kanade.tachiyomi.animesource.AnimeSource
@@ -119,6 +120,18 @@ class SyncEpisodesWithSource(
                 episode = episode.copyFromSEpisode(sEpisode)
             }
 
+            val isMetadataOnly = episode.url.startsWith("kitsu:episode:")
+            val sourceMemo = episode.memo - PLAYBACK_SOURCE_ID_KEY
+            episode = episode.copy(
+                memo = JsonObject(
+                    if (source.id != anime.source && !isMetadataOnly) {
+                        sourceMemo + (PLAYBACK_SOURCE_ID_KEY to JsonPrimitive(source.id))
+                    } else {
+                        sourceMemo
+                    },
+                ),
+            )
+
             // Recognize episode number for the episode.
             val episodeNumber = EpisodeRecognition.parseEpisodeNumber(
                 anime.title,
@@ -210,7 +223,8 @@ class SyncEpisodesWithSource(
                     } else {
                         dbEpisode.memo
                     }
-                    val mergedMemo = JsonObject(baseDbMemo + episode.memo)
+                    val existingMemo = if (isMetadataOnly) baseDbMemo else baseDbMemo - PLAYBACK_SOURCE_ID_KEY
+                    val mergedMemo = JsonObject(existingMemo + episode.memo)
                     val incomingKitsuId = if (episode.url.startsWith("kitsu:episode:")) {
                         episode.url.removePrefix("kitsu:episode:").trim()
                     } else null

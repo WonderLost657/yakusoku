@@ -2,8 +2,15 @@ package eu.kanade.domain.items.episode.model
 
 import eu.kanade.tachiyomi.animesource.model.SEpisode
 import eu.kanade.tachiyomi.data.database.models.anime.EpisodeImpl
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.longOrNull
 import tachiyomi.domain.items.episode.model.Episode
 import eu.kanade.tachiyomi.data.database.models.anime.Episode as DbEpisode
+
+internal const val PLAYBACK_SOURCE_ID_KEY = "yakusoku.playback_source_id"
+
+internal fun Episode.playbackSourceId(animeSourceId: Long): Long =
+    (memo[PLAYBACK_SOURCE_ID_KEY] as? JsonPrimitive)?.longOrNull ?: animeSourceId
 
 // TODO: Remove when all deps are migrated
 fun Episode.toSEpisode(): SEpisode {
