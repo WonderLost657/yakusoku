@@ -43,26 +43,27 @@ import eu.kanade.presentation.player.components.PlayerSheet
 import eu.kanade.presentation.theme.CinematicTokens
 import eu.kanade.tachiyomi.animesource.model.Hoster
 import eu.kanade.tachiyomi.animesource.model.Video
+import eu.kanade.tachiyomi.data.playback.PlaybackException
 import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.presentation.core.components.material.DISABLED_ALPHA
 import tachiyomi.presentation.core.components.material.padding
 import tachiyomi.presentation.core.i18n.pluralStringResource
 import tachiyomi.presentation.core.i18n.stringResource
 
-sealed class HosterState(open val name: String) {
+sealed class HosterState(open val name: String, open val failure: PlaybackException? = null) {
     data class Idle(override val name: String) : HosterState(name)
     data class Loading(override val name: String) : HosterState(name)
-    data class Error(override val name: String) : HosterState(name)
+    data class Error(override val name: String, override val failure: PlaybackException) : HosterState(name)
     data class Ready(
         override val name: String,
         val videoList: List<Video>,
         val videoState: List<Video.State>,
+        override val failure: PlaybackException? = null,
     ) : HosterState(name)
 }
 
 fun HosterState.Ready.getChangedAt(index: Int, newVideo: Video, newState: Video.State): HosterState.Ready {
-    return HosterState.Ready(
-        name = this.name,
+    return copy(
         videoList = this.videoList.mapIndexed { idx, video ->
             if (idx == index) newVideo else video
         },

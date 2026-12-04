@@ -293,11 +293,9 @@ class EpisodeLoader {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                logPlaybackResolution(stage, source.id, e)
-                throw PlaybackException("The extension could not load sources for this episode.")
+                throw extensionPlaybackFailure(stage, source.id, e)
             } catch (e: LinkageError) {
-                logPlaybackResolution(stage, source.id, e)
-                throw PlaybackException("The extension is incompatible with this app version.")
+                throw extensionPlaybackFailure(stage, source.id, e)
             }
         }
 
@@ -394,11 +392,9 @@ class EpisodeLoader {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                logPlaybackResolution("list_hoster_videos", source.id, e)
-                HosterState.Error(hoster.hosterName)
+                HosterState.Error(hoster.hosterName, extensionPlaybackFailure("list_hoster_videos", source.id, e))
             } catch (e: LinkageError) {
-                logPlaybackResolution("list_hoster_videos", source.id, e)
-                HosterState.Error(hoster.hosterName)
+                HosterState.Error(hoster.hosterName, extensionPlaybackFailure("list_hoster_videos", source.id, e))
             }
         }
     }

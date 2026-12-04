@@ -89,7 +89,7 @@ class ExternalIntents {
         val video = if (chosenVideo == null) {
             HosterLoader.getBestVideo(source, EpisodeLoader.getHosters(episode, anime, source))
         } else {
-            HosterLoader.getResolvedVideo(source, chosenVideo)
+            HosterLoader.resolveVideo(source, chosenVideo).getOrThrow()
         }
             ?: throw Exception("Video list is empty")
 

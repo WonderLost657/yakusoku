@@ -65,6 +65,7 @@ import eu.kanade.tachiyomi.data.database.models.anime.Episode
 import eu.kanade.tachiyomi.data.database.models.anime.isRecognizedNumber
 import eu.kanade.tachiyomi.data.database.models.anime.toDomainEpisode
 import eu.kanade.tachiyomi.data.download.anime.AnimeDownloadManager
+import eu.kanade.tachiyomi.data.playback.PlaybackException
 import eu.kanade.tachiyomi.data.saver.Image
 import eu.kanade.tachiyomi.data.saver.ImageSaver
 import eu.kanade.tachiyomi.data.saver.Location
@@ -1435,9 +1436,10 @@ class PlayerViewModel @JvmOverloads constructor(
                                 updateIsLoadingEpisode(false)
                                 sheetShown.value = Sheets.QualityTracks
                             } else {
+                                hosterState.value.firstNotNullOfOrNull { it.failure }?.let { throw it }
                                 logPlaybackResolution("no_playable_candidates", source.id)
                                 throw ExceptionWithStringResource(
-                                    "No available videos",
+                                    "The playback source returned no playable videos",
                                     AYMR.strings.no_available_videos,
                                 )
                             }
@@ -1471,17 +1473,21 @@ class PlayerViewModel @JvmOverloads constructor(
         updatePausedState()
         pause()
 
-        val resolvedVideo = if (selectedHosterState.videoState[videoIndex] != Video.State.READY) {
-            HosterLoader.getResolvedVideo(source, video)
+        val resolution = if (selectedHosterState.videoState[videoIndex] != Video.State.READY) {
+            HosterLoader.resolveVideo(source, video)
         } else {
-            video
+            Result.success(video)
         }
+        val resolvedVideo = resolution.getOrNull()
 
         if (resolvedVideo == null) {
+            val failedHosterState = selectedHosterState
+                .copy(failure = resolution.exceptionOrNull() as? PlaybackException)
+                .getChangedAt(videoIndex, video, Video.State.ERROR)
             if (currentVideo.value == null) {
                 _hosterState.updateAt(
                     hosterIndex,
-                    selectedHosterState.getChangedAt(videoIndex, video, Video.State.ERROR),
+                    failedHosterState,
                 )
 
                 val (newHosterIdx, newVideoIdx) = HosterLoader.selectBestVideo(hosterState.value)
@@ -1497,7 +1503,7 @@ class PlayerViewModel @JvmOverloads constructor(
                 _selectedHosterVideoIndex.update { _ -> oldSelectedIndex }
                 _hosterState.updateAt(
                     hosterIndex,
-                    selectedHosterState.getChangedAt(videoIndex, video, Video.State.ERROR),
+                    failedHosterState,
                 )
                 return false
             }

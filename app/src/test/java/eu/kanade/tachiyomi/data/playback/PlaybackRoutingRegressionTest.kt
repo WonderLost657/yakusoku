@@ -442,7 +442,7 @@ class PlaybackRoutingRegressionTest {
             }
         }
 
-        assertEquals("The extension could not load sources for this episode.", error.message)
+        assertEquals("The playback extension could not reach the provider.", error.message)
         assertNull(error.cause)
         assertTrue(failingSource.getHosterListCalled)
         coVerify(exactly = 0) { mockResolver.getHosters(any(), any()) }

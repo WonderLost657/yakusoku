@@ -4,6 +4,7 @@ import eu.kanade.tachiyomi.animesource.AnimeSource
 import eu.kanade.tachiyomi.animesource.model.Hoster
 import eu.kanade.tachiyomi.animesource.model.Video
 import eu.kanade.tachiyomi.animesource.online.AnimeHttpSource
+import eu.kanade.tachiyomi.data.playback.PlaybackException
 import eu.kanade.tachiyomi.ui.player.controls.components.sheets.HosterState
 import eu.kanade.tachiyomi.ui.player.controls.components.sheets.getChangedAt
 import kotlinx.coroutines.Dispatchers
@@ -100,14 +101,15 @@ class HosterLoader {
                                             Video.State.LOAD_VIDEO,
                                         )
 
-                                    val resolvedVideo = getResolvedVideo(source, video)
+                                    val resolution = resolveVideo(source, video)
+                                    val resolvedVideo = resolution.getOrNull()
                                     if (resolvedVideo != null) {
                                         coroutineContext.cancelChildren()
                                         throw EarlyReturnException(resolvedVideo)
                                     }
 
                                     hosterStates[hosterIdx] =
-                                        (hosterStates[hosterIdx] as HosterState.Ready).getChangedAt(
+                                        (hosterStates[hosterIdx] as HosterState.Ready).copy(failure = resolution.exceptionOrNull() as? PlaybackException).getChangedAt(
                                             prefIndex,
                                             video,
                                             Video.State.ERROR,
@@ -128,14 +130,15 @@ class HosterLoader {
                                 Video.State.LOAD_VIDEO,
                             )
 
-                        val resolvedVideo = getResolvedVideo(source, video)
+                        val resolution = resolveVideo(source, video)
+                        val resolvedVideo = resolution.getOrNull()
                         if (resolvedVideo != null) {
                             coroutineContext.cancelChildren()
                             return@withContext resolvedVideo
                         }
 
                         hosterStates[hosterIdx] =
-                            (hosterStates[hosterIdx] as HosterState.Ready).getChangedAt(
+                            (hosterStates[hosterIdx] as HosterState.Ready).copy(failure = resolution.exceptionOrNull() as? PlaybackException).getChangedAt(
                                 videoIdx,
                                 video,
                                 Video.State.ERROR,
@@ -146,6 +149,7 @@ class HosterLoader {
                     }
 
                     coroutineContext.cancelChildren()
+                    hosterStates.firstNotNullOfOrNull { it.failure }?.let { throw it }
                     return@withContext null
                 }
             } catch (e: EarlyReturnException) {
@@ -153,7 +157,7 @@ class HosterLoader {
             }
         }
 
-        suspend fun getResolvedVideo(source: AnimeSource?, video: Video): Video? {
+        internal suspend fun resolveVideo(source: AnimeSource?, video: Video): Result<Video> {
             val resolvedVideo = try {
                 if (source is AnimeHttpSource && !video.initialized) {
                     val candidate = if (video.videoUrl == "null") {
@@ -168,17 +172,15 @@ class HosterLoader {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                logPlaybackResolution("resolve_video", source?.id, e)
-                return null
+                return Result.failure(extensionPlaybackFailure("resolve_video", source?.id, e))
             } catch (e: LinkageError) {
-                logPlaybackResolution("resolve_video", source?.id, e)
-                return null
+                return Result.failure(extensionPlaybackFailure("resolve_video", source?.id, e))
             }
             if (resolvedVideo == null || !resolvedVideo.hasStreamUrl()) {
                 logPlaybackResolution(if (resolvedVideo == null) "no_resolved_video" else "invalid_stream_url", source?.id)
-                return null
+                return Result.failure(PlaybackException("The playback source could not resolve a valid video URL."))
             }
-            return resolvedVideo.copy(initialized = true)
+            return Result.success(resolvedVideo.copy(initialized = true))
         }
     }
 }
