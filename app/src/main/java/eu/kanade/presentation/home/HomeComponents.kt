@@ -282,11 +282,16 @@ fun AnimeHeroSlide(
                 modifier = Modifier.clickable(onClick = onDetailsClick),
             )
             Spacer(Modifier.height(20.dp))
-            CinematicPrimaryButton(
-                text = playLabel,
-                icon = Icons.Default.PlayArrow,
-                onClick = onPlayClick,
-            )
+            androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically) {
+                CinematicPrimaryButton(
+                    text = playLabel,
+                    icon = Icons.Default.PlayArrow,
+                    onClick = onPlayClick,
+                )
+                androidx.compose.material3.TextButton(onClick = onDetailsClick) {
+                    Text("Details", color = CinematicTokens.TextPrimary)
+                }
+            }
         }
     }
 }
