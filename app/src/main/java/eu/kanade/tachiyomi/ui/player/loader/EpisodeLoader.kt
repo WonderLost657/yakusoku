@@ -277,13 +277,27 @@ class EpisodeLoader {
          */
         private suspend fun getHostersOnHttp(episode: Episode, source: AnimeHttpSource): List<Hoster> {
             // TODO(1.6): Remove else block when dropping support for ext lib <1.6
-            return if (checkHasHosters(source)) {
-                source.getHosterList(episode.toSEpisode())
-                    .let { source.run { it.sortHosters() } }
-            } else {
-                source.getVideoList(episode.toSEpisode())
-                    .let { source.run { it.sortVideos() } }
-                    .toHosterList()
+            var stage = "inspect_extension_api"
+            return try {
+                val hasHosters = checkHasHosters(source)
+                stage = if (hasHosters) "list_hosters" else "list_episode_videos"
+                if (hasHosters) {
+                    source.getHosterList(episode.toSEpisode())
+                        .let { source.run { it.sortHosters() } }
+                        .also { if (it.isEmpty()) logPlaybackResolution("empty_hoster_list", source.id) }
+                } else {
+                    source.getVideoList(episode.toSEpisode())
+                        .let { source.run { it.sortVideos() } }
+                        .toHosterList()
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                logPlaybackResolution(stage, source.id, e)
+                throw PlaybackException("The extension could not load sources for this episode.")
+            } catch (e: LinkageError) {
+                logPlaybackResolution(stage, source.id, e)
+                throw PlaybackException("The extension is incompatible with this app version.")
             }
         }
 
@@ -353,9 +367,8 @@ class EpisodeLoader {
             }
 
             val videos = when {
-                hoster.videoList != null && source is AnimeHttpSource -> hoster.videoList!!.parseVideoUrls(source)
                 hoster.videoList != null -> hoster.videoList!!
-                source is AnimeHttpSource -> getVideosOnHttp(source, hoster)
+                source is AnimeHttpSource -> source.getVideoList(hoster)
                 else -> error("source not supported")
             }
 
@@ -366,27 +379,6 @@ class EpisodeLoader {
             }
         }
 
-        /**
-         * Returns a list of hosters when the [episode] is online.
-         *
-         * @param source the online source of the episode.
-         * @param hoster the hoster.
-         */
-        private suspend fun getVideosOnHttp(source: AnimeHttpSource, hoster: Hoster): List<Video> {
-            return source.getVideoList(hoster)
-                .parseVideoUrls(source)
-        }
-
-        // TODO(1.6): Remove after ext lib bump
-        private suspend fun List<Video>.parseVideoUrls(source: AnimeHttpSource): List<Video> {
-            return this.map { video ->
-                if (video.videoUrl != "null") return@map video
-
-                val newVideoUrl = source.getVideoUrl(video)
-                video.copy(videoUrl = newVideoUrl)
-            }
-        }
-
         suspend fun loadHosterVideos(source: AnimeSource, hoster: Hoster, force: Boolean = false): HosterState {
             if (!force && hoster.lazy) {
                 return HosterState.Idle(hoster.hosterName)
@@ -394,12 +386,18 @@ class EpisodeLoader {
 
             return try {
                 val videos = getVideos(source, hoster)
-                HosterState.Ready(hoster.hosterName, videos, List(videos.size) { Video.State.QUEUE })
-            } catch (e: Exception) {
-                if (e is CancellationException) {
-                    throw e
+                when {
+                    videos.isEmpty() -> logPlaybackResolution("empty_video_list", source.id)
+                    videos.any { it.initialized && !it.hasStreamUrl() } -> logPlaybackResolution("invalid_stream_url", source.id)
                 }
-
+                HosterState.Ready(hoster.hosterName, videos, List(videos.size) { Video.State.QUEUE })
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                logPlaybackResolution("list_hoster_videos", source.id, e)
+                HosterState.Error(hoster.hosterName)
+            } catch (e: LinkageError) {
+                logPlaybackResolution("list_hoster_videos", source.id, e)
                 HosterState.Error(hoster.hosterName)
             }
         }

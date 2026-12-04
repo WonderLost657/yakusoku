@@ -6,6 +6,8 @@ import eu.kanade.tachiyomi.network.interceptor.CloudflareInterceptor
 import eu.kanade.tachiyomi.network.interceptor.MetadataCacheInterceptor
 import eu.kanade.tachiyomi.network.interceptor.UncaughtExceptionInterceptor
 import eu.kanade.tachiyomi.network.interceptor.UserAgentInterceptor
+import logcat.LogPriority
+import logcat.logcat
 import okhttp3.Cache
 import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
@@ -40,8 +42,17 @@ class NetworkHelper(
             .addInterceptor(UserAgentInterceptor(::defaultUserAgentProvider))
 
         if (preferences.verboseLogging().get()) {
-            val httpLoggingInterceptor = HttpLoggingInterceptor().apply {
-                level = HttpLoggingInterceptor.Level.HEADERS
+            // Extension requests may carry credentials in URLs, headers, or server error text.
+            val httpStatus = Regex("^<-- ([1-5]\\d{2}) ")
+            val httpLoggingInterceptor = HttpLoggingInterceptor { message ->
+                val status = httpStatus.find(message)?.groupValues?.get(1)
+                if (status != null) {
+                    logcat("OkHttp", LogPriority.DEBUG) { "HTTP $status" }
+                } else if (message.startsWith("<-- HTTP FAILED:")) {
+                    logcat("OkHttp", LogPriority.DEBUG) { "HTTP request failed" }
+                }
+            }.apply {
+                level = HttpLoggingInterceptor.Level.BASIC
             }
             builder.addNetworkInterceptor(httpLoggingInterceptor)
         }

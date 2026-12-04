@@ -11,6 +11,7 @@ class AnimeExtensionLoaderTest {
         assertTrue(AnimeExtensionLoader.supportsLibraryVersion(14.0))
         assertTrue(AnimeExtensionLoader.supportsLibraryVersion(16.0))
         assertFalse(AnimeExtensionLoader.supportsLibraryVersion(15.0))
-        assertFalse(AnimeExtensionLoader.supportsLibraryVersion(17.0))
+        assertTrue(AnimeExtensionLoader.supportsLibraryVersion(17.0))
+        assertFalse(AnimeExtensionLoader.supportsLibraryVersion(18.0))
     }
 }

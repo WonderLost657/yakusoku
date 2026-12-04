@@ -51,7 +51,7 @@ internal object AnimeExtensionLoader {
     private const val METADATA_CONTENT_WARNING = "aniyomix.contentWarning"
     private const val METADATA_IS_TORRENT = "aniyomix.torrent"
 
-    private val SUPPORTED_LIB_VERSIONS = listOf(14.0, 16.0)
+    private val SUPPORTED_LIB_VERSIONS = listOf(14.0, 16.0, 17.0)
 
     fun supportsLibraryVersion(version: Double): Boolean = version in SUPPORTED_LIB_VERSIONS
 
@@ -305,7 +305,8 @@ internal object AnimeExtensionLoader {
         }
 
         // Validate lib version
-        val libVersion = metadata.getString(METADATA_EXTENSION_LIB)?.toDoubleOrNull()
+        @Suppress("DEPRECATION")
+        val libVersion = metadata.get(METADATA_EXTENSION_LIB)?.toString()?.toDoubleOrNull()
             ?: versionName.substringBeforeLast('.').toDoubleOrNull()
         if (libVersion == null || !supportsLibraryVersion(libVersion)) {
             logcat(LogPriority.WARN) {

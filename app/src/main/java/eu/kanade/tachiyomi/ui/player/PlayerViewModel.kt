@@ -76,6 +76,7 @@ import eu.kanade.tachiyomi.ui.player.controls.components.sheets.HosterState
 import eu.kanade.tachiyomi.ui.player.controls.components.sheets.getChangedAt
 import eu.kanade.tachiyomi.ui.player.loader.EpisodeLoader
 import eu.kanade.tachiyomi.ui.player.loader.HosterLoader
+import eu.kanade.tachiyomi.ui.player.loader.logPlaybackResolution
 import eu.kanade.tachiyomi.ui.player.settings.GesturePreferences
 import eu.kanade.tachiyomi.ui.player.settings.PlayerPreferences
 import eu.kanade.tachiyomi.ui.player.utils.AniSkipApi
@@ -1426,16 +1427,21 @@ class PlayerViewModel @JvmOverloads constructor(
                     if (hasFoundPreferredVideo.compareAndSet(false, true)) {
                         if (selectedHosterVideoIndex.value == Pair(-1, -1)) {
                             val (hosterIdx, videoIdx) = HosterLoader.selectBestVideo(hosterState.value)
-                            if (hosterIdx == -1) {
+                            if (hosterIdx != -1) {
+                                val video = (hosterState.value[hosterIdx] as HosterState.Ready).videoList[videoIdx]
+                                if (loadVideo(source, video, hosterIdx, videoIdx)) return@coroutineScope
+                            }
+                            if (hosterState.value.any { it is HosterState.Idle }) {
+                                updateIsLoadingEpisode(false)
+                                sheetShown.value = Sheets.QualityTracks
+                            } else {
+                                logPlaybackResolution("no_playable_candidates", source.id)
                                 throw ExceptionWithStringResource(
                                     "No available videos",
                                     AYMR.strings.no_available_videos,
                                 )
                             }
 
-                            val video = (hosterState.value[hosterIdx] as HosterState.Ready).videoList[videoIdx]
-
-                            loadVideo(source, video, hosterIdx, videoIdx)
                         }
                     }
                 }
@@ -1471,7 +1477,7 @@ class PlayerViewModel @JvmOverloads constructor(
             video
         }
 
-        if (resolvedVideo == null || resolvedVideo.videoUrl.isEmpty()) {
+        if (resolvedVideo == null) {
             if (currentVideo.value == null) {
                 _hosterState.updateAt(
                     hosterIndex,
@@ -1480,12 +1486,8 @@ class PlayerViewModel @JvmOverloads constructor(
 
                 val (newHosterIdx, newVideoIdx) = HosterLoader.selectBestVideo(hosterState.value)
                 if (newHosterIdx == -1) {
-                    if (_hosterState.value.any { it is HosterState.Loading }) {
-                        _selectedHosterVideoIndex.update { _ -> Pair(-1, -1) }
-                        return false
-                    } else {
-                        throw ExceptionWithStringResource("No available videos", AYMR.strings.no_available_videos)
-                    }
+                    _selectedHosterVideoIndex.update { _ -> Pair(-1, -1) }
+                    return false
                 }
 
                 val newVideo = (hosterState.value[newHosterIdx] as HosterState.Ready).videoList[newVideoIdx]

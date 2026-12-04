@@ -35,27 +35,23 @@ class PlayerObserver(val activity: PlayerActivity) :
     }
 
     override fun efEvent(err: String?) {
-        var errorMessage = err ?: "Error: File ended"
-        if (!httpError.isNullOrEmpty()) {
-            errorMessage += ": $httpError"
-            httpError = null
-        }
-        logcat(LogPriority.ERROR) { errorMessage }
+        val status = httpError
+        httpError = null
+        val errorMessage = if (status == null) "Playback failed" else "Playback failed (HTTP $status)"
+        logcat(LogPriority.ERROR) { "stage=mpv_end_file outcome=${if (status == null) "player_error" else "http_$status"}" }
         activity.runOnUiThread {
             activity.toast(errorMessage, Toast.LENGTH_LONG)
         }
     }
 
     private var httpError: String? = null
+    private val httpStatus = Regex("""HTTP error (\d{3})\b""", RegexOption.IGNORE_CASE)
 
     override fun logMessage(prefix: String, level: Int, text: String) {
-        val logPriority = when (level) {
-            MPVLib.mpvLogLevel.MPV_LOG_LEVEL_FATAL, MPVLib.mpvLogLevel.MPV_LOG_LEVEL_ERROR -> LogPriority.ERROR
-            MPVLib.mpvLogLevel.MPV_LOG_LEVEL_WARN -> LogPriority.WARN
-            MPVLib.mpvLogLevel.MPV_LOG_LEVEL_INFO -> LogPriority.INFO
-            else -> LogPriority.VERBOSE
+        httpStatus.find(text)?.let { httpError = it.groupValues[1] }
+        if (level == MPVLib.mpvLogLevel.MPV_LOG_LEVEL_ERROR || level == MPVLib.mpvLogLevel.MPV_LOG_LEVEL_FATAL) {
+            // MPV may include stream URLs and headers in its log messages.
+            logcat.logcat("mpv", LogPriority.ERROR) { "stage=mpv_log outcome=${httpError?.let { "http_$it" } ?: "player_error"}" }
         }
-        if (text.contains("HTTP error")) httpError = text
-        logcat.logcat("mpv/$prefix", logPriority) { text }
     }
 }

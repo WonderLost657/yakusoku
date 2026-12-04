@@ -6,7 +6,9 @@ import eu.kanade.tachiyomi.animesource.model.Hoster
 import eu.kanade.tachiyomi.animesource.model.Video
 import eu.kanade.tachiyomi.animesource.online.AnimeHttpSource
 import eu.kanade.tachiyomi.data.download.anime.AnimeDownloadManager
+import eu.kanade.tachiyomi.ui.player.controls.components.sheets.HosterState
 import eu.kanade.tachiyomi.ui.player.loader.EpisodeLoader
+import eu.kanade.tachiyomi.ui.player.loader.HosterLoader
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -31,6 +33,17 @@ import uy.kohesive.injekt.api.addFactory
 import uy.kohesive.injekt.api.addSingleton
 
 class PlaybackRoutingRegressionTest {
+
+    @Test
+    fun `selection keeps deferred videos and skips initialized videos with blank URLs`() {
+        val invalid = Video(videoUrl = " ", preferred = true, initialized = true)
+        val deferred = Video(videoUrl = "", internalData = "episode-key", initialized = false)
+        val ready = HosterState.Ready("Fixture", listOf(invalid, deferred), List(2) { Video.State.QUEUE })
+
+        assertEquals(0 to 1, HosterLoader.selectBestVideo(listOf(ready)))
+        val failed = ready.copy(videoState = listOf(Video.State.QUEUE, Video.State.ERROR))
+        assertEquals(-1 to -1, HosterLoader.selectBestVideo(listOf(failed)))
+    }
 
     private lateinit var preferenceStore: InMemoryPreferenceStore
     private lateinit var preferences: PlaybackPreferences
@@ -418,18 +431,19 @@ class PlaybackRoutingRegressionTest {
     }
 
     @Test
-    fun `AnimeKai playback errors propagate correctly without being swallowed`() = runBlocking {
+    fun `extension hoster failure surfaces without exposing provider details`() = runBlocking {
         val failingSource = FakeAnimeKaiSource(shouldFail = true)
         val anime = createAnime(title = "Solo Leveling").copy(source = failingSource.id)
         val episode = createEpisode(number = 1.0, name = "Episode 1")
 
-        val error = assertThrows(java.io.IOException::class.java) {
+        val error = assertThrows(PlaybackException::class.java) {
             runBlocking {
                 EpisodeLoader.getHosters(episode, anime, failingSource)
             }
         }
 
-        assertTrue(error.message!!.contains("AnimeKai upstream network timeout"))
+        assertEquals("The extension could not load sources for this episode.", error.message)
+        assertNull(error.cause)
         assertTrue(failingSource.getHosterListCalled)
         coVerify(exactly = 0) { mockResolver.getHosters(any(), any()) }
     }

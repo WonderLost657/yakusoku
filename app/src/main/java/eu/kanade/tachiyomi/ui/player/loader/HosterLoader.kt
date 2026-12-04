@@ -19,7 +19,7 @@ class HosterLoader {
          * Check for the best video from the current hosterState.
          *
          * The first video with the `preferred` attribute is selected, however
-         * if no such video is selected the first video with a non-empty url is selected.
+         * if no such video is selected, choose the first stream or unresolved video.
          * If there are no viable videos at all, an error is thrown.
          *
          * @return the indices of the hoster & video
@@ -29,8 +29,15 @@ class HosterLoader {
                 .filter { (_, state) -> state is HosterState.Ready }
 
             // Check for first preferred
-            val isPreferred: (Pair<Video, Video.State>) -> Boolean = { (v, s) ->
-                v.preferred && (s == Video.State.READY || s == Video.State.QUEUE)
+            val isCandidate: (Pair<Video, Video.State>) -> Boolean = { (video, state) ->
+                when (state) {
+                    Video.State.READY -> video.hasStreamUrl()
+                    Video.State.QUEUE -> video.hasStreamUrl() || !video.initialized
+                    else -> false
+                }
+            }
+            val isPreferred: (Pair<Video, Video.State>) -> Boolean = { pair ->
+                pair.first.preferred && isCandidate(pair)
             }
             val prefHosterIdx = availableHosters.indexOfFirst {
                 (it.value as HosterState.Ready).let { hoster ->
@@ -45,20 +52,17 @@ class HosterLoader {
                 return availableHosters[prefHosterIdx].index to prefVideoIdx
             }
 
-            // Check for first video with non-empty url
-            val firstValid: (Pair<Video, Video.State>) -> Boolean = { (v, s) ->
-                v.videoUrl.isNotEmpty() && (s == Video.State.READY || s == Video.State.QUEUE)
-            }
+            // A deferred video can carry its resolver input in internalData or memo.
             val firstAvailableHosterIdx = availableHosters.indexOfFirst {
                 (it.value as HosterState.Ready).let { hoster ->
                     hoster.videoList zip hoster.videoState
-                }.any(firstValid)
+                }.any(isCandidate)
             }
             if (firstAvailableHosterIdx != -1) {
                 val videoList = (availableHosters[firstAvailableHosterIdx].value as HosterState.Ready).let { hoster ->
                     hoster.videoList zip hoster.videoState
                 }
-                val firstVideoIdx = videoList.indexOfFirst(firstValid)
+                val firstVideoIdx = videoList.indexOfFirst(isCandidate)
                 return availableHosters[firstAvailableHosterIdx].index to firstVideoIdx
             }
 
@@ -97,7 +101,7 @@ class HosterLoader {
                                         )
 
                                     val resolvedVideo = getResolvedVideo(source, video)
-                                    if (resolvedVideo?.videoUrl?.isNotEmpty() == true) {
+                                    if (resolvedVideo != null) {
                                         coroutineContext.cancelChildren()
                                         throw EarlyReturnException(resolvedVideo)
                                     }
@@ -125,7 +129,7 @@ class HosterLoader {
                             )
 
                         val resolvedVideo = getResolvedVideo(source, video)
-                        if (resolvedVideo?.videoUrl?.isNotEmpty() == true) {
+                        if (resolvedVideo != null) {
                             coroutineContext.cancelChildren()
                             return@withContext resolvedVideo
                         }
@@ -150,21 +154,33 @@ class HosterLoader {
         }
 
         suspend fun getResolvedVideo(source: AnimeSource?, video: Video): Video? {
-            val resolvedVideo = if (source is AnimeHttpSource && !video.initialized) {
-                try {
-                    source.resolveVideo(video)
-                } catch (e: Exception) {
-                    if (e is CancellationException) {
-                        throw e
+            val resolvedVideo = try {
+                if (source is AnimeHttpSource && !video.initialized) {
+                    val candidate = if (video.videoUrl == "null") {
+                        video.copy(videoUrl = source.getVideoUrl(video))
+                    } else {
+                        video
                     }
-
-                    null
+                    source.resolveVideo(candidate)
+                } else {
+                    video
                 }
-            } else {
-                video
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                logPlaybackResolution("resolve_video", source?.id, e)
+                return null
+            } catch (e: LinkageError) {
+                logPlaybackResolution("resolve_video", source?.id, e)
+                return null
             }
-
-            return resolvedVideo?.copy(initialized = true)
+            if (resolvedVideo == null || !resolvedVideo.hasStreamUrl()) {
+                logPlaybackResolution(if (resolvedVideo == null) "no_resolved_video" else "invalid_stream_url", source?.id)
+                return null
+            }
+            return resolvedVideo.copy(initialized = true)
         }
     }
 }
+
+internal fun Video.hasStreamUrl(): Boolean = videoUrl.isNotBlank() && !videoUrl.trim().equals("null", ignoreCase = true)
