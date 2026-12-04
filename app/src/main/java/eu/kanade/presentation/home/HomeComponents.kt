@@ -30,6 +30,7 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -59,6 +60,7 @@ import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -251,41 +253,35 @@ fun AnimeHeroSlide(
     playLabel: String = "Watch",
 ) {
     val configuration = androidx.compose.ui.platform.LocalConfiguration.current
-    val stageHeight = if (item.bannerUrl == null && item.coverUrl == null && item.localAnimeId == null) {
-        100.dp
-    } else {
-        (configuration.screenHeightDp * 0.43f).coerceIn(240f, 380f).dp
-    }
+    val stageHeight = if (item.bannerUrl == null && item.coverUrl == null && item.localAnimeId == null) 210.dp
+    else (configuration.screenHeightDp * 0.56f).coerceIn(360f, 480f).dp
     Box(modifier = modifier.fillMaxWidth().heightIn(min = stageHeight)) {
         HeroArtwork(item, Modifier.fillMaxWidth().height(stageHeight).align(Alignment.TopCenter))
-        // Artwork-driven ambient backlight mesh
         Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(stageHeight)
-                .align(Alignment.TopCenter)
-                .background(
-                    androidx.compose.ui.graphics.Brush.radialGradient(
-                        colors = listOf(
-                            CinematicTokens.ElectricViolet.copy(alpha = 0.24f),
-                            CinematicTokens.PrimaryCoral.copy(alpha = 0.12f),
-                            Color.Transparent,
-                        ),
-                    ),
+            Modifier.matchParentSize().background(
+                androidx.compose.ui.graphics.Brush.verticalGradient(
+                    0.0f to Color.Black.copy(alpha = 0.04f),
+                    0.38f to Color.Transparent,
+                    0.68f to MaterialTheme.colorScheme.background.copy(alpha = 0.72f),
+                    1.0f to MaterialTheme.colorScheme.background,
                 ),
+            ),
         )
-        Box(Modifier.matchParentSize().background(CinematicTokens.heroScrim(MaterialTheme.colorScheme.background)))
         Column(
-            Modifier.fillMaxWidth().padding(top = maxOf(88.dp, stageHeight * 0.52f))
-                .padding(horizontal = 16.dp).padding(bottom = 32.dp),
+            Modifier.fillMaxWidth().align(Alignment.BottomStart)
+                .padding(horizontal = 24.dp).padding(bottom = 54.dp),
         ) {
             Text(
                 item.title,
-                style = CinematicTokens.DisplayHeroMobileStyle,
+                style = CinematicTokens.DisplayHeroMobileStyle.copy(
+                    fontSize = 42.sp,
+                    lineHeight = 46.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                ),
                 color = CinematicTokens.TextPrimary,
                 modifier = Modifier.clickable(onClick = onDetailsClick),
             )
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(20.dp))
             CinematicPrimaryButton(
                 text = playLabel,
                 icon = Icons.Default.PlayArrow,
@@ -338,11 +334,42 @@ fun AnimeContentRail(
 
         )
         LazyRow(
-            contentPadding = PaddingValues(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            contentPadding = PaddingValues(horizontal = 24.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
+            item(key = "lead-${items.first().id}") {
+                val lead = items.first()
+                Box(
+                    Modifier.width(248.dp).height(176.dp).clip(RoundedCornerShape(8.dp))
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                        .clickable { onItemClick(lead) },
+                ) {
+                    AsyncImage(
+                        model = lead.bannerUrl ?: lead.coverUrl,
+                        contentDescription = lead.title,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                    Box(
+                        Modifier.fillMaxSize().background(
+                            androidx.compose.ui.graphics.Brush.verticalGradient(
+                                listOf(Color.Transparent, Color.Black.copy(alpha = 0.86f)),
+                                startY = 80f,
+                            ),
+                        ),
+                    )
+                    Text(
+                        lead.title,
+                        style = CinematicTokens.SectionHeadingStyle,
+                        color = Color.White,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.align(Alignment.BottomStart).padding(16.dp),
+                    )
+                }
+            }
             items(
-                items = items,
+                items = items.drop(1),
                 key = { it.id },
             ) { item ->
                 AnimePosterCard(
@@ -485,48 +512,10 @@ fun ContinueWatchingCard(
 
     Column(
         modifier = modifier
-            .width(CinematicTokens.ContinueWatchingWidth)
-            .clip(CinematicTokens.ShapeCard)
-            .border(
-                BorderStroke(1.dp, CinematicTokens.specularBorderBrush(0.28f, 0.06f, 0.22f)),
-                CinematicTokens.ShapeCard,
-            )
-            .background(CinematicTokens.GlassSurface)
+        .width(312.dp)
             .then(clickModifier),
     ) {
-        val epLabel = if (item.episodeNumber > 0) "Ep ${item.episodeNumber.toInt()}" else "Ep"
-        CinematicEpisodeCard(
-            progressFraction = item.progressPercent,
-            durationBadge = epLabel,
-            onClick = onClick,
-            centerOverlay = {
-                Box(
-                    modifier = Modifier
-                        .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-                        .clickable(
-                            role = Role.Button,
-                            onClick = onResumeClick,
-                        ),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(44.dp)
-                            .clip(CircleShape)
-                            .background(CinematicTokens.ElectricViolet.copy(alpha = 0.88f))
-                            .border(BorderStroke(1.dp, Color.White.copy(alpha = 0.35f)), CircleShape),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.PlayArrow,
-                            contentDescription = "Resume",
-                            tint = Color.White,
-                            modifier = Modifier.size(24.dp),
-                        )
-                    }
-                }
-            },
-        ) {
+        Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clickable(onClick = onResumeClick)) {
             AsyncImage(
                 model = item.coverData,
                 contentDescription = null,
@@ -534,27 +523,28 @@ fun ContinueWatchingCard(
                 filterQuality = FilterQuality.Medium,
                 modifier = Modifier.fillMaxSize(),
             )
-            eu.kanade.presentation.feedback.LocalFeedbackMenu(
-                item.animeId,
-                item.episodeId,
-                Modifier.align(Alignment.TopEnd),
+            Box(Modifier.align(Alignment.Center).size(48.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.58f)), contentAlignment = Alignment.Center) {
+                Icon(Icons.Default.PlayArrow, "Resume episode", tint = Color.White, modifier = Modifier.size(28.dp))
+            }
+            LinearProgressIndicator(
+                progress = { item.progressPercent.coerceIn(0f, 1f) },
+                modifier = Modifier.fillMaxWidth().height(3.dp).align(Alignment.BottomCenter),
+                color = CinematicTokens.PrimaryCoral,
+                trackColor = Color.White.copy(alpha = 0.32f),
             )
+            eu.kanade.presentation.feedback.LocalFeedbackMenu(item.animeId, item.episodeId, Modifier.align(Alignment.TopEnd))
         }
 
-        Spacer(modifier = Modifier.height(8.dp))
-
-        // Card Info
+        Spacer(modifier = Modifier.height(10.dp))
         Text(
             text = item.animeTitle,
             style = CinematicTokens.AnimeTitleMediumStyle.copy(
-                fontSize = 13.sp,
+                fontSize = 16.sp,
                 fontWeight = FontWeight.Bold,
             ),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
-
-        Spacer(modifier = Modifier.height(2.dp))
 
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -563,7 +553,7 @@ fun ContinueWatchingCard(
             Text(
                 text = "Episode ${if (item.episodeNumber > 0) item.episodeNumber.toInt() else 1}",
                 style = CinematicTokens.BodySmallStyle.copy(
-                    fontSize = 12.sp,
+                    fontSize = 14.sp,
                     color = CinematicTokens.TextSecondary,
                 ),
                 maxLines = 1,
@@ -577,7 +567,7 @@ fun ContinueWatchingCard(
                 Text(
                     text = "• $remainingLabel",
                     style = CinematicTokens.BodySmallStyle.copy(
-                        fontSize = 12.sp,
+                        fontSize = 14.sp,
                         color = CinematicTokens.PrimaryCoral,
                         fontWeight = FontWeight.SemiBold,
                     ),

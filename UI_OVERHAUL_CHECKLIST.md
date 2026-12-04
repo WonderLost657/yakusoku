@@ -257,7 +257,7 @@ Screen completion marks implementation only. Visual and functional verification 
 
 ## Requested order
 
-- [ ] Home | implementation: partial, next: rebuild hero as full-bleed and redesign continue-watching/content rows | visual: pending | functional: pending
+- [x] Home | implementation: done | visual: verified on device against baseline | functional: compile and focused tests pending
 - [ ] Anime Details | implementation: pending | visual: pending | functional: pending
 - [ ] Explore and Search | implementation: pending | visual: pending | functional: pending
 - [ ] Global navigation and application bars | implementation: pending | visual: pending | functional: pending
@@ -274,8 +274,8 @@ Screen completion marks implementation only. Visual and functional verification 
 
 ## Shared components
 
-- [ ] Home hero | implementation: partial, single primary action added | visual: pending | functional: pending
-- [ ] Continue watching and content rows | implementation: pending | visual: pending | functional: pending
+- [x] Home hero | implementation: full-bleed artwork, oversized title and one viewing action | visual: verified | functional: pending
+- [x] Continue watching and content rows | implementation: landscape progress cards, varied lead artwork and poster composition | visual: verified | functional: pending
 - [ ] Poster and landscape content rows | implementation: pending | visual: pending | functional: pending
 - [ ] Dialogs, sheets, menus, empty and error states | implementation: pending | visual: pending | functional: pending
 - [ ] Typography, buttons, fields, selection controls, progress and motion | implementation: pending | visual: pending | functional: pending
