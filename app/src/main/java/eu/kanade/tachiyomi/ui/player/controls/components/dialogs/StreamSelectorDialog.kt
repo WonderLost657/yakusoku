@@ -16,9 +16,7 @@
 
 package eu.kanade.tachiyomi.ui.player.controls.components.dialogs
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -33,6 +31,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayArrow
@@ -40,19 +40,20 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import eu.kanade.presentation.theme.CinematicTag
 import eu.kanade.presentation.theme.CinematicTokens
 import eu.kanade.tachiyomi.ui.player.StreamGroup
 import eu.kanade.tachiyomi.ui.player.StreamSelector
@@ -95,9 +96,8 @@ fun StreamSelectorDialog(
                     .widthIn(max = 460.dp)
                     .fillMaxWidth()
                     .heightIn(max = 560.dp),
-                shape = RoundedCornerShape(24.dp),
-                color = CinematicTokens.GlassElevated,
-                border = BorderStroke(1.dp, CinematicTokens.glassElevatedBorder()),
+                shape = RoundedCornerShape(12.dp),
+                color = CinematicTokens.SurfaceContainer,
             ) {
                 Column(Modifier.padding(20.dp)) {
                     Text(
@@ -194,16 +194,16 @@ private fun ColumnScope.ReadyContent(
     LazyColumn(
         modifier = Modifier
             .fillMaxWidth()
+            .selectableGroup()
             .weight(1f, fill = false),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         indexed.forEach { (group, entries) ->
             item(key = "header-${group.name}") {
                 Text(
                     text = groupLabel(group),
                     style = CinematicTokens.AnimeTitleSmallStyle,
-                    color = CinematicTokens.TextMuted,
-                    modifier = Modifier.padding(top = 12.dp, bottom = 4.dp),
+                    color = CinematicTokens.TextSecondary,
+                    modifier = Modifier.padding(top = 16.dp, bottom = 4.dp),
                 )
             }
             items(
@@ -252,55 +252,38 @@ private fun VariantRow(
     recommended: Boolean,
     onClick: () -> Unit,
 ) {
-    val background = if (selected) {
-        CinematicTokens.PrimaryCoral.copy(alpha = 0.18f)
-    } else {
-        CinematicTokens.SurfaceContainer.copy(alpha = 0.5f)
-    }
-    val border = if (selected) {
-        BorderStroke(1.dp, CinematicTokens.PrimaryCoral)
-    } else {
-        BorderStroke(1.dp, Color.Transparent)
-    }
-
-    Surface(
+    Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .clickable(onClick = onClick),
-        shape = RoundedCornerShape(12.dp),
-        color = background,
-        border = border,
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+            .padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(Modifier.weight(1f)) {
+        RadioButton(
+            selected = selected,
+            onClick = null,
+            colors = RadioButtonDefaults.colors(selectedColor = CinematicTokens.PrimaryCoral),
+        )
+        Spacer(Modifier.size(8.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = variant.video.videoTitle,
+                style = CinematicTokens.AnimeTitleSmallStyle,
+                color = CinematicTokens.TextPrimary,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            val meta = listOfNotNull(
+                variantMeta(variant).takeIf { it.isNotEmpty() },
+                stringResource(AYMR.strings.stream_selector_recommended).takeIf { recommended },
+            ).joinToString(" • ")
+            if (meta.isNotEmpty()) {
                 Text(
-                    text = variant.video.videoTitle,
-                    style = CinematicTokens.AnimeTitleSmallStyle,
-                    color = CinematicTokens.TextPrimary,
-                    maxLines = 2,
+                    text = meta,
+                    style = CinematicTokens.LabelTagStyle,
+                    color = CinematicTokens.TextSecondary,
+                    maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                )
-                val meta = variantMeta(variant)
-                if (meta.isNotEmpty()) {
-                    Text(
-                        text = meta,
-                        style = CinematicTokens.LabelTagStyle,
-                        color = CinematicTokens.TextSecondary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-            if (recommended) {
-                Spacer(Modifier.size(8.dp))
-                CinematicTag(
-                    text = stringResource(AYMR.strings.stream_selector_recommended),
-                    backgroundColor = CinematicTokens.CoralContainer,
-                    textColor = CinematicTokens.TextPrimary,
                 )
             }
         }
