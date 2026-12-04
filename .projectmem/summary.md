@@ -32,24 +32,24 @@ _Last updated: 2026-12-04_
 ## Key files
 - `app/src/main/java/eu/kanade/tachiyomi/ui/entries/anime/AnimeScreenModel.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/ui/player/PlayerViewModel.kt`
+- `app/src/main/java/eu/kanade/tachiyomi/ui/home/HomeScreen.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/ui/search/SearchScreenModel.kt`
 - `app/src/test/java/eu/kanade/tachiyomi/ui/home/HomeScreenModelTest.kt`
-- `app/src/main/java/eu/kanade/tachiyomi/ui/home/HomeScreen.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/ui/player/controls/components/dialogs/PlayerEpisodeDrawer.kt`
 - `app/src/test/java/eu/kanade/tachiyomi/ui/search/FranchiseGroupingReliabilityTest.kt`
 - `app/src/test/java/eu/kanade/tachiyomi/ui/search/SearchScreenModelTest.kt`
-- `app/src/main/java/eu/kanade/presentation/entries/anime/AnimeScreen.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/ui/search/SearchTab.kt`
+- `app/src/main/java/eu/kanade/presentation/entries/anime/AnimeScreen.kt`
 - `app/src/main/java/eu/kanade/presentation/entries/anime/components/AnimeInfoHeader.kt`
 - `app/src/main/java/eu/kanade/presentation/more/settings/screen/SettingsMainScreen.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/ui/main/MainActivity.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/ui/player/loader/EpisodeLoader.kt`
-- `app/src/main/java/eu/kanade/presentation/theme/CinematicTokens.kt`
-- `domain/src/main/java/tachiyomi/domain/entries/anime/model/franchise/SeasonProviderResolver.kt`
-- `app/src/test/java/eu/kanade/tachiyomi/ui/discovery/DiscoveryScreenModelTest.kt`
 - `app/src/test/java/eu/kanade/tachiyomi/ui/entries/anime/SeasonSwitchCoordinatorTest.kt`
+- `app/src/test/java/eu/kanade/tachiyomi/ui/discovery/DiscoveryScreenModelTest.kt`
+- `domain/src/main/java/tachiyomi/domain/entries/anime/model/franchise/SeasonProviderResolver.kt`
+- `app/src/main/java/eu/kanade/presentation/theme/CinematicTokens.kt`
 - `app/src/main/java/eu/kanade/presentation/more/settings/screen/account/AuthScreen.kt`
-- `app/src/main/java/eu/kanade/presentation/entries/anime/components/AnimeSeasonSelector.kt`
+- `app/src/main/java/eu/kanade/tachiyomi/ui/entries/anime/model/SeasonSelection.kt`
 
 ## Open questions
 - None logged yet.
