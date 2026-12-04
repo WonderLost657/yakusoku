@@ -42,9 +42,9 @@ import androidx.compose.ui.unit.sp
 import eu.kanade.tachiyomi.R
 
 /**
- * Authoritative cinematic design tokens for Yakusoku.
+ * Authoritative native design tokens for Yakusoku.
  *
- * Mapped from the approved Stitch Android redesign export.
+ * Native Compose adaptation of Astryx 0.7.19 semantic tokens and Midnight Sakura.
  * Centralizes layout metrics, corner radii, elevation, gradient scrims,
  * motion specifications, typography hierarchy, and canonical color palette.
  */
@@ -59,35 +59,35 @@ private val StitchFont = FontFamily(
 object CinematicTokens {
 
     // =========================================================================
-    // 1. Stitch Obsidian / Indigo palette (legacy aliases retained for callers)
+    // Astryx semantic roles: body, surface, card, accent, text and status.
     // =========================================================================
 
-    /** Background: #111319 from the shared Stitch palette. */
-    val Background = Color(0xFF111319)
+    /** Astryx background-body role. */
+    val Background = Color(0xFF0B0D14)
 
-    /** Surface: #191B22 from the shared Stitch palette. */
-    val Surface = Color(0xFF191B22)
+    /** Astryx background-surface role. */
+    val Surface = Color(0xFF131620)
 
-    /** SurfaceContainer: #1E1F26 from the shared Stitch palette. */
-    val SurfaceContainer = Color(0xFF1E1F26)
+    /** Astryx background-card role. */
+    val SurfaceContainer = Color(0xFF202330)
 
-    /** ElevatedSurface: #282A30 from the shared Stitch palette. */
-    val ElevatedSurface = Color(0xFF282A30)
+    /** Elevated semantic surface. */
+    val ElevatedSurface = Color(0xFF292C3A)
 
-    /** PrimaryCoral: #5D5FEF from the shared Stitch palette. */
-    val PrimaryCoral = Color(0xFF5D5FEF)
+    /** Astryx accent role. */
+    val PrimaryCoral = Color(0xFFB6A0FA)
 
-    /** CoralContainer: #2E2BC2 from the shared Stitch palette. */
-    val CoralContainer = Color(0xFF2E2BC2)
+    /** Accent container role. */
+    val CoralContainer = Color(0xFF473B70)
 
-    /** AccentGold: #D2BBFF from the shared Stitch palette. */
-    val AccentGold = Color(0xFFD2BBFF)
+    /** Secondary sakura accent. */
+    val AccentGold = Color(0xFFEBA4BF)
 
-    /** TextPrimary: #E2E2EB from the shared Stitch palette. */
-    val TextPrimary = Color(0xFFE2E2EB)
+    /** Astryx primary text role. */
+    val TextPrimary = Color(0xFFF5F3FF)
 
-    /** TextSecondary: #C7C4D7 from the shared Stitch palette. */
-    val TextSecondary = Color(0xFFC7C4D7)
+    /** Astryx secondary text role. */
+    val TextSecondary = Color(0xFF9698AD)
 
     /** TextMuted: #908FA0 from the shared Stitch palette. */
     val TextMuted = Color(0xFF908FA0)
