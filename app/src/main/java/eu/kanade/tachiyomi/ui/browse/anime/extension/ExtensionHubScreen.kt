@@ -106,7 +106,7 @@ class ExtensionHubScreen : Screen() {
         Scaffold(
             topBar = {
                 AppBar(
-                    title = "Extension Hub",
+                    title = "Extensions",
                     navigateUp = { navigator.pop() },
                     actions = {
                         IconButton(onClick = screenModel::refresh) {
@@ -125,7 +125,7 @@ class ExtensionHubScreen : Screen() {
                     .padding(paddingValues),
             ) {
                 // Four standard tabs: 0: Installed, 1: Discover, 2: Repositories, 3: Updates
-                val tabTitles = listOf("Installed", "Discover", "Repositories", "Updates")
+                val tabTitles = listOf("Installed", "Available", "Repositories", "Updates")
                 val updatesCount = state.installedExtensions.count { it.hasUpdate }
                 val installedCount = state.installedExtensions.size + state.untrustedExtensions.size
 
@@ -359,7 +359,7 @@ class ExtensionHubScreen : Screen() {
                         modifier = Modifier.fillMaxWidth(),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.4f)),
                     ) {
-                        Column(modifier = Modifier.padding(16.dp)) {
+                        Column(modifier = Modifier.padding(vertical = 12.dp)) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -415,7 +415,7 @@ class ExtensionHubScreen : Screen() {
                         modifier = Modifier.fillMaxWidth(),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
                     ) {
-                        Column(modifier = Modifier.padding(16.dp)) {
+                        Column(modifier = Modifier.padding(vertical = 12.dp)) {
                             Text(
                                 text = "No extensions installed.",
                                 style = MaterialTheme.typography.bodyMedium,
@@ -429,7 +429,7 @@ class ExtensionHubScreen : Screen() {
                             )
                             Spacer(Modifier.height(12.dp))
                             OutlinedButton(onClick = onNavigateToDiscover) {
-                                Text("Browse Discover Tab")
+                                Text("Browse available extensions")
                             }
                         }
                     }
@@ -439,13 +439,11 @@ class ExtensionHubScreen : Screen() {
                     val isCompatible = AnimeExtensionLoader.supportsLibraryVersion(ext.libVersion)
                     val isExtensionEnabled = ext.sources.isNotEmpty() && ext.sources.any { it.id.toString() !in disabledSources }
 
-                    Card(
+                    androidx.compose.material3.Surface(
                         modifier = Modifier.fillMaxWidth(),
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
-                        ),
+                        color = androidx.compose.ui.graphics.Color.Transparent,
                     ) {
-                        Column(modifier = Modifier.padding(16.dp)) {
+                        Column(modifier = Modifier.padding(vertical = 12.dp)) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically,
@@ -601,16 +599,10 @@ class ExtensionHubScreen : Screen() {
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item {
-                Text(
-                    text = "Discover Extensions",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                )
-                Spacer(Modifier.height(4.dp))
                 OutlinedTextField(
                     value = searchQuery,
                     onValueChange = { searchQuery = it },
-                    placeholder = { Text("Search available extensions...") },
+                    placeholder = { Text("Search available extensions") },
                     leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
@@ -623,7 +615,7 @@ class ExtensionHubScreen : Screen() {
                         modifier = Modifier.fillMaxWidth(),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
                     ) {
-                        Column(modifier = Modifier.padding(16.dp)) {
+                        Column(modifier = Modifier.padding(vertical = 12.dp)) {
                             Text(
                                 text = if (available.isEmpty()) {
                                     "No available extensions found."
@@ -642,7 +634,7 @@ class ExtensionHubScreen : Screen() {
                             if (available.isEmpty()) {
                                 Spacer(Modifier.height(12.dp))
                                 OutlinedButton(onClick = onNavigateToRepositories) {
-                                    Text("Manage Repositories")
+                                    Text("Manage repositories")
                                 }
                             }
                         }
@@ -653,13 +645,11 @@ class ExtensionHubScreen : Screen() {
                     val installStep = installSteps[extension.pkgName]
                     val isCompatible = AnimeExtensionLoader.supportsLibraryVersion(extension.libVersion)
 
-                    Card(
+                    androidx.compose.material3.Surface(
                         modifier = Modifier.fillMaxWidth(),
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
-                        ),
+                        color = androidx.compose.ui.graphics.Color.Transparent,
                     ) {
-                        Column(modifier = Modifier.padding(16.dp)) {
+                        Column(modifier = Modifier.padding(vertical = 12.dp)) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -741,7 +731,7 @@ class ExtensionHubScreen : Screen() {
                         modifier = Modifier.fillMaxWidth(),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
                     ) {
-                        Column(modifier = Modifier.padding(16.dp)) {
+                        Column(modifier = Modifier.padding(vertical = 12.dp)) {
                             Text(
                                 text = "No extension repositories configured.",
                                 style = MaterialTheme.typography.bodyMedium,

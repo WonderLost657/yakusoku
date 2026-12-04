@@ -82,8 +82,6 @@ fun MiddlePlayerControls(
             modifier = modifier,
             shape = CinematicTokens.ShapePill,
             color = CinematicTokens.DeepMidnight.copy(alpha = 0.94f),
-            border = BorderStroke(1.dp, CinematicTokens.specularBorderBrush(highlightAlpha = 0.45f, baseAlpha = 0.12f)),
-            shadowElevation = 24.dp,
         ) {
             Column(
                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
@@ -109,7 +107,7 @@ fun MiddlePlayerControls(
                     )
                 }
                 Text(
-                    text = "${Utils.prettyTime(gestureSeekAmount.first + gestureSeekAmount.second)} • ACCURATE SEEK",
+                    text = "${Utils.prettyTime(gestureSeekAmount.first + gestureSeekAmount.second)}",
                     style = CinematicTokens.LabelTagStyle.copy(
                         color = CinematicTokens.TextSecondary,
                     ),
@@ -139,19 +137,18 @@ fun MiddlePlayerControls(
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(20.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             // 1. Previous Episode Button (w-12 h-12)
             CinematicIconButton(
                 icon = Icons.Filled.SkipPrevious,
-                contentDescription = "Previous Episode",
+                contentDescription = "Previous episode",
                 onClick = onSkipPrevious,
                 enabled = hasPrevious,
                 size = 48.dp,
                 iconSize = 28.dp,
                 tint = CinematicTokens.TextPrimary,
-                containerColor = CinematicTokens.GlassDockSurface,
-                border = BorderStroke(1.dp, CinematicTokens.specularBorderBrush(highlightAlpha = 0.35f, baseAlpha = 0.08f)),
+                containerColor = CinematicTokens.SurfaceContainerLowest.copy(alpha = 0.7f),
             )
 
             // 2. Rewind 10s Button (w-14 h-14)
@@ -160,51 +157,25 @@ fun MiddlePlayerControls(
                     icon = Icons.Filled.Replay10,
                     contentDescription = "Rewind 10s",
                     onClick = onRewind10,
-                    size = 56.dp,
-                    iconSize = 36.dp,
+                    size = 48.dp,
+                    iconSize = 26.dp,
                     tint = CinematicTokens.TextPrimary,
-                    containerColor = CinematicTokens.GlassDockSurface,
-                    border = BorderStroke(1.dp, CinematicTokens.specularBorderBrush(highlightAlpha = 0.35f, baseAlpha = 0.08f)),
+                    containerColor = CinematicTokens.SurfaceContainerLowest.copy(alpha = 0.7f),
                 )
             }
 
-            // 3. Center Play/Pause Coral Circle (w-20 h-20 80dp Signature Kinetic Treatment)
-            val interaction = remember { MutableInteractionSource() }
-            val centerGlow = CinematicTokens.luminousGlowBrush(CinematicTokens.PrimaryCoral, CinematicTokens.AccentCoral)
-            Box(
-                modifier = Modifier
-                    .size(80.dp)
-                    .shadow(
-                        elevation = 20.dp,
-                        shape = CircleShape,
-                        ambientColor = CinematicTokens.PrimaryCoral.copy(alpha = 0.50f),
-                        spotColor = CinematicTokens.PrimaryCoral.copy(alpha = 0.50f),
-                    )
-                    .clip(CircleShape)
-                    .background(centerGlow)
-                    .border(
-                        2.dp,
-                        CinematicTokens.specularBorderBrush(highlightAlpha = 0.65f, baseAlpha = 0.20f),
-                        CircleShape,
-                    )
-                    .cinematicPressFeedback(interaction)
-                    .clickable(
-                        interactionSource = interaction,
-                        indication = ripple(color = Color.White),
-                        onClick = {
-                            clickEvent()
-                            onPlayPauseClick()
-                        },
-                    ),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = if (paused) Icons.Filled.PlayArrow else Icons.Filled.Pause,
-                    contentDescription = if (paused) "Play" else "Pause",
-                    tint = Color.White,
-                    modifier = Modifier.size(42.dp),
-                )
-            }
+            CinematicIconButton(
+                icon = if (paused) Icons.Filled.PlayArrow else Icons.Filled.Pause,
+                contentDescription = if (paused) "Play" else "Pause",
+                onClick = {
+                    clickEvent()
+                    onPlayPauseClick()
+                },
+                size = 64.dp,
+                iconSize = 34.dp,
+                tint = CinematicTokens.OnPrimaryCoral,
+                containerColor = CinematicTokens.PrimaryCoral,
+            )
 
             // 4. Forward 10s Button (w-14 h-14)
             if (onForward10 != null) {
@@ -212,25 +183,23 @@ fun MiddlePlayerControls(
                     icon = Icons.Filled.Forward10,
                     contentDescription = "Forward 10s",
                     onClick = onForward10,
-                    size = 56.dp,
-                    iconSize = 36.dp,
+                    size = 48.dp,
+                    iconSize = 26.dp,
                     tint = CinematicTokens.TextPrimary,
-                    containerColor = CinematicTokens.GlassDockSurface,
-                    border = BorderStroke(1.dp, CinematicTokens.specularBorderBrush(highlightAlpha = 0.35f, baseAlpha = 0.08f)),
+                    containerColor = CinematicTokens.SurfaceContainerLowest.copy(alpha = 0.7f),
                 )
             }
 
             // 5. Next Episode Button (w-12 h-12)
             CinematicIconButton(
                 icon = Icons.Filled.SkipNext,
-                contentDescription = "Next Episode",
+                contentDescription = "Next episode",
                 onClick = onSkipNext,
                 enabled = hasNext,
                 size = 48.dp,
                 iconSize = 28.dp,
                 tint = CinematicTokens.TextPrimary,
-                containerColor = CinematicTokens.GlassDockSurface,
-                border = BorderStroke(1.dp, CinematicTokens.specularBorderBrush(highlightAlpha = 0.35f, baseAlpha = 0.08f)),
+                containerColor = CinematicTokens.SurfaceContainerLowest.copy(alpha = 0.7f),
             )
         }
     }

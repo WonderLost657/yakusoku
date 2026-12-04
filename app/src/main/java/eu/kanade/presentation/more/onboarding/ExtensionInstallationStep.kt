@@ -104,7 +104,7 @@ fun ExtensionInstallationStep(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.Black)
+            .background(MaterialTheme.colorScheme.background)
             .padding(24.dp)
     ) {
         Column(
@@ -113,16 +113,16 @@ fun ExtensionInstallationStep(
             Spacer(modifier = Modifier.size(32.dp))
 
             Text(
-                text = "Install Extensions",
+                text = "Install extensions",
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Bold,
-                color = Color.White
+                color = MaterialTheme.colorScheme.onSurface
             )
 
             Text(
                 text = "Discover and install community extensions to connect sources to Yakusoku.",
                 style = MaterialTheme.typography.bodyLarge,
-                color = Color.White.copy(alpha = 0.8f),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 8.dp, bottom = 16.dp)
             )
 
@@ -230,7 +230,7 @@ fun ExtensionInstallationStep(
                             Text(
                                 text = "No anime extensions currently installed.",
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = Color.White.copy(alpha = 0.6f),
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
                                 modifier = Modifier.padding(16.dp)
                             )
                         }
@@ -397,7 +397,7 @@ fun ExtensionInstallationStep(
                             Text(
                                 text = if (searchQuery.isNotBlank()) "No extensions found matching '$searchQuery'." else "No available extensions found in configured stores.",
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = Color.White.copy(alpha = 0.6f),
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
                                 modifier = Modifier.padding(16.dp)
                             )
                         }
@@ -541,7 +541,7 @@ fun ExtensionInstallationStep(
             Text(
                 text = "Extensions are optional. You can install extensions later in Extensions tab.",
                 style = MaterialTheme.typography.bodySmall,
-                color = Color.White.copy(alpha = 0.6f),
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
                 textAlign = TextAlign.Center,
                 modifier = Modifier
                     .fillMaxWidth()

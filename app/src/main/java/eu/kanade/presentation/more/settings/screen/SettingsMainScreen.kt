@@ -114,14 +114,19 @@ internal fun SettingsMenu(
             }
         }
         item {
+            eu.kanade.presentation.more.settings.widget.PreferenceGroupHeader("Viewing")
             SettingsGroup(Modifier.padding(horizontal = 16.dp)) {
-                SettingsActionRow("Anime Tracking", "Connect accounts and choose your active tracker", Icons.Outlined.TrackChanges, tracking)
+                SettingsActionRow("Anime tracking", "Connect accounts and choose your active tracker", Icons.Outlined.TrackChanges, tracking)
                 SettingsRowDivider()
                 SettingsActionRow("Extensions", "Installed providers, repositories and sources", Icons.Outlined.Extension, extensions)
                 SettingsRowDivider()
                 SettingsActionRow("Statistics", "Viewing and reading activity", Icons.Outlined.BarChart, statistics)
-                SettingsRowDivider()
-                SettingsActionRow("Data and storage", "Backup, restore and storage", Icons.Outlined.Storage, data)
+            }
+        }
+        item {
+            eu.kanade.presentation.more.settings.widget.PreferenceGroupHeader("App")
+            SettingsGroup(Modifier.padding(horizontal = 16.dp)) {
+                SettingsActionRow("Backup and restore", "Library backups and storage", Icons.Outlined.Storage, data)
                 SettingsRowDivider()
                 SettingsActionRow(stringResource(MR.strings.pref_category_appearance), "Theme, colors and display", Icons.Outlined.Palette, appearance)
                 SettingsRowDivider()

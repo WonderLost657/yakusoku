@@ -67,7 +67,7 @@ fun OnboardingCompleteStep(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.Black)
+            .background(MaterialTheme.colorScheme.background)
             .padding(24.dp)
     ) {
         Column(
@@ -86,17 +86,17 @@ fun OnboardingCompleteStep(
             Spacer(modifier = Modifier.height(16.dp))
 
             Text(
-                text = "Setup Complete!",
+                text = "Setup complete",
                 style = MaterialTheme.typography.headlineLarge,
                 fontWeight = FontWeight.Bold,
-                color = Color.White,
+                color = MaterialTheme.colorScheme.onSurface,
                 textAlign = TextAlign.Center
             )
 
             Text(
-                text = "Yakusoku is configured and ready for your anime experience.",
+                text = "You can change these choices in Settings.",
                 style = MaterialTheme.typography.bodyLarge,
-                color = Color.White.copy(alpha = 0.8f),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.padding(top = 8.dp, bottom = 32.dp)
             )
@@ -113,7 +113,7 @@ fun OnboardingCompleteStep(
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Text(
-                        text = "Configuration Summary",
+                        text = "Your setup",
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
                         color = CinematicTokens.AccentGold
@@ -133,7 +133,7 @@ fun OnboardingCompleteStep(
                         Spacer(modifier = Modifier.size(12.dp))
                         Column {
                             Text(
-                                text = "Tracking Service",
+                                text = "Tracking service",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
                             )

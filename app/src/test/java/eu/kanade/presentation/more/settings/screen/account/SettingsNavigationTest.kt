@@ -46,7 +46,7 @@ class SettingsNavigationTest {
         compose.runOnIdle { assertTrue(expected.isInstance(navigator.lastItem)); assertEquals(2, navigator.items.size) }
     }
 
-    @Test fun animeTrackingOpensSettingsTrackingScreenRoute() = check("Anime Tracking", SettingsTrackingScreen::class.java)
+    @Test fun animeTrackingOpensSettingsTrackingScreenRoute() = check("Anime tracking", SettingsTrackingScreen::class.java)
     @Test fun accountCardOpensProductionProfileRoute() = check("Guest", SettingsAccountScreen::class.java)
     @Test fun extensionsOpensExtensionHubRoute() = check("Extensions", eu.kanade.tachiyomi.ui.browse.anime.extension.ExtensionHubScreen::class.java)
     @Test fun appearanceOpensExistingRoute() = check("Appearance", SettingsAppearanceScreen::class.java)
@@ -69,7 +69,7 @@ class SettingsNavigationTest {
         every { manager.state } returns MutableStateFlow(AuthState.Guest)
         Injekt.addSingleton(manager)
         compose.setContent { MaterialTheme { Navigator(Root) { SettingsMainScreen.Content(false) } } }
-        compose.onNodeWithText("Anime Tracking").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Anime tracking").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Connect accounts and choose your active tracker").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Extensions").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Installed providers, repositories and sources").performScrollTo().assertIsDisplayed()

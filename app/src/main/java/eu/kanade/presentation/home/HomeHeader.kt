@@ -32,10 +32,19 @@ internal val homeHeaderScrimStops = listOf(Color.Black.copy(alpha = 0.55f), Colo
 
 /** Home-only overlay. The host applies status-bar insets once, to artwork and header together. */
 @Composable
-fun HomeHeader(onSettings: () -> Unit, modifier: Modifier = Modifier) {
+fun HomeHeader(
+    onSettings: () -> Unit,
+    modifier: Modifier = Modifier,
+    solidBackground: Boolean = false,
+) {
+    val backdrop = if (solidBackground) {
+        Modifier.background(androidx.compose.material3.MaterialTheme.colorScheme.background)
+    } else {
+        Modifier.background(Brush.verticalGradient(homeHeaderScrimStops))
+    }
     Row(
         modifier.fillMaxWidth().testTag("home_header")
-            .background(Brush.verticalGradient(homeHeaderScrimStops))
+            .then(backdrop)
             .heightIn(min = 64.dp).padding(horizontal = 16.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,

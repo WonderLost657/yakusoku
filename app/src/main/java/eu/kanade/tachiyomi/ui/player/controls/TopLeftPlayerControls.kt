@@ -59,11 +59,10 @@ fun TopLeftPlayerControls(
             icon = Icons.AutoMirrored.Filled.ArrowBack,
             contentDescription = "Back",
             onClick = onBackClick,
-            size = 44.dp,
+            size = 48.dp,
             iconSize = 24.dp,
             tint = CinematicTokens.TextPrimary,
             containerColor = CinematicTokens.SurfaceContainerLowest.copy(alpha = 0.60f),
-            border = BorderStroke(1.dp, CinematicTokens.SubtleBorder.copy(alpha = 0.7f)),
         )
         Column(
             verticalArrangement = Arrangement.spacedBy(2.dp),
@@ -71,57 +70,25 @@ fun TopLeftPlayerControls(
                 .weight(1f, fill = false)
                 .clickable(onClick = onTitleClick),
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
+            Text(
+                text = animeTitle.ifBlank { "Yakusoku" },
+                style = CinematicTokens.AnimeTitleMediumStyle,
+                color = Color.White,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            val episodeLine = listOfNotNull(
+                mediaTitle.takeIf { it.isNotBlank() },
+                qualityTag?.takeIf { it.isNotBlank() },
+            ).joinToString(" · ")
+            if (episodeLine.isNotEmpty()) {
                 Text(
-                    text = animeTitle.ifBlank { "Yakusoku Cinema" },
-                    style = CinematicTokens.AnimeTitleMediumStyle.copy(
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color(0xFFF5F0EB),
-                        letterSpacing = (-0.02).sp,
-                    ),
+                    text = episodeLine,
+                    style = CinematicTokens.BodySmallStyle.copy(fontFeatureSettings = "tnum"),
+                    color = Color.White,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false),
                 )
-                CinematicTag(
-                    text = "SUB",
-                    backgroundColor = CinematicTokens.CoralContainer.copy(alpha = 0.20f),
-                    textColor = CinematicTokens.PrimaryCoral,
-                    shape = CinematicTokens.ShapePill,
-                )
-            }
-            if (mediaTitle.isNotBlank()) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Text(
-                        text = mediaTitle,
-                        style = CinematicTokens.LabelMediumStyle.copy(
-                            fontWeight = FontWeight.Medium,
-                            color = Color(0xFFC4B5B5),
-                        ),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    if (qualityTag != null) {
-                        Text(
-                            text = "•",
-                            style = CinematicTokens.LabelMediumStyle.copy(
-                                color = CinematicTokens.TextSecondary.copy(alpha = 0.4f),
-                            ),
-                        )
-                        CinematicTag(
-                            text = qualityTag,
-                            backgroundColor = CinematicTokens.SurfaceContainerLowest.copy(alpha = 0.70f),
-                            textColor = CinematicTokens.PrimaryCoral,
-                        )
-                    }
-                }
             }
         }
     }

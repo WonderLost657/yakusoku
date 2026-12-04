@@ -124,8 +124,8 @@ class YakusokuOnboardingGateTest {
         }
         compose.waitForIdle()
 
-        compose.onNodeWithText("Welcome to Yakusoku").assertIsDisplayed()
-        compose.onNodeWithText("Get Started").assertIsDisplayed()
+        compose.onNodeWithText("Yakusoku").assertIsDisplayed()
+        compose.onNodeWithText("Get started").assertIsDisplayed()
     }
 
     @Test
@@ -139,7 +139,7 @@ class YakusokuOnboardingGateTest {
         }
         compose.waitForIdle()
 
-        compose.onNodeWithText("Get Started").performClick()
+        compose.onNodeWithText("Get started").performClick()
         compose.waitForIdle()
 
         compose.onNodeWithText("Connect Tracking").assertIsDisplayed()
@@ -157,7 +157,7 @@ class YakusokuOnboardingGateTest {
         }
         compose.waitForIdle()
 
-        compose.onNodeWithText("Get Started").performClick()
+        compose.onNodeWithText("Get started").performClick()
         compose.waitForIdle()
 
         compose.onNodeWithText("Continue").performClick()
@@ -186,7 +186,7 @@ class YakusokuOnboardingGateTest {
         compose.onNodeWithText("Continue").performClick()
         compose.waitForIdle()
 
-        compose.onNodeWithText("Install Extensions").assertIsDisplayed()
+        compose.onNodeWithText("Install extensions").assertIsDisplayed()
         assertEquals(3, store.getInt("onboarding_current_step", 0).get())
     }
 
@@ -203,12 +203,12 @@ class YakusokuOnboardingGateTest {
         }
         compose.waitForIdle()
 
-        compose.onNodeWithText("Install Extensions").assertIsDisplayed()
+        compose.onNodeWithText("Install extensions").assertIsDisplayed()
         compose.onNodeWithText("Skip for now").assertDoesNotExist()
         compose.onNodeWithText("Continue").performClick()
         compose.waitForIdle()
 
-        compose.onNodeWithText("Setup Complete!").assertIsDisplayed()
+        compose.onNodeWithText("Setup complete").assertIsDisplayed()
         assertEquals(4, store.getInt("onboarding_current_step", 0).get())
     }
 
@@ -225,7 +225,7 @@ class YakusokuOnboardingGateTest {
         }
         compose.waitForIdle()
 
-        compose.onNodeWithText("Setup Complete!").assertIsDisplayed()
+        compose.onNodeWithText("Setup complete").assertIsDisplayed()
         compose.onNodeWithText("Enter Yakusoku").performClick()
         compose.waitForIdle()
 
@@ -333,7 +333,7 @@ class YakusokuOnboardingGateTest {
         }
         compose.waitForIdle()
 
-        compose.onNodeWithText("Setup Complete!").assertIsDisplayed()
+        compose.onNodeWithText("Setup complete").assertIsDisplayed()
         compose.onNodeWithText("AniList").assertIsDisplayed()
         compose.onNodeWithText("1 store(s) configured").assertIsDisplayed()
         compose.onNodeWithText("1 extension(s) installed").assertIsDisplayed()
@@ -365,7 +365,7 @@ class YakusokuOnboardingGateTest {
         }
         compose.waitForIdle()
 
-        compose.onNodeWithText("Welcome to Yakusoku").assertIsDisplayed()
-        compose.onNodeWithText("Get Started").assertIsDisplayed()
+        compose.onNodeWithText("Yakusoku").assertIsDisplayed()
+        compose.onNodeWithText("Get started").assertIsDisplayed()
     }
 }

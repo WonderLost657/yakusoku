@@ -9,7 +9,7 @@ import cafe.adriel.voyager.navigator.tab.LocalTabNavigator
 import cafe.adriel.voyager.navigator.tab.TabOptions
 import eu.kanade.presentation.util.Tab
 import eu.kanade.tachiyomi.R
-import eu.kanade.tachiyomi.ui.setting.SettingsScreen
+import eu.kanade.presentation.more.MoreScreen
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
 
@@ -33,12 +33,6 @@ data object MoreTab : Tab {
 
     @Composable
     override fun Content() {
-        SettingsScreen().Content()
+        MoreScreen()
     }
-}
-
-sealed interface DownloadQueueState {
-    data object Stopped : DownloadQueueState
-    data class Paused(val pending: Int) : DownloadQueueState
-    data class Downloading(val pending: Int) : DownloadQueueState
 }

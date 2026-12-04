@@ -96,7 +96,7 @@ fun StreamSelectorDialog(
                     .widthIn(max = 460.dp)
                     .fillMaxWidth()
                     .heightIn(max = 560.dp),
-                shape = RoundedCornerShape(12.dp),
+                shape = CinematicTokens.ShapeMedium,
                 color = CinematicTokens.SurfaceContainer,
             ) {
                 Column(Modifier.padding(20.dp)) {
@@ -105,7 +105,7 @@ fun StreamSelectorDialog(
                         style = CinematicTokens.SectionHeadingStyle,
                         color = CinematicTokens.TextPrimary,
                     )
-                    Spacer(Modifier.size(12.dp))
+                    androidx.compose.material3.HorizontalDivider(Modifier.padding(top = 12.dp), color = CinematicTokens.SubtleBorder)
 
                     when (state) {
                         StreamSelectorUiState.Resolving -> ResolvingContent()
@@ -220,29 +220,24 @@ private fun ColumnScope.ReadyContent(
         }
     }
 
+    androidx.compose.material3.HorizontalDivider(Modifier.padding(top = 8.dp), color = CinematicTokens.SubtleBorder)
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = 12.dp),
-        horizontalArrangement = Arrangement.End,
+        modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         TextButton(onClick = onDismissRequest) {
             Text(stringResource(AYMR.strings.stream_selector_cancel), color = CinematicTokens.TextSecondary)
         }
-        Spacer(Modifier.size(8.dp))
-        Button(
+        eu.kanade.presentation.theme.CinematicPrimaryButton(
+            text = stringResource(AYMR.strings.stream_selector_play),
             onClick = onConfirm,
-            colors = ButtonDefaults.buttonColors(
-                containerColor = CinematicTokens.PrimaryCoral,
-                contentColor = CinematicTokens.OnPrimaryCoral,
-            ),
-        ) {
-            Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.size(6.dp))
-            Text(stringResource(AYMR.strings.stream_selector_play))
-        }
+            enabled = state.selectedIndex in state.variants.indices,
+            icon = Icons.Default.PlayArrow,
+            modifier = Modifier.weight(1f),
+        )
     }
+
 }
 
 @Composable
@@ -256,7 +251,8 @@ private fun VariantRow(
         modifier = Modifier
             .fillMaxWidth()
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
-            .padding(vertical = 4.dp),
+            .heightIn(min = 48.dp)
+            .padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         RadioButton(

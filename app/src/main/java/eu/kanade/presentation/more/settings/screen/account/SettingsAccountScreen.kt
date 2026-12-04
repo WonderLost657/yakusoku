@@ -65,7 +65,7 @@ object SettingsAccountScreen : Screen() {
         LaunchedEffect(id) {
             if (id != null && state !is AuthState.FirebaseAuthenticated) manager.getCurrentUser().onSuccess { error = null }.onFailure { error = accountError(it) }
         }
-        Scaffold(topBar = { behavior -> AppBar(title = "Profile", navigateUp = back ?: { navigator.pop(); Unit }, scrollBehavior = behavior) }) { padding ->
+        Scaffold(topBar = { behavior -> AppBar(title = "Account and sync", navigateUp = back ?: { navigator.pop(); Unit }, scrollBehavior = behavior) }) { padding ->
             key(id, state::class) {
                 when (val account = state) {
                     is AuthState.Authenticated -> AccountEditor(account.user, manager, padding, error) { scope.launch { manager.logout() } }
@@ -104,7 +104,7 @@ internal fun GuestAccountPanel(
     register: () -> Unit,
     googleSignIn: (() -> Unit)? = null,
     padding: PaddingValues = PaddingValues(),
-    title: String = "Yakusoku Account",
+    title: String = "Sign in",
     message: String = "Create or sign in to a Yakusoku account to keep your preferences connected.",
 ) {
     val context = LocalContext.current
@@ -156,7 +156,7 @@ internal fun GuestAccountPanel(
                     enabled = !isGoogleLoading,
                     modifier = Modifier.fillMaxWidth().height(48.dp),
                 ) {
-                    Text("Sign in with Email")
+                    Text("Sign in with email")
                 }
 
                 TextButton(
@@ -167,26 +167,12 @@ internal fun GuestAccountPanel(
                     Text("Create account", color = CinematicTokens.AccentGold)
                 }
 
-                Card(
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                    ),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(
-                            text = "Authentication & Storage Status",
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
-                            color = CinematicTokens.AccentGold,
-                        )
-                        Text(
-                            text = "Firebase Auth: Connected (xyz.jmir.tachiyomi.mi)\nCloud Sync: Local storage active\nYour anime library, downloads, and preferences remain stored safely on this device.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                Text(
+                    text = "You can browse and stream without signing in.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
     }
@@ -238,6 +224,20 @@ internal fun AccountEditor(user: AuthUser, manager: AuthManager, padding: Paddin
             finally { busy = false }
         }
     }
+    val syncPreferences = remember { Injekt.get<eu.kanade.domain.sync.SyncPreferences>() }
+    val syncEnabled = remember(syncPreferences) { syncPreferences.isSyncEnabled() }
+    val syncStatus = remember(syncPreferences) { syncPreferences.lastSyncStatus() }
+    val syncTime = remember(syncPreferences) { syncPreferences.lastSyncTimestamp() }
+    val enabled by syncEnabled.changes().collectAsState(syncEnabled.get())
+    val status by syncStatus.changes().collectAsState(syncStatus.get())
+    val timestamp by syncTime.changes().collectAsState(syncTime.get())
+    val syncSummary = when {
+        !enabled -> "Paused"
+        status == "SYNCING" -> "Syncing"
+        status == "ERROR" -> "Last sync failed"
+        status == "SUCCESS" && timestamp > 0 -> java.text.DateFormat.getDateTimeInstance().format(java.util.Date(timestamp))
+        else -> "No recent sync"
+    }
     val editAvatar = {
         if (!busy) picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
     }
@@ -261,8 +261,8 @@ internal fun AccountEditor(user: AuthUser, manager: AuthManager, padding: Paddin
             SettingsRowDivider()
             AccountField("Display name", user.displayName.orEmpty())
             AccountField("Username", user.username)
-            AccountField("Authentication Provider", if (user.passwordAuth) "Firebase Email" else "Firebase Google Account")
-            AccountField("Cloud Synchronization", "Local storage active")
+            AccountField("Sign-in method", if (user.passwordAuth) "Email" else "Google")
+            AccountField("Library sync", syncSummary)
         }
         if (user.avatarUrl != null) {
             TextButton(onClick = { perform("Profile picture removed.") { manager.saveAvatar(user.id, null) } }, enabled = !busy,

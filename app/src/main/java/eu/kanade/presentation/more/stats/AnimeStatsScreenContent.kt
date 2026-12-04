@@ -126,10 +126,6 @@ private fun LazyItemScope.EpisodeStats(
                 data.readEpisodeCount.toString(),
                 stringResource(AYMR.strings.label_watched_episodes),
             )
-            StatsItem(
-                data.downloadCount.toString(),
-                stringResource(MR.strings.label_downloaded),
-            )
         }
     }
 }

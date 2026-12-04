@@ -119,6 +119,12 @@ data object HomeTab : Tab {
             if (progress != null) "Resume E${progress.episodeNumber.toInt()}" else "Watch"
         }
 
+        val scrollState = androidx.compose.foundation.lazy.rememberLazyListState()
+        val headerOpaque by androidx.compose.runtime.remember(scrollState, state.heroItem, state.spotlight) {
+            androidx.compose.runtime.derivedStateOf {
+                (state.heroItem == null && state.spotlight.isEmpty()) || scrollState.firstVisibleItemIndex > 0
+            }
+        }
         Box(
             modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).statusBarsPadding(),
         ) {
@@ -143,6 +149,7 @@ data object HomeTab : Tab {
                     else -> {
                         val bottomClearance = 24.dp
                         LazyColumn(
+                            state = scrollState,
                             modifier = Modifier.fillMaxSize(),
                             verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(16.dp),
                             contentPadding = PaddingValues(
@@ -270,9 +277,10 @@ data object HomeTab : Tab {
                     }
                 }
             }
-            eu.kanade.presentation.home.HomeHeader(onSettings = {
-                navigator.openHomeSettings()
-            })
+            eu.kanade.presentation.home.HomeHeader(
+                onSettings = { navigator.openHomeSettings() },
+                solidBackground = headerOpaque,
+            )
         }
     }
 }

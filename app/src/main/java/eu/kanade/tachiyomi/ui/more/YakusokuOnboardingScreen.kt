@@ -2,20 +2,23 @@ package eu.kanade.tachiyomi.ui.more
 
 import android.app.Activity
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import cafe.adriel.voyager.core.screen.ScreenKey
 import cafe.adriel.voyager.navigator.LocalNavigator
@@ -76,36 +79,34 @@ class YakusokuOnboardingScreen(
             }
         }
 
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Color.Black) // Cinematic dark background
+        Column(
+            modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).safeDrawingPadding(),
         ) {
-            AnimatedContent(
-                targetState = currentStep,
-                transitionSpec = {
-                    fadeIn(animationSpec = tween(0)) togetherWith fadeOut(animationSpec = tween(0))
-                },
-                label = "onboarding_step_transition"
-            ) { step ->
-                when (step) {
-                    0 -> WelcomeStep(
-                        onNext = { onboardingStepPref.set(1) }
-                    )
-                    1 -> TrackerSelectionStep(
-                        onNext = { onboardingStepPref.set(2) }
-                    )
-                    2 -> ExtensionStoreSetupStep(
-                        onNext = { onboardingStepPref.set(3) }
-                    )
+            val stepLabels = listOf("Welcome", "Tracking", "Repositories", "Extensions", "Ready")
+            val stepLabel = stepLabels.getOrNull(currentStep)
+            if (stepLabel != null) {
+                Text(
+                    text = "${currentStep + 1} of ${stepLabels.size} · $stepLabel",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 10.dp),
+                )
+                LinearProgressIndicator(
+                    progress = { (currentStep + 1f) / stepLabels.size },
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp),
+                )
+            }
+            Box(Modifier.weight(1f)) {
+                when (currentStep) {
+                    0 -> WelcomeStep(onNext = { onboardingStepPref.set(1) })
+                    1 -> TrackerSelectionStep(onNext = { onboardingStepPref.set(2) })
+                    2 -> ExtensionStoreSetupStep(onNext = { onboardingStepPref.set(3) })
                     3 -> ExtensionInstallationStep(
                         onNext = { onboardingStepPref.set(4) },
-                        onGoToStoreSetup = { onboardingStepPref.set(2) }
+                        onGoToStoreSetup = { onboardingStepPref.set(2) },
                     )
-                    4 -> OnboardingCompleteStep(
-                        onFinish = finishOnboarding
-                    )
-                    else -> finishOnboarding()
+                    4 -> OnboardingCompleteStep(onFinish = finishOnboarding)
+                    else -> LaunchedEffect(Unit) { finishOnboarding() }
                 }
             }
         }

@@ -59,7 +59,6 @@ Streaming-only scope: exclude episode download interfaces, filters, navigation a
 - [ ] `eu/kanade/presentation/more/settings/screen/SettingsAppearanceScreen.kt` | implementation: pending | visual: pending | functional: pending
 - [ ] `eu/kanade/presentation/more/settings/screen/SettingsBrowseScreen.kt` | implementation: pending | visual: pending | functional: pending
 - [ ] `eu/kanade/presentation/more/settings/screen/SettingsDataScreen.kt` | implementation: pending | visual: pending | functional: pending
-- [ ] `eu/kanade/presentation/more/settings/screen/SettingsDownloadScreen.kt` | implementation: pending | visual: pending | functional: pending
 - [ ] `eu/kanade/presentation/more/settings/screen/SettingsLibraryScreen.kt` | implementation: pending | visual: pending | functional: pending
 - [ ] `eu/kanade/presentation/more/settings/screen/SettingsMainScreen.kt` | implementation: pending | visual: pending | functional: pending
 - [ ] `eu/kanade/presentation/more/settings/screen/SettingsReaderScreen.kt` | implementation: pending | visual: pending | functional: pending
@@ -177,10 +176,6 @@ Streaming-only scope: exclude episode download interfaces, filters, navigation a
 - [ ] `eu/kanade/tachiyomi/ui/deeplink/manga/DeepLinkMangaScreenModel.kt` | implementation: pending | visual: pending | functional: pending
 - [ ] `eu/kanade/tachiyomi/ui/discovery/DiscoveryScreenModel.kt` | implementation: pending | visual: pending | functional: pending
 - [ ] `eu/kanade/tachiyomi/ui/discovery/DiscoveryTab.kt` | implementation: pending | visual: pending | functional: pending
-- [ ] `eu/kanade/tachiyomi/ui/download/DownloadsTab.kt` | implementation: pending | visual: pending | functional: pending
-- [ ] `eu/kanade/tachiyomi/ui/download/manga/MangaDownloadQueueScreen.kt` | implementation: pending | visual: pending | functional: pending
-- [ ] `eu/kanade/tachiyomi/ui/download/manga/MangaDownloadQueueScreenModel.kt` | implementation: pending | visual: pending | functional: pending
-- [ ] `eu/kanade/tachiyomi/ui/download/manga/MangaDownloadQueueTab.kt` | implementation: pending | visual: pending | functional: pending
 - [ ] `eu/kanade/tachiyomi/ui/entries/anime/AnimeImageScreenModel.kt` | implementation: pending | visual: pending | functional: pending
 - [ ] `eu/kanade/tachiyomi/ui/entries/anime/AnimeScreen.kt` | implementation: pending | visual: pending | functional: pending
 - [ ] `eu/kanade/tachiyomi/ui/entries/anime/AnimeScreenModel.kt` | implementation: pending | visual: pending | functional: pending
@@ -257,22 +252,24 @@ Streaming-only scope: exclude episode download interfaces, filters, navigation a
 - [ ] `mihon/feature/upcoming/manga/UpcomingMangaScreenContent.kt` | implementation: pending | visual: pending | functional: pending
 - [ ] `mihon/feature/upcoming/manga/UpcomingMangaScreenModel.kt` | implementation: pending | visual: pending | functional: pending
 
-## Requested order
+## Implementation and verification
 
-- [x] Home | implementation: done | visual: verified on device against baseline | functional: compile and focused tests pending
-- [ ] Anime Details | implementation: partial (hero, metadata, source copy and episode states) | visual: pending | functional: focused tests passed before latest edits; download controls pending
-- [ ] Explore and Search | implementation: pending | visual: pending | functional: pending
-- [ ] Global navigation and application bars | implementation: pending | visual: pending | functional: pending
-- [ ] Library | implementation: pending | visual: pending | functional: pending
-- [ ] Schedule | implementation: pending | visual: pending | functional: pending
-- [ ] Video player | implementation: pending | visual: pending | functional: pending
-- [ ] Downloads | implementation: pending | visual: pending | functional: pending
-- [ ] You and taste profile | implementation: pending | visual: pending | functional: pending
-- [ ] Extension Hub | implementation: pending | visual: pending | functional: pending
-- [ ] Account and Firebase interfaces | implementation: pending | visual: pending | functional: pending
-- [ ] Settings | implementation: pending | visual: pending | functional: pending
-- [ ] Onboarding | implementation: pending | visual: pending | functional: pending
-- [ ] Remaining nested screens, dialogs and shared components | implementation: pending | visual: pending | functional: pending
+| Area | Implementation | Visual verification | Functional verification | Remaining work |
+| --- | --- | --- | --- | --- |
+| Anime Details | Cinematic hero retained, accurate Watch/Resume action, flat episode rows with progress, restored summary previews, and streamlined season settings | Pending current-build device review | Details tab regression tests passed for the first group | Verify source switching, selection, tablet layout and playback on device. Review nested tracking and source surfaces. |
+| Explore and Search | Direct search entry, catalog-first layout, native input, persisted recent searches and live suggestions | Pending | Search and Discovery model tests passed for the first group | Verify history and filter interactions on device. Review inherited source discovery and migration routes. |
+| Navigation | Flat tab bar with leading selection rule and adaptive rail retained. Queue entry points removed. | Pending | Pending device and back-stack checks | Audit compact and expanded layouts, large fonts and app bars. |
+| Library | Poster progress, list progress and stable item identity. Anime library ignores obsolete downloaded-only filters. | Pending | Regression run pending | Review category, filter and management presentation. Verify manga legacy filters and existing data. |
+| Schedule | Time-led release rows and direct date navigation | Pending | Pending | Add verified library indicators. Review weekly organization and notifications. |
+| Video player | Compact transport controls and current episode/quality heading. Legacy download flags no longer change the play queue. | Pending | Stream selector regression run pending | Verify landscape playback, seeking, gestures, buffering, track menus and picture-in-picture with authorized media. |
+| Stream selector | Grouped variant rows retained with full-width Play action, explicit confirmation, and accessible row targets | Pending | Stream selector regression run pending | Verify first play, remembered variants and recovery on device. |
+| You | Personal hub backed by saved library, watch history and taste data, with account, extension, playback and backup access | Pending | Pending | Verify personal data, recommendation controls and adaptive layouts. |
+| Extension Hub | Available extensions open into search, lighter management rows and existing trust flow | Pending | Pending | Review installed, updates and repository actions on device. |
+| Account and Firebase | Removed hardcoded service status, show recorded library sync state and existing account actions | Pending | Settings navigation regression run pending | Verify sign-in, sync errors, recovery, backup and restore with configured services. |
+| Settings | Shared section headings and obsolete download settings removal | Pending | Settings navigation regression run pending | Review all nested preferences and selection dialogs. |
+| Onboarding | Native setup progress, focused welcome and updated setup screens | Pending | Onboarding regression run pending | Review every step at large font scale. Verify configuration, trust, installation and exit paths. |
+| Remaining interfaces | Removed download queue and settings. Some inherited interfaces still need redesign. | Pending | Pending | Audit history, stats, tracking, source selection, errors, reader and remaining legacy download indicators. |
+| Home | Existing artwork and content layout retained. Brand header gains an opaque background when scrolled. | Historical device verification only. Current build pending. | Pending | Review initial and scrolled states. Make unfinished episodes more prominent. |
 
 ## Shared components
 
