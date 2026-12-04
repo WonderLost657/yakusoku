@@ -70,6 +70,18 @@
     <string name="pref_hosters">Hosters</string>
     <string name="pref_hosters_show_failure">Display failed hosters</string>
     <string name="pref_hosters_show_empty">Display empty hosters</string>
+    <string name="pref_category_stream_selection">Stream selection</string>
+    <string name="pref_show_stream_selector">Show stream selector before playback</string>
+    <string name="pref_show_stream_selector_summary">Pick the dub, sub, server and quality before the video starts</string>
+    <string name="pref_preferred_stream_language">Preferred language</string>
+    <string name="pref_stream_language_english_dub">English Dub</string>
+    <string name="pref_stream_language_japanese_sub">Japanese Sub</string>
+    <string name="pref_stream_language_other">Other language</string>
+    <string name="pref_preferred_stream_quality">Preferred quality</string>
+    <string name="pref_stream_quality_1080p">1080p</string>
+    <string name="pref_stream_quality_720p">720p</string>
+    <string name="pref_stream_quality_480p">480p</string>
+    <string name="pref_stream_quality_any">Highest available</string>
     <string name="pref_player_fullscreen">Show content in display cutout</string>
     <string name="pref_player_hide_controls">Hide player controls when opening the player</string>
     <string name="pref_show_system_bar">Show system status bar with controls</string>
@@ -335,6 +347,19 @@
     <string name="player_hoster_tap_to_load">Tap to load videos</string>
     <string name="player_hoster_failed">Failed to load videos</string>
     <string name="player_sheets_qualities_title">Qualities</string>
+    <!-- Stream selector -->
+    <string name="stream_selector_title">Select a stream</string>
+    <string name="stream_selector_resolving">Finding available streams…</string>
+    <string name="stream_selector_group_english_dub">English Dub</string>
+    <string name="stream_selector_group_japanese_sub">Japanese Sub</string>
+    <string name="stream_selector_group_other">Other languages</string>
+    <string name="stream_selector_group_unclassified">Unclassified</string>
+    <string name="stream_selector_recommended">Recommended</string>
+    <string name="stream_selector_play">Play</string>
+    <string name="stream_selector_cancel">Cancel</string>
+    <string name="stream_selector_empty">No streams available for this episode</string>
+    <string name="stream_selector_failed">Could not load streams: %1$s</string>
+    <string name="stream_selector_retry">Retry</string>
     <!-- Sheets - Decoders -->
     <string name="player_sheets_decoder_formatted">%s (%s)</string>
     <!-- Sheets - More Sheet -->

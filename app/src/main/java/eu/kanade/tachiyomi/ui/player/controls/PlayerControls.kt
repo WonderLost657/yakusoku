@@ -79,6 +79,7 @@ import eu.kanade.tachiyomi.ui.player.controls.components.SeekbarWithTimers
 import eu.kanade.tachiyomi.ui.player.controls.components.TextPlayerUpdate
 import eu.kanade.tachiyomi.ui.player.controls.components.ThumbnailPreview
 import eu.kanade.tachiyomi.ui.player.controls.components.VolumeSlider
+import eu.kanade.tachiyomi.ui.player.controls.components.dialogs.StreamSelectorDialog
 import eu.kanade.tachiyomi.ui.player.controls.components.sheets.toFixed
 import eu.kanade.tachiyomi.ui.player.settings.AudioPreferences
 import eu.kanade.tachiyomi.ui.player.settings.GesturePreferences
@@ -744,6 +745,17 @@ fun PlayerControls(
             },
             onDismissRequest = { viewModel.showDialog(Dialogs.None) },
         )
+
+        val streamSelector by viewModel.streamSelector.collectAsState()
+        streamSelector?.let { selectorState ->
+            StreamSelectorDialog(
+                state = selectorState,
+                onSelect = viewModel::selectStreamVariant,
+                onConfirm = viewModel::confirmStreamSelection,
+                onRetry = viewModel::retryStreamSelection,
+                onDismissRequest = viewModel::cancelStreamSelection,
+            )
+        }
 
         BrightnessOverlay(
             brightness = currentBrightness,

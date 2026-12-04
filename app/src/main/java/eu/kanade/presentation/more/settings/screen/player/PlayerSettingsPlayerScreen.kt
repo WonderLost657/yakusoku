@@ -18,6 +18,8 @@ import eu.kanade.tachiyomi.ui.player.MX_PLAYER_FREE
 import eu.kanade.tachiyomi.ui.player.MX_PLAYER_PRO
 import eu.kanade.tachiyomi.ui.player.NEXT_PLAYER
 import eu.kanade.tachiyomi.ui.player.PlayerOrientation
+import eu.kanade.tachiyomi.ui.player.StreamLanguage
+import eu.kanade.tachiyomi.ui.player.StreamQuality
 import eu.kanade.tachiyomi.ui.player.VLC_PLAYER
 import eu.kanade.tachiyomi.ui.player.WEB_VIDEO_CASTER
 import eu.kanade.tachiyomi.ui.player.X_PLAYER
@@ -72,6 +74,7 @@ object PlayerSettingsPlayerScreen : SearchableSettings {
             ),
             getControlsGroup(playerPreferences = playerPreferences),
             getHosterGroup(playerPreferences = playerPreferences),
+            getStreamSelectionGroup(playerPreferences = playerPreferences),
             getDisplayGroup(playerPreferences = playerPreferences),
             getIntroSkipGroup(playerPreferences = playerPreferences),
             if (deviceSupportsPip) getPipGroup(playerPreferences = playerPreferences) else null,
@@ -133,6 +136,43 @@ object PlayerSettingsPlayerScreen : SearchableSettings {
                 Preference.PreferenceItem.SwitchPreference(
                     preference = showEmpty,
                     title = stringResource(AYMR.strings.pref_hosters_show_empty),
+                ),
+            ),
+        )
+    }
+
+    @Composable
+    private fun getStreamSelectionGroup(playerPreferences: PlayerPreferences): Preference.PreferenceGroup {
+        val showSelector = playerPreferences.showStreamSelector()
+        val preferredLanguage = playerPreferences.preferredStreamLanguage()
+        val preferredQuality = playerPreferences.preferredStreamQuality()
+
+        return Preference.PreferenceGroup(
+            title = stringResource(AYMR.strings.pref_category_stream_selection),
+            preferenceItems = persistentListOf(
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = showSelector,
+                    title = stringResource(AYMR.strings.pref_show_stream_selector),
+                    subtitle = stringResource(AYMR.strings.pref_show_stream_selector_summary),
+                ),
+                Preference.PreferenceItem.ListPreference(
+                    preference = preferredLanguage,
+                    entries = persistentMapOf(
+                        StreamLanguage.EnglishDub to stringResource(AYMR.strings.pref_stream_language_english_dub),
+                        StreamLanguage.JapaneseSub to stringResource(AYMR.strings.pref_stream_language_japanese_sub),
+                        StreamLanguage.OtherLanguage to stringResource(AYMR.strings.pref_stream_language_other),
+                    ),
+                    title = stringResource(AYMR.strings.pref_preferred_stream_language),
+                ),
+                Preference.PreferenceItem.ListPreference(
+                    preference = preferredQuality,
+                    entries = persistentMapOf(
+                        StreamQuality.P1080 to stringResource(AYMR.strings.pref_stream_quality_1080p),
+                        StreamQuality.P720 to stringResource(AYMR.strings.pref_stream_quality_720p),
+                        StreamQuality.P480 to stringResource(AYMR.strings.pref_stream_quality_480p),
+                        StreamQuality.Any to stringResource(AYMR.strings.pref_stream_quality_any),
+                    ),
+                    title = stringResource(AYMR.strings.pref_preferred_stream_quality),
                 ),
             ),
         )

@@ -1,6 +1,8 @@
 package eu.kanade.tachiyomi.ui.player.settings
 
 import eu.kanade.tachiyomi.ui.player.PlayerOrientation
+import eu.kanade.tachiyomi.ui.player.StreamLanguage
+import eu.kanade.tachiyomi.ui.player.StreamQuality
 import eu.kanade.tachiyomi.ui.player.VideoAspect
 import tachiyomi.core.common.preference.PreferenceStore
 import tachiyomi.core.common.preference.getEnum
@@ -32,6 +34,18 @@ class PlayerPreferences(
 
     fun showFailedHosters() = preferenceStore.getBoolean("pref_show_failed_hosters", false)
     fun showEmptyHosters() = preferenceStore.getBoolean("pref_show_empty_hosters", false)
+
+    // Stream selection
+
+    fun showStreamSelector() = preferenceStore.getBoolean("pref_show_stream_selector", true)
+    fun preferredStreamLanguage() = preferenceStore.getEnum(
+        "pref_preferred_stream_language",
+        StreamLanguage.EnglishDub,
+    )
+    fun preferredStreamQuality() = preferenceStore.getEnum(
+        "pref_preferred_stream_quality",
+        StreamQuality.P1080,
+    )
 
     // Display
 

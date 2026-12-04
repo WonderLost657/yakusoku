@@ -300,6 +300,11 @@ class PlayerViewModel @JvmOverloads constructor(
     val panelShown = MutableStateFlow(Panels.None)
     val dialogShown = MutableStateFlow<Dialogs>(Dialogs.None)
 
+    private val _streamSelector = MutableStateFlow<StreamSelectorUiState?>(null)
+    val streamSelector = _streamSelector.asStateFlow()
+    private var streamSelectorSource: AnimeSource? = null
+    private var streamSelectorRetry: (() -> Unit)? = null
+
     private val _dismissSheet = MutableStateFlow(false)
     val dismissSheet = _dismissSheet.asStateFlow()
 
@@ -1026,6 +1031,9 @@ class PlayerViewModel @JvmOverloads constructor(
         _hosterList.update { _ -> emptyList() }
         _hosterExpandedList.update { _ -> emptyList() }
         _selectedHosterVideoIndex.update { _ -> Pair(-1, -1) }
+        _streamSelector.update { _ -> null }
+        streamSelectorSource = null
+        streamSelectorRetry = null
         thumbnailTileCache.clear()
         thumbnailFetchJob?.cancel()
         lastThumbnailFetch = 0L
@@ -1360,6 +1368,7 @@ class PlayerViewModel @JvmOverloads constructor(
      */
     fun loadHosters(source: AnimeSource, hosterList: List<Hoster>, hosterIndex: Int, videoIndex: Int) {
         val hasFoundPreferredVideo = AtomicBoolean(false)
+        val selectorEnabled = playerPreferences.showStreamSelector().get()
 
         _hosterList.update { _ -> hosterList }
         _hosterExpandedList.update { _ ->
@@ -1367,6 +1376,10 @@ class PlayerViewModel @JvmOverloads constructor(
         }
 
         getHosterVideoLinksJob?.cancel()
+        streamSelectorSource = source
+        streamSelectorRetry = { loadHosters(source, hosterList, hosterIndex, videoIndex) }
+        _streamSelector.update { if (selectorEnabled) StreamSelectorUiState.Resolving else null }
+
         getHosterVideoLinksJob = viewModelScope.launchIO {
             _hosterState.update { _ ->
                 hosterList.map { hoster ->
@@ -1389,11 +1402,11 @@ class PlayerViewModel @JvmOverloads constructor(
                 coroutineScope {
                     hosterList.mapIndexed { hosterIdx, hoster ->
                         async {
-                            val hosterState = EpisodeLoader.loadHosterVideos(source, hoster)
+                            val hosterState = EpisodeLoader.loadHosterVideos(source, hoster, force = selectorEnabled)
 
                             _hosterState.updateAt(hosterIdx, hosterState)
 
-                            if (hosterState is HosterState.Ready) {
+                            if (hosterState is HosterState.Ready && !selectorEnabled) {
                                 if (hosterIdx == hosterIndex) {
                                     hosterState.videoList.getOrNull(videoIndex)?.let {
                                         hasFoundPreferredVideo.set(true)
@@ -1425,6 +1438,11 @@ class PlayerViewModel @JvmOverloads constructor(
                         }
                     }.awaitAll()
 
+                    if (selectorEnabled) {
+                        showStreamSelector(source)
+                        return@coroutineScope
+                    }
+
                     if (hasFoundPreferredVideo.compareAndSet(false, true)) {
                         if (selectedHosterVideoIndex.value == Pair(-1, -1)) {
                             val (hosterIdx, videoIdx) = HosterLoader.selectBestVideo(hosterState.value)
@@ -1455,6 +1473,76 @@ class PlayerViewModel @JvmOverloads constructor(
                 throw e
             }
         }
+    }
+
+    /**
+     * Collects every resolved variant and hands it to the selector instead of
+     * auto-playing. The resolved hoster state is kept, so the quality menu and
+     * the eventual playback reuse the same lists.
+     */
+    private fun showStreamSelector(source: AnimeSource) {
+        val hosterVariants = _hosterState.value.mapIndexedNotNull { index, state ->
+            (state as? HosterState.Ready)?.let {
+                HosterVariants(index, it.name, it.videoList)
+            }
+        }
+
+        val variants = StreamSelector.buildVariants(hosterVariants)
+
+        if (variants.isEmpty()) {
+            val failure = _hosterState.value.firstNotNullOfOrNull { it.failure }
+            logPlaybackResolution("no_playable_candidates", source.id)
+            _streamSelector.value = StreamSelectorUiState.Failed(failure?.message)
+            return
+        }
+
+        val best = StreamSelector.pickBest(
+            variants = variants,
+            language = playerPreferences.preferredStreamLanguage().get(),
+            quality = playerPreferences.preferredStreamQuality().get(),
+        )
+
+        _streamSelector.value = StreamSelectorUiState.Ready(
+            StreamSelectorState(
+                variants = variants,
+                selectedIndex = best,
+                recommendedIndex = best,
+            ),
+        )
+    }
+
+    fun selectStreamVariant(index: Int) {
+        val state = (_streamSelector.value as? StreamSelectorUiState.Ready)?.state ?: return
+        if (index !in state.variants.indices) return
+        _streamSelector.update { _ -> StreamSelectorUiState.Ready(state.copy(selectedIndex = index)) }
+    }
+
+    fun confirmStreamSelection() {
+        val state = (_streamSelector.value as? StreamSelectorUiState.Ready)?.state ?: return
+        val variant = state.variants.getOrNull(state.selectedIndex) ?: return
+        val source = streamSelectorSource ?: return
+
+        _streamSelector.update { _ -> null }
+
+        viewModelScope.launchIO {
+            val success = loadVideo(source, variant.video, variant.hosterIndex, variant.videoIndex)
+            if (!success) {
+                val failure = _hosterState.value.getOrNull(variant.hosterIndex)?.failure
+                _streamSelector.value = StreamSelectorUiState.Failed(failure?.message)
+            }
+        }
+    }
+
+    fun cancelStreamSelection() {
+        _streamSelector.update { _ -> null }
+        getHosterVideoLinksJob?.cancel()
+        updateIsLoadingEpisode(false)
+        activity.finish()
+    }
+
+    fun retryStreamSelection() {
+        _streamSelector.update { _ -> null }
+        streamSelectorRetry?.invoke()
     }
 
     private suspend fun loadVideo(source: AnimeSource?, video: Video, hosterIndex: Int, videoIndex: Int): Boolean {
@@ -1489,6 +1577,13 @@ class PlayerViewModel @JvmOverloads constructor(
                     hosterIndex,
                     failedHosterState,
                 )
+
+                // With the selector enabled the user picked this exact variant,
+                // so never silently swap it for a different one.
+                if (playerPreferences.showStreamSelector().get()) {
+                    _selectedHosterVideoIndex.update { _ -> Pair(-1, -1) }
+                    return false
+                }
 
                 val (newHosterIdx, newVideoIdx) = HosterLoader.selectBestVideo(hosterState.value)
                 if (newHosterIdx == -1) {
