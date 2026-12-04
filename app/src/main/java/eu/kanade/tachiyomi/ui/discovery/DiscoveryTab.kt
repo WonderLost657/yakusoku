@@ -37,6 +37,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -119,17 +120,24 @@ data object DiscoveryTab : Tab {
                         .fillMaxSize()
                         .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)),
                 ) {
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.weight(1f)) {
-                            eu.kanade.presentation.theme.ContextualTopBar(title = androidx.compose.ui.res.stringResource(eu.kanade.tachiyomi.R.string.nav_explore))
+                    eu.kanade.presentation.theme.ContextualTopBar(
+                        title = androidx.compose.ui.res.stringResource(eu.kanade.tachiyomi.R.string.nav_explore),
+                    )
+                    androidx.compose.material3.Surface(
+                        onClick = { tabNavigator.current = SearchTab() },
+                        shape = CinematicTokens.ShapeSmall,
+                        color = CinematicTokens.SurfaceContainer,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(Icons.Outlined.Search, contentDescription = null)
+                            Text("Search anime", style = CinematicTokens.BodyMediumStyle)
                         }
-                        CinematicIconButton(
-                            icon = Icons.Outlined.Search,
-                            contentDescription = stringResource(MR.strings.action_search),
-                            onClick = { tabNavigator.current = SearchTab() },
-                        )
                     }
-                    // 1. Primary Category Chips
                     DiscoveryCategoryChipsRow(
                         selectedCategory = state.selectedCategory,
                         onCategorySelected = { screenModel.selectCategory(it) },
@@ -152,7 +160,6 @@ data object DiscoveryTab : Tab {
                     Spacer(modifier = Modifier.height(8.dp))
 
                     // Content Area
-                    val navBarPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
                     val bottomDockPadding = 24.dp
                     val motionEnabled = cinematicMotionEnabled()
 
@@ -178,7 +185,7 @@ data object DiscoveryTab : Tab {
                         },
                         label = "discovery_category_transition",
                         modifier = Modifier.fillMaxSize(),
-                    ) { targetCategory ->
+                    ) { _ ->
                         when {
                             state.isLoading -> {
                                 DiscoveryLoadingSkeleton(
@@ -219,91 +226,6 @@ data object DiscoveryTab : Tab {
                                     items = state.items,
                                     onItemClick = { item ->
                                         screenModel.playOrResolveAnime(item, context, navigator, resumePlayback = false)
-                                    },
-                                    headerContent = if (targetCategory == DiscoveryCategory.RECOMMENDED &&
-                                        state.spotlightHero != null
-                                    ) {
-                                        {
-                                            val featured = state.spotlightHero!!
-                                            Column(
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .padding(bottom = 12.dp)
-                                                    .clip(CinematicTokens.ShapeCard)
-                                                    .border(
-                                                        BorderStroke(
-                                                            1.dp,
-                                                            CinematicTokens.specularBorderBrush(0.35f, 0.08f),
-                                                        ),
-                                                        CinematicTokens.ShapeCard,
-                                                    )
-                                                    .background(CinematicTokens.GlassSurface),
-                                            ) {
-                                                Box(
-                                                    modifier = Modifier
-                                                        .fillMaxWidth()
-                                                        .height(180.dp),
-                                                ) {
-                                                    eu.kanade.presentation.home.HeroArtwork(
-                                                        featured,
-                                                        Modifier.fillMaxSize(),
-                                                    )
-                                                    Box(
-                                                        Modifier
-                                                            .fillMaxSize()
-                                                            .background(
-                                                                CinematicTokens.heroScrim(
-                                                                    CinematicTokens.GlassSurface,
-                                                                ),
-                                                            ),
-                                                    )
-                                                }
-                                                Column(modifier = Modifier.padding(16.dp)) {
-                                                    Text(
-                                                        text = featured.title,
-                                                        style = CinematicTokens.AnimeTitleMediumStyle,
-                                                        color = CinematicTokens.TextPrimary,
-                                                        maxLines = 2,
-                                                    )
-                                                    Row(
-                                                        modifier = Modifier.padding(top = 6.dp, bottom = 12.dp),
-                                                        verticalAlignment = Alignment.CenterVertically,
-                                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                                    ) {
-                                                        if (!featured.format.isNullOrBlank()) {
-                                                            CinematicBadge(
-                                                                text = featured.format,
-                                                                variant = CinematicBadgeVariant.Outline,
-                                                            )
-                                                        }
-                                                        if (!featured.year.isNullOrBlank()) {
-                                                            CinematicBadge(
-                                                                text = featured.year,
-                                                                variant = CinematicBadgeVariant.Neutral,
-                                                            )
-                                                        }
-                                                        if (!featured.score.isNullOrBlank()) {
-                                                            RatingBadge(
-                                                                score = featured.score,
-                                                            )
-                                                        }
-                                                    }
-                                                    eu.kanade.presentation.theme.CinematicPrimaryButton(
-                                                        text = "View details",
-                                                        onClick = {
-                                                            screenModel.playOrResolveAnime(
-                                                                featured,
-                                                                context,
-                                                                navigator,
-                                                                resumePlayback = false,
-                                                            )
-                                                        },
-                                                    )
-                                                }
-                                            }
-                                        }
-                                    } else {
-                                        null
                                     },
                                     onLoadMore = { screenModel.loadMore() },
                                     isPaginating = state.isPaginating,

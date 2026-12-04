@@ -16,7 +16,16 @@
 
 package eu.kanade.tachiyomi.ui.search
 
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import kotlinx.serialization.json.Json
+import tachiyomi.core.common.preference.PreferenceStore
+import uy.kohesive.injekt.Injekt
+import uy.kohesive.injekt.api.get
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -67,7 +76,6 @@ import eu.kanade.presentation.search.SearchFilterSheet
 import eu.kanade.presentation.search.SearchGenreFilterRow
 import eu.kanade.presentation.search.SearchInputField
 import eu.kanade.presentation.search.SearchLoadingSkeleton
-import eu.kanade.presentation.search.SearchSuggestionsTray
 import eu.kanade.presentation.theme.CinematicTokens
 import eu.kanade.presentation.util.Tab
 import eu.kanade.tachiyomi.R
@@ -101,7 +109,17 @@ data class SearchTab(
         val state by screenModel.state.collectAsState()
 
         val displayedItems = state.results
-        val activeGenre = state.filters.genres.firstOrNull() ?: "All"
+        val showingSuggestions = state.query.isBlank() && state.filters.isEmpty
+        val recentPreference = remember { Injekt.get<PreferenceStore>().getString("yakusoku_recent_searches", "[]") }
+        var recentQueries by remember {
+            mutableStateOf(runCatching { Json.decodeFromString<List<String>>(recentPreference.get()) }.getOrDefault(emptyList()))
+        }
+        fun rememberQuery(query: String) {
+            val value = query.trim()
+            if (value.isEmpty()) return
+            recentQueries = (listOf(value) + recentQueries.filterNot { it.equals(value, ignoreCase = true) }).take(8)
+            recentPreference.set(Json.encodeToString(recentQueries))
+        }
 
         Column(
             modifier = Modifier
@@ -113,7 +131,10 @@ data class SearchTab(
             SearchInputField(
                 query = state.query,
                 onQueryChange = screenModel::updateQuery,
-                onSearch = screenModel::search,
+                onSearch = {
+                    rememberQuery(state.query)
+                    screenModel.search()
+                },
                 onFilterClick = screenModel::openFilterSheet,
                 isFilterActive = !state.filters.isEmpty,
             )
@@ -124,6 +145,27 @@ data class SearchTab(
                 onRemoveFilter = screenModel::removeFilter,
                 onClearAll = screenModel::resetFilters,
             )
+
+            if (showingSuggestions && recentQueries.isNotEmpty()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("Recent searches", style = CinematicTokens.SectionHeadingStyle, modifier = Modifier.weight(1f))
+                    TextButton(onClick = {
+                        recentQueries = emptyList()
+                        recentPreference.set("[]")
+                    }) { Text("Clear") }
+                }
+                LazyRow(contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp)) {
+                    items(recentQueries, key = { it }) { query ->
+                        TextButton(onClick = {
+                            screenModel.updateQuery(query)
+                            screenModel.search()
+                        }) { Text(query, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
+                    }
+                }
+            }
 
             // Results Container
             Box(modifier = Modifier.fillMaxSize()) {
@@ -170,7 +212,17 @@ data class SearchTab(
                         else -> {
                             SearchAnimeGrid(
                                 items = displayedItems,
-                                onItemClick = { screenModel.resolveAndOpenAnime(it, navigator) },
+                                onItemClick = {
+                                    rememberQuery(state.query)
+                                    screenModel.resolveAndOpenAnime(it, navigator)
+                                },
+                                header = {
+                                    Text(
+                                        text = if (showingSuggestions) "Suggestions" else "Results",
+                                        style = CinematicTokens.SectionHeadingStyle,
+                                        modifier = Modifier.padding(vertical = 6.dp),
+                                    )
+                                },
                             )
                         }
                     }

@@ -128,6 +128,7 @@ import tachiyomi.domain.library.model.LibraryDisplayMode
 import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.domain.source.anime.model.StubAnimeSource
 import tachiyomi.i18n.MR
+import eu.kanade.tachiyomi.util.episode.getNextUnseen
 import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.presentation.core.components.FastScrollLazyVerticalGrid
 import tachiyomi.presentation.core.components.TwoPanelBox
@@ -373,6 +374,7 @@ private fun AnimeScreenSmallImpl(
     val episodeOpacity = rememberContentReplacementMotion(state.anime.id)
     val episodeMotion = if (episodeOpacity.isRunning) Modifier.graphicsLayer { alpha = episodeOpacity.value } else Modifier
     val episodes = remember(state) { state.processedEpisodes }
+    val nextEpisode = remember(state.episodes, state.anime) { state.episodes.getNextUnseen(state.anime) }
     val listItem = remember(state) { state.episodeListItems }
     val hasFilters = remember(state) {
         when (state.anime.fetchType) {
@@ -464,9 +466,7 @@ private fun AnimeScreenSmallImpl(
                         itemListState.firstVisibleItemIndex >= 2
                     }
                 }
-                val isFABVisible = remember(episodes) {
-                    episodes.fastAny { !it.episode.seen } && !isAnySelected
-                } && hasScrolledPastHero
+                val isFABVisible = nextEpisode != null && !isAnySelected && hasScrolledPastHero
                 AnimatedVisibility(
                     visible = isFABVisible,
                     enter = fadeIn(),
@@ -474,9 +474,7 @@ private fun AnimeScreenSmallImpl(
                 ) {
                     ExtendedFloatingActionButton(
                         text = {
-                            val isWatching = remember(state.episodes) {
-                                state.episodes.fastAny { it.episode.seen }
-                            }
+                            val isWatching = (nextEpisode?.lastSecondSeen ?: 0L) > 0L
                             Text(
                                 text = stringResource(
                                     if (isWatching) MR.strings.action_resume else MR.strings.action_start,
@@ -537,18 +535,14 @@ private fun AnimeScreenSmallImpl(
                         )
                     }
 
-                    if (state.anime.fetchType == FetchType.Episodes && episodes.isNotEmpty()) {
+                    if (state.anime.fetchType == FetchType.Episodes && nextEpisode != null) {
                         item(
                             key = "play_resume_cta",
                             contentType = "play_resume_cta",
                             span = { GridItemSpan(maxLineSpan) },
                         ) {
-                            val isWatching = remember(episodes) {
-                                episodes.fastAny { it.episode.seen || it.episode.lastSecondSeen > 0L }
-                            }
                             AnimePlayResumeHeroButton(
-                                isWatching = isWatching,
-                                nextEpisodeLabel = null,
+                                episode = nextEpisode,
                                 onClick = onContinueWatching,
                                 modifier = Modifier.ignorePadding(offsetGridPaddingPx),
                             )
@@ -837,6 +831,7 @@ fun AnimeScreenLargeImpl(
     val episodeOpacity = rememberContentReplacementMotion(state.anime.id)
     val episodeMotion = if (episodeOpacity.isRunning) Modifier.graphicsLayer { alpha = episodeOpacity.value } else Modifier
     val episodes = remember(state) { state.processedEpisodes }
+    val nextEpisode = remember(state.episodes, state.anime) { state.episodes.getNextUnseen(state.anime) }
     val listItem = remember(state) { state.episodeListItems }
 
     val isAnySelected by remember {
@@ -924,9 +919,7 @@ fun AnimeScreenLargeImpl(
                         itemListState.firstVisibleItemIndex >= 1
                     }
                 }
-                val isFABVisible = remember(episodes) {
-                    episodes.fastAny { !it.episode.seen } && !isAnySelected
-                } && hasScrolledPastHero
+                val isFABVisible = nextEpisode != null && !isAnySelected && hasScrolledPastHero
                 AnimatedVisibility(
                     visible = isFABVisible,
                     enter = fadeIn(),
@@ -934,9 +927,7 @@ fun AnimeScreenLargeImpl(
                 ) {
                     ExtendedFloatingActionButton(
                         text = {
-                            val isWatching = remember(state.episodes) {
-                                state.episodes.fastAny { it.episode.seen }
-                            }
+                            val isWatching = (nextEpisode?.lastSecondSeen ?: 0L) > 0L
                             Text(
                                 text = stringResource(
                                     if (isWatching) MR.strings.action_resume else MR.strings.action_start,
@@ -996,26 +987,9 @@ fun AnimeScreenLargeImpl(
                                 },
                                 onEditCategory = onEditCategoryClicked,
                             )
-                            if (state.anime.fetchType == FetchType.Episodes && episodes.isNotEmpty()) {
-                                val isWatching = remember(episodes) {
-                                    episodes.fastAny { it.episode.seen }
-                                }
-                                val nextEpisode = remember(episodes) {
-                                    episodes.firstOrNull { !it.episode.seen } ?: episodes.firstOrNull()
-                                }
-                                val nextLabel = remember(nextEpisode) {
-                                    nextEpisode?.let { ep ->
-                                        val num = ep.episode.episodeNumber
-                                        if (num > 0) {
-                                            if (num % 1.0 == 0.0) "Ep. ${num.toInt()}" else "Ep. $num"
-                                        } else {
-                                            null
-                                        }
-                                    }
-                                }
+                            if (state.anime.fetchType == FetchType.Episodes && nextEpisode != null) {
                                 AnimePlayResumeHeroButton(
-                                    isWatching = isWatching,
-                                    nextEpisodeLabel = nextLabel,
+                                    episode = nextEpisode,
                                     onClick = onContinueWatching,
                                 )
                             }

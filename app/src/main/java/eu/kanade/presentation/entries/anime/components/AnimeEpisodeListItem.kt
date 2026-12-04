@@ -42,6 +42,7 @@ import androidx.compose.material.icons.outlined.BookmarkRemove
 import androidx.compose.material.icons.outlined.Done
 import androidx.compose.material.icons.outlined.RemoveDone
 import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -53,21 +54,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
-import coil3.request.ImageRequest
-import coil3.request.crossfade
 import eu.kanade.presentation.theme.CinematicLinearProgressIndicator
 import eu.kanade.presentation.theme.CinematicTag
 import eu.kanade.presentation.theme.CinematicTokens
+import eu.kanade.presentation.util.formatEpisodeNumber
 import me.saket.swipe.SwipeableActionsBox
 import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.i18n.MR
@@ -129,14 +129,6 @@ fun AnimeEpisodeListItem(
     }
 
     val pressSource = remember { MutableInteractionSource() }
-    val cardShape = RoundedCornerShape(8.dp)
-    val cardBackground = if (selected) {
-        CinematicTokens.SecondaryContainer
-    } else {
-        Color.Transparent
-    }
-    val cardBorder = if (selected) BorderStroke(1.dp, CinematicTokens.PrimaryCoral) else null
-
     SwipeableActionsBox(
         modifier = modifier.clipToBounds(),
         startActions = listOfNotNull(start),
@@ -144,261 +136,121 @@ fun AnimeEpisodeListItem(
         swipeThreshold = swipeActionThreshold,
         backgroundUntilSwipeThreshold = CinematicTokens.SurfaceContainerLowest,
     ) {
-        Surface(
-            shape = cardShape,
-            color = cardBackground,
-            border = cardBorder,
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 4.dp)
+                .background(if (selected) CinematicTokens.SecondaryContainer else Color.Transparent)
                 .cinematicPressFeedback(pressSource)
                 .combinedClickable(
                     interactionSource = pressSource,
                     indication = androidx.compose.foundation.LocalIndication.current,
                     onClick = onClick,
                     onLongClick = onLongClick,
-                ),
+                )
+                .semantics { this.selected = selected }
+                .padding(horizontal = 16.dp),
         ) {
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(8.dp),
+                modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                // 16:9 Thumbnail Container
-                Episode169Thumbnail(
+                EpisodeArtwork(
                     previewUrl = previewUrl ?: fallbackCoverUrl,
                     seen = seen,
-                    inProgress = !seen && progress.progressFraction != null,
                     progressFraction = progress.progressFraction,
-                    remainingText = progress.remainingLabel,
                 )
-
-                // Metadata Column
                 Column(
                     modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    // Top row: EPISODE 01 + Bookmark icon
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        val episodeLabel = if (episodeNumber > 0.0) {
-                            if (episodeNumber % 1.0 == 0.0) {
-                                "Episode ${episodeNumber.toInt()}"
-                            } else {
-                                "Episode $episodeNumber"
-                            }
-                        } else {
-                            "Episode"
-                        }
-                        Text(
-                            text = episodeLabel,
-                            style = CinematicTokens.LabelTagStyle.copy(
-                                color = if (seen) CinematicTokens.TextSecondary else CinematicTokens.PrimaryCoral,
-                                fontWeight = FontWeight.Bold,
-                            ),
-                        )
-
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            if (feedbackTarget != null) {
-                                eu.kanade.presentation.feedback.EpisodeFeedbackButtons(
-                                    target = feedbackTarget,
-                                )
-                            }
-                            BookmarkIcon(
-                                bookmark = bookmark,
-                            )
-                        }
+                    val episodeLabel = episodeNumber.takeIf { it > 0.0 }?.let {
+                        stringResource(AYMR.strings.display_mode_episode, formatEpisodeNumber(it))
                     }
-
-                    // Episode Title
                     Text(
                         text = title,
-                        modifier = Modifier.fillMaxWidth(),
-                        style = CinematicTokens.LabelLargeStyle.copy(
-                            fontWeight = FontWeight.Bold,
-                            color = if (seen) CinematicTokens.TextSecondary else CinematicTokens.TextPrimary,
-                        ),
+                        style = CinematicTokens.LabelLargeStyle,
+                        color = if (seen) CinematicTokens.TextSecondary else CinematicTokens.TextPrimary,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
-
-                    // Episode Summary (1 line)
-                    // Bottom Status Row: Finished • Watched ... or in progress or date
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 2.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        val statusText = when {
-                            seen -> if (date != null) "Watched • $date" else "Watched"
-                            watchProgress != null -> if (date != null) "$watchProgress • $date" else watchProgress
-                            date != null -> date
-                            else -> ""
-                        }
-                        val statusColor = when {
-                            seen -> CinematicTokens.AccentGold
-                            watchProgress != null -> CinematicTokens.PrimaryCoral
-                            else -> CinematicTokens.TextSecondary
-                        }
+                    val status = when {
+                        seen -> "Watched"
+                        watchProgress != null -> progress.remainingLabel ?: watchProgress
+                        else -> date
+                    }
+                    val metadata = listOfNotNull(
+                        episodeLabel?.takeUnless { it == title },
+                        status,
+                        stringResource(AYMR.strings.filler).takeIf { fillermark },
+                        scanlator,
+                    )
+                    if (metadata.isNotEmpty()) {
                         Text(
-                            text = statusText,
-                            style = CinematicTokens.LabelTagStyle.copy(
-                                color = statusColor,
-                                fontWeight = FontWeight.Medium,
-                            ),
-                            maxLines = 1,
+                            text = metadata.joinToString(" · "),
+                            style = CinematicTokens.BodySmallStyle.copy(fontFeatureSettings = "tnum"),
+                            color = if (watchProgress != null) CinematicTokens.PrimaryCoral else CinematicTokens.TextSecondary,
+                            maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false),
                         )
-
-                        if (fillermark) {
-                            CinematicTag(
-                                text = stringResource(AYMR.strings.filler),
-                                backgroundColor = CinematicTokens.SecondaryContainer,
-                                textColor = CinematicTokens.PrimaryCoral,
-                            )
-                        } else if (scanlator != null) {
-                            Text(
-                                text = scanlator,
-                                style = CinematicTokens.LabelTagStyle.copy(
-                                    color = CinematicTokens.TextSecondary.copy(alpha = 0.7f),
-                                ),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
+                    }
+                    if (summary != null) {
+                        Text(
+                            text = summary,
+                            style = CinematicTokens.BodySmallStyle,
+                            color = CinematicTokens.TextSecondary,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
                 }
+                if (bookmark) BookmarkIcon(bookmark = true)
+                if (!isAnyEpisodeSelected && feedbackTarget != null) {
+                    eu.kanade.presentation.feedback.EpisodeFeedbackButtons(target = feedbackTarget)
+                }
             }
+            HorizontalDivider(color = CinematicTokens.SubtleBorder)
         }
     }
 }
 
 @Composable
-private fun Episode169Thumbnail(
+private fun EpisodeArtwork(
     previewUrl: String?,
     seen: Boolean,
-    inProgress: Boolean,
     progressFraction: Float?,
-    remainingText: String?,
 ) {
     Box(
         modifier = Modifier
             .width(96.dp)
             .aspectRatio(16f / 9f)
-            .clip(RoundedCornerShape(8.dp))
+            .clip(CinematicTokens.ShapeSmall)
             .background(CinematicTokens.SurfaceContainerHighest),
+        contentAlignment = Alignment.Center,
     ) {
         if (!previewUrl.isNullOrBlank()) {
-            val context = LocalContext.current
-            val imageRequest = remember(previewUrl) {
-                ImageRequest.Builder(context)
-                    .data(previewUrl)
-                    .crossfade(true)
-                    .build()
-            }
             AsyncImage(
-                model = imageRequest,
+                model = previewUrl,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
-                filterQuality = FilterQuality.Medium,
                 modifier = Modifier.matchParentSize(),
             )
         }
-
-        // Dark dimming overlay if seen
-        if (seen) {
-            Box(
-                modifier = Modifier
-                    .matchParentSize()
-                    .background(Color.Black.copy(alpha = 0.35f)),
+        Box(
+            modifier = Modifier.size(26.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.72f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = if (seen) Icons.Filled.CheckCircle else Icons.Filled.PlayArrow,
+                contentDescription = null,
+                tint = Color.White,
+                modifier = Modifier.size(16.dp),
             )
         }
-
-        // Top-left watched checkmark badge
-        if (seen) {
-            Box(
-                modifier = Modifier
-                    .padding(4.dp)
-                    .size(20.dp)
-                    .clip(CircleShape)
-                    .background(CinematicTokens.Surface.copy(alpha = 0.85f)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.CheckCircle,
-                    contentDescription = null,
-                    tint = CinematicTokens.PrimaryCoral,
-                    modifier = Modifier.size(16.dp),
-                )
-            }
-        }
-
-        // In-progress center play icon
-        if (inProgress) {
-            Box(
-                modifier = Modifier
-                    .matchParentSize()
-                    .background(Color.Black.copy(alpha = 0.25f)),
-                contentAlignment = if (remainingText != null) Alignment.CenterStart else Alignment.Center,
-            ) {
-                Box(
-                    modifier = Modifier
-                        .padding(start = if (remainingText != null) 4.dp else 0.dp)
-                        .size(28.dp)
-                        .clip(CircleShape)
-                        .background(CinematicTokens.PrimaryCoral.copy(alpha = 0.9f)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.PlayArrow,
-                        contentDescription = null,
-                        tint = CinematicTokens.OnPrimaryCoral,
-                        modifier = Modifier.size(16.dp),
-                    )
-                }
-            }
-        }
-
-        // Compact remaining time, clear of the play icon and progress bar.
-        if (remainingText != null) {
-            Box(
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(end = 4.dp, bottom = if (progressFraction != null) 6.dp else 4.dp),
-            ) {
-                Text(
-                    text = remainingText,
-                    color = Color.White,
-                    fontSize = 10.sp,
-                    lineHeight = 12.sp,
-                    maxLines = 1,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(3.dp))
-                        .background(Color.Black.copy(alpha = 0.85f))
-                        .padding(horizontal = 3.dp, vertical = 1.dp),
-                )
-            }
-        }
-
-        // Bottom progress bar
         if (progressFraction != null && progressFraction > 0f) {
             CinematicLinearProgressIndicator(
                 progress = progressFraction.coerceIn(0f, 1f),
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .height(3.dp),
+                modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(3.dp),
             )
         }
     }

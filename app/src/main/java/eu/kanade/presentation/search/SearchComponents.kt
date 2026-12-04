@@ -119,26 +119,10 @@ fun SearchInputField(
     val focusManager = LocalFocusManager.current
     var isFocused by remember { mutableStateOf(false) }
 
-    val borderBrush = when {
-        isFilterActive -> CinematicTokens.luminousGlowBrush(CinematicTokens.ElectricViolet, CinematicTokens.CyanHighlight)
-        isFocused -> CinematicTokens.luminousGlowBrush(CinematicTokens.PrimaryCoral, CinematicTokens.ElectricViolet)
-        else -> CinematicTokens.specularBorderBrush(0.32f, 0.08f, 0.22f)
-    }
-
-    val elevation by androidx.compose.animation.core.animateDpAsState(
-        targetValue = if (isFocused) 8.dp else 2.dp,
-        animationSpec = androidx.compose.animation.core.spring(
-            dampingRatio = 0.8f,
-            stiffness = 350f,
-        ),
-        label = "search_elevation",
-    )
-
     Surface(
-        shape = CinematicTokens.ShapePill,
-        color = CinematicTokens.GlassSurface,
-        border = BorderStroke(1.dp, borderBrush),
-        shadowElevation = elevation,
+        shape = CinematicTokens.ShapeSmall,
+        color = CinematicTokens.SurfaceContainer,
+        border = if (isFocused) BorderStroke(1.dp, CinematicTokens.PrimaryCoral) else null,
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 6.dp),
@@ -154,11 +138,7 @@ fun SearchInputField(
             Icon(
                 imageVector = Icons.Outlined.Search,
                 contentDescription = "Search",
-                tint = when {
-                    isFilterActive -> CinematicTokens.ElectricViolet
-                    isFocused -> CinematicTokens.PrimaryCoral
-                    else -> CinematicTokens.TextSecondary
-                },
+                tint = if (isFocused) CinematicTokens.PrimaryCoral else CinematicTokens.TextSecondary,
                 modifier = Modifier.size(20.dp),
             )
 
@@ -283,6 +263,7 @@ fun SearchAnimeGrid(
     items: List<HomeMediaItem>,
     onItemClick: (HomeMediaItem) -> Unit,
     modifier: Modifier = Modifier,
+    header: @Composable () -> Unit = {},
 ) {
     LazyVerticalGrid(
         columns = GridCells.Adaptive(minSize = 150.dp),
@@ -291,6 +272,9 @@ fun SearchAnimeGrid(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         modifier = modifier.fillMaxSize(),
     ) {
+        item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
+            header()
+        }
         items(
             items = items,
             key = { it.id },
@@ -311,65 +295,6 @@ fun SearchAnimeGrid(
 fun SearchAnimeCard(item: HomeMediaItem, onClick: () -> Unit, modifier: Modifier = Modifier) {
     eu.kanade.presentation.home.AnimeCatalogCard(item, onClick, modifier)
 }
-
-@Composable
-fun SearchSuggestionsTray(
-    onSelectQuery: (String) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val trendingFranchises = remember {
-        listOf(
-            "Classroom of the Elite",
-            "Attack on Titan",
-            "Demon Slayer",
-            "Jujutsu Kaisen",
-            "Solo Leveling",
-            "Frieren",
-            "Bleach",
-            "DanDaDan",
-        )
-    }
-
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Icon(
-                imageVector = Icons.Outlined.AutoAwesome,
-                contentDescription = null,
-                tint = CinematicTokens.PrimaryCoral,
-                modifier = Modifier.size(16.dp),
-            )
-            Text(
-                text = "Popular Franchises",
-                style = CinematicTokens.SectionHeadingStyle.copy(fontSize = 15.sp),
-            )
-        }
-
-        LazyRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            items(trendingFranchises, key = { it }) { title ->
-                CinematicSecondaryButton(
-                    text = title,
-                    onClick = { onSelectQuery(title) },
-                    shape = CinematicTokens.ShapePill,
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 7.dp),
-                )
-            }
-        }
-    }
-}
-
-// =============================================================================
-// 6. Loading Skeleton & Empty States
-// =============================================================================
 
 @Composable
 fun SearchLoadingSkeleton(modifier: Modifier = Modifier) {

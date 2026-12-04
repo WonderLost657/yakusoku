@@ -11,7 +11,6 @@ import androidx.compose.animation.graphics.res.rememberAnimatedVectorPainter
 import androidx.compose.animation.graphics.vector.AnimatedImageVector
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -258,11 +257,7 @@ private fun CinematicTacticalButton(
     val source = remember { MutableInteractionSource() }
     Surface(
         shape = RoundedCornerShape(12.dp),
-        color = CinematicTokens.GlassSurface,
-        border = BorderStroke(
-            1.dp,
-            CinematicTokens.specularBorderBrush(highlightAlpha = 0.35f, baseAlpha = 0.08f),
-        ),
+        color = Color.Transparent,
         modifier = modifier
             .heightIn(min = CinematicTokens.ControlTouchTarget)
             .cinematicPressFeedback(source)
@@ -288,8 +283,8 @@ private fun CinematicTacticalButton(
             Text(
                 text = title,
                 style = CinematicTokens.LabelTagStyle.copy(
-                    fontSize = 12.sp,
-                    lineHeight = 16.sp,
+                    fontSize = 14.sp,
+                    lineHeight = 18.sp,
                     color = CinematicTokens.TextSecondary,
                 ),
                 maxLines = 1,
@@ -300,68 +295,27 @@ private fun CinematicTacticalButton(
     }
 }
 
-/**
- * Prominent Cinematic Watch Now / Resume Primary Hero CTA button with luminous gradient and specular border.
- */
 @Composable
 fun AnimePlayResumeHeroButton(
-    isWatching: Boolean,
-    nextEpisodeLabel: String?,
+    episode: tachiyomi.domain.items.episode.model.Episode,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val mainText = if (isWatching) {
-        if (nextEpisodeLabel != null) "Resume $nextEpisodeLabel" else stringResource(MR.strings.action_resume)
-    } else {
-        if (nextEpisodeLabel != null) "Watch $nextEpisodeLabel" else stringResource(MR.strings.action_start)
+    val action = stringResource(
+        if (episode.lastSecondSeen > 0L) MR.strings.action_resume else MR.strings.action_start,
+    )
+    val episodeLabel = episode.episodeNumber.takeIf { it > 0.0 }?.let { number ->
+        stringResource(
+            AYMR.strings.display_mode_episode,
+            eu.kanade.presentation.util.formatEpisodeNumber(number),
+        )
     }
-
-    val source = remember { MutableInteractionSource() }
-    val gradientBrush = CinematicTokens.luminousGlowBrush(CinematicTokens.PrimaryCoral, CinematicTokens.AccentCoral)
-
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 6.dp)
-            .heightIn(min = 50.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .background(gradientBrush)
-            .border(
-                1.dp,
-                CinematicTokens.specularBorderBrush(highlightAlpha = 0.45f, baseAlpha = 0.15f),
-                RoundedCornerShape(14.dp),
-            )
-            .cinematicPressFeedback(source)
-            .clickable(
-                interactionSource = source,
-                indication = androidx.compose.foundation.LocalIndication.current,
-                role = Role.Button,
-                onClick = onClick,
-            ),
-        contentAlignment = Alignment.Center,
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center,
-        ) {
-            Icon(
-                imageVector = Icons.Filled.PlayArrow,
-                contentDescription = null,
-                tint = Color.White,
-                modifier = Modifier.size(20.dp),
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-            Text(
-                text = mainText,
-                style = CinematicTokens.LabelLargeStyle.copy(
-                    fontWeight = FontWeight.Bold,
-                    color = Color.White,
-                    letterSpacing = 0.4.sp,
-                ),
-            )
-        }
-    }
+    CinematicPrimaryButton(
+        text = listOfNotNull(action, episodeLabel).joinToString(" · "),
+        onClick = onClick,
+        icon = Icons.Filled.PlayArrow,
+        modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+    )
 }
 
 @Composable
