@@ -101,7 +101,6 @@ fun AnimeEpisodeListItem(
     durationMs: Long = 0L,
     positionMs: Long = 0L,
     fallbackCoverUrl: String? = null,
-    isDownloaded: Boolean = false,
     feedbackTarget: eu.kanade.domain.feedback.FeedbackTarget? = null,
 ) {
     val start = remember(episodeSwipeStartAction, seen, bookmark, fillermark) {
@@ -230,13 +229,6 @@ fun AnimeEpisodeListItem(
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
-
-                    if (isDownloaded) {
-                        Text(
-                            text = stringResource(MR.strings.label_downloaded),
-                            style = CinematicTokens.LabelTagStyle.copy(color = CinematicTokens.TextSecondary),
-                        )
-                    }
 
                     // Episode Summary (1 line)
                     // Bottom Status Row: Finished • Watched ... or in progress or date

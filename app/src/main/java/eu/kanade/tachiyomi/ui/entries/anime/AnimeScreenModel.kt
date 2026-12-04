@@ -2084,16 +2084,13 @@ class AnimeScreenModel(
              * @return an observable of the list of episodes filtered and sorted.
              */
             private fun List<EpisodeList.Item>.applyFilters(anime: Anime): Sequence<EpisodeList.Item> {
-                val isLocalAnime = anime.isLocal()
                 val unseenFilter = anime.unseenFilter
-                val downloadedFilter = anime.downloadedFilter
                 val bookmarkedFilter = anime.bookmarkedFilter
                 val fillermarkedFilter = anime.fillermarkedFilter
                 return asSequence()
                     .filter { (episode) -> applyFilter(unseenFilter) { !episode.seen } }
                     .filter { (episode) -> applyFilter(bookmarkedFilter) { episode.bookmark } }
                     .filter { (episode) -> applyFilter(fillermarkedFilter) { episode.fillermark } }
-                    .filter { applyFilter(downloadedFilter) { it.isDownloaded || isLocalAnime } }
                     .sortedWith { (episode1), (episode2) ->
                         getEpisodeSort(anime).invoke(
                             episode1,
@@ -2104,7 +2101,6 @@ class AnimeScreenModel(
 
             private fun List<AnimeSeasonItem>.applySeasonFilters(anime: Anime): Sequence<AnimeSeasonItem> {
                 val unseenFilter = anime.seasonUnseenFilter
-                val downloadedFilter = anime.seasonDownloadedFilter
                 val startedFilter = anime.seasonStartedFilter
                 val completedFilter = anime.seasonCompletedFilter
                 val bookmarkedFilter = anime.seasonBookmarkedFilter
@@ -2122,7 +2118,6 @@ class AnimeScreenModel(
                     }
                     .filter { (season) -> applyFilter(bookmarkedFilter) { season.hasBookmarks } }
                     .filter { (season) -> applyFilter(fillermarkedFilter) { season.hasFillermarks } }
-                    .filter { applyFilter(downloadedFilter) { it.downloadCount > 0 || it.seasonAnime.anime.isLocal() } }
                     .sortedWith(compareBy(comparator) { it.seasonAnime })
                     .map {
                         val itemAnime = it.seasonAnime.anime

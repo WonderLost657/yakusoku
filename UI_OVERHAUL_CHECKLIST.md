@@ -2,6 +2,8 @@
 
 Screen completion marks implementation only. Visual and functional verification track separately.
 
+Streaming-only scope: exclude episode download interfaces, filters, navigation and settings from the redesign. Preserve streaming caches and backup data.
+
 ## Screens
 - [ ] `eu/kanade/domain/ui/model/StartScreen.kt` | implementation: pending | visual: pending | functional: pending
 - [ ] `eu/kanade/domain/ui/model/TabletUiMode.kt` | implementation: pending | visual: pending | functional: pending

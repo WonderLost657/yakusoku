@@ -58,7 +58,6 @@ fun EpisodeSettingsDialog(
         )
     }
 
-    val downloadedOnly = remember { Injekt.get<BasePreferences>().downloadedOnly().get() }
 
     TabbedDialog(
         onDismissRequest = onDismissRequest,
@@ -85,9 +84,6 @@ fun EpisodeSettingsDialog(
             when (page) {
                 0 -> {
                     FilterPage(
-                        downloadFilter = anime?.downloadedFilter ?: TriState.DISABLED,
-                        onDownloadFilterChanged = onDownloadFilterChanged
-                            .takeUnless { downloadedOnly },
                         unseenFilter = anime?.unseenFilter ?: TriState.DISABLED,
                         onUnseenFilterChanged = onUnseenFilterChanged,
                         bookmarkedFilter = anime?.bookmarkedFilter ?: TriState.DISABLED,
@@ -120,8 +116,6 @@ fun EpisodeSettingsDialog(
 
 @Composable
 private fun ColumnScope.FilterPage(
-    downloadFilter: TriState,
-    onDownloadFilterChanged: ((TriState) -> Unit)?,
     unseenFilter: TriState,
     onUnseenFilterChanged: (TriState) -> Unit,
     bookmarkedFilter: TriState,
@@ -129,11 +123,6 @@ private fun ColumnScope.FilterPage(
     fillermarkedFilter: TriState,
     onFillermarkedFilterChanged: (TriState) -> Unit,
 ) {
-    TriStateItem(
-        label = stringResource(MR.strings.label_downloaded),
-        state = downloadFilter,
-        onClick = onDownloadFilterChanged,
-    )
     TriStateItem(
         label = stringResource(AYMR.strings.action_filter_unseen),
         state = unseenFilter,

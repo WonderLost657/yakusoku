@@ -1375,7 +1375,6 @@ private fun LazyGridScope.sharedEpisodeItems(
                     durationMs = episodeItem.episode.totalSeconds,
                     positionMs = episodeItem.episode.lastSecondSeen,
                     fallbackCoverUrl = anime.thumbnailUrl,
-                    isDownloaded = episodeItem.isDownloaded,
                     feedbackTarget = remember(anime, episodeItem.episode) {
                         FeedbackTarget.episode(anime, episodeItem.episode)
                     },
