@@ -264,7 +264,7 @@ class AnimeDetailsTabRegressionTest {
         compose.onNodeWithTag("anime_details_tab_episodes").performScrollTo().performClick()
         compose.waitForIdle()
         assertEquals(1, stateFlow.value.selectedTab)
-        compose.onNodeWithText("STREAMING PROVIDER SOURCE").assertIsDisplayed()
+        compose.onNodeWithText("Source").assertIsDisplayed()
     }
 
     @Test

@@ -144,7 +144,7 @@ fun AnimeInfoBox(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(300.dp),
+                .height(380.dp),
         ) {
             AsyncImage(
                 model = ImageRequest.Builder(LocalContext.current)
@@ -164,21 +164,7 @@ fun AnimeInfoBox(
                     }
                     .alpha(1f),
             )
-            // Artwork-driven ambient backlight glow mesh
-            Box(
-                modifier = Modifier
-                    .matchParentSize()
-                    .background(
-                        androidx.compose.ui.graphics.Brush.radialGradient(
-                            colors = listOf(
-                                CinematicTokens.ElectricViolet.copy(alpha = 0.28f),
-                                CinematicTokens.PrimaryCoral.copy(alpha = 0.14f),
-                                Color.Transparent,
-                            ),
-                            radius = 600f,
-                        ),
-                    ),
-            )
+
         }
 
         // Anime & source info overlay
@@ -331,11 +317,7 @@ fun AnimePlayResumeHeroButton(
     }
 
     val source = remember { MutableInteractionSource() }
-    val gradientBrush = if (isWatching) {
-        CinematicTokens.luminousGlowBrush(CinematicTokens.ElectricViolet, CinematicTokens.LuminousIndigo)
-    } else {
-        CinematicTokens.luminousGlowBrush(CinematicTokens.PrimaryCoral, CinematicTokens.AccentCoral)
-    }
+    val gradientBrush = CinematicTokens.luminousGlowBrush(CinematicTokens.PrimaryCoral, CinematicTokens.AccentCoral)
 
     Box(
         modifier = modifier
@@ -400,31 +382,6 @@ fun ExpandableAnimeDescription(
         val (expanded, onExpanded) = rememberSaveable { mutableStateOf(false) }
         val desc = description.takeIf { !it.isNullOrBlank() } ?: stringResource(MR.strings.description_placeholder)
         val trimmedDescription = remember(desc) { desc.replace(whitespaceLineRegex, "\n").trimEnd() }
-
-        // Section A & D: Quick Info
-        if (anilistMedia != null) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp)
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                anilistMedia.averageScore?.let { score ->
-                    CinematicGenreChip(text = "⭐ $score%")
-                }
-                anilistMedia.seasonYear?.let { year ->
-                    CinematicGenreChip(text = "$year")
-                }
-                anilistMedia.format?.let { format ->
-                    CinematicGenreChip(text = format)
-                }
-                anilistMedia.episodes?.let { eps ->
-                    CinematicGenreChip(text = "$eps Eps")
-                }
-            }
-        }
 
         // Section B: Rich Synopsis
         Surface(
@@ -553,7 +510,7 @@ fun ExpandableAnimeDescription(
                     anilistMedia.romajiTitle?.let { add("Romaji" to it) }
                     anilistMedia.startDate?.let { date -> 
                         if (date.year != null) {
-                            add("Start Date" to "${date.year}-${date.month?.toString()?.padStart(2, '0') ?: "01"}-${date.day?.toString()?.padStart(2, '0') ?: "01"}")
+                            add("Start date" to listOfNotNull(date.year, date.month, date.day).joinToString("-"))
                         }
                     }
                 }
@@ -688,7 +645,7 @@ private fun AnimeAndSourceTitlesSmall(
 ) {
     Column(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
-            .padding(top = appBarPadding + 168.dp),
+            .padding(top = appBarPadding + 220.dp),
     ) {
         AnimeContentInfo(
             title = anime.title, author = anime.author, artist = anime.artist,
@@ -739,32 +696,17 @@ private fun ColumnScope.AnimeContentInfo(
         textAlign = textAlign,
     )
 
-    Row(
-        modifier = Modifier.padding(top = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        anilistMedia?.format?.let { format ->
-            if (format.isNotBlank()) {
-                CinematicBadge(
-                    text = format,
-                    variant = CinematicBadgeVariant.Outline,
-                )
-            }
-        }
-        anilistMedia?.seasonYear?.let { year ->
-            CinematicBadge(
-                text = year.toString(),
-                variant = CinematicBadgeVariant.Neutral,
-            )
-        }
-        anilistMedia?.averageScore?.let { score ->
-            if (score > 0) {
-                RatingBadge(
-                    score = "${score}%",
-                )
-            }
-        }
+    val metadata = listOfNotNull(
+        anilistMedia?.format?.takeIf { it.isNotBlank() },
+        anilistMedia?.seasonYear?.toString(),
+        anilistMedia?.averageScore?.takeIf { it > 0 }?.let { "$it%" },
+    )
+    if (metadata.isNotEmpty()) {
+        Text(
+            text = metadata.joinToString(" · "),
+            style = CinematicTokens.BodySmallStyle.copy(color = CinematicTokens.TextSecondary),
+            modifier = Modifier.padding(top = 8.dp),
+        )
     }
     var metadataExpanded by rememberSaveable { mutableStateOf(false) }
     androidx.compose.material3.TextButton(onClick = { metadataExpanded = !metadataExpanded }) {

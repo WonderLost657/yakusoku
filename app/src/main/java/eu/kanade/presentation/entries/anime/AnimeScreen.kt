@@ -537,6 +537,24 @@ private fun AnimeScreenSmallImpl(
                         )
                     }
 
+                    if (state.anime.fetchType == FetchType.Episodes && episodes.isNotEmpty()) {
+                        item(
+                            key = "play_resume_cta",
+                            contentType = "play_resume_cta",
+                            span = { GridItemSpan(maxLineSpan) },
+                        ) {
+                            val isWatching = remember(episodes) {
+                                episodes.fastAny { it.episode.seen || it.episode.lastSecondSeen > 0L }
+                            }
+                            AnimePlayResumeHeroButton(
+                                isWatching = isWatching,
+                                nextEpisodeLabel = null,
+                                onClick = onContinueWatching,
+                                modifier = Modifier.ignorePadding(offsetGridPaddingPx),
+                            )
+                        }
+                    }
+
                     item(
                         key = EntryScreenItem.ACTION_ROW,
                         contentType = EntryScreenItem.ACTION_ROW,
@@ -553,37 +571,6 @@ private fun AnimeScreenSmallImpl(
                             onEditCategory = onEditCategoryClicked,
                             modifier = Modifier.ignorePadding(offsetGridPaddingPx),
                         )
-                    }
-
-                    if (state.anime.fetchType == FetchType.Episodes && episodes.isNotEmpty()) {
-                        item(
-                            key = "play_resume_cta",
-                            contentType = "play_resume_cta",
-                            span = { GridItemSpan(maxLineSpan) },
-                        ) {
-                            val isWatching = remember(episodes) {
-                                episodes.fastAny { it.episode.seen }
-                            }
-                            val nextEpisode = remember(episodes) {
-                                episodes.firstOrNull { !it.episode.seen } ?: episodes.firstOrNull()
-                            }
-                            val nextLabel = remember(nextEpisode) {
-                                nextEpisode?.let { ep ->
-                                    val num = ep.episode.episodeNumber
-                                    if (num > 0) {
-                                        if (num % 1.0 == 0.0) "Ep. ${num.toInt()}" else "Ep. $num"
-                                    } else {
-                                        null
-                                    }
-                                }
-                            }
-                            AnimePlayResumeHeroButton(
-                                isWatching = isWatching,
-                                nextEpisodeLabel = nextLabel,
-                                onClick = onContinueWatching,
-                                modifier = Modifier.ignorePadding(offsetGridPaddingPx),
-                            )
-                        }
                     }
 
                     item(
@@ -1388,6 +1375,7 @@ private fun LazyGridScope.sharedEpisodeItems(
                     durationMs = episodeItem.episode.totalSeconds,
                     positionMs = episodeItem.episode.lastSecondSeen,
                     fallbackCoverUrl = anime.thumbnailUrl,
+                    isDownloaded = episodeItem.isDownloaded,
                     feedbackTarget = remember(anime, episodeItem.episode) {
                         FeedbackTarget.episode(anime, episodeItem.episode)
                     },
@@ -1567,7 +1555,7 @@ fun AnimeSourcePicker(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "STREAMING PROVIDER SOURCE",
+                    text = "Source",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.primary,
                     fontWeight = FontWeight.Bold,
@@ -1581,7 +1569,7 @@ fun AnimeSourcePicker(
             }
             Icon(
                 imageVector = Icons.Default.ArrowDropDown,
-                contentDescription = "Select Source",
+                contentDescription = "Select source",
             )
         }
 
@@ -1590,7 +1578,7 @@ fun AnimeSourcePicker(
             onDismissRequest = { expanded = false },
         ) {
             DropdownMenuItem(
-                text = { Text("None (Empty state)", color = MaterialTheme.colorScheme.error) },
+                text = { Text("Clear selection") },
                 onClick = {
                     onSourceSelected(null)
                     expanded = false
@@ -1610,7 +1598,7 @@ fun AnimeSourcePicker(
                             Column {
                                 Text(source.name, fontWeight = FontWeight.SemiBold)
                                 Text(
-                                    "Lang: ${source.lang.uppercase()} • ID: ${source.id}",
+                                    source.lang.uppercase(),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )

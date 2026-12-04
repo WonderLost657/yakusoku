@@ -101,6 +101,7 @@ fun AnimeEpisodeListItem(
     durationMs: Long = 0L,
     positionMs: Long = 0L,
     fallbackCoverUrl: String? = null,
+    isDownloaded: Boolean = false,
     feedbackTarget: eu.kanade.domain.feedback.FeedbackTarget? = null,
 ) {
     val start = remember(episodeSwipeStartAction, seen, bookmark, fillermark) {
@@ -133,13 +134,9 @@ fun AnimeEpisodeListItem(
     val cardBackground = if (selected) {
         CinematicTokens.SecondaryContainer
     } else {
-        CinematicTokens.SurfaceContainer
+        Color.Transparent
     }
-    val cardBorder = if (selected) {
-        BorderStroke(1.dp, CinematicTokens.ElectricViolet)
-    } else {
-        BorderStroke(1.dp, CinematicTokens.specularBorderBrush(highlightAlpha = 0.22f, baseAlpha = 0.04f))
-    }
+    val cardBorder = if (selected) BorderStroke(1.dp, CinematicTokens.PrimaryCoral) else null
 
     SwipeableActionsBox(
         modifier = modifier.clipToBounds(),
@@ -233,6 +230,13 @@ fun AnimeEpisodeListItem(
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
+
+                    if (isDownloaded) {
+                        Text(
+                            text = stringResource(MR.strings.label_downloaded),
+                            style = CinematicTokens.LabelTagStyle.copy(color = CinematicTokens.TextSecondary),
+                        )
+                    }
 
                     // Episode Summary (1 line)
                     // Bottom Status Row: Finished • Watched ... or in progress or date

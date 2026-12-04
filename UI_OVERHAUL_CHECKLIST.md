@@ -258,7 +258,7 @@ Screen completion marks implementation only. Visual and functional verification 
 ## Requested order
 
 - [x] Home | implementation: done | visual: verified on device against baseline | functional: compile and focused tests pending
-- [ ] Anime Details | implementation: pending | visual: pending | functional: pending
+- [ ] Anime Details | implementation: partial (hero, metadata, source copy and episode states) | visual: pending | functional: focused tests passed before latest edits; download controls pending
 - [ ] Explore and Search | implementation: pending | visual: pending | functional: pending
 - [ ] Global navigation and application bars | implementation: pending | visual: pending | functional: pending
 - [ ] Library | implementation: pending | visual: pending | functional: pending
