@@ -22,7 +22,7 @@ data object MoreTab : Tab {
             val image = AnimatedImageVector.animatedVectorResource(R.drawable.anim_more_enter)
             return TabOptions(
                 index = 4u,
-                title = stringResource(MR.strings.label_settings),
+                title = androidx.compose.ui.res.stringResource(R.string.nav_you),
                 icon = rememberAnimatedVectorPainter(image, isSelected),
             )
         }

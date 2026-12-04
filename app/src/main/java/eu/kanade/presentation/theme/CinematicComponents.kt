@@ -121,7 +121,7 @@ fun CinematicPrimaryButton(
         shape = shape,
         colors = ButtonDefaults.buttonColors(
             containerColor = CinematicTokens.PrimaryCoral,
-            contentColor = CinematicTokens.OnPrimaryCoral,
+            contentColor = CinematicTokens.Background,
             disabledContainerColor = CinematicTokens.SurfaceContainerHighest,
             disabledContentColor = CinematicTokens.TextSecondary.copy(alpha = 0.5f),
         ),
@@ -141,7 +141,7 @@ fun CinematicPrimaryButton(
             text = text,
             style = CinematicTokens.LabelLargeStyle.copy(
                 fontWeight = FontWeight.Bold,
-                color = CinematicTokens.OnPrimaryCoral,
+                color = LocalContentColor.current,
             ),
         )
     }

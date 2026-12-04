@@ -208,8 +208,8 @@ object HomeScreen : Screen() {
                 tabNavigator.current = defaultTab
             }
             BackHandler(
-                enabled = tabNavigator.current != defaultTab && tabNavigator.current != HomeTab,
-                onBack = goToStartScreen,
+                enabled = tabNavigator.current is SearchTab || (tabNavigator.current != defaultTab && tabNavigator.current != HomeTab),
+                onBack = { if (tabNavigator.current is SearchTab) tabNavigator.current = DiscoveryTab else goToStartScreen() },
             )
 
             LaunchedEffect(Unit) {
@@ -246,6 +246,9 @@ object HomeScreen : Screen() {
         }
     }
 
+    private fun isSelectedTab(tab: eu.kanade.presentation.util.Tab, current: cafe.adriel.voyager.navigator.tab.Tab): Boolean =
+        tab::class == current::class || (tab == DiscoveryTab && current is SearchTab)
+
     @Composable
     private fun StitchNavigationBar(
         tabs: List<eu.kanade.presentation.util.Tab>,
@@ -254,7 +257,7 @@ object HomeScreen : Screen() {
         modifier: Modifier = Modifier,
     ) {
         val dockShape = RoundedCornerShape(32.dp)
-        val selectedIndex = tabs.indexOfFirst { currentTab::class == it::class }.coerceAtLeast(0)
+        val selectedIndex = tabs.indexOfFirst { isSelectedTab(it, currentTab) }.coerceAtLeast(0)
 
         Box(
             modifier = modifier
@@ -318,7 +321,7 @@ object HomeScreen : Screen() {
                         tabs.forEach { tab ->
                             FloatingDockItem(
                                 tab = tab,
-                                selected = currentTab::class == tab::class,
+                                selected = isSelectedTab(tab, currentTab),
                                 onClick = { onSelectTab(tab) },
                                 modifier = Modifier.weight(1f),
                             )
@@ -415,7 +418,7 @@ object HomeScreen : Screen() {
         val tabNavigator = LocalTabNavigator.current
         val navigator = LocalNavigator.currentOrThrow
         val scope = rememberCoroutineScope()
-        val selected = tabNavigator.current::class == tab::class
+        val selected = isSelectedTab(tab, tabNavigator.current)
         NavigationRailItem(
             selected = selected,
             onClick = {

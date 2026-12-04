@@ -27,6 +27,8 @@ import eu.kanade.presentation.more.settings.screen.account.SettingsAccountScreen
 import eu.kanade.presentation.more.settings.screen.about.AboutScreen
 import eu.kanade.presentation.theme.CinematicTokens
 import eu.kanade.presentation.util.LocalBackPress
+import androidx.compose.material.icons.outlined.BarChart
+import androidx.compose.material.icons.outlined.Storage
 import androidx.compose.material.icons.outlined.Extension
 import eu.kanade.tachiyomi.ui.browse.anime.extension.ExtensionHubScreen
 import eu.kanade.presentation.util.Screen
@@ -67,6 +69,8 @@ object SettingsMainScreen : Screen() {
                 extensions = { open(ExtensionHubScreen()) },
                 padding = padding,
                 manager = manager,
+                data = { open(SettingsDataScreen) },
+                statistics = { open(eu.kanade.tachiyomi.ui.stats.StatsTab) },
             )
         }
     }
@@ -84,6 +88,8 @@ internal fun SettingsMenu(
     extensions: () -> Unit = {},
     padding: PaddingValues = PaddingValues(),
     manager: AuthManager? = null,
+    data: () -> Unit = {},
+    statistics: () -> Unit = {},
 ) {
     val user = (state as? AuthState.Authenticated)?.user ?: (state as? AuthState.FirebaseAuthenticated)?.user ?: (state as? AuthState.BackendUnavailable)?.user
     val avatar = rememberAccountAvatar(user, manager)
@@ -112,6 +118,10 @@ internal fun SettingsMenu(
                 SettingsActionRow("Anime Tracking", "Connect accounts and choose your active tracker", Icons.Outlined.TrackChanges, tracking)
                 SettingsRowDivider()
                 SettingsActionRow("Extensions", "Installed providers, repositories and sources", Icons.Outlined.Extension, extensions)
+                SettingsRowDivider()
+                SettingsActionRow("Statistics", "Viewing and reading activity", Icons.Outlined.BarChart, statistics)
+                SettingsRowDivider()
+                SettingsActionRow("Data and storage", "Backup, restore and storage", Icons.Outlined.Storage, data)
                 SettingsRowDivider()
                 SettingsActionRow(stringResource(MR.strings.pref_category_appearance), "Theme, colors and display", Icons.Outlined.Palette, appearance)
                 SettingsRowDivider()

@@ -87,7 +87,7 @@ data object DiscoveryTab : Tab {
             val icon = if (isSelected) Icons.Filled.Explore else Icons.Outlined.Explore
             return TabOptions(
                 index = 1u,
-                title = stringResource(MR.strings.browse),
+                title = androidx.compose.ui.res.stringResource(eu.kanade.tachiyomi.R.string.nav_explore),
                 icon = rememberVectorPainter(icon),
             )
         }
@@ -99,6 +99,7 @@ data object DiscoveryTab : Tab {
     @Composable
     override fun Content() {
         val navigator = LocalNavigator.currentOrThrow
+        val tabNavigator = LocalTabNavigator.current
         val context = LocalContext.current
         val screenModel = rememberScreenModel { DiscoveryScreenModel() }
         val state by screenModel.state.collectAsState()
@@ -118,7 +119,16 @@ data object DiscoveryTab : Tab {
                         .fillMaxSize()
                         .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)),
                 ) {
-                    eu.kanade.presentation.theme.ContextualTopBar(title = "Discover")
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.weight(1f)) {
+                            eu.kanade.presentation.theme.ContextualTopBar(title = androidx.compose.ui.res.stringResource(eu.kanade.tachiyomi.R.string.nav_explore))
+                        }
+                        CinematicIconButton(
+                            icon = Icons.Outlined.Search,
+                            contentDescription = stringResource(MR.strings.action_search),
+                            onClick = { tabNavigator.current = SearchTab() },
+                        )
+                    }
                     // 1. Primary Category Chips
                     DiscoveryCategoryChipsRow(
                         selectedCategory = state.selectedCategory,
