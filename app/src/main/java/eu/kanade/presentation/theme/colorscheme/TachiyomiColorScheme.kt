@@ -6,31 +6,32 @@ import androidx.compose.ui.graphics.Color
 import eu.kanade.presentation.theme.CinematicTokens
 
 /**
- * Authoritative Yakusoku Cinematic Color Scheme.
- * Grounded in canonical Google Stitch tokens and Japanese Torii brand palette.
+ * Midnight Sakura semantic theme, mapped from Astryx color roles to Material 3.
+ * Astryx background-body/surface/card/text/accent roles map to Compose surfaces,
+ * content colors, and primary/secondary roles. Values stay centralized here.
  */
 internal object TachiyomiColorScheme : BaseColorScheme() {
 
     override val darkScheme = darkColorScheme(
-        primary = Color(0xFFC1C1FF), // #E85D75 (Yakusoku cinematic coral accent)
-        onPrimary = Color(0xFF1200A9), // #FFFFFF
-        primaryContainer = CinematicTokens.PrimaryCoral, // #E85D75
-        onPrimaryContainer = CinematicTokens.OnPrimaryContainer, // #5B0012
-        inversePrimary = Color(0xFF4849DA),
-        secondary = Color(0xFFB9C8DE),
-        onSecondary = Color(0xFF233143),
-        secondaryContainer = CinematicTokens.SecondaryContainer, // #381C24
-        onSecondaryContainer = CinematicTokens.OnSecondaryContainer, // #E7A3A6
-        tertiary = Color(0xFFD2BBFF), // #FFB800 (Star Gold)
-        onTertiary = Color(0xFF3F008E),
-        tertiaryContainer = Color(0xFF8848F9),
-        onTertiaryContainer = Color(0xFFFDF6FF),
-        background = CinematicTokens.Background, // #09090B (Deep Obsidian Dark)
-        onBackground = CinematicTokens.TextPrimary, // #F5F5F7 (Crisp high-contrast text)
-        surface = CinematicTokens.Surface, // #141418 (Cinematic dark surface)
-        onSurface = CinematicTokens.TextPrimary, // #F5F5F7
-        surfaceVariant = CinematicTokens.SurfaceContainerHighest, // #24242C
-        onSurfaceVariant = CinematicTokens.TextSecondary, // #A1A1AA (Secondary text)
+        primary = Color(0xFFCEBFFF),
+        onPrimary = Color(0xFF25164F),
+        primaryContainer = Color(0xFF473B70),
+        onPrimaryContainer = Color(0xFFF5F0FF),
+        inversePrimary = Color(0xFF604D98),
+        secondary = CinematicTokens.AccentGold,
+        onSecondary = Color(0xFF4A2032),
+        secondaryContainer = Color(0xFF512C3E),
+        onSecondaryContainer = Color(0xFFFFD9E6),
+        tertiary = Color(0xFFB6C8F4),
+        onTertiary = Color(0xFF1E2E55),
+        tertiaryContainer = Color(0xFF34466F),
+        onTertiaryContainer = Color(0xFFDCE2FF),
+        background = CinematicTokens.Background,
+        onBackground = CinematicTokens.TextPrimary,
+        surface = CinematicTokens.Surface,
+        onSurface = CinematicTokens.TextPrimary,
+        surfaceVariant = CinematicTokens.SurfaceContainerHighest,
+        onSurfaceVariant = CinematicTokens.TextSecondary,
         surfaceTint = CinematicTokens.PrimaryCoral,
         inverseSurface = CinematicTokens.TextPrimary,
         inverseOnSurface = CinematicTokens.Background,
@@ -38,36 +39,36 @@ internal object TachiyomiColorScheme : BaseColorScheme() {
         onError = Color(0xFF690005),
         errorContainer = Color(0xFF93000A),
         onErrorContainer = Color(0xFFFFDAD6),
-        outline = CinematicTokens.SubtleBorder, // #292930 (Subtle border/divider)
-        outlineVariant = CinematicTokens.OutlineVariant, // #40404C
-        surfaceContainerLowest = CinematicTokens.SurfaceContainerLowest, // #0C0C0E
-        surfaceContainerLow = Color(0xFF191B22),
-        surfaceContainer = CinematicTokens.SurfaceContainer, // #18181E
-        surfaceContainerHigh = CinematicTokens.ElevatedSurface, // #1C1C22
-        surfaceContainerHighest = CinematicTokens.SurfaceContainerHighest, // #24242C
+        outline = Color(0xFF535568),
+        outlineVariant = Color(0xFF383B4B),
+        surfaceContainerLowest = Color(0xFF090B11),
+        surfaceContainerLow = Color(0xFF10131C),
+        surfaceContainer = CinematicTokens.SurfaceContainer,
+        surfaceContainerHigh = CinematicTokens.ElevatedSurface,
+        surfaceContainerHighest = Color(0xFF333747),
     )
 
     override val lightScheme = lightColorScheme(
-        primary = Color(0xFF4849DA), // High-contrast Yakusoku Coral for light mode
+        primary = Color(0xFF604D98),
         onPrimary = Color(0xFFFFFFFF),
-        primaryContainer = Color(0xFFE1E0FF),
-        onPrimaryContainer = Color(0xFF07006C),
-        inversePrimary = Color(0xFFFFB4AB),
-        secondary = Color(0xFF536174), // Unread badge
-        onSecondary = Color(0xFFFFFFFF), // Unread badge text
-        secondaryContainer = Color(0xFFE1E0FF), // Navigation bar selector pill & progress indicator (remaining)
-        onSecondaryContainer = Color(0xFF0D1C2D), // Navigation bar selector icon
-        tertiary = Color(0xFF8B5000), // Downloaded / premiere badge
+        primaryContainer = Color(0xFFEAE2FF),
+        onPrimaryContainer = Color(0xFF25164F),
+        inversePrimary = Color(0xFFCEBFFF),
+        secondary = Color(0xFF89536A),
+        onSecondary = Color(0xFFFFFFFF),
+        secondaryContainer = Color(0xFFFFD9E6),
+        onSecondaryContainer = Color(0xFF351326),
+        tertiary = Color(0xFF4C5F89),
         onTertiary = Color(0xFFFFFFFF),
-        tertiaryContainer = Color(0xFFFFDDB3),
-        onTertiaryContainer = Color(0xFF2C1600),
-        background = Color(0xFFFBF8FF),
-        onBackground = Color(0xFF1B1B23),
-        surface = Color(0xFFFBF8FF),
-        onSurface = Color(0xFF1B1B23),
-        surfaceVariant = Color(0xFFE5E1F0), // Navigation bar background (ThemePrefWidget)
-        onSurfaceVariant = Color(0xFF484555),
-        surfaceTint = Color(0xFF4849DA),
+        tertiaryContainer = Color(0xFFDCE2FF),
+        onTertiaryContainer = Color(0xFF101F45),
+        background = Color(0xFFFAF8FF),
+        onBackground = Color(0xFF1A1B25),
+        surface = Color(0xFFFAF8FF),
+        onSurface = Color(0xFF1A1B25),
+        surfaceVariant = Color(0xFFE8E4F1),
+        onSurfaceVariant = Color(0xFF494858),
+        surfaceTint = Color(0xFF604D98),
         inverseSurface = Color(0xFF382E2E),
         inverseOnSurface = Color(0xFFFEEDEB),
         error = Color(0xFFBA1A1A),
@@ -75,7 +76,7 @@ internal object TachiyomiColorScheme : BaseColorScheme() {
         errorContainer = Color(0xFFFFDAD6),
         onErrorContainer = Color(0xFF410002),
         outline = Color(0xFF797586),
-        outlineVariant = Color(0xFFC9C4D5),
+        outlineVariant = Color(0xFFCAC5D6),
         surfaceContainerLowest = Color(0xFFFFFFFF),
         surfaceContainerLow = Color(0xFFF5F2FA),
         surfaceContainer = Color(0xFFEFECF4), // Navigation bar background
