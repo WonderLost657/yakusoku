@@ -306,9 +306,9 @@ object HomeScreen : Screen() {
                             .fillMaxHeight()
                             .padding(vertical = 4.dp, horizontal = 2.dp)
                             .clip(RoundedCornerShape(24.dp))
-                            .background(CinematicTokens.ElectricViolet.copy(alpha = 0.18f))
+                            .background(CinematicTokens.PrimaryCoral.copy(alpha = 0.18f))
                             .border(
-                                BorderStroke(1.dp, CinematicTokens.ElectricViolet.copy(alpha = 0.32f)),
+                                BorderStroke(1.dp, CinematicTokens.PrimaryCoral.copy(alpha = 0.32f)),
                                 RoundedCornerShape(24.dp),
                             ),
                     )
@@ -341,8 +341,8 @@ object HomeScreen : Screen() {
     ) {
         val pressSource = remember { MutableInteractionSource() }
         val tabTitle = tab.options.title
-        val activeColor = CinematicTokens.ElectricViolet
-        val inactiveColor = CinematicTokens.TextSecondary.copy(alpha = 0.70f)
+        val activeColor = CinematicTokens.PrimaryCoral
+        val inactiveColor = CinematicTokens.TextSecondary
         val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
 
         val contentColor by animateColorAsState(
