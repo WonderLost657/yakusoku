@@ -201,7 +201,6 @@ data object ScheduleTab : Tab {
                                     item(key = "premieres_header") {
                                         ScheduleSectionHeader(
                                             title = stringResource(AYMR.strings.schedule_premieres_title),
-                                            badgeText = "${state.premieres.size} PREMIERES",
                                         )
                                     }
                                     items(
@@ -220,7 +219,6 @@ data object ScheduleTab : Tab {
                                     item(key = "episodes_header") {
                                         ScheduleSectionHeader(
                                             title = stringResource(AYMR.strings.schedule_episodes_title),
-                                            badgeText = "${state.episodes.size} EPISODES",
                                         )
                                     }
                                     items(

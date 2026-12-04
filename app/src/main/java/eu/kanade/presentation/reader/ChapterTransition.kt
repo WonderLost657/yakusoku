@@ -228,31 +228,12 @@ private fun ChapterText(
         )
 
         Text(
-            text = buildAnnotatedString {
-                if (downloaded) {
-                    appendInlineContent(DOWNLOADED_ICON_ID)
-                    append(' ')
-                }
-                append(name)
-            },
+            text = name,
             fontSize = 20.sp,
             maxLines = 5,
             overflow = TextOverflow.Ellipsis,
             style = MaterialTheme.typography.titleLarge,
-            inlineContent = persistentMapOf(
-                DOWNLOADED_ICON_ID to InlineTextContent(
-                    Placeholder(
-                        width = 22.sp,
-                        height = 22.sp,
-                        placeholderVerticalAlign = PlaceholderVerticalAlign.Center,
-                    ),
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.CheckCircle,
-                        contentDescription = stringResource(MR.strings.label_downloaded),
-                    )
-                },
-            ),
+
         )
 
         scanlator?.let {
@@ -277,7 +258,6 @@ private val CardColor: CardColors
     )
 
 private val VerticalSpacerSize = 24.dp
-private const val DOWNLOADED_ICON_ID = "downloaded"
 
 private fun previewChapter(name: String, scanlator: String, chapterNumber: Double) = Chapter.create().copy(
     id = 0L,

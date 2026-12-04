@@ -13,7 +13,6 @@ import eu.kanade.domain.ui.model.NavStyle
 import eu.kanade.presentation.components.TabbedScreen
 import eu.kanade.presentation.util.Tab
 import eu.kanade.tachiyomi.R
-import eu.kanade.tachiyomi.ui.download.DownloadsTab
 import eu.kanade.tachiyomi.ui.main.MainActivity
 import eu.kanade.tachiyomi.ui.updates.anime.animeUpdatesTab
 import eu.kanade.tachiyomi.ui.updates.manga.mangaUpdatesTab
@@ -40,9 +39,6 @@ data object UpdatesTab : Tab {
                 icon = rememberAnimatedVectorPainter(image, isSelected),
             )
         }
-    override suspend fun onReselect(navigator: Navigator) {
-        navigator.push(DownloadsTab)
-    }
 
     @Composable
     override fun Content() {

@@ -40,7 +40,7 @@ class HistoryRemovalNavigationTest {
     }
     @Test fun unrelatedHomeRoutesKeepTheirIdentityAndArguments() {
         val routes = listOf(HomeScreen.Tab.Home, HomeScreen.Tab.Schedule, HomeScreen.Tab.Search("query"),
-            HomeScreen.Tab.AnimeLib(42), HomeScreen.Tab.More(true))
+            HomeScreen.Tab.AnimeLib(42), HomeScreen.Tab.More)
         routes.forEach { assertSame(it, it.withoutLegacyHistory()) }
     }
     @Test fun restoredVoyagerHistoryDestinationNormalizesToLibrary() {

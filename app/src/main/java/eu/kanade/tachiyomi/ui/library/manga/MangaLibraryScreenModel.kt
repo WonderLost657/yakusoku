@@ -153,7 +153,6 @@ class MangaLibraryScreenModel(
         ) { prefs, trackFilter ->
             (
                 listOf(
-                    prefs.filterDownloaded,
                     prefs.filterUnread,
                     prefs.filterStarted,
                     prefs.filterBookmarked,
@@ -177,9 +176,7 @@ class MangaLibraryScreenModel(
         trackingFilter: Map<Long, TriState>,
     ): MangaLibraryMap {
         val prefs = getLibraryItemPreferencesFlow().first()
-        val downloadedOnly = prefs.globalFilterDownloaded
         val skipOutsideReleasePeriod = prefs.skipOutsideReleasePeriod
-        val filterDownloaded = if (downloadedOnly) TriState.ENABLED_IS else prefs.filterDownloaded
         val filterUnread = prefs.filterUnread
         val filterStarted = prefs.filterStarted
         val filterBookmarked = prefs.filterBookmarked
@@ -191,14 +188,6 @@ class MangaLibraryScreenModel(
         val excludedTracks = trackingFilter.mapNotNull { if (it.value == TriState.ENABLED_NOT) it.key else null }
         val includedTracks = trackingFilter.mapNotNull { if (it.value == TriState.ENABLED_IS) it.key else null }
         val trackFiltersIsIgnored = includedTracks.isEmpty() && excludedTracks.isEmpty()
-
-        val filterFnDownloaded: (MangaLibraryItem) -> Boolean = {
-            applyFilter(filterDownloaded) {
-                it.libraryManga.manga.isLocal() ||
-                    it.downloadCount > 0 ||
-                    downloadManager.getDownloadCount(it.libraryManga.manga) > 0
-            }
-        }
 
         val filterFnUnread: (MangaLibraryItem) -> Boolean = {
             applyFilter(filterUnread) { it.libraryManga.unreadCount > 0 }
@@ -238,8 +227,7 @@ class MangaLibraryScreenModel(
         }
 
         val filterFn: (MangaLibraryItem) -> Boolean = {
-            filterFnDownloaded(it) &&
-                filterFnUnread(it) &&
+            filterFnUnread(it) &&
                 filterFnStarted(it) &&
                 filterFnBookmarked(it) &&
                 filterFnCompleted(it) &&

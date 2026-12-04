@@ -749,11 +749,7 @@ private fun SharedMangaBottomActionMenu(
         }.takeIf {
             onDownloadChapter != null && selected.fastAny { it.downloadState != MangaDownload.State.DOWNLOADED }
         },
-        onDeleteClicked = {
-            onMultiDeleteClicked(selected.fastMap { it.chapter })
-        }.takeIf {
-            selected.fastAny { it.downloadState == MangaDownload.State.DOWNLOADED }
-        },
+        onDeleteClicked = null,
         isManga = true,
     )
 }
@@ -808,11 +804,13 @@ private fun LazyListScope.sharedChapterItems(
                     read = item.chapter.read,
                     bookmark = item.chapter.bookmark,
                     selected = item.selected,
-                    downloadIndicatorEnabled = !isAnyChapterSelected && !manga.isLocal(),
+                    downloadIndicatorEnabled = false,
                     downloadStateProvider = { item.downloadState },
                     downloadProgressProvider = { item.downloadProgress },
-                    chapterSwipeStartAction = chapterSwipeStartAction,
-                    chapterSwipeEndAction = chapterSwipeEndAction,
+                    chapterSwipeStartAction = chapterSwipeStartAction.takeUnless { it == LibraryPreferences.ChapterSwipeAction.Download }
+                        ?: LibraryPreferences.ChapterSwipeAction.Disabled,
+                    chapterSwipeEndAction = chapterSwipeEndAction.takeUnless { it == LibraryPreferences.ChapterSwipeAction.Download }
+                        ?: LibraryPreferences.ChapterSwipeAction.Disabled,
                     onLongClick = {
                         onChapterSelected(item, !item.selected, true, true)
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)

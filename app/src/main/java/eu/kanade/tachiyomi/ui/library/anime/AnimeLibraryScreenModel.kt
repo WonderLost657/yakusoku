@@ -14,7 +14,6 @@ import eu.kanade.core.preference.PreferenceMutableState
 import eu.kanade.core.preference.asState
 import eu.kanade.core.util.fastFilterNot
 import eu.kanade.core.util.fastPartition
-import eu.kanade.domain.base.BasePreferences
 import eu.kanade.domain.entries.anime.interactor.UpdateAnime
 import eu.kanade.domain.items.episode.interactor.SetSeenStatus
 import eu.kanade.presentation.components.SEARCH_DEBOUNCE_MILLIS
@@ -23,7 +22,6 @@ import eu.kanade.tachiyomi.animesource.model.SAnime
 import eu.kanade.tachiyomi.animesource.online.AnimeHttpSource
 import eu.kanade.tachiyomi.data.cache.AnimeBackgroundCache
 import eu.kanade.tachiyomi.data.cache.AnimeCoverCache
-import eu.kanade.tachiyomi.data.download.anime.AnimeDownloadCache
 import eu.kanade.tachiyomi.data.download.anime.AnimeDownloadManager
 import eu.kanade.tachiyomi.data.track.TrackerManager
 import eu.kanade.tachiyomi.util.episode.getNextUnseen
@@ -87,13 +85,11 @@ class AnimeLibraryScreenModel(
     private val setSeenStatus: SetSeenStatus = Injekt.get(),
     private val updateAnime: UpdateAnime = Injekt.get(),
     private val setAnimeCategories: SetAnimeCategories = Injekt.get(),
-    private val preferences: BasePreferences = Injekt.get(),
     private val libraryPreferences: LibraryPreferences = Injekt.get(),
     private val coverCache: AnimeCoverCache = Injekt.get(),
     private val backgroundCache: AnimeBackgroundCache = Injekt.get(),
     private val sourceManager: AnimeSourceManager = Injekt.get(),
     private val downloadManager: AnimeDownloadManager = Injekt.get(),
-    private val downloadCache: AnimeDownloadCache = Injekt.get(),
     private val trackerManager: TrackerManager = Injekt.get(),
 ) : StateScreenModel<AnimeLibraryScreenModel.State>(State()) {
 
@@ -108,8 +104,7 @@ class AnimeLibraryScreenModel(
                 getLibraryFlow(),
                 getTracksPerAnime.subscribe(),
                 getTrackingFilterFlow(),
-                downloadCache.changes,
-            ) { searchQuery, library, tracks, trackingFilter, _ ->
+            ) { searchQuery, library, tracks, trackingFilter ->
                 library
                     .applyFilters(tracks, trackingFilter)
                     .applySort(tracks, trackingFilter.keys)
@@ -153,7 +148,6 @@ class AnimeLibraryScreenModel(
         ) { prefs, trackFilter ->
             (
                 listOf(
-                    prefs.filterDownloaded,
                     prefs.filterUnseen,
                     prefs.filterStarted,
                     prefs.filterBookmarked,
@@ -177,9 +171,7 @@ class AnimeLibraryScreenModel(
         trackingFilter: Map<Long, TriState>,
     ): AnimeLibraryMap {
         val prefs = getAnimelibItemPreferencesFlow().first()
-        val downloadedOnly = prefs.globalFilterDownloaded
         val skipOutsideReleasePeriod = prefs.skipOutsideReleasePeriod
-        val filterDownloaded = if (downloadedOnly) TriState.ENABLED_IS else prefs.filterDownloaded
         val filterUnseen = prefs.filterUnseen
         val filterStarted = prefs.filterStarted
         val filterBookmarked = prefs.filterBookmarked
@@ -191,14 +183,6 @@ class AnimeLibraryScreenModel(
         val excludedTracks = trackingFilter.mapNotNull { if (it.value == TriState.ENABLED_NOT) it.key else null }
         val includedTracks = trackingFilter.mapNotNull { if (it.value == TriState.ENABLED_IS) it.key else null }
         val trackFiltersIsIgnored = includedTracks.isEmpty() && excludedTracks.isEmpty()
-
-        val filterFnDownloaded: (AnimeLibraryItem) -> Boolean = {
-            applyFilter(filterDownloaded) {
-                it.libraryAnime.anime.isLocal() ||
-                    it.downloadCount > 0 ||
-                    downloadManager.getDownloadCount(it.libraryAnime.anime) > 0
-            }
-        }
 
         val filterFnUnseen: (AnimeLibraryItem) -> Boolean = {
             applyFilter(filterUnseen) { it.libraryAnime.unseenCount > 0 }
@@ -238,8 +222,7 @@ class AnimeLibraryScreenModel(
         }
 
         val filterFn: (AnimeLibraryItem) -> Boolean = {
-            filterFnDownloaded(it) &&
-                filterFnUnseen(it) &&
+            filterFnUnseen(it) &&
                 filterFnStarted(it) &&
                 filterFnBookmarked(it) &&
                 filterFnCompleted(it) &&
@@ -338,14 +321,11 @@ class AnimeLibraryScreenModel(
 
     private fun getAnimelibItemPreferencesFlow(): Flow<ItemPreferences> {
         return combine(
-            libraryPreferences.downloadBadge().changes(),
             libraryPreferences.unreadBadge().changes(),
             libraryPreferences.localBadge().changes(),
             libraryPreferences.languageBadge().changes(),
             libraryPreferences.autoUpdateItemRestrictions().changes(),
 
-            preferences.downloadedOnly().changes(),
-            libraryPreferences.filterDownloadedAnime().changes(),
             libraryPreferences.filterUnseen().changes(),
             libraryPreferences.filterStartedAnime().changes(),
             libraryPreferences.filterBookmarkedAnime().changes(),
@@ -353,18 +333,15 @@ class AnimeLibraryScreenModel(
             libraryPreferences.filterIntervalCustom().changes(),
             transform = {
                 ItemPreferences(
-                    downloadBadge = it[0] as Boolean,
-                    unseenBadge = it[1] as Boolean,
-                    localBadge = it[2] as Boolean,
-                    languageBadge = it[3] as Boolean,
-                    skipOutsideReleasePeriod = LibraryPreferences.ENTRY_OUTSIDE_RELEASE_PERIOD in (it[4] as Set<*>),
-                    globalFilterDownloaded = it[5] as Boolean,
-                    filterDownloaded = it[6] as TriState,
-                    filterUnseen = it[7] as TriState,
-                    filterStarted = it[8] as TriState,
-                    filterBookmarked = it[9] as TriState,
-                    filterCompleted = it[10] as TriState,
-                    filterIntervalCustom = it[11] as TriState,
+                    unseenBadge = it[0] as Boolean,
+                    localBadge = it[1] as Boolean,
+                    languageBadge = it[2] as Boolean,
+                    skipOutsideReleasePeriod = LibraryPreferences.ENTRY_OUTSIDE_RELEASE_PERIOD in (it[3] as Set<*>),
+                    filterUnseen = it[4] as TriState,
+                    filterStarted = it[5] as TriState,
+                    filterBookmarked = it[6] as TriState,
+                    filterCompleted = it[7] as TriState,
+                    filterIntervalCustom = it[8] as TriState,
                 )
             },
         )
@@ -377,18 +354,12 @@ class AnimeLibraryScreenModel(
         val animelibAnimesFlow = combine(
             getLibraryAnime.subscribe(),
             getAnimelibItemPreferencesFlow(),
-            downloadCache.changes,
-        ) { animelibAnimeList, prefs, _ ->
+        ) { animelibAnimeList, prefs ->
             animelibAnimeList
                 .map { animelibAnime ->
                     // Display mode based on user preference: take it from global library setting or category
                     AnimeLibraryItem(
                         animelibAnime,
-                        downloadCount = if (prefs.downloadBadge) {
-                            downloadManager.getDownloadCount(animelibAnime.anime).toLong()
-                        } else {
-                            0
-                        },
                         unseenCount = if (prefs.unseenBadge) animelibAnime.unseenCount else 0,
                         isLocal = if (prefs.localBadge) animelibAnime.anime.isLocal() else false,
                         sourceLanguage = if (prefs.languageBadge) {
@@ -445,7 +416,7 @@ class AnimeLibraryScreenModel(
     }
 
     suspend fun getNextUnseenEpisode(anime: Anime): Episode? {
-        return getEpisodesByAnimeId.await(anime.id).getNextUnseen(anime, downloadManager)
+        return getEpisodesByAnimeId.await(anime.id).getNextUnseen(anime)
     }
 
     /**
@@ -695,14 +666,11 @@ class AnimeLibraryScreenModel(
 
     @Immutable
     private data class ItemPreferences(
-        val downloadBadge: Boolean,
         val unseenBadge: Boolean,
         val localBadge: Boolean,
         val languageBadge: Boolean,
         val skipOutsideReleasePeriod: Boolean,
 
-        val globalFilterDownloaded: Boolean,
-        val filterDownloaded: TriState,
         val filterUnseen: TriState,
         val filterStarted: TriState,
         val filterBookmarked: TriState,

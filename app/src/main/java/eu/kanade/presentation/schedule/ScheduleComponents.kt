@@ -323,65 +323,49 @@ internal fun ScheduleEpisodeContent(
     modifier: Modifier = Modifier,
     feedback: @Composable () -> Unit,
 ) {
-    Row(
-        modifier = modifier.fillMaxWidth()
-            .padding(horizontal = CinematicTokens.ScreenPaddingHorizontal, vertical = CinematicTokens.SpacingTiny)
-            .clip(RoundedCornerShape(CinematicTokens.CompactCardRadius))
-            .border(
-                1.dp,
-                CinematicTokens.specularBorderBrush(highlightAlpha = 0.25f, baseAlpha = 0.05f),
-                RoundedCornerShape(CinematicTokens.CompactCardRadius),
-            )
-            .background(CinematicTokens.GlassSurface)
-            .cinematicCardAction(item.title, onClick)
-            .padding(CinematicTokens.CompactCardPadding),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(CinematicTokens.SpacingSmall),
+    Column(
+        modifier = modifier.fillMaxWidth().padding(horizontal = CinematicTokens.ScreenPaddingHorizontal),
     ) {
-        AsyncImage(
-            model = item.coverUrl,
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            filterQuality = FilterQuality.Medium,
-            modifier = Modifier.size(CinematicTokens.ScheduleThumbnailWidth, CinematicTokens.ScheduleThumbnailHeight)
-                .clip(CinematicTokens.ShapePoster).background(CinematicTokens.SurfaceContainerHighest),
-        )
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(CinematicTokens.SpacingTiny)) {
-            Text(
-                text = item.title,
-                style = CinematicTokens.AnimeTitleMediumStyle.copy(fontSize = 14.sp),
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
+        Row(
+            modifier = Modifier.fillMaxWidth().cinematicCardAction(item.title, onClick).padding(vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Column(modifier = Modifier.width(68.dp)) {
+                Text(
+                    text = item.formattedTime,
+                    style = CinematicTokens.LabelLargeStyle.copy(fontFeatureSettings = "tnum"),
+                    color = CinematicTokens.PrimaryCoral,
+                )
+                Text(
+                    text = item.countdownText,
+                    style = CinematicTokens.BodySmallStyle,
+                    color = CinematicTokens.TextSecondary,
+                )
+            }
+            AsyncImage(
+                model = item.coverUrl,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.size(44.dp, 64.dp)
+                    .clip(CinematicTokens.ShapeSmall).background(CinematicTokens.SurfaceContainerHighest),
             )
-            Text(
-                text = "Episode ${item.episode}" + if (item.isPremiere) " • Premiere" else "",
-                style = CinematicTokens.BodySmallStyle.copy(fontSize = 12.sp),
-                color = CinematicTokens.TextSecondary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                text = androidx.compose.ui.text.buildAnnotatedString {
-                    append("${item.formattedTime} • ")
-
-                    val countdownStart = length
-                    append(item.countdownText)
-
-                    addStyle(
-                        style = androidx.compose.ui.text.SpanStyle(
-                            fontWeight =
-                                androidx.compose.ui.text.font.FontWeight.SemiBold,
-                        ),
-                        start = countdownStart,
-                        end = length,
-                    )
-                },
-                style = CinematicTokens.BodySmallStyle.copy(fontSize = 12.sp, color = CinematicTokens.TextSecondary),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    text = item.title,
+                    style = CinematicTokens.LabelLargeStyle,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = "Episode ${item.episode}" + if (item.isPremiere) " · Premiere" else "",
+                    style = CinematicTokens.BodySmallStyle.copy(fontFeatureSettings = "tnum"),
+                    color = CinematicTokens.TextSecondary,
+                )
+            }
+            feedback()
         }
-        feedback()
+        androidx.compose.material3.HorizontalDivider(color = CinematicTokens.SubtleBorder)
     }
 }
 

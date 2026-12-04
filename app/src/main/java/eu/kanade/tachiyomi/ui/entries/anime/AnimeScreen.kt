@@ -275,7 +275,6 @@ class AnimeScreen(
             AnimeScreenModel.Dialog.SeasonSettingsSheet -> SeasonSettingsDialog(
                 onDismissRequest = onDismissRequest,
                 anime = successState.anime,
-                onDownloadFilterChanged = screenModel::setSeasonDownloadedFilter,
                 onUnseenFilterChanged = screenModel::setSeasonUnseenFilter,
                 onStartedFilterChanged = screenModel::setSeasonStartedFilter,
                 onCompletedFilterChanged = screenModel::setSeasonCompletedFilter,
@@ -284,7 +283,6 @@ class AnimeScreen(
                 onSortModeChanged = screenModel::setSeasonSorting,
                 onDisplayGridModeChanged = screenModel::setSeasonDisplayGridMode,
                 onDisplayGridSizeChanged = screenModel::setSeasonDisplayGridSize,
-                onOverlayDownloadedChanged = screenModel::setSeasonDownloadOverlay,
                 onOverlayUnseenChanged = screenModel::setSeasonUnseenOverlay,
                 onOverlayLocalChanged = screenModel::setSeasonLocalOverlay,
                 onOverlayLangChanged = screenModel::setSeasonLangOverlay,

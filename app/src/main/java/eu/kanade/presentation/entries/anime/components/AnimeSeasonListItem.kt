@@ -4,7 +4,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import aniyomi.domain.anime.SeasonAnime
 import aniyomi.domain.anime.SeasonDisplayMode
-import eu.kanade.presentation.library.components.DownloadsBadge
 import eu.kanade.presentation.library.components.EntryComfortableGridItem
 import eu.kanade.presentation.library.components.EntryCompactGridItem
 import eu.kanade.presentation.library.components.EntryListItem
@@ -48,7 +47,6 @@ fun AnimeSeasonListItem(
                     lastModified = itemAnime.coverLastModified,
                 ),
                 coverBadgeStart = {
-                    DownloadsBadge(count = item.downloadCount)
                     UnviewedBadge(count = item.unseenCount)
                 },
                 coverBadgeEnd = {
@@ -77,7 +75,6 @@ fun AnimeSeasonListItem(
                     lastModified = itemAnime.coverLastModified,
                 ),
                 coverBadgeStart = {
-                    DownloadsBadge(count = item.downloadCount)
                     UnviewedBadge(count = item.unseenCount)
                 },
                 coverBadgeEnd = {
@@ -106,7 +103,6 @@ fun AnimeSeasonListItem(
                     lastModified = itemAnime.coverLastModified,
                 ),
                 badge = {
-                    DownloadsBadge(count = item.downloadCount)
                     UnviewedBadge(count = item.unseenCount)
                     LanguageBadge(
                         isLocal = item.isLocal,

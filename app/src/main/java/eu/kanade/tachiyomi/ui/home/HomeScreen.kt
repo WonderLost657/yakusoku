@@ -34,6 +34,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.border
@@ -78,7 +79,6 @@ import eu.kanade.presentation.theme.CinematicTokens
 import eu.kanade.presentation.util.Screen
 import eu.kanade.presentation.util.isTabletUi
 import eu.kanade.tachiyomi.ui.discovery.DiscoveryTab
-import eu.kanade.tachiyomi.ui.download.DownloadsTab
 import eu.kanade.tachiyomi.ui.entries.anime.AnimeScreen
 import eu.kanade.tachiyomi.ui.library.anime.AnimeLibraryTab
 import eu.kanade.tachiyomi.ui.more.MoreTab
@@ -186,7 +186,7 @@ object HomeScreen : Screen() {
                                     exit = slideOutVertically(targetOffsetY = { it }) + fadeOut(),
                                     modifier = Modifier.fillMaxWidth(),
                                 ) {
-                                    StitchNavigationBar(
+                                    YakusokuNavigationBar(
                                         tabs = navStyle.tabs,
                                         currentTab = tabNavigator.current,
                                         onSelectTab = { tab ->
@@ -237,9 +237,6 @@ object HomeScreen : Screen() {
                         if (it is Tab.AnimeLib && it.animeIdToOpen != null) {
                             navigator.push(AnimeScreen(it.animeIdToOpen))
                         }
-                        if (it is Tab.More && it.toDownloads) {
-                            navigator.push(DownloadsTab)
-                        }
                     }
                 }
             }
@@ -250,165 +247,46 @@ object HomeScreen : Screen() {
         tab::class == current::class || (tab == DiscoveryTab && current is SearchTab)
 
     @Composable
-    private fun StitchNavigationBar(
+    private fun YakusokuNavigationBar(
         tabs: List<eu.kanade.presentation.util.Tab>,
         currentTab: cafe.adriel.voyager.navigator.tab.Tab,
         onSelectTab: (eu.kanade.presentation.util.Tab) -> Unit,
         modifier: Modifier = Modifier,
     ) {
-        val dockShape = RoundedCornerShape(32.dp)
-        val selectedIndex = tabs.indexOfFirst { isSelectedTab(it, currentTab) }.coerceAtLeast(0)
-
-        Box(
-            modifier = modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 6.dp)
-                .navigationBarsPadding(),
-            contentAlignment = Alignment.Center,
+        Surface(
+            modifier = modifier.fillMaxWidth(),
+            color = MaterialTheme.colorScheme.surface,
         ) {
-            Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(64.dp)
-                    .shadow(
-                        elevation = 16.dp,
-                        shape = dockShape,
-                        ambientColor = Color.Black,
-                        spotColor = CinematicTokens.ElectricViolet.copy(alpha = 0.25f),
-                    ),
-                shape = dockShape,
-                color = CinematicTokens.GlassDockSurface,
-                border = BorderStroke(
-                    1.dp,
-                    CinematicTokens.specularBorderBrush(
-                        highlightAlpha = 0.35f,
-                        baseAlpha = 0.08f,
-                        accentAlpha = 0.30f,
-                    ),
-                ),
-            ) {
-                BoxWithConstraints(
-                    modifier = Modifier.fillMaxSize().padding(horizontal = 4.dp),
+            Column {
+                androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                Row(
+                    modifier = Modifier.fillMaxWidth().navigationBarsPadding().selectableGroup(),
                 ) {
-                    val tabCount = tabs.size.coerceAtLeast(1)
-                    val tabWidth = maxWidth / tabCount
-                    val animatedOffset by animateDpAsState(
-                        targetValue = tabWidth * selectedIndex,
-                        animationSpec = CinematicTokens.springPlayful(),
-                        label = "dockGliderOffset",
-                    )
-
-                    // Kinetic morphing/gliding selection capsule
-                    Box(
-                        modifier = Modifier
-                            .offset(x = animatedOffset)
-                            .width(tabWidth)
-                            .fillMaxHeight()
-                            .padding(vertical = 4.dp, horizontal = 2.dp)
-                            .clip(RoundedCornerShape(24.dp))
-                            .background(CinematicTokens.PrimaryCoral.copy(alpha = 0.18f))
-                            .border(
-                                BorderStroke(1.dp, CinematicTokens.PrimaryCoral.copy(alpha = 0.32f)),
-                                RoundedCornerShape(24.dp),
-                            ),
-                    )
-
-                    Row(
-                        modifier = Modifier.fillMaxSize().selectableGroup(),
-                        horizontalArrangement = Arrangement.SpaceEvenly,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        tabs.forEach { tab ->
-                            FloatingDockItem(
-                                tab = tab,
-                                selected = isSelectedTab(tab, currentTab),
-                                onClick = { onSelectTab(tab) },
-                                modifier = Modifier.weight(1f),
+                    tabs.forEach { tab ->
+                        val selected = isSelectedTab(tab, currentTab)
+                        val active = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .selectable(selected = selected, role = Role.Tab, onClick = { onSelectTab(tab) })
+                                .padding(bottom = 8.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Box(
+                                Modifier.width(24.dp).height(2.dp).background(if (selected) active else Color.Transparent),
+                            )
+                            CompositionLocalProvider(LocalContentColor provides active) { NavigationIconItem(tab) }
+                            Text(
+                                text = tab.options.title,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = active,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
                         }
                     }
                 }
-            }
-        }
-    }
-
-    @Composable
-    private fun FloatingDockItem(
-        tab: eu.kanade.presentation.util.Tab,
-        selected: Boolean,
-        onClick: () -> Unit,
-        modifier: Modifier = Modifier,
-    ) {
-        val pressSource = remember { MutableInteractionSource() }
-        val tabTitle = tab.options.title
-        val activeColor = CinematicTokens.PrimaryCoral
-        val inactiveColor = CinematicTokens.TextSecondary
-        val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
-
-        val contentColor by animateColorAsState(
-            targetValue = if (selected) activeColor else inactiveColor,
-            animationSpec = CinematicTokens.fastTween(),
-            label = "navigationItemColor",
-        )
-
-        val iconScale by animateFloatAsState(
-            targetValue = if (selected) 1.08f else 1.0f,
-            animationSpec = CinematicTokens.springPlayful(),
-            label = "dockIconScale",
-        )
-
-        val itemPillShape = RoundedCornerShape(24.dp)
-
-        Box(
-            modifier = modifier
-                .fillMaxHeight()
-                .padding(vertical = 4.dp, horizontal = 2.dp)
-                .cinematicPressFeedback(pressSource, pressScale = 0.95f)
-                .clip(itemPillShape)
-                .clickable(
-                    interactionSource = pressSource,
-                    indication = androidx.compose.material3.ripple(bounded = true, color = activeColor),
-                    role = Role.Tab,
-                    onClick = {
-                        runCatching {
-                            haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
-                        }
-                        onClick()
-                    },
-                )
-                .semantics {
-                    this.selected = selected
-                    this.contentDescription = tabTitle
-                },
-            contentAlignment = Alignment.Center,
-        ) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
-            ) {
-                Box(
-                    modifier = Modifier.graphicsLayer {
-                        scaleX = iconScale
-                        scaleY = iconScale
-                    },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    CompositionLocalProvider(LocalContentColor provides contentColor) {
-                        NavigationIconItem(tab)
-                    }
-                }
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = tabTitle,
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontSize = 11.sp,
-                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                        letterSpacing = 0.2.sp,
-                    ),
-                    color = contentColor,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
             }
         }
     }
@@ -432,11 +310,7 @@ object HomeScreen : Screen() {
             label = {
                 Text(
                     text = tab.options.title,
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        letterSpacing = 0.5.sp,
-                    ),
+                    style = MaterialTheme.typography.labelMedium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -513,6 +387,6 @@ object HomeScreen : Screen() {
         data object History : Tab
         data object Discovery : Tab
         data class Browse(val toExtensions: Boolean = false, val anime: Boolean = false) : Tab
-        data class More(val toDownloads: Boolean) : Tab
+        data object More : Tab
     }
 }

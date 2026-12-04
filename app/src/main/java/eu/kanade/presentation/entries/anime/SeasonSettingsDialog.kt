@@ -17,8 +17,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import aniyomi.domain.anime.SeasonDisplayMode
-import eu.kanade.domain.base.BasePreferences
-import eu.kanade.domain.entries.anime.model.seasonDownloadedFilter
 import eu.kanade.presentation.components.TabbedDialog
 import eu.kanade.presentation.components.TabbedDialogPaddings
 import kotlinx.collections.immutable.persistentListOf
@@ -35,8 +33,6 @@ import tachiyomi.presentation.core.components.SliderItem
 import tachiyomi.presentation.core.components.SortItem
 import tachiyomi.presentation.core.components.TriStateItem
 import tachiyomi.presentation.core.i18n.stringResource
-import uy.kohesive.injekt.Injekt
-import uy.kohesive.injekt.api.get
 
 @Composable
 fun SeasonSettingsDialog(
@@ -44,7 +40,6 @@ fun SeasonSettingsDialog(
     anime: Anime? = null,
 
     // Filter page
-    onDownloadFilterChanged: (TriState) -> Unit,
     onUnseenFilterChanged: (TriState) -> Unit,
     onStartedFilterChanged: (TriState) -> Unit,
     onCompletedFilterChanged: (TriState) -> Unit,
@@ -57,7 +52,6 @@ fun SeasonSettingsDialog(
     // Display page
     onDisplayGridModeChanged: (SeasonDisplayMode) -> Unit,
     onDisplayGridSizeChanged: (Int) -> Unit,
-    onOverlayDownloadedChanged: (Boolean) -> Unit,
     onOverlayUnseenChanged: (Boolean) -> Unit,
     onOverlayLocalChanged: (Boolean) -> Unit,
     onOverlayLangChanged: (Boolean) -> Unit,
@@ -76,7 +70,6 @@ fun SeasonSettingsDialog(
         )
     }
 
-    val downloadedOnly = remember { Injekt.get<BasePreferences>().downloadedOnly().get() }
 
     TabbedDialog(
         onDismissRequest = onDismissRequest,
@@ -103,9 +96,6 @@ fun SeasonSettingsDialog(
             when (page) {
                 0 -> {
                     SeasonFilterPage(
-                        downloadFilter = anime?.seasonDownloadedFilter ?: TriState.DISABLED,
-                        onDownloadFilterChanged = onDownloadFilterChanged
-                            .takeUnless { downloadedOnly },
                         unseenFilter = anime?.seasonUnseenFilter ?: TriState.DISABLED,
                         onUnseenFilterChanged = onUnseenFilterChanged,
                         startedFilter = anime?.seasonStartedFilter ?: TriState.DISABLED,
@@ -131,8 +121,6 @@ fun SeasonSettingsDialog(
                         displayGridModeChange = onDisplayGridModeChanged,
                         displayGridModeSize = anime?.seasonDisplayGridSize ?: 0,
                         displayGridModeSizeChange = onDisplayGridSizeChanged,
-                        overlayDownloaded = anime?.seasonDownloadedOverlay ?: false,
-                        overlayDownloadedChange = onOverlayDownloadedChanged,
                         overlayUnseen = anime?.seasonUnseenOverlay ?: true,
                         overlayUnseenChange = onOverlayUnseenChanged,
                         overlayLocal = anime?.seasonLocalOverlay ?: true,
@@ -152,8 +140,6 @@ fun SeasonSettingsDialog(
 
 @Composable
 private fun ColumnScope.SeasonFilterPage(
-    downloadFilter: TriState,
-    onDownloadFilterChanged: ((TriState) -> Unit)?,
     unseenFilter: TriState,
     onUnseenFilterChanged: (TriState) -> Unit,
     startedFilter: TriState,
@@ -165,11 +151,6 @@ private fun ColumnScope.SeasonFilterPage(
     fillermarkedFilter: TriState,
     onFillermarkedFilterChanged: (TriState) -> Unit,
 ) {
-    TriStateItem(
-        label = stringResource(MR.strings.label_downloaded),
-        state = downloadFilter,
-        onClick = onDownloadFilterChanged,
-    )
     TriStateItem(
         label = stringResource(AYMR.strings.action_filter_unseen),
         state = unseenFilter,
@@ -233,8 +214,6 @@ private fun ColumnScope.SeasonDisplayPage(
     displayGridModeChange: (SeasonDisplayMode) -> Unit,
     displayGridModeSize: Int,
     displayGridModeSizeChange: (Int) -> Unit,
-    overlayDownloaded: Boolean,
-    overlayDownloadedChange: (Boolean) -> Unit,
     overlayUnseen: Boolean,
     overlayUnseenChange: (Boolean) -> Unit,
     overlayLocal: Boolean,
@@ -285,14 +264,6 @@ private fun ColumnScope.SeasonDisplayPage(
     }
 
     HeadingItem(MR.strings.overlay_header)
-    LabeledCheckbox(
-        label = stringResource(AYMR.strings.action_display_download_badge_anime),
-        checked = overlayDownloaded,
-        onCheckedChange = overlayDownloadedChange,
-        modifier = Modifier.padding(
-            horizontal = SettingsItemsPaddings.Horizontal,
-        ),
-    )
     LabeledCheckbox(
         label = stringResource(AYMR.strings.action_display_unseen_badge),
         checked = overlayUnseen,

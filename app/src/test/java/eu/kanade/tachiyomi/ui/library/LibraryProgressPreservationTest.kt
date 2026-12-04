@@ -2,7 +2,6 @@ package eu.kanade.tachiyomi.ui.library
 
 import eu.kanade.domain.base.BasePreferences
 import eu.kanade.domain.items.episode.interactor.SetSeenStatus
-import eu.kanade.tachiyomi.data.download.anime.AnimeDownloadCache
 import eu.kanade.tachiyomi.data.track.TrackerManager
 import eu.kanade.tachiyomi.ui.library.anime.AnimeLibraryScreenModel
 import io.mockk.*
@@ -52,12 +51,10 @@ class LibraryProgressPreservationTest {
             val getLibrary = mockk<GetLibraryAnime>(); every { getLibrary.subscribe() } returns library
             val getCategories = mockk<GetVisibleAnimeCategories>(); every { getCategories.subscribe() } returns categories
             val tracks = mockk<GetTracksPerAnime>(); every { tracks.subscribe() } returns flowOf(emptyMap())
-            val downloads = mockk<AnimeDownloadCache>(); every { downloads.changes } returns MutableSharedFlow<Unit>(replay = 1).also { it.tryEmit(Unit) }
-            Injekt.addSingleton<AnimeDownloadCache>(downloads)
             val trackers = mockk<TrackerManager>(); every { trackers.loggedInTrackersFlow() } returns flowOf(emptyList())
             model = ScreenModelStore.getOrPut(holder, null) { AnimeLibraryScreenModel(getLibrary, getCategories, tracks, mockk(relaxed = true), seen,
-                mockk(relaxed = true), mockk(relaxed = true), base, preferences, mockk(relaxed = true), mockk(relaxed = true),
-                source, mockk(relaxed = true), downloads, trackers) }
+                mockk(relaxed = true), mockk(relaxed = true), preferences, mockk(relaxed = true), mockk(relaxed = true),
+                source, mockk(relaxed = true), trackers) }
         }
         suspend fun ready(predicate: () -> Boolean = { !model.state.value.isLoading }) {
             withTimeout(5000) { while (!predicate()) delay(10) }
@@ -81,6 +78,12 @@ class LibraryProgressPreservationTest {
         h.categories.value = listOf(h.categories.value.single().copy(flags = AnimeLibrarySort(
             AnimeLibrarySort.Type.Alphabetical, AnimeLibrarySort.Direction.Descending).flag))
         h.ready { h.titles() == listOf("Zulu", "Alpha") }
+    }
+    @Test fun `saved download filter does not hide streaming titles`() = check { h ->
+        h.preferences.filterDownloadedAnime().set(TriState.ENABLED_IS)
+        h.model.search("Alpha")
+        h.ready { h.titles() == listOf("Alpha") }
+        assertFalse(h.model.state.value.hasActiveFilters)
     }
     @Test fun `library management selection still marks episodes through existing service`() = check { h ->
         val anime = h.library.value.first()

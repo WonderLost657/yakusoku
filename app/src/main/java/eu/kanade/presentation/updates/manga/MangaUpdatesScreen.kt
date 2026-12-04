@@ -128,14 +128,8 @@ private fun MangaUpdatesBottomBar(
         onMarkAsUnviewedClicked = {
             onMultiMarkAsReadClicked(selected, false)
         }.takeIf { selected.fastAny { it.update.read || it.update.lastPageRead > 0L } },
-        onDownloadClicked = {
-            onDownloadChapter(selected, ChapterDownloadAction.START)
-        }.takeIf {
-            selected.fastAny { it.downloadStateProvider() != MangaDownload.State.DOWNLOADED }
-        },
-        onDeleteClicked = {
-            onMultiDeleteClicked(selected)
-        }.takeIf { selected.fastAny { it.downloadStateProvider() == MangaDownload.State.DOWNLOADED } },
+        onDownloadClicked = null,
+        onDeleteClicked = null,
         isManga = true,
     )
 }
