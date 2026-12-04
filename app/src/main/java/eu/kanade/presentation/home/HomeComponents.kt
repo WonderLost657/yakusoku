@@ -283,42 +283,14 @@ fun AnimeHeroSlide(
                 item.title,
                 style = CinematicTokens.DisplayHeroMobileStyle,
                 color = CinematicTokens.TextPrimary,
+                modifier = Modifier.clickable(onClick = onDetailsClick),
             )
-            Row(
-                modifier = Modifier.padding(top = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                if (!item.format.isNullOrBlank()) {
-                    CinematicBadge(
-                        text = item.format,
-                        variant = CinematicBadgeVariant.Outline,
-                    )
-                }
-                if (!item.year.isNullOrBlank()) {
-                    CinematicBadge(
-                        text = item.year,
-                        variant = CinematicBadgeVariant.Neutral,
-                    )
-                }
-                if (!item.score.isNullOrBlank()) {
-                    RatingBadge(
-                        score = item.score,
-                    )
-                }
-            }
-            Spacer(Modifier.height(14.dp))
-            androidx.compose.foundation.layout.FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                CinematicPrimaryButton(
-                    text = playLabel,
-                    icon = Icons.Default.PlayArrow,
-                    onClick = onPlayClick,
-                )
-                CinematicSecondaryButton(text = "Details", icon = Icons.Outlined.Info, onClick = onDetailsClick)
-            }
+            Spacer(Modifier.height(16.dp))
+            CinematicPrimaryButton(
+                text = playLabel,
+                icon = Icons.Default.PlayArrow,
+                onClick = onPlayClick,
+            )
         }
     }
 }
