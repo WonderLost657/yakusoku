@@ -17,6 +17,8 @@
 package eu.kanade.tachiyomi.ui.player
 
 import eu.kanade.tachiyomi.animesource.model.Video
+import kotlinx.serialization.Serializable
+import java.security.MessageDigest
 
 /**
  * Language bucket used by the pre-playback stream selector.
@@ -24,6 +26,7 @@ import eu.kanade.tachiyomi.animesource.model.Video
  * These buckets are derived only from the labels the extension already provides
  * (video title and hoster name). Nothing is inferred from the stream itself.
  */
+@Serializable
 enum class StreamGroup {
     EnglishDub,
     JapaneseSub,
@@ -61,6 +64,25 @@ data class StreamVariant(
     val video: Video,
     val group: StreamGroup,
     val resolutionHeight: Int?,
+)
+
+/**
+ * Stable identity of a variant the user confirmed, kept so the same stream can
+ * be found again after the episode is reopened.
+ *
+ * Only metadata the extension already exposes is stored. URLs, headers, tokens
+ * and cookies are deliberately never persisted.
+ */
+@Serializable
+data class StreamSelectionIdentity(
+    val episodeId: Long,
+    val sourceId: Long,
+    val hosterName: String,
+    val hosterIndex: Int,
+    val videoTitle: String,
+    val resolutionHeight: Int?,
+    val group: StreamGroup,
+    val savedAt: Long = 0L,
 )
 
 /** Everything the selector UI needs for one episode. */
@@ -194,5 +216,50 @@ object StreamSelector {
         }
 
         return candidates.maxByOrNull { it.value.resolutionHeight ?: -1 }!!.index
+    }
+
+    private fun fingerprint(value: String): String = MessageDigest.getInstance("SHA-256")
+        .digest(value.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
+
+    fun identityOf(variant: StreamVariant, episodeId: Long, sourceId: Long): StreamSelectionIdentity =
+        identityOf(variant.hosterName, variant.hosterIndex, variant.video, episodeId, sourceId)
+
+    fun identityOf(
+        hosterName: String,
+        hosterIndex: Int,
+        video: Video,
+        episodeId: Long,
+        sourceId: Long,
+    ): StreamSelectionIdentity =
+        StreamSelectionIdentity(
+            episodeId = episodeId,
+            sourceId = sourceId,
+            hosterName = fingerprint(hosterName),
+            hosterIndex = hosterIndex,
+            videoTitle = fingerprint(video.videoTitle),
+            resolutionHeight = resolutionHeight(video),
+            group = classify(hosterName, video),
+        )
+
+    /**
+     * Finds the variant that matches a remembered selection in a freshly
+     * resolved variant list.
+     *
+     * Require a unique match on server, title, language and resolution.
+     * The selector handles missing or ambiguous matches.
+     */
+    fun matchRemembered(
+        variants: List<StreamVariant>,
+        identity: StreamSelectionIdentity,
+    ): StreamVariant? {
+        if (variants.isEmpty()) return null
+
+        return variants.filter {
+            it.hosterName.isNotBlank() && it.video.videoTitle.isNotBlank() &&
+                fingerprint(it.hosterName) == identity.hosterName &&
+                it.group == identity.group &&
+                it.resolutionHeight == identity.resolutionHeight &&
+                fingerprint(it.video.videoTitle) == identity.videoTitle
+        }.singleOrNull()
     }
 }

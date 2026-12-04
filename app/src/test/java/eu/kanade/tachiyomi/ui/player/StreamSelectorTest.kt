@@ -141,4 +141,24 @@ class StreamSelectorTest {
     fun `pickBest never fails on an empty list`() {
         assertTrue(StreamSelector.pickBest(emptyList(), StreamLanguage.EnglishDub, StreamQuality.P1080) == -1)
     }
+    @Test
+    fun `remembered selection requires one exact matching server and variant`() {
+        val original = variants("Server A" to listOf(video("1080p Sub", 1080))).single()
+        val identity = StreamSelector.identityOf(original, 42L, 7L)
+        val fresh = variants(
+            "Server B" to listOf(video("1080p Sub", 1080)),
+            "Server A" to listOf(video("1080p Sub", 1080)),
+        )
+        assertEquals("Server A", StreamSelector.matchRemembered(fresh, identity)?.hosterName)
+        assertEquals(null, StreamSelector.matchRemembered(fresh.filter { it.hosterName == "Server B" }, identity))
+        assertEquals(null, StreamSelector.matchRemembered(variants("Server A" to listOf(video("720p Sub", 720))), identity))
+        assertEquals(null, StreamSelector.matchRemembered(variants("Server A" to listOf(video("1080p Sub", 1080), video("1080p Sub", 1080))), identity))
+        val changedUrl = Video(videoUrl = "https://example.test/new?token=secret", videoTitle = "1080p Sub", resolution = 1080)
+        assertEquals(changedUrl, StreamSelector.matchRemembered(variants("Server A" to listOf(changedUrl)), identity)?.video)
+        val encoded = StreamSelectionCodec.encode(listOf(identity))
+        assertTrue(!encoded.contains("https://") && !encoded.contains("token"))
+        assertEquals(identity, StreamSelectionCodec.decode(encoded).single())
+        assertEquals(emptyList<StreamSelectionIdentity>(), StreamSelectionCodec.decode("invalid"))
+    }
+
 }

@@ -177,6 +177,8 @@ class PlayerViewModel @JvmOverloads constructor(
     uiPreferences: UiPreferences = Injekt.get(),
 ) : ViewModel() {
 
+    private val streamSelectionMemory = StreamSelectionMemory(playerPreferences)
+
     private val _currentPlaylist = MutableStateFlow<List<Episode>>(emptyList())
     val currentPlaylist = _currentPlaylist.asStateFlow()
 
@@ -1439,6 +1441,10 @@ class PlayerViewModel @JvmOverloads constructor(
                     }.awaitAll()
 
                     if (selectorEnabled) {
+                        if (tryPlayRememberedSelection(source)) {
+                            _streamSelector.value = null
+                            return@coroutineScope
+                        }
                         showStreamSelector(source)
                         return@coroutineScope
                     }
@@ -1481,13 +1487,7 @@ class PlayerViewModel @JvmOverloads constructor(
      * the eventual playback reuse the same lists.
      */
     private fun showStreamSelector(source: AnimeSource) {
-        val hosterVariants = _hosterState.value.mapIndexedNotNull { index, state ->
-            (state as? HosterState.Ready)?.let {
-                HosterVariants(index, it.name, it.videoList)
-            }
-        }
-
-        val variants = StreamSelector.buildVariants(hosterVariants)
+        val variants = collectStreamVariants()
 
         if (variants.isEmpty()) {
             val failure = _hosterState.value.firstNotNullOfOrNull { it.failure }
@@ -1511,6 +1511,32 @@ class PlayerViewModel @JvmOverloads constructor(
         )
     }
 
+    private fun collectStreamVariants(): List<StreamVariant> {
+        val hosterVariants = _hosterState.value.mapIndexedNotNull { index, state ->
+            (state as? HosterState.Ready)?.let {
+                HosterVariants(index, it.name, it.videoList)
+            }
+        }
+
+        return StreamSelector.buildVariants(hosterVariants)
+    }
+
+    /**
+     * Reuses the already-resolved hoster state to play the variant the user
+     * confirmed for this episode before, without asking again.
+     *
+     * Returns `true` when playback was requested. Any uncertainty (no
+     * stored selection, no reliable match, or a failed start) falls back to the
+     * selector so a different stream is never substituted silently.
+     */
+    private suspend fun tryPlayRememberedSelection(source: AnimeSource): Boolean {
+        val episodeId = currentEpisode.value?.id ?: return false
+        val remembered = streamSelectionMemory.get(episodeId, source.id) ?: return false
+        val match = StreamSelector.matchRemembered(collectStreamVariants(), remembered) ?: return false
+
+        return loadVideo(source, match.video, match.hosterIndex, match.videoIndex)
+    }
+
     fun selectStreamVariant(index: Int) {
         val state = (_streamSelector.value as? StreamSelectorUiState.Ready)?.state ?: return
         if (index !in state.variants.indices) return
@@ -1525,7 +1551,12 @@ class PlayerViewModel @JvmOverloads constructor(
         _streamSelector.update { _ -> null }
 
         viewModelScope.launchIO {
-            val success = loadVideo(source, variant.video, variant.hosterIndex, variant.videoIndex)
+            val identity = currentEpisode.value?.id?.let { episodeId ->
+                StreamSelector.identityOf(variant, episodeId, source.id).takeIf {
+                    StreamSelector.matchRemembered(state.variants, it) != null
+                }
+            }
+            val success = loadVideo(source, variant.video, variant.hosterIndex, variant.videoIndex, identity)
             if (!success) {
                 val failure = _hosterState.value.getOrNull(variant.hosterIndex)?.failure
                 _streamSelector.value = StreamSelectorUiState.Failed(failure?.message)
@@ -1545,7 +1576,10 @@ class PlayerViewModel @JvmOverloads constructor(
         streamSelectorRetry?.invoke()
     }
 
-    private suspend fun loadVideo(source: AnimeSource?, video: Video, hosterIndex: Int, videoIndex: Int): Boolean {
+    private suspend fun loadVideo(
+        source: AnimeSource?, video: Video, hosterIndex: Int, videoIndex: Int,
+        identity: StreamSelectionIdentity? = null,
+    ): Boolean {
         val selectedHosterState = (_hosterState.value[hosterIndex] as? HosterState.Ready) ?: return false
         updateIsLoadingEpisode(true)
 
@@ -1617,8 +1651,14 @@ class PlayerViewModel @JvmOverloads constructor(
             loadThumbnails(resolvedVideo, source)
         }
 
-        activity.setVideo(resolvedVideo)
+        activity.setVideo(resolvedVideo, selection = identity)
         return true
+    }
+
+    fun onStreamPlaybackStarted(identity: StreamSelectionIdentity) {
+        if (currentEpisode.value?.id == identity.episodeId && currentSource.value?.id == identity.sourceId) {
+            streamSelectionMemory.save(identity)
+        }
     }
 
     fun updateVideo(video: Video) {
@@ -1640,7 +1680,15 @@ class PlayerViewModel @JvmOverloads constructor(
         }
 
         viewModelScope.launchIO {
-            val success = loadVideo(currentSource.value, video, hosterIndex, videoIndex)
+            val source = currentSource.value
+            val identity = currentEpisode.value?.id?.let { episodeId ->
+                source?.let {
+                    StreamSelector.identityOf(hosterState.name, hosterIndex, video, episodeId, it.id).takeIf { identity ->
+                        StreamSelector.matchRemembered(collectStreamVariants(), identity) != null
+                    }
+                }
+            }
+            val success = loadVideo(source, video, hosterIndex, videoIndex, identity)
             if (success) {
                 if (sheetShown.value == Sheets.QualityTracks) {
                     dismissSheet()

@@ -755,6 +755,16 @@ class PlayerActivity : BaseActivity() {
         if (player.isExiting) return
         when (eventId) {
             MPVLib.mpvEventId.MPV_EVENT_FILE_LOADED -> {
+                val selection = synchronized(streamLoadLock) {
+                    val pending = pendingStreamSelection
+                    if (pending != null && MPVLib.getPropertyString("path") == pending.first) {
+                        pendingStreamSelection = null
+                        pending.second
+                    } else {
+                        null
+                    }
+                }
+                selection?.let(viewModel::onStreamPlaybackStarted)
                 viewModel.viewModelScope.launchIO { fileLoaded() }
             }
             MPVLib.mpvEventId.MPV_EVENT_SEEK -> viewModel.isLoading.update { true }
@@ -1059,9 +1069,17 @@ class PlayerActivity : BaseActivity() {
         )
     }
 
-    fun setVideo(video: Video?, position: Long? = null) {
+    private val streamLoadLock = Any()
+    private var streamLoadGeneration = 0L
+    private var pendingStreamSelection: Pair<String, StreamSelectionIdentity>? = null
+
+    fun setVideo(video: Video?, position: Long? = null, selection: StreamSelectionIdentity? = null) {
         if (player.isExiting) return
         if (video == null) return
+        val generation = synchronized(streamLoadLock) {
+            pendingStreamSelection = null
+            ++streamLoadGeneration
+        }
         httpServer?.stop()
         httpServer = null
 
@@ -1097,7 +1115,7 @@ class PlayerActivity : BaseActivity() {
         ) {
             launchIO {
                 TorrentServerService.start()
-                torrentLinkHandler(video.videoUrl, video.videoTitle, videoOptions)
+                torrentLinkHandler(video.videoUrl, video.videoTitle, videoOptions, generation, selection)
             }
         } else {
             launchIO {
@@ -1121,15 +1139,7 @@ class PlayerActivity : BaseActivity() {
                     viewModel.updateVideo(newVideo)
                 }
 
-                MPVLib.command(
-                    arrayOf(
-                        "loadfile",
-                        parseVideoUrl(videoUrl),
-                        "replace",
-                        "0",
-                        videoOptions,
-                    ),
-                )
+                loadStream(parseVideoUrl(videoUrl), videoOptions, generation, selection)
             }
         }
     }
@@ -1148,7 +1158,9 @@ class PlayerActivity : BaseActivity() {
         finish()
     }
 
-    private suspend fun torrentLinkHandler(videoUrl: String, title: String, videoOptions: String) {
+    private suspend fun torrentLinkHandler(
+        videoUrl: String, title: String, videoOptions: String, generation: Long, selection: StreamSelectionIdentity?,
+    ) {
         var index = 0
 
         // check if link is from localSource
@@ -1157,15 +1169,7 @@ class PlayerActivity : BaseActivity() {
             val torrent = torrentServerApi.uploadTorrent(videoInputStream!!, title, false)
             val torrentUrl = torrentServerUtils.getTorrentPlayLink(torrent, 0)
 
-            MPVLib.command(
-                arrayOf(
-                    "loadfile",
-                    torrentUrl,
-                    "replace",
-                    "0",
-                    videoOptions,
-                ),
-            )
+            loadStream(torrentUrl, videoOptions, generation, selection)
             return
         }
 
@@ -1183,15 +1187,16 @@ class PlayerActivity : BaseActivity() {
         val currentTorrent = torrentServerApi.addTorrent(videoUrl, title, "", "", false)
         val videoTorrentUrl = torrentServerUtils.getTorrentPlayLink(currentTorrent, index)
 
-        MPVLib.command(
-            arrayOf(
-                "loadfile",
-                videoTorrentUrl,
-                "replace",
-                "0",
-                videoOptions,
-            ),
-        )
+        loadStream(videoTorrentUrl, videoOptions, generation, selection)
+    }
+
+    private fun loadStream(url: String?, options: String, generation: Long, selection: StreamSelectionIdentity?) {
+        synchronized(streamLoadLock) {
+            if (generation != streamLoadGeneration || url == null) return
+            // An existing load with the same URL cannot be distinguished by MPV's event.
+            pendingStreamSelection = selection?.takeIf { MPVLib.getPropertyString("path") != url }?.let { url to it }
+            MPVLib.command(arrayOf("loadfile", url, "replace", "0", options))
+        }
     }
 
     fun parseVideoUrl(videoUrl: String?): String? {

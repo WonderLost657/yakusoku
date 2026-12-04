@@ -4,6 +4,7 @@ import eu.kanade.tachiyomi.ui.player.PlayerOrientation
 import eu.kanade.tachiyomi.ui.player.StreamLanguage
 import eu.kanade.tachiyomi.ui.player.StreamQuality
 import eu.kanade.tachiyomi.ui.player.VideoAspect
+import tachiyomi.core.common.preference.Preference
 import tachiyomi.core.common.preference.PreferenceStore
 import tachiyomi.core.common.preference.getEnum
 
@@ -45,6 +46,11 @@ class PlayerPreferences(
     fun preferredStreamQuality() = preferenceStore.getEnum(
         "pref_preferred_stream_quality",
         StreamQuality.P1080,
+    )
+    fun rememberStreamSelection() = preferenceStore.getBoolean("pref_remember_stream_selection", true)
+    fun streamSelectionMemory() = preferenceStore.getString(
+        Preference.appStateKey("pref_stream_selection_memory"),
+        "",
     )
 
     // Display

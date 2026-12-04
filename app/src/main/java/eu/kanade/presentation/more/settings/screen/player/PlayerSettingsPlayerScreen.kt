@@ -19,6 +19,7 @@ import eu.kanade.tachiyomi.ui.player.MX_PLAYER_PRO
 import eu.kanade.tachiyomi.ui.player.NEXT_PLAYER
 import eu.kanade.tachiyomi.ui.player.PlayerOrientation
 import eu.kanade.tachiyomi.ui.player.StreamLanguage
+import eu.kanade.tachiyomi.ui.player.StreamSelectionMemory
 import eu.kanade.tachiyomi.ui.player.StreamQuality
 import eu.kanade.tachiyomi.ui.player.VLC_PLAYER
 import eu.kanade.tachiyomi.ui.player.WEB_VIDEO_CASTER
@@ -144,8 +145,10 @@ object PlayerSettingsPlayerScreen : SearchableSettings {
     @Composable
     private fun getStreamSelectionGroup(playerPreferences: PlayerPreferences): Preference.PreferenceGroup {
         val showSelector = playerPreferences.showStreamSelector()
+        val rememberSelection = playerPreferences.rememberStreamSelection()
         val preferredLanguage = playerPreferences.preferredStreamLanguage()
         val preferredQuality = playerPreferences.preferredStreamQuality()
+        val showSelectorEnabled by showSelector.collectAsState()
 
         return Preference.PreferenceGroup(
             title = stringResource(AYMR.strings.pref_category_stream_selection),
@@ -154,6 +157,15 @@ object PlayerSettingsPlayerScreen : SearchableSettings {
                     preference = showSelector,
                     title = stringResource(AYMR.strings.pref_show_stream_selector),
                     subtitle = stringResource(AYMR.strings.pref_show_stream_selector_summary),
+                ),
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = rememberSelection,
+                    title = stringResource(AYMR.strings.pref_remember_stream_selection),
+                    enabled = showSelectorEnabled,
+                ),
+                Preference.PreferenceItem.TextPreference(
+                    title = stringResource(AYMR.strings.pref_clear_stream_selections),
+                    onClick = { StreamSelectionMemory(playerPreferences).clear() },
                 ),
                 Preference.PreferenceItem.ListPreference(
                     preference = preferredLanguage,
