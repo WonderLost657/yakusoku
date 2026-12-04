@@ -15,7 +15,7 @@ _Last updated: 2026-12-04_
 - [DONE] #legacy_1f79 Legacy issue: Fix playback routing for selected anime extensions (fixed)
 
 ## Decisions
-- No decisions logged yet.
+- Redesign stream selection as grouped radio rows with plain metadata, preserving stream selection and playback logic. [app/src/main/java/eu/kanade/tachiyomi/ui/player/controls/components/dialogs/StreamSelectorDialog.kt]
 
 ## Notes
 - feat: add authentication diagnostics and error classification
@@ -36,18 +36,18 @@ _Last updated: 2026-12-04_
 - `app/src/main/java/eu/kanade/tachiyomi/ui/search/SearchScreenModel.kt`
 - `app/src/test/java/eu/kanade/tachiyomi/ui/home/HomeScreenModelTest.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/ui/player/controls/components/dialogs/PlayerEpisodeDrawer.kt`
-- `app/src/test/java/eu/kanade/tachiyomi/ui/search/FranchiseGroupingReliabilityTest.kt`
-- `app/src/test/java/eu/kanade/tachiyomi/ui/search/SearchScreenModelTest.kt`
-- `app/src/main/java/eu/kanade/tachiyomi/ui/search/SearchTab.kt`
 - `app/src/main/java/eu/kanade/presentation/entries/anime/AnimeScreen.kt`
+- `app/src/test/java/eu/kanade/tachiyomi/ui/search/FranchiseGroupingReliabilityTest.kt`
+- `app/src/main/java/eu/kanade/tachiyomi/ui/search/SearchTab.kt`
+- `app/src/test/java/eu/kanade/tachiyomi/ui/search/SearchScreenModelTest.kt`
 - `app/src/main/java/eu/kanade/presentation/entries/anime/components/AnimeInfoHeader.kt`
 - `app/src/main/java/eu/kanade/presentation/more/settings/screen/SettingsMainScreen.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/ui/main/MainActivity.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/ui/player/loader/EpisodeLoader.kt`
-- `app/src/test/java/eu/kanade/tachiyomi/ui/entries/anime/SeasonSwitchCoordinatorTest.kt`
 - `app/src/test/java/eu/kanade/tachiyomi/ui/discovery/DiscoveryScreenModelTest.kt`
-- `domain/src/main/java/tachiyomi/domain/entries/anime/model/franchise/SeasonProviderResolver.kt`
 - `app/src/main/java/eu/kanade/presentation/theme/CinematicTokens.kt`
+- `domain/src/main/java/tachiyomi/domain/entries/anime/model/franchise/SeasonProviderResolver.kt`
+- `app/src/test/java/eu/kanade/tachiyomi/ui/entries/anime/SeasonSwitchCoordinatorTest.kt`
 - `app/src/main/java/eu/kanade/presentation/more/settings/screen/account/AuthScreen.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/ui/entries/anime/model/SeasonSelection.kt`
 
