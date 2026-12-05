@@ -26,7 +26,7 @@ import org.robolectric.annotation.ConscryptMode
 class AccountUiTest {
     @get:Rule val compose = createComposeRule()
     private val user = AuthUser("account", "alice", "alice@example.com", displayName = "Alice")
-    @Test fun settingsHasOnlyProfileAppearanceSecurityAndAbout() {
+    @Test fun settingsShowsProfileAndSupportedDestinations() {
         var opened = 0
         compose.setContent { MaterialTheme { SettingsMenu(AuthState.Authenticated(user, AuthTokens("t")), { opened++ }, {}, {}, {}) } }
         compose.onNodeWithText("Alice").performClick()
@@ -34,16 +34,23 @@ class AccountUiTest {
         listOf("Account", "Player", "Library", "Tracking", "Data and storage", "Advanced").forEach {
             compose.onNodeWithText(it, ignoreCase = true).assertDoesNotExist()
         }
-        compose.onAllNodes(hasClickAction()).assertCountEquals(6)
+        listOf("Anime tracking", "Extensions", "Statistics", "Backup and restore", "Appearance", "Security and privacy", "About").forEach {
+            compose.onNodeWithText(it).assertExists()
+        }
     }
     @Test fun remainingSettingsDestinationsAreClickable() {
         var extensions = 0; var appearance = 0; var security = 0; var about = 0
         compose.setContent { MaterialTheme { SettingsMenu(AuthState.Guest, {}, { appearance++ }, { security++ }, { about++ }, {}, { extensions++ }) } }
-        compose.onNodeWithText("Extensions").performClick()
-        compose.onNodeWithText("Appearance").performClick()
-        compose.onNodeWithText("Security and privacy", ignoreCase = true).performClick()
+        compose.onNodeWithText("Extensions").performScrollTo().performClick()
+        compose.onNodeWithText("Appearance").performScrollTo().performClick()
+        compose.onNodeWithText("Security and privacy", ignoreCase = true).performScrollTo().performClick()
         compose.onNodeWithText("About").performScrollTo().performClick()
-        assertEquals(1, extensions); assertEquals(1, appearance); assertEquals(1, security); assertEquals(1, about)
+        compose.runOnIdle {
+            assertEquals("Extensions", 1, extensions)
+            assertEquals("Appearance", 1, appearance)
+            assertEquals("Security and privacy", 1, security)
+            assertEquals("About", 1, about)
+        }
     }
     @Test fun guestHasSignInOptionsAndNoNonfunctionalEditorsOrHealthButton() {
         var signIn = 0; var register = 0

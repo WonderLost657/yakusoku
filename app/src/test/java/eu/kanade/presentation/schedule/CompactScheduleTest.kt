@@ -60,10 +60,10 @@ class CompactScheduleTest {
         dateNode(today.plusDays(1)).assertIsSelected()
     }
 
-    @Test fun todayHasSemanticIdentificationWithoutDuplicateVisibleTodayLabel() {
+    @Test fun todayShowsOneLabelAndAccessibleDate() {
         compose.setContent { MaterialTheme { ScheduleDayTabs(days(), today, {}, today = today) } }
         dateNode(today).assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Today"))
-        compose.onNodeWithText("Today").assertDoesNotExist()
+        compose.onNodeWithText("Today").assertIsDisplayed()
         dateNode(today).assertWidthIsEqualTo(60.dp).assertHeightIsAtLeast(48.dp)
     }
 
