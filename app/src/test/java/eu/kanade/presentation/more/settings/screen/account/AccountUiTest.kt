@@ -48,7 +48,7 @@ class AccountUiTest {
     @Test fun guestHasSignInOptionsAndNoNonfunctionalEditorsOrHealthButton() {
         var signIn = 0; var register = 0
         compose.setContent { MaterialTheme { GuestAccountPanel({ signIn++ }, { register++ }) } }
-        compose.onNodeWithText("Sign in with Email").performClick()
+        compose.onNodeWithText("Sign in with email").performClick()
         compose.onNodeWithText("Create account").performClick()
         assertEquals(1, signIn); assertEquals(1, register)
         listOf("Change password", "Edit profile", "Test Health", "Add profile picture").forEach { compose.onNodeWithText(it).assertDoesNotExist() }
@@ -89,7 +89,7 @@ class AccountUiTest {
     }
     @Config(qualifiers = "w360dp-h1000dp")
     @Test fun OAuthOnlyAccountDoesNotExposePasswordEditor() {
-        compose.setContent { MaterialTheme { AccountEditor(user.copy(passwordAuth = false), mockk<AuthManager>(relaxed = true), PaddingValues(), null, {}) } }
+        compose.setContent { MaterialTheme { AccountEditor(user.copy(passwordAuth = false), mockk<AuthManager>(relaxed = true), PaddingValues(), null, logout = {}) } }
         compose.onNodeWithText("Password managed by your sign-in provider.").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Change password").assertDoesNotExist()
         compose.onNodeWithText("Test Health").assertDoesNotExist()

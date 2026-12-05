@@ -17,12 +17,12 @@
 
 package eu.kanade.tachiyomi.ui.player.controls.components.sheets
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreTime
@@ -39,7 +39,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import eu.kanade.presentation.theme.CinematicTokens
 import eu.kanade.tachiyomi.ui.player.PlayerViewModel.VideoTrack
@@ -137,13 +137,14 @@ fun SubtitleTrackRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(start = MaterialTheme.padding.small, end = MaterialTheme.padding.medium),
+            .toggleable(value = selected >= 0, role = Role.Checkbox, onValueChange = { onClick() })
+            .heightIn(min = 48.dp)
+            .padding(horizontal = MaterialTheme.padding.medium, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Checkbox(
             checked = selected > -1,
-            onCheckedChange = { _ -> onClick() },
+            onCheckedChange = null,
             colors = CheckboxDefaults.colors(
                 checkedColor = CinematicTokens.PrimaryCoral,
                 checkmarkColor = Color.White,
@@ -152,16 +153,15 @@ fun SubtitleTrackRow(
         )
         Text(
             text = title,
-            fontStyle = if (selected > -1) FontStyle.Italic else FontStyle.Normal,
-            fontWeight = if (selected > -1) FontWeight.ExtraBold else FontWeight.Normal,
+            modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
+            style = CinematicTokens.BodyMediumStyle,
+            fontWeight = if (selected >= 0) FontWeight.SemiBold else FontWeight.Normal,
             color = if (selected > -1) CinematicTokens.PrimaryCoral else CinematicTokens.TextPrimary,
         )
-        Spacer(modifier = Modifier.weight(1f))
         if (selected != -1) {
             Text(
                 text = "#${selected + 1}",
-                fontStyle = if (selected > -1) FontStyle.Italic else FontStyle.Normal,
-                fontWeight = if (selected > -1) FontWeight.ExtraBold else FontWeight.Normal,
+                style = CinematicTokens.BodySmallStyle.copy(fontFeatureSettings = "tnum"),
                 color = CinematicTokens.PrimaryCoral,
             )
         }

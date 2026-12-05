@@ -128,7 +128,8 @@ class CompactScheduleTest {
         } } }
         compose.onNodeWithText(episode.title).assertIsDisplayed().performClick()
         compose.onNodeWithText("Episode 7").assertIsDisplayed()
-        compose.onNodeWithText("10:30 AM • Aired").assertIsDisplayed()
+        compose.onNodeWithText("10:30 AM").assertIsDisplayed()
+        compose.onNodeWithText("Aired").assertIsDisplayed()
         assertEquals(1, taps)
         val title = compose.onNodeWithText(episode.title, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
         val menu = compose.onNodeWithContentDescription("anime feedback: neutral").fetchSemanticsNode().boundsInRoot

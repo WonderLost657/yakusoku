@@ -1,6 +1,7 @@
 package eu.kanade.presentation.theme
 
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -14,7 +15,7 @@ import androidx.compose.ui.unit.dp
 
 /** Destination title only. Its host owns system insets; Settings belongs to HomeHeader. */
 @Composable
-fun ContextualTopBar(title: String) {
+fun ContextualTopBar(title: String, actions: @Composable RowScope.() -> Unit = {}) {
     Row(
         modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -26,5 +27,6 @@ fun ContextualTopBar(title: String) {
             modifier = Modifier.weight(1f),
             color = MaterialTheme.colorScheme.onBackground,
         )
+        actions()
     }
 }

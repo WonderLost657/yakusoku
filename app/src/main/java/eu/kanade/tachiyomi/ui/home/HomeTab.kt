@@ -120,9 +120,11 @@ data object HomeTab : Tab {
         }
 
         val scrollState = androidx.compose.foundation.lazy.rememberLazyListState()
-        val headerOpaque by androidx.compose.runtime.remember(scrollState, state.heroItem, state.spotlight) {
+        val hasResumeItems = state.continueWatching.isNotEmpty()
+        val hasFeaturedAnime = state.heroItem != null || state.spotlight.isNotEmpty()
+        val headerOpaque by androidx.compose.runtime.remember(scrollState, hasFeaturedAnime, hasResumeItems) {
             androidx.compose.runtime.derivedStateOf {
-                (state.heroItem == null && state.spotlight.isEmpty()) || scrollState.firstVisibleItemIndex > 0
+                hasResumeItems || !hasFeaturedAnime || scrollState.firstVisibleItemIndex > 0
             }
         }
         Box(
@@ -136,10 +138,10 @@ data object HomeTab : Tab {
                 modifier = Modifier.fillMaxSize(),
             ) {
                 when {
-                    state.isLoading && state.heroItem == null -> {
+                    state.isLoading && !hasFeaturedAnime && !hasResumeItems -> {
                         HomeLoadingSkeleton(Modifier.padding(top = 64.dp))
                     }
-                    state.error != null && state.heroItem == null -> {
+                    state.error != null && !hasFeaturedAnime && !hasResumeItems -> {
                         HomeErrorState(
                             message = state.error!!,
                             modifier = Modifier.padding(top = 64.dp),
@@ -153,11 +155,27 @@ data object HomeTab : Tab {
                             modifier = Modifier.fillMaxSize(),
                             verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(16.dp),
                             contentPadding = PaddingValues(
-                                top = if (state.spotlight.isEmpty() && state.heroItem == null) 64.dp else 0.dp,
+                                top = if (!hasFeaturedAnime || hasResumeItems) 64.dp else 0.dp,
                                 bottom = bottomClearance,
                             ),
                         ) {
-                            // 1. Featured Spotlight Carousel
+                            if (hasResumeItems) {
+                                item(key = "continue_watching") {
+                                    ContinueWatchingRail(
+                                        items = state.continueWatching,
+                                        onItemClick = { item ->
+                                            screenModel.resumePlayback(item, context, navigator)
+                                        },
+                                        onResumeClick = { item ->
+                                            screenModel.resumePlayback(item, context, navigator)
+                                        },
+                                        onLongClick = { item ->
+                                            screenModel.openAnimeDetails(item.animeId, navigator)
+                                        },
+                                    )
+                                }
+                            }
+
                             if (state.spotlight.isNotEmpty()) {
                                 item(key = "spotlight_carousel") {
                                     AnimeSpotlightCarousel(
@@ -181,24 +199,6 @@ data object HomeTab : Tab {
                                         },
                                         onDetailsClick = {
                                             screenModel.resolveAndOpenAnime(state.heroItem!!, navigator)
-                                        },
-                                    )
-                                }
-                            }
-
-                            // 2. Continue Watching
-                            if (state.continueWatching.isNotEmpty()) {
-                                item(key = "continue_watching") {
-                                    ContinueWatchingRail(
-                                        items = state.continueWatching,
-                                        onItemClick = { item ->
-                                            screenModel.resumePlayback(item, context, navigator)
-                                        },
-                                        onResumeClick = { item ->
-                                            screenModel.resumePlayback(item, context, navigator)
-                                        },
-                                        onLongClick = { item ->
-                                            screenModel.openAnimeDetails(item.animeId, navigator)
                                         },
                                     )
                                 }

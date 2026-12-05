@@ -24,16 +24,15 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
@@ -45,10 +44,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Notifications
-import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -60,7 +57,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.layout.ContentScale
@@ -89,7 +85,6 @@ import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.presentation.core.i18n.stringResource
 import java.time.Instant
 import java.time.LocalDate
-import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
@@ -148,73 +143,34 @@ fun ScheduleDayTabs(
         items(displayedDays, key = { it.date.toString() }) { day ->
             val isSelected = day.date == selectedDate
             val isToday = day.date == today
-            val scale by androidx.compose.animation.core.animateFloatAsState(
-                targetValue = if (isSelected) 1.05f else 1.0f,
-                animationSpec = eu.kanade.presentation.theme.kineticSpring(),
-                label = "day_scale",
-            )
-            val borderModifier = if (isSelected) {
-                Modifier.border(
-                    1.dp,
-                    CinematicTokens.specularBorderBrush(highlightAlpha = 0.5f, baseAlpha = 0.15f),
-                    CinematicTokens.ShapeMedium,
-                )
-            } else if (isToday) {
-                Modifier.border(
-                    1.dp,
-                    CinematicTokens.specularBorderBrush(highlightAlpha = 0.3f, baseAlpha = 0.08f),
-                    CinematicTokens.ShapeMedium,
-                )
-            } else {
-                Modifier
-            }
-
-            val backgroundModifier = if (isSelected) {
-                Modifier.background(
-                    CinematicTokens.luminousGlowBrush(
-                        CinematicTokens.PrimaryCoral,
-                        CinematicTokens.AccentCoral,
-                    ),
-                )
-            } else if (isToday) {
-                Modifier.background(CinematicTokens.GlassSurface)
-            } else {
-                Modifier.background(Color.Transparent)
-            }
-
+            val scheme = MaterialTheme.colorScheme
+            val textColor = if (isSelected) scheme.onPrimaryContainer else scheme.onSurface
             Column(
                 modifier = Modifier
                     .width(CinematicTokens.DateCellWidth)
-                    .defaultMinSize(minHeight = CinematicTokens.DateCellHeight)
-                    .clip(CinematicTokens.ShapeMedium)
-                    .then(borderModifier)
-                    .then(backgroundModifier)
+                    .heightIn(min = 56.dp)
+                    .clip(CinematicTokens.ShapeSmall)
+                    .background(if (isSelected) scheme.primaryContainer else Color.Transparent)
                     .selectable(selected = isSelected, role = Role.Tab, onClick = { onSelectDate(day.date) })
                     .semantics {
                         contentDescription = day.date.format(DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.FULL))
                         if (isToday) stateDescription = "Today"
                     }
-                    .padding(vertical = CinematicTokens.SpacingTiny),
+                    .padding(vertical = 6.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {
-                Column(
-                    modifier = Modifier.scale(scale),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
-                ) {
-                    Text(
-                        text = day.date.format(DateTimeFormatter.ofPattern("EEE", Locale.getDefault())).uppercase(Locale.getDefault()),
-                        style = CinematicTokens.BodySmallStyle.copy(fontSize = 12.sp),
-                        color = if (isSelected) Color.White else CinematicTokens.TextSecondary,
-                        maxLines = 1,
-                    )
-                    Text(
-                        text = day.date.dayOfMonth.toString(),
-                        style = CinematicTokens.AnimeTitleMediumStyle,
-                        color = if (isSelected) Color.White else if (isToday) CinematicTokens.CyanHighlight else CinematicTokens.TextPrimary,
-                    )
-                }
+                Text(
+                    text = if (isToday) "Today" else day.label,
+                    style = CinematicTokens.BodySmallStyle,
+                    color = textColor,
+                    maxLines = 1,
+                )
+                Text(
+                    text = day.date.dayOfMonth.toString(),
+                    style = CinematicTokens.LabelLargeStyle.copy(fontFeatureSettings = "tnum"),
+                    color = textColor,
+                )
             }
         }
     }
@@ -225,54 +181,18 @@ fun ScheduleDayTabs(
 // =============================================================================
 
 @Composable
-fun ScheduleTimezoneBar(
-    zoneId: ZoneId,
-    is24Hour: Boolean = false,
-    modifier: Modifier = Modifier,
-) {
-    val localTime = remember(zoneId, is24Hour) {
-        val formatter = DateTimeFormatter.ofPattern(
-            if (is24Hour) "HH:mm" else "hh:mm a",
-            Locale.getDefault(),
-        )
-        LocalTime.now(zoneId).format(formatter)
-    }
-    val zoneName = remember(zoneId) {
-        zoneId.getDisplayName(java.time.format.TextStyle.SHORT, Locale.getDefault())
-    }
-
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 6.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
+fun ScheduleDateHeading(date: LocalDate, zoneId: ZoneId) {
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
-        // Local Time Pill
-        Box {
-            Row(
-                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.Schedule,
-                    contentDescription = null,
-                    tint = CinematicTokens.AccentGold,
-                    modifier = Modifier.size(13.dp),
-                )
-                Text(
-                    text = "Local Time: $localTime $zoneName",
-                    style = CinematicTokens.LabelTagStyle.copy(
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = CinematicTokens.TextPrimary,
-                    ),
-                )
-            }
-        }
-
-
+        Text(date.format(DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.FULL)),
+            style = CinematicTokens.SectionHeadingStyle)
+        Text(
+            zoneId.getDisplayName(java.time.format.TextStyle.FULL, Locale.getDefault()),
+            style = CinematicTokens.BodySmallStyle,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 
@@ -304,6 +224,7 @@ fun ScheduleEpisodeCard(
     item: ScheduleEpisodeItem,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    inLibrary: Boolean = false,
 ) {
     val feedbackTarget = remember(item.mediaId, item.genres) {
         eu.kanade.domain.feedback.FeedbackTarget(
@@ -311,7 +232,7 @@ fun ScheduleEpisodeCard(
             features = mapOf("genres" to item.genres.map { it.lowercase() }),
         )
     }
-    ScheduleEpisodeContent(item, onClick, modifier) {
+    ScheduleEpisodeContent(item, onClick, modifier, inLibrary) {
         eu.kanade.presentation.feedback.FeedbackMenu(feedbackTarget)
     }
 }
@@ -321,6 +242,7 @@ internal fun ScheduleEpisodeContent(
     item: ScheduleEpisodeItem,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    inLibrary: Boolean = false,
     feedback: @Composable () -> Unit,
 ) {
     Column(
@@ -358,7 +280,11 @@ internal fun ScheduleEpisodeContent(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    text = "Episode ${item.episode}" + if (item.isPremiere) " · Premiere" else "",
+                    text = listOfNotNull(
+                        "Episode ${item.episode}",
+                        "Premiere".takeIf { item.isPremiere },
+                        "In library".takeIf { inLibrary },
+                    ).joinToString(" · "),
                     style = CinematicTokens.BodySmallStyle.copy(fontFeatureSettings = "tnum"),
                     color = CinematicTokens.TextSecondary,
                 )

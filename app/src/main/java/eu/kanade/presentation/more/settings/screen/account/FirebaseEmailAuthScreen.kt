@@ -34,6 +34,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.ImeAction
@@ -148,7 +151,7 @@ data class FirebaseEmailAuthScreen(
                                     text = errorMessage.orEmpty(),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onErrorContainer,
-                                    modifier = Modifier.weight(1f),
+                                    modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
                                 )
                             }
                         }
@@ -177,7 +180,7 @@ data class FirebaseEmailAuthScreen(
                                     text = successMessage.orEmpty(),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = CinematicTokens.TextPrimary,
-                                    modifier = Modifier.weight(1f),
+                                    modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
                                 )
                             }
                         }
@@ -188,7 +191,7 @@ data class FirebaseEmailAuthScreen(
                     FirebaseEmailAuthMode.SIGN_IN -> {
                         item {
                             Text(
-                                text = "Sign in to your Firebase account using your email address and password.",
+                                text = "Use the email address associated with your Yakusoku account.",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -201,7 +204,7 @@ data class FirebaseEmailAuthScreen(
                                     email = it
                                     errorMessage = null
                                 },
-                                label = { Text("Email Address") },
+                                label = { Text("Email address") },
                                 singleLine = true,
                                 enabled = !isLoading,
                                 modifier = Modifier.fillMaxWidth(),
@@ -351,7 +354,7 @@ data class FirebaseEmailAuthScreen(
                                     email = it
                                     errorMessage = null
                                 },
-                                label = { Text("Email Address") },
+                                label = { Text("Email address") },
                                 singleLine = true,
                                 enabled = !isLoading,
                                 modifier = Modifier.fillMaxWidth(),
@@ -489,7 +492,7 @@ data class FirebaseEmailAuthScreen(
                                     errorMessage = null
                                     successMessage = null
                                 },
-                                label = { Text("Email Address") },
+                                label = { Text("Email address") },
                                 singleLine = true,
                                 enabled = !isLoading,
                                 modifier = Modifier.fillMaxWidth(),

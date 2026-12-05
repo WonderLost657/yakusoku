@@ -257,24 +257,24 @@ Streaming-only scope: exclude episode download interfaces, filters, navigation a
 | Area | Implementation | Visual verification | Functional verification | Remaining work |
 | --- | --- | --- | --- | --- |
 | Anime Details | Cinematic hero retained, accurate Watch/Resume action, flat episode rows with progress, restored summary previews, and streamlined season settings | Pending current-build device review | Details tab regression tests passed for the first group | Verify source switching, selection, tablet layout and playback on device. Review nested tracking and source surfaces. |
-| Explore and Search | Direct search entry, catalog-first layout, native input, persisted recent searches and live suggestions | Pending | Search and Discovery model tests passed for the first group | Verify history and filter interactions on device. Review inherited source discovery and migration routes. |
+| Explore and Search | Direct search and source entry, catalog-first layout, native input, persisted recent searches and live suggestions | Pending | Search and Discovery model tests passed for the first group | Verify history and filter interactions on device. Review inherited source discovery and migration routes. |
 | Navigation | Flat tab bar with leading selection rule and adaptive rail retained. Queue entry points removed. | Pending | Pending device and back-stack checks | Audit compact and expanded layouts, large fonts and app bars. |
-| Library | Poster progress, list progress and stable item identity. Anime library ignores obsolete downloaded-only filters. | Pending | Regression run pending | Review category, filter and management presentation. Verify manga legacy filters and existing data. |
-| Schedule | Time-led release rows and direct date navigation | Pending | Pending | Add verified library indicators. Review weekly organization and notifications. |
-| Video player | Compact transport controls and current episode/quality heading. Legacy download flags no longer change the play queue. | Pending | Stream selector regression run pending | Verify landscape playback, seeking, gestures, buffering, track menus and picture-in-picture with authorized media. |
+| Library | Poster and list progress, flat category tabs, and stable item identity. Anime library ignores obsolete downloaded-only filters. | Pending | Regression run pending | Verify category switching, save/remove, selection and legacy preferences on device. |
+| Schedule | Time-led release rows, date tabs and AniList-backed library indicators | Pending | Pending | Verify date scrolling, library markers and notification flows. |
+| Video player | Compact transport controls, current episode and quality heading, and accessible track rows. Legacy download flags no longer change the play queue. | Pending | Stream selector regression run pending | Verify landscape playback, seeking, gestures, buffering, track menus and picture-in-picture with authorized media. |
 | Stream selector | Grouped variant rows retained with full-width Play action, explicit confirmation, and accessible row targets | Pending | Stream selector regression run pending | Verify first play, remembered variants and recovery on device. |
 | You | Personal hub backed by saved library, watch history and taste data, with account, extension, playback and backup access | Pending | Pending | Verify personal data, recommendation controls and adaptive layouts. |
 | Extension Hub | Available extensions open into search, lighter management rows and existing trust flow | Pending | Pending | Review installed, updates and repository actions on device. |
 | Account and Firebase | Removed hardcoded service status, show recorded library sync state and existing account actions | Pending | Settings navigation regression run pending | Verify sign-in, sync errors, recovery, backup and restore with configured services. |
-| Settings | Shared section headings and obsolete download settings removal | Pending | Settings navigation regression run pending | Review all nested preferences and selection dialogs. |
+| Settings | Viewing and app groups, scrollable destinations, shared section headings, and obsolete download settings removed | Pending | Settings navigation regression run pending | Review all nested preferences and selection dialogs. |
 | Onboarding | Native setup progress, focused welcome and updated setup screens | Pending | Onboarding regression run pending | Review every step at large font scale. Verify configuration, trust, installation and exit paths. |
-| Remaining interfaces | Removed download queue and settings. Some inherited interfaces still need redesign. | Pending | Pending | Audit history, stats, tracking, source selection, errors, reader and remaining legacy download indicators. |
-| Home | Existing artwork and content layout retained. Brand header gains an opaque background when scrolled. | Historical device verification only. Current build pending. | Pending | Review initial and scrolled states. Make unfinished episodes more prominent. |
+| Remaining interfaces | Removed download queue, settings, indexing banner and removal options. Updated shared app bars, empty states and tabbed sheets. | Pending | Pending | Audit history, stats, tracking, source selection, errors, reader and remaining legacy download indicators. |
+| Home | Continue Watching leads when unfinished episodes exist. Featured artwork follows, and the brand header keeps a readable background during scroll. | Historical device verification only. Current build pending. | Pending | Review empty, populated, and scrolled states on device. |
 
 ## Shared components
 
-- [x] Home hero | implementation: full-bleed artwork, oversized title and one viewing action | visual: verified | functional: pending
-- [x] Continue watching and content rows | implementation: landscape progress cards, varied lead artwork and poster composition | visual: verified | functional: pending
+- [x] Home hero | implementation: full-bleed artwork, oversized title and one viewing action | visual: historical verification | functional: pending
+- [x] Continue watching and content rows | implementation: landscape progress cards, varied lead artwork and poster composition | visual: historical verification | functional: pending
 - [ ] Poster and landscape content rows | implementation: pending | visual: pending | functional: pending
-- [ ] Dialogs, sheets, menus, empty and error states | implementation: pending | visual: pending | functional: pending
-- [ ] Typography, buttons, fields, selection controls, progress and motion | implementation: pending | visual: pending | functional: pending
+- [ ] Dialogs, sheets, menus, empty and error states | implementation: tabbed sheets and empty states updated | visual: pending | functional: pending
+- [ ] Typography, buttons, fields, selection controls, progress and motion | implementation: default text sizes aligned, track rows use radio and checkbox semantics | visual: pending | functional: pending

@@ -471,32 +471,32 @@ object CinematicTokens {
     val BodyLargeStyle = TextStyle(
         fontFamily = StitchFont,
         fontWeight = FontWeight.Normal,
-        fontSize = 16.sp,
-        lineHeight = 24.sp,
+        fontSize = 15.sp,
+        lineHeight = 23.sp,
         color = Color.Unspecified,
     )
 
     val BodyMediumStyle = TextStyle(
         fontFamily = StitchFont,
         fontWeight = FontWeight.Normal,
-        fontSize = 14.sp,
-        lineHeight = 20.sp,
+        fontSize = 15.sp,
+        lineHeight = 21.sp,
         color = Color.Unspecified,
     )
 
     val BodySmallStyle = TextStyle(
         fontFamily = StitchFont,
         fontWeight = FontWeight.Normal,
-        fontSize = 12.sp,
-        lineHeight = 16.sp,
+        fontSize = 13.sp,
+        lineHeight = 18.sp,
         color = Color.Unspecified,
     )
 
     val LabelLargeStyle = TextStyle(
         fontFamily = StitchFont,
         fontWeight = FontWeight.SemiBold,
-        fontSize = 14.sp,
-        lineHeight = 18.sp,
+        fontSize = 15.sp,
+        lineHeight = 19.sp,
         letterSpacing = 0.1.sp,
         color = Color.Unspecified,
     )
@@ -504,8 +504,8 @@ object CinematicTokens {
     val LabelMediumStyle = TextStyle(
         fontFamily = StitchFont,
         fontWeight = FontWeight.SemiBold,
-        fontSize = 12.sp,
-        lineHeight = 16.sp,
+        fontSize = 13.sp,
+        lineHeight = 18.sp,
         letterSpacing = 0.2.sp,
         color = Color.Unspecified,
     )
@@ -513,8 +513,8 @@ object CinematicTokens {
     val LabelTagStyle = TextStyle(
         fontFamily = StitchFont,
         fontWeight = FontWeight.Bold,
-        fontSize = 11.sp,
-        lineHeight = 14.sp,
+        fontSize = 13.sp,
+        lineHeight = 18.sp,
         letterSpacing = 0.4.sp,
         color = Color.Unspecified,
     )
@@ -522,8 +522,8 @@ object CinematicTokens {
     val JapaneseTitleStyle = TextStyle(
         fontFamily = StitchFont,
         fontWeight = FontWeight.Medium,
-        fontSize = 16.sp,
-        lineHeight = 22.sp,
+        fontSize = 15.sp,
+        lineHeight = 21.sp,
         letterSpacing = 0.5.sp,
         color = PrimaryCoral,
     )

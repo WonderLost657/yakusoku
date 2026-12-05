@@ -50,14 +50,12 @@ import kotlinx.coroutines.launch
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.util.lang.launchIO
 import tachiyomi.domain.category.model.Category
-import tachiyomi.domain.entries.anime.model.Anime
 import tachiyomi.domain.items.episode.model.Episode
 import tachiyomi.domain.library.anime.LibraryAnime
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.util.plus
-import tachiyomi.source.local.entries.anime.isLocal
 import uy.kohesive.injekt.injectLazy
 
 data object AnimeLibraryTab : Tab {
@@ -250,10 +248,9 @@ data object AnimeLibraryTab : Tab {
             }
             is AnimeLibraryScreenModel.Dialog.DeleteAnime -> {
                 DeleteLibraryEntryDialog(
-                    containsLocalEntry = dialog.anime.any(Anime::isLocal),
                     onDismissRequest = onDismissRequest,
-                    onConfirm = { deleteAnime, deleteEpisode ->
-                        screenModel.removeAnimes(dialog.anime, deleteAnime, deleteEpisode)
+                    onConfirm = {
+                        screenModel.removeAnimes(dialog.anime, true, false)
                         screenModel.clearSelection()
                     },
                     isManga = false,

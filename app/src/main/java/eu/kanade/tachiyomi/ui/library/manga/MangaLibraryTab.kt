@@ -54,7 +54,6 @@ import kotlinx.coroutines.launch
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.util.lang.launchIO
 import tachiyomi.domain.category.model.Category
-import tachiyomi.domain.entries.manga.model.Manga
 import tachiyomi.domain.library.manga.LibraryManga
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
@@ -63,7 +62,6 @@ import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.screens.EmptyScreen
 import tachiyomi.presentation.core.screens.EmptyScreenAction
 import tachiyomi.presentation.core.screens.LoadingScreen
-import tachiyomi.source.local.entries.manga.isLocal
 
 data object MangaLibraryTab : Tab {
 
@@ -283,10 +281,9 @@ data object MangaLibraryTab : Tab {
             }
             is MangaLibraryScreenModel.Dialog.DeleteManga -> {
                 DeleteLibraryEntryDialog(
-                    containsLocalEntry = dialog.manga.any(Manga::isLocal),
                     onDismissRequest = onDismissRequest,
-                    onConfirm = { deleteManga, deleteChapter ->
-                        screenModel.removeMangas(dialog.manga, deleteManga, deleteChapter)
+                    onConfirm = {
+                        screenModel.removeMangas(dialog.manga, true, false)
                         screenModel.clearSelection()
                     },
                     isManga = true,

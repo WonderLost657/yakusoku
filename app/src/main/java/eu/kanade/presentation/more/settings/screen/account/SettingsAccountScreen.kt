@@ -59,6 +59,20 @@ object SettingsAccountScreen : Screen() {
         val back = LocalBackPress.current
         val manager = remember { Injekt.get<AuthManager>() }
         val state by manager.state.collectAsState()
+        val syncPreferences = remember { Injekt.get<eu.kanade.domain.sync.SyncPreferences>() }
+        val syncEnabled = remember(syncPreferences) { syncPreferences.isSyncEnabled() }
+        val syncStatus = remember(syncPreferences) { syncPreferences.lastSyncStatus() }
+        val syncTime = remember(syncPreferences) { syncPreferences.lastSyncTimestamp() }
+        val enabled by syncEnabled.changes().collectAsState(syncEnabled.get())
+        val status by syncStatus.changes().collectAsState(syncStatus.get())
+        val timestamp by syncTime.changes().collectAsState(syncTime.get())
+        val syncSummary = when {
+            !enabled -> "Paused"
+            status == "SYNCING" -> "Syncing"
+            status == "ERROR" -> "Last sync failed"
+            status == "SUCCESS" && timestamp > 0 -> java.text.DateFormat.getDateTimeInstance().format(java.util.Date(timestamp))
+            else -> "No recent sync"
+        }
         val scope = rememberCoroutineScope()
         var error by remember(state::class) { mutableStateOf<String?>(null) }
         val id = (state as? AuthState.Authenticated)?.user?.id ?: (state as? AuthState.FirebaseAuthenticated)?.user?.id
@@ -68,8 +82,8 @@ object SettingsAccountScreen : Screen() {
         Scaffold(topBar = { behavior -> AppBar(title = "Account and sync", navigateUp = back ?: { navigator.pop(); Unit }, scrollBehavior = behavior) }) { padding ->
             key(id, state::class) {
                 when (val account = state) {
-                    is AuthState.Authenticated -> AccountEditor(account.user, manager, padding, error) { scope.launch { manager.logout() } }
-                    is AuthState.FirebaseAuthenticated -> AccountEditor(account.user, manager, padding, error) { scope.launch { manager.logout() } }
+                    is AuthState.Authenticated -> AccountEditor(account.user, manager, padding, error, syncSummary = syncSummary) { scope.launch { manager.logout() } }
+                    is AuthState.FirebaseAuthenticated -> AccountEditor(account.user, manager, padding, error, syncSummary = syncSummary) { scope.launch { manager.logout() } }
                     AuthState.Loading, AuthState.RestoringSession -> Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
                     is AuthState.BackendUnavailable -> LazyColumn(contentPadding = padding) {
                         item { Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -196,7 +210,14 @@ internal fun ProfileHeading(user: AuthUser?, avatar: Bitmap?, fallback: String =
 }
 
 @Composable
-internal fun AccountEditor(user: AuthUser, manager: AuthManager, padding: PaddingValues, loadError: String?, logout: () -> Unit) {
+internal fun AccountEditor(
+    user: AuthUser,
+    manager: AuthManager,
+    padding: PaddingValues,
+    loadError: String?,
+    syncSummary: String? = null,
+    logout: () -> Unit,
+) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     var busy by remember { mutableStateOf(false) }
@@ -224,20 +245,6 @@ internal fun AccountEditor(user: AuthUser, manager: AuthManager, padding: Paddin
             finally { busy = false }
         }
     }
-    val syncPreferences = remember { Injekt.get<eu.kanade.domain.sync.SyncPreferences>() }
-    val syncEnabled = remember(syncPreferences) { syncPreferences.isSyncEnabled() }
-    val syncStatus = remember(syncPreferences) { syncPreferences.lastSyncStatus() }
-    val syncTime = remember(syncPreferences) { syncPreferences.lastSyncTimestamp() }
-    val enabled by syncEnabled.changes().collectAsState(syncEnabled.get())
-    val status by syncStatus.changes().collectAsState(syncStatus.get())
-    val timestamp by syncTime.changes().collectAsState(syncTime.get())
-    val syncSummary = when {
-        !enabled -> "Paused"
-        status == "SYNCING" -> "Syncing"
-        status == "ERROR" -> "Last sync failed"
-        status == "SUCCESS" && timestamp > 0 -> java.text.DateFormat.getDateTimeInstance().format(java.util.Date(timestamp))
-        else -> "No recent sync"
-    }
     val editAvatar = {
         if (!busy) picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
     }
@@ -262,7 +269,7 @@ internal fun AccountEditor(user: AuthUser, manager: AuthManager, padding: Paddin
             AccountField("Display name", user.displayName.orEmpty())
             AccountField("Username", user.username)
             AccountField("Sign-in method", if (user.passwordAuth) "Email" else "Google")
-            AccountField("Library sync", syncSummary)
+            syncSummary?.let { AccountField("Library sync", it) }
         }
         if (user.avatarUrl != null) {
             TextButton(onClick = { perform("Profile picture removed.") { manager.saveAvatar(user.id, null) } }, enabled = !busy,

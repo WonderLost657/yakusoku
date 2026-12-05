@@ -57,6 +57,11 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import kotlinx.coroutines.flow.map
+import tachiyomi.domain.entries.anime.interactor.GetLibraryAnime
+import tachiyomi.domain.entries.anime.model.getAnilistId
+import uy.kohesive.injekt.Injekt
+import uy.kohesive.injekt.api.get
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -81,7 +86,7 @@ import eu.kanade.presentation.schedule.ScheduleEpisodeCard
 import eu.kanade.presentation.schedule.ScheduleLoadingSkeleton
 import eu.kanade.presentation.schedule.ScheduleNotificationDialog
 import eu.kanade.presentation.schedule.ScheduleSectionHeader
-import eu.kanade.presentation.schedule.ScheduleTimezoneBar
+import eu.kanade.presentation.schedule.ScheduleDateHeading
 import eu.kanade.presentation.theme.CinematicIconButton
 import eu.kanade.presentation.theme.CinematicSecondaryButton
 import eu.kanade.presentation.theme.CinematicTokens
@@ -113,6 +118,11 @@ data object ScheduleTab : Tab {
         val navigator = LocalNavigator.currentOrThrow
         val screenModel = rememberScreenModel { ScheduleScreenModel() }
         val state by screenModel.state.collectAsState()
+        val libraryIds by remember {
+            Injekt.get<GetLibraryAnime>().subscribe().map { entries ->
+                entries.mapNotNull { it.anime.getAnilistId() }.toSet()
+            }
+        }.collectAsState(initial = emptySet())
         val context = LocalContext.current
 
         var showDatePicker by remember { mutableStateOf(false) }
@@ -142,11 +152,7 @@ data object ScheduleTab : Tab {
                 )
             }
 
-            // Timezone & Preference Pill Bar
-            ScheduleTimezoneBar(
-                zoneId = screenModel.zoneId,
-                is24Hour = screenModel.is24Hour,
-            )
+            ScheduleDateHeading(date = state.selectedDate, zoneId = screenModel.zoneId)
 
             // Main Content Area
             Box(modifier = Modifier.fillMaxSize()) {
@@ -209,6 +215,7 @@ data object ScheduleTab : Tab {
                                     ) { item ->
                                         ScheduleEpisodeCard(
                                             item = item,
+                                            inLibrary = item.mediaId in libraryIds,
                                             onClick = { screenModel.resolveAndOpenAnime(item, navigator) },
                                         )
                                     }
@@ -227,6 +234,7 @@ data object ScheduleTab : Tab {
                                     ) { item ->
                                         ScheduleEpisodeCard(
                                             item = item,
+                                            inLibrary = item.mediaId in libraryIds,
                                             onClick = { screenModel.resolveAndOpenAnime(item, navigator) },
                                         )
                                     }

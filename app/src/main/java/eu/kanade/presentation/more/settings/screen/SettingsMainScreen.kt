@@ -1,6 +1,9 @@
 package eu.kanade.presentation.more.settings.screen
 
+import androidx.compose.material.icons.outlined.Book
 import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.material.icons.outlined.Explore
+import androidx.compose.material.icons.outlined.VideoLibrary
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.Info
@@ -9,7 +12,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import eu.kanade.presentation.theme.cinematicCardAction
 import eu.kanade.presentation.more.settings.screen.account.*
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.*
@@ -71,6 +75,9 @@ object SettingsMainScreen : Screen() {
                 manager = manager,
                 data = { open(SettingsDataScreen) },
                 statistics = { open(eu.kanade.tachiyomi.ui.stats.StatsTab) },
+                library = { open(SettingsLibraryScreen) },
+                browse = { open(SettingsBrowseScreen) },
+                reader = { open(SettingsReaderScreen) },
             )
         }
     }
@@ -90,51 +97,60 @@ internal fun SettingsMenu(
     manager: AuthManager? = null,
     data: () -> Unit = {},
     statistics: () -> Unit = {},
+    library: (() -> Unit)? = null,
+    browse: (() -> Unit)? = null,
+    reader: (() -> Unit)? = null,
 ) {
     val user = (state as? AuthState.Authenticated)?.user ?: (state as? AuthState.FirebaseAuthenticated)?.user ?: (state as? AuthState.BackendUnavailable)?.user
     val avatar = rememberAccountAvatar(user, manager)
-    LazyColumn(contentPadding = padding, verticalArrangement = Arrangement.spacedBy(20.dp)) {
-        item {
-            Surface(shape = CinematicTokens.ShapeCard, color = CinematicTokens.SurfaceContainer,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 12.dp)
-                    .cinematicCardAction(if (user == null) "Sign in or create an account" else "Edit profile", account)) {
-                Row(Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    AccountAvatar(user, avatar, 56.dp)
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(user?.displayName?.takeIf { it.isNotBlank() } ?: user?.username ?: "Guest",
-                            style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
-                            color = CinematicTokens.TextPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        Text(user?.email ?: "Sign in or create an account", style = MaterialTheme.typography.bodySmall,
-                            color = CinematicTokens.TextSecondary, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        if (user != null) Text("Manage profile", style = MaterialTheme.typography.labelSmall, color = CinematicTokens.AccentGold)
-                    }
-                    Icon(Icons.Outlined.ChevronRight, null, Modifier.size(20.dp), tint = CinematicTokens.AccentGold)
+    Column(Modifier.padding(padding).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+        Surface(shape = CinematicTokens.ShapeCard, color = CinematicTokens.SurfaceContainer,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 12.dp)
+                .cinematicCardAction(if (user == null) "Sign in or create an account" else "Edit profile", account)) {
+            Row(Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                AccountAvatar(user, avatar, 56.dp)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(user?.displayName?.takeIf { it.isNotBlank() } ?: user?.username ?: "Guest",
+                        style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
+                        color = CinematicTokens.TextPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(user?.email ?: "Sign in or create an account", style = MaterialTheme.typography.bodySmall,
+                        color = CinematicTokens.TextSecondary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    if (user != null) Text("Manage profile", style = MaterialTheme.typography.labelSmall, color = CinematicTokens.AccentGold)
                 }
+                Icon(Icons.Outlined.ChevronRight, null, Modifier.size(20.dp), tint = CinematicTokens.AccentGold)
             }
         }
-        item {
-            eu.kanade.presentation.more.settings.widget.PreferenceGroupHeader("Viewing")
-            SettingsGroup(Modifier.padding(horizontal = 16.dp)) {
-                SettingsActionRow("Anime tracking", "Connect accounts and choose your active tracker", Icons.Outlined.TrackChanges, tracking)
+        eu.kanade.presentation.more.settings.widget.PreferenceGroupHeader("Viewing")
+        SettingsGroup(Modifier.padding(horizontal = 16.dp)) {
+            SettingsActionRow("Anime tracking", "Connect accounts and choose your active tracker", Icons.Outlined.TrackChanges, tracking)
+            SettingsRowDivider()
+            SettingsActionRow("Extensions", "Installed providers, repositories and sources", Icons.Outlined.Extension, extensions)
+            SettingsRowDivider()
+            SettingsActionRow("Statistics", "Viewing and reading activity", Icons.Outlined.BarChart, statistics)
+            library?.let {
                 SettingsRowDivider()
-                SettingsActionRow("Extensions", "Installed providers, repositories and sources", Icons.Outlined.Extension, extensions)
+                SettingsActionRow("Library", "Categories and library updates", Icons.Outlined.VideoLibrary, it)
+            }
+            browse?.let {
                 SettingsRowDivider()
-                SettingsActionRow("Statistics", "Viewing and reading activity", Icons.Outlined.BarChart, statistics)
+                SettingsActionRow("Discovery", "Source and browse preferences", Icons.Outlined.Explore, it)
+            }
+            reader?.let {
+                SettingsRowDivider()
+                SettingsActionRow("Reading", "Reader layout and navigation", Icons.Outlined.Book, it)
             }
         }
-        item {
-            eu.kanade.presentation.more.settings.widget.PreferenceGroupHeader("App")
-            SettingsGroup(Modifier.padding(horizontal = 16.dp)) {
-                SettingsActionRow("Backup and restore", "Library backups and storage", Icons.Outlined.Storage, data)
-                SettingsRowDivider()
-                SettingsActionRow(stringResource(MR.strings.pref_category_appearance), "Theme, colors and display", Icons.Outlined.Palette, appearance)
-                SettingsRowDivider()
-                SettingsActionRow(stringResource(MR.strings.pref_category_security), "App lock and privacy controls", Icons.Outlined.Shield, security)
-                SettingsRowDivider()
-                SettingsActionRow(stringResource(MR.strings.pref_category_about), "Version, licenses and project", Icons.Outlined.Info, about)
-            }
+        eu.kanade.presentation.more.settings.widget.PreferenceGroupHeader("App")
+        SettingsGroup(Modifier.padding(horizontal = 16.dp)) {
+            SettingsActionRow("Backup and restore", "Library backups and storage", Icons.Outlined.Storage, data)
+            SettingsRowDivider()
+            SettingsActionRow(stringResource(MR.strings.pref_category_appearance), "Theme, colors and display", Icons.Outlined.Palette, appearance)
+            SettingsRowDivider()
+            SettingsActionRow(stringResource(MR.strings.pref_category_security), "App lock and privacy controls", Icons.Outlined.Shield, security)
+            SettingsRowDivider()
+            SettingsActionRow(stringResource(MR.strings.pref_category_about), "Version, licenses and project", Icons.Outlined.Info, about)
         }
-        item { Spacer(Modifier.height(8.dp)) }
+        Spacer(Modifier.height(8.dp))
     }
 }

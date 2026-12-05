@@ -40,6 +40,7 @@ import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -74,8 +75,10 @@ import eu.kanade.presentation.theme.CinematicErrorState
 import eu.kanade.presentation.theme.CinematicIconButton
 import eu.kanade.presentation.theme.CinematicTokens
 import eu.kanade.presentation.util.Tab
+import eu.kanade.tachiyomi.ui.browse.BrowseTab
 import eu.kanade.tachiyomi.ui.search.SearchTab
 import tachiyomi.i18n.MR
+import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.presentation.core.components.material.PullRefresh
 import tachiyomi.presentation.core.i18n.stringResource
 
@@ -122,7 +125,11 @@ data object DiscoveryTab : Tab {
                 ) {
                     eu.kanade.presentation.theme.ContextualTopBar(
                         title = androidx.compose.ui.res.stringResource(eu.kanade.tachiyomi.R.string.nav_explore),
-                    )
+                    ) {
+                        TextButton(onClick = { navigator.push(BrowseTab) }) {
+                            Text(stringResource(AYMR.strings.label_anime_sources))
+                        }
+                    }
                     androidx.compose.material3.Surface(
                         onClick = { tabNavigator.current = SearchTab() },
                         shape = CinematicTokens.ShapeSmall,

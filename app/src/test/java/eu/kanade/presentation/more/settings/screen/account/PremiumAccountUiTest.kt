@@ -29,7 +29,7 @@ class PremiumAccountUiTest {
     @get:Rule val compose = createComposeRule()
     private val user = AuthUser("account", "alice", "alice@example.com", displayName = "Alice")
     private fun editor(manager: AuthManager, logout: () -> Unit = {}) {
-        compose.setContent { MaterialTheme { AccountEditor(user, manager, PaddingValues(), null, logout) } }
+        compose.setContent { MaterialTheme { AccountEditor(user, manager, PaddingValues(), null, logout = logout) } }
     }
     private fun editName(value: String) {
         compose.onNodeWithText("Edit profile", useUnmergedTree = false).performClick()
