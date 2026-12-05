@@ -173,7 +173,7 @@ fun MiddlePlayerControls(
                 },
                 size = 64.dp,
                 iconSize = 34.dp,
-                tint = CinematicTokens.OnPrimaryCoral,
+                tint = CinematicTokens.DeepMidnight,
                 containerColor = CinematicTokens.PrimaryCoral,
             )
 
