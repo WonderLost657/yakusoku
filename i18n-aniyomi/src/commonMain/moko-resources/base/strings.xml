@@ -380,6 +380,17 @@
     <string name="timer_picker_pick_time">Pick duration</string>
     <string name="timer_cancel_timer">Cancel current timer</string>
     <!-- Sheets - Playback Speed -->
+    <string name="player_settings_watching">Watching</string>
+    <string name="player_settings_audio_and_subtitles">Audio and subtitles</string>
+    <string name="player_settings_device_and_tools">Device and tools</string>
+    <string name="player_toggle_duration_display">Switch between total and remaining time</string>
+    <string name="player_opening_episode">Opening episode…</string>
+    <string name="player_buffering">Buffering…</string>
+    <string name="player_unable_to_play">Playback unavailable</string>
+    <string name="player_unable_to_play_detail">This episode could not be opened. Return to the episode list and try again.</string>
+    <string name="player_save_speed_preset">Save preset</string>
+    <string name="player_remove_speed_preset">Remove preset</string>
+    <string name="player_reset_speed_presets">Reset presets</string>
     <string name="player_sheets_speed_slider_label">Speed</string>
     <string name="player_sheets_speed_make_default">Make default speed</string>
     <string name="pref_audio_pitch_correction_title">Enable audio pitch correction</string>

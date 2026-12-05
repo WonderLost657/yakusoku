@@ -101,7 +101,10 @@ fun StreamSelectorDialog(
             ) {
                 Column(Modifier.padding(20.dp)) {
                     Text(
-                        text = stringResource(AYMR.strings.stream_selector_title),
+                        text = stringResource(
+                            if (state is StreamSelectorUiState.Failed) AYMR.strings.player_unable_to_play
+                            else AYMR.strings.stream_selector_title,
+                        ),
                         style = CinematicTokens.SectionHeadingStyle,
                         color = CinematicTokens.TextPrimary,
                     )
@@ -169,9 +172,10 @@ private fun FailedContent(
             TextButton(onClick = onDismissRequest) {
                 Text(stringResource(AYMR.strings.stream_selector_cancel), color = CinematicTokens.TextSecondary)
             }
-            TextButton(onClick = onRetry) {
-                Text(stringResource(AYMR.strings.stream_selector_retry), color = CinematicTokens.PrimaryCoral)
-            }
+            eu.kanade.presentation.theme.CinematicPrimaryButton(
+                text = stringResource(AYMR.strings.stream_selector_retry),
+                onClick = onRetry,
+            )
         }
     }
 }

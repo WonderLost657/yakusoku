@@ -45,6 +45,11 @@ import eu.kanade.presentation.theme.CinematicCircularProgressIndicator
 import eu.kanade.presentation.theme.CinematicIconButton
 import eu.kanade.presentation.theme.CinematicTokens
 import `is`.xyz.mpv.Utils
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import tachiyomi.i18n.aniyomi.AYMR
+import tachiyomi.presentation.core.i18n.stringResource
 import kotlin.math.abs
 
 @Composable
@@ -120,11 +125,31 @@ fun MiddlePlayerControls(
 
     // Buffering & Loading State
     if ((isLoading || isLoadingEpisode) && showLoadingCircle) {
-        CinematicCircularProgressIndicator(
-            modifier = modifier.size(64.dp),
-            color = CinematicTokens.PrimaryCoral,
-            strokeWidth = 3.5.dp,
-        )
+        Surface(
+            modifier = modifier,
+            shape = CinematicTokens.ShapeSmall,
+            color = CinematicTokens.DeepMidnight.copy(alpha = 0.94f),
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                CinematicCircularProgressIndicator(
+                    modifier = Modifier.size(22.dp),
+                    color = CinematicTokens.PrimaryCoral,
+                    strokeWidth = 2.dp,
+                )
+                Text(
+                    text = stringResource(
+                        if (isLoadingEpisode) AYMR.strings.player_opening_episode else AYMR.strings.player_buffering,
+                    ),
+                    style = CinematicTokens.BodyMediumStyle,
+                    color = CinematicTokens.TextPrimary,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                )
+            }
+        }
         return
     }
 

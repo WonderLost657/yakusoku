@@ -70,6 +70,7 @@ import eu.kanade.tachiyomi.ui.player.Panels
 import eu.kanade.tachiyomi.ui.player.PlayerActivity
 import eu.kanade.tachiyomi.ui.player.PlayerUpdates
 import eu.kanade.tachiyomi.ui.player.PlayerViewModel
+import eu.kanade.tachiyomi.ui.player.StreamSelector
 import eu.kanade.tachiyomi.ui.player.Sheets
 import eu.kanade.tachiyomi.ui.player.VideoAspect
 import eu.kanade.tachiyomi.ui.player.controls.components.BrightnessOverlay
@@ -422,6 +423,9 @@ fun PlayerControls(
                         fadeOut(playerControlsExitAnimationSpec(motion))
                     },
                     modifier = Modifier.constrainAs(seekbar) {
+                        start.linkTo(parent.start)
+                        end.linkTo(parent.end)
+                        width = Dimension.fillToConstraints
                         bottom.linkTo(parent.bottom, spacing.medium)
                     },
                 ) {
@@ -445,8 +449,7 @@ fun PlayerControls(
                             viewModel.seekTo(it.toInt(), preciseSeeking)
                         },
                         timersInverted = Pair(false, invertDuration),
-                        durationTimerOnCLick = { playerPreferences.invertDuration().set(!invertDuration) },
-                        positionTimerOnClick = {},
+                        durationTimerOnClick = { playerPreferences.invertDuration().set(!invertDuration) },
                         chapters = chapters,
                     )
                 }
@@ -474,9 +477,14 @@ fun PlayerControls(
                         end.linkTo(topRightControls.start)
                     },
                 ) {
+                    val video by viewModel.currentVideo.collectAsState()
+                    val qualityTag = remember(video) {
+                        video?.let(StreamSelector::resolutionHeight)?.takeIf { it > 0 }?.let { "${it}p" }
+                    }
                     TopLeftPlayerControls(
                         animeTitle = animeTitle,
                         mediaTitle = mediaTitle,
+                        qualityTag = qualityTag,
                         onTitleClick = { viewModel.showEpisodeListDialog() },
                         onBackClick = onBackPress,
                     )

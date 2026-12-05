@@ -94,6 +94,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import logcat.LogPriority
+import androidx.compose.runtime.mutableStateOf
+import eu.kanade.presentation.theme.KineticDialog
+import eu.kanade.tachiyomi.data.playback.PlaybackException
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.util.lang.launchIO
 import tachiyomi.core.common.util.lang.launchNonCancellable
@@ -192,6 +195,7 @@ class PlayerActivity : BaseActivity() {
             finish()
             return
         }
+        initialPlaybackError.value = null
         NotificationReceiver.dismissNotification(
             this,
             animeId.hashCode(),
@@ -229,6 +233,8 @@ class PlayerActivity : BaseActivity() {
 
         setIntent(intent)
     }
+
+    private val initialPlaybackError = mutableStateOf<String?>(null)
 
     @SuppressLint("ClickableViewAccessibility")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -289,6 +295,16 @@ class PlayerActivity : BaseActivity() {
                         }
                     },
                 )
+                initialPlaybackError.value?.let { message ->
+                    KineticDialog(
+                        title = this@PlayerActivity.stringResource(AYMR.strings.player_unable_to_play),
+                        confirmText = this@PlayerActivity.stringResource(MR.strings.action_close),
+                        onConfirm = { finish() },
+                        onDismissRequest = { finish() },
+                        dismissText = null,
+                        message = message,
+                    )
+                }
             }
         }
 
@@ -1144,18 +1160,14 @@ class PlayerActivity : BaseActivity() {
         }
     }
 
-    /**
-     * Called from the presenter if the initial load couldn't load the videos of the episode. In
-     * this case the activity is closed and a toast is shown to the user.
-     */
     private fun setInitialEpisodeError(error: Throwable) {
-        if (error is PlayerViewModel.ExceptionWithStringResource) {
-            toast(error.stringResource)
-        } else {
-            toast(error.message)
+        if (isFinishing || isDestroyed) return
+        initialPlaybackError.value = when (error) {
+            is PlayerViewModel.ExceptionWithStringResource -> stringResource(error.stringResource)
+            is PlaybackException -> error.message ?: stringResource(AYMR.strings.player_unable_to_play_detail)
+            else -> stringResource(AYMR.strings.player_unable_to_play_detail)
         }
         logcat(LogPriority.ERROR, error)
-        finish()
     }
 
     private suspend fun torrentLinkHandler(

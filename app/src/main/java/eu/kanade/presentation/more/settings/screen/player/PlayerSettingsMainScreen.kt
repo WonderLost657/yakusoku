@@ -1,12 +1,10 @@
 package eu.kanade.presentation.more.settings.screen.player
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Audiotrack
 import androidx.compose.material.icons.outlined.Code
@@ -25,14 +23,11 @@ import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.core.graphics.ColorUtils
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.Navigator
 import cafe.adriel.voyager.navigator.currentOrThrow
@@ -42,6 +37,7 @@ import eu.kanade.presentation.components.AppBarActions
 import eu.kanade.presentation.more.settings.screen.SettingsSearchScreen
 import eu.kanade.presentation.more.settings.screen.player.custombutton.PlayerSettingsCustomButtonScreen
 import eu.kanade.presentation.more.settings.screen.player.editor.PlayerSettingsEditorScreen
+import eu.kanade.presentation.more.settings.widget.PreferenceGroupHeader
 import eu.kanade.presentation.more.settings.widget.TextPreferenceWidget
 import eu.kanade.presentation.util.LocalBackPress
 import eu.kanade.presentation.util.Screen
@@ -50,8 +46,6 @@ import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.i18n.stringResource
-import tachiyomi.presentation.core.icons.CustomIcons
-import tachiyomi.presentation.core.icons.Magnet
 import cafe.adriel.voyager.core.screen.Screen as VoyagerScreen
 
 class PlayerSettingsMainScreen(private val mainSettings: Boolean) : Screen() {
@@ -61,26 +55,10 @@ class PlayerSettingsMainScreen(private val mainSettings: Boolean) : Screen() {
     }
 
     @Composable
-    private fun getPalerSurface(): Color {
-        val surface = MaterialTheme.colorScheme.surface
-        val dark = isSystemInDarkTheme()
-        return remember(surface, dark) {
-            val arr = FloatArray(3)
-            ColorUtils.colorToHSL(surface.toArgb(), arr)
-            arr[2] = if (dark) {
-                arr[2] - 0.05f
-            } else {
-                arr[2] + 0.02f
-            }.coerceIn(0f, 1f)
-            Color.hsl(arr[0], arr[1], arr[2])
-        }
-    }
-
-    @Composable
     fun Content(twoPane: Boolean) {
         val navigator = LocalNavigator.currentOrThrow
         val backPress = LocalBackPress.currentOrThrow
-        val containerColor = if (twoPane) getPalerSurface() else MaterialTheme.colorScheme.surface
+        val containerColor = if (twoPane) MaterialTheme.colorScheme.surfaceContainerLow else MaterialTheme.colorScheme.surface
         val topBarState = rememberTopAppBarState()
 
         Scaffold(
@@ -115,8 +93,9 @@ class PlayerSettingsMainScreen(private val mainSettings: Boolean) : Screen() {
                 val indexSelected = if (twoPane) {
                     items.indexOfFirst { it.screen::class == navigator.items.first()::class }
                         .also {
-                            LaunchedEffect(Unit) {
-                                state.animateScrollToItem(it)
+                            LaunchedEffect(it) {
+                                if (it < 0) return@LaunchedEffect
+                                state.scrollToItem(it)
                                 if (it > 0) {
                                     // Lift scroll
                                     topBarState.contentOffset = topBarState.heightOffsetLimit
@@ -135,29 +114,22 @@ class PlayerSettingsMainScreen(private val mainSettings: Boolean) : Screen() {
                         items = items,
                         key = { _, item -> item.hashCode() },
                     ) { index, item ->
+                        item.section?.let { section ->
+                            PreferenceGroupHeader(stringResource(section))
+                        }
                         val selected = indexSelected == index
-                        var modifier: Modifier = Modifier
-                        var contentColor = LocalContentColor.current
-                        if (twoPane) {
-                            modifier = Modifier
-                                .padding(horizontal = 8.dp)
-                                .clip(RoundedCornerShape(24.dp))
-                                .then(
+                        val contentColor = if (selected) MaterialTheme.colorScheme.onSecondaryContainer
+                            else LocalContentColor.current
+                        CompositionLocalProvider(LocalContentColor provides contentColor) {
+                            TextPreferenceWidget(
+                                modifier = Modifier.padding(horizontal = 12.dp).then(
                                     if (selected) {
-                                        Modifier.background(
-                                            MaterialTheme.colorScheme.surfaceVariant,
-                                        )
+                                        Modifier.background(MaterialTheme.colorScheme.secondaryContainer)
+                                            .semantics { this.selected = true }
                                     } else {
                                         Modifier
                                     },
-                                )
-                            if (selected) {
-                                contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                            }
-                        }
-                        CompositionLocalProvider(LocalContentColor provides contentColor) {
-                            TextPreferenceWidget(
-                                modifier = modifier,
+                                ),
                                 title = stringResource(item.titleRes),
                                 subtitle = item.formatSubtitle(),
                                 icon = item.icon,
@@ -176,6 +148,7 @@ class PlayerSettingsMainScreen(private val mainSettings: Boolean) : Screen() {
 
     private data class Item(
         val titleRes: StringResource,
+        val section: StringResource? = null,
         val subtitleRes: StringResource? = null,
         val formatSubtitle: @Composable () -> String? = { subtitleRes?.let { stringResource(it) } },
         val icon: ImageVector,
@@ -185,6 +158,7 @@ class PlayerSettingsMainScreen(private val mainSettings: Boolean) : Screen() {
     private val items = listOf(
         Item(
             titleRes = AYMR.strings.pref_player_internal,
+            section = AYMR.strings.player_settings_watching,
             subtitleRes = AYMR.strings.pref_player_internal_summary,
             icon = Icons.Outlined.PlayCircleOutline,
             screen = PlayerSettingsPlayerScreen,
@@ -196,10 +170,17 @@ class PlayerSettingsMainScreen(private val mainSettings: Boolean) : Screen() {
             screen = PlayerSettingsGesturesScreen,
         ),
         Item(
-            titleRes = AYMR.strings.pref_player_decoder,
-            subtitleRes = AYMR.strings.pref_player_decoder_summary,
-            icon = Icons.Outlined.Memory,
-            screen = PlayerSettingsDecoderScreen,
+            titleRes = MR.strings.label_sources,
+            formatSubtitle = { "Jellyfin & playback provider configuration" },
+            icon = Icons.Outlined.Dns,
+            screen = PlayerSettingsPlaybackScreen,
+        ),
+        Item(
+            titleRes = AYMR.strings.pref_player_audio,
+            section = AYMR.strings.player_settings_audio_and_subtitles,
+            subtitleRes = AYMR.strings.pref_player_audio_summary,
+            icon = Icons.Outlined.Audiotrack,
+            screen = PlayerSettingsAudioScreen,
         ),
         Item(
             titleRes = AYMR.strings.pref_player_subtitle,
@@ -208,10 +189,11 @@ class PlayerSettingsMainScreen(private val mainSettings: Boolean) : Screen() {
             screen = PlayerSettingsSubtitleScreen,
         ),
         Item(
-            titleRes = AYMR.strings.pref_player_audio,
-            subtitleRes = AYMR.strings.pref_player_audio_summary,
-            icon = Icons.Outlined.Audiotrack,
-            screen = PlayerSettingsAudioScreen,
+            titleRes = AYMR.strings.pref_player_decoder,
+            section = AYMR.strings.player_settings_device_and_tools,
+            subtitleRes = AYMR.strings.pref_player_decoder_summary,
+            icon = Icons.Outlined.Memory,
+            screen = PlayerSettingsDecoderScreen,
         ),
         Item(
             titleRes = AYMR.strings.pref_player_custom_button,
@@ -230,12 +212,6 @@ class PlayerSettingsMainScreen(private val mainSettings: Boolean) : Screen() {
             subtitleRes = AYMR.strings.pref_player_advanced_summary,
             icon = Icons.Outlined.Code,
             screen = PlayerSettingsAdvancedScreen,
-        ),
-        Item(
-            titleRes = MR.strings.label_sources,
-            formatSubtitle = { "Jellyfin & playback provider configuration" },
-            icon = Icons.Outlined.Dns,
-            screen = PlayerSettingsPlaybackScreen,
         ),
     )
 }

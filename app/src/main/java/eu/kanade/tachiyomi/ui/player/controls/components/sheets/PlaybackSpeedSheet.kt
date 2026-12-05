@@ -17,32 +17,23 @@
 
 package eu.kanade.tachiyomi.ui.player.controls.components.sheets
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.RestartAlt
-import androidx.compose.material3.Button
-import androidx.compose.material3.FilledIconButton
-import androidx.compose.material3.FilledTonalIconButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.InputChip
-import androidx.compose.material3.InputChipDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import eu.kanade.presentation.player.components.PlayerSheet
 import eu.kanade.presentation.player.components.SliderItem
@@ -51,6 +42,7 @@ import eu.kanade.presentation.theme.CinematicTokens
 import eu.kanade.tachiyomi.ui.player.settings.AudioPreferences
 import eu.kanade.tachiyomi.ui.player.settings.PlayerPreferences
 import `is`.xyz.mpv.MPVLib
+import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.presentation.core.components.material.padding
 import tachiyomi.presentation.core.i18n.stringResource
@@ -75,6 +67,9 @@ fun PlaybackSpeedSheet(
                 .verticalScroll(rememberScrollState())
                 .padding(vertical = MaterialTheme.padding.medium),
         ) {
+            TrackSheetTitle(
+                title = stringResource(AYMR.strings.player_sheets_speed_slider_label),
+            )
             SliderItem(
                 label = stringResource(AYMR.strings.player_sheets_speed_slider_label),
                 value = speed,
@@ -83,65 +78,52 @@ fun PlaybackSpeedSheet(
                 max = 6f,
                 min = 0.01f,
             )
-            val playbackSpeedPresets by preferences.speedPresets().collectAsState()
+            val presetPreference = preferences.speedPresets()
+            val storedPresets by presetPreference.collectAsState()
+            val presets = remember(storedPresets) {
+                storedPresets.mapNotNull { it.toFloatOrNull()?.takeIf { value -> value in 0.01f..6f } }
+                    .distinct().sorted()
+            }
+            val currentPreset = speed.toFixed(2)
+            val matchingPresets = storedPresets.filter { it.toFloatOrNull() == currentPreset }.toSet()
+            HorizontalDivider(color = CinematicTokens.SubtleBorder)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .selectableGroup()
                     .padding(horizontal = MaterialTheme.padding.medium),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.medium),
+                horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.extraSmall),
             ) {
-                FilledTonalIconButton(onClick = {
-                    preferences.speedPresets().delete()
-                }) {
-                    Icon(Icons.Default.RestartAlt, null)
-                }
-                LazyRow(
-                    modifier = Modifier
-                        .weight(1f),
-                    horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.extraSmall),
-                ) {
-                    items(
-                        playbackSpeedPresets.map { it.toFloat() }.sorted(),
-                        key = { it },
-                    ) {
-                        InputChip(
-                            selected = speed == it,
-                            onClick = { onSpeedChange(it) },
-                            label = { Text(stringResource(AYMR.strings.player_speed, it)) },
-                            colors = InputChipDefaults.inputChipColors(
-                                selectedContainerColor = CinematicTokens.CoralContainer.copy(alpha = 0.5f),
-                                selectedLabelColor = CinematicTokens.PrimaryCoral,
-                                selectedTrailingIconColor = CinematicTokens.PrimaryCoral,
-                                containerColor = CinematicTokens.SurfaceContainerHighest.copy(alpha = 0.5f),
-                                labelColor = CinematicTokens.TextPrimary,
-                                trailingIconColor = CinematicTokens.TextSecondary,
-                            ),
-                            modifier = Modifier
-                                .animateItem(),
-                            trailingIcon = {
-                                Icon(
-                                    Icons.Default.Close,
-                                    null,
-                                    modifier = Modifier
-                                        .clickable {
-                                            preferences.speedPresets().set(
-                                                playbackSpeedPresets.minus(it.toFixed(2).toString()),
-                                            )
-                                        },
-                                )
-                            },
-                        )
-                    }
-                }
-                FilledTonalIconButton(
-                    onClick = {
-                        preferences.speedPresets().set(playbackSpeedPresets.plus(speed.toFixed(2).toString()))
-                    },
-                ) {
-                    Icon(Icons.Default.Add, null)
+                presets.forEach { preset ->
+                    FilterChip(
+                        selected = speed == preset,
+                        onClick = { onSpeedChange(preset) },
+                        label = { Text(stringResource(AYMR.strings.player_speed, preset)) },
+                    )
                 }
             }
+            Row(Modifier.padding(horizontal = MaterialTheme.padding.medium)) {
+                TextButton(
+                    onClick = {
+                        presetPreference.set(
+                            if (matchingPresets.isEmpty()) storedPresets + currentPreset.toString()
+                            else storedPresets - matchingPresets,
+                        )
+                    },
+                ) {
+                    Text(
+                        stringResource(
+                            if (matchingPresets.isEmpty()) AYMR.strings.player_save_speed_preset
+                            else AYMR.strings.player_remove_speed_preset,
+                        ),
+                    )
+                }
+                TextButton(onClick = { presetPreference.delete() }) {
+                    Text(stringResource(AYMR.strings.player_reset_speed_presets))
+                }
+            }
+            HorizontalDivider(color = CinematicTokens.SubtleBorder)
             val pitchCorrection by audioPreferences.enablePitchCorrection().collectAsState()
             SwitchPreference(
                 value = pitchCorrection,
@@ -166,19 +148,19 @@ fun PlaybackSpeedSheet(
                     .padding(horizontal = MaterialTheme.padding.medium),
                 horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.small),
             ) {
-                Button(
+                TextButton(
                     modifier = Modifier.weight(1f),
                     onClick = { preferences.playerSpeed().set(speed) },
                 ) {
                     Text(text = stringResource(AYMR.strings.player_sheets_speed_make_default))
                 }
-                FilledIconButton(
+                TextButton(
                     onClick = {
                         preferences.playerSpeed().delete()
                         onSpeedChange(1f)
                     },
                 ) {
-                    Icon(imageVector = Icons.Default.RestartAlt, contentDescription = null)
+                    Text(stringResource(MR.strings.action_reset))
                 }
             }
         }

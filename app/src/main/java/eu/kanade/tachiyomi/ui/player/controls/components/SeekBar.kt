@@ -18,16 +18,13 @@
 package eu.kanade.tachiyomi.ui.player.controls.components
 
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.wrapContentHeight
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
@@ -37,7 +34,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.font.FontWeight
@@ -50,7 +46,6 @@ import eu.kanade.tachiyomi.ui.player.controls.LocalPlayerButtonsClickEvent
 import `is`.xyz.mpv.Utils
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
-import tachiyomi.presentation.core.components.material.padding
 
 @Immutable
 data class IndexedSegment(
@@ -78,8 +73,7 @@ fun SeekbarWithTimers(
     onValueChange: (Float) -> Unit,
     onValueChangeFinished: (Float) -> Unit,
     timersInverted: Pair<Boolean, Boolean>,
-    positionTimerOnClick: () -> Unit,
-    durationTimerOnCLick: () -> Unit,
+    durationTimerOnClick: () -> Unit,
     chapters: ImmutableList<Segment>,
     modifier: Modifier = Modifier,
 ) {
@@ -92,87 +86,87 @@ fun SeekbarWithTimers(
         playerPosition
     }
 
+    val length = duration.takeIf { it.isFinite() && it > 0f } ?: 0f
+    val elapsed = (position.takeIf { it.isFinite() } ?: 0f).coerceIn(0f, length)
+    val markers = remember(chapters, length) { timelineSegments(chapters, length) }
     val clickEvent = LocalPlayerButtonsClickEvent.current
-    Row(
-        modifier = modifier.height(48.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.extraSmall),
-    ) {
-        VideoTimer(
-            value = position,
-            timersInverted.first,
-            onClick = {
-                clickEvent()
-                positionTimerOnClick()
-            },
-            modifier = Modifier.width(80.dp),
-        )
-        Seeker(
-            value = position.coerceIn(0f, duration),
-            range = 0f..duration,
-            onValueChange = {
-                internalSeekPosition = it
-                onValueChange(it)
-            },
-            onValueChangeFinished = {
-                onValueChangeFinished(internalSeekPosition)
-            },
-            readAheadValue = readAheadValue,
-            segments = chapters
-                .filter { it.start in 0f..duration }
-                .let {
-                    // add an extra segment at 0 if it doesn't exist.
-                    if (it.isNotEmpty() && it[0].start != 0f) {
-                        persistentListOf(Segment("", 0f)) + it
-                    } else {
-                        it
-                    } +
-                        it
+    Column(modifier = modifier.fillMaxWidth()) {
+        if (length > 0f) {
+            Seeker(
+                value = elapsed,
+                range = 0f..length,
+                onValueChange = {
+                    internalSeekPosition = it
+                    onValueChange(it)
                 },
-            modifier = Modifier.weight(1f),
-            colors = SeekerDefaults.seekerColors(
-                progressColor = CinematicTokens.PrimaryCoral,
-                thumbColor = CinematicTokens.PrimaryCoral,
-                trackColor = Color.White.copy(alpha = 0.20f),
-                readAheadColor = Color.White.copy(alpha = 0.35f),
-            ),
-        )
-        VideoTimer(
-            value = if (timersInverted.second) position - duration else duration,
-            isInverted = timersInverted.second,
-            onClick = {
-                clickEvent()
-                durationTimerOnCLick()
-            },
-            modifier = Modifier.width(80.dp),
-        )
+                onValueChangeFinished = { onValueChangeFinished(internalSeekPosition) },
+                readAheadValue = readAheadValue,
+                segments = markers,
+                modifier = Modifier.fillMaxWidth(),
+                colors = SeekerDefaults.seekerColors(
+                    progressColor = CinematicTokens.PrimaryCoral,
+                    thumbColor = CinematicTokens.PrimaryCoral,
+                    trackColor = Color.White.copy(alpha = 0.26f),
+                    readAheadColor = Color.White.copy(alpha = 0.48f),
+                ),
+            )
+        } else {
+            androidx.compose.material3.HorizontalDivider(
+                modifier = Modifier.fillMaxWidth(),
+                color = Color.White.copy(alpha = 0.26f),
+            )
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth().height(48.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            VideoTimer(elapsed, timersInverted.first)
+            VideoTimer(
+                value = if (timersInverted.second) elapsed - length else length,
+                isInverted = timersInverted.second,
+                onClick = {
+                    clickEvent()
+                    durationTimerOnClick()
+                },
+            )
+        }
+    }
+}
+
+internal fun timelineSegments(chapters: List<Segment>, duration: Float): List<Segment> {
+    val valid = chapters.filter { it.start in 0f..duration }.sortedBy { it.start }
+    return if (valid.isNotEmpty() && valid.first().start != 0f) {
+        listOf(Segment("", 0f)) + valid
+    } else {
+        valid
     }
 }
 
 @Composable
-fun VideoTimer(
-    value: Float,
-    isInverted: Boolean,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit = {},
-) {
-    val interactionSource = remember { MutableInteractionSource() }
-    Text(
-        modifier = modifier
-            .fillMaxHeight()
-            .clickable(
-                interactionSource = interactionSource,
-                indication = ripple(),
-                onClick = onClick,
-            )
-            .wrapContentHeight(Alignment.CenterVertically),
-        text = Utils.prettyTime(value.toInt(), isInverted),
-        style = CinematicTokens.LabelMediumStyle.copy(
-            color = CinematicTokens.TextPrimary,
-            fontWeight = FontWeight.SemiBold,
-        ),
-        textAlign = TextAlign.Center,
+private fun VideoTimer(value: Float, isInverted: Boolean, onClick: (() -> Unit)? = null) {
+    val style = CinematicTokens.LabelMediumStyle.copy(
+        color = CinematicTokens.TextPrimary,
+        fontWeight = FontWeight.SemiBold,
+        fontFeatureSettings = "tnum",
     )
+    val text = Utils.prettyTime(value.toInt(), isInverted)
+    if (onClick == null) {
+        Text(text, style = style)
+    } else {
+        androidx.compose.foundation.layout.Box(
+            modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).clickable(
+                role = androidx.compose.ui.semantics.Role.Button,
+                onClickLabel = tachiyomi.presentation.core.i18n.stringResource(
+                    tachiyomi.i18n.aniyomi.AYMR.strings.player_toggle_duration_display,
+                ),
+                onClick = onClick,
+            ),
+            contentAlignment = Alignment.CenterEnd,
+        ) {
+            Text(text, style = style)
+        }
+    }
 }
 
 @Preview
@@ -188,7 +182,6 @@ private fun PreviewSeekBar() {
         {},
         {},
         Pair(false, true),
-        {},
         {},
         persistentListOf(),
     )
