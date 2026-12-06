@@ -31,16 +31,16 @@ Streaming-only scope: exclude episode download buttons, indicators, queues, down
 | 20 | Settings Hierarchy & Playback Preferences (`d4e38b98c8c44eabb1d7eb9a70ffd6dd`) | Group 5 | implemented | pending | verified (unit) | - | Preserves existing SettingsNavigationTest routes; dedicated playback controls live in Player settings |
 | 21 | Account & Firebase Synchronization (`09e9963928fc44288dec58bb00b50001`) | Group 5 | implemented | pending | verified (unit) | - | Separate taste-profile sync toggle omitted until backend separates taste sync from library sync |
 | 22 | Onboarding (`6ebbd89c7bd24e0d846e5899764d4b52`) | Group 5 | implemented | pending | verified (unit) | - | Preserves 5-step onboarding copy asserted by YakusokuOnboardingGateTest |
-| 23 | Supporting Dialogs, Tracking & Feedback States (`b6e4e378d9b04c7aaf28c92860fd7124`) | Group 6 | pending | pending | pending | - | - |
+| 23 | Supporting Dialogs, Tracking & Feedback States (`b6e4e378d9b04c7aaf28c92860fd7124`) | Group 6 | implemented | pending | verified (unit) | - | - |
 
 ## Foundation & Nested Routes
 
 - [x] Design Tokens & Typography (`CinematicTokens.kt`, `TachiyomiColorScheme.kt`, `CinematicComponents.kt`, `Manrope` fonts) | implementation: implemented | visual: pending | functional: verified (unit)
 - [x] Primary Navigation & Adaptive Rail (`HomeScreen.kt`, `YakusokuBrand.kt`) | implementation: implemented | visual: pending | functional: verified (unit)
-- [ ] Nested Browse, Source, Migration & Extension Preference Routes | implementation: pending | visual: pending | functional: pending
-- [ ] Nested Settings Sub-screens (Appearance, Playback, Personalization, Privacy/Security, Data/Backup, About, Player Settings) | implementation: pending | visual: pending | functional: pending
-- [ ] Streaming-Only Cleanup (remove remaining download UI/navigation/filters/settings & hide/remove unrelated manga/reader presentation clutter safely) | implementation: pending | visual: pending | functional: pending
-- [ ] Supporting Dialogs, Track Sheets, Snackbars & Context Menus | implementation: pending | visual: pending | functional: pending
+- [x] Nested Browse, Source, Migration & Extension Preference Routes | implementation: implemented | visual: pending | functional: verified (unit)
+- [x] Nested Settings Sub-screens (Appearance, Playback, Personalization, Privacy/Security, Data/Backup, About, Player Settings) | implementation: implemented | visual: pending | functional: verified (unit)
+- [x] Streaming-Only Cleanup (remove remaining download UI/navigation/filters/settings & hide/remove unrelated manga/reader presentation clutter safely) | implementation: implemented | visual: pending | functional: verified (unit)
+- [x] Supporting Dialogs, Track Sheets, Snackbars & Context Menus | implementation: implemented | visual: pending | functional: verified (unit)
 
 ## Historical Pre-Stitch Baseline
 

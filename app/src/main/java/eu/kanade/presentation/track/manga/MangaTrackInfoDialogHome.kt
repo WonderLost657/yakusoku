@@ -297,7 +297,7 @@ fun TrackDetailsItem(
             text = text ?: placeholder,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
-            style = MaterialTheme.typography.bodyMedium,
+            style = CinematicTokens.BodyMediumStyle.copy(fontFeatureSettings = "tnum"),
             textAlign = TextAlign.Center,
             color = if (text == null) {
                 CinematicTokens.TextMuted
@@ -381,7 +381,12 @@ fun TrackInfoItemMenu(
                 )
             }
             DropdownMenuItem(
-                text = { Text(stringResource(MR.strings.action_remove)) },
+                text = {
+                    Text(
+                        text = stringResource(MR.strings.action_remove),
+                        color = CinematicTokens.Error,
+                    )
+                },
                 onClick = {
                     onRemoved()
                     expanded = false

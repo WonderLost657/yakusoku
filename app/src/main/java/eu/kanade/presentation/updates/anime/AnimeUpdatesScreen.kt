@@ -137,9 +137,7 @@ private fun AnimeUpdatesBottomBar(
         onMarkAsUnviewedClicked = {
             onMultiMarkAsSeenClicked(selected, false)
         }.takeIf { selected.fastAny { it.update.seen || it.update.lastSecondSeen > 0L } },
-        onDeleteClicked = {
-            onMultiDeleteClicked(selected)
-        }.takeIf { selected.fastAny { it.isDownloaded } },
+        onDeleteClicked = null,
         onExternalClicked = {
             onOpenEpisode(selected[0], true)
         }.takeIf { !playerPreferences.alwaysUseExternalPlayer().get() && selected.size == 1 },

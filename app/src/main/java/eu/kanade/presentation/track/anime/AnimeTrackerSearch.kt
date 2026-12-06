@@ -71,6 +71,8 @@ import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.components.DropdownMenu
 import eu.kanade.presentation.entries.components.ItemCover
+import eu.kanade.presentation.theme.CinematicPrimaryButton
+import eu.kanade.presentation.theme.CinematicTokens
 import eu.kanade.presentation.theme.TachiyomiPreviewTheme
 import eu.kanade.tachiyomi.data.track.model.AnimeTrackSearch
 import eu.kanade.tachiyomi.util.system.openInBrowser
@@ -104,6 +106,7 @@ fun AnimeTrackerSearch(
     }
 
     Scaffold(
+        containerColor = CinematicTokens.Canvas,
         topBar = {
             Column {
                 TopAppBar(
@@ -112,7 +115,7 @@ fun AnimeTrackerSearch(
                             Icon(
                                 imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
                                 contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                tint = CinematicTokens.TextSecondary,
                             )
                         }
                     },
@@ -123,18 +126,18 @@ fun AnimeTrackerSearch(
                                 .fillMaxWidth()
                                 .focusRequester(focusRequester)
                                 .runOnEnterKeyPressed(action = dispatchQueryAndClearFocus),
-                            textStyle = MaterialTheme.typography.bodyLarge
-                                .copy(color = MaterialTheme.colorScheme.onSurface),
+                            textStyle = CinematicTokens.BodyLargeStyle
+                                .copy(color = CinematicTokens.TextPrimary),
                             lineLimits = TextFieldLineLimits.SingleLine,
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                             onKeyboardAction = { dispatchQueryAndClearFocus() },
-                            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                            cursorBrush = SolidColor(CinematicTokens.AccentGold),
                             decorator = {
                                 if (state.text.isEmpty()) {
                                     Text(
                                         text = stringResource(MR.strings.action_search_hint),
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        style = MaterialTheme.typography.bodyLarge,
+                                        color = CinematicTokens.TextSecondary,
+                                        style = CinematicTokens.BodyLargeStyle,
                                     )
                                 }
                                 it()
@@ -152,13 +155,13 @@ fun AnimeTrackerSearch(
                                 Icon(
                                     imageVector = Icons.Default.Close,
                                     contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    tint = CinematicTokens.TextSecondary,
                                 )
                             }
                         }
                     },
                 )
-                HorizontalDivider()
+                HorizontalDivider(color = CinematicTokens.Divider)
             }
         },
         bottomBar = {
@@ -169,22 +172,25 @@ fun AnimeTrackerSearch(
             ) {
                 Row(
                     modifier = Modifier
+                        .background(CinematicTokens.Canvas)
                         .padding(MaterialTheme.padding.small)
                         .windowInsetsPadding(WindowInsets.navigationBars)
                         .fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.small),
                 ) {
-                    Button(
+                    CinematicPrimaryButton(
+                        text = stringResource(MR.strings.action_track),
                         onClick = { onConfirmSelection(false) },
                         modifier = Modifier.weight(1f),
-                        elevation = ButtonDefaults.elevatedButtonElevation(),
-                    ) {
-                        Text(text = stringResource(MR.strings.action_track))
-                    }
+                    )
                     if (supportsPrivateTracking) {
                         Button(
                             onClick = { onConfirmSelection(true) },
-                            elevation = ButtonDefaults.elevatedButtonElevation(),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = CinematicTokens.ElevatedSurface,
+                                contentColor = CinematicTokens.AccentGold,
+                            ),
+                            shape = CinematicTokens.ShapeMedium,
                         ) {
                             Icon(
                                 imageVector = Icons.Filled.VisibilityOff,
@@ -246,17 +252,17 @@ private fun SearchResultItem(
     val type = trackSearch.publishing_type.toLowerCase(Locale.current).capitalize(Locale.current)
     val status = trackSearch.publishing_status.toLowerCase(Locale.current).capitalize(Locale.current)
     val description = trackSearch.summary.trim()
-    val shape = RoundedCornerShape(16.dp)
-    val borderColor = if (selected) MaterialTheme.colorScheme.outline else Color.Transparent
+    val shape = CinematicTokens.ShapeLarge
+    val borderColor = if (selected) CinematicTokens.AccentGold else CinematicTokens.Divider
     var dropDownMenuExpanded by remember { mutableStateOf(false) }
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 12.dp)
             .clip(shape)
-            .background(MaterialTheme.colorScheme.surface)
+            .background(CinematicTokens.Surface)
             .border(
-                width = 2.dp,
+                width = 1.dp,
                 color = borderColor,
                 shape = shape,
             )
@@ -274,7 +280,7 @@ private fun SearchResultItem(
                 imageVector = Icons.Filled.CheckCircle,
                 contentDescription = null,
                 modifier = Modifier.align(Alignment.TopEnd),
-                tint = MaterialTheme.colorScheme.primary,
+                tint = CinematicTokens.AccentGold,
             )
         }
         Column {

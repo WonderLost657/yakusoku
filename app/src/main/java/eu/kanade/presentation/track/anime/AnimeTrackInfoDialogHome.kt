@@ -1,6 +1,7 @@
 package eu.kanade.presentation.track.anime
 
 import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -25,6 +26,7 @@ import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
@@ -211,15 +213,16 @@ private fun TrackInfoItem(
             )
         }
 
-        Box(
+        Surface(
             modifier = Modifier
-                .padding(top = 12.dp)
-                .clip(CinematicTokens.ShapeMedium)
-                .background(CinematicTokens.SurfaceContainer)
-                .padding(8.dp)
-                .clip(CinematicTokens.ShapeSmall),
+                .fillMaxWidth()
+                .padding(top = 12.dp),
+            shape = CinematicTokens.ShapeLarge,
+            color = CinematicTokens.Surface,
+            border = BorderStroke(1.dp, CinematicTokens.Divider),
+            shadowElevation = 0.dp,
         ) {
-            Column {
+            Column(modifier = Modifier.padding(8.dp)) {
                 Row(modifier = Modifier.height(IntrinsicSize.Min)) {
                     TrackDetailsItem(
                         modifier = Modifier.weight(1f),

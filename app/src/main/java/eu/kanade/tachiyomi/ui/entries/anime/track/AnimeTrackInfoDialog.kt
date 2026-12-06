@@ -12,13 +12,8 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SelectableDates
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.collectAsState
@@ -26,10 +21,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.style.TextAlign
+import eu.kanade.presentation.theme.KineticDialog
 import cafe.adriel.voyager.core.model.ScreenModel
 import cafe.adriel.voyager.core.model.StateScreenModel
 import cafe.adriel.voyager.core.model.rememberScreenModel
@@ -610,55 +604,25 @@ private data class TrackDateRemoverScreen(
                 start = start,
             )
         }
-        AlertDialogContent(
+        val serviceName = screenModel.getName()
+        KineticDialog(
+            onDismissRequest = navigator::pop,
+            title = stringResource(MR.strings.track_remove_date_conf_title),
+            icon = Icons.Default.Delete,
+            message = if (start) {
+                stringResource(MR.strings.track_remove_start_date_conf_text, serviceName)
+            } else {
+                stringResource(MR.strings.track_remove_finish_date_conf_text, serviceName)
+            },
+            confirmText = stringResource(MR.strings.action_remove),
+            onConfirm = {
+                screenModel.removeDate()
+                navigator.popUntil { it is AnimeTrackInfoDialogHomeScreen }
+            },
+            dismissText = stringResource(MR.strings.action_cancel),
+            onDismiss = navigator::pop,
+            isDestructive = true,
             modifier = Modifier.windowInsetsPadding(WindowInsets.systemBars),
-            icon = {
-                Icon(
-                    imageVector = Icons.Default.Delete,
-                    contentDescription = null,
-                )
-            },
-            title = {
-                Text(
-                    text = stringResource(MR.strings.track_remove_date_conf_title),
-                    textAlign = TextAlign.Center,
-                )
-            },
-            text = {
-                val serviceName = screenModel.getName()
-                Text(
-                    text = if (start) {
-                        stringResource(MR.strings.track_remove_start_date_conf_text, serviceName)
-                    } else {
-                        stringResource(MR.strings.track_remove_finish_date_conf_text, serviceName)
-                    },
-                )
-            },
-            buttons = {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(
-                        MaterialTheme.padding.small,
-                        Alignment.End,
-                    ),
-                ) {
-                    TextButton(onClick = navigator::pop) {
-                        Text(text = stringResource(MR.strings.action_cancel))
-                    }
-                    FilledTonalButton(
-                        onClick = {
-                            screenModel.removeDate()
-                            navigator.popUntil { it is AnimeTrackInfoDialogHomeScreen }
-                        },
-                        colors = ButtonDefaults.filledTonalButtonColors(
-                            containerColor = MaterialTheme.colorScheme.errorContainer,
-                            contentColor = MaterialTheme.colorScheme.onErrorContainer,
-                        ),
-                    ) {
-                        Text(text = stringResource(MR.strings.action_remove))
-                    }
-                }
-            },
         )
     }
 
@@ -793,63 +757,38 @@ private data class TrackerAnimeRemoveScreen(
         }
         val serviceName = screenModel.getName()
         var removeRemoteTrack by remember { mutableStateOf(false) }
-        AlertDialogContent(
+        KineticDialog(
+            onDismissRequest = navigator::pop,
+            title = stringResource(MR.strings.track_delete_title, serviceName),
+            icon = Icons.Default.Delete,
+            confirmText = stringResource(MR.strings.action_ok),
+            onConfirm = {
+                screenModel.unregisterTracking(serviceId)
+                if (removeRemoteTrack) screenModel.deleteAnimeFromService()
+                navigator.pop()
+            },
+            dismissText = stringResource(MR.strings.action_cancel),
+            onDismiss = navigator::pop,
+            isDestructive = true,
             modifier = Modifier.windowInsetsPadding(WindowInsets.systemBars),
-            icon = {
-                Icon(
-                    imageVector = Icons.Default.Delete,
-                    contentDescription = null,
+        ) {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(MaterialTheme.padding.small),
+            ) {
+                androidx.compose.material3.Text(
+                    text = stringResource(MR.strings.track_delete_text, serviceName),
+                    color = eu.kanade.presentation.theme.CinematicTokens.TextSecondary,
+                    style = eu.kanade.presentation.theme.CinematicTokens.BodyMediumStyle,
                 )
-            },
-            title = {
-                Text(
-                    text = stringResource(MR.strings.track_delete_title, serviceName),
-                    textAlign = TextAlign.Center,
-                )
-            },
-            text = {
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(MaterialTheme.padding.small),
-                ) {
-                    Text(
-                        text = stringResource(MR.strings.track_delete_text, serviceName),
+                if (screenModel.isDeletable()) {
+                    LabeledCheckbox(
+                        label = stringResource(MR.strings.track_delete_remote_text, serviceName),
+                        checked = removeRemoteTrack,
+                        onCheckedChange = { removeRemoteTrack = it },
                     )
-                    if (screenModel.isDeletable()) {
-                        LabeledCheckbox(
-                            label = stringResource(MR.strings.track_delete_remote_text, serviceName),
-                            checked = removeRemoteTrack,
-                            onCheckedChange = { removeRemoteTrack = it },
-                        )
-                    }
                 }
-            },
-            buttons = {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(
-                        MaterialTheme.padding.small,
-                        Alignment.End,
-                    ),
-                ) {
-                    TextButton(onClick = navigator::pop) {
-                        Text(text = stringResource(MR.strings.action_cancel))
-                    }
-                    FilledTonalButton(
-                        onClick = {
-                            screenModel.unregisterTracking(serviceId)
-                            if (removeRemoteTrack) screenModel.deleteAnimeFromService()
-                            navigator.pop()
-                        },
-                        colors = ButtonDefaults.filledTonalButtonColors(
-                            containerColor = MaterialTheme.colorScheme.errorContainer,
-                            contentColor = MaterialTheme.colorScheme.onErrorContainer,
-                        ),
-                    ) {
-                        Text(text = stringResource(MR.strings.action_ok))
-                    }
-                }
-            },
-        )
+            }
+        }
     }
 
     private class Model(

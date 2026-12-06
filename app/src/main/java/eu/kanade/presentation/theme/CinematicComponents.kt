@@ -930,18 +930,19 @@ fun KineticDialog(
                     }
                     if (confirmText != null && onConfirm != null) {
                         if (isDestructive) {
-                            Button(
+                            OutlinedButton(
                                 onClick = onConfirm,
                                 enabled = confirmEnabled,
                                 shape = CinematicTokens.ShapeMedium,
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = CinematicTokens.Error,
-                                    contentColor = Color(0xFF690005),
+                                border = BorderStroke(1.dp, CinematicTokens.Divider),
+                                colors = ButtonDefaults.outlinedButtonColors(
+                                    containerColor = CinematicTokens.ElevatedSurface,
+                                    contentColor = CinematicTokens.Error,
                                 ),
                             ) {
                                 Text(
                                     text = confirmText,
-                                    style = CinematicTokens.LabelLargeStyle.copy(fontWeight = FontWeight.Bold),
+                                    style = CinematicTokens.LabelLargeStyle.copy(fontWeight = FontWeight.SemiBold),
                                 )
                             }
                         } else {
