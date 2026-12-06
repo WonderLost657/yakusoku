@@ -181,8 +181,12 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
             init(ProcessLifecycleOwner.get().lifecycleScope)
         }
 
-        eu.kanade.tachiyomi.data.notification.airing.EpisodeAiringNotificationJob.setupTask(this)
-        eu.kanade.tachiyomi.data.notification.smart.SmartNotificationPollWorker.setupPeriodicWork(this)
+        runCatching {
+            eu.kanade.tachiyomi.data.notification.airing.EpisodeAiringNotificationJob.setupTask(this)
+            eu.kanade.tachiyomi.data.notification.smart.SmartNotificationPollWorker.setupPeriodicWork(this)
+        }.onFailure {
+            logcat(LogPriority.WARN, it) { "Skipping WorkManager notification job scheduling in secondary process" }
+        }
 
         if (!LogcatLogger.isInstalled && networkPreferences.verboseLogging().get()) {
             LogcatLogger.install(AndroidLogcatLogger(LogPriority.VERBOSE))

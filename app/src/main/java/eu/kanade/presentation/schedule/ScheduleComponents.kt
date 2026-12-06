@@ -140,7 +140,7 @@ fun ScheduleDayTabs(
     }
     LazyRow(
         state = listState,
-        contentPadding = PaddingValues(horizontal = CinematicTokens.ScreenPaddingHorizontal),
+        contentPadding = PaddingValues(horizontal = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(CinematicTokens.SpacingTiny),
         modifier = modifier.fillMaxWidth().selectableGroup(),
     ) {
@@ -176,11 +176,14 @@ fun ScheduleDayTabs(
                     style = CinematicTokens.BodySmallStyle,
                     color = labelColor,
                     maxLines = 1,
+                    softWrap = false,
                 )
                 Text(
                     text = day.date.dayOfMonth.toString(),
                     style = CinematicTokens.LabelLargeStyle.copy(fontFeatureSettings = "tnum"),
                     color = numberColor,
+                    maxLines = 1,
+                    softWrap = false,
                 )
             }
         }

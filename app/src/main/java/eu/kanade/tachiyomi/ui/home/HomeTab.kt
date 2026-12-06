@@ -115,6 +115,17 @@ data object HomeTab : Tab {
         val scrollState = rememberLazyListState()
         val hasResumeItems = state.continueWatching.isNotEmpty()
         val hasFeaturedAnime = state.heroItem != null || state.spotlight.isNotEmpty()
+        var previousHasFeaturedAnime by remember { mutableStateOf(hasFeaturedAnime) }
+        LaunchedEffect(hasFeaturedAnime) {
+            if (!previousHasFeaturedAnime &&
+                hasFeaturedAnime &&
+                scrollState.firstVisibleItemIndex <= 1 &&
+                scrollState.firstVisibleItemScrollOffset == 0
+            ) {
+                scrollState.scrollToItem(0)
+            }
+            previousHasFeaturedAnime = hasFeaturedAnime
+        }
         val headerOpaque by remember(scrollState, hasFeaturedAnime) {
             derivedStateOf {
                 !hasFeaturedAnime || scrollState.firstVisibleItemIndex > 0 || scrollState.firstVisibleItemScrollOffset > 140

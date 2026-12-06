@@ -81,7 +81,7 @@ import eu.kanade.presentation.theme.CinematicTokens
 import eu.kanade.presentation.theme.cinematicMotionEnabled
 import eu.kanade.presentation.util.Tab
 import eu.kanade.tachiyomi.ui.browse.BrowseTab
-import eu.kanade.tachiyomi.ui.discovery.DiscoveryTab
+import eu.kanade.tachiyomi.ui.home.HomeScreen
 import kotlinx.serialization.json.Json
 import tachiyomi.core.common.preference.PreferenceStore
 import tachiyomi.i18n.MR
@@ -112,7 +112,6 @@ data class SearchTab(
     @Composable
     override fun Content() {
         val navigator = LocalNavigator.currentOrThrow
-        val tabNavigator = LocalTabNavigator.current
         val screenModel = rememberScreenModel { SearchScreenModel(initialQuery = initialQuery) }
         val state by screenModel.state.collectAsState()
 
@@ -148,7 +147,7 @@ data class SearchTab(
                     if (navigator.canPop) {
                         navigator.pop()
                     } else {
-                        tabNavigator.current = DiscoveryTab
+                        navigator.replaceAll(HomeScreen)
                     }
                 },
             )
