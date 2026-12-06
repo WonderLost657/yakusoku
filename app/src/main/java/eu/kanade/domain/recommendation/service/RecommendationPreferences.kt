@@ -31,6 +31,11 @@ class RecommendationPreferences(
         emptySet(),
     )
 
+    fun showPersonalizedReasons(): Preference<Boolean> = preferenceStore.getBoolean(
+        "pref_show_personalized_reasons",
+        true,
+    )
+
     /**
      * Dismisses an anime title from recommendations by its candidate ID and optional title.
      * Persists canonical ID variations and title identity to prevent reappearance across provider formats.

@@ -28,14 +28,19 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import uy.kohesive.injekt.Injekt
+import uy.kohesive.injekt.api.get
 import cafe.adriel.voyager.core.model.rememberScreenModel
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.Navigator
@@ -95,6 +100,11 @@ data object HomeTab : Tab {
             }
         }
 
+        val recPrefs = remember { runCatching { Injekt.get<eu.kanade.domain.recommendation.service.RecommendationPreferences>() }.getOrNull() }
+        var showPersonalizedReasons by remember(recPrefs) { mutableStateOf(recPrefs?.showPersonalizedReasons()?.get() ?: true) }
+        LaunchedEffect(recPrefs) {
+            recPrefs?.showPersonalizedReasons()?.changes()?.collect { showPersonalizedReasons = it }
+        }
         val scrollState = rememberLazyListState()
         val hasResumeItems = state.continueWatching.isNotEmpty()
         val hasFeaturedAnime = state.heroItem != null || state.spotlight.isNotEmpty()
@@ -193,6 +203,7 @@ data object HomeTab : Tab {
                                     PickedForYourTasteSection(
                                         title = if (state.isPersonalizedRecommendation) "Picked for your taste" else "Recommended for you",
                                         items = state.recommended,
+                                        showReasons = showPersonalizedReasons,
                                         onItemClick = { item ->
                                             screenModel.resolveAndOpenAnime(item, navigator)
                                         },

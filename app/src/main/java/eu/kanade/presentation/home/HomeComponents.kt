@@ -469,6 +469,7 @@ fun PickedForYourTasteSection(
     items: List<HomeMediaItem>,
     onItemClick: (HomeMediaItem) -> Unit,
     modifier: Modifier = Modifier,
+    showReasons: Boolean = true,
 ) {
     if (items.isEmpty()) return
     val spotlight = items.first()
@@ -525,7 +526,7 @@ fun PickedForYourTasteSection(
                         modifier = Modifier.padding(top = 2.dp),
                     )
                 }
-                if (!spotlight.explanation.isNullOrBlank()) {
+                if (showReasons && !spotlight.explanation.isNullOrBlank()) {
                     Text(
                         text = spotlight.explanation,
                         style = CinematicTokens.BodySmallStyle,

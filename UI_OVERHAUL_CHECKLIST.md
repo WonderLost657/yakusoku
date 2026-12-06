@@ -23,10 +23,10 @@ Streaming-only scope: exclude episode download buttons, indicators, queues, down
 | 12 | Pre-playback Stream Selector — Ready & Resolving (`12402f26ad3841c4800fc75238706e0c`) | Group 3 | implemented | pending | verified (unit) | - | - |
 | 13 | Pre-playback Stream Selector — Empty, Error & Retry (`e7a6093a0a5d40d68acbbc2fb0a99fa7`) | Group 3 | implemented | pending | verified (unit) | - | - |
 | 14 | Source Selection (`46d0f0875a1f49238a0e00064738da38`) | Group 3 | implemented | pending | verified (unit) | - | - |
-| 15 | You — Personal Hub (`9fc873537fbb4b8986e9a2c6daa2d15b`) | Group 4 | pending | pending | pending | - | - |
-| 16 | Taste Profile (`4648a720560e461882c5998981cdd0bc`) | Group 4 | pending | pending | pending | - | Boosted/muted genre & theme editors unsupported |
-| 17 | Watch History (`c561a1264091440390a395c596cbcffb`) | Group 4 | pending | pending | pending | - | - |
-| 18 | Viewing Statistics (`b5b14172718c4b308a365babba024a3e`) | Group 4 | pending | pending | pending | - | Weekly cadence & genre charts deferred |
+| 15 | You — Personal Hub (`9fc873537fbb4b8986e9a2c6daa2d15b`) | Group 4 | implemented | pending | verified (unit) | - | - |
+| 16 | Taste Profile (`4648a720560e461882c5998981cdd0bc`) | Group 4 | implemented | pending | verified (unit) | - | Boosted/muted genre & theme editors unsupported |
+| 17 | Watch History (`c561a1264091440390a395c596cbcffb`) | Group 4 | implemented | pending | verified (unit) | - | - |
+| 18 | Viewing Statistics (`b5b14172718c4b308a365babba024a3e`) | Group 4 | implemented | pending | verified (unit) | - | Weekly cadence & genre charts deferred |
 | 19 | Extension Hub (`a50847112b2b42cba1b1a8d0933ea0b3`) | Group 5 | pending | pending | pending | - | - |
 | 20 | Settings Hierarchy & Playback Preferences (`d4e38b98c8c44eabb1d7eb9a70ffd6dd`) | Group 5 | pending | pending | pending | - | - |
 | 21 | Account & Firebase Synchronization (`09e9963928fc44288dec58bb00b50001`) | Group 5 | pending | pending | pending | - | - |
