@@ -16,114 +16,94 @@
 
 package eu.kanade.presentation.home
 
-import android.view.accessibility.AccessibilityManager
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import eu.kanade.presentation.entries.anime.components.episodeProgressPresentation
-import androidx.compose.foundation.focusGroup
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.waitForUpOrCancellation
-import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.outlined.ErrorOutline
-import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import coil3.compose.AsyncImage
-import eu.kanade.presentation.feedback.MediaFeedbackMenu
-import eu.kanade.presentation.theme.CinematicBadge
-import eu.kanade.presentation.theme.CinematicBadgeVariant
-import eu.kanade.presentation.theme.CinematicEmptyState
-import eu.kanade.presentation.theme.CinematicEpisodeCard
+import eu.kanade.presentation.entries.anime.components.episodeProgressPresentation
 import eu.kanade.presentation.theme.CinematicErrorState
-import eu.kanade.presentation.theme.CinematicIconButton
-import eu.kanade.presentation.theme.CinematicLandscapePlaceholder
 import eu.kanade.presentation.theme.CinematicLinearProgressIndicator
-import eu.kanade.presentation.theme.CinematicPosterCard
-import eu.kanade.presentation.theme.CinematicPosterPlaceholder
 import eu.kanade.presentation.theme.CinematicPrimaryButton
 import eu.kanade.presentation.theme.CinematicRailPlaceholder
-import eu.kanade.presentation.theme.CinematicSecondaryButton
 import eu.kanade.presentation.theme.CinematicSectionHeader
 import eu.kanade.presentation.theme.CinematicShimmerBox
-import eu.kanade.presentation.theme.CinematicSurface
-import eu.kanade.presentation.theme.CinematicTag
 import eu.kanade.presentation.theme.CinematicTokens
-import eu.kanade.presentation.theme.RatingBadge
-import eu.kanade.presentation.theme.cinematicCardAction
 import eu.kanade.presentation.theme.cinematicMotionEnabled
 import eu.kanade.tachiyomi.ui.home.ContinueWatchingItem
 import eu.kanade.tachiyomi.ui.home.HomeMediaItem
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.isActive
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.presentation.core.i18n.stringResource
 
+private val htmlTagRegex = Regex("<[^>]*>")
+private val whitespaceCollapseRegex = Regex("\\s+")
+
+private fun cleanSynopsis(raw: String?): String? {
+    if (raw.isNullOrBlank()) return null
+    return raw.replace(htmlTagRegex, " ")
+        .replace("&quot;", "\"")
+        .replace("&amp;", "&")
+        .replace("&#039;", "'")
+        .replace(whitespaceCollapseRegex, " ")
+        .trim()
+        .takeIf { it.isNotEmpty() }
+}
+
+private fun formatClockSeconds(seconds: Long): String {
+    if (seconds <= 0L) return "0:00"
+    val mins = seconds / 60L
+    val secs = seconds % 60L
+    return "%d:%02d".format(mins, secs)
+}
+
 // =============================================================================
-// 1. Featured Spotlight Carousel & Hero Banner
+// 1. Featured Spotlight Carousel & Hero Banner (Stitch 01-home)
 // =============================================================================
 
 @Composable
@@ -133,48 +113,47 @@ fun AnimeSpotlightCarousel(
     onDetailsClick: (HomeMediaItem) -> Unit,
     modifier: Modifier = Modifier,
     playLabel: (HomeMediaItem) -> String = { "Watch" },
+    remainingLabel: (HomeMediaItem) -> String? = { null },
 ) {
     if (items.isEmpty()) return
 
     if (items.size == 1) {
+        val item = items.first()
         AnimeHeroSlide(
-            item = items.first(),
-            playLabel = playLabel(items.first()),
-            onPlayClick = { onPlayClick(items.first()) },
-            onDetailsClick = { onDetailsClick(items.first()) },
+            item = item,
+            playLabel = playLabel(item),
+            remainingTimeLabel = remainingLabel(item),
+            onPlayClick = { onPlayClick(item) },
+            onDetailsClick = { onDetailsClick(item) },
             modifier = modifier,
         )
         return
     }
 
     val pagerState = rememberPagerState(initialPage = 0) { items.size }
-    val configuration = androidx.compose.ui.platform.LocalConfiguration.current
-    val density = androidx.compose.ui.platform.LocalDensity.current
-    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    val configuration = LocalConfiguration.current
+    val density = LocalDensity.current
+    val measurer = rememberTextMeasurer()
     androidx.compose.foundation.layout.BoxWithConstraints(modifier.fillMaxWidth()) {
-        val titleWidth = with(density) { (maxWidth - 32.dp).roundToPx().coerceAtLeast(1) }
+        val titleWidth = with(density) { (maxWidth - 40.dp).roundToPx().coerceAtLeast(1) }
         val titleHeight = items.maxOf { item ->
             measurer.measure(
-                androidx.compose.ui.text.AnnotatedString(item.title),
-                style = CinematicTokens.DisplayHeroMobileStyle,
-                constraints = androidx.compose.ui.unit.Constraints(maxWidth = titleWidth),
+                AnnotatedString(item.title),
+                style = CinematicTokens.ScreenHeadingStyle,
+                constraints = Constraints(maxWidth = titleWidth),
             ).size.height
         }
         val stage = if (items.all { it.bannerUrl == null && it.coverUrl == null && it.localAnimeId == null }) {
-            100f
+            160f
         } else {
-            (configuration.screenHeightDp * 0.43f).coerceIn(240f, 380f)
+            (configuration.screenHeightDp * 0.40f).coerceIn(280f, 360f)
         }
         val fontScale = density.fontScale.coerceAtLeast(1f)
-        val actionRows = if (fontScale > 1.3f) 2 else 1
-        val contentHeight = maxOf(88f, stage * 0.52f) +
+        val contentHeight = 96f +
             with(density) { titleHeight.toDp().value } +
-            32f *
-            fontScale +
-            16f +
-            actionRows *
-            (24f + 20f * fontScale).coerceAtLeast(48f) +
-            48f
+            64f * fontScale +
+            48f +
+            32f
         Box(Modifier.fillMaxWidth().height(contentHeight.coerceAtLeast(stage).dp)) {
             HorizontalPager(
                 state = pagerState,
@@ -185,40 +164,37 @@ fun AnimeSpotlightCarousel(
                 AnimeHeroSlide(
                     item = item,
                     playLabel = playLabel(item),
+                    remainingTimeLabel = remainingLabel(item),
                     onPlayClick = { onPlayClick(item) },
                     onDetailsClick = { onDetailsClick(item) },
+                    bottomContentPadding = 28.dp,
                     modifier = Modifier.fillMaxSize(),
                 )
             }
 
-            // Animated Carousel Page Indicator Pills
             Row(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .testTag("hero_page_indicators")
-                    .padding(bottom = 12.dp),
+                    .padding(bottom = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 items.indices.forEach { index ->
                     val isSelected = index == pagerState.currentPage
-                    val targetWidth = if (isSelected) 22.dp else 6.dp
+                    val targetWidth = if (isSelected) 20.dp else 6.dp
                     val width by animateDpAsState(
                         targetValue = targetWidth,
-                        animationSpec = if (eu.kanade.presentation.theme.cinematicMotionEnabled()) CinematicTokens.fastTween() else androidx.compose.animation.core.snap(),
+                        animationSpec = if (cinematicMotionEnabled()) CinematicTokens.fastTween() else androidx.compose.animation.core.snap(),
                         label = "spotlightIndicatorWidth",
                     )
                     Box(
                         modifier = Modifier
-                            .height(4.dp)
+                            .height(3.dp)
                             .width(width)
-                            .clip(CinematicTokens.ShapePill)
+                            .clip(CinematicTokens.ShapeXSmall)
                             .background(
-                                if (isSelected) {
-                                    CinematicTokens.PrimaryCoral
-                                } else {
-                                    Color.White.copy(alpha = 0.35f)
-                                },
+                                if (isSelected) CinematicTokens.AccentGold else CinematicTokens.Divider,
                             ),
                     )
                 }
@@ -234,10 +210,12 @@ fun AnimeHeroBanner(
     onDetailsClick: () -> Unit,
     modifier: Modifier = Modifier,
     playLabel: String = "Watch",
+    remainingTimeLabel: String? = null,
 ) {
     AnimeHeroSlide(
         item = item,
         playLabel = playLabel,
+        remainingTimeLabel = remainingTimeLabel,
         onPlayClick = onPlayClick,
         onDetailsClick = onDetailsClick,
         modifier = modifier,
@@ -251,49 +229,88 @@ fun AnimeHeroSlide(
     onDetailsClick: () -> Unit,
     modifier: Modifier = Modifier,
     playLabel: String = "Watch",
+    remainingTimeLabel: String? = null,
+    bottomContentPadding: androidx.compose.ui.unit.Dp = 16.dp,
 ) {
-    val configuration = androidx.compose.ui.platform.LocalConfiguration.current
-    val stageHeight = if (item.bannerUrl == null && item.coverUrl == null && item.localAnimeId == null) 210.dp
-    else (configuration.screenHeightDp * 0.56f).coerceIn(360f, 480f).dp
-    Box(modifier = modifier.fillMaxWidth().heightIn(min = stageHeight)) {
+    val configuration = LocalConfiguration.current
+    val stageHeight = if (item.bannerUrl == null && item.coverUrl == null && item.localAnimeId == null) {
+        210.dp
+    } else {
+        (configuration.screenHeightDp * 0.40f).coerceIn(280f, 360.dp.value).dp
+    }
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = stageHeight)
+            .clickable(onClick = onDetailsClick),
+    ) {
         HeroArtwork(item, Modifier.fillMaxWidth().height(stageHeight).align(Alignment.TopCenter))
         Box(
             Modifier.matchParentSize().background(
-                androidx.compose.ui.graphics.Brush.verticalGradient(
-                    0.0f to Color.Black.copy(alpha = 0.04f),
-                    0.38f to Color.Transparent,
-                    0.68f to MaterialTheme.colorScheme.background.copy(alpha = 0.72f),
-                    1.0f to MaterialTheme.colorScheme.background,
+                Brush.verticalGradient(
+                    0.0f to CinematicTokens.Canvas.copy(alpha = 0.55f),
+                    0.22f to Color.Transparent,
+                    0.48f to Color.Transparent,
+                    0.74f to CinematicTokens.Canvas.copy(alpha = 0.88f),
+                    1.0f to CinematicTokens.Canvas,
                 ),
             ),
         )
         Column(
-            Modifier.fillMaxWidth().align(Alignment.BottomStart)
-                .padding(horizontal = 24.dp).padding(bottom = 54.dp),
+            Modifier
+                .fillMaxWidth()
+                .align(Alignment.BottomStart)
+                .padding(horizontal = CinematicTokens.OuterMarginPhone)
+                .padding(bottom = bottomContentPadding),
         ) {
             Text(
-                item.title,
-                style = CinematicTokens.DisplayHeroMobileStyle.copy(
-                    fontSize = 42.sp,
-                    lineHeight = 46.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                ),
+                text = item.title,
+                style = CinematicTokens.ScreenHeadingStyle,
                 color = CinematicTokens.TextPrimary,
-                modifier = Modifier.clickable(onClick = onDetailsClick),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
             )
-            Spacer(Modifier.height(20.dp))
-            androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically) {
+            val meta = listOfNotNull(item.studio, item.year, item.format)
+                .filter { it.isNotBlank() }
+                .joinToString(", ")
+            if (meta.isNotEmpty()) {
+                Text(
+                    text = meta,
+                    style = CinematicTokens.BodySmallStyle,
+                    color = CinematicTokens.TextSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 2.dp),
+                )
+            }
+            val synopsis = remember(item.description) { cleanSynopsis(item.description) }
+            if (synopsis != null) {
+                Text(
+                    text = synopsis,
+                    style = CinematicTokens.BodyMediumStyle,
+                    color = CinematicTokens.TextPrimary.copy(alpha = 0.90f),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 6.dp),
+                )
+            }
+            Spacer(Modifier.height(12.dp))
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
                 CinematicPrimaryButton(
                     text = playLabel,
                     icon = Icons.Default.PlayArrow,
                     onClick = onPlayClick,
                 )
-                Spacer(Modifier.width(10.dp))
-                CinematicSecondaryButton(
-                    text = "Details",
-                    onClick = onDetailsClick,
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 20.dp, vertical = 12.dp),
-                )
+                if (!remainingTimeLabel.isNullOrBlank()) {
+                    Text(
+                        text = remainingTimeLabel,
+                        style = CinematicTokens.BodySmallStyle.copy(fontFeatureSettings = "tnum"),
+                        color = CinematicTokens.TextSecondary,
+                    )
+                }
             }
         }
     }
@@ -323,149 +340,7 @@ fun SectionHeader(
 }
 
 // =============================================================================
-// 3. Horizontal Content Rails
-// =============================================================================
-
-@Composable
-fun AnimeContentRail(
-    title: String,
-    items: List<HomeMediaItem>,
-    onItemClick: (HomeMediaItem) -> Unit,
-    modifier: Modifier = Modifier,
-    showExplanation: Boolean = false,
-) {
-    if (items.isEmpty()) return
-
-    Column(modifier = modifier.fillMaxWidth()) {
-        SectionHeader(
-            title = title,
-
-        )
-        LazyRow(
-            contentPadding = PaddingValues(horizontal = 24.dp),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            item(key = "lead-${items.first().id}") {
-                val lead = items.first()
-                Box(
-                    Modifier.width(248.dp).height(176.dp).clip(RoundedCornerShape(8.dp))
-                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                        .clickable { onItemClick(lead) },
-                ) {
-                    AsyncImage(
-                        model = lead.bannerUrl ?: lead.coverUrl,
-                        contentDescription = lead.title,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                    Box(
-                        Modifier.fillMaxSize().background(
-                            androidx.compose.ui.graphics.Brush.verticalGradient(
-                                listOf(Color.Transparent, Color.Black.copy(alpha = 0.86f)),
-                                startY = 80f,
-                            ),
-                        ),
-                    )
-                    Text(
-                        lead.title,
-                        style = CinematicTokens.SectionHeadingStyle,
-                        color = Color.White,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.align(Alignment.BottomStart).padding(16.dp),
-                    )
-                }
-            }
-            items(
-                items = items.drop(1),
-                key = { it.id },
-            ) { item ->
-                AnimePosterCard(
-                    item = item,
-                    onClick = { onItemClick(item) },
-                    showExplanation = showExplanation,
-                )
-            }
-        }
-    }
-}
-
-/**
- * Ranked Content Rail with large stylized watermark numbers behind each card.
- *
- * Implements the Stitch Section 3 ("Top Rated on AniList") visual treatment.
- */
-@Composable
-fun AnimeRankedContentRail(
-    title: String,
-    items: List<HomeMediaItem>,
-    onItemClick: (HomeMediaItem) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    if (items.isEmpty()) return
-
-    Column(modifier = modifier.fillMaxWidth()) {
-        SectionHeader(
-            title = title,
-        )
-        LazyRow(
-            contentPadding = PaddingValues(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            itemsIndexed(
-                items = items,
-                key = { _, item -> item.id },
-            ) { index, item ->
-                Box(
-                    modifier = Modifier.padding(bottom = 4.dp),
-                    contentAlignment = Alignment.BottomStart,
-                ) {
-                    // Stylized editorial rank watermark
-                    Text(
-                        text = "${index + 1}",
-                        style = androidx.compose.ui.text.TextStyle(
-                            fontFamily = androidx.compose.ui.text.font.FontFamily.SansSerif,
-                            fontWeight = FontWeight.ExtraBold,
-                            fontSize = 68.sp,
-                            lineHeight = 68.sp,
-                            brush = androidx.compose.ui.graphics.Brush.verticalGradient(
-                                listOf(
-                                    CinematicTokens.ElectricViolet.copy(alpha = 0.50f),
-                                    CinematicTokens.CyanHighlight.copy(alpha = 0.15f),
-                                    Color.Transparent,
-                                ),
-                            ),
-                        ),
-                        modifier = Modifier
-                            .offset(x = (-8).dp, y = (10).dp),
-                    )
-                    AnimePosterCard(
-                        item = item,
-                        onClick = { onItemClick(item) },
-                        modifier = Modifier.padding(start = 14.dp),
-                    )
-                }
-            }
-        }
-    }
-}
-
-// =============================================================================
-// 4. Anime Poster Card
-// =============================================================================
-
-@Composable
-fun AnimePosterCard(
-    item: HomeMediaItem,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    showExplanation: Boolean = false,
-) {
-    AnimeCatalogCard(item, onClick, modifier.width(CinematicTokens.PosterWidth))
-}
-
-// =============================================================================
-// 5. Continue Watching Rail & Card
+// 3. Continue Watching Rail (Stitch 01-home: 240dp 16:9, 3dp gold track, timecode)
 // =============================================================================
 
 @Composable
@@ -479,12 +354,10 @@ fun ContinueWatchingRail(
     if (items.isEmpty()) return
 
     Column(modifier = modifier.fillMaxWidth()) {
-        SectionHeader(
-            title = stringResource(AYMR.strings.home_continue_watching),
-        )
+        SectionHeader(title = stringResource(AYMR.strings.home_continue_watching))
         LazyRow(
-            contentPadding = PaddingValues(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            contentPadding = PaddingValues(horizontal = CinematicTokens.OuterMarginPhone),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             items(
                 items = items,
@@ -520,65 +393,63 @@ fun ContinueWatchingCard(
 
     Column(
         modifier = modifier
-        .width(312.dp)
+            .width(CinematicTokens.ContinueWatchingWidth)
             .then(clickModifier),
     ) {
-        Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clickable(onClick = onResumeClick)) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .aspectRatio(16f / 9f)
+                .clip(CinematicTokens.ShapePoster)
+                .background(CinematicTokens.Surface)
+                .clickable(onClick = onResumeClick),
+        ) {
             AsyncImage(
                 model = item.coverData,
-                contentDescription = null,
+                contentDescription = item.animeTitle,
                 contentScale = ContentScale.Crop,
                 filterQuality = FilterQuality.Medium,
                 modifier = Modifier.fillMaxSize(),
             )
-            Box(Modifier.align(Alignment.Center).size(48.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.58f)), contentAlignment = Alignment.Center) {
-                Icon(Icons.Default.PlayArrow, "Resume episode", tint = Color.White, modifier = Modifier.size(28.dp))
-            }
-            LinearProgressIndicator(
-                progress = { item.progressPercent.coerceIn(0f, 1f) },
-                modifier = Modifier.fillMaxWidth().height(3.dp).align(Alignment.BottomCenter),
-                color = CinematicTokens.PrimaryCoral,
-                trackColor = Color.White.copy(alpha = 0.32f),
+            CinematicLinearProgressIndicator(
+                progress = item.progressPercent,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(CinematicTokens.ProgressTrackHeight)
+                    .align(Alignment.BottomCenter),
             )
-            eu.kanade.presentation.feedback.LocalFeedbackMenu(item.animeId, item.episodeId, Modifier.align(Alignment.TopEnd))
         }
 
-        Spacer(modifier = Modifier.height(10.dp))
+        Spacer(modifier = Modifier.height(8.dp))
         Text(
             text = item.animeTitle,
-            style = CinematicTokens.AnimeTitleMediumStyle.copy(
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Bold,
-            ),
+            style = CinematicTokens.LabelLargeStyle,
+            color = CinematicTokens.TextPrimary,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
 
         Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 2.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Text(
                 text = "Episode ${if (item.episodeNumber > 0) item.episodeNumber.toInt() else 1}",
-                style = CinematicTokens.BodySmallStyle.copy(
-                    fontSize = 14.sp,
-                    color = CinematicTokens.TextSecondary,
-                ),
+                style = CinematicTokens.BodySmallStyle,
+                color = CinematicTokens.TextSecondary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
             )
-            val progressPresentation = remember(item.lastSecond, item.totalSeconds) {
-                episodeProgressPresentation(item.lastSecond, item.totalSeconds, seen = false)
-            }
-            val remainingLabel = progressPresentation.remainingLabel
-            if (item.progressPercent > 0f && !remainingLabel.isNullOrBlank()) {
+            if (item.totalSeconds > 0L) {
                 Text(
-                    text = "• $remainingLabel",
-                    style = CinematicTokens.BodySmallStyle.copy(
-                        fontSize = 14.sp,
-                        color = CinematicTokens.PrimaryCoral,
-                        fontWeight = FontWeight.SemiBold,
-                    ),
+                    text = "${formatClockSeconds(item.lastSecond)} / ${formatClockSeconds(item.totalSeconds)}",
+                    style = CinematicTokens.BodySmallStyle.copy(fontFeatureSettings = "tnum"),
+                    color = CinematicTokens.TextSecondary,
+                    maxLines = 1,
                 )
             }
         }
@@ -586,7 +457,297 @@ fun ContinueWatchingCard(
 }
 
 // =============================================================================
-// 6. Loading Skeleton & Error States
+// 4. Picked For Your Taste (Stitch 01-home: asymmetric 5:7 editorial spotlight)
+// =============================================================================
+
+@Composable
+fun PickedForYourTasteSection(
+    title: String,
+    items: List<HomeMediaItem>,
+    onItemClick: (HomeMediaItem) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    if (items.isEmpty()) return
+    val spotlight = items.first()
+    val sideItems = items.drop(1).take(3)
+
+    Column(modifier = modifier.fillMaxWidth()) {
+        SectionHeader(title = title)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = CinematicTokens.OuterMarginPhone)
+                .height(IntrinsicSize.Min),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            // Left 3:4 Spotlight Poster (5/12)
+            Column(
+                modifier = Modifier
+                    .weight(5f)
+                    .clickable { onItemClick(spotlight) },
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .aspectRatio(3f / 4f)
+                        .clip(CinematicTokens.ShapePoster)
+                        .background(CinematicTokens.Surface),
+                ) {
+                    AsyncImage(
+                        model = spotlight.coverUrl,
+                        contentDescription = spotlight.title,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+                Text(
+                    text = spotlight.title,
+                    style = CinematicTokens.LabelLargeStyle,
+                    color = CinematicTokens.TextPrimary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+                val meta = listOfNotNull(spotlight.studio, spotlight.year, spotlight.format)
+                    .filter { it.isNotBlank() }
+                    .take(2)
+                    .joinToString(", ")
+                if (meta.isNotEmpty()) {
+                    Text(
+                        text = meta,
+                        style = CinematicTokens.BodySmallStyle,
+                        color = CinematicTokens.TextSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(top = 2.dp),
+                    )
+                }
+                if (!spotlight.explanation.isNullOrBlank()) {
+                    Text(
+                        text = spotlight.explanation,
+                        style = CinematicTokens.BodySmallStyle,
+                        color = CinematicTokens.TextSecondary,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(top = 2.dp),
+                    )
+                }
+            }
+
+            // Right 3 Stacked #14171D Rows (7/12)
+            if (sideItems.isNotEmpty()) {
+                Column(
+                    modifier = Modifier
+                        .weight(7f)
+                        .fillMaxHeight()
+                        .background(CinematicTokens.Surface),
+                ) {
+                    sideItems.forEachIndexed { index, item ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f)
+                                .clickable { onItemClick(item) }
+                                .padding(10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .width(48.dp)
+                                    .height(64.dp)
+                                    .clip(CinematicTokens.ShapeXSmall)
+                                    .background(CinematicTokens.ElevatedSurface),
+                            ) {
+                                AsyncImage(
+                                    model = item.coverUrl,
+                                    contentDescription = item.title,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = item.title,
+                                    style = CinematicTokens.LabelLargeStyle,
+                                    color = CinematicTokens.TextPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                val rowMeta = listOfNotNull(item.studio, item.year, item.format)
+                                    .filter { it.isNotBlank() }
+                                    .take(2)
+                                    .joinToString(", ")
+                                if (rowMeta.isNotEmpty()) {
+                                    Text(
+                                        text = rowMeta,
+                                        style = CinematicTokens.BodySmallStyle,
+                                        color = CinematicTokens.TextSecondary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.padding(top = 2.dp),
+                                    )
+                                }
+                            }
+                        }
+                        if (index < sideItems.lastIndex) {
+                            HorizontalDivider(color = CinematicTokens.Divider, thickness = 1.dp)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// =============================================================================
+// 5. Horizontal Poster Strip (Seasonal highlights / Content Rail)
+// =============================================================================
+
+@Composable
+fun AnimeContentRail(
+    title: String,
+    items: List<HomeMediaItem>,
+    onItemClick: (HomeMediaItem) -> Unit,
+    modifier: Modifier = Modifier,
+    showExplanation: Boolean = false,
+) {
+    if (items.isEmpty()) return
+
+    Column(modifier = modifier.fillMaxWidth()) {
+        SectionHeader(title = title)
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = CinematicTokens.OuterMarginPhone),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            items(
+                items = items,
+                key = { it.id },
+            ) { item ->
+                AnimePosterCard(
+                    item = item,
+                    onClick = { onItemClick(item) },
+                    showExplanation = showExplanation,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun AnimeRankedContentRail(
+    title: String,
+    items: List<HomeMediaItem>,
+    onItemClick: (HomeMediaItem) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    AnimeContentRail(
+        title = title,
+        items = items,
+        onItemClick = onItemClick,
+        modifier = modifier,
+    )
+}
+
+@Composable
+fun AnimePosterCard(
+    item: HomeMediaItem,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    showExplanation: Boolean = false,
+) {
+    AnimeCatalogCard(
+        item = item,
+        onClick = onClick,
+        modifier = modifier.width(CinematicTokens.PosterWidth),
+        subtitleOverride = if (showExplanation && !item.explanation.isNullOrBlank()) item.explanation else null,
+    )
+}
+
+// =============================================================================
+// 6. New Episodes Compact #14171D List (Stitch 01-home)
+// =============================================================================
+
+@Composable
+fun NewEpisodesSection(
+    title: String,
+    items: List<HomeMediaItem>,
+    onItemClick: (HomeMediaItem) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    if (items.isEmpty()) return
+
+    Column(modifier = modifier.fillMaxWidth()) {
+        SectionHeader(title = title)
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = CinematicTokens.OuterMarginPhone)
+                .background(CinematicTokens.Surface),
+        ) {
+            val visibleItems = items.take(6)
+            visibleItems.forEachIndexed { index, item ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onItemClick(item) }
+                        .padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(48.dp)
+                            .clip(CinematicTokens.ShapePoster)
+                            .background(CinematicTokens.ElevatedSurface),
+                    ) {
+                        AsyncImage(
+                            model = item.coverUrl,
+                            contentDescription = item.title,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = item.title,
+                            style = CinematicTokens.LabelLargeStyle,
+                            color = CinematicTokens.TextPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        val meta = listOfNotNull(item.status, item.format, item.year)
+                            .filter { it.isNotBlank() }
+                            .take(2)
+                            .joinToString(", ")
+                        if (meta.isNotEmpty()) {
+                            Text(
+                                text = meta,
+                                style = CinematicTokens.BodySmallStyle.copy(fontFeatureSettings = "tnum"),
+                                color = CinematicTokens.TextSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(top = 2.dp),
+                            )
+                        }
+                    }
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                        contentDescription = null,
+                        tint = CinematicTokens.TextSecondary,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+                if (index < visibleItems.lastIndex) {
+                    HorizontalDivider(color = CinematicTokens.Divider, thickness = 1.dp)
+                }
+            }
+        }
+    }
+}
+
+// =============================================================================
+// 7. Loading Skeleton & Error States
 // =============================================================================
 
 @Composable
@@ -595,23 +756,18 @@ fun HomeLoadingSkeleton(modifier: Modifier = Modifier) {
         modifier = modifier
             .fillMaxSize()
             .padding(bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp),
+        verticalArrangement = Arrangement.spacedBy(24.dp),
     ) {
-        // Hero placeholder
         CinematicShimmerBox(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = CinematicTokens.HeroHeight),
+                .height(CinematicTokens.HeroHeight),
             shape = RoundedCornerShape(0.dp),
         )
-
-        // Continue watching landscape shimmer rail
         CinematicRailPlaceholder(
             itemCount = 3,
             isLandscape = true,
         )
-
-        // Poster rails shimmer
         CinematicRailPlaceholder(
             itemCount = 4,
             isLandscape = false,
@@ -639,7 +795,7 @@ fun HomeErrorState(
 ) {
     CinematicErrorState(
         message = message,
-        title = "Unable to Load Home Feed",
+        title = "Unable to load home feed",
         onRetry = onRetry,
         retryText = stringResource(MR.strings.action_retry),
         modifier = modifier.fillMaxSize(),

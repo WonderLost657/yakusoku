@@ -17,10 +17,8 @@
 package eu.kanade.presentation.search
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -37,39 +35,34 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.CollectionsBookmark
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material.icons.outlined.WarningAmber
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalFocusManager
@@ -78,33 +71,20 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
-import eu.kanade.presentation.feedback.MediaFeedbackMenu
-import eu.kanade.presentation.theme.CinematicEmptyState
-import eu.kanade.presentation.theme.CinematicFilterChip
+import eu.kanade.presentation.home.AnimeCatalogCard
 import eu.kanade.presentation.theme.CinematicGenreChip
-import eu.kanade.presentation.theme.CinematicIconButton
-import eu.kanade.presentation.theme.CinematicPosterCard
-import eu.kanade.presentation.theme.CinematicPosterPlaceholder
 import eu.kanade.presentation.theme.CinematicPrimaryButton
 import eu.kanade.presentation.theme.CinematicSecondaryButton
 import eu.kanade.presentation.theme.CinematicShimmerBox
-import eu.kanade.presentation.theme.CinematicSurface
-import eu.kanade.presentation.theme.CinematicTag
+import eu.kanade.presentation.theme.CinematicTextButton
 import eu.kanade.presentation.theme.CinematicTokens
-import eu.kanade.presentation.theme.RatingBadge
-import eu.kanade.presentation.theme.cinematicCardAction
 import eu.kanade.tachiyomi.ui.home.HomeMediaItem
 import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.presentation.core.i18n.stringResource
 
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
-import androidx.compose.ui.focus.onFocusChanged
-
 // =============================================================================
-// 1. Search Header & Interactive Input Module
+// 1. Search Header & Interactive Input Module (Stitch 04-search-active)
 // =============================================================================
 
 @Composable
@@ -115,44 +95,58 @@ fun SearchInputField(
     onFilterClick: () -> Unit = {},
     isFilterActive: Boolean = false,
     modifier: Modifier = Modifier,
+    onBackClick: (() -> Unit)? = null,
 ) {
     val focusManager = LocalFocusManager.current
     var isFocused by remember { mutableStateOf(false) }
 
-    Surface(
-        shape = CinematicTokens.ShapeSmall,
-        color = CinematicTokens.SurfaceContainer,
-        border = if (isFocused) BorderStroke(1.dp, CinematicTokens.PrimaryCoral) else null,
+    Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 6.dp),
+            .background(CinematicTokens.Surface),
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 50.dp)
-                .padding(horizontal = 14.dp),
+                .heightIn(min = 56.dp)
+                .padding(horizontal = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Icon(
-                imageVector = Icons.Outlined.Search,
-                contentDescription = "Search",
-                tint = if (isFocused) CinematicTokens.PrimaryCoral else CinematicTokens.TextSecondary,
-                modifier = Modifier.size(20.dp),
-            )
+            if (onBackClick != null) {
+                IconButton(
+                    onClick = onBackClick,
+                    modifier = Modifier.size(48.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
+                        contentDescription = "Back",
+                        tint = CinematicTokens.TextPrimary,
+                    )
+                }
+            } else {
+                Box(
+                    modifier = Modifier.size(48.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Search,
+                        contentDescription = "Search",
+                        tint = if (isFocused) CinematicTokens.AccentGold else CinematicTokens.TextSecondary,
+                    )
+                }
+            }
 
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .padding(vertical = 4.dp),
+                    .padding(horizontal = 4.dp, vertical = 8.dp),
                 contentAlignment = Alignment.CenterStart,
             ) {
                 if (query.isEmpty()) {
                     Text(
-                        text = "Search anime",
-                        style = CinematicTokens.BodyMediumStyle,
-                        color = CinematicTokens.TextSecondary.copy(alpha = 0.7f),
+                        text = "Search anime, studios, or genres",
+                        style = CinematicTokens.BodyLargeStyle,
+                        color = CinematicTokens.TextSecondary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -164,9 +158,8 @@ fun SearchInputField(
                     singleLine = true,
                     textStyle = CinematicTokens.BodyLargeStyle.copy(
                         color = CinematicTokens.TextPrimary,
-                        fontSize = 15.sp,
                     ),
-                    cursorBrush = SolidColor(CinematicTokens.PrimaryCoral),
+                    cursorBrush = SolidColor(CinematicTokens.AccentGold),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     keyboardActions = KeyboardActions(
                         onSearch = {
@@ -182,41 +175,33 @@ fun SearchInputField(
 
             AnimatedVisibility(
                 visible = query.isNotEmpty(),
-                enter = fadeIn() + scaleIn(),
-                exit = fadeOut() + scaleOut(),
+                enter = fadeIn(),
+                exit = fadeOut(),
             ) {
-                CinematicIconButton(
-                    icon = Icons.Outlined.Close,
-                    contentDescription = "Clear search",
+                IconButton(
                     onClick = { onQueryChange("") },
-                    size = CinematicTokens.CompactIconSurface,
-                    iconSize = 18.dp,
-                    containerColor = Color.Transparent,
-                    tint = CinematicTokens.TextSecondary,
-                    modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp),
-                )
+                    modifier = Modifier.size(48.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Close,
+                        contentDescription = "Clear search",
+                        tint = CinematicTokens.TextSecondary,
+                    )
+                }
             }
 
-            // Subtle vertical separator
-            Box(
-                modifier = Modifier
-                    .width(1.dp)
-                    .height(20.dp)
-                    .background(CinematicTokens.SurfaceContainerHighest),
-            )
-
-            // Filter button with guaranteed 48dp touch target
-            CinematicIconButton(
-                icon = Icons.Outlined.Tune,
-                contentDescription = "Filter options",
+            IconButton(
                 onClick = onFilterClick,
-                size = CinematicTokens.CompactIconSurface,
-                iconSize = 18.dp,
-                containerColor = if (isFilterActive) CinematicTokens.CoralContainer else CinematicTokens.SurfaceContainerHighest,
-                tint = if (isFilterActive) CinematicTokens.PrimaryCoral else CinematicTokens.TextSecondary,
-                modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp),
-            )
+                modifier = Modifier.size(48.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Tune,
+                    contentDescription = "Filter options",
+                    tint = if (isFilterActive) CinematicTokens.AccentGold else CinematicTokens.TextSecondary,
+                )
+            }
         }
+        HorizontalDivider(color = CinematicTokens.Divider, thickness = 1.dp)
     }
 }
 
@@ -235,15 +220,14 @@ fun SearchGenreFilterRow(
     }
 
     LazyRow(
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
+        contentPadding = PaddingValues(horizontal = CinematicTokens.OuterMarginPhone, vertical = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         modifier = modifier.fillMaxWidth(),
     ) {
         items(genres, key = { it }) { genre ->
-            val isSelected = (genre == selectedGenre)
             CinematicGenreChip(
                 text = genre,
-                selected = isSelected,
+                selected = genre == selectedGenre,
                 onClick = { onSelectGenre(genre) },
             )
         }
@@ -251,11 +235,7 @@ fun SearchGenreFilterRow(
 }
 
 // =============================================================================
-// 3. Compact Consolidated Franchise Indicator
-// =============================================================================
-
-// =============================================================================
-// 4. Responsive Consolidated Poster Grid (Phone & Tablet)
+// 3. Hairline-Separated Horizontal Result Rows (Stitch 04-search-active)
 // =============================================================================
 
 @Composable
@@ -265,50 +245,143 @@ fun SearchAnimeGrid(
     modifier: Modifier = Modifier,
     header: @Composable () -> Unit = {},
 ) {
-    LazyVerticalGrid(
-        columns = GridCells.Adaptive(minSize = 150.dp),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    LazyColumn(
         modifier = modifier.fillMaxSize(),
+        contentPadding = PaddingValues(bottom = 24.dp),
     ) {
-        item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
+        item(key = "search_header") {
             header()
         }
         items(
             items = items,
             key = { it.id },
         ) { item ->
-            SearchAnimeCard(
+            SearchResultRow(
                 item = item,
                 onClick = { onItemClick(item) },
             )
-        }
-
-        item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
-            Spacer(modifier = Modifier.height(24.dp))
+            HorizontalDivider(color = CinematicTokens.Divider, thickness = 1.dp)
         }
     }
 }
 
 @Composable
-fun SearchAnimeCard(item: HomeMediaItem, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    eu.kanade.presentation.home.AnimeCatalogCard(item, onClick, modifier)
+fun SearchResultRow(
+    item: HomeMediaItem,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = 88.dp)
+            .clickable(onClick = onClick)
+            .padding(horizontal = CinematicTokens.OuterMarginPhone, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .width(56.dp)
+                .aspectRatio(CinematicTokens.PosterAspectRatio)
+                .clip(CinematicTokens.ShapePoster)
+                .background(CinematicTokens.Surface),
+        ) {
+            AsyncImage(
+                model = item.coverUrl,
+                contentDescription = item.title,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = item.title,
+                style = CinematicTokens.BodyLargeStyle.copy(fontWeight = FontWeight.Medium),
+                color = CinematicTokens.TextPrimary,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            val meta = listOfNotNull(item.studio, item.year, item.format)
+                .filter { it.isNotBlank() }
+                .joinToString(", ")
+            if (meta.isNotEmpty()) {
+                Text(
+                    text = meta,
+                    style = CinematicTokens.BodySmallStyle.copy(fontFeatureSettings = "tnum"),
+                    color = CinematicTokens.TextSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
+            }
+            if (item.localAnimeId != null) {
+                Text(
+                    text = "In library",
+                    style = CinematicTokens.LabelTagStyle,
+                    color = CinematicTokens.AccentGoldText,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
+            }
+        }
+
+        Icon(
+            imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+            contentDescription = null,
+            tint = CinematicTokens.TextSecondary,
+            modifier = Modifier.size(20.dp),
+        )
+    }
 }
 
 @Composable
+fun SearchAnimeCard(item: HomeMediaItem, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    AnimeCatalogCard(item, onClick, modifier)
+}
+
+// =============================================================================
+// 4. Loading, Empty & Error States (Stitch 05-search-states)
+// =============================================================================
+
+@Composable
 fun SearchLoadingSkeleton(modifier: Modifier = Modifier) {
-    LazyVerticalGrid(
-        columns = GridCells.Adaptive(minSize = 150.dp),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        modifier = modifier.fillMaxSize(),
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .padding(horizontal = CinematicTokens.OuterMarginPhone, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        items(8) {
-            CinematicPosterPlaceholder(
+        repeat(5) { index ->
+            Row(
                 modifier = Modifier.fillMaxWidth(),
-            )
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                CinematicShimmerBox(
+                    modifier = Modifier
+                        .width(56.dp)
+                        .height(80.dp),
+                    shape = CinematicTokens.ShapePoster,
+                )
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    CinematicShimmerBox(
+                        modifier = Modifier
+                            .fillMaxWidth(if (index % 2 == 0) 0.78f else 0.65f)
+                            .height(14.dp),
+                        shape = CinematicTokens.ShapeXSmall,
+                    )
+                    CinematicShimmerBox(
+                        modifier = Modifier
+                            .fillMaxWidth(if (index % 2 == 0) 0.48f else 0.36f)
+                            .height(10.dp),
+                        shape = CinematicTokens.ShapeXSmall,
+                    )
+                }
+            }
         }
     }
 }
@@ -325,12 +398,91 @@ fun SearchEmptyState(
             .fillMaxSize()
             .padding(24.dp),
     ) {
-        CinematicEmptyState(
-            title = message,
-            subtitle = "Try another title or change your filters.",
-            icon = Icons.Outlined.Search,
-            actionText = if (onReset != null) "Reset Search" else null,
-            onActionClick = onReset,
-        )
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier.padding(horizontal = 12.dp),
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.Search,
+                contentDescription = null,
+                tint = CinematicTokens.TextSecondary,
+                modifier = Modifier.size(32.dp),
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+            Text(
+                text = message.ifBlank { "No anime found" },
+                style = CinematicTokens.SectionHeadingStyle,
+                color = CinematicTokens.TextPrimary,
+                textAlign = TextAlign.Center,
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = "Try another title, adjust active filters, or check another source.",
+                style = CinematicTokens.BodySmallStyle,
+                color = CinematicTokens.TextSecondary,
+                textAlign = TextAlign.Center,
+            )
+            if (onReset != null) {
+                Spacer(modifier = Modifier.height(16.dp))
+                CinematicSecondaryButton(
+                    text = "Reset filters",
+                    onClick = onReset,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun SearchErrorState(
+    message: String,
+    onRetry: () -> Unit,
+    onSwitchSource: (() -> Unit)? = null,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = modifier
+            .fillMaxSize()
+            .padding(24.dp),
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier.padding(horizontal = 12.dp),
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.WarningAmber,
+                contentDescription = null,
+                tint = CinematicTokens.AccentGold,
+                modifier = Modifier.size(32.dp),
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+            Text(
+                text = "Search source unavailable",
+                style = CinematicTokens.SectionHeadingStyle,
+                color = CinematicTokens.TextPrimary,
+                textAlign = TextAlign.Center,
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = message,
+                style = CinematicTokens.BodySmallStyle,
+                color = CinematicTokens.TextSecondary,
+                textAlign = TextAlign.Center,
+            )
+            Spacer(modifier = Modifier.height(16.dp))
+            CinematicPrimaryButton(
+                text = "Retry",
+                onClick = onRetry,
+            )
+            if (onSwitchSource != null) {
+                Spacer(modifier = Modifier.height(6.dp))
+                CinematicTextButton(
+                    text = "Switch source",
+                    onClick = onSwitchSource,
+                    contentColor = CinematicTokens.AccentGold,
+                )
+            }
+        }
     }
 }

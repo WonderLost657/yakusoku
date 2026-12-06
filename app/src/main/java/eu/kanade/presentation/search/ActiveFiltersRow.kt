@@ -19,15 +19,14 @@ package eu.kanade.presentation.search
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material3.Icon
@@ -36,10 +35,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import eu.kanade.presentation.theme.CinematicTokens
 import eu.kanade.tachiyomi.ui.search.ActiveFilterItem
 import eu.kanade.tachiyomi.ui.search.FilterCategory
@@ -57,8 +54,8 @@ fun ActiveFiltersRow(
 
     LazyRow(
         modifier = modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        contentPadding = PaddingValues(horizontal = CinematicTokens.OuterMarginPhone, vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         items(items, key = { "${it.category.name}_${it.value}" }) { item ->
@@ -70,21 +67,22 @@ fun ActiveFiltersRow(
 
         item(key = "clear_all_chip") {
             Surface(
-                modifier = Modifier
-                    .clip(CinematicTokens.ShapePill)
-                    .clickable(onClick = onClearAll),
-                shape = CinematicTokens.ShapePill,
-                color = CinematicTokens.SurfaceContainerHighest,
-                border = BorderStroke(1.dp, CinematicTokens.SubtleBorder),
+                onClick = onClearAll,
+                shape = CinematicTokens.ShapeSmall,
+                color = CinematicTokens.Surface,
+                border = BorderStroke(1.dp, CinematicTokens.Divider),
+                modifier = Modifier.height(32.dp),
             ) {
-                Text(
-                    text = "Clear all",
-                    style = CinematicTokens.LabelMediumStyle.copy(
-                        fontWeight = FontWeight.Medium,
-                    ),
-                    color = CinematicTokens.TextSecondary,
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                )
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = "Clear all",
+                        style = CinematicTokens.LabelMediumStyle,
+                        color = CinematicTokens.TextSecondary,
+                    )
+                }
             }
         }
     }
@@ -97,46 +95,29 @@ private fun ActiveFilterChip(
     modifier: Modifier = Modifier,
 ) {
     Surface(
-        modifier = modifier.clip(CinematicTokens.ShapePill),
-        shape = CinematicTokens.ShapePill,
-        color = CinematicTokens.CoralContainer,
-        border = BorderStroke(1.dp, CinematicTokens.PrimaryCoral.copy(alpha = 0.6f)),
+        modifier = modifier.height(32.dp),
+        shape = CinematicTokens.ShapeSmall,
+        color = CinematicTokens.Surface,
+        border = BorderStroke(1.dp, CinematicTokens.AccentGold),
     ) {
         Row(
-            modifier = Modifier.padding(start = 10.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
+            modifier = Modifier
+                .clickable(onClick = onRemove)
+                .padding(horizontal = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Text(
-                text = "${item.category.displayName}: ",
-                style = CinematicTokens.LabelTagStyle.copy(
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Normal,
-                ),
-                color = CinematicTokens.PrimaryCoral.copy(alpha = 0.8f),
-            )
-            Text(
                 text = item.label,
-                style = CinematicTokens.LabelTagStyle.copy(
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                ),
-                color = CinematicTokens.TextPrimary,
+                style = CinematicTokens.LabelMediumStyle.copy(fontWeight = FontWeight.Medium),
+                color = CinematicTokens.AccentGoldText,
             )
-            Box(
-                modifier = Modifier
-                    .size(16.dp)
-                    .clip(CircleShape)
-                    .clickable(onClick = onRemove),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.Close,
-                    contentDescription = "Remove filter",
-                    tint = CinematicTokens.TextPrimary,
-                    modifier = Modifier.size(12.dp),
-                )
-            }
+            Icon(
+                imageVector = Icons.Outlined.Close,
+                contentDescription = "Remove filter",
+                tint = CinematicTokens.AccentGoldText,
+                modifier = Modifier.size(14.dp),
+            )
         }
     }
 }

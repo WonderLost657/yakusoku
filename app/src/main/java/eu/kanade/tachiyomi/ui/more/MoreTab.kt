@@ -1,17 +1,16 @@
 package eu.kanade.tachiyomi.ui.more
 
-import androidx.compose.animation.graphics.res.animatedVectorResource
-import androidx.compose.animation.graphics.res.rememberAnimatedVectorPainter
-import androidx.compose.animation.graphics.vector.AnimatedImageVector
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.outlined.Person
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import cafe.adriel.voyager.navigator.Navigator
 import cafe.adriel.voyager.navigator.tab.LocalTabNavigator
 import cafe.adriel.voyager.navigator.tab.TabOptions
+import eu.kanade.presentation.more.MoreScreen
 import eu.kanade.presentation.util.Tab
 import eu.kanade.tachiyomi.R
-import eu.kanade.presentation.more.MoreScreen
-import tachiyomi.i18n.MR
-import tachiyomi.presentation.core.i18n.stringResource
 
 data object MoreTab : Tab {
 
@@ -19,16 +18,16 @@ data object MoreTab : Tab {
         @Composable
         get() {
             val isSelected = LocalTabNavigator.current.current.key == key
-            val image = AnimatedImageVector.animatedVectorResource(R.drawable.anim_more_enter)
+            val icon = if (isSelected) Icons.Filled.Person else Icons.Outlined.Person
             return TabOptions(
                 index = 4u,
                 title = androidx.compose.ui.res.stringResource(R.string.nav_you),
-                icon = rememberAnimatedVectorPainter(image, isSelected),
+                icon = rememberVectorPainter(icon),
             )
         }
 
     override suspend fun onReselect(navigator: Navigator) {
-        // Already on Settings & Preferences destination
+        // Already on You hub destination
     }
 
     @Composable

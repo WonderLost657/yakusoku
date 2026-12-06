@@ -107,9 +107,9 @@ class HeroCompositionTest {
         } }
         compose.onNodeWithTag("hero_pager").performTouchInput { swipeLeft() }
         compose.onNodeWithText("Second featured").assertIsDisplayed()
-        compose.onAllNodesWithText("Details").onLast().performClick()
+        compose.onAllNodesWithText("Second featured").onLast().performClick()
         assertEquals("second", opened)
-        val action = compose.onAllNodesWithText("Details").onLast().fetchSemanticsNode().boundsInRoot
+        val action = compose.onAllNodesWithText("Watch").onLast().fetchSemanticsNode().boundsInRoot
         val indicators = compose.onNodeWithTag("hero_page_indicators").fetchSemanticsNode().boundsInRoot
         assertTrue(action.bottom <= indicators.top)
     }

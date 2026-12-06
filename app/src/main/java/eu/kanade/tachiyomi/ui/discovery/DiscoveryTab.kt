@@ -16,71 +16,62 @@
 
 package eu.kanade.tachiyomi.ui.discovery
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import cafe.adriel.voyager.core.model.rememberScreenModel
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.Navigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import cafe.adriel.voyager.navigator.tab.LocalTabNavigator
 import cafe.adriel.voyager.navigator.tab.TabOptions
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Arrangement
-import eu.kanade.presentation.theme.CinematicBadge
-import eu.kanade.presentation.theme.CinematicBadgeVariant
-import eu.kanade.presentation.theme.RatingBadge
-import eu.kanade.presentation.theme.cinematicMotionEnabled
 import eu.kanade.presentation.theme.CinematicEmptyState
 import eu.kanade.presentation.theme.CinematicErrorState
-import eu.kanade.presentation.theme.CinematicIconButton
+import eu.kanade.presentation.theme.CinematicTextButton
 import eu.kanade.presentation.theme.CinematicTokens
+import eu.kanade.presentation.theme.cinematicMotionEnabled
 import eu.kanade.presentation.util.Tab
+import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.ui.browse.BrowseTab
 import eu.kanade.tachiyomi.ui.search.SearchTab
-import tachiyomi.i18n.MR
-import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.presentation.core.components.material.PullRefresh
-import tachiyomi.presentation.core.i18n.stringResource
 
 data object DiscoveryTab : Tab {
 
@@ -91,7 +82,7 @@ data object DiscoveryTab : Tab {
             val icon = if (isSelected) Icons.Filled.Explore else Icons.Outlined.Explore
             return TabOptions(
                 index = 1u,
-                title = androidx.compose.ui.res.stringResource(eu.kanade.tachiyomi.R.string.nav_explore),
+                title = androidx.compose.ui.res.stringResource(R.string.nav_explore),
                 icon = rememberVectorPainter(icon),
             )
         }
@@ -103,7 +94,6 @@ data object DiscoveryTab : Tab {
     @Composable
     override fun Content() {
         val navigator = LocalNavigator.currentOrThrow
-        val tabNavigator = LocalTabNavigator.current
         val context = LocalContext.current
         val screenModel = rememberScreenModel { DiscoveryScreenModel() }
         val state by screenModel.state.collectAsState()
@@ -111,7 +101,7 @@ data object DiscoveryTab : Tab {
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background),
+                .background(CinematicTokens.Canvas),
         ) {
             PullRefresh(
                 refreshing = false,
@@ -123,34 +113,72 @@ data object DiscoveryTab : Tab {
                         .fillMaxSize()
                         .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)),
                 ) {
-                    eu.kanade.presentation.theme.ContextualTopBar(
-                        title = androidx.compose.ui.res.stringResource(eu.kanade.tachiyomi.R.string.nav_explore),
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = CinematicTokens.OuterMarginPhone)
+                            .padding(top = 12.dp, bottom = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        TextButton(onClick = { navigator.push(BrowseTab) }) {
-                            Text(stringResource(AYMR.strings.label_anime_sources))
-                        }
+                        Text(
+                            text = androidx.compose.ui.res.stringResource(R.string.nav_explore),
+                            style = CinematicTokens.ScreenHeadingStyle,
+                            color = CinematicTokens.TextPrimary,
+                        )
+                        CinematicTextButton(
+                            text = "Sources",
+                            onClick = { navigator.push(BrowseTab) },
+                        )
                     }
-                    androidx.compose.material3.Surface(
-                        onClick = { tabNavigator.current = SearchTab() },
+
+                    Surface(
+                        onClick = { navigator.push(SearchTab()) },
                         shape = CinematicTokens.ShapeSmall,
-                        color = CinematicTokens.SurfaceContainer,
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                        color = CinematicTokens.Surface,
+                        border = BorderStroke(1.dp, CinematicTokens.Divider),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = CinematicTokens.OuterMarginPhone)
+                            .padding(bottom = 8.dp)
+                            .heightIn(min = 44.dp),
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            modifier = Modifier.padding(start = 14.dp, end = 4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Icon(Icons.Outlined.Search, contentDescription = null)
-                            Text("Search anime", style = CinematicTokens.BodyMediumStyle)
+                            Icon(
+                                imageVector = Icons.Outlined.Search,
+                                contentDescription = null,
+                                tint = CinematicTokens.TextSecondary,
+                                modifier = Modifier.size(20.dp),
+                            )
+                            Text(
+                                text = "Search anime, studios, or sources",
+                                style = CinematicTokens.BodyMediumStyle,
+                                color = CinematicTokens.TextSecondary,
+                                modifier = Modifier.weight(1f),
+                            )
+                            IconButton(
+                                onClick = { navigator.push(SearchTab()) },
+                                modifier = Modifier.size(44.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Tune,
+                                    contentDescription = "Filter",
+                                    tint = CinematicTokens.TextSecondary,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
                         }
                     }
+
                     DiscoveryCategoryChipsRow(
                         selectedCategory = state.selectedCategory,
                         onCategorySelected = { screenModel.selectCategory(it) },
                     )
 
-                    // 2. Dynamic Sub-filter (Genre, Season, Studio, etc.)
                     DiscoverySubFilterRow(
                         category = state.selectedCategory,
                         selectedGenre = state.selectedGenre,
@@ -164,9 +192,6 @@ data object DiscoveryTab : Tab {
                         isPersonalized = state.isPersonalized,
                     )
 
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    // Content Area
                     val bottomDockPadding = 24.dp
                     val motionEnabled = cinematicMotionEnabled()
 
@@ -174,25 +199,15 @@ data object DiscoveryTab : Tab {
                         targetState = state.selectedCategory,
                         transitionSpec = {
                             if (motionEnabled) {
-                                (fadeIn(animationSpec = androidx.compose.animation.core.tween(220)) +
-                                    slideInHorizontally(
-                                        animationSpec = androidx.compose.animation.core.spring(
-                                            dampingRatio = 0.82f,
-                                            stiffness = 380f,
-                                        ),
-                                        initialOffsetX = { 40 },
-                                    )).togetherWith(
-                                    fadeOut(animationSpec = androidx.compose.animation.core.tween(150)),
-                                )
+                                fadeIn(animationSpec = CinematicTokens.fastTween())
+                                    .togetherWith(fadeOut(animationSpec = CinematicTokens.fastTween()))
                             } else {
-                                androidx.compose.animation.EnterTransition.None.togetherWith(
-                                    androidx.compose.animation.ExitTransition.None,
-                                )
+                                EnterTransition.None.togetherWith(ExitTransition.None)
                             }
                         },
                         label = "discovery_category_transition",
                         modifier = Modifier.fillMaxSize(),
-                    ) { _ ->
+                    ) { category ->
                         when {
                             state.isLoading -> {
                                 DiscoveryLoadingSkeleton(
@@ -228,6 +243,20 @@ data object DiscoveryTab : Tab {
                                     )
                                 }
                             }
+                            category == DiscoveryCategory.RECOMMENDED -> {
+                                ExploreEditorialFeed(
+                                    spotlight = state.spotlightHero,
+                                    items = state.items,
+                                    isPersonalized = state.isPersonalized,
+                                    onItemClick = { item ->
+                                        screenModel.playOrResolveAnime(item, context, navigator, resumePlayback = false)
+                                    },
+                                    onGenreClick = { genre ->
+                                        screenModel.selectCategory(DiscoveryCategory.GENRES)
+                                        screenModel.selectGenre(genre)
+                                    },
+                                )
+                            }
                             else -> {
                                 DiscoveryAdaptiveGrid(
                                     items = state.items,
@@ -238,9 +267,9 @@ data object DiscoveryTab : Tab {
                                     isPaginating = state.isPaginating,
                                     hasNextPage = state.hasNextPage,
                                     contentPadding = PaddingValues(
-                                        start = 16.dp,
-                                        end = 16.dp,
-                                        top = 8.dp,
+                                        start = CinematicTokens.OuterMarginPhone,
+                                        end = CinematicTokens.OuterMarginPhone,
+                                        top = 12.dp,
                                         bottom = bottomDockPadding,
                                     ),
                                 )

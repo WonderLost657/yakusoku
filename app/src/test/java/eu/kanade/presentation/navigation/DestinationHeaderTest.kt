@@ -95,19 +95,19 @@ class DestinationHeaderTest {
         assertArrayEquals(intArrayOf(1, 1, 1), calls)
     }
     private object Root : Screen { @Composable override fun Content() {} }
-    @Test fun homeSettingsPushesExistingRouteAndBackReturnsHome() {
+    @Test fun homeSearchPushesSearchRouteAndBackReturnsHome() {
         lateinit var navigator: Navigator
         compose.setContent { MaterialTheme {
             Navigator(Root) { nav ->
                 navigator = nav
                 if (nav.lastItem is SettingsScreen) TextButton(onClick = { nav.pop() }) { Text("Back") }
-                else HomeHeader(onSettings = { nav.openHomeSettings() })
+                else HomeHeader(onSearch = { nav.openHomeSettings() })
             }
         } }
-        compose.onNodeWithContentDescription("Settings").performClick()
+        compose.onNodeWithContentDescription("Search").performClick()
         compose.runOnIdle { assertTrue(navigator.lastItem is SettingsScreen); assertEquals(2, navigator.items.size) }
         compose.onNodeWithText("Back").performClick()
-        compose.onNodeWithContentDescription("Settings").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Search").assertIsDisplayed()
         compose.runOnIdle { assertSame(Root, navigator.lastItem) }
     }
     @Test fun emptyLibraryExploresBrowseWithoutAddingNestedNavigation() {

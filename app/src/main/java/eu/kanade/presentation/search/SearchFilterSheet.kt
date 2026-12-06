@@ -80,13 +80,13 @@ fun SearchFilterSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
+                .clip(CinematicTokens.ShapeSheet)
                 .border(
                     width = 1.dp,
-                    brush = CinematicTokens.specularBorderBrush(highlightAlpha = 0.35f, baseAlpha = 0.08f),
-                    shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+                    color = CinematicTokens.Divider,
+                    shape = CinematicTokens.ShapeSheet,
                 )
-                .background(CinematicTokens.DeepMidnight.copy(alpha = 0.96f))
+                .background(CinematicTokens.Surface)
                 .navigationBarsPadding(),
         ) {
             CinematicBottomSheetDragHandle(
@@ -317,12 +317,7 @@ fun SearchFilterSheet(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .border(
-                        width = 1.dp,
-                        brush = CinematicTokens.specularBorderBrush(highlightAlpha = 0.25f, baseAlpha = 0.05f),
-                        shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
-                    )
-                    .background(CinematicTokens.GlassSurface)
+                    .background(CinematicTokens.Surface)
                     .padding(horizontal = 20.dp, vertical = 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -362,12 +357,8 @@ private fun FilterSection(
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text(
-            text = title.uppercase(),
-            style = CinematicTokens.LabelTagStyle.copy(
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 1.sp,
-            ),
+            text = title,
+            style = CinematicTokens.LabelMediumStyle.copy(fontWeight = FontWeight.SemiBold),
             color = CinematicTokens.TextSecondary,
         )
         content()

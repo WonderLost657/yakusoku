@@ -35,11 +35,14 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.outlined.BookmarkAdd
 import androidx.compose.material.icons.outlined.BookmarkRemove
 import androidx.compose.material.icons.outlined.Done
+import androidx.compose.material.icons.outlined.PlayCircle
 import androidx.compose.material.icons.outlined.RemoveDone
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.HorizontalDivider
@@ -128,18 +131,27 @@ fun AnimeEpisodeListItem(
         episodeProgressPresentation(positionMs, durationMs, seen)
     }
 
+    val isInProgress = !seen && (watchProgress != null || (progress.progressFraction != null && progress.progressFraction > 0f))
     val pressSource = remember { MutableInteractionSource() }
     SwipeableActionsBox(
         modifier = modifier.clipToBounds(),
         startActions = listOfNotNull(start),
         endActions = listOfNotNull(end),
         swipeThreshold = swipeActionThreshold,
-        backgroundUntilSwipeThreshold = CinematicTokens.SurfaceContainerLowest,
+        backgroundUntilSwipeThreshold = CinematicTokens.Canvas,
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(if (selected) CinematicTokens.SecondaryContainer else Color.Transparent)
+                .padding(horizontal = if (isInProgress) 12.dp else 20.dp)
+                .clip(if (isInProgress) CinematicTokens.ShapeCard else RoundedCornerShape(0.dp))
+                .background(
+                    when {
+                        selected -> CinematicTokens.SecondaryContainer
+                        isInProgress -> CinematicTokens.Surface
+                        else -> Color.Transparent
+                    },
+                )
                 .cinematicPressFeedback(pressSource)
                 .combinedClickable(
                     interactionSource = pressSource,
@@ -148,37 +160,40 @@ fun AnimeEpisodeListItem(
                     onLongClick = onLongClick,
                 )
                 .semantics { this.selected = selected }
-                .padding(horizontal = 16.dp),
+                .padding(horizontal = if (isInProgress) 8.dp else 0.dp),
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                EpisodeArtwork(
-                    previewUrl = previewUrl ?: fallbackCoverUrl,
-                    seen = seen,
-                    progressFraction = progress.progressFraction,
+                val episodeLabel = episodeNumber.takeIf { it > 0.0 }?.let {
+                    stringResource(AYMR.strings.display_mode_episode, formatEpisodeNumber(it))
+                }
+                Text(
+                    text = title,
+                    modifier = Modifier.fillMaxWidth(),
+                    style = CinematicTokens.BodyMediumStyle.copy(
+                        fontWeight = if (isInProgress) FontWeight.Medium else FontWeight.Normal,
+                    ),
+                    color = when {
+                        isInProgress -> CinematicTokens.AccentGoldText
+                        seen -> CinematicTokens.TextSecondary
+                        else -> CinematicTokens.TextPrimary
+                    },
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                 )
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    val episodeLabel = episodeNumber.takeIf { it > 0.0 }?.let {
-                        stringResource(AYMR.strings.display_mode_episode, formatEpisodeNumber(it))
-                    }
-                    Text(
-                        text = title,
-                        modifier = Modifier.fillMaxWidth(),
-                        style = CinematicTokens.LabelLargeStyle,
-                        color = if (seen) CinematicTokens.TextSecondary else CinematicTokens.TextPrimary,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
                     val status = when {
                         seen -> "Watched"
                         watchProgress != null -> progress.remainingLabel ?: watchProgress
-                        else -> date
+                        else -> date ?: "Unwatched"
                     }
                     val metadata = listOfNotNull(
                         episodeLabel?.takeUnless { it == title },
@@ -190,27 +205,52 @@ fun AnimeEpisodeListItem(
                         Text(
                             text = metadata.joinToString(" · "),
                             style = CinematicTokens.BodySmallStyle.copy(fontFeatureSettings = "tnum"),
-                            color = if (watchProgress != null) CinematicTokens.PrimaryCoral else CinematicTokens.TextSecondary,
+                            color = if (isInProgress) CinematicTokens.AccentGold else CinematicTokens.TextSecondary,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
                         )
+                    } else {
+                        Box(Modifier.weight(1f))
                     }
-                    if (summary != null) {
-                        Text(
-                            text = summary,
-                            style = CinematicTokens.BodySmallStyle,
-                            color = CinematicTokens.TextSecondary,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+                    if (bookmark) BookmarkIcon(bookmark = true)
+                    if (!isAnyEpisodeSelected && feedbackTarget != null) {
+                        eu.kanade.presentation.feedback.EpisodeFeedbackButtons(target = feedbackTarget)
                     }
+                    Icon(
+                        imageVector = when {
+                            seen -> Icons.Filled.Check
+                            isInProgress -> Icons.Filled.PlayCircle
+                            else -> Icons.Outlined.PlayCircle
+                        },
+                        contentDescription = null,
+                        tint = if (isInProgress) CinematicTokens.AccentGold else CinematicTokens.TextSecondary,
+                        modifier = Modifier.size(20.dp),
+                    )
                 }
-                if (bookmark) BookmarkIcon(bookmark = true)
-                if (!isAnyEpisodeSelected && feedbackTarget != null) {
-                    eu.kanade.presentation.feedback.EpisodeFeedbackButtons(target = feedbackTarget)
+                if (summary != null) {
+                    Text(
+                        text = summary,
+                        style = CinematicTokens.BodySmallStyle,
+                        color = CinematicTokens.TextSecondary,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                if (isInProgress && progress.progressFraction != null && progress.progressFraction > 0f) {
+                    CinematicLinearProgressIndicator(
+                        progress = progress.progressFraction,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 6.dp)
+                            .height(CinematicTokens.ProgressTrackHeight)
+                            .clip(CinematicTokens.ShapeXSmall),
+                    )
                 }
             }
-            HorizontalDivider(color = CinematicTokens.SubtleBorder)
+            if (!isInProgress) {
+                HorizontalDivider(color = CinematicTokens.Divider, thickness = 1.dp)
+            }
         }
     }
 }

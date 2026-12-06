@@ -10,14 +10,17 @@ class HeaderOwnershipWiringTest {
         val root = if (File("src/main/java").isDirectory) File("src/main/java") else File("app/src/main/java")
         return File(root, "eu/kanade/$path.kt").readText()
     }
-    @Test fun `only Home owns a settings navigation entry among main destinations`() {
+    @Test fun `only Home owns HomeHeader and You hub owns settings among main destinations`() {
         listOf("library/anime/AnimeLibraryTab", "search/SearchTab", "discovery/DiscoveryTab", "schedule/ScheduleTab").forEach {
             val tab = source("tachiyomi/ui/$it")
             assertFalse(tab.contains("SettingsScreen("), it)
             assertFalse(tab.contains("StitchTopBar("), it)
             assertFalse(tab.contains("HomeHeader("), it)
         }
-        assertTrue(source("tachiyomi/ui/home/HomeTab").contains("navigator.openHomeSettings()"))
+        val homeTab = source("tachiyomi/ui/home/HomeTab")
+        assertTrue(homeTab.contains("HomeHeader("))
+        assertTrue(homeTab.contains("SearchTab("))
+        assertTrue(source("presentation/more/MoreScreen").contains("SettingsScreen("))
     }
     @Test fun `Library has one toolbar and delegates system insets to Material`() {
         val tab = source("tachiyomi/ui/library/anime/AnimeLibraryTab")

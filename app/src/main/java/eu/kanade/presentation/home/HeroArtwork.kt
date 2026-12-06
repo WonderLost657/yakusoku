@@ -170,9 +170,9 @@ internal fun HeroArtworkComposition(painter: Painter, imageWidth: Int, imageHeig
                 )
             }
         }
-        // Controlled bottom gradient preserves legibility while allowing vibrant artwork to shine through
+        // Controlled bottom gradient preserves legibility while fading cleanly into #090B0F
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
-            0.55f to Color.Transparent, 1f to androidx.compose.material3.MaterialTheme.colorScheme.background.copy(alpha = 0.90f),
+            0.45f to Color.Transparent, 1f to CinematicTokens.Canvas,
         )))
 
     }

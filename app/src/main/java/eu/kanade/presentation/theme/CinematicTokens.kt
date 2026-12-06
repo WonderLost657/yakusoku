@@ -17,19 +17,11 @@
 package eu.kanade.presentation.theme
 
 import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
@@ -42,253 +34,176 @@ import androidx.compose.ui.unit.sp
 import eu.kanade.tachiyomi.R
 
 /**
- * Authoritative native design tokens for Yakusoku.
+ * Authoritative Cinematic Noir design tokens for Yakusoku.
  *
- * Native Compose adaptation of Astryx 0.7.19 semantic tokens and Midnight Sakura.
- * Centralizes layout metrics, corner radii, elevation, gradient scrims,
- * motion specifications, typography hierarchy, and canonical color palette.
+ * Stitch Project 871081121855311648 · Design System dd216b4510d9432499bdf3e87ecef9d1.
  */
-private val StitchFont = FontFamily(
-    Font(R.font.inter, FontWeight.Normal),
-    Font(R.font.inter, FontWeight.Medium),
-    Font(R.font.inter, FontWeight.SemiBold),
-    Font(R.font.inter, FontWeight.Bold),
-    Font(R.font.inter, FontWeight.ExtraBold),
+private val ManropeFont = FontFamily(
+    Font(R.font.manrope_regular, FontWeight.Normal),
+    Font(R.font.manrope_medium, FontWeight.Medium),
+    Font(R.font.manrope_semibold, FontWeight.SemiBold),
+    Font(R.font.manrope_bold, FontWeight.Bold),
+    Font(R.font.manrope_bold, FontWeight.ExtraBold),
 )
 
 object CinematicTokens {
 
     // =========================================================================
-    // Astryx semantic roles: body, surface, card, accent, text and status.
+    // 1. Authoritative Cinematic Noir Color Palette
     // =========================================================================
 
-    /** Astryx background-body role. */
-    val Background = Color(0xFF0B0D14)
+    /** Deepest obsidian canvas: #090B0F */
+    val Canvas = Color(0xFF090B0F)
 
-    /** Astryx background-surface role. */
-    val Surface = Color(0xFF131620)
+    /** Primary viewport background: #090B0F */
+    val Background = Canvas
 
-    /** Astryx background-card role. */
-    val SurfaceContainer = Color(0xFF202330)
+    /** List containers, sheets, dialogs, search inputs: #14171D */
+    val Surface = Color(0xFF14171D)
 
-    /** Elevated semantic surface. */
-    val ElevatedSurface = Color(0xFF292C3A)
+    /** Container alias matching Surface (#14171D) */
+    val SurfaceContainer = Surface
 
-    /** Astryx accent role. */
-    val PrimaryCoral = Color(0xFFB6A0FA)
+    /** Active input focus, skeleton shimmer bars: #1E2024 */
+    val ElevatedSurface = Color(0xFF1E2024)
 
-    /** Accent container role. */
-    val CoralContainer = Color(0xFF473B70)
+    /** 1dp structural hairlines, progress tracks, quiet outlines: #24262B */
+    val Divider = Color(0xFF24262B)
 
-    /** Secondary sakura accent. */
-    val AccentGold = Color(0xFFEBA4BF)
+    /** Champagne Gold primary accent: #D4B475 */
+    val AccentGold = Color(0xFFD4B475)
 
-    /** Astryx primary text role. */
-    val TextPrimary = Color(0xFFF5F3FF)
+    /** Champagne Gold text accent on dark surfaces: #F1CF8E */
+    val AccentGoldText = Color(0xFFF1CF8E)
 
-    /** Astryx secondary text role. */
-    val TextSecondary = Color(0xFF9698AD)
+    /** High-contrast ink on Champagne Gold CTA fills: #090B0F */
+    val OnAccent = Canvas
 
-    /** TextMuted: #908FA0 from the shared Stitch palette. */
-    val TextMuted = Color(0xFF908FA0)
+    /** Primary accent alias mapped to Champagne Gold (#D4B475) */
+    val PrimaryCoral = AccentGold
 
-    /** SubtleBorder: #464555 from the shared Stitch palette. */
-    val SubtleBorder = Color(0xFF464555)
+    /** Subtle warm gold-tinted container on dark canvas */
+    val CoralContainer = Color(0xFF2B2416)
 
-    /** Divider: Semantic boundary line matching SubtleBorder (#292930) */
-    val Divider = SubtleBorder
+    /** Primary text warm alabaster white: #F4F3EF */
+    val TextPrimary = Color(0xFFF4F3EF)
+
+    /** Secondary muted slate text: #A5A6AD */
+    val TextSecondary = Color(0xFFA5A6AD)
+
+    /** Muted text alias (#A5A6AD) */
+    val TextMuted = TextSecondary
+
+    /** Quiet hairline border (#24262B) */
+    val SubtleBorder = Divider
 
     // =========================================================================
-    // Specialized Tones with Clear Semantic Roles
+    // Material3 Surface Ladder & Semantic Roles
     // =========================================================================
 
-    /** CanvasDeepDark: #0C0E14 from the shared Stitch palette. */
-    val CanvasDeepDark = Color(0xFF0C0E14)
+    val CanvasDeepDark = Canvas
+    val SurfaceContainerLowest = Canvas
+    val SurfaceContainerLow = Surface
+    val SurfaceContainerHigh = ElevatedSurface
+    val SurfaceContainerHighest = Color(0xFF282A2E)
+    val SecondaryContainer = Color(0xFF282A2E)
 
-    /** SurfaceContainerLowest: #0C0E14 from the shared Stitch palette. */
-    val SurfaceContainerLowest = Color(0xFF0C0E14)
-
-    /** SurfaceContainerHighest: #33343B from the shared Stitch palette. */
-    val SurfaceContainerHighest = Color(0xFF33343B)
-
-    /** SecondaryContainer: #39485A from the shared Stitch palette. */
-    val SecondaryContainer = Color(0xFF39485A)
-
-    /** OnPrimaryContainer: #FAF7FF from the shared Stitch palette. */
-    val OnPrimaryContainer = Color(0xFFFAF7FF)
-
-    /** OnSecondaryContainer: #D4E4FA from the shared Stitch palette. */
-    val OnSecondaryContainer = Color(0xFFD4E4FA)
-
-    /** OnPrimaryCoral: #FFFFFF from the shared Stitch palette. */
-    val OnPrimaryCoral = Color(0xFFFFFFFF)
-
-    /** WarmIvory: #E2E2EB from the shared Stitch palette. */
-    val WarmIvory = Color(0xFFE2E2EB)
-
-    /** OutlineVariant: #908FA0 from the shared Stitch palette. */
-    val OutlineVariant = Color(0xFF908FA0)
+    val OnPrimaryContainer = OnAccent
+    val OnSecondaryContainer = TextPrimary
+    val OnPrimaryCoral = OnAccent
+    val WarmIvory = TextPrimary
+    val OutlineVariant = Divider
 
     // Semantic status colors
-    val Success = Color(0xFF3ECF8E)
+    val Success = AccentGold
     val Warning = AccentGold
     val Error = Color(0xFFFFB4AB)
-    val Info = Color(0xFF4A90E2)
+    val ErrorContainer = Color(0xFF93000A)
+    val Info = Color(0xFFD6C4A5)
 
-    // =========================================================================
-    // Kinetic Cinema Canonical Color Palette (Project Kinetic)
-    // =========================================================================
+    // Legacy palette aliases kept for source compatibility (mapped strictly to Cinematic Noir)
+    val ObsidianBlack = Canvas
+    val DeepMidnight = Surface
+    val CharcoalSurface = Surface
+    val ElectricViolet = AccentGold
+    val LuminousIndigo = Color(0xFFD6C4A5)
+    val CyanHighlight = AccentGoldText
+    val WarmCoral = Error
+    val SoftWhite = TextPrimary
 
-    /** Obsidian black backdrop: #0B0C10 */
-    val ObsidianBlack = Color(0xFF0B0C10)
+    val GlassSubtle = Surface
+    val GlassStandard = Surface
+    val GlassElevated = Surface
+    val GlassCinematic = Canvas
+    val GlassSurface = Surface
+    val GlassDockSurface = Canvas
 
-    /** Deep midnight container: #0F1017 */
-    val DeepMidnight = Color(0xFF0F1017)
-
-    /** Rich charcoal surface: #161822 */
-    val CharcoalSurface = Color(0xFF161822)
-
-    /** Electric violet primary accent: #7059FF */
-    val ElectricViolet = Color(0xFF7059FF)
-
-    /** Luminous indigo secondary accent: #5D5FEF */
-    val LuminousIndigo = Color(0xFF5D5FEF)
-
-    /** Subtle cyan glowing highlight: #00E5FF */
-    val CyanHighlight = Color(0xFF00E5FF)
-
-    /** Selective warm coral highlight: #FF5376 */
-    val WarmCoral = Color(0xFFFF5376)
-
-    /** Soft white text: #F1F1F5 */
-    val SoftWhite = Color(0xFFF1F1F5)
-
-    // =========================================================================
-    // Glossy Glass Surfaces & Specular Highlights (YKDS Liquid-Glass Tiers)
-    // =========================================================================
-
-    /** Glass Subtle: For small metadata chips, micro badges, and secondary controls */
-    val GlassSubtle = Color(0x66161822)
-
-    /** Glass Standard: For floating navigation, search capsules, and media actions */
-    val GlassStandard = Color(0xCC161822)
-
-    /** Glass Elevated: For bottom sheets, floating menus, and modal dialogs */
-    val GlassElevated = Color(0xEB1E1F26)
-
-    /** Glass Cinematic: Signature hero controls and featured content surfaces */
-    val GlassCinematic = Color(0xF2111319)
-
-    /** Translucent dark glass container background */
-    val GlassSurface = GlassStandard
-
-    /** Translucent elevated floating dock background */
-    val GlassDockSurface = Color(0xE60F1017)
-
-    /** Subtle specular gradient border for cards and modal surfaces */
     fun specularBorderBrush(
-        highlightAlpha: Float = 0.28f,
-        baseAlpha: Float = 0.08f,
-        accentAlpha: Float = 0.20f,
+        highlightAlpha: Float = 1f,
+        baseAlpha: Float = 1f,
+        accentAlpha: Float = 1f,
     ): Brush {
         return Brush.verticalGradient(
-            0.0f to Color.White.copy(alpha = highlightAlpha),
-            0.4f to Color.White.copy(alpha = baseAlpha),
-            1.0f to ElectricViolet.copy(alpha = accentAlpha),
+            0.0f to Divider.copy(alpha = highlightAlpha),
+            1.0f to Divider.copy(alpha = baseAlpha),
         )
     }
 
-    /** Directional fine border for subtle glass chips and labels */
-    fun glassSubtleBorder(
-        alpha: Float = 0.15f,
-    ): Brush {
-        return Brush.verticalGradient(
-            0.0f to Color.White.copy(alpha = alpha),
-            1.0f to Color.White.copy(alpha = alpha * 0.4f),
-        )
-    }
+    fun glassSubtleBorder(alpha: Float = 1f): Brush =
+        Brush.verticalGradient(listOf(Divider.copy(alpha = alpha), Divider.copy(alpha = alpha)))
 
-    /** Elevated glass border with prominent top specular sheen */
     fun glassElevatedBorder(
-        topAlpha: Float = 0.35f,
-        bottomAlpha: Float = 0.10f,
-        accentColor: Color = ElectricViolet,
-    ): Brush {
-        return Brush.verticalGradient(
-            0.0f to Color.White.copy(alpha = topAlpha),
-            0.6f to Color.White.copy(alpha = bottomAlpha),
-            1.0f to accentColor.copy(alpha = 0.25f),
-        )
-    }
+        topAlpha: Float = 1f,
+        bottomAlpha: Float = 1f,
+        accentColor: Color = Divider,
+    ): Brush = Brush.verticalGradient(listOf(Divider.copy(alpha = topAlpha), Divider.copy(alpha = bottomAlpha)))
 
-    /** Luminous glow border brush with configurable gradient colors or default cyan/violet */
     fun luminousGlowBrush(
-        startColor: Color = ElectricViolet.copy(alpha = 0.45f),
-        endColor: Color = CyanHighlight.copy(alpha = 0.35f),
-    ): Brush {
-        return Brush.horizontalGradient(
-            listOf(
-                startColor,
-                endColor,
-                startColor,
-            ),
-        )
-    }
+        startColor: Color = AccentGold.copy(alpha = 0.45f),
+        endColor: Color = Divider,
+    ): Brush = Brush.horizontalGradient(listOf(startColor, endColor))
 
-    /** Subtle glass reflection brush */
-    fun glassReflectionBrush(): Brush {
-        return Brush.linearGradient(
-            0.0f to Color.White.copy(alpha = 0.12f),
-            0.5f to Color.White.copy(alpha = 0.02f),
-            1.0f to Color.Transparent,
-        )
-    }
+    fun glassReflectionBrush(): Brush =
+        Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent))
 
-    /**
-     * Ambient artwork lighting gradient helper.
-     * Blends artwork accent color subtly into obsidian background.
-     */
-    fun ambientArtworkScrim(accent: Color? = null, baseColor: Color = Background): Brush {
-        val ambient = accent ?: ElectricViolet
+    fun ambientArtworkScrim(accent: Color? = null, baseColor: Color = Canvas): Brush {
         return Brush.verticalGradient(
-            0.0f to ambient.copy(alpha = 0.22f),
-            0.35f to baseColor.copy(alpha = 0.70f),
+            0.0f to baseColor.copy(alpha = 0.35f),
+            0.45f to baseColor.copy(alpha = 0.78f),
             1.0f to baseColor,
         )
     }
 
-    // =========================================================================
     // Backward-Compatibility Aliases
-    // =========================================================================
-
-    val InkBlack = CanvasDeepDark
+    val InkBlack = Canvas
     val MidnightCharcoal = Surface
     val DeepSlate = ElevatedSurface
-    val YakusokuCoral = PrimaryCoral
-    val AccentCoral = WarmCoral
+    val YakusokuCoral = AccentGold
+    val AccentCoral = Error
     val MutedGray = TextSecondary
-    val SoftBorder = SubtleBorder
+    val SoftBorder = Divider
     val StarGold = AccentGold
 
     val BackgroundDark = Background
     val SurfaceDark = Surface
     val SurfaceVariantDark = SurfaceContainerHighest
-    val PrimaryAccent = PrimaryCoral
+    val PrimaryAccent = AccentGold
     val TextPrimaryDark = TextPrimary
     val TextSecondaryDark = TextSecondary
-    val BorderDark = SubtleBorder
+    val BorderDark = Divider
 
     // =========================================================================
-    // 2. Corner Radii & Geometries
+    // 2. Corner Radii & Geometries (DESIGN.md: 8dp controls/posters, 16dp sheets)
     // =========================================================================
 
     val RadiusXSmall: Dp = 4.dp
-    val RadiusSmall: Dp = 6.dp
-    val RadiusMedium: Dp = 10.dp
+    val RadiusSmall: Dp = 8.dp
+    val RadiusMedium: Dp = 8.dp
     val RadiusPoster: Dp = 8.dp
     val RadiusCard: Dp = 8.dp
     val RadiusLarge: Dp = 12.dp
-    val RadiusPill: Dp = 12.dp
+    val RadiusSheetTop: Dp = 16.dp
+    val RadiusPill: Dp = 8.dp
     val RadiusFull: Dp = 999.dp
 
     val ShapeXSmall = RoundedCornerShape(RadiusXSmall)
@@ -297,6 +212,7 @@ object CinematicTokens {
     val ShapePoster = RoundedCornerShape(RadiusPoster)
     val ShapeCard = RoundedCornerShape(RadiusCard)
     val ShapeLarge = RoundedCornerShape(RadiusLarge)
+    val ShapeSheet = RoundedCornerShape(topStart = RadiusSheetTop, topEnd = RadiusSheetTop)
     val ShapePill = RoundedCornerShape(RadiusPill)
 
     // =========================================================================
@@ -305,154 +221,138 @@ object CinematicTokens {
 
     val SpacingTiny: Dp = 4.dp
     val SpacingSmall: Dp = 8.dp
-    val SpacingMedium: Dp = 12.dp
+    val SpacingMedium: Dp = 16.dp
     val SpacingNormal: Dp = 16.dp
     val SpacingLarge: Dp = 20.dp
     val SpacingXLarge: Dp = 24.dp
     val SpacingSection: Dp = 32.dp
 
-    val ScreenPaddingHorizontal: Dp = 16.dp
+    val OuterMarginPhone: Dp = 20.dp
+    val GutterPhone: Dp = 16.dp
+    val ScreenPaddingHorizontal: Dp = 20.dp
     val ScreenPaddingVertical: Dp = 12.dp
 
-    // Elevation Metrics
     val ElevationNone: Dp = 0.dp
-    val ElevationLow: Dp = 2.dp
-    val ElevationMedium: Dp = 4.dp
-    val ElevationHigh: Dp = 8.dp
-    val ElevationModal: Dp = 16.dp
+    val ElevationLow: Dp = 0.dp
+    val ElevationMedium: Dp = 0.dp
+    val ElevationHigh: Dp = 0.dp
+    val ElevationModal: Dp = 0.dp
 
     // =========================================================================
     // 4. Content Dimensions
     // =========================================================================
 
-    val PosterWidth: Dp = 124.dp
+    val PosterWidth: Dp = 126.dp
     val PosterAspectRatio: Float = 2f / 3f
 
-    val HeroHeight: Dp = 380.dp
-    val ContinueWatchingWidth: Dp = 260.dp
-    val ContinueWatchingThumbnailHeight: Dp = 126.dp
+    val HeroHeight: Dp = 324.dp
+    val ContinueWatchingWidth: Dp = 240.dp
+    val ContinueWatchingThumbnailHeight: Dp = 135.dp
+    val ProgressTrackHeight: Dp = 3.dp
 
-    // Visual chrome is independent of the allocated, non-overlapping touch region.
     val ControlTouchTarget: Dp = 48.dp
-    val CompactIconSurface: Dp = 32.dp
+    val CompactIconSurface: Dp = 36.dp
     val CompactIcon: Dp = 20.dp
     val CompactChipHeight: Dp = 34.dp
-    val DateCellWidth: Dp = 60.dp
-    val DateCellHeight: Dp = 56.dp
-    val CompactCardRadius: Dp = RadiusLarge
+    val DateCellWidth: Dp = 44.dp
+    val DateCellHeight: Dp = 54.dp
+    val CompactCardRadius: Dp = RadiusCard
     val CompactCardPadding: Dp = SpacingSmall
     val ScheduleThumbnailWidth: Dp = 56.dp
-    val ScheduleThumbnailHeight: Dp = 80.dp
+    val ScheduleThumbnailHeight: Dp = 84.dp
 
     // =========================================================================
     // 5. Shared Gradients & Scrims
     // =========================================================================
 
-    /**
-     * Vertical multi-stop scrim gradient for the Hero Banner ensuring legibility of titles and CTAs.
-     */
-    fun heroScrim(backgroundColor: Color = Background): Brush {
+    fun heroScrim(backgroundColor: Color = Canvas): Brush {
         return Brush.verticalGradient(
-            0.0f to Color.Transparent,
-            0.40f to Color.Transparent,
-            0.75f to backgroundColor.copy(alpha = 0.65f),
+            0.0f to backgroundColor.copy(alpha = 0.65f),
+            0.24f to Color.Transparent,
+            0.48f to Color.Transparent,
+            0.76f to backgroundColor.copy(alpha = 0.88f),
             1.0f to backgroundColor,
         )
     }
 
-    /**
-     * Bottom overlay gradient for thumbnail cards with subtitle/title overlays.
-     */
     fun bottomCardScrim(): Brush {
         return Brush.verticalGradient(
             0.0f to Color.Transparent,
-            0.5f to Color.Black.copy(alpha = 0.45f),
-            1.0f to Color.Black.copy(alpha = 0.85f),
+            0.55f to Canvas.copy(alpha = 0.45f),
+            1.0f to Canvas.copy(alpha = 0.90f),
         )
     }
 
-    /**
-     * Horizontal scrim gradient for landscape cards with text overlays.
-     */
     fun horizontalCardScrim(): Brush {
         return Brush.horizontalGradient(
-            0.0f to Color.Black.copy(alpha = 0.85f),
-            0.5f to Color.Black.copy(alpha = 0.45f),
+            0.0f to Canvas.copy(alpha = 0.85f),
+            0.5f to Canvas.copy(alpha = 0.45f),
             1.0f to Color.Transparent,
         )
     }
 
-    /**
-     * Subtle signature brand accent glow brush.
-     */
-    fun accentGlow(): Brush {
-        return Brush.linearGradient(
-            colors = listOf(
-                PrimaryCoral.copy(alpha = 0.35f),
-                Color.Transparent,
-            ),
-        )
-    }
+    fun accentGlow(): Brush = Brush.linearGradient(listOf(Color.Transparent, Color.Transparent))
 
-    /**
-     * Shimmer placeholder brush for smooth loading skeleton transitions.
-     */
     @Composable
-    fun shimmerBrush(
-        targetValue: Float = 1000f,
-    ): Brush {
-        // Keep placeholders static and follow the selected app theme, not the system theme.
-        val base = MaterialTheme.colorScheme.surfaceContainer
-        return Brush.linearGradient(listOf(base, MaterialTheme.colorScheme.surfaceContainerHigh, base))
+    fun shimmerBrush(targetValue: Float = 1000f): Brush {
+        val base = ElevatedSurface
+        return Brush.linearGradient(listOf(base, SurfaceContainerHighest, base))
     }
 
     // =========================================================================
-    // 6. Typography Scale & Hierarchy
+    // 6. Typography Scale & Hierarchy (Manrope)
     // =========================================================================
 
     val DisplayHeroStyle = TextStyle(
-        fontFamily = StitchFont,
-        fontWeight = FontWeight.ExtraBold,
-        fontSize = 28.sp,
-        lineHeight = 36.sp,
-        letterSpacing = (-0.5).sp,
-        color = WarmIvory,
+        fontFamily = ManropeFont,
+        fontWeight = FontWeight.Bold,
+        fontSize = 40.sp,
+        lineHeight = 46.sp,
+        letterSpacing = (-1.0).sp,
+        color = TextPrimary,
     )
 
     val DisplayHeroMobileStyle = TextStyle(
-        fontFamily = StitchFont,
-        fontWeight = FontWeight.ExtraBold,
-        fontSize = 24.sp,
-        lineHeight = 32.sp,
-        letterSpacing = (-0.4).sp,
-        color = WarmIvory,
+        fontFamily = ManropeFont,
+        fontWeight = FontWeight.Bold,
+        fontSize = 32.sp,
+        lineHeight = 38.sp,
+        letterSpacing = (-0.8).sp,
+        color = TextPrimary,
     )
 
     val ScreenHeadingStyle = TextStyle(
-        fontFamily = StitchFont,
-        fontWeight = FontWeight.Bold,
-        fontSize = 24.sp,
-        lineHeight = 30.sp,
-        letterSpacing = (-0.3).sp,
+        fontFamily = ManropeFont,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 28.sp,
+        lineHeight = 34.sp,
+        letterSpacing = (-0.56).sp,
+        color = Color.Unspecified,
+    )
+
+    val HeadlineMediumStyle = TextStyle(
+        fontFamily = ManropeFont,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 22.sp,
+        lineHeight = 28.sp,
+        letterSpacing = (-0.33).sp,
         color = Color.Unspecified,
     )
 
     val SectionHeadingStyle = TextStyle(
-        fontFamily = StitchFont,
+        fontFamily = ManropeFont,
         fontWeight = FontWeight.SemiBold,
         fontSize = 18.sp,
         lineHeight = 24.sp,
-        letterSpacing = (-0.2).sp,
+        letterSpacing = (-0.18).sp,
         color = Color.Unspecified,
     )
 
-    val HeadlineMediumStyle = SectionHeadingStyle
-
     val AnimeTitleMediumStyle = TextStyle(
-        fontFamily = StitchFont,
-        fontWeight = FontWeight.Bold,
-        fontSize = 15.sp,
-        lineHeight = 20.sp,
+        fontFamily = ManropeFont,
+        fontWeight = FontWeight.Medium,
+        fontSize = 16.sp,
+        lineHeight = 22.sp,
         letterSpacing = 0.sp,
         color = Color.Unspecified,
     )
@@ -460,93 +360,95 @@ object CinematicTokens {
     val TitleMediumStyle = AnimeTitleMediumStyle
 
     val AnimeTitleSmallStyle = TextStyle(
-        fontFamily = StitchFont,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 13.sp,
-        lineHeight = 18.sp,
+        fontFamily = ManropeFont,
+        fontWeight = FontWeight.Medium,
+        fontSize = 14.sp,
+        lineHeight = 20.sp,
         letterSpacing = 0.sp,
         color = Color.Unspecified,
     )
 
     val BodyLargeStyle = TextStyle(
-        fontFamily = StitchFont,
+        fontFamily = ManropeFont,
         fontWeight = FontWeight.Normal,
-        fontSize = 15.sp,
-        lineHeight = 23.sp,
+        fontSize = 16.sp,
+        lineHeight = 24.sp,
+        letterSpacing = 0.sp,
         color = Color.Unspecified,
     )
 
     val BodyMediumStyle = TextStyle(
-        fontFamily = StitchFont,
+        fontFamily = ManropeFont,
         fontWeight = FontWeight.Normal,
-        fontSize = 15.sp,
-        lineHeight = 21.sp,
+        fontSize = 14.sp,
+        lineHeight = 20.sp,
+        letterSpacing = 0.sp,
         color = Color.Unspecified,
     )
 
     val BodySmallStyle = TextStyle(
-        fontFamily = StitchFont,
+        fontFamily = ManropeFont,
         fontWeight = FontWeight.Normal,
-        fontSize = 13.sp,
+        fontSize = 12.sp,
         lineHeight = 18.sp,
+        letterSpacing = 0.12.sp,
         color = Color.Unspecified,
     )
 
     val LabelLargeStyle = TextStyle(
-        fontFamily = StitchFont,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 15.sp,
-        lineHeight = 19.sp,
-        letterSpacing = 0.1.sp,
+        fontFamily = ManropeFont,
+        fontWeight = FontWeight.Medium,
+        fontSize = 14.sp,
+        lineHeight = 20.sp,
+        letterSpacing = 0.14.sp,
         color = Color.Unspecified,
     )
 
     val LabelMediumStyle = TextStyle(
-        fontFamily = StitchFont,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 13.sp,
-        lineHeight = 18.sp,
-        letterSpacing = 0.2.sp,
+        fontFamily = ManropeFont,
+        fontWeight = FontWeight.Medium,
+        fontSize = 12.sp,
+        lineHeight = 16.sp,
+        letterSpacing = 0.24.sp,
         color = Color.Unspecified,
     )
 
     val LabelTagStyle = TextStyle(
-        fontFamily = StitchFont,
-        fontWeight = FontWeight.Bold,
-        fontSize = 13.sp,
-        lineHeight = 18.sp,
-        letterSpacing = 0.4.sp,
+        fontFamily = ManropeFont,
+        fontWeight = FontWeight.Medium,
+        fontSize = 11.sp,
+        lineHeight = 14.sp,
+        letterSpacing = 0.22.sp,
         color = Color.Unspecified,
     )
 
     val JapaneseTitleStyle = TextStyle(
-        fontFamily = StitchFont,
+        fontFamily = ManropeFont,
         fontWeight = FontWeight.Medium,
         fontSize = 15.sp,
         lineHeight = 21.sp,
-        letterSpacing = 0.5.sp,
-        color = PrimaryCoral,
+        letterSpacing = 0.2.sp,
+        color = AccentGold,
     )
 
     val JapaneseSubtitleStyle = TextStyle(
-        fontFamily = StitchFont,
+        fontFamily = ManropeFont,
         fontWeight = FontWeight.Medium,
         fontSize = 13.sp,
         lineHeight = 18.sp,
-        letterSpacing = 0.5.sp,
-        color = PrimaryCoral,
+        letterSpacing = 0.2.sp,
+        color = AccentGold,
     )
 
     val BrandWordmarkStyle = TextStyle(
-        fontFamily = StitchFont,
+        fontFamily = ManropeFont,
         fontWeight = FontWeight.Bold,
-        fontSize = 20.sp,
-        lineHeight = 26.sp,
-        letterSpacing = 2.5.sp,
-        color = WarmIvory,
+        fontSize = 18.sp,
+        lineHeight = 24.sp,
+        letterSpacing = (-0.25).sp,
+        color = TextPrimary,
     )
 
-    // Composable helpers for existing callers
     @Composable
     fun sectionTitleStyle(): TextStyle = SectionHeadingStyle.copy(
         color = MaterialTheme.colorScheme.onBackground,
@@ -569,50 +471,49 @@ object CinematicTokens {
     fun brandJapaneseSubtitleStyle(): TextStyle = JapaneseSubtitleStyle
 
     // =========================================================================
-    // 7. Kinetic Motion Specifications
+    // 7. Restrained Noir Motion Specifications
     // =========================================================================
 
     const val DurationPressMs = 100
-    const val DurationReleaseMs = 180
-    const val DurationTabMs = 220
-    const val DurationNavigationMs = 280
-    const val DurationArtworkMs = 240
-    const val DurationCinematicMs = 450
+    const val DurationReleaseMs = 160
+    const val DurationTabMs = 160
+    const val DurationNavigationMs = 220
+    const val DurationArtworkMs = 160
+    const val DurationCinematicMs = 220
     const val PressScale = 0.98f
-    const val PressScaleElastic = 0.96f
+    const val PressScaleElastic = 0.97f
 
-    const val DurationInstantMs = 100
+    const val DurationInstantMs = 80
     const val DurationFastMs = 160
-    const val DurationMediumMs = 240
-    const val DurationLongMs = 320
+    const val DurationMediumMs = 220
+    const val DurationLongMs = 280
 
-    val EasingStandard = FastOutSlowInEasing
-    val EasingDecelerate = CubicBezierEasing(0.0f, 0.0f, 0.2f, 1.0f)
-    val EasingEmphasized = CubicBezierEasing(0.2f, 0.0f, 0.0f, 1.0f)
+    val EasingStandard = CubicBezierEasing(0.22f, 1.0f, 0.36f, 1.0f)
+    val EasingDecelerate = CubicBezierEasing(0.22f, 1.0f, 0.36f, 1.0f)
+    val EasingEmphasized = CubicBezierEasing(0.22f, 1.0f, 0.36f, 1.0f)
 
-    // Spring constants for Project Kinetic
-    const val SpringDampingPlayful = 0.65f
-    const val SpringDampingBouncy = SpringDampingPlayful
-    const val SpringDampingBalanced = 0.80f
-    const val SpringDampingSubtle = 0.78f
+    const val SpringDampingPlayful = 0.85f
+    const val SpringDampingBouncy = 0.85f
+    const val SpringDampingBalanced = 0.90f
+    const val SpringDampingSubtle = 0.90f
     const val SpringDampingRestrained = 1.0f
-    const val SpringStiffnessResponsive = 450f
-    const val SpringStiffnessGentle = 260f
-    const val SpringStiffnessStiff = 500f
+    const val SpringStiffnessResponsive = 500f
+    const val SpringStiffnessGentle = 320f
+    const val SpringStiffnessStiff = 550f
 
     fun <T> fastTween() = tween<T>(durationMillis = DurationFastMs, easing = EasingStandard)
     fun <T> mediumTween() = tween<T>(durationMillis = DurationMediumMs, easing = EasingEmphasized)
     fun <T> selectionFeedbackTween() = tween<T>(durationMillis = DurationFastMs, easing = EasingDecelerate)
     fun <T> kineticSpring() = androidx.compose.animation.core.spring<T>(
-        dampingRatio = SpringDampingBouncy,
+        dampingRatio = SpringDampingRestrained,
         stiffness = SpringStiffnessResponsive,
     )
     fun <T> kineticSubtleSpring() = androidx.compose.animation.core.spring<T>(
-        dampingRatio = SpringDampingSubtle,
+        dampingRatio = SpringDampingRestrained,
         stiffness = SpringStiffnessResponsive,
     )
     fun <T> springPlayful() = androidx.compose.animation.core.spring<T>(
-        dampingRatio = SpringDampingPlayful,
+        dampingRatio = SpringDampingBalanced,
         stiffness = SpringStiffnessResponsive,
     )
     fun <T> springBalanced() = androidx.compose.animation.core.spring<T>(
@@ -625,18 +526,13 @@ object CinematicTokens {
     )
 }
 
-/**
- * Shared typography must be created after CinematicTokens finishes initializing.
- * Palette-first startup initializes this file through StitchFont; eager construction here
- * would read the singleton's not-yet-assigned TextStyles and retain null styles forever.
- */
 val CinematicTypography: Typography by lazy {
     Typography(
         displayLarge = CinematicTokens.DisplayHeroStyle,
         displayMedium = CinematicTokens.DisplayHeroMobileStyle,
         headlineLarge = CinematicTokens.ScreenHeadingStyle,
-        headlineMedium = CinematicTokens.SectionHeadingStyle,
-        headlineSmall = CinematicTokens.AnimeTitleMediumStyle,
+        headlineMedium = CinematicTokens.HeadlineMediumStyle,
+        headlineSmall = CinematicTokens.SectionHeadingStyle,
         titleLarge = CinematicTokens.SectionHeadingStyle,
         titleMedium = CinematicTokens.AnimeTitleMediumStyle,
         titleSmall = CinematicTokens.AnimeTitleSmallStyle,

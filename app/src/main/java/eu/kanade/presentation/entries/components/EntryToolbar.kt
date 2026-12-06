@@ -5,9 +5,9 @@ import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.FilterList
 import androidx.compose.material.icons.outlined.FlipToBack
 import androidx.compose.material.icons.outlined.SelectAll
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.surfaceColorAtElevation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -15,12 +15,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.components.AppBarActions
 import eu.kanade.presentation.components.AppBarTitle
 import eu.kanade.presentation.components.EntryDownloadDropdownMenu
 import eu.kanade.presentation.entries.DownloadAction
+import eu.kanade.presentation.theme.CinematicTokens
 import kotlinx.collections.immutable.persistentListOf
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
@@ -32,7 +32,7 @@ fun EntryToolbar(
     title: String,
     hasFilters: Boolean,
     navigateUp: () -> Unit,
-    onClickFilter: () -> Unit,
+    onClickFilter: (() -> Unit)?,
     onClickShare: (() -> Unit)?,
     onClickDownload: ((DownloadAction) -> Unit)?,
     onClickEditCategory: (() -> Unit)?,
@@ -53,6 +53,11 @@ fun EntryToolbar(
     onClickEditInterval: (() -> Unit)? = null,
 ) {
     val isActionMode = actionModeCounter > 0
+    val resolvedBg = if (isManga) {
+        MaterialTheme.colorScheme.surface
+    } else {
+        CinematicTokens.Canvas
+    }
     AppBar(
         titleContent = {
             if (isActionMode) {
@@ -62,17 +67,14 @@ fun EntryToolbar(
             }
         },
         modifier = modifier,
-        backgroundColor = MaterialTheme.colorScheme
-            .surfaceColorAtElevation(3.dp)
-            .copy(alpha = if (isActionMode) 1f else backgroundAlphaProvider()),
+        backgroundColor = resolvedBg.copy(alpha = if (isActionMode) 1f else backgroundAlphaProvider()),
         navigateUp = navigateUp,
         actions = {
             var downloadExpanded by remember { mutableStateOf(false) }
-            if (onClickDownload != null) {
-                val onDismissRequest = { downloadExpanded = false }
+            if (isManga && onClickDownload != null) {
                 EntryDownloadDropdownMenu(
                     expanded = downloadExpanded,
-                    onDismissRequest = onDismissRequest,
+                    onDismissRequest = { downloadExpanded = false },
                     onDownloadClicked = onClickDownload,
                 )
             }
@@ -97,7 +99,7 @@ fun EntryToolbar(
                         )
                         return@apply
                     }
-                    if (onClickDownload != null) {
+                    if (isManga && onClickDownload != null) {
                         add(
                             AppBar.Action(
                                 title = stringResource(MR.strings.manga_download),
@@ -106,14 +108,25 @@ fun EntryToolbar(
                             ),
                         )
                     }
-                    add(
-                        AppBar.Action(
-                            title = stringResource(MR.strings.action_filter),
-                            icon = Icons.Outlined.FilterList,
-                            iconTint = filterTint,
-                            onClick = onClickFilter,
-                        ),
-                    )
+                    if (!isManga && onClickShare != null) {
+                        add(
+                            AppBar.Action(
+                                title = stringResource(MR.strings.action_share),
+                                icon = Icons.Outlined.Share,
+                                onClick = onClickShare,
+                            ),
+                        )
+                    }
+                    if (onClickFilter != null) {
+                        add(
+                            AppBar.Action(
+                                title = stringResource(MR.strings.action_filter),
+                                icon = Icons.Outlined.FilterList,
+                                iconTint = filterTint,
+                                onClick = onClickFilter,
+                            ),
+                        )
+                    }
                     if (changeAnimeSkipIntro != null) {
                         add(
                             AppBar.OverflowAction(
@@ -128,7 +141,6 @@ fun EntryToolbar(
                             onClick = onClickRefresh,
                         ),
                     )
-
                     if (onClickEditCategory != null) {
                         add(
                             AppBar.OverflowAction(
@@ -148,7 +160,7 @@ fun EntryToolbar(
                             ),
                         )
                     }
-                    if (onClickShare != null) {
+                    if (isManga && onClickShare != null) {
                         add(
                             AppBar.OverflowAction(
                                 title = stringResource(MR.strings.action_share),

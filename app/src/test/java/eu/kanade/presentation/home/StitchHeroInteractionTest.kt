@@ -61,11 +61,11 @@ class StitchHeroInteractionTest {
                 }
             }
         }
-        compose.onNodeWithText("Details").performClick()
+        compose.onNodeWithText("First featured anime").performClick()
         assertEquals("first", opened)
     }
 
-    @Test fun longTitleAndDetailsRemainReachableWithLargeTextOnSmallPhone() {
+    @Test fun longTitleAndWatchActionRemainReachableWithLargeTextOnSmallPhone() {
         val title = "An unusually long anime title that must remain readable without hiding the viewing actions"
         compose.setContent {
             MaterialTheme {
@@ -78,6 +78,6 @@ class StitchHeroInteractionTest {
             }
         }
         compose.onNodeWithText(title).assertExists()
-        compose.onNodeWithText("Details").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Watch").performScrollTo().assertIsDisplayed()
     }
 }

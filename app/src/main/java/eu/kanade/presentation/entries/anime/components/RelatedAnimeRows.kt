@@ -1,11 +1,16 @@
 package eu.kanade.presentation.entries.anime.components
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -18,6 +23,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -47,111 +53,43 @@ fun RelatedAnimeRows(
 ) {
     if (relations.isEmpty()) return
 
-    val (smalls, multis) = relations.partition { it.anime.size <= MAX_ITEMS_PER_ROW }
-
-    Column(modifier = modifier.padding(bottom = MaterialTheme.padding.medium)) {
-        if (smalls.isNotEmpty()) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(
-                        horizontal = MaterialTheme.padding.small,
-                        vertical = MaterialTheme.padding.small,
-                    ),
-                verticalArrangement = Arrangement.spacedBy(MaterialTheme.padding.small),
-            ) {
-                smalls.packRows(MAX_ITEMS_PER_ROW).forEach { rowRelations ->
-                    val startSlots = rowRelations.runningFold(0) { acc, relation ->
-                        acc + relation.anime.size
-                    }
-
-                    Row(modifier = Modifier.fillMaxWidth()) {
-                        rowRelations.forEachIndexed { index, relation ->
-                            val size = relation.anime.size
-                            val startSlot = startSlots[index]
-                            val endSlot = startSlot + size - 1
-
-                            Box(
-                                modifier = Modifier.weight(size.toFloat()),
-                                contentAlignment = when {
-                                    startSlot == 0 -> Alignment.CenterStart
-                                    endSlot == MAX_ITEMS_PER_ROW - 1 -> Alignment.CenterEnd
-                                    else -> Alignment.Center
-                                },
-                            ) {
-                                Column {
-                                    Text(
-                                        text = relation.name,
-                                        style = CinematicTokens.LabelMediumStyle.copy(
-                                            fontWeight = FontWeight.SemiBold,
-                                            fontSize = 13.sp,
-                                        ),
-                                        color = CinematicTokens.TextPrimary,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                    Spacer(Modifier.height(MaterialTheme.padding.extraSmall))
-                                    Row(
-                                        horizontalArrangement = Arrangement.spacedBy(
-                                            MaterialTheme.padding.extraSmall,
-                                        ),
-                                    ) {
-                                        relation.anime.forEach { anime ->
-                                            Box(modifier = Modifier.widthIn(max = RELATED_ITEM_WIDTH)) {
-                                                RelatedAnimeItem(
-                                                    anime = anime,
-                                                    displayMode = displayMode,
-                                                    onClick = { onRelatedClick(anime) },
-                                                    onLongClick = { onRelatedLongClick(anime) },
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-
-                        val filled = rowRelations.sumOf { it.anime.size }
-                        if (filled < MAX_ITEMS_PER_ROW) {
-                            Spacer(Modifier.weight((MAX_ITEMS_PER_ROW - filled).toFloat()))
-                        }
-                    }
-                }
-            }
-        }
-
-        multis.forEach { relation ->
-            Text(
-                text = relation.name,
-                style = CinematicTokens.LabelMediumStyle.copy(
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 13.sp,
-                ),
-                color = CinematicTokens.TextPrimary,
-                modifier = Modifier.padding(
-                    start = MaterialTheme.padding.small,
-                    end = MaterialTheme.padding.small,
-                    top = MaterialTheme.padding.small,
-                ),
-            )
-
-            LazyRow(
-                contentPadding = PaddingValues(MaterialTheme.padding.small),
-                horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.extraSmall),
-            ) {
-                items(relation.anime, key = { it.id }) { anime ->
-                    Box(modifier = Modifier.width(RELATED_ITEM_WIDTH)) {
-                        RelatedAnimeItem(
-                            anime = anime,
-                            displayMode = displayMode,
-                            onClick = { onRelatedClick(anime) },
-                            onLongClick = { onRelatedLongClick(anime) },
+        val relatedAnimes = relations.flatMap { it.anime }.distinctBy { it.id }
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = CinematicTokens.OuterMarginPhone),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            items(relatedAnimes, key = { it.id }) { anime ->
+                Column(
+                    modifier = Modifier
+                        .width(108.dp)
+                        .clickable { onRelatedClick(anime) },
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .aspectRatio(CinematicTokens.PosterAspectRatio)
+                            .clip(CinematicTokens.ShapePoster)
+                            .border(1.dp, CinematicTokens.Divider, CinematicTokens.ShapePoster)
+                            .background(CinematicTokens.Surface),
+                    ) {
+                        coil3.compose.AsyncImage(
+                            model = anime.asAnimeCover(),
+                            contentDescription = anime.title,
+                            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize(),
                         )
                     }
+                    Text(
+                        text = anime.title,
+                        style = CinematicTokens.LabelMediumStyle,
+                        color = CinematicTokens.TextPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(top = 6.dp),
+                    )
                 }
             }
         }
-    }
 }
 
 @Composable

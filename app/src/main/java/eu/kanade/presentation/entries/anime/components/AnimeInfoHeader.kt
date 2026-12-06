@@ -137,13 +137,12 @@ fun AnimeInfoBox(
     onEditAnilistTracking: (() -> Unit)? = null,
 ) {
     Box(modifier = modifier) {
-        // Hero Backdrop Visual with Directional Gradient Scrims into ground surface
         val backdropImageModel = if (anime.hasCustomBackground()) anime else anilistMedia?.bannerImageUrl ?: anime
-        val scrimColor = MaterialTheme.colorScheme.background
+        val scrimColor = CinematicTokens.Canvas
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(380.dp),
+                .height(if (isTabletUi) 340.dp else 290.dp),
         ) {
             AsyncImage(
                 model = ImageRequest.Builder(LocalContext.current)
@@ -156,14 +155,12 @@ fun AnimeInfoBox(
                 filterQuality = FilterQuality.Medium,
                 modifier = Modifier
                     .matchParentSize()
+                    .clickable(onClick = onCoverClick)
                     .drawWithContent {
                         drawContent()
-                        // Cinematic hero scrim: top dark → transparent → bottom surface fade
                         drawRect(brush = CinematicTokens.heroScrim(scrimColor))
-                    }
-                    .alpha(1f),
+                    },
             )
-
         }
 
         // Anime & source info overlay
@@ -212,21 +209,34 @@ fun AnimeActionRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 4.dp),
+            .padding(horizontal = CinematicTokens.OuterMarginPhone, vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // 1. My List / Bookmark (always present)
         CinematicTacticalButton(
             title = if (favorite) stringResource(MR.strings.in_library) else stringResource(MR.strings.add_to_library),
             icon = if (favorite) Icons.Filled.Bookmark else Icons.Outlined.BookmarkAdd,
-            tint = if (favorite) CinematicTokens.PrimaryCoral else CinematicTokens.TextSecondary,
+            tint = if (favorite) CinematicTokens.AccentGold else CinematicTokens.TextSecondary,
+            selected = favorite,
             onClick = onAddToLibraryClicked,
             onLongClick = onEditCategory,
             modifier = Modifier.weight(1f),
         )
 
-        // 2. Tracking / AniList (only if tracker service available)
+        Surface(
+            shape = CinematicTokens.ShapeCard,
+            color = CinematicTokens.Surface,
+            border = BorderStroke(1.dp, CinematicTokens.Divider),
+            modifier = Modifier.heightIn(min = 56.dp),
+        ) {
+            Box(
+                modifier = Modifier.padding(horizontal = 2.dp, vertical = 4.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                feedback()
+            }
+        }
+
         if (onTrackingClicked != null) {
             CinematicTacticalButton(
                 title = if (trackingCount == 0) {
@@ -235,13 +245,12 @@ fun AnimeActionRow(
                     pluralStringResource(MR.plurals.num_trackers, count = trackingCount, trackingCount)
                 },
                 icon = if (trackingCount == 0) Icons.Outlined.Sync else Icons.Outlined.Done,
-                tint = if (trackingCount == 0) CinematicTokens.TextSecondary else CinematicTokens.PrimaryCoral,
+                tint = if (trackingCount == 0) CinematicTokens.TextSecondary else CinematicTokens.AccentGold,
+                selected = trackingCount > 0,
                 onClick = onTrackingClicked,
                 modifier = Modifier.weight(1f),
             )
         }
-
-        feedback()
     }
 }
 
@@ -252,14 +261,16 @@ private fun CinematicTacticalButton(
     tint: Color,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    selected: Boolean = false,
     onLongClick: (() -> Unit)? = null,
 ) {
     val source = remember { MutableInteractionSource() }
     Surface(
-        shape = RoundedCornerShape(12.dp),
-        color = Color.Transparent,
+        shape = CinematicTokens.ShapeCard,
+        color = CinematicTokens.Surface,
+        border = BorderStroke(1.dp, CinematicTokens.Divider),
         modifier = modifier
-            .heightIn(min = CinematicTokens.ControlTouchTarget)
+            .heightIn(min = 56.dp)
             .cinematicPressFeedback(source)
             .combinedClickable(
                 interactionSource = source,
@@ -269,23 +280,21 @@ private fun CinematicTacticalButton(
                 onLongClick = onLongClick,
             ),
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = CinematicTokens.SpacingSmall),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(CinematicTokens.SpacingTiny, Alignment.CenterHorizontally),
+        Column(
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
                 tint = tint,
-                modifier = Modifier.size(18.dp),
+                modifier = Modifier.size(20.dp),
             )
             Text(
                 text = title,
                 style = CinematicTokens.LabelTagStyle.copy(
-                    fontSize = 14.sp,
-                    lineHeight = 18.sp,
-                    color = CinematicTokens.TextSecondary,
+                    color = if (selected) CinematicTokens.AccentGold else CinematicTokens.TextSecondary,
                 ),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -301,8 +310,9 @@ fun AnimePlayResumeHeroButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val isResuming = episode.lastSecondSeen > 0L
     val action = stringResource(
-        if (episode.lastSecondSeen > 0L) MR.strings.action_resume else MR.strings.action_start,
+        if (isResuming) MR.strings.action_resume else MR.strings.action_start,
     )
     val episodeLabel = episode.episodeNumber.takeIf { it > 0.0 }?.let { number ->
         stringResource(
@@ -310,12 +320,35 @@ fun AnimePlayResumeHeroButton(
             eu.kanade.presentation.util.formatEpisodeNumber(number),
         )
     }
-    CinematicPrimaryButton(
-        text = listOfNotNull(action, episodeLabel).joinToString(" · "),
-        onClick = onClick,
-        icon = Icons.Filled.PlayArrow,
-        modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-    )
+    val remaining = remember(episode.lastSecondSeen, episode.totalSeconds, episode.seen) {
+        if (isResuming && episode.totalSeconds > episode.lastSecondSeen) {
+            episodeProgressPresentation(episode.lastSecondSeen, episode.totalSeconds, episode.seen).remainingLabel
+        } else {
+            null
+        }
+    }
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = CinematicTokens.OuterMarginPhone, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        CinematicPrimaryButton(
+            text = listOfNotNull(action, episodeLabel).joinToString(" "),
+            onClick = onClick,
+            icon = Icons.Filled.PlayArrow,
+            modifier = Modifier.weight(1f),
+        )
+        if (!remaining.isNullOrBlank()) {
+            Text(
+                text = remaining,
+                style = CinematicTokens.LabelMediumStyle.copy(fontFeatureSettings = "tnum"),
+                color = CinematicTokens.TextSecondary,
+                maxLines = 1,
+            )
+        }
+    }
 }
 
 @Composable
@@ -331,73 +364,37 @@ fun ExpandableAnimeDescription(
     relatedDisplayMode: LibraryDisplayMode,
     modifier: Modifier = Modifier,
     anilistMedia: eu.kanade.tachiyomi.metadata.anilist.AnilistMedia? = null,
+    showRelatedInline: Boolean = true,
 ) {
     Column(modifier = modifier) {
         val (expanded, onExpanded) = rememberSaveable { mutableStateOf(false) }
         val desc = description.takeIf { !it.isNullOrBlank() } ?: stringResource(MR.strings.description_placeholder)
         val trimmedDescription = remember(desc) { desc.replace(whitespaceLineRegex, "\n").trimEnd() }
 
-        // Section B: Rich Synopsis
-        Surface(
-            shape = RoundedCornerShape(8.dp),
-            color = Color.Transparent,
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 6.dp)
-                .clickable(
-                    role = Role.Button,
-                    onClick = { onExpanded(!expanded) },
-                ),
+                .padding(horizontal = CinematicTokens.OuterMarginPhone, vertical = 4.dp)
+                .clickable(role = Role.Button, onClick = { onExpanded(!expanded) })
+                .animateContentSize(if (cinematicMotionEnabled()) CinematicTokens.mediumTween() else androidx.compose.animation.core.snap()),
         ) {
-            Column(modifier = Modifier.padding(vertical = 8.dp).animateContentSize(if (cinematicMotionEnabled()) CinematicTokens.mediumTween() else androidx.compose.animation.core.snap())) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = "Synopsis",
-                        style = CinematicTokens.LabelMediumStyle.copy(
-                            fontWeight = FontWeight.SemiBold,
-                            color = CinematicTokens.TextPrimary,
-                        ),
-                    )
-                }
-                Spacer(modifier = Modifier.height(6.dp))
-                Text(
-                    text = if (expanded) desc else trimmedDescription,
-                    style = CinematicTokens.BodySmallStyle.copy(
-                        color = CinematicTokens.TextSecondary,
-                        lineHeight = 20.sp,
-                    ),
-                    maxLines = if (expanded) Int.MAX_VALUE else 3,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Spacer(modifier = Modifier.height(6.dp))
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    Text(
-                        text = if (expanded) "Show less" else "Read more",
-                        style = CinematicTokens.LabelTagStyle.copy(
-                            color = CinematicTokens.PrimaryCoral,
-                            fontWeight = FontWeight.Bold,
-                        ),
-                    )
-                    Icon(
-                        imageVector = if (expanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
-                        contentDescription = null,
-                        tint = CinematicTokens.PrimaryCoral,
-                        modifier = Modifier.size(16.dp),
-                    )
-                }
-            }
+            Text(
+                text = if (expanded) desc else trimmedDescription,
+                style = CinematicTokens.BodyMediumStyle,
+                color = CinematicTokens.TextSecondary,
+                maxLines = if (expanded) Int.MAX_VALUE else 3,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = if (expanded) "Less" else "More",
+                style = CinematicTokens.LabelMediumStyle,
+                color = CinematicTokens.AccentGold,
+                modifier = Modifier.padding(top = 6.dp, bottom = 4.dp),
+            )
         }
 
-        // Section C: Genres and Themes
         val tags = tagsProvider()
-        if (!tags.isNullOrEmpty()) {
+        if (expanded && !tags.isNullOrEmpty()) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -426,8 +423,8 @@ fun ExpandableAnimeDescription(
                 }
 
                 LazyRow(
-                    contentPadding = PaddingValues(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    contentPadding = PaddingValues(horizontal = CinematicTokens.OuterMarginPhone),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     items(items = tags) { tag ->
                         CinematicGenreChip(
@@ -442,12 +439,11 @@ fun ExpandableAnimeDescription(
             }
         }
 
-        // Section D: Anime Information (Rich Metadata)
         if (expanded && anilistMedia != null) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 12.dp)
+                    .padding(horizontal = CinematicTokens.OuterMarginPhone, vertical = 8.dp),
             ) {
                 Text(
                     text = "Information",
@@ -455,69 +451,72 @@ fun ExpandableAnimeDescription(
                         fontWeight = FontWeight.SemiBold,
                         color = CinematicTokens.TextPrimary,
                     ),
-                    modifier = Modifier.padding(bottom = 8.dp)
+                    modifier = Modifier.padding(bottom = 6.dp),
                 )
-                
                 val infoList = buildList {
                     anilistMedia.englishTitle?.let { add("English" to it) }
                     anilistMedia.nativeTitle?.let { add("Native" to it) }
                     anilistMedia.romajiTitle?.let { add("Romaji" to it) }
-                    anilistMedia.startDate?.let { date -> 
+                    anilistMedia.startDate?.let { date ->
                         if (date.year != null) {
                             add("Start date" to listOfNotNull(date.year, date.month, date.day).joinToString("-"))
                         }
                     }
                 }
-                
                 infoList.forEach { (label, value) ->
                     Row(
-                        modifier = Modifier.padding(vertical = 4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        modifier = Modifier.padding(vertical = 3.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Text(
                             text = label,
-                            style = CinematicTokens.LabelTagStyle.copy(
-                                color = CinematicTokens.TextSecondary,
-                                fontWeight = FontWeight.Medium
-                            ),
-                            modifier = Modifier.width(80.dp)
+                            style = CinematicTokens.BodySmallStyle,
+                            color = CinematicTokens.TextSecondary,
+                            modifier = Modifier.width(80.dp),
                         )
                         Text(
                             text = value,
-                            style = CinematicTokens.LabelTagStyle.copy(
-                                color = CinematicTokens.TextPrimary
-                            )
+                            style = CinematicTokens.BodySmallStyle,
+                            color = CinematicTokens.TextPrimary,
                         )
                     }
                 }
             }
         }
 
-        // Section E: Related Anime
-        if (relations.isNotEmpty()) {
-            Spacer(modifier = Modifier.height(8.dp))
-            Surface(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                color = Color.Transparent
-            ) {
-                Column {
-                    Text(
-                        text = "Related Anime",
-                        style = CinematicTokens.LabelMediumStyle.copy(
-                            fontWeight = FontWeight.SemiBold,
-                            color = CinematicTokens.TextPrimary,
-                        ),
-                        modifier = Modifier.padding(bottom = 8.dp)
-                    )
-                    RelatedAnimeRows(
-                        relations = relations,
-                        onRelatedClick = onRelatedClick,
-                        onRelatedLongClick = onRelatedLongClick,
-                        displayMode = relatedDisplayMode,
-                    )
-                }
-            }
+        if (showRelatedInline && relations.isNotEmpty()) {
+            RelatedAnimeSection(
+                relations = relations,
+                onRelatedClick = onRelatedClick,
+                onRelatedLongClick = onRelatedLongClick,
+                relatedDisplayMode = relatedDisplayMode,
+            )
         }
+    }
+}
+
+@Composable
+fun RelatedAnimeSection(
+    relations: List<AnimeRelationGroup>,
+    onRelatedClick: (Anime) -> Unit,
+    onRelatedLongClick: (Anime) -> Unit,
+    relatedDisplayMode: LibraryDisplayMode,
+    modifier: Modifier = Modifier,
+) {
+    if (relations.isEmpty()) return
+    Column(modifier = modifier.fillMaxWidth().padding(top = 12.dp, bottom = 16.dp)) {
+        Text(
+            text = "Related",
+            style = CinematicTokens.SectionHeadingStyle,
+            color = CinematicTokens.TextPrimary,
+            modifier = Modifier.padding(horizontal = CinematicTokens.OuterMarginPhone, vertical = 8.dp),
+        )
+        RelatedAnimeRows(
+            relations = relations,
+            onRelatedClick = onRelatedClick,
+            onRelatedLongClick = onRelatedLongClick,
+            displayMode = relatedDisplayMode,
+        )
     }
 }
 
@@ -598,20 +597,24 @@ private fun AnimeAndSourceTitlesSmall(
     onEditAnilistTracking: (() -> Unit)? = null,
 ) {
     Column(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
-            .padding(top = appBarPadding + 220.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = CinematicTokens.OuterMarginPhone)
+            .padding(top = appBarPadding + 196.dp),
     ) {
         AnimeContentInfo(
-            title = anime.title, author = anime.author, artist = anime.artist,
-            status = anime.status, sourceName = sourceName, isStubSource = isStubSource,
-            doSearch = doSearch, anilistMedia = anilistMedia,
+            title = anime.title,
+            author = anime.author,
+            artist = anime.artist,
+            status = anime.status,
+            sourceName = sourceName,
+            isStubSource = isStubSource,
+            doSearch = doSearch,
+            anilistMedia = anilistMedia,
             anilistTrackingState = anilistTrackingState,
             onRefreshAnilistTracking = onRefreshAnilistTracking,
             onEditAnilistTracking = onEditAnilistTracking,
         )
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            androidx.compose.material3.TextButton(onClick = onCoverClick) { Text("Artwork") }
-        }
     }
 }
 
@@ -632,13 +635,10 @@ private fun ColumnScope.AnimeContentInfo(
 ) {
     val context = LocalContext.current
 
-    // Main Title
     Text(
         text = title.ifBlank { stringResource(MR.strings.unknown_title) },
-        style = CinematicTokens.ScreenHeadingStyle.copy(
-            color = CinematicTokens.TextPrimary,
-            fontWeight = FontWeight.ExtraBold,
-        ),
+        style = CinematicTokens.ScreenHeadingStyle,
+        color = CinematicTokens.TextPrimary,
         modifier = Modifier.clickableNoIndication(
             onLongClick = {
                 if (title.isNotBlank()) {
@@ -651,244 +651,17 @@ private fun ColumnScope.AnimeContentInfo(
     )
 
     val metadata = listOfNotNull(
-        anilistMedia?.format?.takeIf { it.isNotBlank() },
+        author?.takeIf { it.isNotBlank() },
         anilistMedia?.seasonYear?.toString(),
+        anilistMedia?.format?.takeIf { it.isNotBlank() },
         anilistMedia?.averageScore?.takeIf { it > 0 }?.let { "$it%" },
     )
     if (metadata.isNotEmpty()) {
         Text(
-            text = metadata.joinToString(" · "),
-            style = CinematicTokens.BodySmallStyle.copy(color = CinematicTokens.TextSecondary),
-            modifier = Modifier.padding(top = 8.dp),
+            text = metadata.joinToString(", "),
+            style = CinematicTokens.BodySmallStyle.copy(fontFeatureSettings = "tnum"),
+            color = CinematicTokens.TextSecondary,
+            modifier = Modifier.padding(top = 6.dp),
         )
-    }
-    var metadataExpanded by rememberSaveable { mutableStateOf(false) }
-    androidx.compose.material3.TextButton(onClick = { metadataExpanded = !metadataExpanded }) {
-        Text(if (metadataExpanded) "Hide details" else "Details")
-    }
-    androidx.compose.animation.AnimatedVisibility(visible = metadataExpanded) {
-        Column {
-            // Subtitle / Romaji / English Title
-            val altSubtitle = if (!anilistMedia?.romajiTitle.isNullOrBlank() && anilistMedia?.romajiTitle != title) {
-                anilistMedia?.romajiTitle
-            } else if (!anilistMedia?.englishTitle.isNullOrBlank() && anilistMedia?.englishTitle != title) {
-                anilistMedia?.englishTitle
-            } else {
-                null
-            }
-            if (altSubtitle != null) {
-                Text(
-                    text = altSubtitle,
-                    style = CinematicTokens.BodySmallStyle.copy(color = CinematicTokens.TextSecondary),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    textAlign = textAlign ?: TextAlign.Start,
-                )
-            }
-
-            // AniList Rating & Production Pill Row
-            FlowRow(
-                modifier = Modifier.padding(top = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                // Community Score rating badge
-                val score = anilistMedia?.averageScore
-                if (score != null && score > 0) {
-                    val formattedScore = String.format(java.util.Locale.US, "%.1f", score / 10.0)
-                    RatingBadge(score = formattedScore)
-                }
-
-                // Status pill
-                val statusText = when (status) {
-                    SAnime.ONGOING.toLong() -> stringResource(MR.strings.ongoing)
-                    SAnime.COMPLETED.toLong() -> stringResource(MR.strings.completed)
-                    SAnime.LICENSED.toLong() -> stringResource(MR.strings.licensed)
-                    SAnime.PUBLISHING_FINISHED.toLong() -> stringResource(MR.strings.publishing_finished)
-                    SAnime.CANCELLED.toLong() -> stringResource(MR.strings.cancelled)
-                    SAnime.ON_HIATUS.toLong() -> stringResource(MR.strings.on_hiatus)
-                    SAnime.UPCOMING.toLong() -> stringResource(AYMR.strings.upcoming)
-                    else -> stringResource(MR.strings.unknown)
-                }
-                CinematicTag(
-                    text = statusText,
-                    backgroundColor = CinematicTokens.SurfaceContainer,
-                    textColor = CinematicTokens.TextSecondary,
-                )
-
-                // Year pill
-                if (anilistMedia?.seasonYear != null) {
-                    CinematicTag(
-                        text = anilistMedia.seasonYear.toString(),
-                        backgroundColor = CinematicTokens.SurfaceContainer,
-                        textColor = CinematicTokens.TextSecondary,
-                    )
-                }
-
-                // Studio / Author pill
-                val studio = author?.takeIf { it.isNotBlank() } ?: sourceName.takeIf { it.isNotBlank() }
-                if (studio != null) {
-                    CinematicTag(
-                        text = studio,
-                        backgroundColor = CinematicTokens.SurfaceContainer,
-                        textColor = CinematicTokens.PrimaryCoral,
-                    )
-                }
-            }
-        }
-    }
-
-    // AniList Tracking State Chip
-    if (anilistTrackingState != null) {
-        Box(modifier = Modifier.padding(top = 4.dp)) {
-            when (val state = anilistTrackingState) {
-                is AnilistTrackRefreshResult.Loading -> {
-                    Surface(
-                        shape = CinematicTokens.ShapePill,
-                        color = CinematicTokens.SurfaceContainer,
-                        border = BorderStroke(1.dp, CinematicTokens.SubtleBorder),
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            CinematicCircularProgressIndicator(
-                                modifier = Modifier.size(12.dp),
-                                strokeWidth = 1.5.dp,
-                                color = CinematicTokens.PrimaryCoral,
-                            )
-                            Text(
-                                text = "AniList Syncing...",
-                                style = CinematicTokens.LabelTagStyle.copy(color = CinematicTokens.TextSecondary),
-                            )
-                        }
-                    }
-                }
-                is AnilistTrackRefreshResult.Tracked -> {
-                    val track = state.track
-                    val trackStatus = when (track.status) {
-                        Anilist.WATCHING -> "Watching"
-                        Anilist.PLAN_TO_WATCH -> "Plan to Watch"
-                        Anilist.COMPLETED -> "Completed"
-                        Anilist.REWATCHING -> "Rewatching"
-                        Anilist.ON_HOLD -> "Paused"
-                        Anilist.DROPPED -> "Dropped"
-                        else -> "Tracked"
-                    }
-                    val progressText = if (track.totalEpisodes > 0) {
-                        "Ep. ${track.lastEpisodeSeen.toInt()}/${track.totalEpisodes}"
-                    } else if (track.lastEpisodeSeen > 0) {
-                        "Ep. ${track.lastEpisodeSeen.toInt()}"
-                    } else {
-                        null
-                    }
-                    val scoreText = if (track.score > 0) {
-                        "★ ${if (track.score % 1.0 == 0.0) track.score.toInt().toString() else track.score.toString()}"
-                    } else {
-                        null
-                    }
-                    val displayText = buildString {
-                        append("AniList: $trackStatus")
-                        if (progressText != null) append(" • $progressText")
-                        if (scoreText != null) append(" • $scoreText")
-                    }
-
-                    Surface(
-                        shape = CinematicTokens.ShapePill,
-                        color = CinematicTokens.CoralContainer,
-                        border = BorderStroke(1.dp, CinematicTokens.PrimaryCoral.copy(alpha = 0.5f)),
-                        modifier = Modifier
-                            .clip(CinematicTokens.ShapePill)
-                            .clickable {
-                                if (onEditAnilistTracking != null) {
-                                    onEditAnilistTracking.invoke()
-                                } else {
-                                    val url = track.remoteUrl.ifBlank { "https://anilist.co/anime/${track.remoteId}" }
-                                    context.openInBrowser(url)
-                                }
-                            },
-                    ) {
-                        Text(
-                            text = displayText,
-                            style = CinematicTokens.LabelTagStyle.copy(
-                                color = CinematicTokens.PrimaryCoral,
-                                fontWeight = FontWeight.SemiBold,
-                            ),
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                        )
-                    }
-                }
-                is AnilistTrackRefreshResult.Untracked -> {
-                    Surface(
-                        shape = CinematicTokens.ShapePill,
-                        color = CinematicTokens.SurfaceContainer,
-                        border = BorderStroke(1.dp, CinematicTokens.SubtleBorder),
-                        modifier = Modifier
-                            .clip(CinematicTokens.ShapePill)
-                            .clickable {
-                                if (onEditAnilistTracking != null) {
-                                    onEditAnilistTracking.invoke()
-                                } else {
-                                    context.openInBrowser("https://anilist.co/anime/${state.mediaId}")
-                                }
-                            },
-                    ) {
-                        Text(
-                            text = "AniList: + Add to list",
-                            style = CinematicTokens.LabelTagStyle.copy(
-                                color = CinematicTokens.TextSecondary,
-                                fontWeight = FontWeight.Medium,
-                            ),
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                        )
-                    }
-                }
-                is AnilistTrackRefreshResult.Error -> {
-                    Surface(
-                        shape = CinematicTokens.ShapePill,
-                        color = CinematicTokens.SurfaceContainer,
-                        border = BorderStroke(1.dp, CinematicTokens.PrimaryCoral.copy(alpha = 0.5f)),
-                        modifier = Modifier
-                            .clip(CinematicTokens.ShapePill)
-                            .clickable {
-                                if (state.isRetryable) {
-                                    onRefreshAnilistTracking?.invoke()
-                                } else {
-                                    onEditAnilistTracking?.invoke()
-                                }
-                            },
-                    ) {
-                        Text(
-                            text = if (state.isRetryable) "AniList: Sync error (Tap to retry)" else "AniList: Auth required",
-                            style = CinematicTokens.LabelTagStyle.copy(
-                                color = CinematicTokens.PrimaryCoral,
-                                fontWeight = FontWeight.SemiBold,
-                            ),
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                        )
-                    }
-                }
-                is AnilistTrackRefreshResult.SignedOut -> {
-                    Surface(
-                        shape = CinematicTokens.ShapePill,
-                        color = CinematicTokens.SurfaceContainer,
-                        border = BorderStroke(1.dp, CinematicTokens.SubtleBorder),
-                        modifier = Modifier
-                            .clip(CinematicTokens.ShapePill)
-                            .clickable { onEditAnilistTracking?.invoke() },
-                    ) {
-                        Text(
-                            text = "AniList: Sign in to track",
-                            style = CinematicTokens.LabelTagStyle.copy(
-                                color = CinematicTokens.TextSecondary,
-                                fontWeight = FontWeight.Medium,
-                            ),
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                        )
-                    }
-                }
-            }
-        }
     }
 }

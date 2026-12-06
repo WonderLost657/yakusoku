@@ -156,7 +156,7 @@ object HomeScreen : Screen() {
                     startBar = {
                         if (isTabletUi()) {
                             NavigationRail(
-                                containerColor = CinematicTokens.Surface,
+                                containerColor = CinematicTokens.Canvas,
                                 contentColor = CinematicTokens.TextPrimary,
                             ) {
                                 navStyle.tabs.fastForEach {
@@ -255,31 +255,35 @@ object HomeScreen : Screen() {
     ) {
         Surface(
             modifier = modifier.fillMaxWidth(),
-            color = MaterialTheme.colorScheme.surface,
+            color = CinematicTokens.Canvas,
         ) {
             Column {
-                androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                androidx.compose.material3.HorizontalDivider(color = CinematicTokens.Divider, thickness = 1.dp)
                 Row(
                     modifier = Modifier.fillMaxWidth().navigationBarsPadding().selectableGroup(),
                 ) {
                     tabs.forEach { tab ->
                         val selected = isSelectedTab(tab, currentTab)
-                        val active = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                        val active = if (selected) CinematicTokens.AccentGold else CinematicTokens.TextSecondary
                         Column(
                             modifier = Modifier
                                 .weight(1f)
                                 .selectable(selected = selected, role = Role.Tab, onClick = { onSelectTab(tab) })
                                 .padding(bottom = 8.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                            verticalArrangement = Arrangement.spacedBy(3.dp),
                         ) {
                             Box(
-                                Modifier.width(24.dp).height(2.dp).background(if (selected) active else Color.Transparent),
+                                Modifier
+                                    .width(48.dp)
+                                    .height(2.dp)
+                                    .background(if (selected) CinematicTokens.AccentGold else Color.Transparent),
                             )
+                            Spacer(Modifier.height(3.dp))
                             CompositionLocalProvider(LocalContentColor provides active) { NavigationIconItem(tab) }
                             Text(
                                 text = tab.options.title,
-                                style = MaterialTheme.typography.labelMedium,
+                                style = MaterialTheme.typography.labelSmall,
                                 color = active,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
@@ -320,9 +324,9 @@ object HomeScreen : Screen() {
                 this.role = Role.Tab
             },
             colors = NavigationRailItemDefaults.colors(
-                indicatorColor = CinematicTokens.PrimaryCoral.copy(alpha = 0.16f),
-                selectedIconColor = CinematicTokens.PrimaryCoral,
-                selectedTextColor = CinematicTokens.PrimaryCoral,
+                indicatorColor = CinematicTokens.AccentGold.copy(alpha = 0.14f),
+                selectedIconColor = CinematicTokens.AccentGold,
+                selectedTextColor = CinematicTokens.AccentGold,
                 unselectedIconColor = CinematicTokens.TextSecondary,
                 unselectedTextColor = CinematicTokens.TextSecondary,
             ),

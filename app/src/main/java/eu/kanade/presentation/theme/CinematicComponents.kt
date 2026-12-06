@@ -120,8 +120,8 @@ fun CinematicPrimaryButton(
         enabled = enabled,
         shape = shape,
         colors = ButtonDefaults.buttonColors(
-            containerColor = CinematicTokens.PrimaryCoral,
-            contentColor = CinematicTokens.Background,
+            containerColor = CinematicTokens.AccentGold,
+            contentColor = CinematicTokens.OnAccent,
             disabledContainerColor = CinematicTokens.SurfaceContainerHighest,
             disabledContentColor = CinematicTokens.TextSecondary.copy(alpha = 0.5f),
         ),
@@ -140,7 +140,7 @@ fun CinematicPrimaryButton(
         Text(
             text = text,
             style = CinematicTokens.LabelLargeStyle.copy(
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.SemiBold,
                 color = LocalContentColor.current,
             ),
         )
@@ -169,12 +169,12 @@ fun CinematicSecondaryButton(
         enabled = enabled,
         shape = shape,
         colors = ButtonDefaults.buttonColors(
-            containerColor = CinematicTokens.SurfaceContainer,
+            containerColor = CinematicTokens.Surface,
             contentColor = CinematicTokens.TextPrimary,
             disabledContainerColor = CinematicTokens.Surface,
             disabledContentColor = CinematicTokens.TextSecondary.copy(alpha = 0.5f),
         ),
-        border = BorderStroke(1.dp, CinematicTokens.SubtleBorder),
+        border = BorderStroke(1.dp, CinematicTokens.Divider),
         contentPadding = contentPadding,
         modifier = modifier.cinematicPressFeedback(pressSource, enabled).sizeIn(minHeight = 48.dp),
     ) {
@@ -547,20 +547,16 @@ fun CinematicFilterChip(
     shape: Shape = CinematicTokens.ShapePill,
 ) {
     val pressSource = remember { MutableInteractionSource() }
-    val containerColor = if (selected) {
-        CinematicTokens.SecondaryContainer
-    } else {
-        CinematicTokens.SurfaceContainer
-    }
+    val containerColor = CinematicTokens.Surface
     val contentColor = if (selected) {
-        CinematicTokens.TextPrimary
+        CinematicTokens.AccentGoldText
     } else {
         CinematicTokens.TextSecondary
     }
     val borderStroke = if (selected) {
-        BorderStroke(1.dp, CinematicTokens.PrimaryCoral)
+        BorderStroke(1.dp, CinematicTokens.AccentGold)
     } else {
-        BorderStroke(1.dp, CinematicTokens.SubtleBorder)
+        BorderStroke(1.dp, CinematicTokens.Divider)
     }
 
     Box(
@@ -578,18 +574,11 @@ fun CinematicFilterChip(
             border = borderStroke,
         ) {
             Row(
-                modifier = Modifier.defaultMinSize(minHeight = CinematicTokens.CompactChipHeight).padding(horizontal = CinematicTokens.SpacingMedium, vertical = CinematicTokens.SpacingTiny),
+                modifier = Modifier.defaultMinSize(minHeight = CinematicTokens.CompactChipHeight).padding(horizontal = 12.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                if (selected) {
-                    Box(
-                        modifier = Modifier
-                            .size(6.dp)
-                            .clip(CircleShape)
-                            .background(CinematicTokens.PrimaryCoral),
-                    )
-                } else if (leadingIcon != null) {
+                if (!selected && leadingIcon != null) {
                     Icon(
                         imageVector = leadingIcon,
                         contentDescription = null,
@@ -600,7 +589,7 @@ fun CinematicFilterChip(
                 Text(
                     text = label,
                     style = CinematicTokens.LabelMediumStyle.copy(
-                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                        fontWeight = FontWeight.Medium,
                         color = contentColor,
                     ),
                 )
@@ -703,7 +692,7 @@ fun UnreadCounterBadge(
             style = CinematicTokens.LabelTagStyle.copy(
                 fontWeight = FontWeight.ExtraBold,
                 fontSize = 9.sp,
-                color = Color.White,
+                color = CinematicTokens.OnAccent,
             ),
         )
     }
@@ -722,19 +711,17 @@ fun UnreadCounterBadge(
 fun CinematicLinearProgressIndicator(
     progress: Float,
     modifier: Modifier = Modifier,
-    color: Color = CinematicTokens.PrimaryCoral,
-    trackColor: Color = CinematicTokens.SurfaceContainerHighest,
+    color: Color = CinematicTokens.AccentGold,
+    trackColor: Color = CinematicTokens.Divider,
 ) {
     Box(
         modifier = modifier
-            .clip(CinematicTokens.ShapeSmall)
             .background(trackColor),
     ) {
         Box(
             modifier = Modifier
                 .fillMaxHeight()
                 .fillMaxWidth(progress.coerceIn(0f, 1f))
-                .clip(CinematicTokens.ShapeSmall)
                 .background(color),
         )
     }
@@ -817,19 +804,14 @@ fun CinematicDialogContainer(
 @Composable
 fun KineticDialogSurface(
     modifier: Modifier = Modifier,
-    shape: Shape = RoundedCornerShape(24.dp),
+    shape: Shape = RoundedCornerShape(16.dp),
     content: @Composable () -> Unit,
 ) {
     Surface(
-        modifier = modifier.shadow(
-            elevation = 24.dp,
-            shape = shape,
-            ambientColor = Color.Black,
-            spotColor = CinematicTokens.ElectricViolet.copy(alpha = 0.20f),
-        ),
+        modifier = modifier,
         shape = shape,
-        color = CinematicTokens.GlassElevated,
-        border = BorderStroke(1.dp, CinematicTokens.glassElevatedBorder()),
+        color = CinematicTokens.Surface,
+        border = BorderStroke(1.dp, CinematicTokens.Divider),
     ) {
         content()
     }
@@ -878,13 +860,13 @@ fun KineticDialog(
                                 .clip(CircleShape)
                                 .background(
                                     if (isDestructive) CinematicTokens.Error.copy(alpha = 0.15f)
-                                    else CinematicTokens.ElectricViolet.copy(alpha = 0.15f),
+                                    else CinematicTokens.AccentGold.copy(alpha = 0.15f),
                                 )
                                 .border(
                                     BorderStroke(
                                         1.dp,
                                         if (isDestructive) CinematicTokens.Error.copy(alpha = 0.35f)
-                                        else CinematicTokens.ElectricViolet.copy(alpha = 0.35f),
+                                        else CinematicTokens.AccentGold.copy(alpha = 0.35f),
                                     ),
                                     CircleShape,
                                 ),
@@ -893,7 +875,7 @@ fun KineticDialog(
                             Icon(
                                 imageVector = icon,
                                 contentDescription = null,
-                                tint = if (isDestructive) CinematicTokens.Error else CinematicTokens.ElectricViolet,
+                                tint = if (isDestructive) CinematicTokens.Error else CinematicTokens.AccentGold,
                                 modifier = Modifier.size(20.dp),
                             )
                         }
@@ -948,7 +930,7 @@ fun KineticDialog(
                                 shape = CinematicTokens.ShapeMedium,
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = CinematicTokens.Error,
-                                    contentColor = Color.White,
+                                    contentColor = Color(0xFF690005),
                                 ),
                             ) {
                                 Text(
@@ -976,14 +958,14 @@ fun KineticDialog(
 @Composable
 fun CinematicModalSheetSurface(
     modifier: Modifier = Modifier,
-    shape: Shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+    shape: Shape = CinematicTokens.ShapeSheet,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = shape,
-        color = CinematicTokens.GlassElevated,
-        border = BorderStroke(1.dp, CinematicTokens.glassElevatedBorder()),
+        color = CinematicTokens.Surface,
+        border = BorderStroke(1.dp, CinematicTokens.Divider),
     ) {
         Column(
             modifier = Modifier
@@ -1108,7 +1090,7 @@ fun CinematicBadge(
     leadingIcon: ImageVector? = null,
 ) {
     val (backgroundColor, textColor, borderColor) = when (variant) {
-        CinematicBadgeVariant.Primary -> Triple(CinematicTokens.PrimaryCoral, Color.White, null)
+        CinematicBadgeVariant.Primary -> Triple(CinematicTokens.AccentGold, CinematicTokens.OnAccent, null)
         CinematicBadgeVariant.Secondary -> Triple(CinematicTokens.SecondaryContainer, CinematicTokens.TextPrimary, null)
         CinematicBadgeVariant.Gold -> Triple(
             CinematicTokens.AccentGold.copy(alpha = 0.2f),
@@ -1183,15 +1165,9 @@ fun CinematicGenreChip(
     selected: Boolean = false,
     onClick: (() -> Unit)? = null,
 ) {
-    val containerColor = if (selected) {
-        CinematicTokens.PrimaryCoral.copy(
-            alpha = 0.18f,
-        )
-    } else {
-        CinematicTokens.SurfaceContainer
-    }
-    val borderColor = if (selected) CinematicTokens.PrimaryCoral else CinematicTokens.SubtleBorder
-    val textColor = if (selected) CinematicTokens.PrimaryCoral else CinematicTokens.TextSecondary
+    val containerColor = CinematicTokens.Surface
+    val borderColor = if (selected) CinematicTokens.AccentGold else CinematicTokens.Divider
+    val textColor = if (selected) CinematicTokens.AccentGoldText else CinematicTokens.TextSecondary
 
     val baseModifier = modifier
         .clip(CinematicTokens.ShapePill)
@@ -1234,53 +1210,38 @@ fun CinematicSectionHeader(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            .padding(horizontal = CinematicTokens.OuterMarginPhone, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.weight(1f, fill = false),
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(width = 3.dp, height = 18.dp)
-                    .clip(CinematicTokens.ShapePill)
-                    .background(CinematicTokens.PrimaryCoral),
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-            Column {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Text(
-                        text = title,
-                        style = CinematicTokens.HeadlineMediumStyle.copy(
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.Bold,
-                        ),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    if (badgeText != null) {
-                        CinematicBadge(
-                            text = badgeText,
-                            variant = CinematicBadgeVariant.Secondary,
-                        )
-                    }
-                }
-                if (subtitle != null) {
-                    Text(
-                        text = subtitle,
-                        style = CinematicTokens.BodySmallStyle.copy(
-                            color = CinematicTokens.TextMuted,
-                            fontSize = 12.sp,
-                        ),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+        Column(modifier = Modifier.weight(1f, fill = false)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    text = title,
+                    style = CinematicTokens.SectionHeadingStyle,
+                    color = CinematicTokens.TextPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (badgeText != null) {
+                    CinematicBadge(
+                        text = badgeText,
+                        variant = CinematicBadgeVariant.Secondary,
                     )
                 }
+            }
+            if (subtitle != null) {
+                Text(
+                    text = subtitle,
+                    style = CinematicTokens.BodySmallStyle.copy(
+                        color = CinematicTokens.TextSecondary,
+                    ),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
         }
 
