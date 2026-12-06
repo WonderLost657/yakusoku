@@ -1,0 +1,62 @@
+{
+  "stitchProjectId": "871081121855311648",
+  "note": "Stitch CLI v0.13.0 does not expose canvas edge-linking; flows are authoritatively specified here for Jetpack Compose Voyager navigation.",
+  "flows": [
+    {
+      "id": "home-to-player",
+      "path": ["01-home", "02-anime-details", "12-stream-selector-ready", "09-player-controls"],
+      "trigger": "Tap anime artwork/title -> tap Resume/Episode -> confirm stream variant on first play -> launch MPV player"
+    },
+    {
+      "id": "continue-watching-to-player",
+      "path": ["01-home", "09-player-controls"],
+      "fallbackPath": ["01-home", "12-stream-selector-ready", "09-player-controls"],
+      "trigger": "Tap Continue watching frame -> auto-resume remembered variant at saved position, or show Stream Selector when no unique match exists"
+    },
+    {
+      "id": "explore-search-details",
+      "path": ["03-explore", "04-search-active", "02-anime-details"],
+      "trigger": "Tap Explore search field -> type query / apply filters -> tap search result"
+    },
+    {
+      "id": "library-to-details",
+      "path": ["06-library", "02-anime-details"],
+      "trigger": "Tap Library entry poster/row -> open Anime Details"
+    },
+    {
+      "id": "schedule-to-details",
+      "path": ["08-schedule", "02-anime-details"],
+      "trigger": "Tap Schedule release row -> open Anime Details"
+    },
+    {
+      "id": "you-to-taste-profile",
+      "path": ["15-you-hub", "16-taste-profile"],
+      "trigger": "Tap Taste profile row"
+    },
+    {
+      "id": "you-to-watch-history",
+      "path": ["15-you-hub", "17-watch-history"],
+      "trigger": "Tap Watch history row"
+    },
+    {
+      "id": "you-to-statistics",
+      "path": ["15-you-hub", "18-viewing-stats"],
+      "trigger": "Tap Viewing statistics row"
+    },
+    {
+      "id": "you-to-extension-hub",
+      "path": ["15-you-hub", "19-extension-hub"],
+      "trigger": "Tap Extension Hub row"
+    },
+    {
+      "id": "you-to-settings",
+      "path": ["15-you-hub", "20-settings"],
+      "trigger": "Tap Settings row"
+    },
+    {
+      "id": "you-to-account-sync",
+      "path": ["15-you-hub", "21-account-sync"],
+      "trigger": "Tap Account and Firebase sync row"
+    }
+  ]
+}

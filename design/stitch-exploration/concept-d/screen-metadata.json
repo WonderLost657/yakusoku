@@ -1,0 +1,22 @@
+{
+  "success": true,
+  "data": {
+    "deviceType": "MOBILE",
+    "height": "3202",
+    "htmlCode": {
+      "downloadUrl": "https://stitch.googleapis.com/v1/projects/871081121855311648/files/c9ee3da786c5414b9820fe796bb65f68:download",
+      "mimeType": "text/html",
+      "name": "projects/871081121855311648/files/c9ee3da786c5414b9820fe796bb65f68"
+    },
+    "name": "projects/871081121855311648/screens/43b7ee2652b04954b238eb7a44a63b2d",
+    "screenType": "DESIGN",
+    "screenshot": {
+      "downloadUrl": "https://stitch.googleapis.com/v1/projects/871081121855311648/files/b5fef0b4d29049cfa8bbde440d492d86:download",
+      "mimeType": "png",
+      "name": "projects/871081121855311648/files/b5fef0b4d29049cfa8bbde440d492d86"
+    },
+    "title": "Concept D - Cinematic Noir",
+    "width": "780",
+    "id": "43b7ee2652b04954b238eb7a44a63b2d"
+  }
+}

@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" name="viewport"/>
+<title>Watch history — Yakusoku</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "tertiary": "#c7d3ff",
+            "primary-fixed-dim": "#e3c282",
+            "outline": "#998f81",
+            "on-surface-variant": "#d0c5b5",
+            "primary-container": "#d4b475",
+            "secondary-fixed": "#f3e0c0",
+            "inverse-primary": "#745b25",
+            "outline-variant": "#4d463a",
+            "surface": "#111318",
+            "surface-container-high": "#282a2e",
+            "on-secondary": "#3a2f19",
+            "tertiary-fixed": "#dbe1ff",
+            "secondary-fixed-dim": "#d6c4a5",
+            "on-secondary-container": "#c8b698",
+            "surface-variant": "#333539",
+            "on-primary-container": "#5c4511",
+            "on-error": "#690005",
+            "surface-container-lowest": "#0c0e12",
+            "inverse-on-surface": "#2f3035",
+            "surface-container": "#1e2024",
+            "on-tertiary-container": "#3c486d",
+            "secondary-container": "#544730",
+            "on-tertiary-fixed-variant": "#39456b",
+            "on-primary-fixed": "#261900",
+            "on-secondary-fixed-variant": "#51452e",
+            "tertiary-container": "#abb7e3",
+            "inverse-surface": "#e2e2e8",
+            "on-error-container": "#ffdad6",
+            "background": "#111318",
+            "on-background": "#e2e2e8",
+            "error": "#ffb4ab",
+            "surface-dim": "#111318",
+            "tertiary-fixed-dim": "#b9c5f2",
+            "surface-container-low": "#1a1c20",
+            "on-secondary-fixed": "#231a07",
+            "on-primary-fixed-variant": "#5a430f",
+            "primary-fixed": "#ffdea1",
+            "surface-tint": "#e3c282",
+            "on-primary": "#402d00",
+            "on-surface": "#e2e2e8",
+            "primary": "#f1cf8e",
+            "on-tertiary": "#232f53",
+            "surface-bright": "#37393e",
+            "on-tertiary-fixed": "#0c193d",
+            "secondary": "#d6c4a5",
+            "error-container": "#93000a",
+            "surface-container-highest": "#333539"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "space-xl": "2rem",
+            "space-xs": "0.25rem",
+            "space-md": "1rem",
+            "margin": "1.25rem",
+            "space-lg": "1.5rem",
+            "space-sm": "0.5rem",
+            "gutter": "1rem"
+          },
+          "fontFamily": {
+            "headline-sm": ["Manrope"],
+            "headline-lg": ["Manrope"],
+            "body-sm": ["Manrope"],
+            "label-md": ["Manrope"],
+            "body-lg": ["Manrope"],
+            "display-lg-mobile": ["Manrope"],
+            "headline-md": ["Manrope"],
+            "display-lg": ["Manrope"],
+            "body-md": ["Manrope"],
+            "label-sm": ["Manrope"],
+            "label-lg": ["Manrope"]
+          },
+          "fontSize": {
+            "headline-sm": ["18px", { "lineHeight": "24px", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+            "headline-lg": ["28px", { "lineHeight": "34px", "letterSpacing": "-0.02em", "fontWeight": "600" }],
+            "body-sm": ["12px", { "lineHeight": "18px", "letterSpacing": "0.01em", "fontWeight": "400" }],
+            "label-md": ["12px", { "lineHeight": "16px", "letterSpacing": "0.02em", "fontWeight": "500" }],
+            "body-lg": ["16px", { "lineHeight": "24px", "letterSpacing": "0em", "fontWeight": "400" }],
+            "display-lg-mobile": ["32px", { "lineHeight": "38px", "letterSpacing": "-0.025em", "fontWeight": "700" }],
+            "headline-md": ["22px", { "lineHeight": "28px", "letterSpacing": "-0.015em", "fontWeight": "600" }],
+            "display-lg": ["40px", { "lineHeight": "46px", "letterSpacing": "-0.025em", "fontWeight": "700" }],
+            "body-md": ["14px", { "lineHeight": "20px", "letterSpacing": "0em", "fontWeight": "400" }],
+            "label-sm": ["11px", { "lineHeight": "14px", "letterSpacing": "0.02em", "fontWeight": "500" }],
+            "label-lg": ["14px", { "lineHeight": "20px", "letterSpacing": "0.01em", "fontWeight": "500" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    body {
+      font-family: 'Manrope', sans-serif;
+      background-color: #0c0e12;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+  </style>
+</head>
+<body class="bg-surface-container-lowest text-on-surface flex justify-center min-h-screen antialiased selection:bg-primary-container selection:text-on-primary-fixed">
+<!-- Mobile Viewport Container (390x844) -->
+<div class="w-full max-w-[390px] min-h-[844px] bg-surface-container-lowest flex flex-col relative overflow-hidden">
+<!-- Android Status Bar -->
+<header class="w-full h-9 px-5 flex items-center justify-between bg-surface-container-lowest shrink-0 select-none">
+<span class="font-label-md text-label-md text-on-surface tabular-nums font-semibold">12:45</span>
+<div class="flex items-center gap-1.5 text-on-surface">
+<span class="material-symbols-outlined text-[16px]" data-icon="signal_cellular_alt">signal_cellular_alt</span>
+<span class="material-symbols-outlined text-[16px]" data-icon="wifi">wifi</span>
+<span class="material-symbols-outlined text-[16px]" data-icon="battery_5_bar">battery_5_bar</span>
+</div>
+</header>
+<!-- Top App Bar -->
+<nav class="w-full h-14 px-1 flex items-center justify-between bg-surface-container-lowest border-b border-outline-variant/40 shrink-0">
+<div class="flex items-center gap-1">
+<button aria-label="Back" class="w-12 h-12 rounded-full flex items-center justify-center text-on-surface hover:bg-surface-container/60 active:scale-95 transition-transform duration-150" type="button">
+<span class="material-symbols-outlined text-[24px]" data-icon="arrow_back">arrow_back</span>
+</button>
+<h1 class="font-headline-sm text-headline-sm text-on-surface tracking-tight">Watch history</h1>
+</div>
+<div class="flex items-center">
+<button aria-label="Search watch history" class="w-12 h-12 rounded-full flex items-center justify-center text-on-surface-variant hover:text-on-surface hover:bg-surface-container/60 active:scale-95 transition-transform duration-150" id="search-toggle-btn" type="button">
+<span class="material-symbols-outlined text-[22px]" data-icon="search">search</span>
+</button>
+<button aria-label="Clear watch history" class="w-12 h-12 rounded-full flex items-center justify-center text-on-surface-variant hover:text-on-surface hover:bg-surface-container/60 active:scale-95 transition-transform duration-150" id="clear-history-btn" type="button">
+<span class="material-symbols-outlined text-[22px]" data-icon="delete">delete</span>
+</button>
+</div>
+</nav>
+<!-- Collapsible Search Bar -->
+<div class="hidden px-margin py-2.5 bg-surface-container-low border-b border-outline-variant/40" id="search-bar-container">
+<div class="relative flex items-center">
+<span class="material-symbols-outlined text-[18px] text-on-surface-variant absolute left-3 pointer-events-none" data-icon="search">search</span>
+<input class="w-full bg-surface-container text-on-surface placeholder:text-on-surface-variant/60 font-body-md text-body-md pl-9 pr-8 py-2 rounded-lg border border-outline-variant/60 focus:border-primary-container focus:ring-0 outline-none" id="history-search-input" placeholder="Filter watch history..." type="text"/>
+<button class="hidden absolute right-2 text-on-surface-variant hover:text-on-surface p-1" id="clear-search-btn" type="button">
+<span class="material-symbols-outlined text-[18px]" data-icon="close">close</span>
+</button>
+</div>
+</div>
+<!-- Main Scrollable Content -->
+<main class="flex-1 overflow-y-auto pb-8" id="history-list">
+<!-- Group: Today -->
+<section class="history-group" data-group="Today">
+<div class="px-margin pt-space-lg pb-space-sm">
+<h2 class="font-label-md text-label-md text-on-surface-variant">Today</h2>
+</div>
+<div class="divide-y divide-outline-variant/40 border-t border-b border-outline-variant/40">
+<!-- Row 1 -->
+<article class="history-row flex items-center gap-3 px-margin py-3 hover:bg-surface-container-low/60 transition-colors" data-title="Frieren: Beyond Journey's End">
+<div class="relative w-[124px] aspect-video rounded-lg overflow-hidden bg-surface-container shrink-0">
+<img alt="Frieren: Beyond Journey's End Episode 14" class="w-full h-full object-cover" src="https://lh3.googleusercontent.com/aida-public/AB6AXuD3zgfTFDJe7EIaRk2ixib28eZXYsslTKJaidt_IjqzspMfJGujWw7u8o6c8wEwTK_EDiEffRfsUVukmV3HhXWOiUl1kYVs9P608muzTelRZwQx_VH0nh6TDEgTNZ02CdhcrDNwCwDFwV5NvkJxDMo0gNloP1rlD4wOcw1sbMk2x8rcBVv-JMZkHyK8IMqj-0MVfjqHQztT3Fd-86RC0gzawT6q-MbXRwW1TshutJzZyAGZyka1VUhLYOtm6eTO"/>
+<div class="absolute bottom-0 left-0 right-0 h-[3px] bg-surface-variant/80">
+<div class="h-full bg-primary-container" style="width: 67%;"></div>
+</div>
+</div>
+<div class="flex-1 min-w-0">
+<h3 class="font-body-md text-body-md font-semibold text-on-surface truncate">Frieren: Beyond Journey's End</h3>
+<p class="font-body-sm text-body-sm text-on-surface-variant truncate mt-0.5">Episode 14, English dub</p>
+<p class="font-body-sm text-body-sm text-on-surface-variant tabular-nums mt-0.5">16:04 / 23:50</p>
+</div>
+<div class="flex items-center shrink-0 -mr-2">
+<button aria-label="Resume Frieren: Beyond Journey's End" class="w-10 h-10 rounded-full flex items-center justify-center text-primary hover:bg-surface-container/60 active:scale-95 transition-transform duration-150" type="button">
+<span class="material-symbols-outlined text-[22px]" data-icon="play_arrow" data-weight="fill" style="font-variation-settings: 'FILL' 1;">play_arrow</span>
+</button>
+<button aria-label="More options" class="w-10 h-10 rounded-full flex items-center justify-center text-on-surface-variant hover:text-on-surface hover:bg-surface-container/60 active:scale-95 transition-transform duration-150" type="button">
+<span class="material-symbols-outlined text-[20px]" data-icon="more_vert">more_vert</span>
+</button>
+</div>
+</article>
+<!-- Row 2 -->
+<article class="history-row flex items-center gap-3 px-margin py-3 hover:bg-surface-container-low/60 transition-colors" data-title="The Apothecary Diaries">
+<div class="relative w-[124px] aspect-video rounded-lg overflow-hidden bg-surface-container shrink-0">
+<img alt="The Apothecary Diaries Episode 19" class="w-full h-full object-cover" src="https://lh3.googleusercontent.com/aida-public/AB6AXuBZNV2I34Ro_qEIrSoGV9HdUvUxRCJll6cTsd-YKkjwb3wqGJ7EfeksHz0qkeNr0ZNBuvR7GO7KqM3Xm63Te8jtQf2BFZw_LxbQs9AL0sNSGDP3lL2jj5VLARu7lF5ndH9xRvneOYINfMldbmHmwfk5SKCI_EvfoYg6vKzcYsPZK5ClfKBl-kqVSykM_8jwPyXo4ZXN7MZAdNkR1O3zWBdf4FKbDUoD9IZf2RfS_oKwon2gD1munXqJT4PlNQA2"/>
+<div class="absolute bottom-0 left-0 right-0 h-[3px] bg-surface-variant/80">
+<div class="h-full bg-primary-container" style="width: 76%;"></div>
+</div>
+</div>
+<div class="flex-1 min-w-0">
+<h3 class="font-body-md text-body-md font-semibold text-on-surface truncate">The Apothecary Diaries</h3>
+<p class="font-body-sm text-body-sm text-on-surface-variant truncate mt-0.5">Episode 19, English dub</p>
+<p class="font-body-sm text-body-sm text-on-surface-variant tabular-nums mt-0.5">18:12 / 24:00</p>
+</div>
+<div class="flex items-center shrink-0 -mr-2">
+<button aria-label="Resume The Apothecary Diaries" class="w-10 h-10 rounded-full flex items-center justify-center text-primary hover:bg-surface-container/60 active:scale-95 transition-transform duration-150" type="button">
+<span class="material-symbols-outlined text-[22px]" data-icon="play_arrow" data-weight="fill" style="font-variation-settings: 'FILL' 1;">play_arrow</span>
+</button>
+<button aria-label="More options" class="w-10 h-10 rounded-full flex items-center justify-center text-on-surface-variant hover:text-on-surface hover:bg-surface-container/60 active:scale-95 transition-transform duration-150" type="button">
+<span class="material-symbols-outlined text-[20px]" data-icon="more_vert">more_vert</span>
+</button>
+</div>
+</article>
+</div>
+</section>
+<!-- Group: Yesterday -->
+<section class="history-group" data-group="Yesterday">
+<div class="px-margin pt-space-lg pb-space-sm">
+<h2 class="font-label-md text-label-md text-on-surface-variant">Yesterday</h2>
+</div>
+<div class="divide-y divide-outline-variant/40 border-t border-b border-outline-variant/40">
+<!-- Row 3 -->
+<article class="history-row flex items-center gap-3 px-margin py-3 hover:bg-surface-container-low/60 transition-colors" data-title="Orb: On the Movements of the Earth">
+<div class="relative w-[124px] aspect-video rounded-lg overflow-hidden bg-surface-container shrink-0">
+<img alt="Orb: On the Movements of the Earth Episode 7" class="w-full h-full object-cover" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDXjYV5jj99GIGi9L_sc-kh3XBFMAA03eJyjLm-wo9UAZcTnFAYgH13dPtc-e03fwvoyp7TU8HeKQ86N35GCgszFLwcAXjhaKFi4962Zr7C5XoJmRWHzrXM00dC7bHQyKuq6wiBiYpaQeNPRwKorJUP1VkKqrL2ZChHnTCBYLORGyIFTKHV8a5fHHpiJMPq5yf3ckCgE9t_AQHD2BIx-ELKrTU81yoN9MStGNCBQDd2gbyasA34vWQPwUxqF01W"/>
+<div class="absolute bottom-0 left-0 right-0 h-[3px] bg-surface-variant/80">
+<div class="h-full bg-primary-container" style="width: 40%;"></div>
+</div>
+</div>
+<div class="flex-1 min-w-0">
+<h3 class="font-body-md text-body-md font-semibold text-on-surface truncate">Orb: On the Movements of the Earth</h3>
+<p class="font-body-sm text-body-sm text-on-surface-variant truncate mt-0.5">Episode 7</p>
+<p class="font-body-sm text-body-sm text-on-surface-variant tabular-nums mt-0.5">09:40 / 24:00</p>
+</div>
+<div class="flex items-center shrink-0 -mr-2">
+<button aria-label="Resume Orb: On the Movements of the Earth" class="w-10 h-10 rounded-full flex items-center justify-center text-primary hover:bg-surface-container/60 active:scale-95 transition-transform duration-150" type="button">
+<span class="material-symbols-outlined text-[22px]" data-icon="play_arrow" data-weight="fill" style="font-variation-settings: 'FILL' 1;">play_arrow</span>
+</button>
+<button aria-label="More options" class="w-10 h-10 rounded-full flex items-center justify-center text-on-surface-variant hover:text-on-surface hover:bg-surface-container/60 active:scale-95 transition-transform duration-150" type="button">
+<span class="material-symbols-outlined text-[20px]" data-icon="more_vert">more_vert</span>
+</button>
+</div>
+</article>
+<!-- Row 4 -->
+<article class="history-row flex items-center gap-3 px-margin py-3 hover:bg-surface-container-low/60 transition-colors" data-title="Dandadan">
+<div class="relative w-[124px] aspect-video rounded-lg overflow-hidden bg-surface-container shrink-0">
+<img alt="Dandadan Episode 5" class="w-full h-full object-cover" src="https://lh3.googleusercontent.com/aida-public/AB6AXuCEHszRZuoUH6T1lniTL96dThUEd5Z-YpxtRv3WCf7S2A8-SDiXW7O-xtIGqrXHnRz-3-szdniKXH9GG7-MYDERXcjDDBdQKsczWOoXIFFXXHB-d3vod09it0gU1B2VQtQ0-Nhx806HOkY6T_vr9whyOirIhx9G5icqNwbBqsIvNS9S1hQ5yRffyu-XZu5_3O4NMGxSQyFFI6BwNPdwfS-crURb5ZTbvb9JIrHGn4Q9XQYrjg24x4SFXl_XI99h"/>
+<div class="absolute bottom-0 left-0 right-0 h-[3px] bg-surface-variant/80">
+<div class="h-full bg-primary-container" style="width: 89%;"></div>
+</div>
+</div>
+<div class="flex-1 min-w-0">
+<h3 class="font-body-md text-body-md font-semibold text-on-surface truncate">Dandadan</h3>
+<p class="font-body-sm text-body-sm text-on-surface-variant truncate mt-0.5">Episode 5, English dub</p>
+<p class="font-body-sm text-body-sm text-on-surface-variant tabular-nums mt-0.5">21:15 / 24:00</p>
+</div>
+<div class="flex items-center shrink-0 -mr-2">
+<button aria-label="Resume Dandadan" class="w-10 h-10 rounded-full flex items-center justify-center text-primary hover:bg-surface-container/60 active:scale-95 transition-transform duration-150" type="button">
+<span class="material-symbols-outlined text-[22px]" data-icon="play_arrow" data-weight="fill" style="font-variation-settings: 'FILL' 1;">play_arrow</span>
+</button>
+<button aria-label="More options" class="w-10 h-10 rounded-full flex items-center justify-center text-on-surface-variant hover:text-on-surface hover:bg-surface-container/60 active:scale-95 transition-transform duration-150" type="button">
+<span class="material-symbols-outlined text-[20px]" data-icon="more_vert">more_vert</span>
+</button>
+</div>
+</article>
+</div>
+</section>
+<!-- Group: Earlier this week -->
+<section class="history-group" data-group="Earlier this week">
+<div class="px-margin pt-space-lg pb-space-sm">
+<h2 class="font-label-md text-label-md text-on-surface-variant">Earlier this week</h2>
+</div>
+<div class="divide-y divide-outline-variant/40 border-t border-b border-outline-variant/40">
+<!-- Row 5 -->
+<article class="history-row flex items-center gap-3 px-margin py-3 hover:bg-surface-container-low/60 transition-colors" data-title="Delicious in Dungeon">
+<div class="relative w-[124px] aspect-video rounded-lg overflow-hidden bg-surface-container shrink-0">
+<img alt="Delicious in Dungeon Episode 24" class="w-full h-full object-cover" src="https://lh3.googleusercontent.com/aida-public/AB6AXuBapmcmiQOgZ_LcsPclG2Pw5O0PkVX3xzrW__XD8vONvGDc_BIhTfGsO-1SLfAAX2po7E7eO3gH1b8iu2ZJ83Zja-FVOF3MTRkL8LOGh__HAPmAf7dWk7KXcTPDFdfY9dtzP5LmnUKNnByAy_wdI_HDO8zF9mQhP5LJmqc-iVuwMsF9bi7WaysdxMstmLw7CtXTywRMCv11Js1RG7RW9FLj9DGemnHZOi6QT7DoB2kpYIg8cPOhWHkR52IaQAUe"/>
+<div class="absolute bottom-0 left-0 right-0 h-[3px] bg-surface-variant/80">
+<div class="h-full bg-primary-container" style="width: 100%;"></div>
+</div>
+</div>
+<div class="flex-1 min-w-0">
+<h3 class="font-body-md text-body-md font-semibold text-on-surface truncate">Delicious in Dungeon</h3>
+<p class="font-body-sm text-body-sm text-on-surface-variant truncate mt-0.5">Episode 24, Completed</p>
+<p class="font-body-sm text-body-sm text-on-surface-variant tabular-nums mt-0.5">24:00 / 24:00</p>
+</div>
+<div class="flex items-center shrink-0 -mr-2">
+<button aria-label="Replay Delicious in Dungeon" class="w-10 h-10 rounded-full flex items-center justify-center text-primary hover:bg-surface-container/60 active:scale-95 transition-transform duration-150" type="button">
+<span class="material-symbols-outlined text-[22px]" data-icon="play_arrow" data-weight="fill" style="font-variation-settings: 'FILL' 1;">play_arrow</span>
+</button>
+<button aria-label="More options" class="w-10 h-10 rounded-full flex items-center justify-center text-on-surface-variant hover:text-on-surface hover:bg-surface-container/60 active:scale-95 transition-transform duration-150" type="button">
+<span class="material-symbols-outlined text-[20px]" data-icon="more_vert">more_vert</span>
+</button>
+</div>
+</article>
+</div>
+</section>
+<!-- Empty State (Hidden by default) -->
+<div class="hidden flex-col items-center justify-center px-margin py-20 text-center" id="empty-state">
+<span class="material-symbols-outlined text-[40px] text-on-surface-variant/50 mb-3" data-icon="history">history</span>
+<p class="font-headline-sm text-headline-sm text-on-surface">No watch history</p>
+<p class="font-body-md text-body-md text-on-surface-variant mt-1">Episodes you watch will appear here.</p>
+</div>
+</main>
+<!-- Android Gesture Pill -->
+<footer class="w-full h-6 bg-surface-container-lowest flex items-center justify-center shrink-0">
+<div class="w-[108px] h-1 rounded-full bg-on-surface/40"></div>
+</footer>
+</div>
+<script>
+    const searchToggleBtn = document.getElementById('search-toggle-btn');
+    const searchBarContainer = document.getElementById('search-bar-container');
+    const searchInput = document.getElementById('history-search-input');
+    const clearSearchBtn = document.getElementById('clear-search-btn');
+    const clearHistoryBtn = document.getElementById('clear-history-btn');
+    const historyGroups = document.querySelectorAll('.history-group');
+    const emptyState = document.getElementById('empty-state');
+
+    searchToggleBtn.addEventListener('click', () => {
+      searchBarContainer.classList.toggle('hidden');
+      if (!searchBarContainer.classList.contains('hidden')) {
+        searchInput.focus();
+      } else {
+        searchInput.value = '';
+        filterHistory('');
+      }
+    });
+
+    searchInput.addEventListener('input', (e) => {
+      const query = e.target.value.trim().toLowerCase();
+      clearSearchBtn.classList.toggle('hidden', query.length === 0);
+      filterHistory(query);
+    });
+
+    clearSearchBtn.addEventListener('click', () => {
+      searchInput.value = '';
+      clearSearchBtn.classList.add('hidden');
+      filterHistory('');
+      searchInput.focus();
+    });
+
+    function filterHistory(query) {
+      let totalVisible = 0;
+      historyGroups.forEach(group => {
+        const rows = group.querySelectorAll('.history-row');
+        let groupVisible = 0;
+        rows.forEach(row => {
+          const title = row.getAttribute('data-title').toLowerCase();
+          const match = title.includes(query);
+          row.classList.toggle('hidden', !match);
+          if (match) {
+            groupVisible++;
+            totalVisible++;
+          }
+        });
+        group.classList.toggle('hidden', groupVisible === 0);
+      });
+      emptyState.classList.toggle('hidden', totalVisible > 0);
+      emptyState.classList.toggle('flex', totalVisible === 0);
+    }
+
+    clearHistoryBtn.addEventListener('click', () => {
+      historyGroups.forEach(group => group.classList.add('hidden'));
+      emptyState.classList.remove('hidden');
+      emptyState.classList.add('flex');
+    });
+  </script>
+</body></html>

@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Yakusoku — Supporting Dialogs, Tracking &amp; Feedback States</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "secondary-fixed-dim": "#d6c4a5",
+            "tertiary-container": "#abb7e3",
+            "inverse-primary": "#745b25",
+            "on-secondary-fixed": "#231a07",
+            "surface-container-low": "#1a1c20",
+            "on-secondary-container": "#c8b698",
+            "surface": "#111318",
+            "on-secondary": "#3a2f19",
+            "secondary": "#d6c4a5",
+            "surface-container-high": "#282a2e",
+            "surface-container-lowest": "#0c0e12",
+            "on-primary-fixed-variant": "#5a430f",
+            "inverse-on-surface": "#2f3035",
+            "on-background": "#e2e2e8",
+            "on-tertiary-fixed": "#0c193d",
+            "on-primary-container": "#5c4511",
+            "on-tertiary": "#232f53",
+            "outline": "#998f81",
+            "surface-container": "#1e2024",
+            "on-surface-variant": "#d0c5b5",
+            "primary-fixed": "#ffdea1",
+            "secondary-fixed": "#f3e0c0",
+            "surface-dim": "#111318",
+            "secondary-container": "#544730",
+            "inverse-surface": "#e2e2e8",
+            "on-secondary-fixed-variant": "#51452e",
+            "primary": "#f1cf8e",
+            "surface-variant": "#333539",
+            "primary-fixed-dim": "#e3c282",
+            "error-container": "#93000a",
+            "surface-bright": "#37393e",
+            "primary-container": "#d4b475",
+            "on-primary-fixed": "#261900",
+            "background": "#111318",
+            "tertiary": "#c7d3ff",
+            "on-surface": "#e2e2e8",
+            "surface-tint": "#e3c282",
+            "on-error-container": "#ffdad6",
+            "tertiary-fixed": "#dbe1ff",
+            "on-primary": "#402d00",
+            "on-tertiary-container": "#3c486d",
+            "error": "#ffb4ab",
+            "outline-variant": "#4d463a",
+            "surface-container-highest": "#333539",
+            "on-tertiary-fixed-variant": "#39456b",
+            "on-error": "#690005",
+            "tertiary-fixed-dim": "#b9c5f2"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "space-sm": "0.5rem",
+            "space-xl": "2rem",
+            "space-md": "1rem",
+            "margin": "1.25rem",
+            "space-lg": "1.5rem",
+            "gutter": "1rem",
+            "space-xs": "0.25rem"
+          },
+          "fontFamily": {
+            "headline-lg": ["Manrope"],
+            "headline-md": ["Manrope"],
+            "label-sm": ["Manrope"],
+            "label-lg": ["Manrope"],
+            "body-lg": ["Manrope"],
+            "label-md": ["Manrope"],
+            "display-lg": ["Manrope"],
+            "body-sm": ["Manrope"],
+            "body-md": ["Manrope"],
+            "headline-sm": ["Manrope"],
+            "display-lg-mobile": ["Manrope"]
+          },
+          "fontSize": {
+            "headline-lg": ["28px", { "lineHeight": "34px", "letterSpacing": "-0.02em", "fontWeight": "600" }],
+            "headline-md": ["22px", { "lineHeight": "28px", "letterSpacing": "-0.015em", "fontWeight": "600" }],
+            "label-sm": ["11px", { "lineHeight": "14px", "letterSpacing": "0.02em", "fontWeight": "500" }],
+            "label-lg": ["14px", { "lineHeight": "20px", "letterSpacing": "0.01em", "fontWeight": "500" }],
+            "body-lg": ["16px", { "lineHeight": "24px", "letterSpacing": "0em", "fontWeight": "400" }],
+            "label-md": ["12px", { "lineHeight": "16px", "letterSpacing": "0.02em", "fontWeight": "500" }],
+            "display-lg": ["40px", { "lineHeight": "46px", "letterSpacing": "-0.025em", "fontWeight": "700" }],
+            "body-sm": ["12px", { "lineHeight": "18px", "letterSpacing": "0.01em", "fontWeight": "400" }],
+            "body-md": ["14px", { "lineHeight": "20px", "letterSpacing": "0em", "fontWeight": "400" }],
+            "headline-sm": ["18px", { "lineHeight": "24px", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+            "display-lg-mobile": ["32px", { "lineHeight": "38px", "letterSpacing": "-0.025em", "fontWeight": "700" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    body {
+      font-family: 'Manrope', sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+    }
+  </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="bg-surface-container-lowest text-on-surface min-h-screen flex justify-center items-start">
+<!-- Native Android Mobile Frame (390x844) -->
+<div class="w-full max-w-[390px] min-h-[844px] bg-surface-container-lowest flex flex-col justify-between relative border-x border-surface-variant/40">
+<!-- Android Status Bar -->
+<header class="w-full px-5 pt-3 pb-2 flex items-center justify-between text-on-surface select-none">
+<span class="font-label-md text-label-md tabular-nums font-semibold">12:45</span>
+<div class="flex items-center gap-1.5 text-on-surface">
+<span class="material-symbols-outlined text-[16px]">signal_cellular_alt</span>
+<span class="material-symbols-outlined text-[16px]">wifi</span>
+<span class="material-symbols-outlined text-[16px]">battery_full</span>
+</div>
+</header>
+<!-- Main Scrollable Reference Canvas -->
+<main class="flex-1 px-margin pt-2 pb-28 flex flex-col gap-space-lg">
+<!-- Reference Sheet Header -->
+<div class="pt-1 pb-1 border-b border-surface-variant">
+<p class="font-label-sm text-label-sm text-primary-container tracking-wider mb-1">Yakusoku UI System</p>
+<h1 class="font-headline-sm text-headline-sm text-on-surface">Supporting Dialogs, Tracking and Feedback States</h1>
+</div>
+<!-- 1) AniList tracking sheet -->
+<section aria-labelledby="tracking-sheet-label" class="flex flex-col gap-space-sm">
+<span class="font-label-md text-label-md text-outline" id="tracking-sheet-label">AniList tracking sheet</span>
+<div class="bg-surface-container-low border border-surface-variant rounded-xl p-4 flex flex-col gap-3.5">
+<!-- Header -->
+<div class="flex items-start justify-between gap-2 pb-2.5 border-b border-surface-variant">
+<h2 class="font-headline-sm text-headline-sm text-on-surface leading-snug">Frieren: Beyond Journey's End</h2>
+<span class="material-symbols-outlined text-outline text-[20px] shrink-0">close</span>
+</div>
+<!-- Status row -->
+<div class="flex items-center justify-between py-0.5">
+<span class="font-body-md text-body-md text-on-surface-variant">Status</span>
+<button class="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-surface-container border border-primary-container text-primary-container font-label-md text-label-md" type="button">
+<span>Watching</span>
+<span class="material-symbols-outlined text-[16px]">expand_more</span>
+</button>
+</div>
+<!-- Episode row -->
+<div class="flex items-center justify-between py-0.5">
+<span class="font-body-md text-body-md text-on-surface-variant">Episode</span>
+<div class="inline-flex items-center bg-surface-container border border-surface-variant rounded-lg overflow-hidden">
+<button aria-label="Decrease episode" class="px-3 py-1.5 text-on-surface hover:bg-surface-container-high active:scale-95 transition-transform font-label-lg text-label-lg" id="ep-dec" type="button">
+                -
+              </button>
+<span class="px-3 py-1.5 font-label-lg text-label-lg text-on-surface tabular-nums border-x border-surface-variant" id="ep-count">
+                13 / 28
+              </span>
+<button aria-label="Increase episode" class="px-3 py-1.5 text-on-surface hover:bg-surface-container-high active:scale-95 transition-transform font-label-lg text-label-lg" id="ep-inc" type="button">
+                +
+              </button>
+</div>
+</div>
+<!-- Score row -->
+<div class="flex items-center justify-between py-0.5">
+<span class="font-body-md text-body-md text-on-surface-variant">Score</span>
+<span class="font-label-lg text-label-lg text-primary-container tabular-nums font-semibold">9 / 10</span>
+</div>
+<!-- Primary Save button -->
+<button class="mt-1 w-full py-2.5 px-4 rounded-lg bg-primary-container text-on-primary-fixed font-label-lg text-label-lg font-semibold active:scale-[0.99] transition-transform" type="button">
+            Save
+          </button>
+</div>
+</section>
+<!-- 2) Confirmation dialog -->
+<section aria-labelledby="confirmation-dialog-label" class="flex flex-col gap-space-sm">
+<span class="font-label-md text-label-md text-outline" id="confirmation-dialog-label">Confirmation dialog</span>
+<div class="bg-surface-container-low border border-surface-variant rounded-xl p-4 flex flex-col gap-3">
+<h2 class="font-headline-sm text-headline-sm text-on-surface">Clear watch history?</h2>
+<p class="font-body-md text-body-md text-on-surface-variant leading-relaxed">
+            Removes episode resume timestamps from this device. Library entries remain saved.
+          </p>
+<div class="flex items-center justify-end gap-2 pt-1">
+<button class="px-4 py-2 rounded-lg text-on-surface-variant hover:text-on-surface font-label-lg text-label-lg active:scale-95 transition-transform" type="button">
+              Cancel
+            </button>
+<button class="px-4 py-2 rounded-lg bg-surface-container border border-surface-variant text-error hover:bg-surface-container-high font-label-lg text-label-lg active:scale-95 transition-transform" type="button">
+              Clear
+            </button>
+</div>
+</div>
+</section>
+<!-- 3) Context menu -->
+<section aria-labelledby="context-menu-label" class="flex flex-col gap-space-sm">
+<span class="font-label-md text-label-md text-outline" id="context-menu-label">Context menu</span>
+<div class="bg-surface-container-low border border-surface-variant rounded-xl overflow-hidden divide-y divide-surface-variant">
+<button class="w-full px-4 py-3 flex items-center justify-between text-left hover:bg-surface-container transition-colors" type="button">
+<span class="font-body-md text-body-md text-on-surface">Open anime details</span>
+<span class="material-symbols-outlined text-outline text-[18px]">chevron_right</span>
+</button>
+<button class="w-full px-4 py-3 flex items-center justify-between text-left hover:bg-surface-container transition-colors" type="button">
+<span class="font-body-md text-body-md text-on-surface">Mark episode watched</span>
+<span class="material-symbols-outlined text-outline text-[18px]">check_circle</span>
+</button>
+<button class="w-full px-4 py-3 flex items-center justify-between text-left hover:bg-surface-container transition-colors" type="button">
+<span class="font-body-md text-body-md text-on-surface">Switch playback source</span>
+<span class="material-symbols-outlined text-outline text-[18px]">dns</span>
+</button>
+<button class="w-full px-4 py-3 flex items-center justify-between text-left hover:bg-surface-container transition-colors" type="button">
+<span class="font-body-md text-body-md text-error">Remove from library</span>
+<span class="material-symbols-outlined text-error text-[18px]">delete</span>
+</button>
+</div>
+</section>
+</main>
+<!-- 4) Snackbar pinned at the bottom above the Android gesture bar -->
+<div class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[390px] bg-surface-container-lowest/95 pt-2 pb-2 px-margin flex flex-col gap-3 z-40">
+<div class="bg-surface-container-low border border-surface-variant rounded-lg px-4 py-3 flex items-center justify-between gap-3" id="snackbar">
+<span class="font-body-md text-body-md text-on-surface" id="snackbar-text">Moved 3 titles to Watching</span>
+<button class="font-label-lg text-label-lg text-primary-container font-semibold shrink-0 active:scale-95 transition-transform" id="snackbar-undo" type="button">
+          Undo
+        </button>
+</div>
+<!-- Android Bottom Gesture Pill -->
+<div class="w-full flex justify-center pb-1">
+<div class="w-32 h-1 rounded-full bg-on-surface-variant/40"></div>
+</div>
+</div>
+</div>
+<script>
+    (function () {
+      let currentEp = 13;
+      const totalEp = 28;
+      const epDisplay = document.getElementById('ep-count');
+      const decBtn = document.getElementById('ep-dec');
+      const incBtn = document.getElementById('ep-inc');
+
+      if (decBtn && incBtn && epDisplay) {
+        decBtn.addEventListener('click', () => {
+          if (currentEp > 0) {
+            currentEp--;
+            epDisplay.textContent = `${currentEp} / ${totalEp}`;
+          }
+        });
+        incBtn.addEventListener('click', () => {
+          if (currentEp < totalEp) {
+            currentEp++;
+            epDisplay.textContent = `${currentEp} / ${totalEp}`;
+          }
+        });
+      }
+
+      const undoBtn = document.getElementById('snackbar-undo');
+      const snackbarText = document.getElementById('snackbar-text');
+      if (undoBtn && snackbarText) {
+        undoBtn.addEventListener('click', () => {
+          snackbarText.textContent = 'Restored 3 titles to previous list';
+          undoBtn.classList.add('opacity-50', 'pointer-events-none');
+        });
+      }
+    })();
+  </script>
+</body></html>

@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Yakusoku — Library Bulk Management</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "tertiary-fixed": "#dbe1ff",
+            "primary-container": "#d4b475",
+            "outline-variant": "#4d463a",
+            "primary-fixed": "#ffdea1",
+            "surface-bright": "#37393e",
+            "on-primary": "#402d00",
+            "inverse-on-surface": "#2f3035",
+            "on-primary-container": "#5c4511",
+            "secondary-fixed-dim": "#d6c4a5",
+            "error": "#ffb4ab",
+            "inverse-primary": "#745b25",
+            "surface-container-low": "#1a1c20",
+            "on-primary-fixed-variant": "#5a430f",
+            "surface-container-highest": "#333539",
+            "on-tertiary": "#232f53",
+            "on-error-container": "#ffdad6",
+            "on-tertiary-container": "#3c486d",
+            "on-secondary-container": "#c8b698",
+            "surface": "#111318",
+            "on-primary-fixed": "#261900",
+            "secondary-fixed": "#f3e0c0",
+            "error-container": "#93000a",
+            "on-tertiary-fixed": "#0c193d",
+            "on-secondary": "#3a2f19",
+            "inverse-surface": "#e2e2e8",
+            "tertiary-container": "#abb7e3",
+            "surface-variant": "#333539",
+            "on-surface-variant": "#d0c5b5",
+            "tertiary-fixed-dim": "#b9c5f2",
+            "primary-fixed-dim": "#e3c282",
+            "primary": "#f1cf8e",
+            "outline": "#998f81",
+            "secondary-container": "#544730",
+            "on-surface": "#e2e2e8",
+            "on-error": "#690005",
+            "on-secondary-fixed-variant": "#51452e",
+            "surface-tint": "#e3c282",
+            "surface-container-lowest": "#0c0e12",
+            "surface-container-high": "#282a2e",
+            "on-secondary-fixed": "#231a07",
+            "surface-dim": "#111318",
+            "tertiary": "#c7d3ff",
+            "background": "#111318",
+            "surface-container": "#1e2024",
+            "on-tertiary-fixed-variant": "#39456b",
+            "on-background": "#e2e2e8",
+            "secondary": "#d6c4a5"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "space-sm": "0.5rem",
+            "gutter": "1rem",
+            "space-lg": "1.5rem",
+            "margin": "1.25rem",
+            "space-xl": "2rem",
+            "space-xs": "0.25rem",
+            "space-md": "1rem"
+          },
+          "fontFamily": {
+            "display-lg-mobile": ["Manrope"],
+            "label-md": ["Manrope"],
+            "body-sm": ["Manrope"],
+            "body-md": ["Manrope"],
+            "headline-lg": ["Manrope"],
+            "headline-sm": ["Manrope"],
+            "label-sm": ["Manrope"],
+            "headline-md": ["Manrope"],
+            "display-lg": ["Manrope"],
+            "body-lg": ["Manrope"],
+            "label-lg": ["Manrope"]
+          },
+          "fontSize": {
+            "display-lg-mobile": ["32px", { "lineHeight": "38px", "letterSpacing": "-0.025em", "fontWeight": "700" }],
+            "label-md": ["12px", { "lineHeight": "16px", "letterSpacing": "0.02em", "fontWeight": "500" }],
+            "body-sm": ["12px", { "lineHeight": "18px", "letterSpacing": "0.01em", "fontWeight": "400" }],
+            "body-md": ["14px", { "lineHeight": "20px", "letterSpacing": "0em", "fontWeight": "400" }],
+            "headline-lg": ["28px", { "lineHeight": "34px", "letterSpacing": "-0.02em", "fontWeight": "600" }],
+            "headline-sm": ["18px", { "lineHeight": "24px", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+            "label-sm": ["11px", { "lineHeight": "14px", "letterSpacing": "0.02em", "fontWeight": "500" }],
+            "headline-md": ["22px", { "lineHeight": "28px", "letterSpacing": "-0.015em", "fontWeight": "600" }],
+            "display-lg": ["40px", { "lineHeight": "46px", "letterSpacing": "-0.025em", "fontWeight": "700" }],
+            "body-lg": ["16px", { "lineHeight": "24px", "letterSpacing": "0em", "fontWeight": "400" }],
+            "label-lg": ["14px", { "lineHeight": "20px", "letterSpacing": "0.01em", "fontWeight": "500" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+  </style>
+</head>
+<body class="bg-surface-container-lowest text-on-surface font-body-md text-body-md antialiased flex items-center justify-center min-h-screen p-0 sm:p-space-md">
+<!-- Native Android Mobile Frame (390x844) -->
+<div class="relative w-full max-w-[390px] h-[844px] bg-surface-container-lowest flex flex-col overflow-hidden sm:rounded-xl sm:border sm:border-outline-variant/40">
+<!-- Android Status Bar -->
+<header class="bg-surface-container px-margin pt-2.5 pb-1.5 flex items-center justify-between shrink-0 select-none">
+<span class="font-label-md text-label-md text-on-surface tabular-nums font-semibold">12:45</span>
+<div class="flex items-center gap-1.5 text-on-surface">
+<span class="material-symbols-outlined text-[16px]">signal_cellular_alt</span>
+<span class="material-symbols-outlined text-[16px]">wifi</span>
+<span class="material-symbols-outlined text-[16px]">battery_full</span>
+</div>
+</header>
+<!-- 1. Top Contextual Bar -->
+<div class="bg-surface-container border-b border-outline-variant/50 px-margin h-14 flex items-center justify-between shrink-0">
+<div class="flex items-center gap-3">
+<button aria-label="Close bulk selection" class="w-9 h-9 -ml-1.5 rounded-lg flex items-center justify-center text-on-surface hover:bg-surface-container-high active:scale-95 transition-all duration-150" type="button">
+<span class="material-symbols-outlined text-[22px]">close</span>
+</button>
+<h1 class="font-headline-sm text-headline-sm text-on-surface tabular-nums" id="selected-count">3 selected</h1>
+</div>
+<button aria-label="Select all" class="w-9 h-9 -mr-1.5 rounded-lg flex items-center justify-center text-primary-container hover:bg-surface-container-high active:scale-95 transition-all duration-150" id="select-all-btn" type="button">
+<span class="material-symbols-outlined text-[22px]">select_all</span>
+</button>
+</div>
+<!-- 2. Library Compact List Rows -->
+<main class="flex-1 overflow-y-auto no-scrollbar px-margin py-3 space-y-2.5">
+<!-- Selected Item 1: Frieren -->
+<div class="library-row group flex items-center gap-3 p-2.5 rounded-lg bg-surface-container border border-primary-container/80 cursor-pointer active:scale-[0.99] transition-all duration-150" data-selectable="true" data-selected="true">
+<div class="w-11 aspect-[2/3] rounded overflow-hidden bg-surface-container-high shrink-0">
+<img alt="Frieren: Beyond Journey's End" class="w-full h-full object-cover" src="https://lh3.googleusercontent.com/aida-public/AB6AXuBjsdngocn001bsbVdKg2hJ4kFHScBA6RP0r5pbNNQrTqc77Vpoq4u4VOo6sRJ8eam1FzFX6626vXZiktHNJLT94trCdXb88USHcFySx-uKBpTmTOfJP_8156RX_OQ8fp5xczyPJBfuXX7C4CaIIjxHn98pzHQOCSuPxet6MffUSr07AHNrz_1gjxLMnSjtvZoYB-IsDoua6WaJMSyTyHgUJ31sHJwV9ep0US7tQKHnmO8BqSjHHaXzCRkgYVv-"/>
+</div>
+<div class="flex-1 min-w-0">
+<h2 class="font-label-lg text-label-lg text-on-surface truncate">Frieren: Beyond Journey's End</h2>
+<p class="font-body-sm text-body-sm text-on-surface-variant tabular-nums mt-0.5">Watching · 14/28</p>
+</div>
+<div class="check-circle w-6 h-6 rounded-full bg-primary-container text-on-primary-fixed flex items-center justify-center shrink-0 transition-colors">
+<span class="material-symbols-outlined text-[16px]" style="font-variation-settings: 'FILL' 1, 'wght' 600;">check</span>
+</div>
+</div>
+<!-- Selected Item 2: The Apothecary Diaries -->
+<div class="library-row group flex items-center gap-3 p-2.5 rounded-lg bg-surface-container border border-primary-container/80 cursor-pointer active:scale-[0.99] transition-all duration-150" data-selectable="true" data-selected="true">
+<div class="w-11 aspect-[2/3] rounded overflow-hidden bg-surface-container-high shrink-0">
+<img alt="The Apothecary Diaries" class="w-full h-full object-cover" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDVhxjTHF5swuemzYLhzpbE6fNVvoM-EjzdlbsfiR5xCzK5Lo951K8rpaLU6qU9RdhKzsd7P_mQP1d519cE-rHIbPG5k-7v0EO3C7wW0VwNbvNJQVWxnnCWLjZLhbMuY1LDGObvoAb4L-BaKB4brNCceVRzbjX531SOQQDc-gc_5jSrJfn04Abwb3FBGkPWUc1Sby3Cb5iuJ8ji6BgLP4ZhKkiiBzYUgo4oW_Qa8opzZZSOo8ewUGl8KpePieBt"/>
+</div>
+<div class="flex-1 min-w-0">
+<h2 class="font-label-lg text-label-lg text-on-surface truncate">The Apothecary Diaries</h2>
+<p class="font-body-sm text-body-sm text-on-surface-variant tabular-nums mt-0.5">Watching · 19/24</p>
+</div>
+<div class="check-circle w-6 h-6 rounded-full bg-primary-container text-on-primary-fixed flex items-center justify-center shrink-0 transition-colors">
+<span class="material-symbols-outlined text-[16px]" style="font-variation-settings: 'FILL' 1, 'wght' 600;">check</span>
+</div>
+</div>
+<!-- Selected Item 3: Dandadan -->
+<div class="library-row group flex items-center gap-3 p-2.5 rounded-lg bg-surface-container border border-primary-container/80 cursor-pointer active:scale-[0.99] transition-all duration-150" data-selectable="true" data-selected="true">
+<div class="w-11 aspect-[2/3] rounded overflow-hidden bg-surface-container-high shrink-0">
+<img alt="Dandadan" class="w-full h-full object-cover" src="https://lh3.googleusercontent.com/aida-public/AB6AXuBNKwQalEVy0xmhcyoJSEpQgMjuj5VfDmQuuR5Kgl7xmKnrZcNey5rGVi8bM4QamIkX325dcDihpl1g28S1bu50UOMZF2-J3w_dZbOWKP2A4fqQIaXDybjFv9jvbIDafHy3EaGOYEbCdwkdNpDUuxg_BwDVQvWoIYwReGkclC8yt_FsZP58pjtzZJ4eE-Y2G42mbiNS2hp1hYiIdOOf4_TAw6kBNrnYgj4Ri7QeV6-n9ytmQSfh2D3xMo0zVui-"/>
+</div>
+<div class="flex-1 min-w-0">
+<h2 class="font-label-lg text-label-lg text-on-surface truncate">Dandadan</h2>
+<p class="font-body-sm text-body-sm text-on-surface-variant tabular-nums mt-0.5">Completed · 12/12</p>
+</div>
+<div class="check-circle w-6 h-6 rounded-full bg-primary-container text-on-primary-fixed flex items-center justify-center shrink-0 transition-colors">
+<span class="material-symbols-outlined text-[16px]" style="font-variation-settings: 'FILL' 1, 'wght' 600;">check</span>
+</div>
+</div>
+<!-- Unselected Item 4: Orb -->
+<div class="library-row group flex items-center gap-3 p-2.5 rounded-lg bg-surface-container-low/60 border border-outline-variant/40 opacity-65 hover:opacity-90 cursor-pointer active:scale-[0.99] transition-all duration-150" data-selectable="true" data-selected="false">
+<div class="w-11 aspect-[2/3] rounded overflow-hidden bg-surface-container-high shrink-0">
+<img alt="Orb: On the Movements of the Earth" class="w-full h-full object-cover" src="https://lh3.googleusercontent.com/aida-public/AB6AXuAVUKaXEnmJ8DfYWA7BIMgxQnb0VcTurw3C0UJmBJD1mA-UTBEShD7T1roGpvDrV5PwCHF6S3zL9chd9K_GNbb0kfaCtHHFwjzJ8OGq9DAtD9zzFJJskFPLrwBITb93MZQRQCrhQRNX8DeTb61e9E3U8_Dg6uRJWXziDoTcmO3IgC7foN9lFq22gqztJ5zVj4EVENndChYnF4ktvMDyyXe0eltwkpuEXsnw1kekhJm-_2zFTZm0hID9mndafReK"/>
+</div>
+<div class="flex-1 min-w-0">
+<h2 class="font-label-lg text-label-lg text-on-surface truncate">Orb: On the Movements of the Earth</h2>
+<p class="font-body-sm text-body-sm text-on-surface-variant tabular-nums mt-0.5">Watching · 7/25</p>
+</div>
+<div class="check-circle w-6 h-6 rounded-full border border-outline-variant bg-transparent flex items-center justify-center shrink-0 transition-colors">
+</div>
+</div>
+<!-- Unselected Item 5: Delicious in Dungeon -->
+<div class="library-row group flex items-center gap-3 p-2.5 rounded-lg bg-surface-container-low/60 border border-outline-variant/40 opacity-65 hover:opacity-90 cursor-pointer active:scale-[0.99] transition-all duration-150" data-selectable="true" data-selected="false">
+<div class="w-11 aspect-[2/3] rounded overflow-hidden bg-surface-container-high shrink-0">
+<img alt="Delicious in Dungeon" class="w-full h-full object-cover" src="https://lh3.googleusercontent.com/aida-public/AB6AXuBXFBwVSp8CMlujm1Cp5d5dkD72WzzipDNSp0a0PnfelCWM9vn_7JNZmBWcEauPfayO67F4sifTDsHjM9ubRRZuCzsaVW5zjrOTMjlnB0qzPWWdrucOp8sFrekTNM0HJS9T1ADRJt__zrThcxKyBwqqQSo8Yqv1x9RgeI8wyXAUZ-sEqqrR-n77rJlRQ3-9aMD4LC9I3-Kq_0fLjfl5APEPVRQnJaJ9kqLz_EtK50NQKCclYx_3J7eleyZfitLJ"/>
+</div>
+<div class="flex-1 min-w-0">
+<h2 class="font-label-lg text-label-lg text-on-surface truncate">Delicious in Dungeon</h2>
+<p class="font-body-sm text-body-sm text-on-surface-variant tabular-nums mt-0.5">Planned · 0/24</p>
+</div>
+<div class="check-circle w-6 h-6 rounded-full border border-outline-variant bg-transparent flex items-center justify-center shrink-0 transition-colors">
+</div>
+</div>
+</main>
+<!-- 3. Bottom Contextual Bulk Action Area -->
+<section class="bg-surface-container border-t border-outline-variant/50 shrink-0">
+<!-- Compact Inline Status-Picker Preview Sheet -->
+<div class="px-margin pt-3 pb-3 border-b border-outline-variant/40">
+<div class="flex items-center justify-between mb-2.5">
+<span class="font-label-md text-label-md text-on-surface-variant">Move to status</span>
+<button class="px-3.5 py-1.5 rounded-lg bg-primary-container text-on-primary-fixed font-label-md text-label-md font-semibold active:scale-95 transition-transform" id="apply-status-btn" type="button">
+            Apply
+          </button>
+</div>
+<div class="flex flex-wrap gap-2" id="status-radio-group">
+<!-- Watching (Selected) -->
+<button class="status-radio flex items-center gap-2 px-3 py-1.5 rounded-lg bg-surface-container-high border border-primary-container text-primary-container font-label-md text-label-md transition-all" data-active="true" data-status="Watching" type="button">
+<span class="radio-dot w-3.5 h-3.5 rounded-full border border-primary-container flex items-center justify-center">
+<span class="w-1.5 h-1.5 rounded-full bg-primary-container"></span>
+</span>
+<span>Watching</span>
+</button>
+<!-- Completed -->
+<button class="status-radio flex items-center gap-2 px-3 py-1.5 rounded-lg bg-surface-container-low border border-outline-variant/50 text-on-surface-variant hover:text-on-surface font-label-md text-label-md transition-all" data-active="false" data-status="Completed" type="button">
+<span class="radio-dot w-3.5 h-3.5 rounded-full border border-outline-variant flex items-center justify-center"></span>
+<span>Completed</span>
+</button>
+<!-- Planned -->
+<button class="status-radio flex items-center gap-2 px-3 py-1.5 rounded-lg bg-surface-container-low border border-outline-variant/50 text-on-surface-variant hover:text-on-surface font-label-md text-label-md transition-all" data-active="false" data-status="Planned" type="button">
+<span class="radio-dot w-3.5 h-3.5 rounded-full border border-outline-variant flex items-center justify-center"></span>
+<span>Planned</span>
+</button>
+<!-- On hold -->
+<button class="status-radio flex items-center gap-2 px-3 py-1.5 rounded-lg bg-surface-container-low border border-outline-variant/50 text-on-surface-variant hover:text-on-surface font-label-md text-label-md transition-all" data-active="false" data-status="On hold" type="button">
+<span class="radio-dot w-3.5 h-3.5 rounded-full border border-outline-variant flex items-center justify-center"></span>
+<span>On hold</span>
+</button>
+<!-- Dropped -->
+<button class="status-radio flex items-center gap-2 px-3 py-1.5 rounded-lg bg-surface-container-low border border-outline-variant/50 text-on-surface-variant hover:text-on-surface font-label-md text-label-md transition-all" data-active="false" data-status="Dropped" type="button">
+<span class="radio-dot w-3.5 h-3.5 rounded-full border border-outline-variant flex items-center justify-center"></span>
+<span>Dropped</span>
+</button>
+</div>
+</div>
+<!-- Clean Bottom Action Bar (Zero download actions) -->
+<div class="px-margin py-2 flex items-center justify-between">
+<button class="flex flex-col items-center justify-center gap-1 px-2.5 py-1.5 rounded-lg bg-primary-container/15 text-primary-container active:scale-95 transition-all" type="button">
+<span class="material-symbols-outlined text-[20px]" style="font-variation-settings: 'FILL' 1;">swap_horiz</span>
+<span class="font-label-sm text-label-sm">Move status</span>
+</button>
+<button class="flex flex-col items-center justify-center gap-1 px-2.5 py-1.5 rounded-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high active:scale-95 transition-all" type="button">
+<span class="material-symbols-outlined text-[20px]">folder_open</span>
+<span class="font-label-sm text-label-sm">Categories</span>
+</button>
+<button class="flex flex-col items-center justify-center gap-1 px-2.5 py-1.5 rounded-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high active:scale-95 transition-all" type="button">
+<span class="material-symbols-outlined text-[20px]">done_all</span>
+<span class="font-label-sm text-label-sm">Mark watched</span>
+</button>
+<button class="flex flex-col items-center justify-center gap-1 px-2.5 py-1.5 rounded-lg text-error/90 hover:text-error hover:bg-surface-container-high active:scale-95 transition-all" type="button">
+<span class="material-symbols-outlined text-[20px]">delete_outline</span>
+<span class="font-label-sm text-label-sm">Remove</span>
+</button>
+</div>
+<!-- Android Bottom Gesture Pill -->
+<div class="pb-2 pt-1 flex justify-center">
+<div class="w-32 h-1 rounded-full bg-on-surface/30"></div>
+</div>
+</section>
+</div>
+<script>
+    const rows = document.querySelectorAll('.library-row');
+    const selectedCountEl = document.getElementById('selected-count');
+    const selectAllBtn = document.getElementById('select-all-btn');
+    const radioButtons = document.querySelectorAll('.status-radio');
+
+    function updateCount() {
+      const count = document.querySelectorAll('.library-row[data-selected="true"]').length;
+      selectedCountEl.textContent = `${count} selected`;
+    }
+
+    function setRowSelected(row, isSelected) {
+      row.setAttribute('data-selected', isSelected ? 'true' : 'false');
+      const circle = row.querySelector('.check-circle');
+      if (isSelected) {
+        row.classList.remove('bg-surface-container-low/60', 'border-outline-variant/40', 'opacity-65', 'hover:opacity-90');
+        row.classList.add('bg-surface-container', 'border-primary-container/80');
+        circle.className = 'check-circle w-6 h-6 rounded-full bg-primary-container text-on-primary-fixed flex items-center justify-center shrink-0 transition-colors';
+        circle.innerHTML = '<span class="material-symbols-outlined text-[16px]" style="font-variation-settings: \'FILL\' 1, \'wght\' 600;">check</span>';
+      } else {
+        row.classList.remove('bg-surface-container', 'border-primary-container/80');
+        row.classList.add('bg-surface-container-low/60', 'border-outline-variant/40', 'opacity-65', 'hover:opacity-90');
+        circle.className = 'check-circle w-6 h-6 rounded-full border border-outline-variant bg-transparent flex items-center justify-center shrink-0 transition-colors';
+        circle.innerHTML = '';
+      }
+    }
+
+    rows.forEach(row => {
+      row.addEventListener('click', () => {
+        const current = row.getAttribute('data-selected') === 'true';
+        setRowSelected(row, !current);
+        updateCount();
+      });
+    });
+
+    selectAllBtn.addEventListener('click', () => {
+      const allSelected = Array.from(rows).every(r => r.getAttribute('data-selected') === 'true');
+      rows.forEach(r => setRowSelected(r, !allSelected));
+      updateCount();
+    });
+
+    radioButtons.forEach(btn => {
+      btn.addEventListener('click', () => {
+        radioButtons.forEach(b => {
+          b.setAttribute('data-active', 'false');
+          b.className = 'status-radio flex items-center gap-2 px-3 py-1.5 rounded-lg bg-surface-container-low border border-outline-variant/50 text-on-surface-variant hover:text-on-surface font-label-md text-label-md transition-all';
+          b.querySelector('.radio-dot').className = 'radio-dot w-3.5 h-3.5 rounded-full border border-outline-variant flex items-center justify-center';
+          b.querySelector('.radio-dot').innerHTML = '';
+        });
+
+        btn.setAttribute('data-active', 'true');
+        btn.className = 'status-radio flex items-center gap-2 px-3 py-1.5 rounded-lg bg-surface-container-high border border-primary-container text-primary-container font-label-md text-label-md transition-all';
+        const dot = btn.querySelector('.radio-dot');
+        dot.className = 'radio-dot w-3.5 h-3.5 rounded-full border border-primary-container flex items-center justify-center';
+        dot.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-primary-container"></span>';
+      });
+    });
+  </script>
+</body></html>

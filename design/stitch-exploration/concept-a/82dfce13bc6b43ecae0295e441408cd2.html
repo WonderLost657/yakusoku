@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" name="viewport"/>
+<title>Yakusoku — Home</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Plus+Jakarta+Sans:wght@600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "tertiary-fixed-dim": "#62d4fc",
+            "on-tertiary-container": "#002e3b",
+            "on-error-container": "#ffdad6",
+            "on-tertiary": "#003544",
+            "surface-dim": "#111319",
+            "outline-variant": "#57423a",
+            "primary-fixed": "#ffdbce",
+            "on-primary": "#5a1c00",
+            "on-error": "#690005",
+            "on-background": "#e1e2ea",
+            "inverse-on-surface": "#2e3036",
+            "on-primary-fixed": "#370e00",
+            "tertiary": "#62d4fc",
+            "tertiary-fixed": "#b9eaff",
+            "on-tertiary-fixed-variant": "#004d62",
+            "error-container": "#93000a",
+            "inverse-primary": "#a43d06",
+            "outline": "#a68b81",
+            "on-secondary-fixed": "#171c25",
+            "on-surface-variant": "#dfc0b5",
+            "secondary": "#c2c6d3",
+            "background": "#111319",
+            "error": "#ffb4ab",
+            "primary": "#ffb599",
+            "on-surface": "#e1e2ea",
+            "surface-container": "#1d2025",
+            "on-primary-container": "#4f1700",
+            "surface-container-highest": "#32353b",
+            "tertiary-container": "#059dc3",
+            "surface-container-high": "#272a30",
+            "surface-variant": "#32353b",
+            "on-secondary-fixed-variant": "#424751",
+            "surface-bright": "#36393f",
+            "inverse-surface": "#e1e2ea",
+            "on-secondary": "#2c313a",
+            "surface-container-low": "#191c21",
+            "primary-container": "#e76d38",
+            "on-tertiary-fixed": "#001f29",
+            "on-primary-fixed-variant": "#7f2b00",
+            "secondary-fixed": "#dee2ef",
+            "surface": "#111319",
+            "secondary-fixed-dim": "#c2c6d3",
+            "primary-fixed-dim": "#ffb599",
+            "surface-tint": "#ffb599",
+            "surface-container-lowest": "#0b0e13",
+            "secondary-container": "#474b56",
+            "on-secondary-container": "#b7bcc8"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "space-xs": "0.25rem",
+            "space-lg": "1.5rem",
+            "gutter": "0.75rem",
+            "margin": "1rem",
+            "space-md": "1rem",
+            "space-xl": "2rem",
+            "space-sm": "0.5rem"
+          },
+          "fontFamily": {
+            "body-sm": ["Inter"],
+            "headline-md": ["Plus Jakarta Sans"],
+            "headline-lg": ["Plus Jakarta Sans"],
+            "headline-sm": ["Plus Jakarta Sans"],
+            "label-md": ["Inter"],
+            "label-lg": ["Inter"],
+            "display-lg": ["Plus Jakarta Sans"],
+            "body-md": ["Inter"],
+            "body-lg": ["Inter"]
+          },
+          "fontSize": {
+            "body-sm": ["12px", { "lineHeight": "16px", "fontWeight": "400" }],
+            "headline-md": ["20px", { "lineHeight": "28px", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+            "headline-lg": ["24px", { "lineHeight": "32px", "letterSpacing": "-0.015em", "fontWeight": "600" }],
+            "headline-sm": ["18px", { "lineHeight": "24px", "fontWeight": "600" }],
+            "label-md": ["12px", { "lineHeight": "16px", "fontWeight": "500" }],
+            "label-lg": ["14px", { "lineHeight": "20px", "fontWeight": "500" }],
+            "display-lg": ["32px", { "lineHeight": "40px", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+            "body-md": ["14px", { "lineHeight": "20px", "fontWeight": "400" }],
+            "body-lg": ["16px", { "lineHeight": "24px", "fontWeight": "400" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+</head>
+<body class="bg-surface-container-lowest text-on-surface antialiased selection:bg-primary-container selection:text-on-surface flex justify-center min-h-screen">
+<div class="relative w-full max-w-[390px] min-h-[844px] bg-surface-container-lowest overflow-x-hidden pb-24">
+<!-- Android Status Bar -->
+<div class="fixed top-0 left-1/2 -translate-x-1/2 w-full max-w-[390px] z-[60] flex items-center justify-between px-5 pt-2 pb-1 pointer-events-none">
+<span class="font-label-md text-label-md text-on-surface tabular-nums">9:41</span>
+<div class="flex items-center gap-1.5 text-on-surface">
+<span class="material-symbols-outlined text-[15px]">signal_cellular_alt</span>
+<span class="material-symbols-outlined text-[15px]">wifi</span>
+<span class="material-symbols-outlined text-[16px]">battery_full</span>
+</div>
+</div>
+<!-- TopAppBar -->
+<header class="fixed top-6 left-1/2 -translate-x-1/2 w-full max-w-[390px] z-50 flex justify-between items-center px-4 h-14 bg-gradient-to-b from-surface-container-lowest/90 to-transparent dark:from-surface-container-lowest/90 dark:to-transparent">
+<div class="flex items-center gap-2.5">
+<span class="material-symbols-outlined text-primary text-[24px]" data-icon="all_inclusive">all_inclusive</span>
+<span class="font-headline-md text-headline-md font-bold text-on-surface dark:text-on-surface tracking-tight">Yakusoku</span>
+</div>
+<div class="flex items-center">
+<button aria-label="Search" class="w-12 h-12 flex items-center justify-center text-on-surface-variant dark:text-on-surface-variant hover:bg-surface-container/60 dark:hover:bg-surface-container/60 rounded-full active:scale-95 transition-transform duration-150">
+<span class="material-symbols-outlined text-[22px]" data-icon="search">search</span>
+</button>
+<button aria-label="Settings" class="w-12 h-12 flex items-center justify-center text-on-surface-variant dark:text-on-surface-variant hover:bg-surface-container/60 dark:hover:bg-surface-container/60 rounded-full active:scale-95 transition-transform duration-150">
+<span class="material-symbols-outlined text-[22px]" data-icon="settings">settings</span>
+</button>
+</div>
+</header>
+<!-- Compact Hero Section (~40% viewport height) -->
+<section class="relative w-full h-[340px] overflow-hidden">
+<img class="w-full h-full object-cover object-center" data-alt="Atmospheric anime fantasy key art of an elven mage with silver-white hair standing on a misty northern stone road at twilight, glowing lantern light against deep charcoal pine forests and distant mountains, cinematic minimalism, muted slate and warm amber-vermilion highlights, high-craft 2D cel animation aesthetic." src="https://lh3.googleusercontent.com/aida-public/AB6AXuBxiKzJKCrFcE25gb2o62uvEZJISre9aVyjHAF26aXJFgq_4v90HTZYL49Tw6z7kedMCAwtg45tLTlGv3KZImTiWT0FaoknsvlLrEM7f3JQGrTb1sUIFUMLbYJ-sMQ0hjmeNEXU23cyvAdQbABLrjnglE_f007R2_N67Tcm4srsL06rYvbgfNh1wwdqgmyEtcHGzjIWTro7qRXa7kU512PEIx7C-DSDUsBc1VD9q_9IuJ8GTWQbqYArJxNmblwH"/>
+<div class="absolute inset-0 bg-gradient-to-t from-surface-container-lowest via-surface-container-lowest/55 to-transparent"></div>
+<div class="absolute bottom-0 left-0 right-0 px-4 pb-4">
+<h1 class="font-headline-lg text-headline-lg text-on-surface tracking-tight">Frieren: Beyond Journey's End</h1>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-1">Madhouse, 2023</p>
+<p class="font-body-md text-body-md text-on-surface/90 mt-1.5">An elven mage walks the northern road after the Demon King fell.</p>
+<div class="flex items-center gap-3 mt-3.5">
+<button class="bg-primary-container text-on-surface font-label-lg text-label-lg px-4 py-2.5 rounded-lg flex items-center gap-2 active:scale-95 transition-transform duration-150">
+<span class="material-symbols-outlined text-[18px]" style="font-variation-settings: 'FILL' 1;">play_arrow</span>
+<span>Resume Episode 14</span>
+</button>
+<span class="font-body-sm text-body-sm text-on-surface-variant tabular-nums">8 min left</span>
+</div>
+</div>
+</section>
+<!-- Continue watching -->
+<section class="mt-6">
+<div class="px-4 flex items-center justify-between mb-3">
+<h2 class="font-headline-sm text-headline-sm text-on-surface">Continue watching</h2>
+</div>
+<div class="flex gap-3 overflow-x-auto no-scrollbar px-4">
+<!-- Card 1 -->
+<article class="w-[216px] shrink-0 group cursor-pointer">
+<div class="relative aspect-video w-full rounded-lg overflow-hidden bg-surface-container">
+<img class="w-full h-full object-cover" data-alt="Anime episode still frame from a historical imperial palace interior, a young apothecary girl examining glowing herbal vials beside a warm paper lantern, deep charcoal shadows and subtle amber candlelight, clean 16:9 widescreen cinematic anime composition." src="https://lh3.googleusercontent.com/aida-public/AB6AXuC32yGsY3jb2IGA66tyqj7Nfv0IQAiPDprH2pcGCT71GXpK7MIgKxSgCwv5lileKoA0dj8lmeY6C-J3-FdUsqh4TC-_FIhERl6PwdrraoldXX9WbVxZPu7HxpPT2jvPBAG56wzzgXji4e8h4LqQZX81ZsanWT6G0FfB5Y0U1_Yt-wGga8WNOp6cz3iSMwIRY43VaDMGF7bP_AhSqk9QGklHUyGlFtTJQ8WIlshiGS-vpOL4KnDnpUONZ7z9XugA"/>
+<div class="absolute bottom-0 left-0 right-0 h-[2px] bg-surface-variant">
+<div class="h-full bg-primary-container w-[76%]"></div>
+</div>
+</div>
+<h3 class="font-body-md text-body-md font-medium text-on-surface mt-2 truncate">The Apothecary Diaries</h3>
+<div class="flex items-center justify-between mt-0.5 font-body-sm text-body-sm text-on-surface-variant tabular-nums">
+<span>Episode 19</span>
+<span>18:12 / 24:00</span>
+</div>
+</article>
+<!-- Card 2 -->
+<article class="w-[216px] shrink-0 group cursor-pointer">
+<div class="relative aspect-video w-full rounded-lg overflow-hidden bg-surface-container">
+<img class="w-full h-full object-cover" data-alt="Atmospheric anime still frame of a medieval scholar looking up at a vast starry night sky from a stone observatory, brass astrolabe illuminated by a single warm candle, deep theater charcoal sky and subtle amber highlights, cinematic 16:9 anime frame." src="https://lh3.googleusercontent.com/aida-public/AB6AXuDbuaM8JiA6tGCIe6EJ4voWshfoip4b_Nlp4sB8iEY3ijMrKQxUcGCXBjUtdDfGVVbPp17de_G7r_2BepMVpuWBq90DFzIywJqeNQcvMF6tR-CZxY4MqPg8zjVOzQwEBAofXmZz-d_TF-Zew-CdFrcicE_t1wXrpbf-WWDIr4nBejfEYERyDBOC2WHrCm6B0INyNxGnJXy3c06yHL2UK_o6GX5hV7mgmYQX0ycVtbHzGhPOhNIsQ8q2vVLzw9ad"/>
+<div class="absolute bottom-0 left-0 right-0 h-[2px] bg-surface-variant">
+<div class="h-full bg-primary-container w-[40%]"></div>
+</div>
+</div>
+<h3 class="font-body-md text-body-md font-medium text-on-surface mt-2">Orb: On the Movements of the Earth</h3>
+<div class="flex items-center justify-between mt-0.5 font-body-sm text-body-sm text-on-surface-variant tabular-nums">
+<span>Episode 7</span>
+<span>09:40 / 24:00</span>
+</div>
+</article>
+<!-- Card 3 -->
+<article class="w-[216px] shrink-0 group cursor-pointer">
+<div class="relative aspect-video w-full rounded-lg overflow-hidden bg-surface-container">
+<img class="w-full h-full object-cover" data-alt="Dynamic anime episode still frame of two high school students running through an abandoned concrete tunnel lit by warm sodium-vapor streetlamps, dramatic shadows and crisp cel-shaded motion, deep charcoal atmosphere, 16:9 widescreen anime frame." src="https://lh3.googleusercontent.com/aida-public/AB6AXuBcoFy9lb3jCoeWWwW3m4svYoIEicfKYo4MZtl6AKbYtdUJuIxtVJ-exOTFOhEcPlSW5q8rzNSsmWln5pDSVkuTNdZxanZP6CorZFoOXh1rpJTTPCxTxIhecX0uZRQmKUMkvWzN0SWCe_QzySDuZR3rItsrYVVzjKXhOvGQrZgIEm9CCoexek74n_nZVbUq5ABdVzTQJ_mswZIsx4J2xAVSLd8eM_G-tg1ntjo3knsEYsfDgAW7aC53MFc6WwZa"/>
+<div class="absolute bottom-0 left-0 right-0 h-[2px] bg-surface-variant">
+<div class="h-full bg-primary-container w-[88%]"></div>
+</div>
+</div>
+<h3 class="font-body-md text-body-md font-medium text-on-surface mt-2 truncate">Dandadan</h3>
+<div class="flex items-center justify-between mt-0.5 font-body-sm text-body-sm text-on-surface-variant tabular-nums">
+<span>Episode 5</span>
+<span>21:15 / 24:00</span>
+</div>
+</article>
+</div>
+</section>
+<!-- For you (Asymmetric Spotlight Layout) -->
+<section class="mt-7 px-4">
+<h2 class="font-headline-sm text-headline-sm text-on-surface mb-3">For you</h2>
+<div class="grid grid-cols-12 gap-3 items-stretch">
+<!-- Featured 3:4 Portrait -->
+<article class="col-span-5 flex flex-col cursor-pointer">
+<div class="aspect-[3/4] w-full rounded-lg overflow-hidden bg-surface-container">
+<img class="w-full h-full object-cover" data-alt="Clean 3:4 anime key art portrait of fantasy adventurers gathered around a warm campfire inside a cavernous stone dungeon, simmering iron pot casting amber-vermilion light against deep charcoal cavern walls, crisp painterly anime illustration." src="https://lh3.googleusercontent.com/aida-public/AB6AXuD7G9tvBQEDqkSQMeYV_2xKqTlxOLR4OvyXzqTMpej5MWlpzgKxlREfLbD70sTnit2mHJ7WYB0fTeBHIt5IDd6Be1X9_m-6gCY8wJ-IHcAKdxSPk2wHPb-WX7hfXOsbswGvRPj1WgXL5NsjNy1fOPvoh1f3OEBFb1xORN9Ee4CkI01ppRkSmdjj_0SYzZwJRAy18lh_6UOxhTaiQRklgKczy07WSnfjSNW-QyXCzzsqY61D2nUEu9PKgNbloCOl"/>
+</div>
+<h3 class="font-body-md text-body-md font-medium text-on-surface mt-2 leading-snug">Delicious in Dungeon</h3>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-0.5">Trigger, 2024</p>
+</article>
+<!-- Stacked Compact Rows -->
+<div class="col-span-7 flex flex-col justify-between gap-2.5">
+<article class="flex items-center gap-3 p-1.5 rounded-lg bg-surface-container/60 cursor-pointer">
+<div class="w-14 aspect-[3/4] rounded overflow-hidden shrink-0 bg-surface-container">
+<img class="w-full h-full object-cover" data-alt="Clean anime portrait of a young Norse warrior standing on a windswept wooden longship bow under overcast slate skies, muted charcoal and warm earth tones, cinematic 2D anime art." src="https://lh3.googleusercontent.com/aida-public/AB6AXuBQe0TUkLSymR6oLq4OOZ1-LECU-2l-G1ITrxIxfkVm3WZzoo2C9i7o915JYllz0r6-KbToaXpPmjRZYX3a4pEk0AEcIQMk5p3YiMXgc-WivQSSzCCJmrOfTAUJb8oCGDJ1qpryyca-2eXAQ59Iv6sc2KV0rW05cZyjZBHsvnWg4neh4NBkFmwqFKtKsrx5v-T0SiKnBxiyJogjxwF1AIMtBmeJnxeOFdGyP5F7vgJGN4ZF33PIwLA5uj8Sgomh"/>
+</div>
+<div class="min-w-0">
+<h3 class="font-body-md text-body-md font-medium text-on-surface truncate">Vinland Saga</h3>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-0.5">MAPPA, 2023</p>
+</div>
+</article>
+<article class="flex items-center gap-3 p-1.5 rounded-lg bg-surface-container/60 cursor-pointer">
+<div class="w-14 aspect-[3/4] rounded overflow-hidden shrink-0 bg-surface-container">
+<img class="w-full h-full object-cover" data-alt="Serene anime portrait of a traveling silver-haired researcher walking through a misty bamboo forest with a wooden pack and glowing lantern, deep charcoal shadows and soft warm light, minimalist anime aesthetic." src="https://lh3.googleusercontent.com/aida-public/AB6AXuAdhiXlWmbRBwDziV4WBx2mRZ_EFUPLLgqKcmb1pP4gDal7vmSqLT1ARxF7p_kSC1vQyppDbJDVX3IhfeboyoWLOLoXlOtk-rH-rdtWANkMsYbVpY4r1QMsO2LHvcUqP0IXmR7dthr8zOkgumGgU1hpuomj2eMMIQ9C-9p-GXGTnyU1IG6la31DdH7wKI8ZBfPHF_JSu8phGggVBGoLDxf21BMkOcRDoLWmzl_dHFf2PP0YqTGphElEYQ8zluit"/>
+</div>
+<div class="min-w-0">
+<h3 class="font-body-md text-body-md font-medium text-on-surface truncate">Mushishi</h3>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-0.5">Artland, 2005</p>
+</div>
+</article>
+<article class="flex items-center gap-3 p-1.5 rounded-lg bg-surface-container/60 cursor-pointer">
+<div class="w-14 aspect-[3/4] rounded overflow-hidden shrink-0 bg-surface-container">
+<img class="w-full h-full object-cover" data-alt="Noir psychological anime portrait of a surgeon standing on a rainy European cobblestone street at night under a single warm streetlamp, deep charcoal shadows and muted slate tones, classic cel-shaded anime style." src="https://lh3.googleusercontent.com/aida-public/AB6AXuDGwCwXpI5pSp93NtcYpwo5jUELjcZ2rLitUAPdj9hTOHg1xUA34WgN01Vapofet32NjqMC128UqK4jYs9pmtfd0zIU38W-WQ4yFJMjVfEPcpzHoPk4IgtyLaz3zoBeo2UpJMYuCkFPyrzfi9rVmfhEhH6ahnOk947ohlsIAAMncqZjkSmMdW39MZq60NGO4wlXsVi49aAON2XvU4V-ypNj6H8ZJoB6MK6gVUoyzvxzkmLYM-cRfkVC272gVvbe"/>
+</div>
+<div class="min-w-0">
+<h3 class="font-body-md text-body-md font-medium text-on-surface truncate">Monster</h3>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-0.5">Madhouse, 2004</p>
+</div>
+</article>
+</div>
+</div>
+</section>
+<!-- Trending this season -->
+<section class="mt-7">
+<div class="px-4 mb-3">
+<h2 class="font-headline-sm text-headline-sm text-on-surface">Trending this season</h2>
+</div>
+<div class="flex gap-3 overflow-x-auto no-scrollbar px-4">
+<article class="w-[120px] shrink-0 cursor-pointer">
+<div class="aspect-[3/4] w-full rounded-lg overflow-hidden bg-surface-container">
+<img class="w-full h-full object-cover" data-alt="Clean anime key art portrait of a lone dark-haired hunter standing in a shadowed subterranean cavern with subtle warm ember sparks, deep theater charcoal palette, crisp modern anime illustration." src="https://lh3.googleusercontent.com/aida-public/AB6AXuDxlPwSUoExMsJuawifIIghJACX_5ZhCknNsk7nxQqw7fnF9ZnLjY2jSezKvJix-lW2yU4kyiVvaNxzP3Hhv-foTAifDh0RvxlacY7D6zK9OMHKOJbvSokgtkTTZwCEgAKP-N56gSdfwyh79dA7vIuIzi8vxDuY7B3OQfpNqYBSFGmq23ZmczP1RGdUeTUSPxDY6syAjISy9f90UtO1HU1Tojp7Qg_WJwU2odAHQkGrYleOJm-XzwT-pQnhOqoL"/>
+</div>
+<h3 class="font-body-md text-body-md font-medium text-on-surface mt-2 line-clamp-2 leading-snug">Solo Leveling: Arise from the Shadow</h3>
+</article>
+<article class="w-[120px] shrink-0 cursor-pointer">
+<div class="aspect-[3/4] w-full rounded-lg overflow-hidden bg-surface-container">
+<img class="w-full h-full object-cover" data-alt="Clean anime portrait of a calm bespectacled shopkeeper in a cozy convenience store at night, warm interior tungsten lighting contrasting with deep charcoal street shadows outside, modern anime style." src="https://lh3.googleusercontent.com/aida-public/AB6AXuAiqpR0JPD4NDs1NTglk4_qUEMVx0pCWa7wzuHn4imDu5bJbvDRo0bwjvqjdZ0RUQY-aNlZa-BriNnHoZ1hMa44b_Jmh1Y27bmUVGBQw6jOlFtHvlLuOjRdurnbgmfPeF8mP1Ihy4k8r1Ewp9hXaiVFCmNxcCFYj0g3V42Tk4grPqvm_PqDK2T1woCuy8X2wjbb9xl2FbdtTT60cFHCjpie2sJFx6wuJrdmIaeu_gBe1Evf1x7BlyZLGSoqZ60_"/>
+</div>
+<h3 class="font-body-md text-body-md font-medium text-on-surface mt-2 line-clamp-2 leading-snug">Sakamoto Days</h3>
+</article>
+<article class="w-[120px] shrink-0 cursor-pointer">
+<div class="aspect-[3/4] w-full rounded-lg overflow-hidden bg-surface-container">
+<img class="w-full h-full object-cover" data-alt="Clean anime portrait of two high school athletes in an empty sunlit gymnasium at dusk, warm amber rays cutting across polished wooden floorboards and deep charcoal shadows, delicate anime art." src="https://lh3.googleusercontent.com/aida-public/AB6AXuBBIUMCTBB47EGIgyVO220dZee1eguKh1hjLhXmQge0DTvCiVte6xS2Op__GSXiHGI8xyyE32dMpx2UDYuXzsj_C-LefUtjqgpwYlhNGRgrdC-h87izhRcf8zkxvSOY7LsijlpAtrzx6Gu6oRDvOXtSvraVVVvacyk2sHzAm482aG55ZYR40lu_l8ir-jUFSu6my4d0rdCaVDNDeaLMFSbJxDpn4yFqpU22NQyVYXZXxcfBk7QEE8MFkq86N2j_"/>
+</div>
+<h3 class="font-body-md text-body-md font-medium text-on-surface mt-2 line-clamp-2 leading-snug">Blue Box</h3>
+</article>
+<article class="w-[120px] shrink-0 cursor-pointer">
+<div class="aspect-[3/4] w-full rounded-lg overflow-hidden bg-surface-container">
+<img class="w-full h-full object-cover" data-alt="Clean anime portrait of a young apprentice witch sketching glowing ink runes in a quiet candlelit atelier, deep charcoal shadows and warm amber candlelight, intricate painterly anime illustration." src="https://lh3.googleusercontent.com/aida-public/AB6AXuBkAa0TxfJ8wdL3FysyEpZOR5lh5MtxX9vDQ51PSBKmBUtv31y1mgCCuAkHk8bzVYNE7MkCj9TKpawkKIhUcqxgtWcca2hQR3m2TT_P8wHZ0Aq4YiceZsPMgZlaHJo2elnCeDAnnaWr36S0vKLe5YluRou_m8_KWjVxzOD809_WgPIqN75-ziBW8-A3kEOs04YqygPZ3zKQkgu8m4GkpXkKVh-zD7wqceMnWJIHArk-X_rJsiaNbEP5NV1G5R24"/>
+</div>
+<h3 class="font-body-md text-body-md font-medium text-on-surface mt-2 line-clamp-2 leading-snug">Witch Hat Atelier</h3>
+</article>
+</div>
+</section>
+<!-- New episodes -->
+<section class="mt-7">
+<div class="px-4 mb-2">
+<h2 class="font-headline-sm text-headline-sm text-on-surface">New episodes</h2>
+</div>
+<div class="divide-y divide-surface-variant">
+<article class="px-4 py-3 flex items-center justify-between cursor-pointer active:bg-surface-container/50">
+<div>
+<h3 class="font-body-md text-body-md font-medium text-on-surface">Medalist</h3>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-0.5 tabular-nums">Episode 11</p>
+</div>
+<span class="font-body-sm text-body-sm text-on-surface-variant tabular-nums">2 hours ago</span>
+</article>
+<article class="px-4 py-3 flex items-center justify-between cursor-pointer active:bg-surface-container/50">
+<div>
+<h3 class="font-body-md text-body-md font-medium text-on-surface">Zenshu</h3>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-0.5 tabular-nums">Episode 9</p>
+</div>
+<span class="font-body-sm text-body-sm text-on-surface-variant tabular-nums">5 hours ago</span>
+</article>
+<article class="px-4 py-3 flex items-center justify-between cursor-pointer active:bg-surface-container/50">
+<div>
+<h3 class="font-body-md text-body-md font-medium text-on-surface">Dr. Stone: Science Future</h3>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-0.5 tabular-nums">Episode 10</p>
+</div>
+<span class="font-body-sm text-body-sm text-on-surface-variant tabular-nums">Yesterday</span>
+</article>
+</div>
+</section>
+<!-- BottomNavBar + Android Gesture Indicator -->
+<nav class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[390px] z-50 bg-surface-container dark:bg-surface-container">
+<div class="flex justify-around items-center px-2 pb-2">
+<a class="flex flex-col items-center justify-center text-primary dark:text-primary border-t-2 border-primary dark:border-primary pt-1.5 pb-2 px-2 active:scale-95 transition-transform duration-150" href="#">
+<span class="material-symbols-outlined text-[22px]" data-icon="home" style="font-variation-settings: 'FILL' 1;">home</span>
+<span class="font-label-md text-label-md mt-0.5">Home</span>
+</a>
+<a class="flex flex-col items-center justify-center text-on-surface-variant dark:text-on-surface-variant hover:text-on-surface dark:hover:text-on-surface pt-2 pb-2 px-2 active:scale-95 transition-transform duration-150" href="#">
+<span class="material-symbols-outlined text-[22px]" data-icon="explore">explore</span>
+<span class="font-label-md text-label-md mt-0.5">Explore</span>
+</a>
+<a class="flex flex-col items-center justify-center text-on-surface-variant dark:text-on-surface-variant hover:text-on-surface dark:hover:text-on-surface pt-2 pb-2 px-2 active:scale-95 transition-transform duration-150" href="#">
+<span class="material-symbols-outlined text-[22px]" data-icon="video_library">video_library</span>
+<span class="font-label-md text-label-md mt-0.5">Library</span>
+</a>
+<a class="flex flex-col items-center justify-center text-on-surface-variant dark:text-on-surface-variant hover:text-on-surface dark:hover:text-on-surface pt-2 pb-2 px-2 active:scale-95 transition-transform duration-150" href="#">
+<span class="material-symbols-outlined text-[22px]" data-icon="calendar_month">calendar_month</span>
+<span class="font-label-md text-label-md mt-0.5">Schedule</span>
+</a>
+<a class="flex flex-col items-center justify-center text-on-surface-variant dark:text-on-surface-variant hover:text-on-surface dark:hover:text-on-surface pt-2 pb-2 px-2 active:scale-95 transition-transform duration-150" href="#">
+<span class="material-symbols-outlined text-[22px]" data-icon="person">person</span>
+<span class="font-label-md text-label-md mt-0.5">You</span>
+</a>
+</div>
+<!-- Android Bottom Gesture Indicator Pill -->
+<div class="flex justify-center pb-2 pt-0.5">
+<div class="w-28 h-1 rounded-full bg-on-surface/30"></div>
+</div>
+</nav>
+</div>
+</body></html>

@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" name="viewport"/>
+<title>Yakusoku — Search</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "on-error-container": "#ffdad6",
+            "primary-container": "#d4b475",
+            "on-primary-fixed-variant": "#5a430f",
+            "on-surface-variant": "#d0c5b5",
+            "secondary": "#d6c4a5",
+            "tertiary-fixed": "#dbe1ff",
+            "surface-container-highest": "#333539",
+            "on-surface": "#e2e2e8",
+            "primary-fixed-dim": "#e3c282",
+            "tertiary-container": "#abb7e3",
+            "outline-variant": "#4d463a",
+            "error": "#ffb4ab",
+            "surface-container-high": "#282a2e",
+            "inverse-on-surface": "#2f3035",
+            "inverse-surface": "#e2e2e8",
+            "surface-variant": "#333539",
+            "secondary-container": "#544730",
+            "surface": "#111318",
+            "on-secondary": "#3a2f19",
+            "on-secondary-container": "#c8b698",
+            "surface-dim": "#111318",
+            "on-tertiary-fixed": "#0c193d",
+            "on-background": "#e2e2e8",
+            "on-tertiary-fixed-variant": "#39456b",
+            "tertiary-fixed-dim": "#b9c5f2",
+            "on-tertiary": "#232f53",
+            "surface-tint": "#e3c282",
+            "error-container": "#93000a",
+            "inverse-primary": "#745b25",
+            "surface-container": "#1e2024",
+            "surface-container-low": "#1a1c20",
+            "on-secondary-fixed-variant": "#51452e",
+            "on-tertiary-container": "#3c486d",
+            "surface-bright": "#37393e",
+            "on-primary": "#402d00",
+            "secondary-fixed": "#f3e0c0",
+            "on-primary-container": "#5c4511",
+            "on-secondary-fixed": "#231a07",
+            "surface-container-lowest": "#0c0e12",
+            "on-primary-fixed": "#261900",
+            "on-error": "#690005",
+            "outline": "#998f81",
+            "primary-fixed": "#ffdea1",
+            "secondary-fixed-dim": "#d6c4a5",
+            "background": "#111318",
+            "tertiary": "#c7d3ff",
+            "primary": "#f1cf8e"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "space-sm": "0.5rem",
+            "space-md": "1rem",
+            "gutter": "1rem",
+            "margin": "1.25rem",
+            "space-xl": "2rem",
+            "space-lg": "1.5rem",
+            "space-xs": "0.25rem"
+          },
+          "fontFamily": {
+            "headline-lg": ["Manrope"],
+            "display-lg": ["Manrope"],
+            "headline-md": ["Manrope"],
+            "body-sm": ["Manrope"],
+            "label-sm": ["Manrope"],
+            "body-lg": ["Manrope"],
+            "body-md": ["Manrope"],
+            "display-lg-mobile": ["Manrope"],
+            "headline-sm": ["Manrope"],
+            "label-lg": ["Manrope"],
+            "label-md": ["Manrope"]
+          },
+          "fontSize": {
+            "headline-lg": ["28px", { "lineHeight": "34px", "letterSpacing": "-0.02em", "fontWeight": "600" }],
+            "display-lg": ["40px", { "lineHeight": "46px", "letterSpacing": "-0.025em", "fontWeight": "700" }],
+            "headline-md": ["22px", { "lineHeight": "28px", "letterSpacing": "-0.015em", "fontWeight": "600" }],
+            "body-sm": ["12px", { "lineHeight": "18px", "letterSpacing": "0.01em", "fontWeight": "400" }],
+            "label-sm": ["11px", { "lineHeight": "14px", "letterSpacing": "0.02em", "fontWeight": "500" }],
+            "body-lg": ["16px", { "lineHeight": "24px", "letterSpacing": "0em", "fontWeight": "400" }],
+            "body-md": ["14px", { "lineHeight": "20px", "letterSpacing": "0em", "fontWeight": "400" }],
+            "display-lg-mobile": ["32px", { "lineHeight": "38px", "letterSpacing": "-0.025em", "fontWeight": "700" }],
+            "headline-sm": ["18px", { "lineHeight": "24px", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+            "label-lg": ["14px", { "lineHeight": "20px", "letterSpacing": "0.01em", "fontWeight": "500" }],
+            "label-md": ["12px", { "lineHeight": "16px", "letterSpacing": "0.02em", "fontWeight": "500" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+    }
+  </style>
+</head>
+<body class="bg-surface-container-lowest text-on-surface font-body-md text-body-md antialiased selection:bg-primary-container selection:text-on-primary-fixed flex justify-center min-h-screen">
+<div class="w-full max-w-[390px] min-h-[844px] bg-surface-container-lowest flex flex-col relative">
+<header class="w-full px-5 h-11 flex items-center justify-between bg-surface-container-lowest shrink-0 select-none">
+<span class="font-label-lg text-label-lg text-on-surface tabular-nums">12:45</span>
+<div class="flex items-center gap-1.5 text-on-surface">
+<span class="material-symbols-outlined text-[16px]" data-icon="signal_cellular_alt">signal_cellular_alt</span>
+<span class="material-symbols-outlined text-[16px]" data-icon="wifi">wifi</span>
+<span class="material-symbols-outlined text-[18px]" data-icon="battery_full">battery_full</span>
+</div>
+</header>
+<div class="w-full bg-surface-container-low border-b border-outline-variant/40 shrink-0">
+<div class="flex items-center h-14 px-1">
+<button aria-label="Back" class="w-12 h-12 flex items-center justify-center rounded-full text-on-surface hover:bg-surface-container active:scale-95 transition-transform duration-150 shrink-0" type="button">
+<span class="material-symbols-outlined text-[22px]" data-icon="arrow_back">arrow_back</span>
+</button>
+<div class="flex-1 min-w-0 px-1">
+<input class="w-full bg-transparent border-0 p-0 text-on-surface placeholder-outline font-body-lg text-body-lg focus:ring-0 focus:outline-none" id="search-input" placeholder="Search anime, studios, or genres" type="text" value="frieren"/>
+</div>
+<button aria-label="Clear search" class="w-12 h-12 flex items-center justify-center rounded-full text-on-surface-variant hover:text-on-surface hover:bg-surface-container active:scale-95 transition-transform duration-150 shrink-0" id="clear-btn" type="button">
+<span class="material-symbols-outlined text-[20px]" data-icon="close">close</span>
+</button>
+<button aria-label="Filter and sort" class="w-12 h-12 flex items-center justify-center rounded-full text-on-surface-variant hover:text-on-surface hover:bg-surface-container active:scale-95 transition-transform duration-150 shrink-0" type="button">
+<span class="material-symbols-outlined text-[20px]" data-icon="tune">tune</span>
+</button>
+</div>
+</div>
+<div class="w-full bg-surface-container-lowest border-b border-outline-variant/40 shrink-0">
+<div class="flex items-center gap-2 px-5 py-2.5 overflow-x-auto no-scrollbar">
+<button class="filter-chip shrink-0 h-8 px-3 rounded-lg bg-surface-container-low border border-outline-variant/60 text-on-surface-variant font-label-md text-label-md hover:text-on-surface active:scale-95 transition-all duration-150" type="button">
+          All sources
+        </button>
+<button class="filter-chip shrink-0 h-8 px-3 rounded-lg bg-surface-container-low border border-primary-container text-primary font-label-md text-label-md active:scale-95 transition-all duration-150" type="button">
+          English dub
+        </button>
+<button class="filter-chip shrink-0 h-8 px-3 rounded-lg bg-surface-container-low border border-outline-variant/60 text-on-surface-variant font-label-md text-label-md hover:text-on-surface active:scale-95 transition-all duration-150" type="button">
+          TV
+        </button>
+<button class="filter-chip shrink-0 h-8 px-3 rounded-lg bg-surface-container-low border border-outline-variant/60 text-on-surface-variant font-label-md text-label-md hover:text-on-surface active:scale-95 transition-all duration-150" type="button">
+          Sort: Relevance
+        </button>
+</div>
+</div>
+<main class="flex-1 overflow-y-auto no-scrollbar pb-8">
+<section class="pt-4 pb-3 px-5">
+<h2 class="font-label-md text-label-md text-outline mb-2.5">Recent searches</h2>
+<div class="flex items-center gap-4 overflow-x-auto no-scrollbar">
+<button class="recent-token shrink-0 py-1 font-body-md text-body-md text-on-surface-variant hover:text-primary transition-colors" type="button">
+            Apothecary Diaries
+          </button>
+<span class="text-outline-variant select-none">•</span>
+<button class="recent-token shrink-0 py-1 font-body-md text-body-md text-on-surface-variant hover:text-primary transition-colors" type="button">
+            Vinland Saga
+          </button>
+<span class="text-outline-variant select-none">•</span>
+<button class="recent-token shrink-0 py-1 font-body-md text-body-md text-on-surface-variant hover:text-primary transition-colors" type="button">
+            Mushishi
+          </button>
+</div>
+</section>
+<section class="border-t border-b border-outline-variant/40">
+<button class="w-full min-h-[48px] px-5 py-2.5 flex items-center justify-between text-left hover:bg-surface-container-low active:bg-surface-container transition-colors" type="button">
+<div class="flex items-center gap-3 min-w-0">
+<span class="material-symbols-outlined text-[18px] text-outline shrink-0" data-icon="search">search</span>
+<span class="font-body-md text-body-md text-on-surface truncate">Frieren: Beyond Journey's End</span>
+</div>
+<span class="material-symbols-outlined text-[18px] text-outline shrink-0 ml-3" data-icon="north_west">north_west</span>
+</button>
+</section>
+<section class="pt-5">
+<div class="px-5 pb-2.5">
+<h1 class="font-headline-sm text-headline-sm text-on-surface">Results</h1>
+</div>
+<div class="border-t border-outline-variant/40">
+<a class="flex items-center gap-3.5 px-5 py-3.5 border-b border-outline-variant/40 hover:bg-surface-container-low active:bg-surface-container transition-colors min-h-[88px]" href="#frieren-s1">
+<div class="w-14 aspect-[2/3] rounded-lg overflow-hidden bg-surface-container shrink-0">
+<img alt="Frieren: Beyond Journey's End poster" class="w-full h-full object-cover" src="https://lh3.googleusercontent.com/aida-public/AB6AXuAS1TRTR-SKM-WmJtxj_ab5OwAG7-JFihTYsjjnSW4YNhkQChIEKyxu2U2D3qrATGVgcGnUzti1ygVBA2hQ2frJlsTZ0fJWt2XjullV682B4C6WaOwpPc-wmp0XT1w8TRXdIiV2ap98kv3xc37t0rKJCmxaj8hurU4D-lXoh3vL2rOvLeTfFmurC_RE_-qjHfIbyU-8lcWKTzum0tYNElyH1Z3srvaoZtTDoNKTzbtY8Vy1a7txAhZbKCryPYbo"/>
+</div>
+<div class="flex-1 min-w-0">
+<h3 class="font-body-lg text-body-lg font-medium text-on-surface leading-snug line-clamp-2">
+                Frieren: Beyond Journey's End
+              </h3>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-1 truncate">
+                Madhouse, 2023, 28 episodes, English dub
+              </p>
+<p class="font-label-sm text-label-sm text-primary mt-1">
+                In library
+              </p>
+</div>
+<span class="material-symbols-outlined text-[20px] text-outline shrink-0" data-icon="chevron_right">chevron_right</span>
+</a>
+<a class="flex items-center gap-3.5 px-5 py-3.5 border-b border-outline-variant/40 hover:bg-surface-container-low active:bg-surface-container transition-colors min-h-[88px]" href="#frieren-mini">
+<div class="w-14 aspect-[2/3] rounded-lg overflow-hidden bg-surface-container shrink-0">
+<img alt="Frieren: Beyond Journey's End Mini Anime poster" class="w-full h-full object-cover" src="https://lh3.googleusercontent.com/aida-public/AB6AXuCBccRrXiXr1TbeaDjA9npGt5rxvbfC0zz62PRu-ShD-eZTSfAmXrO2EUjnQs-WVQ3FthqY8QsD_ftXzmJ9ezBPOv6lAB00kb-bMJ4eln8nxPOBIWAHrr4ZAmV-2LXhFExIiN-jJD_kZR_zRi1bEV6HKxsZjBH0SibmiF54o6v0aWZ2bqa375pxEfSSBnqEy-lbn0PFI6H_uqKiCmySsqGo5B1-2w2UoRhGbmUZXsG-XOgkA3kTel_23kuXBmT4"/>
+</div>
+<div class="flex-1 min-w-0">
+<h3 class="font-body-lg text-body-lg font-medium text-on-surface leading-snug line-clamp-2">
+                Frieren: Beyond Journey's End Mini Anime
+              </h3>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-1 truncate">
+                Madhouse, 2023, 12 episodes
+              </p>
+</div>
+<span class="material-symbols-outlined text-[20px] text-outline shrink-0" data-icon="chevron_right">chevron_right</span>
+</a>
+<a class="flex items-center gap-3.5 px-5 py-3.5 border-b border-outline-variant/40 hover:bg-surface-container-low active:bg-surface-container transition-colors min-h-[88px]" href="#frieren-s2">
+<div class="w-14 aspect-[2/3] rounded-lg overflow-hidden bg-surface-container shrink-0">
+<img alt="Frieren: Beyond Journey's End Season 2 poster" class="w-full h-full object-cover" src="https://lh3.googleusercontent.com/aida-public/AB6AXuAicBDqf1FoBKq1SW4_L0Km5X-VAvq-lFCva2j62KytdfNfh8JH5pkxroOoUzBJkwJML35nd-YywNmJGMXwLD4UAabCDffD2KbiqijnIK63bh4aM0Yey7sgXTLhM4y9wvwm48p1DLXucrHdRJb4KpcMVgWsH8KXRJM3rQfsrVo04utqVwr9zUzxa15evLkP2ZhKwlBDvVVIV7IAYOJ9fAUPJSF_2Thk-aLr_AxZvN5yBD35DHK5yk1WWHJ17_Jf"/>
+</div>
+<div class="flex-1 min-w-0">
+<h3 class="font-body-lg text-body-lg font-medium text-on-surface leading-snug line-clamp-2">
+                Frieren: Beyond Journey's End Season 2
+              </h3>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-1 truncate">
+                Upcoming, Madhouse
+              </p>
+</div>
+<span class="material-symbols-outlined text-[20px] text-outline shrink-0" data-icon="chevron_right">chevron_right</span>
+</a>
+</div>
+</section>
+</main>
+<footer class="w-full h-7 bg-surface-container-lowest flex items-center justify-center shrink-0">
+<div class="w-[108px] h-1 rounded-full bg-on-surface/80"></div>
+</footer>
+</div>
+<script>
+    const searchInput = document.getElementById('search-input');
+    const clearBtn = document.getElementById('clear-btn');
+    const filterChips = document.querySelectorAll('.filter-chip');
+    const recentTokens = document.querySelectorAll('.recent-token');
+
+    clearBtn.addEventListener('click', () => {
+      searchInput.value = '';
+      searchInput.focus();
+    });
+
+    filterChips.forEach(chip => {
+      chip.addEventListener('click', () => {
+        const isActive = chip.classList.contains('border-primary-container');
+        if (isActive) {
+          chip.classList.remove('border-primary-container', 'text-primary');
+          chip.classList.add('border-outline-variant/60', 'text-on-surface-variant');
+        } else {
+          chip.classList.remove('border-outline-variant/60', 'text-on-surface-variant');
+          chip.classList.add('border-primary-container', 'text-primary');
+        }
+      });
+    });
+
+    recentTokens.forEach(token => {
+      token.addEventListener('click', () => {
+        searchInput.value = token.textContent.trim();
+        searchInput.focus();
+      });
+    });
+  </script>
+</body></html>

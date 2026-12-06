@@ -1,0 +1,53 @@
+{
+  "name": "Cinematic Noir",
+  "stitchDesignSystemId": "dd216b4510d9432499bdf3e87ecef9d1",
+  "stitchProjectId": "871081121855311648",
+  "colors": {
+    "canvas": "#090B0F",
+    "surface": "#14171D",
+    "surfaceElevated": "#1E2024",
+    "divider": "#24262B",
+    "accent": "#D4B475",
+    "onAccent": "#090B0F",
+    "textPrimary": "#F4F3EF",
+    "textSecondary": "#A5A6AD",
+    "error": "#FFB4AB",
+    "errorContainer": "#93000A"
+  },
+  "typography": {
+    "fontFamily": "Manrope",
+    "tabularNumerals": true,
+    "scale": {
+      "displayLargeMobile": { "sizeSp": 32, "lineHeightSp": 38, "weight": 700, "letterSpacingEm": -0.025 },
+      "headlineLarge": { "sizeSp": 28, "lineHeightSp": 34, "weight": 600, "letterSpacingEm": -0.02 },
+      "headlineMedium": { "sizeSp": 22, "lineHeightSp": 28, "weight": 600, "letterSpacingEm": -0.015 },
+      "headlineSmall": { "sizeSp": 18, "lineHeightSp": 24, "weight": 600, "letterSpacingEm": -0.01 },
+      "bodyLarge": { "sizeSp": 16, "lineHeightSp": 24, "weight": 400 },
+      "bodyMedium": { "sizeSp": 14, "lineHeightSp": 20, "weight": 400 },
+      "bodySmall": { "sizeSp": 12, "lineHeightSp": 18, "weight": 400 },
+      "labelLarge": { "sizeSp": 14, "lineHeightSp": 20, "weight": 500 },
+      "labelMedium": { "sizeSp": 12, "lineHeightSp": 16, "weight": 500 }
+    }
+  },
+  "spacingDp": {
+    "xs": 4,
+    "sm": 8,
+    "md": 16,
+    "lg": 24,
+    "xl": 32,
+    "outerMarginPhone": 20,
+    "gutterPhone": 16,
+    "minTouchTarget": 48
+  },
+  "shapesDp": {
+    "control": 8,
+    "poster": 8,
+    "sheetTop": 16,
+    "progressTrackHeight": 3
+  },
+  "motionMs": {
+    "fast": 160,
+    "standard": 220,
+    "easing": "cubic-bezier(0.22, 1, 0.36, 1)"
+  }
+}
