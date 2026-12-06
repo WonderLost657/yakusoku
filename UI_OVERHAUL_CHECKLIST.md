@@ -14,9 +14,9 @@ Streaming-only scope: exclude episode download buttons, indicators, queues, down
 | 03 | Explore (`fe6bd3f321b54ce3945ef305998bd7e5`) | Group 1 | implemented | pending | verified (unit) | - | - |
 | 04 | Search — Active, Suggestions & Results (`d9ce0c3905c84650b837abeb0a976ce8`) | Group 1 | implemented | pending | verified (unit) | - | - |
 | 05 | Search — Loading, Empty & Error States (`218bc2d104a64a55ad4034fe3bf5b6ff`) | Group 1 | implemented | pending | verified (unit) | - | - |
-| 06 | Library (`bf2cfde6bea14fa7bc6a9cd4a0ae73a3`) | Group 2 | pending | pending | pending | - | Status filter mapping vs custom categories |
-| 07 | Library — Selection & Bulk Management (`b85bae9fcdbf4f11874838c8805cae39`) | Group 2 | pending | pending | pending | - | Bulk watch-status mutation vs categories |
-| 08 | Schedule (`1817fef146a64a849cfddacfb5b19d57`) | Group 2 | pending | pending | pending | - | - |
+| 06 | Library (`bf2cfde6bea14fa7bc6a9cd4a0ae73a3`) | Group 2 | implemented | pending | verified (unit) | - | Status filter mapping vs custom categories |
+| 07 | Library — Selection & Bulk Management (`b85bae9fcdbf4f11874838c8805cae39`) | Group 2 | implemented | pending | verified (unit) | - | Bulk watch-status mutation vs categories |
+| 08 | Schedule (`1817fef146a64a849cfddacfb5b19d57`) | Group 2 | implemented | pending | verified (unit) | - | - |
 | 09 | Video Player — Controls Visible (`a0bb9eab6b5e4c82a1285d070f81e5a2`) | Group 3 | pending | pending | pending | - | - |
 | 10 | Video Player — Hidden, Buffering & Error (`91d6268d6aa243e4b692e179c27a614c`) | Group 3 | pending | pending | pending | - | - |
 | 11 | Video Player — Track & Settings Sheets (`7ae05b2666044f69ba11e61873cac298`) | Group 3 | pending | pending | pending | - | - |

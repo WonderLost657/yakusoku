@@ -1,12 +1,11 @@
 package eu.kanade.tachiyomi.ui.library.anime
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.graphics.ExperimentalAnimationGraphicsApi
-import androidx.compose.animation.graphics.res.animatedVectorResource
-import androidx.compose.animation.graphics.res.rememberAnimatedVectorPainter
-import androidx.compose.animation.graphics.vector.AnimatedImageVector
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.VideoLibrary
+import androidx.compose.material.icons.outlined.VideoLibrary
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -60,19 +59,16 @@ import uy.kohesive.injekt.injectLazy
 
 data object AnimeLibraryTab : Tab {
 
-    @OptIn(ExperimentalAnimationGraphicsApi::class)
     override val options: TabOptions
         @Composable
         get() {
             val title = MR.strings.label_library
             val isSelected = LocalTabNavigator.current.current.key == key
-            val image = AnimatedImageVector.animatedVectorResource(
-                R.drawable.anim_animelibrary_leave,
-            )
+            val icon = if (isSelected) Icons.Filled.VideoLibrary else Icons.Outlined.VideoLibrary
             return TabOptions(
-                index = 3u,
+                index = 2u,
                 title = stringResource(title),
-                icon = rememberAnimatedVectorPainter(image, isSelected),
+                icon = androidx.compose.ui.graphics.vector.rememberVectorPainter(icon),
             )
         }
 
@@ -111,6 +107,7 @@ data object AnimeLibraryTab : Tab {
         }
 
         val defaultTitle = stringResource(MR.strings.label_library)
+        val displayModeState = remember { screenModel.getDisplayMode() }
 
         Scaffold(
             topBar = { scrollBehavior ->
@@ -154,6 +151,14 @@ data object AnimeLibraryTab : Tab {
                     searchQuery = state.searchQuery,
                     onSearchQueryChange = screenModel::search,
                     scrollBehavior = scrollBehavior.takeIf { !tabVisible }, // For scroll overlay when no tab
+                    isListDisplayMode = displayModeState.value == tachiyomi.domain.library.model.LibraryDisplayMode.List,
+                    onToggleDisplayMode = {
+                        displayModeState.value = if (displayModeState.value == tachiyomi.domain.library.model.LibraryDisplayMode.List) {
+                            tachiyomi.domain.library.model.LibraryDisplayMode.CompactGrid
+                        } else {
+                            tachiyomi.domain.library.model.LibraryDisplayMode.List
+                        }
+                    },
                 )
             },
             bottomBar = {

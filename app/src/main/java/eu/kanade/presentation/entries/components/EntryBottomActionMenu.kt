@@ -203,7 +203,7 @@ fun EntryBottomActionMenu(
                         onClick = onMarkPreviousAsViewedClicked,
                     )
                 }
-                if (onDownloadClicked != null) {
+                if (isManga && onDownloadClicked != null) {
                     Button(
                         title = stringResource(MR.strings.action_download),
                         icon = Icons.Outlined.Download,
@@ -259,7 +259,7 @@ private fun RowScope.Button(
     )
     Column(
         modifier = Modifier
-            .size(48.dp)
+            .size(width = 64.dp, height = 56.dp)
             .weight(animatedWeight)
             .combinedClickable(
                 interactionSource = null,
@@ -273,19 +273,25 @@ private fun RowScope.Button(
         Icon(
             imageVector = icon,
             contentDescription = title,
+            tint = if (toConfirm) {
+                eu.kanade.presentation.theme.CinematicTokens.AccentGold
+            } else {
+                eu.kanade.presentation.theme.CinematicTokens.TextPrimary
+            },
         )
-        AnimatedVisibility(
-            visible = toConfirm,
-            enter = expandVertically(expandFrom = Alignment.Top) + fadeIn(),
-            exit = shrinkVertically(shrinkTowards = Alignment.Top) + fadeOut(),
-        ) {
-            Text(
-                text = title,
-                overflow = TextOverflow.Visible,
-                maxLines = 1,
-                style = MaterialTheme.typography.labelSmall,
-            )
-        }
+        Text(
+            text = title,
+            overflow = TextOverflow.Ellipsis,
+            maxLines = 1,
+            style = MaterialTheme.typography.labelSmall.copy(
+                color = if (toConfirm) {
+                    eu.kanade.presentation.theme.CinematicTokens.AccentGold
+                } else {
+                    eu.kanade.presentation.theme.CinematicTokens.TextSecondary
+                },
+            ),
+            modifier = Modifier.padding(top = 3.dp, start = 2.dp, end = 2.dp),
+        )
         content?.invoke()
     }
 }
@@ -315,16 +321,16 @@ fun LibraryBottomActionMenu(
         val scope = rememberCoroutineScope()
         Surface(
             modifier = modifier,
-            shape = MaterialTheme.shapes.large.copy(
-                bottomEnd = ZeroCornerSize,
-                bottomStart = ZeroCornerSize,
+            shape = androidx.compose.foundation.shape.RoundedCornerShape(
+                topStart = 16.dp,
+                topEnd = 16.dp,
             ),
-            color = eu.kanade.presentation.theme.CinematicTokens.GlassSurface,
+            color = eu.kanade.presentation.theme.CinematicTokens.Surface,
             border = androidx.compose.foundation.BorderStroke(
                 1.dp,
-                eu.kanade.presentation.theme.CinematicTokens.specularBorderBrush(0.35f, 0.08f),
+                eu.kanade.presentation.theme.CinematicTokens.Divider,
             ),
-            shadowElevation = eu.kanade.presentation.theme.CinematicTokens.ElevationModal,
+            shadowElevation = 0.dp,
         ) {
             val haptic = LocalHapticFeedback.current
             val confirm = remember { mutableStateListOf(false, false, false, false, false) }
@@ -369,7 +375,7 @@ fun LibraryBottomActionMenu(
                     onLongClick = { onLongClickItem(2) },
                     onClick = onMarkAsUnviewedClicked,
                 )
-                if (onDownloadClicked != null) {
+                if (isManga && onDownloadClicked != null) {
                     var downloadExpanded by remember { mutableStateOf(false) }
                     Button(
                         title = stringResource(MR.strings.action_download),

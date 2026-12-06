@@ -68,6 +68,7 @@ data class ScheduleState(
     val episodes: List<ScheduleEpisodeItem> = emptyList(),
     val premieres: List<ScheduleEpisodeItem> = emptyList(),
     val notificationsEnabled: Boolean = false,
+    val inLibraryOnly: Boolean = false,
 ) {
     val selectedDayIndex: Int?
         get() {
@@ -175,7 +176,21 @@ class ScheduleScreenModel(
 
     fun selectToday() {
         val today = LocalDate.now(zoneId)
+        val days = generateWeekDays(today)
+        mutableState.update { it.copy(days = days) }
         selectDate(today)
+    }
+
+    fun setInLibraryOnly(inLibraryOnly: Boolean) {
+        mutableState.update { it.copy(inLibraryOnly = inLibraryOnly) }
+    }
+
+    fun shiftWeek(weeks: Long) {
+        val anchor = state.value.days.firstOrNull()?.date ?: LocalDate.now(zoneId)
+        val shiftedAnchor = anchor.plusWeeks(weeks)
+        val days = generateWeekDays(shiftedAnchor)
+        mutableState.update { it.copy(days = days) }
+        selectDate(shiftedAnchor)
     }
 
     fun selectDate(date: LocalDate) {

@@ -254,7 +254,7 @@ object CinematicTokens {
     val CompactIconSurface: Dp = 36.dp
     val CompactIcon: Dp = 20.dp
     val CompactChipHeight: Dp = 34.dp
-    val DateCellWidth: Dp = 44.dp
+    val DateCellWidth: Dp = 60.dp
     val DateCellHeight: Dp = 54.dp
     val CompactCardRadius: Dp = RadiusCard
     val CompactCardPadding: Dp = SpacingSmall

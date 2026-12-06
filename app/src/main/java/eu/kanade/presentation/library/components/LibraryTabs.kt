@@ -1,5 +1,6 @@
 package eu.kanade.presentation.library.components
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,6 +27,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.category.visualName
+import eu.kanade.presentation.theme.CinematicTokens
 import tachiyomi.domain.category.model.Category
 
 @Composable
@@ -45,7 +47,7 @@ internal fun LibraryTabs(
         }
     }
 
-    Column {
+    Column(modifier = Modifier.background(CinematicTokens.Canvas)) {
         LazyRow(
             state = listState,
             modifier = Modifier.fillMaxWidth().selectableGroup(),
@@ -53,7 +55,6 @@ internal fun LibraryTabs(
         ) {
             itemsIndexed(categories, key = { _, category -> category.id }) { index, category ->
                 val selected = currentPageIndex == index
-                val colors = MaterialTheme.colorScheme
                 Box(
                     modifier = Modifier
                         .selectable(selected, role = Role.Tab, onClick = { onTabItemClick(index) })
@@ -67,15 +68,15 @@ internal fun LibraryTabs(
                     ) {
                         Text(
                             text = category.visualName,
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                            color = if (selected) colors.primary else colors.onSurface,
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                            color = if (selected) CinematicTokens.AccentGold else CinematicTokens.TextSecondary,
                         )
                         getNumberOfItemsForCategory(category)?.let { count ->
                             Text(
                                 text = count.toString(),
                                 style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
-                                color = colors.onSurfaceVariant,
+                                color = CinematicTokens.TextSecondary,
                             )
                         }
                     }
@@ -83,12 +84,12 @@ internal fun LibraryTabs(
                         HorizontalDivider(
                             modifier = Modifier.align(Alignment.BottomCenter),
                             thickness = 2.dp,
-                            color = if (selected) colors.primary else Color.Transparent,
+                            color = if (selected) CinematicTokens.AccentGold else Color.Transparent,
                         )
                     }
                 }
             }
         }
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        HorizontalDivider(color = CinematicTokens.Divider)
     }
 }

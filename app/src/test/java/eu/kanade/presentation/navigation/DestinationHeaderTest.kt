@@ -86,13 +86,13 @@ class DestinationHeaderTest {
         compose.onNode(hasSetTextAction()).assertExists(); noSettings()
     }
     @Test fun scheduleHeaderRetainsControlsWithoutSettings() {
-        val calls = IntArray(3)
-        compose.setContent { MaterialTheme { ScheduleHeader(false, false, { calls[0]++ }, { calls[1]++ }, { calls[2]++ }) } }
+        var inLibraryOnly = false
+        compose.setContent { MaterialTheme { ScheduleHeader(inLibraryOnly = inLibraryOnly, onSelectInLibraryOnly = { inLibraryOnly = it }) } }
         compose.onNodeWithText("Schedule").assertIsDisplayed(); noSettings()
-        compose.onNodeWithText("Today", ignoreCase = true).performClick()
-        compose.onNodeWithContentDescription("Select date").performClick()
-        compose.onNodeWithContentDescription("Upcoming episode notifications").performClick()
-        assertArrayEquals(intArrayOf(1, 1, 1), calls)
+        compose.onNodeWithText("In library").performClick()
+        assertTrue(inLibraryOnly)
+        compose.onNodeWithText("All airing").performClick()
+        assertFalse(inLibraryOnly)
     }
     private object Root : Screen { @Composable override fun Content() {} }
     @Test fun homeSearchPushesSearchRouteAndBackReturnsHome() {

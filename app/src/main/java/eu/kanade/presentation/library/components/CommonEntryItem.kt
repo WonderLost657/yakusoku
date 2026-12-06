@@ -16,8 +16,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
@@ -51,8 +53,8 @@ import tachiyomi.presentation.core.util.selectedBackground
 import tachiyomi.domain.entries.EntryCover as EntryCoverModel
 
 object CommonEntryItemDefaults {
-    val GridHorizontalSpacer = 4.dp
-    val GridVerticalSpacer = 4.dp
+    val GridHorizontalSpacer = 12.dp
+    val GridVerticalSpacer = 20.dp
 
     @Suppress("ConstPropertyName")
     const val BrowseFavoriteCoverAlpha = 0.34f
@@ -330,6 +332,117 @@ private fun Modifier.selectedOutline(
 ) = drawBehind { if (isSelected) drawRect(color = color) }
 
 /**
+ * Cinematic Noir library grid card: clean 2:3 poster (zero overlaid corner badges),
+ * thin 3dp accent progress bar directly below, title, and tabular episode/language metadata.
+ */
+@Composable
+fun CinematicLibraryGridItem(
+    coverData: EntryCoverModel,
+    title: String?,
+    subtitle: String?,
+    progressFraction: Float?,
+    isSelected: Boolean,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val pressSource = androidx.compose.runtime.remember { MutableInteractionSource() }
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .cinematicPressFeedback(pressSource)
+            .combinedClickable(
+                interactionSource = pressSource,
+                indication = null,
+                onClick = onClick,
+                onLongClick = onLongClick,
+            ),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(2f / 3f)
+                .clip(CinematicTokens.ShapeCard)
+                .background(CinematicTokens.Surface)
+                .then(
+                    if (isSelected) {
+                        Modifier.border(1.5.dp, CinematicTokens.AccentGold, CinematicTokens.ShapeCard)
+                    } else {
+                        Modifier
+                    },
+                ),
+        ) {
+            ItemCover.Book(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .alpha(if (isSelected) GRID_SELECTED_COVER_ALPHA else 1f),
+                data = coverData,
+            )
+            if (isSelected) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(6.dp)
+                        .size(22.dp)
+                        .clip(CircleShape)
+                        .background(CinematicTokens.AccentGold),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Check,
+                        contentDescription = null,
+                        tint = CinematicTokens.OnAccent,
+                        modifier = Modifier.size(14.dp),
+                    )
+                }
+            }
+        }
+        if (progressFraction != null) {
+            Box(
+                modifier = Modifier
+                    .padding(top = 8.dp)
+                    .fillMaxWidth()
+                    .height(3.dp)
+                    .clip(CinematicTokens.ShapePill)
+                    .background(CinematicTokens.Divider),
+            ) {
+                if (progressFraction > 0f) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxHeight()
+                            .fillMaxWidth(progressFraction.coerceIn(0f, 1f))
+                            .background(CinematicTokens.AccentGold),
+                    )
+                }
+            }
+        }
+        if (title != null) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.labelMedium.copy(
+                    color = CinematicTokens.TextPrimary,
+                ),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = 6.dp),
+            )
+        }
+        if (!subtitle.isNullOrBlank()) {
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall.copy(
+                    color = CinematicTokens.TextSecondary,
+                    fontFeatureSettings = "tnum",
+                ),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = 2.dp),
+            )
+        }
+    }
+}
+
+/**
  * Layout of list item.
  */
 @Composable
@@ -345,54 +458,127 @@ fun EntryListItem(
     entries: Int = 0,
     containerHeight: Int = 0,
     modifier: Modifier = Modifier,
+    subtitle: String? = null,
+    inSelectionMode: Boolean = false,
 ) {
     val pressSource = androidx.compose.runtime.remember { MutableInteractionSource() }
-    Row(
-        modifier = modifier.cinematicPressFeedback(pressSource)
-            .selectedBackground(isSelected)
-            .height(
-                when (entries) {
-                    0 -> 76.dp
-                    else -> {
-                        val density = LocalDensity.current
-                        with(density) { (containerHeight / entries).toDp() } - (3 / entries).dp
+    val rowBg = when {
+        isSelected -> CinematicTokens.Surface
+        inSelectionMode -> CinematicTokens.Surface.copy(alpha = 0.65f)
+        else -> Color.Transparent
+    }
+    val borderMod = when {
+        isSelected -> Modifier.border(1.dp, CinematicTokens.AccentGold.copy(alpha = 0.8f), CinematicTokens.ShapeCard)
+        inSelectionMode -> Modifier.border(1.dp, CinematicTokens.Divider.copy(alpha = 0.5f), CinematicTokens.ShapeCard)
+        else -> Modifier
+    }
+    val rowPadding = if (inSelectionMode || isSelected) {
+        Modifier.padding(horizontal = 16.dp, vertical = 5.dp)
+    } else {
+        Modifier
+    }
+    Column(modifier = modifier.then(rowPadding)) {
+        Row(
+            modifier = Modifier
+                .cinematicPressFeedback(pressSource)
+                .clip(if (inSelectionMode || isSelected) CinematicTokens.ShapeCard else RoundedCornerShape(0.dp))
+                .background(rowBg)
+                .then(borderMod)
+                .height(
+                    when {
+                        entries > 0 -> {
+                            val density = LocalDensity.current
+                            with(density) { (containerHeight / entries).toDp() } - (3 / entries).dp
+                        }
+                        inSelectionMode || isSelected -> 74.dp
+                        else -> 76.dp
+                    },
+                )
+                .combinedClickable(
+                    interactionSource = pressSource,
+                    indication = androidx.compose.foundation.LocalIndication.current,
+                    onClick = onClick,
+                    onLongClick = onLongClick,
+                )
+                .padding(
+                    horizontal = if (inSelectionMode || isSelected) 10.dp else 16.dp,
+                    vertical = 8.dp,
+                ),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            ItemCover.Book(
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .alpha(if (!isSelected && inSelectionMode) 0.65f else coverAlpha),
+                data = coverData,
+                showFeedback = false,
+            )
+            Column(
+                modifier = Modifier
+                    .padding(horizontal = 12.dp)
+                    .weight(1f),
+            ) {
+                Text(
+                    text = title,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.titleSmall.copy(color = CinematicTokens.TextPrimary),
+                )
+                if (!subtitle.isNullOrBlank()) {
+                    Text(
+                        text = subtitle,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            color = CinematicTokens.TextSecondary,
+                            fontFeatureSettings = "tnum",
+                        ),
+                        modifier = Modifier.padding(top = 2.dp),
+                    )
+                }
+            }
+            if (!inSelectionMode && !isSelected) {
+                BadgeGroup(content = badge)
+                if (coverData is tachiyomi.domain.entries.anime.model.AnimeCover) {
+                    eu.kanade.presentation.feedback.LocalFeedbackMenu(coverData.animeId)
+                }
+                if (onClickContinueViewing != null) {
+                    ContinueViewingButton(
+                        size = ContinueViewingButtonSizeSmall,
+                        iconSize = ContinueViewingButtonIconSizeSmall,
+                        onClick = onClickContinueViewing,
+                        modifier = Modifier.padding(start = ContinueViewingButtonListSpacing),
+                    )
+                }
+            } else {
+                Box(
+                    modifier = Modifier
+                        .size(24.dp)
+                        .clip(CircleShape)
+                        .then(
+                            if (isSelected) {
+                                Modifier.background(CinematicTokens.AccentGold)
+                            } else {
+                                Modifier.border(1.5.dp, CinematicTokens.TextSecondary, CircleShape)
+                            },
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (isSelected) {
+                        Icon(
+                            imageVector = Icons.Filled.Check,
+                            contentDescription = null,
+                            tint = CinematicTokens.OnAccent,
+                            modifier = Modifier.size(16.dp),
+                        )
                     }
-                },
-            )
-            .combinedClickable(
-                interactionSource = pressSource,
-                indication = androidx.compose.foundation.LocalIndication.current,
-                onClick = onClick,
-                onLongClick = onLongClick,
-            )
-            .padding(horizontal = 16.dp, vertical = 3.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        ItemCover.Book(
-            modifier = Modifier
-                .fillMaxHeight()
-                .alpha(coverAlpha),
-            data = coverData,
-            showFeedback = false,
-        )
-        Text(
-            text = title,
-            modifier = Modifier
-                .padding(horizontal = 16.dp)
-                .weight(1f),
-            overflow = TextOverflow.Ellipsis,
-            style = MaterialTheme.typography.bodyMedium,
-        )
-        BadgeGroup(content = badge)
-        if (coverData is tachiyomi.domain.entries.anime.model.AnimeCover) {
-            eu.kanade.presentation.feedback.LocalFeedbackMenu(coverData.animeId)
+                }
+            }
         }
-        if (onClickContinueViewing != null) {
-            ContinueViewingButton(
-                size = ContinueViewingButtonSizeSmall,
-                iconSize = ContinueViewingButtonIconSizeSmall,
-                onClick = onClickContinueViewing,
-                modifier = Modifier.padding(start = ContinueViewingButtonListSpacing),
+        if (!inSelectionMode && !isSelected) {
+            androidx.compose.material3.HorizontalDivider(
+                color = CinematicTokens.Divider,
+                modifier = Modifier.padding(horizontal = 16.dp),
             )
         }
     }

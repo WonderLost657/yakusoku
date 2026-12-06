@@ -48,9 +48,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.ChevronLeft
+import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Today
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -103,7 +108,7 @@ data object ScheduleTab : Tab {
             val isSelected = LocalTabNavigator.current.current.key == key
             val icon = if (isSelected) Icons.Filled.CalendarMonth else Icons.Outlined.CalendarMonth
             return TabOptions(
-                index = 1u,
+                index = 3u,
                 title = stringResource(AYMR.strings.label_schedule),
                 icon = rememberVectorPainter(icon),
             )
@@ -131,28 +136,83 @@ data object ScheduleTab : Tab {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background)
+                .background(CinematicTokens.Canvas)
                 .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)),
         ) {
             ScheduleHeader(
-                isToday = state.isToday,
-                notificationsEnabled = state.notificationsEnabled,
-                onToday = screenModel::selectToday,
-                onSelectDate = { showDatePicker = true },
-                onNotifications = { showNotificationDialog = true },
+                inLibraryOnly = state.inLibraryOnly,
+                onSelectInLibraryOnly = screenModel::setInLibraryOnly,
             )
 
-            // Day Selector Tabs
+            // Weekly calendar strip with week navigation arrows
             if (state.days.isNotEmpty()) {
-                ScheduleDayTabs(
-                    days = state.days,
-                    selectedDate = state.selectedDate,
-                    today = java.time.LocalDate.now(screenModel.zoneId),
-                    onSelectDate = { screenModel.selectDate(it) },
-                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 4.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    CinematicIconButton(
+                        icon = Icons.Outlined.ChevronLeft,
+                        contentDescription = "Previous week",
+                        onClick = { screenModel.shiftWeek(-1) },
+                        size = 36.dp,
+                        iconSize = 20.dp,
+                    )
+                    ScheduleDayTabs(
+                        days = state.days,
+                        selectedDate = state.selectedDate,
+                        today = java.time.LocalDate.now(screenModel.zoneId),
+                        onSelectDate = { screenModel.selectDate(it) },
+                        modifier = Modifier.weight(1f),
+                    )
+                    CinematicIconButton(
+                        icon = Icons.Outlined.ChevronRight,
+                        contentDescription = "Next week",
+                        onClick = { screenModel.shiftWeek(1) },
+                        size = 36.dp,
+                        iconSize = 20.dp,
+                    )
+                }
+                HorizontalDivider(color = CinematicTokens.Divider)
             }
 
-            ScheduleDateHeading(date = state.selectedDate, zoneId = screenModel.zoneId)
+            ScheduleDateHeading(
+                date = state.selectedDate,
+                zoneId = screenModel.zoneId,
+                trailing = {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        if (!state.isToday) {
+                            CinematicIconButton(
+                                icon = Icons.Outlined.Today,
+                                contentDescription = stringResource(AYMR.strings.action_return_to_today),
+                                onClick = screenModel::selectToday,
+                                tint = CinematicTokens.AccentGold,
+                                size = 36.dp,
+                                iconSize = 18.dp,
+                            )
+                        }
+                        CinematicIconButton(
+                            icon = Icons.Outlined.CalendarMonth,
+                            contentDescription = stringResource(AYMR.strings.action_select_date),
+                            onClick = { showDatePicker = true },
+                            size = 36.dp,
+                            iconSize = 18.dp,
+                        )
+                        CinematicIconButton(
+                            icon = if (state.notificationsEnabled) Icons.Filled.NotificationsActive else Icons.Outlined.Notifications,
+                            contentDescription = stringResource(AYMR.strings.pref_airing_notifications),
+                            onClick = { showNotificationDialog = true },
+                            tint = if (state.notificationsEnabled) CinematicTokens.AccentGold else CinematicTokens.TextSecondary,
+                            size = 36.dp,
+                            iconSize = 18.dp,
+                        )
+                    }
+                },
+            )
 
             // Main Content Area
             Box(modifier = Modifier.fillMaxSize()) {
@@ -179,6 +239,12 @@ data object ScheduleTab : Tab {
                     label = "schedule_date_transition",
                     modifier = Modifier.fillMaxSize(),
                 ) { _ ->
+                    val visiblePremieres = remember(state.premieres, state.inLibraryOnly, libraryIds) {
+                        if (state.inLibraryOnly) state.premieres.filter { it.mediaId in libraryIds } else state.premieres
+                    }
+                    val visibleEpisodes = remember(state.episodes, state.inLibraryOnly, libraryIds) {
+                        if (state.inLibraryOnly) state.episodes.filter { it.mediaId in libraryIds } else state.episodes
+                    }
                     when {
                         state.isLoading -> {
                             ScheduleLoadingSkeleton()
@@ -189,28 +255,39 @@ data object ScheduleTab : Tab {
                                 onRetry = { screenModel.retry() },
                             )
                         }
-                        state.episodes.isEmpty() && state.premieres.isEmpty() -> {
-                            ScheduleEmptyState(
-                                onReturnToToday = if (!state.isToday) {
-                                    { screenModel.selectToday() }
-                                } else {
-                                    null
-                                },
-                            )
+                        visibleEpisodes.isEmpty() && visiblePremieres.isEmpty() -> {
+                            if (state.inLibraryOnly && (state.episodes.isNotEmpty() || state.premieres.isNotEmpty())) {
+                                eu.kanade.presentation.theme.CinematicEmptyState(
+                                    title = "No library anime airing",
+                                    subtitle = "None of your saved titles broadcast on this date.",
+                                    icon = Icons.Outlined.CalendarMonth,
+                                    actionText = "Show all airing",
+                                    onActionClick = { screenModel.setInLibraryOnly(false) },
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                            } else {
+                                ScheduleEmptyState(
+                                    onReturnToToday = if (!state.isToday) {
+                                        { screenModel.selectToday() }
+                                    } else {
+                                        null
+                                    },
+                                )
+                            }
                         }
                         else -> {
                             LazyColumn(
                                 modifier = Modifier.fillMaxSize(),
                             ) {
                                 // Premieres section
-                                if (state.premieres.isNotEmpty()) {
+                                if (visiblePremieres.isNotEmpty()) {
                                     item(key = "premieres_header") {
                                         ScheduleSectionHeader(
                                             title = stringResource(AYMR.strings.schedule_premieres_title),
                                         )
                                     }
                                     items(
-                                        items = state.premieres,
+                                        items = visiblePremieres,
                                         key = { "prem_${it.id}" },
                                     ) { item ->
                                         ScheduleEpisodeCard(
@@ -222,14 +299,14 @@ data object ScheduleTab : Tab {
                                 }
 
                                 // Upcoming episodes section
-                                if (state.episodes.isNotEmpty()) {
+                                if (visibleEpisodes.isNotEmpty()) {
                                     item(key = "episodes_header") {
                                         ScheduleSectionHeader(
                                             title = stringResource(AYMR.strings.schedule_episodes_title),
                                         )
                                     }
                                     items(
-                                        items = state.episodes,
+                                        items = visibleEpisodes,
                                         key = { "ep_${it.id}" },
                                     ) { item ->
                                         ScheduleEpisodeCard(
@@ -273,46 +350,64 @@ data object ScheduleTab : Tab {
 /** Schedule owns its single contextual header; the destination applies system insets. */
 @Composable
 internal fun ScheduleHeader(
-    isToday: Boolean,
-    notificationsEnabled: Boolean,
-    onToday: () -> Unit,
-    onSelectDate: () -> Unit,
-    onNotifications: () -> Unit,
+    inLibraryOnly: Boolean,
+    onSelectInLibraryOnly: (Boolean) -> Unit,
 ) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Schedule", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-                // "Return to Today" button when a different date is selected
-                if (!isToday) {
-                    CinematicSecondaryButton(
-                        text = stringResource(AYMR.strings.action_return_to_today),
-                        icon = Icons.Outlined.Today,
-                        onClick = onToday,
-                        shape = CinematicTokens.ShapePill,
-                        contentPadding = androidx.compose.foundation.layout.PaddingValues(
-                            horizontal = 12.dp,
-                            vertical = 6.dp,
-                        ),
-                    )
-                }
-
-                // Calendar date picker dialog launcher
-                CinematicIconButton(
-                    icon = Icons.Outlined.CalendarMonth,
-                    contentDescription = stringResource(AYMR.strings.action_select_date),
-                    onClick = onSelectDate,
-                    size = CinematicTokens.CompactIconSurface,
-                    iconSize = 18.dp,
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text(
+            text = "Schedule",
+            style = MaterialTheme.typography.headlineMedium.copy(
+                fontWeight = FontWeight.Bold,
+                color = CinematicTokens.TextPrimary,
+            ),
+            modifier = Modifier.weight(1f),
+        )
+        Surface(
+            color = CinematicTokens.Surface,
+            shape = CinematicTokens.ShapeCard,
+            border = BorderStroke(1.dp, CinematicTokens.Divider),
+        ) {
+            Row(modifier = Modifier.padding(2.dp)) {
+                ScheduleFilterSegment(
+                    label = "All airing",
+                    selected = !inLibraryOnly,
+                    onClick = { onSelectInLibraryOnly(false) },
                 )
-
-                // Notification preference & info dialog launcher
-                CinematicIconButton(
-                    icon = if (notificationsEnabled) Icons.Filled.NotificationsActive else Icons.Outlined.Notifications,
-                    contentDescription = stringResource(AYMR.strings.pref_airing_notifications),
-                    onClick = onNotifications,
-                    tint = if (notificationsEnabled) MaterialTheme.colorScheme.primaryContainer else CinematicTokens.TextSecondary,
-                    size = CinematicTokens.CompactIconSurface,
-                    iconSize = 18.dp,
+                ScheduleFilterSegment(
+                    label = "In library",
+                    selected = inLibraryOnly,
+                    onClick = { onSelectInLibraryOnly(true) },
                 )
             }
+        }
+    }
+}
 
+@Composable
+private fun ScheduleFilterSegment(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    Surface(
+        onClick = onClick,
+        color = if (selected) CinematicTokens.AccentGold else androidx.compose.ui.graphics.Color.Transparent,
+        shape = RoundedCornerShape(6.dp),
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium.copy(
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                color = if (selected) CinematicTokens.OnAccent else CinematicTokens.TextSecondary,
+            ),
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+            maxLines = 1,
+        )
+    }
 }

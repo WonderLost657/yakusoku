@@ -51,9 +51,20 @@ internal fun AnimeLibraryList(
             contentType = { "anime_library_list_item" },
         ) { libraryItem ->
             val anime = libraryItem.libraryAnime.anime
+            val progress = libraryItem.libraryAnime
+            val subtitle = buildList {
+                if (progress.totalCount > 0L) {
+                    add("${progress.seenCount}/${progress.totalCount}")
+                }
+                if (libraryItem.sourceLanguage.isNotBlank()) {
+                    add(libraryItem.sourceLanguage)
+                }
+            }.joinToString(" · ").ifBlank { null }
             EntryListItem(
                 isSelected = selection.fastAny { it.id == libraryItem.libraryAnime.id },
+                inSelectionMode = selection.isNotEmpty(),
                 title = anime.title,
+                subtitle = subtitle,
                 coverData = AnimeCover(
                     animeId = anime.id,
                     sourceId = anime.source,
@@ -61,20 +72,7 @@ internal fun AnimeLibraryList(
                     url = anime.thumbnailUrl,
                     lastModified = anime.coverLastModified,
                 ),
-                badge = {
-                    val progress = libraryItem.libraryAnime
-                    if (progress.totalCount > 0L) {
-                        Text(
-                            text = "${progress.seenCount} of ${progress.totalCount} watched",
-                            style = eu.kanade.presentation.theme.CinematicTokens.BodySmallStyle.copy(fontFeatureSettings = "tnum"),
-                            color = eu.kanade.presentation.theme.CinematicTokens.TextSecondary,
-                        )
-                    }
-                    LanguageBadge(
-                        isLocal = libraryItem.isLocal,
-                        sourceLanguage = libraryItem.sourceLanguage,
-                    )
-                },
+                badge = {},
                 onLongClick = { onLongClick(libraryItem.libraryAnime) },
                 onClick = { onClick(libraryItem.libraryAnime) },
                 onClickContinueViewing = if (onClickContinueWatching != null && libraryItem.libraryAnime.unseenCount > 0) {

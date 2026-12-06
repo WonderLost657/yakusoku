@@ -42,10 +42,13 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -144,14 +147,21 @@ fun ScheduleDayTabs(
         items(displayedDays, key = { it.date.toString() }) { day ->
             val isSelected = day.date == selectedDate
             val isToday = day.date == today
-            val scheme = MaterialTheme.colorScheme
-            val textColor = if (isSelected) scheme.onPrimaryContainer else scheme.onSurface
+            val labelColor = if (isSelected) CinematicTokens.AccentGold else CinematicTokens.TextSecondary
+            val numberColor = if (isSelected) CinematicTokens.AccentGold else CinematicTokens.TextPrimary
             Column(
                 modifier = Modifier
                     .width(CinematicTokens.DateCellWidth)
                     .heightIn(min = 56.dp)
                     .clip(CinematicTokens.ShapeSmall)
-                    .background(if (isSelected) scheme.primaryContainer else Color.Transparent)
+                    .background(if (isSelected) CinematicTokens.Surface else Color.Transparent)
+                    .then(
+                        if (isSelected) {
+                            Modifier.border(1.dp, CinematicTokens.AccentGold, CinematicTokens.ShapeSmall)
+                        } else {
+                            Modifier
+                        },
+                    )
                     .selectable(selected = isSelected, role = Role.Tab, onClick = { onSelectDate(day.date) })
                     .semantics {
                         contentDescription = day.date.format(DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.FULL))
@@ -164,13 +174,13 @@ fun ScheduleDayTabs(
                 Text(
                     text = if (isToday) "Today" else day.label,
                     style = CinematicTokens.BodySmallStyle,
-                    color = textColor,
+                    color = labelColor,
                     maxLines = 1,
                 )
                 Text(
                     text = day.date.dayOfMonth.toString(),
                     style = CinematicTokens.LabelLargeStyle.copy(fontFeatureSettings = "tnum"),
-                    color = textColor,
+                    color = numberColor,
                 )
             }
         }
@@ -182,18 +192,35 @@ fun ScheduleDayTabs(
 // =============================================================================
 
 @Composable
-fun ScheduleDateHeading(date: LocalDate, zoneId: ZoneId) {
-    Column(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
+fun ScheduleDateHeading(
+    date: LocalDate,
+    zoneId: ZoneId,
+    trailing: (@Composable () -> Unit)? = null,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text(date.format(DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.FULL)),
-            style = CinematicTokens.SectionHeadingStyle)
-        Text(
-            zoneId.getDisplayName(java.time.format.TextStyle.FULL, Locale.getDefault()),
-            style = CinematicTokens.BodySmallStyle,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Text(
+                date.format(DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.FULL)),
+                style = MaterialTheme.typography.titleSmall.copy(color = CinematicTokens.TextPrimary),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                zoneId.getDisplayName(java.time.format.TextStyle.FULL, Locale.getDefault()),
+                style = CinematicTokens.BodySmallStyle,
+                color = CinematicTokens.TextSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        trailing?.invoke()
     }
 }
 
@@ -254,11 +281,11 @@ internal fun ScheduleEpisodeContent(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Column(modifier = Modifier.width(68.dp)) {
+            Column(modifier = Modifier.width(64.dp)) {
                 Text(
                     text = item.formattedTime,
                     style = CinematicTokens.LabelLargeStyle.copy(fontFeatureSettings = "tnum"),
-                    color = CinematicTokens.PrimaryCoral,
+                    color = CinematicTokens.TextPrimary,
                 )
                 Text(
                     text = item.countdownText,
@@ -270,13 +297,16 @@ internal fun ScheduleEpisodeContent(
                 model = item.coverUrl,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.size(44.dp, 64.dp)
-                    .clip(CinematicTokens.ShapeSmall).background(CinematicTokens.SurfaceContainerHighest),
+                modifier = Modifier.size(56.dp, 84.dp)
+                    .clip(CinematicTokens.ShapeSmall).background(CinematicTokens.Surface),
             )
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
                     text = item.title,
-                    style = CinematicTokens.LabelLargeStyle,
+                    style = MaterialTheme.typography.titleSmall.copy(
+                        fontWeight = FontWeight.SemiBold,
+                        color = CinematicTokens.TextPrimary,
+                    ),
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -284,11 +314,30 @@ internal fun ScheduleEpisodeContent(
                     text = listOfNotNull(
                         "Episode ${item.episode}",
                         "Premiere".takeIf { item.isPremiere },
-                        "In library".takeIf { inLibrary },
                     ).joinToString(" · "),
-                    style = CinematicTokens.BodySmallStyle.copy(fontFeatureSettings = "tnum"),
-                    color = CinematicTokens.TextSecondary,
+                    style = CinematicTokens.BodyMediumStyle.copy(
+                        fontFeatureSettings = "tnum",
+                        color = CinematicTokens.TextSecondary,
+                    ),
                 )
+                if (inLibrary) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        modifier = Modifier.padding(top = 2.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Bookmark,
+                            contentDescription = null,
+                            tint = CinematicTokens.AccentGold,
+                            modifier = Modifier.size(14.dp),
+                        )
+                        Text(
+                            text = "In library",
+                            style = MaterialTheme.typography.labelSmall.copy(color = CinematicTokens.AccentGold),
+                        )
+                    }
+                }
             }
             feedback()
         }

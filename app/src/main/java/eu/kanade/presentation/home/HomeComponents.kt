@@ -60,6 +60,8 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
@@ -402,11 +404,12 @@ fun ContinueWatchingCard(
                 .aspectRatio(16f / 9f)
                 .clip(CinematicTokens.ShapePoster)
                 .background(CinematicTokens.Surface)
+                .semantics { contentDescription = "Resume episode" }
                 .clickable(onClick = onResumeClick),
         ) {
             AsyncImage(
                 model = item.coverData,
-                contentDescription = item.animeTitle,
+                contentDescription = null,
                 contentScale = ContentScale.Crop,
                 filterQuality = FilterQuality.Medium,
                 modifier = Modifier.fillMaxSize(),
