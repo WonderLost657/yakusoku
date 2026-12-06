@@ -1,6 +1,7 @@
 package eu.kanade.presentation.more.onboarding
 
 import android.net.Uri
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,11 +16,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Done
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -27,12 +25,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import eu.kanade.domain.track.service.TrackPreferences
+import eu.kanade.presentation.theme.CinematicPrimaryButton
+import eu.kanade.presentation.theme.CinematicTokens
 import eu.kanade.presentation.track.components.TrackLogoIcon
 import eu.kanade.tachiyomi.data.track.TrackerManager
 import eu.kanade.tachiyomi.data.track.anilist.AnilistApi
@@ -63,40 +62,41 @@ fun TrackerSelectionStep(onNext: () -> Unit) {
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .padding(24.dp)
+            .background(CinematicTokens.Canvas)
+            .padding(24.dp),
     ) {
         Column(
-            modifier = Modifier.fillMaxSize()
+            modifier = Modifier.fillMaxSize(),
         ) {
-            Spacer(modifier = Modifier.size(32.dp))
+            Spacer(modifier = Modifier.size(20.dp))
 
             Text(
                 text = "Connect Tracking",
-                style = MaterialTheme.typography.headlineMedium,
+                style = CinematicTokens.HeadlineMediumStyle,
                 fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface
+                color = CinematicTokens.TextPrimary,
             )
 
             Text(
                 text = "Select your preferred tracking service to keep your watch history in sync.",
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 8.dp, bottom = 24.dp)
+                style = CinematicTokens.BodyLargeStyle,
+                color = CinematicTokens.TextSecondary,
+                modifier = Modifier.padding(top = 8.dp, bottom = 24.dp),
             )
 
             LazyColumn(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.weight(1f),
             ) {
                 items(supportedTrackers) { tracker ->
                     val isLoggedIn by tracker.isLoggedInFlow.collectAsState(tracker.isLoggedIn)
                     val isActive = activeTrackerId == tracker.id
 
-                    Card(
-                        colors = CardDefaults.cardColors(
-                            containerColor = if (isActive) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant
-                        ),
+                    Surface(
+                        shape = CinematicTokens.ShapeCard,
+                        color = CinematicTokens.Surface,
+                        border = BorderStroke(1.dp, if (isActive) CinematicTokens.AccentGold else CinematicTokens.Divider),
+                        shadowElevation = 0.dp,
                         onClick = {
                             if (!isLoggedIn) {
                                 // Launch browser authentication
@@ -116,30 +116,30 @@ fun TrackerSelectionStep(onNext: () -> Unit) {
                             } else {
                                 trackPreferences.activeTrackerId().set(tracker.id)
                             }
-                        }
+                        },
                     ) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(16.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
                             TrackLogoIcon(tracker)
 
                             Column(
                                 modifier = Modifier
                                     .weight(1f)
-                                    .padding(horizontal = 16.dp)
+                                    .padding(horizontal = 16.dp),
                             ) {
                                 Text(
                                     text = tracker.name,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = if (isActive) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+                                    style = CinematicTokens.TitleMediumStyle,
+                                    color = CinematicTokens.TextPrimary,
                                 )
                                 Text(
                                     text = if (isLoggedIn) "Connected" else "Not connected",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = if (isActive) MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f) else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f)
+                                    style = CinematicTokens.BodySmallStyle,
+                                    color = if (isActive || isLoggedIn) CinematicTokens.AccentGold else CinematicTokens.TextSecondary,
                                 )
                             }
 
@@ -147,7 +147,7 @@ fun TrackerSelectionStep(onNext: () -> Unit) {
                                 Icon(
                                     imageVector = Icons.Outlined.Done,
                                     contentDescription = "Active",
-                                    tint = MaterialTheme.colorScheme.primary
+                                    tint = CinematicTokens.AccentGold,
                                 )
                             }
                         }
@@ -156,29 +156,27 @@ fun TrackerSelectionStep(onNext: () -> Unit) {
             }
 
             // Always visible, always highlighted, always enabled primary button
-            Button(
+            CinematicPrimaryButton(
+                text = "Continue",
                 onClick = {
                     if (activeTrackerId == TrackerManager.TRACKER_ID_NOT_CONFIGURED) {
                         trackPreferences.activeTrackerId().set(TrackerManager.TRACKER_ID_DISABLED)
                     }
                     onNext()
                 },
-                enabled = true,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 16.dp)
-            ) {
-                Text(text = "Continue", modifier = Modifier.padding(vertical = 8.dp))
-            }
+                    .padding(top = 16.dp),
+            )
 
             Text(
                 text = "Tracking is optional. You can connect an account later in Settings.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                style = CinematicTokens.BodySmallStyle,
+                color = CinematicTokens.TextSecondary,
                 textAlign = TextAlign.Center,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 8.dp, bottom = 16.dp)
+                    .padding(top = 8.dp, bottom = 16.dp),
             )
         }
     }

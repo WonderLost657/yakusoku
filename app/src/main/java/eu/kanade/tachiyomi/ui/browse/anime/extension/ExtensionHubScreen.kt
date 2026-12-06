@@ -20,7 +20,10 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -39,25 +42,26 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Security
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.outlined.DeleteOutline
-import androidx.compose.material3.Badge
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material.icons.outlined.GppMaybe
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.ScrollableTabRow
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRowDefaults
+import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -82,6 +86,8 @@ import eu.kanade.presentation.theme.CinematicSecondaryButton
 import eu.kanade.presentation.theme.CinematicSurface
 import eu.kanade.presentation.theme.CinematicTokens
 import eu.kanade.presentation.theme.KineticDialog
+import eu.kanade.presentation.theme.cinematicOutlinedTextFieldColors
+import eu.kanade.presentation.theme.cinematicSwitchColors
 import eu.kanade.presentation.util.Screen
 import eu.kanade.tachiyomi.extension.InstallStep
 import eu.kanade.tachiyomi.extension.anime.model.AnimeExtension
@@ -101,19 +107,40 @@ class ExtensionHubScreen : Screen() {
         val state by screenModel.state.collectAsState()
 
         var showAddRepoDialog by remember { mutableStateOf(false) }
+        var showSearchBar by remember { mutableStateOf(false) }
+        var searchQuery by remember { mutableStateOf("") }
         var repoToDelete by remember { mutableStateOf<AnimeExtensionStore?>(null) }
         var extensionToTrust by remember { mutableStateOf<AnimeExtension.Untrusted?>(null) }
 
         Scaffold(
+            containerColor = CinematicTokens.Canvas,
             topBar = {
                 AppBar(
-                    title = "Extensions",
+                    title = "Extension Hub",
                     navigateUp = { navigator.pop() },
                     actions = {
+                        IconButton(onClick = {
+                            showSearchBar = !showSearchBar
+                            if (!showSearchBar) searchQuery = ""
+                        }) {
+                            Icon(
+                                imageVector = Icons.Default.Search,
+                                contentDescription = "Search extensions",
+                                tint = if (showSearchBar) CinematicTokens.AccentGold else CinematicTokens.TextPrimary,
+                            )
+                        }
+                        IconButton(onClick = { showAddRepoDialog = true }) {
+                            Icon(
+                                imageVector = Icons.Default.Add,
+                                contentDescription = "Add repository",
+                                tint = CinematicTokens.TextPrimary,
+                            )
+                        }
                         IconButton(onClick = screenModel::refresh) {
                             Icon(
                                 imageVector = Icons.Default.Refresh,
                                 contentDescription = "Refresh",
+                                tint = CinematicTokens.TextPrimary,
                             )
                         }
                     },
@@ -123,73 +150,107 @@ class ExtensionHubScreen : Screen() {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
+                    .background(CinematicTokens.Canvas)
                     .padding(paddingValues),
             ) {
-                // Four standard tabs: 0: Installed, 1: Discover, 2: Repositories, 3: Updates
-                val tabTitles = listOf("Installed", "Available", "Repositories", "Updates")
                 val updatesCount = state.installedExtensions.count { it.hasUpdate }
-                val installedCount = state.installedExtensions.size + state.untrustedExtensions.size
+                val tabTitles = listOf(
+                    "Installed",
+                    "Available",
+                    if (updatesCount > 0) "Updates ($updatesCount)" else "Updates",
+                    "Repositories",
+                )
 
                 ScrollableTabRow(
                     selectedTabIndex = state.selectedTab,
                     edgePadding = 16.dp,
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    contentColor = MaterialTheme.colorScheme.primary,
+                    containerColor = CinematicTokens.Canvas,
+                    contentColor = CinematicTokens.AccentGold,
+                    divider = { HorizontalDivider(color = CinematicTokens.Divider) },
+                    indicator = { tabPositions ->
+                        if (state.selectedTab in tabPositions.indices) {
+                            TabRowDefaults.SecondaryIndicator(
+                                modifier = Modifier.tabIndicatorOffset(tabPositions[state.selectedTab]),
+                                height = 2.dp,
+                                color = CinematicTokens.AccentGold,
+                            )
+                        }
+                    },
                 ) {
                     tabTitles.forEachIndexed { index, title ->
+                        val selected = state.selectedTab == index
                         Tab(
-                            selected = state.selectedTab == index,
+                            selected = selected,
                             onClick = { screenModel.selectTab(index) },
                             text = {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(text = title)
-                                    when (index) {
-                                        0 -> if (installedCount > 0) {
-                                            Spacer(Modifier.width(6.dp))
-                                            Badge { Text(installedCount.toString()) }
-                                        }
-                                        1 -> if (state.availableExtensions.isNotEmpty()) {
-                                            Spacer(Modifier.width(6.dp))
-                                            Badge { Text(state.availableExtensions.size.toString()) }
-                                        }
-                                        2 -> if (state.repositories.isNotEmpty()) {
-                                            Spacer(Modifier.width(6.dp))
-                                            Badge { Text(state.repositories.size.toString()) }
-                                        }
-                                        3 -> if (updatesCount > 0) {
-                                            Spacer(Modifier.width(6.dp))
-                                            Badge(containerColor = MaterialTheme.colorScheme.error) {
-                                                Text(updatesCount.toString())
-                                            }
-                                        }
-                                    }
-                                }
+                                Text(
+                                    text = title,
+                                    style = CinematicTokens.BodyMediumStyle.copy(
+                                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                        fontFeatureSettings = "tnum",
+                                    ),
+                                    color = if (selected) CinematicTokens.AccentGold else CinematicTokens.TextSecondary,
+                                )
                             },
                         )
                     }
                 }
 
-                // Error Banner
-                if (state.errorMessage != null) {
-                    Card(
+                AnimatedVisibility(visible = showSearchBar) {
+                    OutlinedTextField(
+                        value = searchQuery,
+                        onValueChange = { searchQuery = it },
+                        placeholder = { Text("Search extensions") },
+                        leadingIcon = {
+                            Icon(
+                                Icons.Default.Search,
+                                contentDescription = null,
+                                tint = CinematicTokens.TextSecondary,
+                            )
+                        },
+                        trailingIcon = {
+                            if (searchQuery.isNotEmpty()) {
+                                IconButton(onClick = { searchQuery = "" }) {
+                                    Icon(
+                                        Icons.Default.Close,
+                                        contentDescription = "Clear search",
+                                        tint = CinematicTokens.TextSecondary,
+                                    )
+                                }
+                            }
+                        },
+                        singleLine = true,
+                        colors = cinematicOutlinedTextFieldColors(),
+                        shape = RoundedCornerShape(10.dp),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(16.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
+                            .padding(horizontal = 16.dp, vertical = 10.dp),
+                    )
+                }
+
+                // Error Banner
+                if (state.errorMessage != null) {
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                        color = CinematicTokens.Surface,
+                        shape = CinematicTokens.ShapeCard,
+                        border = BorderStroke(1.dp, CinematicTokens.Error.copy(alpha = 0.5f)),
                     ) {
                         Row(
                             modifier = Modifier.padding(12.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Icon(Icons.Default.Warning, contentDescription = null, tint = MaterialTheme.colorScheme.error)
-                            Spacer(Modifier.width(8.dp))
+                            Icon(Icons.Default.Warning, contentDescription = null, tint = CinematicTokens.Error)
+                            Spacer(Modifier.width(10.dp))
                             Text(
                                 text = state.errorMessage ?: "",
-                                color = MaterialTheme.colorScheme.onErrorContainer,
+                                style = CinematicTokens.BodySmallStyle.copy(color = CinematicTokens.TextPrimary),
                                 modifier = Modifier.weight(1f),
                             )
                             IconButton(onClick = screenModel::dismissMessages) {
-                                Text("✕", color = MaterialTheme.colorScheme.onErrorContainer)
+                                Icon(Icons.Default.Close, contentDescription = "Dismiss", tint = CinematicTokens.TextSecondary)
                             }
                         }
                     }
@@ -197,71 +258,90 @@ class ExtensionHubScreen : Screen() {
 
                 // Success Banner
                 if (state.successMessage != null) {
-                    Card(
+                    Surface(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(16.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                        color = CinematicTokens.Surface,
+                        shape = CinematicTokens.ShapeCard,
+                        border = BorderStroke(1.dp, CinematicTokens.AccentGold.copy(alpha = 0.45f)),
                     ) {
                         Row(
                             modifier = Modifier.padding(12.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Icon(Icons.Default.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                            Spacer(Modifier.width(8.dp))
+                            Icon(Icons.Default.Check, contentDescription = null, tint = CinematicTokens.AccentGold)
+                            Spacer(Modifier.width(10.dp))
                             Text(
                                 text = state.successMessage ?: "",
-                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                style = CinematicTokens.BodySmallStyle.copy(color = CinematicTokens.TextPrimary),
                                 modifier = Modifier.weight(1f),
                             )
                             IconButton(onClick = screenModel::dismissMessages) {
-                                Text("✕", color = MaterialTheme.colorScheme.onPrimaryContainer)
+                                Icon(Icons.Default.Close, contentDescription = "Dismiss", tint = CinematicTokens.TextSecondary)
                             }
                         }
                     }
                 }
 
-                if (state.isLoading) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(8.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        CinematicCircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+                Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                    when (state.selectedTab) {
+                        0 -> InstalledTabContent(
+                            installed = state.installedExtensions,
+                            untrusted = state.untrustedExtensions,
+                            disabledSources = state.disabledSources,
+                            searchQuery = searchQuery,
+                            onToggleExtension = screenModel::toggleExtension,
+                            onToggleSource = screenModel::toggleSource,
+                            onTrust = { extensionToTrust = it },
+                            onUpdate = screenModel::updateExtension,
+                            onUninstall = screenModel::uninstallExtension,
+                            onOpenAppSettings = { pkgName -> openAppSettings(context, pkgName) },
+                            onNavigateToDiscover = { screenModel.selectTab(1) },
+                        )
+                        1 -> DiscoverTabContent(
+                            available = state.availableExtensions,
+                            installed = state.installedExtensions.map { it.pkgName }.toSet(),
+                            installSteps = state.installSteps,
+                            searchQuery = searchQuery,
+                            onSearchQueryChange = { searchQuery = it },
+                            onInstall = screenModel::installExtension,
+                            onNavigateToRepositories = { screenModel.selectTab(3) },
+                        )
+                        2 -> UpdatesTabContent(
+                            installed = state.installedExtensions.filter { it.hasUpdate },
+                            searchQuery = searchQuery,
+                            onUpdate = screenModel::updateExtension,
+                        )
+                        3 -> RepositoriesTabContent(
+                            repositories = state.repositories,
+                            onAddClick = { showAddRepoDialog = true },
+                            onDeleteClick = { repoToDelete = it },
+                            onAddSuggested = screenModel::addRepository,
+                        )
                     }
                 }
 
-                // Tab Content
-                when (state.selectedTab) {
-                    0 -> InstalledTabContent(
-                        installed = state.installedExtensions,
-                        untrusted = state.untrustedExtensions,
-                        disabledSources = state.disabledSources,
-                        onToggleExtension = screenModel::toggleExtension,
-                        onToggleSource = screenModel::toggleSource,
-                        onTrust = { extensionToTrust = it },
-                        onUninstall = screenModel::uninstallExtension,
-                        onOpenAppSettings = { pkgName -> openAppSettings(context, pkgName) },
-                        onNavigateToDiscover = { screenModel.selectTab(1) },
-                    )
-                    1 -> DiscoverTabContent(
-                        available = state.availableExtensions,
-                        installed = state.installedExtensions.map { it.pkgName }.toSet(),
-                        installSteps = state.installSteps,
-                        onInstall = screenModel::installExtension,
-                        onNavigateToRepositories = { screenModel.selectTab(2) },
-                    )
-                    2 -> RepositoriesTabContent(
-                        repositories = state.repositories,
-                        onAddClick = { showAddRepoDialog = true },
-                        onDeleteClick = { repoToDelete = it },
-                        onAddSuggested = screenModel::addRepository,
-                    )
-                    3 -> UpdatesTabContent(
-                        installed = state.installedExtensions.filter { it.hasUpdate },
-                        onUpdate = screenModel::updateExtension,
-                    )
+                if (state.isLoading) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(CinematicTokens.Canvas)
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        CinematicCircularProgressIndicator(
+                            modifier = Modifier.size(16.dp),
+                            strokeWidth = 2.dp,
+                            color = CinematicTokens.AccentGold,
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        Text(
+                            text = "Checking repository updates...",
+                            style = CinematicTokens.BodySmallStyle.copy(color = CinematicTokens.TextSecondary),
+                        )
+                    }
                 }
             }
         }
@@ -315,235 +395,294 @@ class ExtensionHubScreen : Screen() {
         installed: List<AnimeExtension.Installed>,
         untrusted: List<AnimeExtension.Untrusted>,
         disabledSources: Set<String>,
+        searchQuery: String,
         onToggleExtension: (AnimeExtension.Installed, Boolean) -> Unit,
         onToggleSource: (Long, Boolean) -> Unit,
         onTrust: (AnimeExtension.Untrusted) -> Unit,
+        onUpdate: (AnimeExtension.Installed) -> Unit,
         onUninstall: (AnimeExtension) -> Unit,
         onOpenAppSettings: (String) -> Unit,
         onNavigateToDiscover: () -> Unit,
     ) {
+        val filteredInstalled = remember(installed, searchQuery) {
+            if (searchQuery.isBlank()) installed
+            else installed.filter {
+                it.name.contains(searchQuery, ignoreCase = true) ||
+                    it.pkgName.contains(searchQuery, ignoreCase = true) ||
+                    it.lang.contains(searchQuery, ignoreCase = true)
+            }
+        }
+        val filteredUntrusted = remember(untrusted, searchQuery) {
+            if (searchQuery.isBlank()) untrusted
+            else untrusted.filter {
+                it.name.contains(searchQuery, ignoreCase = true) ||
+                    it.pkgName.contains(searchQuery, ignoreCase = true)
+            }
+        }
+
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
         ) {
-            if (untrusted.isNotEmpty()) {
-                item {
-                    Text(
-                        text = "Untrusted Extensions (${untrusted.size})",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                }
-                items(untrusted, key = { "untrusted_${it.pkgName}" }) { item ->
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.4f)),
+            if (filteredUntrusted.isNotEmpty()) {
+                item(key = "untrusted_review_banner") {
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 12.dp),
+                        color = CinematicTokens.Surface,
+                        shape = CinematicTokens.ShapeCard,
+                        border = BorderStroke(1.dp, CinematicTokens.AccentGold.copy(alpha = 0.45f)),
+                        shadowElevation = 0.dp,
                     ) {
-                        Column(modifier = Modifier.padding(vertical = 12.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = item.name,
-                                        style = MaterialTheme.typography.titleSmall,
-                                        fontWeight = FontWeight.Bold,
-                                    )
-                                    Text(
-                                        text = "${item.pkgName} • v${item.versionName}",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                }
-                                Row {
-                                    CinematicPrimaryButton(
-                                        text = "Trust",
-                                        icon = Icons.Default.Security,
-                                        onClick = { onTrust(item) },
-                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                                    )
-                                    Spacer(Modifier.width(8.dp))
-                                    CinematicSecondaryButton(
-                                        text = "Uninstall",
-                                        onClick = { onUninstall(item) },
-                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                                    )
-                                }
-                            }
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.GppMaybe,
+                                contentDescription = null,
+                                tint = CinematicTokens.AccentGold,
+                                modifier = Modifier.size(20.dp),
+                            )
+                            Spacer(Modifier.width(12.dp))
+                            Text(
+                                text = if (filteredUntrusted.size == 1) {
+                                    "1 untrusted extension requires signature review"
+                                } else {
+                                    "${filteredUntrusted.size} untrusted extensions require signature review"
+                                },
+                                style = CinematicTokens.BodySmallStyle.copy(
+                                    color = CinematicTokens.TextPrimary,
+                                    fontFeatureSettings = "tnum",
+                                ),
+                                modifier = Modifier.weight(1f),
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                text = "Review",
+                                style = CinematicTokens.BodyMediumStyle.copy(
+                                    color = CinematicTokens.AccentGold,
+                                    fontWeight = FontWeight.SemiBold,
+                                ),
+                                modifier = Modifier
+                                    .clickable { filteredUntrusted.firstOrNull()?.let(onTrust) }
+                                    .padding(horizontal = 6.dp, vertical = 4.dp),
+                            )
                         }
                     }
                 }
             }
 
-            item {
-                Text(
-                    text = "Installed Extensions (${installed.size})",
-                    style = CinematicTokens.TitleMediumStyle.copy(color = CinematicTokens.TextPrimary),
-                    fontWeight = FontWeight.Bold,
-                )
-            }
-
-            if (installed.isEmpty() && untrusted.isEmpty()) {
+            if (filteredInstalled.isEmpty() && filteredUntrusted.isEmpty()) {
                 item {
                     CinematicSurface(
                         modifier = Modifier.fillMaxWidth(),
-                        backgroundColor = CinematicTokens.SurfaceContainer,
+                        backgroundColor = CinematicTokens.Surface,
                     ) {
                         Column(modifier = Modifier.padding(16.dp)) {
                             Text(
-                                text = "No extensions installed.",
-                                style = CinematicTokens.BodyMediumStyle.copy(color = CinematicTokens.TextPrimary),
-                                fontWeight = FontWeight.SemiBold,
+                                text = if (installed.isEmpty() && untrusted.isEmpty()) {
+                                    "No extensions installed."
+                                } else {
+                                    "No installed extensions matching \"$searchQuery\"."
+                                },
+                                style = CinematicTokens.BodyMediumStyle.copy(
+                                    color = CinematicTokens.TextPrimary,
+                                    fontWeight = FontWeight.SemiBold,
+                                ),
                             )
                             Spacer(Modifier.height(4.dp))
                             Text(
-                                text = "Install community extensions from the Discover or Repositories tab to add anime streaming sources.",
+                                text = "Install community extensions from the Available or Repositories tab to add anime streaming sources.",
                                 style = CinematicTokens.BodySmallStyle.copy(color = CinematicTokens.TextSecondary),
                             )
-                            Spacer(Modifier.height(12.dp))
-                            CinematicSecondaryButton(
-                                text = "Browse available extensions",
-                                onClick = onNavigateToDiscover,
-                            )
+                            if (installed.isEmpty()) {
+                                Spacer(Modifier.height(12.dp))
+                                CinematicSecondaryButton(
+                                    text = "Browse available extensions",
+                                    onClick = onNavigateToDiscover,
+                                )
+                            }
                         }
                     }
                 }
             } else {
-                items(installed, key = { "installed_${it.pkgName}" }) { ext ->
+                items(filteredInstalled, key = { "installed_${it.pkgName}" }) { ext ->
                     val isCompatible = AnimeExtensionLoader.supportsLibraryVersion(ext.libVersion)
                     val isExtensionEnabled = ext.sources.isNotEmpty() && ext.sources.any { it.id.toString() !in disabledSources }
+                    val statusSuffix = when {
+                        !isCompatible -> "Incompatible API"
+                        ext.isObsolete -> "Obsolete"
+                        else -> "Trusted"
+                    }
 
-                    androidx.compose.material3.Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        color = androidx.compose.ui.graphics.Color.Transparent,
-                    ) {
-                        Column(modifier = Modifier.padding(vertical = 12.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Text(
-                                            text = ext.name,
-                                            style = MaterialTheme.typography.titleSmall,
-                                            fontWeight = FontWeight.Bold,
-                                        )
-                                        Spacer(Modifier.width(8.dp))
-                                        Box(
-                                            modifier = Modifier
-                                                .background(
-                                                    MaterialTheme.colorScheme.secondaryContainer,
-                                                    RoundedCornerShape(4.dp),
-                                                )
-                                                .padding(horizontal = 6.dp, vertical = 2.dp),
-                                        ) {
-                                            Text(
-                                                text = ext.lang.uppercase(),
-                                                fontSize = 10.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                            )
-                                        }
-                                        if (!isCompatible) {
-                                            Spacer(Modifier.width(6.dp))
-                                            Badge(containerColor = MaterialTheme.colorScheme.error) {
-                                                Text("Incompatible API")
-                                            }
-                                        } else if (ext.isObsolete) {
-                                            Spacer(Modifier.width(6.dp))
-                                            Badge(containerColor = MaterialTheme.colorScheme.errorContainer) {
-                                                Text("Obsolete")
-                                            }
-                                        } else if (ext.hasUpdate) {
-                                            Spacer(Modifier.width(6.dp))
-                                            Badge(containerColor = MaterialTheme.colorScheme.tertiary) {
-                                                Text("Update")
-                                            }
-                                        }
-                                    }
-                                    Spacer(Modifier.height(4.dp))
-                                    Text(
-                                        text = "v${ext.versionName} (${ext.versionCode}) • Lib ${ext.libVersion}",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
-                                    )
-                                    Text(
-                                        text = ext.pkgName,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-                                    )
-                                }
-
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Switch(
-                                        checked = isExtensionEnabled,
-                                        onCheckedChange = { enable -> onToggleExtension(ext, enable) },
-                                        enabled = isCompatible,
-                                    )
-                                    IconButton(onClick = { onOpenAppSettings(ext.pkgName) }) {
-                                        Icon(
-                                            Icons.Default.Info,
-                                            contentDescription = "App Details",
-                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
-                                    }
-                                    IconButton(onClick = { onUninstall(ext) }) {
-                                        Icon(
-                                            Icons.Default.Delete,
-                                            contentDescription = "Uninstall",
-                                            tint = MaterialTheme.colorScheme.error,
-                                        )
-                                    }
-                                }
-                            }
-
-                            if (ext.sources.isNotEmpty()) {
-                                Spacer(Modifier.height(12.dp))
-                                HorizontalDivider(color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.2f))
-                                Spacer(Modifier.height(8.dp))
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "Sources (${ext.sources.size})",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    fontWeight = FontWeight.SemiBold,
+                                    text = ext.name,
+                                    style = CinematicTokens.AnimeTitleSmallStyle.copy(
+                                        fontSize = 16.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = CinematicTokens.TextPrimary,
+                                    ),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                 )
                                 Spacer(Modifier.height(4.dp))
+                                Text(
+                                    text = "v${ext.versionName}, ${ext.lang.uppercase()}, $statusSuffix",
+                                    style = CinematicTokens.BodySmallStyle.copy(
+                                        color = if (!isCompatible || ext.isObsolete) {
+                                            CinematicTokens.Error
+                                        } else {
+                                            CinematicTokens.TextSecondary
+                                        },
+                                        fontFeatureSettings = "tnum",
+                                    ),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
 
-                                ext.sources.forEach { source ->
-                                    val isSourceEnabled = source.id.toString() !in disabledSources
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(vertical = 4.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                    ) {
-                                        Column(modifier = Modifier.weight(1f)) {
-                                            Text(
-                                                text = source.name,
-                                                style = MaterialTheme.typography.bodyMedium,
-                                                fontWeight = FontWeight.Medium,
-                                            )
-                                            Text(
-                                                text = "Lang: ${source.lang.uppercase()} • ID: ${source.id}",
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                                            )
-                                        }
-                                        Switch(
-                                            checked = isSourceEnabled,
-                                            onCheckedChange = { enable -> onToggleSource(source.id, enable) },
+                            Spacer(Modifier.width(10.dp))
+
+                            if (ext.hasUpdate) {
+                                Surface(
+                                    onClick = { onUpdate(ext) },
+                                    color = CinematicTokens.AccentGold,
+                                    shape = RoundedCornerShape(8.dp),
+                                    shadowElevation = 0.dp,
+                                ) {
+                                    Text(
+                                        text = "Update ${ext.versionName}",
+                                        style = CinematicTokens.LabelTagStyle.copy(
+                                            color = CinematicTokens.OnAccent,
+                                            fontWeight = FontWeight.SemiBold,
+                                            fontFeatureSettings = "tnum",
+                                        ),
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                    )
+                                }
+                                Spacer(Modifier.width(6.dp))
+                            }
+
+                            Switch(
+                                checked = isExtensionEnabled,
+                                onCheckedChange = { enable -> onToggleExtension(ext, enable) },
+                                enabled = isCompatible,
+                                colors = cinematicSwitchColors(),
+                            )
+                            IconButton(onClick = { onOpenAppSettings(ext.pkgName) }) {
+                                Icon(
+                                    Icons.Default.Settings,
+                                    contentDescription = "App Details",
+                                    tint = CinematicTokens.TextSecondary,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
+                            IconButton(onClick = { onUninstall(ext) }) {
+                                Icon(
+                                    Icons.Outlined.DeleteOutline,
+                                    contentDescription = "Uninstall",
+                                    tint = CinematicTokens.TextSecondary,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
+                        }
+
+                        if (ext.sources.size > 1) {
+                            ext.sources.forEach { source ->
+                                val isSourceEnabled = source.id.toString() !in disabledSources
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(start = 12.dp, bottom = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = source.name,
+                                            style = CinematicTokens.BodyMediumStyle.copy(color = CinematicTokens.TextPrimary),
+                                        )
+                                        Text(
+                                            text = "${source.lang.uppercase()} • ${source.id}",
+                                            style = CinematicTokens.LabelTagStyle.copy(
+                                                color = CinematicTokens.TextSecondary,
+                                                fontFeatureSettings = "tnum",
+                                            ),
                                         )
                                     }
+                                    Switch(
+                                        checked = isSourceEnabled,
+                                        onCheckedChange = { enable -> onToggleSource(source.id, enable) },
+                                        colors = cinematicSwitchColors(),
+                                    )
                                 }
                             }
                         }
+
+                        HorizontalDivider(color = CinematicTokens.Divider)
+                    }
+                }
+
+                items(filteredUntrusted, key = { "untrusted_${it.pkgName}" }) { item ->
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = item.name,
+                                    style = CinematicTokens.AnimeTitleSmallStyle.copy(
+                                        fontSize = 16.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = CinematicTokens.TextPrimary,
+                                    ),
+                                )
+                                Spacer(Modifier.height(4.dp))
+                                Text(
+                                    text = "v${item.versionName}, Untrusted signature",
+                                    style = CinematicTokens.BodySmallStyle.copy(
+                                        color = CinematicTokens.AccentGold,
+                                        fontFeatureSettings = "tnum",
+                                    ),
+                                )
+                            }
+                            Text(
+                                text = "Trust",
+                                style = CinematicTokens.BodyMediumStyle.copy(
+                                    color = CinematicTokens.AccentGold,
+                                    fontWeight = FontWeight.SemiBold,
+                                ),
+                                modifier = Modifier
+                                    .clickable { onTrust(item) }
+                                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                            )
+                            Text(
+                                text = "Uninstall",
+                                style = CinematicTokens.BodyMediumStyle.copy(
+                                    color = CinematicTokens.TextPrimary,
+                                    fontWeight = FontWeight.Medium,
+                                ),
+                                modifier = Modifier
+                                    .clickable { onUninstall(item) }
+                                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                            )
+                        }
+                        HorizontalDivider(color = CinematicTokens.Divider)
                     }
                 }
             }
@@ -555,10 +694,11 @@ class ExtensionHubScreen : Screen() {
         available: List<AnimeExtension.Available>,
         installed: Set<String>,
         installSteps: Map<String, InstallStep>,
+        searchQuery: String,
+        onSearchQueryChange: (String) -> Unit,
         onInstall: (AnimeExtension.Available) -> Unit,
         onNavigateToRepositories: () -> Unit,
     ) {
-        var searchQuery by remember { mutableStateOf("") }
         val filteredAvailable = remember(available, searchQuery) {
             if (searchQuery.isBlank()) {
                 available
@@ -579,35 +719,44 @@ class ExtensionHubScreen : Screen() {
             item {
                 OutlinedTextField(
                     value = searchQuery,
-                    onValueChange = { searchQuery = it },
+                    onValueChange = onSearchQueryChange,
                     placeholder = { Text("Search available extensions") },
-                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                    leadingIcon = {
+                        Icon(
+                            Icons.Default.Search,
+                            contentDescription = null,
+                            tint = CinematicTokens.TextSecondary,
+                        )
+                    },
                     singleLine = true,
+                    colors = cinematicOutlinedTextFieldColors(),
+                    shape = RoundedCornerShape(10.dp),
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
 
             if (filteredAvailable.isEmpty()) {
                 item {
-                    Card(
+                    CinematicSurface(
                         modifier = Modifier.fillMaxWidth(),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                        backgroundColor = CinematicTokens.Surface,
                     ) {
-                        Column(modifier = Modifier.padding(vertical = 12.dp)) {
+                        Column(modifier = Modifier.padding(16.dp)) {
                             Text(
                                 text = if (available.isEmpty()) {
                                     "No available extensions found."
                                 } else {
                                     "No extensions matching \"$searchQuery\"."
                                 },
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.SemiBold,
+                                style = CinematicTokens.BodyMediumStyle.copy(
+                                    color = CinematicTokens.TextPrimary,
+                                    fontWeight = FontWeight.SemiBold,
+                                ),
                             )
                             Spacer(Modifier.height(4.dp))
                             Text(
                                 text = "Add or refresh third-party extension repositories in the Repositories tab to discover community providers.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = CinematicTokens.BodySmallStyle.copy(color = CinematicTokens.TextSecondary),
                             )
                             if (available.isEmpty()) {
                                 Spacer(Modifier.height(12.dp))
@@ -624,50 +773,55 @@ class ExtensionHubScreen : Screen() {
                     val installStep = installSteps[extension.pkgName]
                     val isCompatible = AnimeExtensionLoader.supportsLibraryVersion(extension.libVersion)
 
-                    androidx.compose.material3.Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        color = androidx.compose.ui.graphics.Color.Transparent,
-                    ) {
-                        Column(modifier = Modifier.padding(vertical = 12.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(extension.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                                    Text(
-                                        "Publisher: ${extension.store.name} • ${extension.lang.uppercase()}",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                }
-                                when {
-                                    extension.pkgName in installed -> Text(
-                                        "Installed",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = MaterialTheme.colorScheme.primary,
-                                    )
-                                    !isCompatible -> Text(
-                                        "Incompatible",
-                                        color = MaterialTheme.colorScheme.error,
-                                        style = MaterialTheme.typography.labelMedium,
-                                    )
-                                    installStep != null && !installStep.isCompleted() -> Text(installStep.name)
-                                    else -> CinematicPrimaryButton(
-                                        text = "Install",
-                                        onClick = { onInstall(extension) },
-                                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
-                                    )
-                                }
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 12.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = extension.name,
+                                    style = CinematicTokens.AnimeTitleSmallStyle.copy(
+                                        fontSize = 16.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = CinematicTokens.TextPrimary,
+                                    ),
+                                )
+                                Spacer(Modifier.height(4.dp))
+                                Text(
+                                    text = "v${extension.versionName}, ${extension.lang.uppercase()} • ${extension.store.name}",
+                                    style = CinematicTokens.BodySmallStyle.copy(
+                                        color = CinematicTokens.TextSecondary,
+                                        fontFeatureSettings = "tnum",
+                                    ),
+                                )
                             }
-                            Spacer(Modifier.height(6.dp))
-                            Text(
-                                "v${extension.versionName} • API Lib ${extension.libVersion}" +
-                                    if (isCompatible) " (supported)" else " (unsupported)",
-                                style = MaterialTheme.typography.bodySmall,
-                            )
+                            Spacer(Modifier.width(12.dp))
+                            when {
+                                extension.pkgName in installed -> Text(
+                                    "Installed",
+                                    style = CinematicTokens.LabelMediumStyle.copy(color = CinematicTokens.AccentGold),
+                                )
+                                !isCompatible -> Text(
+                                    "Incompatible",
+                                    color = CinematicTokens.Error,
+                                    style = CinematicTokens.LabelMediumStyle,
+                                )
+                                installStep != null && !installStep.isCompleted() -> Text(
+                                    installStep.name,
+                                    style = CinematicTokens.LabelMediumStyle.copy(color = CinematicTokens.AccentGold),
+                                )
+                                else -> CinematicPrimaryButton(
+                                    text = "Install",
+                                    onClick = { onInstall(extension) },
+                                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                                )
+                            }
                         }
+                        HorizontalDivider(color = CinematicTokens.Divider)
                     }
                 }
             }
@@ -694,7 +848,10 @@ class ExtensionHubScreen : Screen() {
                 ) {
                     Text(
                         text = "Configured Repositories (${repositories.size})",
-                        style = CinematicTokens.TitleMediumStyle.copy(color = CinematicTokens.TextPrimary),
+                        style = CinematicTokens.TitleMediumStyle.copy(
+                            color = CinematicTokens.TextPrimary,
+                            fontFeatureSettings = "tnum",
+                        ),
                         fontWeight = FontWeight.Bold,
                     )
                     CinematicPrimaryButton(
@@ -709,7 +866,7 @@ class ExtensionHubScreen : Screen() {
                 item {
                     CinematicSurface(
                         modifier = Modifier.fillMaxWidth(),
-                        backgroundColor = CinematicTokens.SurfaceContainer,
+                        backgroundColor = CinematicTokens.Surface,
                     ) {
                         Column(modifier = Modifier.padding(16.dp)) {
                             Text(
@@ -734,9 +891,9 @@ class ExtensionHubScreen : Screen() {
                 }
             } else {
                 items(repositories, key = { "repo_${it.indexUrl}" }) { store ->
-                    Card(
+                    CinematicSurface(
                         modifier = Modifier.fillMaxWidth(),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f)),
+                        backgroundColor = CinematicTokens.Surface,
                     ) {
                         Row(
                             modifier = Modifier
@@ -748,15 +905,17 @@ class ExtensionHubScreen : Screen() {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Text(
                                         text = store.name,
-                                        style = MaterialTheme.typography.titleSmall,
-                                        fontWeight = FontWeight.SemiBold,
+                                        style = CinematicTokens.BodyMediumStyle.copy(
+                                            color = CinematicTokens.TextPrimary,
+                                            fontWeight = FontWeight.SemiBold,
+                                        ),
                                     )
                                     if (store.badgeLabel.isNotBlank()) {
                                         Spacer(Modifier.width(8.dp))
                                         Box(
                                             modifier = Modifier
                                                 .background(
-                                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.2f),
+                                                    CinematicTokens.AccentGold.copy(alpha = 0.16f),
                                                     RoundedCornerShape(4.dp),
                                                 )
                                                 .padding(horizontal = 6.dp, vertical = 2.dp),
@@ -764,7 +923,7 @@ class ExtensionHubScreen : Screen() {
                                             Text(
                                                 text = store.badgeLabel,
                                                 fontSize = 11.sp,
-                                                color = MaterialTheme.colorScheme.primary,
+                                                color = CinematicTokens.AccentGold,
                                                 fontWeight = FontWeight.Medium,
                                             )
                                         }
@@ -773,17 +932,16 @@ class ExtensionHubScreen : Screen() {
                                 Spacer(Modifier.height(4.dp))
                                 Text(
                                     text = store.indexUrl,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                                    style = CinematicTokens.BodySmallStyle.copy(color = CinematicTokens.TextSecondary),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
                             }
                             IconButton(onClick = { onDeleteClick(store) }) {
                                 Icon(
-                                    Icons.Default.Delete,
+                                    Icons.Outlined.DeleteOutline,
                                     contentDescription = "Remove",
-                                    tint = MaterialTheme.colorScheme.error,
+                                    tint = CinematicTokens.Error,
                                 )
                             }
                         }
@@ -796,8 +954,17 @@ class ExtensionHubScreen : Screen() {
     @Composable
     private fun UpdatesTabContent(
         installed: List<AnimeExtension.Installed>,
+        searchQuery: String,
         onUpdate: (AnimeExtension.Installed) -> Unit,
     ) {
+        val filteredUpdates = remember(installed, searchQuery) {
+            if (searchQuery.isBlank()) installed
+            else installed.filter {
+                it.name.contains(searchQuery, ignoreCase = true) ||
+                    it.pkgName.contains(searchQuery, ignoreCase = true)
+            }
+        }
+
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(16.dp),
@@ -810,24 +977,27 @@ class ExtensionHubScreen : Screen() {
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = "Pending Updates (${installed.size})",
-                        style = CinematicTokens.TitleMediumStyle.copy(color = CinematicTokens.TextPrimary),
+                        text = "Pending Updates (${filteredUpdates.size})",
+                        style = CinematicTokens.TitleMediumStyle.copy(
+                            color = CinematicTokens.TextPrimary,
+                            fontFeatureSettings = "tnum",
+                        ),
                         fontWeight = FontWeight.Bold,
                     )
-                    if (installed.isNotEmpty()) {
+                    if (filteredUpdates.isNotEmpty()) {
                         CinematicPrimaryButton(
                             text = "Update All",
-                            onClick = { installed.forEach(onUpdate) },
+                            onClick = { filteredUpdates.forEach(onUpdate) },
                         )
                     }
                 }
             }
 
-            if (installed.isEmpty()) {
+            if (filteredUpdates.isEmpty()) {
                 item {
                     CinematicSurface(
                         modifier = Modifier.fillMaxWidth(),
-                        backgroundColor = CinematicTokens.SurfaceContainer,
+                        backgroundColor = CinematicTokens.Surface,
                     ) {
                         Row(
                             modifier = Modifier.padding(16.dp),
@@ -836,8 +1006,8 @@ class ExtensionHubScreen : Screen() {
                             Icon(
                                 Icons.Default.Check,
                                 contentDescription = null,
-                                tint = CinematicTokens.PrimaryCoral,
-                                modifier = Modifier.size(28.dp),
+                                tint = CinematicTokens.AccentGold,
+                                modifier = Modifier.size(24.dp),
                             )
                             Spacer(Modifier.width(12.dp))
                             Column {
@@ -855,7 +1025,7 @@ class ExtensionHubScreen : Screen() {
                     }
                 }
             } else {
-                items(installed, key = { "update_${it.pkgName}" }) { ext ->
+                items(filteredUpdates, key = { "update_${it.pkgName}" }) { ext ->
                     Column(modifier = Modifier.fillMaxWidth()) {
                         Row(
                             modifier = Modifier
@@ -872,7 +1042,10 @@ class ExtensionHubScreen : Screen() {
                                 Spacer(Modifier.height(4.dp))
                                 Text(
                                     text = "Current: v${ext.versionName} • New update available",
-                                    style = CinematicTokens.BodySmallStyle.copy(color = CinematicTokens.TextSecondary),
+                                    style = CinematicTokens.BodySmallStyle.copy(
+                                        color = CinematicTokens.TextSecondary,
+                                        fontFeatureSettings = "tnum",
+                                    ),
                                 )
                             }
                             CinematicPrimaryButton(
@@ -928,6 +1101,7 @@ class ExtensionHubScreen : Screen() {
                         placeholder = { Text("https://...") },
                         isError = isError,
                         singleLine = true,
+                        colors = cinematicOutlinedTextFieldColors(),
                         modifier = Modifier.fillMaxWidth(),
                     )
                     if (isError) {

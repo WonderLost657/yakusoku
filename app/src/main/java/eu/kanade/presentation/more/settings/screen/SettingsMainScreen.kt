@@ -11,6 +11,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import eu.kanade.presentation.theme.cinematicCardAction
 import eu.kanade.presentation.more.settings.screen.account.*
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -56,13 +58,16 @@ object SettingsMainScreen : Screen() {
         fun open(screen: cafe.adriel.voyager.core.screen.Screen) {
             if (twoPane) navigator.replaceAll(screen) else navigator.push(screen)
         }
-        Scaffold(topBar = { behavior ->
-            AppBar(title = stringResource(MR.strings.label_settings), navigateUp = back,
-                scrollBehavior = behavior, actions = {
-                    AppBarActions(persistentListOf(AppBar.Action(stringResource(MR.strings.action_search),
-                        Icons.Outlined.Search, onClick = { open(SettingsSearchScreen()) })))
-                })
-        }) { padding ->
+        Scaffold(
+            containerColor = CinematicTokens.Canvas,
+            topBar = { behavior ->
+                AppBar(title = stringResource(MR.strings.label_settings), navigateUp = back,
+                    scrollBehavior = behavior, actions = {
+                        AppBarActions(persistentListOf(AppBar.Action(stringResource(MR.strings.action_search),
+                            Icons.Outlined.Search, onClick = { open(SettingsSearchScreen()) })))
+                    })
+            },
+        ) { padding ->
             SettingsMenu(
                 state = state,
                 account = { open(SettingsAccountScreen) },
@@ -103,10 +108,25 @@ internal fun SettingsMenu(
 ) {
     val user = (state as? AuthState.Authenticated)?.user ?: (state as? AuthState.FirebaseAuthenticated)?.user ?: (state as? AuthState.BackendUnavailable)?.user
     val avatar = rememberAccountAvatar(user, manager)
-    Column(Modifier.padding(padding).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(20.dp)) {
-        Surface(shape = CinematicTokens.ShapeCard, color = CinematicTokens.SurfaceContainer,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 12.dp)
-                .cinematicCardAction(if (user == null) "Sign in or create an account" else "Edit profile", account)) {
+    Column(
+        Modifier
+            .fillMaxSize()
+            .background(CinematicTokens.Canvas)
+            .padding(padding)
+            .verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Surface(
+            shape = CinematicTokens.ShapeCard,
+            color = CinematicTokens.Surface,
+            border = BorderStroke(1.dp, CinematicTokens.Divider),
+            shadowElevation = 0.dp,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp)
+                .padding(top = 12.dp)
+                .cinematicCardAction(if (user == null) "Sign in or create an account" else "Edit profile", account),
+        ) {
             Row(Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 AccountAvatar(user, avatar, 56.dp)

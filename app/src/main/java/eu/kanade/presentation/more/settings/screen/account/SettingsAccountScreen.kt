@@ -4,7 +4,9 @@ import android.graphics.Bitmap
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.*
@@ -12,9 +14,13 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Backup
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Email
+import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Restore
+import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.semantics.liveRegion
@@ -25,12 +31,19 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import eu.kanade.presentation.more.settings.screen.SettingsDataScreen
+import eu.kanade.presentation.more.settings.widget.PreferenceGroupHeader
+import eu.kanade.presentation.theme.CinematicCircularProgressIndicator
+import eu.kanade.presentation.theme.CinematicOutlinedButton
 import eu.kanade.presentation.theme.CinematicPrimaryButton
 import eu.kanade.presentation.theme.CinematicTextButton
 import eu.kanade.presentation.theme.CinematicTokens
 import eu.kanade.presentation.theme.KineticDialog
 import eu.kanade.presentation.theme.KineticDialogSurface
 import eu.kanade.presentation.theme.cinematicCardAction
+import eu.kanade.presentation.theme.cinematicOutlinedTextFieldColors
+import eu.kanade.presentation.theme.cinematicSwitchColors
+import eu.kanade.tachiyomi.data.sync.SyncManager
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.*
@@ -65,40 +78,90 @@ object SettingsAccountScreen : Screen() {
     @Composable override fun Content() {
         val navigator = LocalNavigator.currentOrThrow
         val back = LocalBackPress.current
+        val context = LocalContext.current
         val manager = remember { Injekt.get<AuthManager>() }
         val state by manager.state.collectAsState()
         val syncPreferences = remember { Injekt.get<eu.kanade.domain.sync.SyncPreferences>() }
-        val syncEnabled = remember(syncPreferences) { syncPreferences.isSyncEnabled() }
-        val syncStatus = remember(syncPreferences) { syncPreferences.lastSyncStatus() }
-        val syncTime = remember(syncPreferences) { syncPreferences.lastSyncTimestamp() }
-        val enabled by syncEnabled.changes().collectAsState(syncEnabled.get())
-        val status by syncStatus.changes().collectAsState(syncStatus.get())
-        val timestamp by syncTime.changes().collectAsState(syncTime.get())
+        val syncEnabledPref = remember(syncPreferences) { syncPreferences.isSyncEnabled() }
+        val syncStatusPref = remember(syncPreferences) { syncPreferences.lastSyncStatus() }
+        val syncTimePref = remember(syncPreferences) { syncPreferences.lastSyncTimestamp() }
+        val syncErrorPref = remember(syncPreferences) { syncPreferences.lastSyncError() }
+        val enabled by syncEnabledPref.changes().collectAsState(syncEnabledPref.get())
+        val status by syncStatusPref.changes().collectAsState(syncStatusPref.get())
+        val timestamp by syncTimePref.changes().collectAsState(syncTimePref.get())
+        val lastSyncError by syncErrorPref.changes().collectAsState(syncErrorPref.get())
         val syncSummary = when {
             !enabled -> "Paused"
             status == "SYNCING" -> "Syncing"
             status == "ERROR" -> "Last sync failed"
-            status == "SUCCESS" && timestamp > 0 -> java.text.DateFormat.getDateTimeInstance().format(java.util.Date(timestamp))
+            status == "SUCCESS" && timestamp > 0 -> "Last synced ${java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.SHORT).format(java.util.Date(timestamp))}"
             else -> "No recent sync"
         }
         val scope = rememberCoroutineScope()
+        var isSyncingNow by remember { mutableStateOf(false) }
         var error by remember(state::class) { mutableStateOf<String?>(null) }
         val id = (state as? AuthState.Authenticated)?.user?.id ?: (state as? AuthState.FirebaseAuthenticated)?.user?.id
         LaunchedEffect(id) {
             if (id != null && state !is AuthState.FirebaseAuthenticated) manager.getCurrentUser().onSuccess { error = null }.onFailure { error = accountError(it) }
         }
-        Scaffold(topBar = { behavior -> AppBar(title = "Account and sync", navigateUp = back ?: { navigator.pop(); Unit }, scrollBehavior = behavior) }) { padding ->
+        val triggerSync: () -> Unit = {
+            if (!isSyncingNow) {
+                val syncManager = runCatching { Injekt.get<SyncManager>() }.getOrNull()
+                if (syncManager != null) {
+                    isSyncingNow = true
+                    scope.launch {
+                        syncManager.sync(force = true)
+                            .onFailure { e -> context.toast(e.message ?: "Sync failed") }
+                        isSyncingNow = false
+                    }
+                }
+            }
+        }
+        Scaffold(
+            containerColor = CinematicTokens.Canvas,
+            topBar = { behavior -> AppBar(title = "Account and sync", navigateUp = back ?: { navigator.pop(); Unit }, scrollBehavior = behavior) },
+        ) { padding ->
             key(id, state::class) {
                 when (val account = state) {
-                    is AuthState.Authenticated -> AccountEditor(account.user, manager, padding, error, syncSummary = syncSummary) { scope.launch { manager.logout() } }
-                    is AuthState.FirebaseAuthenticated -> AccountEditor(account.user, manager, padding, error, syncSummary = syncSummary) { scope.launch { manager.logout() } }
-                    AuthState.Loading, AuthState.RestoringSession -> Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-                    is AuthState.BackendUnavailable -> LazyColumn(contentPadding = padding) {
+                    is AuthState.Authenticated -> AccountEditor(
+                        user = account.user,
+                        manager = manager,
+                        padding = padding,
+                        loadError = error,
+                        syncSummary = syncSummary,
+                        syncEnabled = enabled,
+                        syncErrorMessage = lastSyncError.takeIf { status == "ERROR" },
+                        isSyncing = isSyncingNow || status == "SYNCING",
+                        onToggleSync = { checked -> syncEnabledPref.set(checked) },
+                        onSyncNow = triggerSync,
+                        onOpenBackup = { navigator.push(SettingsDataScreen) },
+                    ) { scope.launch { manager.logout() } }
+                    is AuthState.FirebaseAuthenticated -> AccountEditor(
+                        user = account.user,
+                        manager = manager,
+                        padding = padding,
+                        loadError = error,
+                        syncSummary = syncSummary,
+                        syncEnabled = enabled,
+                        syncErrorMessage = lastSyncError.takeIf { status == "ERROR" },
+                        isSyncing = isSyncingNow || status == "SYNCING",
+                        onToggleSync = { checked -> syncEnabledPref.set(checked) },
+                        onSyncNow = triggerSync,
+                        onOpenBackup = { navigator.push(SettingsDataScreen) },
+                    ) { scope.launch { manager.logout() } }
+                    AuthState.Loading, AuthState.RestoringSession -> Box(
+                        Modifier.fillMaxSize().background(CinematicTokens.Canvas).padding(padding),
+                        contentAlignment = Alignment.Center,
+                    ) { CinematicCircularProgressIndicator(color = CinematicTokens.AccentGold) }
+                    is AuthState.BackendUnavailable -> LazyColumn(
+                        contentPadding = padding,
+                        modifier = Modifier.fillMaxSize().background(CinematicTokens.Canvas),
+                    ) {
                         item { Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             ProfileHeading(account.user, null, "Account offline")
-                            Text("Reconnect to edit your profile.")
-                            Button(onClick = { scope.launch { manager.getCurrentUser() } }) { Text("Retry") }
-                            TextButton(onClick = { scope.launch { manager.logout() } }) { Text("Sign out") }
+                            Text("Reconnect to edit your profile.", color = CinematicTokens.TextSecondary)
+                            CinematicPrimaryButton(text = "Retry", onClick = { scope.launch { manager.getCurrentUser() } })
+                            CinematicTextButton(text = "Sign out", onClick = { scope.launch { manager.logout() } }, contentColor = CinematicTokens.AccentGold)
                         } }
                     }
                     else -> GuestAccountPanel(
@@ -108,6 +171,7 @@ object SettingsAccountScreen : Screen() {
                         message = (account as? AuthState.EmailVerificationPending)?.message
                             ?: (account as? AuthState.Error)?.message
                             ?: "Preferences stay on this device until you sign in.",
+                        onOpenBackup = { navigator.push(SettingsDataScreen) },
                     )
                 }
             }
@@ -128,6 +192,7 @@ internal fun GuestAccountPanel(
     padding: PaddingValues = PaddingValues(),
     title: String = "Sign in",
     message: String = "Create or sign in to a Yakusoku account to keep your preferences connected.",
+    onOpenBackup: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -135,66 +200,112 @@ internal fun GuestAccountPanel(
 
     var isGoogleLoading by remember { mutableStateOf(false) }
 
-    LazyColumn(contentPadding = padding, modifier = Modifier.fillMaxSize()) {
+    LazyColumn(
+        contentPadding = padding,
+        modifier = Modifier
+            .fillMaxSize()
+            .background(CinematicTokens.Canvas),
+    ) {
         item {
-            Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                ProfileHeading(null, null, title)
-                Text(message, style = MaterialTheme.typography.bodyMedium)
+            Column(
+                Modifier.padding(horizontal = 16.dp, vertical = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                Surface(
+                    shape = CinematicTokens.ShapeCard,
+                    color = CinematicTokens.Surface,
+                    border = BorderStroke(1.dp, CinematicTokens.Divider),
+                    shadowElevation = 0.dp,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(
+                        Modifier.padding(20.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp),
+                    ) {
+                        ProfileHeading(null, null, title)
+                        Text(
+                            message,
+                            style = CinematicTokens.BodyMediumStyle.copy(color = CinematicTokens.TextSecondary),
+                        )
 
-                Button(
-                    onClick = {
-                        if (isGoogleLoading) return@Button
-                        if (googleSignIn != null) {
-                            googleSignIn()
-                        } else if (manager != null) {
-                            isGoogleLoading = true
-                            scope.launch {
-                                val result = manager.signInWithGoogle(context)
-                                isGoogleLoading = false
-                                result.onFailure { e ->
-                                    if (e !is AuthException || e.errorType != AuthErrorType.CANCELLED) {
-                                        context.toast(e.message ?: "Google sign-in failed")
+                        Button(
+                            onClick = {
+                                if (isGoogleLoading) return@Button
+                                if (googleSignIn != null) {
+                                    googleSignIn()
+                                } else if (manager != null) {
+                                    isGoogleLoading = true
+                                    scope.launch {
+                                        val result = manager.signInWithGoogle(context)
+                                        isGoogleLoading = false
+                                        result.onFailure { e ->
+                                            if (e !is AuthException || e.errorType != AuthErrorType.CANCELLED) {
+                                                context.toast(e.message ?: "Google sign-in failed")
+                                            }
+                                        }
                                     }
                                 }
+                            },
+                            enabled = !isGoogleLoading,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = CinematicTokens.AccentGold,
+                                contentColor = CinematicTokens.OnAccent,
+                            ),
+                            shape = CinematicTokens.ShapeMedium,
+                            modifier = Modifier.fillMaxWidth().height(48.dp),
+                        ) {
+                            if (isGoogleLoading) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(22.dp),
+                                    color = CinematicTokens.OnAccent,
+                                    strokeWidth = 2.dp,
+                                )
+                            } else {
+                                Text("Sign in with Google", fontWeight = FontWeight.SemiBold)
                             }
                         }
-                    },
-                    enabled = !isGoogleLoading,
-                    modifier = Modifier.fillMaxWidth().height(48.dp),
-                ) {
-                    if (isGoogleLoading) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(24.dp),
-                            color = MaterialTheme.colorScheme.onPrimary,
-                            strokeWidth = 2.dp,
+
+                        CinematicOutlinedButton(
+                            text = "Sign in with email",
+                            onClick = signIn,
+                            enabled = !isGoogleLoading,
+                            modifier = Modifier.fillMaxWidth().height(48.dp),
                         )
-                    } else {
-                        Text("Sign in with Google")
+
+                        CinematicTextButton(
+                            text = "Create account",
+                            onClick = register,
+                            enabled = !isGoogleLoading,
+                            contentColor = CinematicTokens.AccentGold,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+
+                        HorizontalDivider(color = CinematicTokens.Divider)
+                        Text(
+                            text = "You can browse and stream without signing in.",
+                            style = CinematicTokens.BodySmallStyle.copy(color = CinematicTokens.TextSecondary),
+                        )
                     }
                 }
 
-                OutlinedButton(
-                    onClick = signIn,
-                    enabled = !isGoogleLoading,
-                    modifier = Modifier.fillMaxWidth().height(48.dp),
-                ) {
-                    Text("Sign in with email")
+                if (onOpenBackup != null) {
+                    PreferenceGroupHeader("Backup and restore")
+                    SettingsGroup {
+                        SettingsActionRow(
+                            title = "Create local backup",
+                            description = "Library, watch progress, and categories",
+                            icon = Icons.Outlined.Backup,
+                            onClick = onOpenBackup,
+                        )
+                        SettingsRowDivider()
+                        SettingsActionRow(
+                            title = "Restore from backup",
+                            description = "Import saved library backup",
+                            icon = Icons.Outlined.Restore,
+                            onClick = onOpenBackup,
+                        )
+                    }
                 }
-
-                TextButton(
-                    onClick = register,
-                    enabled = !isGoogleLoading,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text("Create account", color = CinematicTokens.AccentGold)
-                }
-
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                Text(
-                    text = "You can browse and stream without signing in.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
             }
         }
     }
@@ -206,14 +317,21 @@ internal fun ProfileHeading(user: AuthUser?, avatar: Bitmap?, fallback: String =
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Box(modifier = if (onEditAvatar != null) Modifier.cinematicCardAction("Edit profile picture", onEditAvatar) else Modifier) {
             AccountAvatar(user, avatar, 88.dp)
-            if (onEditAvatar != null) Surface(shape = CircleShape, color = CinematicTokens.CoralContainer, modifier = Modifier.align(Alignment.BottomEnd).size(28.dp)) {
-                Icon(Icons.Outlined.Edit, null, Modifier.padding(6.dp), tint = CinematicTokens.OnPrimaryCoral)
+            if (onEditAvatar != null) Surface(
+                shape = CircleShape,
+                color = CinematicTokens.AccentGold,
+                modifier = Modifier.align(Alignment.BottomEnd).size(28.dp),
+            ) {
+                Icon(Icons.Outlined.Edit, null, Modifier.padding(6.dp), tint = CinematicTokens.OnAccent)
             }
         }
         Text(user?.displayName?.takeIf { it.isNotBlank() } ?: user?.username ?: fallback,
-            style = MaterialTheme.typography.titleLarge, color = CinematicTokens.TextPrimary)
-        if (user != null) Text("@${user.username}", style = MaterialTheme.typography.bodyMedium, color = CinematicTokens.AccentGold)
-        user?.email?.takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = CinematicTokens.TextSecondary) }
+            style = CinematicTokens.HeadlineMediumStyle.copy(fontSize = 20.sp, fontWeight = FontWeight.SemiBold),
+            color = CinematicTokens.TextPrimary)
+        if (user != null) Text("@${user.username}", style = CinematicTokens.BodyMediumStyle, color = CinematicTokens.AccentGold)
+        user?.email?.takeIf { it.isNotBlank() }?.let {
+            Text(it, style = CinematicTokens.BodySmallStyle, color = CinematicTokens.TextSecondary)
+        }
     }
 }
 
@@ -224,6 +342,12 @@ internal fun AccountEditor(
     padding: PaddingValues,
     loadError: String?,
     syncSummary: String? = null,
+    syncEnabled: Boolean = true,
+    syncErrorMessage: String? = null,
+    isSyncing: Boolean = false,
+    onToggleSync: ((Boolean) -> Unit)? = null,
+    onSyncNow: (() -> Unit)? = null,
+    onOpenBackup: (() -> Unit)? = null,
     logout: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
@@ -259,18 +383,30 @@ internal fun AccountEditor(
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .background(CinematicTokens.Canvas)
             .verticalScroll(rememberScrollState())
             .padding(padding),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Column(Modifier.padding(horizontal = 24.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             ProfileHeading(user, avatar, onEditAvatar = editAvatar.takeUnless { busy })
-            if (busy) LinearProgressIndicator(Modifier.fillMaxWidth(), color = CinematicTokens.AccentGold)
+            Text(
+                text = "Account is optional; local playback works without signing in",
+                style = CinematicTokens.BodySmallStyle.copy(color = CinematicTokens.TextSecondary),
+                modifier = Modifier.align(Alignment.CenterHorizontally),
+            )
+            if (busy) LinearProgressIndicator(
+                Modifier.fillMaxWidth(),
+                color = CinematicTokens.AccentGold,
+                trackColor = CinematicTokens.Divider,
+            )
             (message ?: loadError)?.let {
-                Text(it, style = MaterialTheme.typography.bodyMedium, color = CinematicTokens.TextSecondary,
+                Text(it, style = CinematicTokens.BodyMediumStyle, color = CinematicTokens.TextSecondary,
                     modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
             }
         }
+
+        PreferenceGroupHeader("Optional account")
         SettingsGroup(Modifier.padding(horizontal = 16.dp)) {
             SettingsActionRow("Edit profile", "Display name and username", Icons.Outlined.Edit, { editor = "profile" }, enabled = !busy)
             SettingsRowDivider()
@@ -279,20 +415,130 @@ internal fun AccountEditor(
             AccountField("Sign-in method", if (user.passwordAuth) "Email" else "Google")
             syncSummary?.let { AccountField("Library sync", it) }
         }
+
+        PreferenceGroupHeader("Firebase synchronization")
+        SettingsGroup(Modifier.padding(horizontal = 16.dp)) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Sync library",
+                        style = CinematicTokens.BodyLargeStyle.copy(
+                            color = CinematicTokens.TextPrimary,
+                            fontWeight = FontWeight.Medium,
+                        ),
+                    )
+                    Text(
+                        text = syncSummary ?: "Active",
+                        style = CinematicTokens.BodySmallStyle.copy(
+                            color = CinematicTokens.TextSecondary,
+                            fontFeatureSettings = "tnum",
+                        ),
+                    )
+                }
+                Switch(
+                    checked = syncEnabled,
+                    onCheckedChange = { onToggleSync?.invoke(it) },
+                    enabled = onToggleSync != null && !busy,
+                    colors = cinematicSwitchColors(),
+                )
+            }
+            if (!syncErrorMessage.isNullOrBlank()) {
+                SettingsRowDivider()
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        Icons.Outlined.ErrorOutline,
+                        contentDescription = null,
+                        tint = CinematicTokens.Error,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(Modifier.width(10.dp))
+                    Text(
+                        text = syncErrorMessage,
+                        style = CinematicTokens.BodySmallStyle.copy(color = CinematicTokens.TextPrimary),
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (onSyncNow != null) {
+                        CinematicTextButton(
+                            text = "Retry sync",
+                            onClick = onSyncNow,
+                            enabled = !isSyncing,
+                            contentColor = CinematicTokens.AccentGold,
+                        )
+                    }
+                }
+            }
+            if (onSyncNow != null) {
+                SettingsRowDivider()
+                Box(modifier = Modifier.padding(16.dp)) {
+                    CinematicPrimaryButton(
+                        text = if (isSyncing) "Syncing..." else "Sync now",
+                        icon = Icons.Outlined.Sync,
+                        onClick = onSyncNow,
+                        enabled = !isSyncing && !busy,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            }
+        }
         if (user.avatarUrl != null) {
-            TextButton(onClick = { perform("Profile picture removed.") { manager.saveAvatar(user.id, null) } }, enabled = !busy,
-                modifier = Modifier.padding(horizontal = 16.dp).heightIn(min = 48.dp)) { Text("Remove profile picture", color = CinematicTokens.TextSecondary) }
+            CinematicTextButton(
+                text = "Remove profile picture",
+                onClick = { perform("Profile picture removed.") { manager.saveAvatar(user.id, null) } },
+                enabled = !busy,
+                contentColor = CinematicTokens.TextSecondary,
+                modifier = Modifier.padding(horizontal = 16.dp).heightIn(min = 48.dp),
+            )
         }
         SettingsGroup(Modifier.padding(horizontal = 16.dp)) {
             SettingsActionRow("Change email", user.email, Icons.Outlined.Email, { editor = "email" }, enabled = !busy)
             SettingsRowDivider()
-            if (user.passwordAuth) SettingsActionRow("Change password", "Verify your current password to update", Icons.Outlined.Lock, { editor = "password" }, enabled = !busy)
-            else Text("Password managed by your sign-in provider.", Modifier.padding(20.dp), style = MaterialTheme.typography.bodyMedium, color = CinematicTokens.TextSecondary)
+            if (user.passwordAuth) {
+                SettingsActionRow("Change password", "Verify your current password to update", Icons.Outlined.Lock, { editor = "password" }, enabled = !busy)
+            } else {
+                Text(
+                    "Password managed by your sign-in provider.",
+                    Modifier.padding(20.dp),
+                    style = CinematicTokens.BodyMediumStyle,
+                    color = CinematicTokens.TextSecondary,
+                )
+            }
         }
+
+        if (onOpenBackup != null) {
+            PreferenceGroupHeader("Backup and restore")
+            SettingsGroup(Modifier.padding(horizontal = 16.dp)) {
+                SettingsActionRow(
+                    title = "Create local backup",
+                    description = "Library, watch progress, and categories",
+                    icon = Icons.Outlined.Backup,
+                    onClick = onOpenBackup,
+                    enabled = !busy,
+                )
+                SettingsRowDivider()
+                SettingsActionRow(
+                    title = "Restore from backup",
+                    description = "Import saved library backup",
+                    icon = Icons.Outlined.Restore,
+                    onClick = onOpenBackup,
+                    enabled = !busy,
+                )
+            }
+        }
+
         SettingsGroup(Modifier.padding(horizontal = 16.dp)) {
             SettingsActionRow("Sign out", "Your library stays on this device", Icons.AutoMirrored.Outlined.Logout, { editor = "logout" }, enabled = !busy, destructive = true)
         }
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(16.dp))
     }
     when (editor) {
         "profile" -> ProfileEditDialog(user, busy, message, { editor = null; message = null }) { username, name ->
@@ -322,9 +568,9 @@ internal fun AccountEditor(
 }
 
 @Composable private fun AccountField(label: String, value: String) {
-    Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp)) {
-        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(value.ifBlank { "Not set" }, style = MaterialTheme.typography.bodyLarge)
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
+        Text(label, style = CinematicTokens.LabelMediumStyle, color = CinematicTokens.TextSecondary)
+        Text(value.ifBlank { "Not set" }, style = CinematicTokens.BodyLargeStyle, color = CinematicTokens.TextPrimary)
     }
 }
 
@@ -336,10 +582,10 @@ internal fun AccountEditor(
         invalid = runCatching { ProfileValidation.names(username.trim(), name.trim()) }.exceptionOrNull()?.message
         if (invalid == null) save(username.trim(), name.trim())
     }, dirty = username != user.username || name != user.displayName.orEmpty()) {
-        OutlinedTextField(username, { username = it }, label = { Text("Username") }, singleLine = true, enabled = !busy, modifier = Modifier.fillMaxWidth(), keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next))
-        OutlinedTextField(name, { name = it }, label = { Text("Display name") }, singleLine = true, enabled = !busy, modifier = Modifier.fillMaxWidth(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text, imeAction = ImeAction.Done), isError = invalid != null, supportingText = { Text("Optional · up to 60 characters") })
-        Text("Username is unique; display name is optional.", style = MaterialTheme.typography.bodySmall)
-        (invalid ?: error)?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        OutlinedTextField(username, { username = it }, label = { Text("Username") }, singleLine = true, enabled = !busy, colors = cinematicOutlinedTextFieldColors(), modifier = Modifier.fillMaxWidth(), keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next))
+        OutlinedTextField(name, { name = it }, label = { Text("Display name") }, singleLine = true, enabled = !busy, colors = cinematicOutlinedTextFieldColors(), modifier = Modifier.fillMaxWidth(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text, imeAction = ImeAction.Done), isError = invalid != null, supportingText = { Text("Optional · up to 60 characters") })
+        Text("Username is unique; display name is optional.", style = CinematicTokens.BodySmallStyle, color = CinematicTokens.TextSecondary)
+        (invalid ?: error)?.let { Text(it, color = CinematicTokens.Error) }
     }
 }
 @Composable private fun EmailEditDialog(original: String, busy: Boolean, error: String?, dismiss: () -> Unit, save: (String) -> Unit) {
@@ -349,9 +595,9 @@ internal fun AccountEditor(
         invalid = runCatching { ProfileValidation.email(email.trim()) }.exceptionOrNull()?.message
         if (invalid == null) save(email.trim())
     }, dirty = email != original) {
-        OutlinedTextField(email, { email = it }, label = { Text("New email") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email), singleLine = true)
-        Text("Confirm the change using the emails sent by your account provider.")
-        (invalid ?: error)?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        OutlinedTextField(email, { email = it }, label = { Text("New email") }, colors = cinematicOutlinedTextFieldColors(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email), singleLine = true)
+        Text("Confirm the change using the emails sent by your account provider.", color = CinematicTokens.TextSecondary, style = CinematicTokens.BodySmallStyle)
+        (invalid ?: error)?.let { Text(it, color = CinematicTokens.Error) }
     }
 }
 @Composable internal fun PasswordEditDialog(busy: Boolean, error: String?, dismiss: () -> Unit, save: (String, String) -> Unit) {
@@ -370,16 +616,17 @@ internal fun AccountEditor(
         PasswordField("Current password", current, { current = it }, busy)
         PasswordField("New password", password, { password = it }, busy)
         PasswordField("Confirm password", confirm, { confirm = it }, busy)
-        (invalid ?: error)?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        (invalid ?: error)?.let { Text(it, color = CinematicTokens.Error) }
     }
 }
 @Composable private fun PasswordField(label: String, value: String, change: (String) -> Unit, busy: Boolean) {
     var visible by remember { mutableStateOf(false) }
     OutlinedTextField(value, change, label = { Text(label) }, singleLine = true, enabled = !busy,
+        colors = cinematicOutlinedTextFieldColors(),
         visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
         trailingIcon = { IconButton(onClick = { visible = !visible }) {
-            Icon(if (visible) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility, if (visible) "Hide password" else "Show password")
+            Icon(if (visible) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility, if (visible) "Hide password" else "Show password", tint = CinematicTokens.TextSecondary)
         } })
 }
 @Composable private fun EditDialog(title: String, busy: Boolean, dismiss: () -> Unit, save: () -> Unit,

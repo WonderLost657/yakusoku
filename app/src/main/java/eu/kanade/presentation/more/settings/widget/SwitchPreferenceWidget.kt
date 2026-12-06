@@ -11,6 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import eu.kanade.presentation.theme.TachiyomiPreviewTheme
+import eu.kanade.presentation.theme.cinematicSwitchColors
 
 @Composable
 fun SwitchPreferenceWidget(
@@ -30,6 +31,7 @@ fun SwitchPreferenceWidget(
             Switch(
                 checked = checked,
                 onCheckedChange = null,
+                colors = cinematicSwitchColors(),
                 modifier = Modifier.padding(start = TrailingWidgetBuffer),
             )
         },

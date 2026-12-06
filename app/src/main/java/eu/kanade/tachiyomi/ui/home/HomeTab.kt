@@ -101,9 +101,16 @@ data object HomeTab : Tab {
         }
 
         val recPrefs = remember { runCatching { Injekt.get<eu.kanade.domain.recommendation.service.RecommendationPreferences>() }.getOrNull() }
-        var showPersonalizedReasons by remember(recPrefs) { mutableStateOf(recPrefs?.showPersonalizedReasons()?.get() ?: true) }
-        LaunchedEffect(recPrefs) {
-            recPrefs?.showPersonalizedReasons()?.changes()?.collect { showPersonalizedReasons = it }
+        val showReasonsPref = remember(recPrefs) { recPrefs?.showPersonalizedReasons() }
+        var showPersonalizedReasons by remember(showReasonsPref) {
+            mutableStateOf(runCatching { (showReasonsPref?.get() as Any?) as? Boolean }.getOrNull() ?: true)
+        }
+        LaunchedEffect(showReasonsPref) {
+            runCatching {
+                showReasonsPref?.changes()?.collect { value ->
+                    ((value as Any?) as? Boolean)?.let { showPersonalizedReasons = it }
+                }
+            }
         }
         val scrollState = rememberLazyListState()
         val hasResumeItems = state.continueWatching.isNotEmpty()

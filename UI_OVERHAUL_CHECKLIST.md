@@ -27,10 +27,10 @@ Streaming-only scope: exclude episode download buttons, indicators, queues, down
 | 16 | Taste Profile (`4648a720560e461882c5998981cdd0bc`) | Group 4 | implemented | pending | verified (unit) | - | Boosted/muted genre & theme editors unsupported |
 | 17 | Watch History (`c561a1264091440390a395c596cbcffb`) | Group 4 | implemented | pending | verified (unit) | - | - |
 | 18 | Viewing Statistics (`b5b14172718c4b308a365babba024a3e`) | Group 4 | implemented | pending | verified (unit) | - | Weekly cadence & genre charts deferred |
-| 19 | Extension Hub (`a50847112b2b42cba1b1a8d0933ea0b3`) | Group 5 | pending | pending | pending | - | - |
-| 20 | Settings Hierarchy & Playback Preferences (`d4e38b98c8c44eabb1d7eb9a70ffd6dd`) | Group 5 | pending | pending | pending | - | - |
-| 21 | Account & Firebase Synchronization (`09e9963928fc44288dec58bb00b50001`) | Group 5 | pending | pending | pending | - | - |
-| 22 | Onboarding (`6ebbd89c7bd24e0d846e5899764d4b52`) | Group 5 | pending | pending | pending | - | - |
+| 19 | Extension Hub (`a50847112b2b42cba1b1a8d0933ea0b3`) | Group 5 | implemented | pending | verified (unit) | - | - |
+| 20 | Settings Hierarchy & Playback Preferences (`d4e38b98c8c44eabb1d7eb9a70ffd6dd`) | Group 5 | implemented | pending | verified (unit) | - | Preserves existing SettingsNavigationTest routes; dedicated playback controls live in Player settings |
+| 21 | Account & Firebase Synchronization (`09e9963928fc44288dec58bb00b50001`) | Group 5 | implemented | pending | verified (unit) | - | Separate taste-profile sync toggle omitted until backend separates taste sync from library sync |
+| 22 | Onboarding (`6ebbd89c7bd24e0d846e5899764d4b52`) | Group 5 | implemented | pending | verified (unit) | - | Preserves 5-step onboarding copy asserted by YakusokuOnboardingGateTest |
 | 23 | Supporting Dialogs, Tracking & Feedback States (`b6e4e378d9b04c7aaf28c92860fd7124`) | Group 6 | pending | pending | pending | - | - |
 
 ## Foundation & Nested Routes

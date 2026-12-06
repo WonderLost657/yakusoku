@@ -64,8 +64,14 @@ import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.RadioButtonColors
+import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Surface
+import androidx.compose.material3.SwitchColors
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextFieldColors
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -1507,3 +1513,42 @@ fun CinematicErrorState(
         }
     }
 }
+
+@Composable
+fun cinematicSwitchColors(): SwitchColors = SwitchDefaults.colors(
+    checkedThumbColor = CinematicTokens.OnAccent,
+    checkedTrackColor = CinematicTokens.AccentGold,
+    checkedBorderColor = CinematicTokens.AccentGold,
+    uncheckedThumbColor = CinematicTokens.TextSecondary,
+    uncheckedTrackColor = CinematicTokens.ElevatedSurface,
+    uncheckedBorderColor = CinematicTokens.Divider,
+    disabledCheckedThumbColor = CinematicTokens.OnAccent.copy(alpha = 0.5f),
+    disabledCheckedTrackColor = CinematicTokens.AccentGold.copy(alpha = 0.4f),
+    disabledUncheckedThumbColor = CinematicTokens.TextMuted,
+    disabledUncheckedTrackColor = CinematicTokens.Surface,
+)
+
+@Composable
+fun cinematicRadioColors(): RadioButtonColors = RadioButtonDefaults.colors(
+    selectedColor = CinematicTokens.AccentGold,
+    unselectedColor = CinematicTokens.TextSecondary,
+    disabledSelectedColor = CinematicTokens.AccentGold.copy(alpha = 0.5f),
+    disabledUnselectedColor = CinematicTokens.TextMuted,
+)
+
+@Composable
+fun cinematicOutlinedTextFieldColors(): TextFieldColors = OutlinedTextFieldDefaults.colors(
+    focusedTextColor = CinematicTokens.TextPrimary,
+    unfocusedTextColor = CinematicTokens.TextPrimary,
+    disabledTextColor = CinematicTokens.TextMuted,
+    focusedContainerColor = CinematicTokens.Surface,
+    unfocusedContainerColor = CinematicTokens.Surface,
+    focusedBorderColor = CinematicTokens.AccentGold,
+    unfocusedBorderColor = CinematicTokens.Divider,
+    errorBorderColor = CinematicTokens.Error,
+    focusedLabelColor = CinematicTokens.AccentGold,
+    unfocusedLabelColor = CinematicTokens.TextSecondary,
+    focusedPlaceholderColor = CinematicTokens.TextSecondary,
+    unfocusedPlaceholderColor = CinematicTokens.TextSecondary,
+    cursorColor = CinematicTokens.AccentGold,
+)

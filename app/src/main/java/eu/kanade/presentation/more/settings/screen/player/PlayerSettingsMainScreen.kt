@@ -1,7 +1,10 @@
 package eu.kanade.presentation.more.settings.screen.player
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -39,6 +42,7 @@ import eu.kanade.presentation.more.settings.screen.player.custombutton.PlayerSet
 import eu.kanade.presentation.more.settings.screen.player.editor.PlayerSettingsEditorScreen
 import eu.kanade.presentation.more.settings.widget.PreferenceGroupHeader
 import eu.kanade.presentation.more.settings.widget.TextPreferenceWidget
+import eu.kanade.presentation.theme.CinematicTokens
 import eu.kanade.presentation.util.LocalBackPress
 import eu.kanade.presentation.util.Screen
 import kotlinx.collections.immutable.persistentListOf
@@ -58,7 +62,7 @@ class PlayerSettingsMainScreen(private val mainSettings: Boolean) : Screen() {
     fun Content(twoPane: Boolean) {
         val navigator = LocalNavigator.currentOrThrow
         val backPress = LocalBackPress.currentOrThrow
-        val containerColor = if (twoPane) MaterialTheme.colorScheme.surfaceContainerLow else MaterialTheme.colorScheme.surface
+        val containerColor = CinematicTokens.Canvas
         val topBarState = rememberTopAppBarState()
 
         Scaffold(
@@ -118,13 +122,17 @@ class PlayerSettingsMainScreen(private val mainSettings: Boolean) : Screen() {
                             PreferenceGroupHeader(stringResource(section))
                         }
                         val selected = indexSelected == index
-                        val contentColor = if (selected) MaterialTheme.colorScheme.onSecondaryContainer
-                            else LocalContentColor.current
+                        val contentColor = if (selected) CinematicTokens.AccentGold else CinematicTokens.TextPrimary
                         CompositionLocalProvider(LocalContentColor provides contentColor) {
                             TextPreferenceWidget(
                                 modifier = Modifier.padding(horizontal = 12.dp).then(
                                     if (selected) {
-                                        Modifier.background(MaterialTheme.colorScheme.secondaryContainer)
+                                        Modifier
+                                            .background(CinematicTokens.Surface, RoundedCornerShape(10.dp))
+                                            .border(
+                                                BorderStroke(1.dp, CinematicTokens.AccentGold),
+                                                RoundedCornerShape(10.dp),
+                                            )
                                             .semantics { this.selected = true }
                                     } else {
                                         Modifier

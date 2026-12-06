@@ -8,8 +8,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.height
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.unit.dp
@@ -29,6 +29,7 @@ import eu.kanade.presentation.more.onboarding.ExtensionStoreSetupStep
 import eu.kanade.presentation.more.onboarding.OnboardingCompleteStep
 import eu.kanade.presentation.more.onboarding.TrackerSelectionStep
 import eu.kanade.presentation.more.onboarding.WelcomeStep
+import eu.kanade.presentation.theme.CinematicTokens
 import eu.kanade.presentation.util.Screen
 import eu.kanade.tachiyomi.ui.home.HomeScreen
 import tachiyomi.core.common.preference.PreferenceStore
@@ -80,20 +81,28 @@ class YakusokuOnboardingScreen(
         }
 
         Column(
-            modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).safeDrawingPadding(),
+            modifier = Modifier
+                .fillMaxSize()
+                .background(CinematicTokens.Canvas)
+                .safeDrawingPadding(),
         ) {
             val stepLabels = listOf("Welcome", "Tracking", "Repositories", "Extensions", "Ready")
             val stepLabel = stepLabels.getOrNull(currentStep)
             if (stepLabel != null) {
                 Text(
                     text = "${currentStep + 1} of ${stepLabels.size} · $stepLabel",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = CinematicTokens.BodySmallStyle.copy(fontFeatureSettings = "tnum"),
+                    color = CinematicTokens.TextSecondary,
                     modifier = Modifier.padding(horizontal = 24.dp, vertical = 10.dp),
                 )
                 LinearProgressIndicator(
                     progress = { (currentStep + 1f) / stepLabels.size },
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp),
+                    color = CinematicTokens.AccentGold,
+                    trackColor = CinematicTokens.Divider,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(2.dp)
+                        .padding(horizontal = 24.dp),
                 )
             }
             Box(Modifier.weight(1f)) {

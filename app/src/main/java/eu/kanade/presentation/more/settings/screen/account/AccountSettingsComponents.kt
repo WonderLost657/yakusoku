@@ -1,8 +1,10 @@
 package eu.kanade.presentation.more.settings.screen.account
 
 import android.graphics.Bitmap
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -52,11 +54,18 @@ internal fun rememberAccountAvatar(user: AuthUser?, manager: AuthManager?): Bitm
 @Composable
 internal fun AccountAvatar(user: AuthUser?, bitmap: Bitmap?, size: Dp, modifier: Modifier = Modifier) {
     val alpha = rememberContentReplacementMotion(Triple(user?.id, user?.avatarUrl, bitmap))
-    Box(modifier.size(size).clip(CircleShape).background(CinematicTokens.PrimaryCoral.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
+    Box(
+        modifier
+            .size(size)
+            .clip(CircleShape)
+            .background(CinematicTokens.ElevatedSurface)
+            .border(BorderStroke(1.dp, CinematicTokens.Divider), CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
         if (bitmap != null) {
             Image(bitmap.asImageBitmap(), "Profile picture", Modifier.fillMaxSize().graphicsLayer { this.alpha = alpha.value }, contentScale = ContentScale.Crop)
         } else {
-            Icon(Icons.Default.PersonOutline, "Profile picture placeholder", Modifier.size(size * 0.5f), tint = CinematicTokens.AccentGold)
+            Icon(Icons.Default.PersonOutline, "Profile picture placeholder", Modifier.size(size * 0.48f), tint = CinematicTokens.AccentGold)
         }
     }
 }
@@ -75,29 +84,46 @@ internal fun SettingsActionRow(
         modifier = Modifier.fillMaxWidth()
             .then(if (enabled) Modifier.cinematicCardAction(title, onClick) else Modifier.semantics { disabled() })
             .alpha(if (enabled) 1f else 0.55f)
-            .heightIn(min = 76.dp).padding(horizontal = 16.dp, vertical = 14.dp),
+            .heightIn(min = 64.dp).padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Box(Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(accent.copy(alpha = 0.10f)), contentAlignment = Alignment.Center) {
-            Icon(icon, null, Modifier.size(21.dp), tint = accent)
+        Icon(icon, null, Modifier.size(21.dp), tint = accent)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                title,
+                style = CinematicTokens.BodyLargeStyle.copy(
+                    fontWeight = FontWeight.Medium,
+                    color = if (destructive) accent else CinematicTokens.TextPrimary,
+                ),
+            )
+            if (description.isNotBlank()) {
+                Text(
+                    description,
+                    style = CinematicTokens.BodySmallStyle.copy(color = CinematicTokens.TextSecondary),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = if (destructive) accent else CinematicTokens.TextPrimary)
-            Text(description, style = MaterialTheme.typography.bodySmall, color = CinematicTokens.TextSecondary, maxLines = 3, overflow = TextOverflow.Ellipsis)
-        }
-        Icon(Icons.Outlined.ChevronRight, null, Modifier.size(18.dp), tint = CinematicTokens.TextMuted)
+        Icon(Icons.Outlined.ChevronRight, null, Modifier.size(18.dp), tint = CinematicTokens.TextSecondary)
     }
 }
 
 @Composable
 internal fun SettingsGroup(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    Surface(modifier.fillMaxWidth(), shape = CinematicTokens.ShapeCard, color = CinematicTokens.SurfaceContainer) {
+    Surface(
+        modifier.fillMaxWidth(),
+        shape = CinematicTokens.ShapeCard,
+        color = CinematicTokens.Surface,
+        border = BorderStroke(1.dp, CinematicTokens.Divider),
+        shadowElevation = 0.dp,
+    ) {
         Column(content = content)
     }
 }
 
 @Composable
 internal fun SettingsRowDivider() {
-    HorizontalDivider(Modifier.padding(start = 68.dp, end = 16.dp), color = CinematicTokens.Divider.copy(alpha = 0.35f))
+    HorizontalDivider(color = CinematicTokens.Divider)
 }
