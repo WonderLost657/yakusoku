@@ -1,26 +1,32 @@
 # projectmem - yakusoku-repo
 
-_Last updated: 2026-12-04_
+_Last updated: 2026-12-05_
 
 ## Project purpose
 **Yakusoku** combines high-performance native streaming, deterministic franchise graph ordering, instant season switching, an intelligent recommendation engine, and a fluid, cinematic Material3 design.
 
 ## Recent issues
-- [OPEN] #0002 Anime Details episode rows omit downloaded state and download controls [app/src/main/java/eu/kanade/presentation/entries/anime/AnimeScreen.kt] (open)
-  - Partial attempt: Show existing downloaded state in episode rows; download enqueue controls remain absent.
 - [OPEN] #0001 Partial stream selection memory saves before player initialization and lacks settings [app/src/main/java/eu/kanade/tachiyomi/ui/player/PlayerViewModel.kt] (open)
   - Partial attempt: Require unique exact server and title match; player success callback and settings remain unfinished.
   - Partial attempt: Added MPV file-loaded confirmation and settings; debug build exposed nullable episode ID compile errors.
   - Partial attempt: Added settings and MPV file-loaded persistence; debug build and 12 selector tests pass, device playback unverified.
-- [DONE] #legacy_b07c Legacy issue: fix: support related media in season selection and switching (fixed)
-- [DONE] #legacy_b034 Legacy issue: Restore v17 extension support and resolve deferred videos (fixed)
-- [DONE] #legacy_1f79 Legacy issue: Fix playback routing for selected anime extensions (fixed)
+- [DONE] #0011 Player timeline appends chapter markers twice, including when no synthetic zero marker is needed. [app/src/main/java/eu/kanade/tachiyomi/ui/player/controls/components/SeekBar.kt] (fixed)
+- [DONE] #0010 Final route and Schedule tests flagged the new Today label and Settings layout assumptions. Review failures against rendered semantics. [app/src/test/java/eu/kanade/presentation/schedule/CompactScheduleTest.kt] (fixed)
+- [DONE] #0009 Selected player controls use white on light lavender, below non-text contrast requirements. [app/src/main/java/eu/kanade/tachiyomi/ui/player/controls/MiddlePlayerControls.kt] (fixed)
+- [DONE] #0008 Shared UI compile failed on missing MaterialTheme and dp imports in Schedule, AudioTracksSheet and SubtitleTracksSheet. [app/src/main/java/eu/kanade/presentation/schedule/ScheduleComponents.kt:146] (fixed)
+- [DONE] #0007 Fresh-install onboarding regression fails after replacing the welcome layout. [app/src/test/java/eu/kanade/tachiyomi/ui/more/YakusokuOnboardingGateTest.kt] (fixed)
+- [DONE] #0006 SettingsNavigationTest section inventory assertion fails during overhaul regression run. [app/src/test/java/eu/kanade/presentation/more/settings/screen/account/SettingsNavigationTest.kt] (fixed)
+- [DONE] #0005 Library progress regression fixture still passes the removed download filter dependencies to AnimeLibraryScreenModel. [app/src/test/java/eu/kanade/tachiyomi/ui/library/LibraryProgressPreservationTest.kt:59] (fixed)
+- [DONE] #0004 Player title always displays SUB, including English dub and unclassified streams. [app/src/main/java/eu/kanade/tachiyomi/ui/player/controls/TopLeftPlayerControls.kt] (fixed)
+- [DONE] #0003 Anime Details CTA can offer playback with no unseen episode, and tablet label can name a different episode than playback. [app/src/main/java/eu/kanade/presentation/entries/anime/AnimeScreen.kt] (fixed)
+- [DONE] #0002 Anime Details episode rows omit downloaded state and download controls [app/src/main/java/eu/kanade/presentation/entries/anime/AnimeScreen.kt] (fixed)
+- ...and 3 older fixed issues not shown (`pjm search`, or `get_issue(issue_id)` via MCP)
 
 ## Decisions
 - Redesign stream selection as grouped radio rows with plain metadata, preserving stream selection and playback logic. [app/src/main/java/eu/kanade/tachiyomi/ui/player/controls/components/dialogs/StreamSelectorDialog.kt]
+- Retain Midnight Sakura semantic roles. Use artwork for Home and Anime Details, and flat content-first rows for search, schedule, setup and utility screens. Keep routing and authorization on existing services.
 
 ## Notes
-- feat: add authentication diagnostics and error classification
 - feat: Extension Hub introduced
 - feat: integrate extension hub and enhance source selection and resolution
 - ```text test: add unit tests for anime details and extension hub screen models
@@ -30,28 +36,29 @@ _Last updated: 2026-12-04_
 - ```text test: add unit tests for Firebase authentication, session restoration, and feedback sync
 - Preserve extension playback failure reasons
 - Add pre-playback stream selector with language and quality preferences
+- gotcha: On this host, the headless Android 35 emulator intermittently stops with launcher or System UI ANRs while Gradle is active. Install native x86_64 for emulator UI checks and keep ARM64 as the delivery APK.
 
 ## Key files
 - `app/src/main/java/eu/kanade/tachiyomi/ui/entries/anime/AnimeScreenModel.kt`
+- `app/src/main/java/eu/kanade/presentation/entries/anime/AnimeScreen.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/ui/player/PlayerViewModel.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/ui/home/HomeScreen.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/ui/search/SearchScreenModel.kt`
-- `app/src/main/java/eu/kanade/presentation/entries/anime/AnimeScreen.kt`
+- `app/src/main/java/eu/kanade/presentation/schedule/ScheduleComponents.kt`
 - `app/src/test/java/eu/kanade/tachiyomi/ui/home/HomeScreenModelTest.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/ui/player/controls/components/dialogs/PlayerEpisodeDrawer.kt`
-- `app/src/main/java/eu/kanade/tachiyomi/ui/search/SearchTab.kt`
 - `app/src/test/java/eu/kanade/tachiyomi/ui/search/SearchScreenModelTest.kt`
+- `app/src/main/java/eu/kanade/tachiyomi/ui/search/SearchTab.kt`
 - `app/src/test/java/eu/kanade/tachiyomi/ui/search/FranchiseGroupingReliabilityTest.kt`
 - `app/src/main/java/eu/kanade/presentation/entries/anime/components/AnimeInfoHeader.kt`
 - `app/src/main/java/eu/kanade/presentation/home/HomeComponents.kt`
+- `app/src/test/java/eu/kanade/tachiyomi/ui/library/LibraryProgressPreservationTest.kt`
+- `app/src/test/java/eu/kanade/presentation/more/settings/screen/account/SettingsNavigationTest.kt`
 - `app/src/main/java/eu/kanade/presentation/more/settings/screen/SettingsMainScreen.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/ui/main/MainActivity.kt`
+- `app/src/test/java/eu/kanade/tachiyomi/ui/more/YakusokuOnboardingGateTest.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/ui/player/loader/EpisodeLoader.kt`
 - `app/src/test/java/eu/kanade/tachiyomi/ui/entries/anime/SeasonSwitchCoordinatorTest.kt`
-- `app/src/main/java/eu/kanade/presentation/theme/CinematicTokens.kt`
-- `app/src/test/java/eu/kanade/tachiyomi/ui/discovery/DiscoveryScreenModelTest.kt`
-- `domain/src/main/java/tachiyomi/domain/entries/anime/model/franchise/SeasonProviderResolver.kt`
-- `app/src/main/java/eu/kanade/presentation/more/settings/screen/account/AuthScreen.kt`
 
 ## Open questions
 - None logged yet.

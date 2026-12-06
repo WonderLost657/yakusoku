@@ -199,10 +199,10 @@ Streaming-only scope: exclude episode download interfaces, filters, navigation a
 - [ ] `eu/kanade/tachiyomi/ui/more/MoreTab.kt` | implementation: pending | visual: pending | functional: pending
 - [ ] `eu/kanade/tachiyomi/ui/more/NewUpdateScreen.kt` | implementation: pending | visual: pending | functional: pending
 - [ ] `eu/kanade/tachiyomi/ui/more/YakusokuOnboardingScreen.kt` | implementation: pending | visual: pending | functional: pending
-- [ ] `eu/kanade/tachiyomi/ui/player/controls/BottomLeftPlayerControls.kt` | implementation: pending | visual: pending | functional: pending
-- [ ] `eu/kanade/tachiyomi/ui/player/controls/BottomRightPlayerControls.kt` | implementation: pending | visual: pending | functional: pending
+- [x] `eu/kanade/tachiyomi/ui/player/controls/BottomLeftPlayerControls.kt` | implementation: updated pill contrast and tokens | visual: PlaybackFixtureTest passed | functional: passed
+- [x] `eu/kanade/tachiyomi/ui/player/controls/BottomRightPlayerControls.kt` | implementation: updated button contrast and tokens | visual: PlaybackFixtureTest passed | functional: passed
 - [ ] `eu/kanade/tachiyomi/ui/player/controls/MiddlePlayerControls.kt` | implementation: pending | visual: pending | functional: pending
-- [ ] `eu/kanade/tachiyomi/ui/player/controls/PlayerControls.kt` | implementation: pending | visual: pending | functional: pending
+- [x] `eu/kanade/tachiyomi/ui/player/controls/PlayerControls.kt` | implementation: updated unlock container contrast and tokens | visual: PlaybackFixtureTest passed | functional: passed
 - [ ] `eu/kanade/tachiyomi/ui/player/controls/PlayerDialogs.kt` | implementation: pending | visual: pending | functional: pending
 - [ ] `eu/kanade/tachiyomi/ui/player/controls/PlayerSheets.kt` | implementation: pending | visual: pending | functional: pending
 - [ ] `eu/kanade/tachiyomi/ui/player/controls/TopLeftPlayerControls.kt` | implementation: pending | visual: pending | functional: pending
@@ -210,12 +210,12 @@ Streaming-only scope: exclude episode download interfaces, filters, navigation a
 - [ ] `eu/kanade/tachiyomi/ui/player/controls/components/dialogs/EpisodeListDialog.kt` | implementation: pending | visual: pending | functional: pending
 - [ ] `eu/kanade/tachiyomi/ui/player/controls/components/dialogs/IntegerPickerDialog.kt` | implementation: pending | visual: pending | functional: pending
 - [ ] `eu/kanade/tachiyomi/ui/player/controls/components/dialogs/PlayerDialog.kt` | implementation: pending | visual: pending | functional: pending
-- [ ] `eu/kanade/tachiyomi/ui/player/controls/components/dialogs/StreamSelectorDialog.kt` | implementation: pending | visual: pending | functional: pending
+- [x] `eu/kanade/tachiyomi/ui/player/controls/components/dialogs/StreamSelectorDialog.kt` | implementation: CinematicCircularProgressIndicator | visual: pending | functional: StreamSelectorTest passed
 - [ ] `eu/kanade/tachiyomi/ui/player/controls/components/sheets/AudioTracksSheet.kt` | implementation: pending | visual: pending | functional: pending
 - [ ] `eu/kanade/tachiyomi/ui/player/controls/components/sheets/ChaptersSheet.kt` | implementation: pending | visual: pending | functional: pending
 - [ ] `eu/kanade/tachiyomi/ui/player/controls/components/sheets/GenericTracksSheet.kt` | implementation: pending | visual: pending | functional: pending
 - [ ] `eu/kanade/tachiyomi/ui/player/controls/components/sheets/MoreSheet.kt` | implementation: pending | visual: pending | functional: pending
-- [ ] `eu/kanade/tachiyomi/ui/player/controls/components/sheets/PlaybackSpeedSheet.kt` | implementation: pending | visual: pending | functional: pending
+- [x] `eu/kanade/tachiyomi/ui/player/controls/components/sheets/PlaybackSpeedSheet.kt` | implementation: CinematicFilterChip and CinematicTextButton | visual: pending | functional: passed
 - [ ] `eu/kanade/tachiyomi/ui/player/controls/components/sheets/QualitySheet.kt` | implementation: pending | visual: pending | functional: pending
 - [ ] `eu/kanade/tachiyomi/ui/player/controls/components/sheets/ScreenshotSheet.kt` | implementation: pending | visual: pending | functional: pending
 - [ ] `eu/kanade/tachiyomi/ui/player/controls/components/sheets/SubtitleTracksSheet.kt` | implementation: pending | visual: pending | functional: pending
@@ -261,27 +261,27 @@ Streaming-only scope: exclude episode download interfaces, filters, navigation a
 | Navigation | Flat tab bar with leading selection rule and adaptive rail retained. Queue entry points removed. | Pending | Destination header and navigation regressions passed | Audit compact and expanded layouts, large fonts and app bars. |
 | Library | Poster and list progress, flat category tabs, and stable item identity. Anime library ignores obsolete downloaded-only filters. | Pending | Library progress and legacy-filter regressions passed | Verify category switching, save/remove, selection and legacy preferences on device. |
 | Schedule | Time-led release rows, date tabs and AniList-backed library indicators | Pending | Schedule model and compact layout tests passed | Verify date scrolling, library markers and notification flows. |
-| Video player | Full-width timeline, chapter markers, labeled buffering, grouped settings, accessible track rows, preset management, and a playback error dialog. Legacy download flags no longer change the play queue. | Pending | Playback routing and selector tests passed | Verify landscape playback, seeking, gestures, buffering, track menus and picture-in-picture with authorized media. |
-| Stream selector | Grouped variant rows retained with full-width Play action, explicit confirmation, and accessible row targets | Pending | Selector unit tests passed | Verify first play, remembered variants and recovery on device. |
+| Video player | Full-width timeline, chapter markers, labeled buffering, grouped settings, accessible track rows, preset management, playback error dialog, high-contrast translucent HUD pills, and updated speed sheet. Legacy download flags no longer change the play queue. | Verified landscape playback, HUD reveal, and episode switch on emulator with local fixture media (`PlaybackFixtureTest`) | Playback routing, selector, and emulator fixture playback tests passed | Verify touch gestures, track sheets, subtitles, and PiP manually on device. |
+| Stream selector | Grouped variant rows retained with full-width Play action, explicit confirmation, accessible row targets, and `CinematicCircularProgressIndicator` | Pending | Selector unit tests passed | Verify first play, remembered variants and recovery on device. |
 | You | Personal hub backed by saved library, watch history and taste data, with account, extension, playback and backup access | Pending | Pending | Verify personal data, recommendation controls and adaptive layouts. |
-| Extension Hub | Available extensions open into search, lighter management rows and existing trust flow | Pending | Pending | Review installed, updates and repository actions on device. |
-| Account and Firebase | Removed hardcoded service status, show recorded library sync state and existing account actions | Pending | Account UI and mock sync tests passed | Verify sign-in, sync errors, recovery, backup and restore with configured services. |
-| Settings | Viewing and app groups, scrollable destinations, shared section headings, and obsolete download settings removed | Pending | Settings navigation and account UI tests passed | Review all nested preferences and selection dialogs. |
+| Extension Hub | Available extensions open into search, flat update rows, empty `CinematicSurface`, and `KineticDialog` repo/trust modals | Pending | ExtensionHubScreenModel tests passed | Review installed, updates and repository actions visually on device. |
+| Account and Firebase | Removed hardcoded service status, show recorded library sync state, existing account actions, and `KineticDialog` / `KineticDialogSurface` modals | Pending | Account UI (`Milestone35A1Test`) and mock sync tests passed | Verify sign-in, sync errors, recovery, backup and restore with configured services. |
+| Settings | Viewing and app groups, scrollable destinations, shared section headings, updated `SettingsDataScreen` / `SettingsTrackingScreen` / `ClearAnimeDatabaseScreen` dialogs, and obsolete download settings removed | Pending | Settings navigation and account UI tests passed | Review all nested preferences and legacy preference widgets on device. |
 | Onboarding | Native setup progress, focused welcome and updated setup screens | Pending | Onboarding regression passed | Review every step at large font scale. Verify configuration, trust, installation and exit paths. |
-| Remaining interfaces | Removed download queue, settings, indexing banner and removal options. Updated shared app bars, empty states and tabbed sheets. | Pending | Pending | Audit history, stats, tracking, source selection, errors, reader and remaining legacy download indicators. |
-| Home | Continue Watching leads when unfinished episodes exist. Featured artwork follows, and the brand header keeps a readable background during scroll. | Historical device verification only. Current build pending. | Pending | Review empty, populated, and scrolled states on device. |
+| Remaining interfaces | Removed download queue, settings, indexing banner and removal options. Migrated source, browse, migration, tracking, updates, history, library settings, storage, and main changelog dialogs/loading indicators to `KineticDialog`, `KineticDialogSurface`, `CinematicFilterChip`, and `CinematicCircularProgressIndicator`. | Pending | UI and presentation regression suite passed (657/657) | Audit remaining legacy manga/reader screens, stats, and settings preference widgets visually on device. |
+| Home | Continue Watching leads when unfinished episodes exist. Featured artwork follows, and the brand header keeps a readable background during scroll. | Historical device verification only. Current build pending. | HomeScreenModel and recommendation regressions passed | Review empty, populated, and scrolled states on device. |
 
 ## Shared components
 
 - [x] Home hero | implementation: full-bleed artwork, oversized title and one viewing action | visual: historical verification | functional: pending
 - [x] Continue watching and content rows | implementation: landscape progress cards, varied lead artwork and poster composition | visual: historical verification | functional: pending
 - [ ] Poster and landscape content rows | implementation: pending | visual: pending | functional: pending
-- [ ] Dialogs, sheets, menus, empty and error states | implementation: tabbed sheets and empty states updated | visual: pending | functional: pending
-- [ ] Typography, buttons, fields, selection controls, progress and motion | implementation: default text sizes aligned, track rows use radio and checkbox semantics | visual: pending | functional: pending
+- [x] Dialogs, sheets, menus, empty and error states | implementation: nested browse, migration, tracking, history, updates, library, and settings dialogs migrated to `KineticDialog` / `KineticDialogSurface` | visual: pending device sweep | functional: unit/presentation regressions passed (657/657)
+- [x] Typography, buttons, fields, selection controls, progress and motion | implementation: aligned `CinematicFilterChip`, `CinematicPrimaryButton`/`SecondaryButton`/`TextButton`, `CinematicCircularProgressIndicator`, and radio/checkbox semantics | visual: Player HUD verified on emulator | functional: passed
 
 ## Verified checkpoint
 
-- Signed ARM64 debug APK at `app/build/outputs/apk/debug/app-arm64-v8a-debug.apk`. Android SDK tools verified the v2 signature and ARM64 ABI. The APK embeds implementation commit `1e5f143e2` and reports version `0.18.2.1-8277`.
-- Broad regression run on this implementation passed 152 of 155 checks. Three assertions covered the previous Settings and Schedule UI. After updating the assertions, all 28 tests in the affected suites passed. The rerun changed test code only.
-- The emulator installed the signed APK. Live provider playback, Firebase account operations, and end-to-end backup and restore remain unverified. Playback routing, sync, tracking session, and backup source mapping passed in the targeted JVM suite.
-- Player timeline, speed controls, buffering, and playback error surfaces have been implemented. This group still needs a fresh build and landscape verification with authorized test media. Then continue the nested source, tracking, and library management screens.
+- Commits `8071fc121` (player HUD contrast & `PlaybackFixtureTest`), `e9a3871e6` (nested browse/source/extension/tracking/library/settings dialogs and components), and `b686f93af` (UI test assertions & scope isolation).
+- Broad UI & presentation unit suite (`./gradlew :app:testDebugUnitTest --max-workers=2 --tests "eu.kanade.tachiyomi.ui.*" --tests "eu.kanade.presentation.*"`) passed all 657 checks (0 failures, 0 errors, 0 skipped).
+- Emulator fixture playback (`PlaybackFixtureTest` on `Medium_Phone_API_37.0` x86_64) passed (`1/1` in `55.989s`) with local HTTP MP4 fixture media; visually inspected `player-01-playing.png`, `player-02-controls.png`, and `player-03-episode2.png`.
+- Final signed ARM64 debug APK (`app/build/outputs/apk/debug/app-arm64-v8a-debug.apk`) built and signature-verified on top of the final checklist commit. Live provider playback, Firebase account operations, and end-to-end backup and restore remain unverified.
