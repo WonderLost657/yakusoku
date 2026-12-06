@@ -64,6 +64,8 @@ data class EpisodeTimeline(
     val firstWatchedUtcMs: Long? = null,
     val lastWatchedUtcMs: Long? = null,
     val isImported: Boolean = false,
+    val isIncomplete: Boolean = false,
+    val incompleteReason: String? = null,
 ) {
     fun replayIntervals(): List<WatchedInterval> = intervals.filter { it.visitCount > 1 }
 
@@ -148,6 +150,8 @@ data class PlaybackSessionRecord(
     val pauses: List<PauseObservation> = emptyList(),
     val seeks: List<SeekObservation> = emptyList(),
     val isImported: Boolean = false,
+    val isIncomplete: Boolean = false,
+    val incompleteReason: String? = null,
 )
 
 /**
@@ -209,6 +213,17 @@ class EpisodeTimelineReconstructor(
         private set
     var bufferCount: Int = 0
         private set
+    var hasIncompleteObservation: Boolean = false
+        private set
+    var incompleteReason: String? = null
+        private set
+
+    fun markIncomplete(reason: String) {
+        hasIncompleteObservation = true
+        if (incompleteReason == null) {
+            incompleteReason = reason
+        }
+    }
 
     private val isActuallyWatching: Boolean
         get() = isActivelyPlaying && !isPaused && !isBuffering && !isBackgroundedNonPip
@@ -639,6 +654,8 @@ class EpisodeTimelineReconstructor(
                 firstWatchedUtcMs = listOfNotNull(existing?.firstWatchedUtcMs, session.startedAtUtcMs).minOrNull(),
                 lastWatchedUtcMs = listOfNotNull(existing?.lastWatchedUtcMs, session.endedAtUtcMs ?: session.startedAtUtcMs).maxOrNull(),
                 isImported = (existing?.isImported ?: false) && session.isImported,
+                isIncomplete = (existing?.isIncomplete ?: false) || session.isIncomplete,
+                incompleteReason = session.incompleteReason ?: existing?.incompleteReason,
             )
         }
 

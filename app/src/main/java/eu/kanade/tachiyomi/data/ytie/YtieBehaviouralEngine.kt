@@ -14,6 +14,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import logcat.LogPriority
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.entries.anime.model.Anime
@@ -30,12 +31,15 @@ import tachiyomi.domain.ytie.model.YtieContentRef
 import tachiyomi.domain.ytie.model.YtieEventEnvelope
 import tachiyomi.domain.ytie.model.YtieEventPayload
 import tachiyomi.domain.ytie.model.YtieEventType
+import tachiyomi.domain.ytie.model.YtieReliabilityMetrics
 import tachiyomi.domain.ytie.model.YtieSchema
 import tachiyomi.domain.ytie.model.YtieScreenContext
 import tachiyomi.domain.ytie.repository.YtieEventRepository
+import java.util.ArrayDeque
 import java.util.TimeZone
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicLong
 
 /**
  * Centralized, non-blocking behavioural event engine for YTIE Phase 1A.
@@ -61,10 +65,36 @@ class YtieBehaviouralEngine(
     private val scope = CoroutineScope(SupervisorJob() + ioDispatcher)
     private val flushMutex = Mutex()
     private val playbackPersistMutex = Mutex()
-    private val eventChannel = Channel<YtieEventEnvelope>(
+    private val deletionEpoch = AtomicLong(0L)
+
+    // Reliability metrics
+    private val droppedStandardEvents = AtomicLong(0L)
+    private val droppedCriticalEvents = AtomicLong(0L)
+    private val persistenceFailures = AtomicLong(0L)
+    private val playbackPersistenceFailures = AtomicLong(0L)
+    private val recoveredUncleanAppSessions = AtomicLong(0L)
+    private val recoveredUncleanPlaybackSessions = AtomicLong(0L)
+    @Volatile
+    private var lastPersistenceError: String? = null
+    @Volatile
+    private var lastPersistenceFailureUtcMs: Long? = null
+
+    // Dedicated critical-event queue (protected against standard-burst eviction)
+    private val criticalLock = Any()
+    private val criticalQueue = ArrayDeque<YtieEventEnvelope>()
+
+    // Bounded standard-event channel (measures drops explicitly via onUndeliveredElement)
+    private val standardChannel = Channel<YtieEventEnvelope>(
         capacity = CHANNEL_CAPACITY,
         onBufferOverflow = BufferOverflow.DROP_OLDEST,
+        onUndeliveredElement = {
+            droppedStandardEvents.incrementAndGet()
+        },
     )
+    private val flushTriggerChannel = Channel<Unit>(capacity = Channel.CONFLATED)
+
+    // Coalesced playback checkpoint buffer keyed by playbackSessionId
+    private val pendingCheckpoints = ConcurrentHashMap<String, PlaybackSessionRecord>()
 
     // Windowed in-memory dedup cache: dedupKey -> monotonic ms
     private val dedupLock = Any()
@@ -105,10 +135,29 @@ class YtieBehaviouralEngine(
     init {
         scope.launch {
             while (isActive) {
-                delay(BATCH_FLUSH_INTERVAL_MS)
+                withTimeoutOrNull(BATCH_FLUSH_INTERVAL_MS) {
+                    flushTriggerChannel.receive()
+                }
+                persistPendingCheckpoints()
                 flushInternal()
             }
         }
+    }
+
+    fun getReliabilityMetrics(): YtieReliabilityMetrics {
+        val pendingCrit = synchronized(criticalLock) { criticalQueue.size }
+        return YtieReliabilityMetrics(
+            droppedStandardEvents = droppedStandardEvents.get(),
+            droppedCriticalEvents = droppedCriticalEvents.get(),
+            persistenceFailures = persistenceFailures.get(),
+            playbackPersistenceFailures = playbackPersistenceFailures.get(),
+            recoveredUncleanAppSessions = recoveredUncleanAppSessions.get(),
+            recoveredUncleanPlaybackSessions = recoveredUncleanPlaybackSessions.get(),
+            pendingCriticalEvents = pendingCrit,
+            pendingPlaybackCheckpoints = pendingCheckpoints.size,
+            lastPersistenceError = lastPersistenceError,
+            lastPersistenceFailureUtcMs = lastPersistenceFailureUtcMs,
+        )
     }
 
     fun isRecordingActive(): Boolean {
@@ -198,11 +247,15 @@ class YtieBehaviouralEngine(
         }
 
         scope.launch {
+            val epoch = deletionEpoch.get()
             if (shouldRecoverPrior) {
                 recoverPriorUncleanSession(now)
             }
-            sessionSnapshot?.let { snap ->
-                runCatching { repository.upsertAppSession(snap) }
+            if (epoch == deletionEpoch.get() && isRecordingActive()) {
+                sessionSnapshot?.let { snap ->
+                    runCatching { repository.upsertAppSession(snap) }
+                        .onFailure { recordPersistenceFailure(it, isPlayback = false) }
+                }
             }
             if (shouldRecoverPrior) {
                 runPostStartupMaintenance(now)
@@ -250,8 +303,15 @@ class YtieBehaviouralEngine(
         }
 
         bgEvent?.let { enqueue(it) }
+        val epoch = deletionEpoch.get()
         scope.launch {
-            sessionSnapshot?.let { runCatching { repository.upsertAppSession(it) } }
+            if (epoch == deletionEpoch.get() && isRecordingActive()) {
+                sessionSnapshot?.let {
+                    runCatching { repository.upsertAppSession(it) }
+                        .onFailure { err -> recordPersistenceFailure(err, isPlayback = false) }
+                }
+            }
+            persistPendingCheckpoints()
             flushInternal()
         }
     }
@@ -1135,15 +1195,10 @@ class YtieBehaviouralEngine(
         s.reconstructor.onPositionCheckpoint(positionMs, mono)
         if (isRecordingActive() && (mono - s.lastCheckpointEventMonoMs) >= CHECKPOINT_PERSIST_INTERVAL_MS) {
             s.lastCheckpointEventMonoMs = mono
-            // Persist intermediate timeline snapshot cleanly without per-second DB spam
+            // Coalesce periodic intermediate snapshots by playbackSessionId without per-second DB spam
             val snapshot = buildPlaybackSessionRecord(s, mono, endedUtc = null, endedMono = null)
-            scope.launch {
-                playbackPersistMutex.withLock {
-                    if (playbackSessions.containsKey(playbackSessionId)) {
-                        runCatching { repository.savePlaybackSessionAndUpdateTimeline(snapshot) }
-                    }
-                }
-            }
+            pendingCheckpoints[playbackSessionId] = snapshot
+            flushTriggerChannel.trySend(Unit)
         }
     }
 
@@ -1546,11 +1601,10 @@ class YtieBehaviouralEngine(
                 monoMs = mono,
             ),
         )
+        pendingCheckpoints[playbackSessionId] = record
+        flushTriggerChannel.trySend(Unit)
         scope.launch {
-            playbackPersistMutex.withLock {
-                runCatching { repository.savePlaybackSessionAndUpdateTimeline(record) }
-                    .onFailure { logcat(LogPriority.ERROR, it) { "Failed to persist YTIE playback session" } }
-            }
+            persistPendingCheckpoints()
             flushInternal()
         }
     }
@@ -1559,25 +1613,180 @@ class YtieBehaviouralEngine(
     // Flush, Maintenance, Export & Privacy Controls
     // =========================================================================
 
+    fun onRecordingToggled(enabled: Boolean) {
+        if (!enabled) {
+            discardPendingInMemoryState()
+        }
+    }
+
+    suspend fun clearAllData() {
+        deletionEpoch.incrementAndGet()
+        discardPendingInMemoryState()
+        playbackPersistMutex.withLock {
+            flushMutex.withLock {
+                deletionEpoch.incrementAndGet()
+                discardPendingInMemoryState()
+                withContext(ioDispatcher) {
+                    repository.clearAllBehaviouralData()
+                }
+            }
+        }
+    }
+
+    suspend fun deleteAnimeData(canonicalAnimeKey: String, localAnimeId: Long?) {
+        playbackSessions.entries.removeIf { (_, s) ->
+            s.ref.canonicalAnimeKey == canonicalAnimeKey || (localAnimeId != null && s.ref.localAnimeId == localAnimeId)
+        }
+        detailsVisits.entries.removeIf { (_, v) ->
+            v.ref.canonicalAnimeKey == canonicalAnimeKey || (localAnimeId != null && v.ref.localAnimeId == localAnimeId)
+        }
+        pendingCheckpoints.entries.removeIf { (_, r) ->
+            r.canonicalAnimeKey == canonicalAnimeKey || (localAnimeId != null && r.localAnimeId == localAnimeId)
+        }
+        playbackPersistMutex.withLock {
+            flushMutex.withLock {
+                synchronized(criticalLock) {
+                    val kept = ArrayDeque<YtieEventEnvelope>(criticalQueue.size)
+                    while (criticalQueue.isNotEmpty()) {
+                        val ev = criticalQueue.removeFirst()
+                        val matches = ev.canonicalAnimeKey == canonicalAnimeKey ||
+                            (localAnimeId != null && ev.localAnimeId == localAnimeId)
+                        if (!matches) kept.addLast(ev)
+                    }
+                    criticalQueue.addAll(kept)
+                }
+                val keptStandard = mutableListOf<YtieEventEnvelope>()
+                while (true) {
+                    val ev = standardChannel.tryReceive().getOrNull() ?: break
+                    val matches = ev.canonicalAnimeKey == canonicalAnimeKey ||
+                        (localAnimeId != null && ev.localAnimeId == localAnimeId)
+                    if (!matches) keptStandard.add(ev)
+                }
+                for (ev in keptStandard) {
+                    standardChannel.trySend(ev)
+                }
+                withContext(ioDispatcher) {
+                    repository.deleteBehaviouralDataForAnime(canonicalAnimeKey, localAnimeId)
+                }
+            }
+        }
+    }
+
+    private fun discardPendingInMemoryState() {
+        deletionEpoch.incrementAndGet()
+        synchronized(criticalLock) {
+            criticalQueue.clear()
+        }
+        while (standardChannel.tryReceive().isSuccess) {
+            // Drain standard channel cleanly without counting intentional discard as burst drop
+        }
+        pendingCheckpoints.clear()
+        playbackSessions.clear()
+        detailsVisits.clear()
+        searchSessions.clear()
+        recordedImpressions.clear()
+        synchronized(dedupLock) {
+            recentDedupKeys.clear()
+        }
+    }
+
     suspend fun flush() {
-        playbackPersistMutex.withLock { }
+        persistPendingCheckpoints()
         flushInternal()
+    }
+
+    private suspend fun persistPendingCheckpoints() {
+        if (pendingCheckpoints.isEmpty()) return
+        playbackPersistMutex.withLock {
+            val epoch = deletionEpoch.get()
+            if (!isRecordingActive()) {
+                pendingCheckpoints.clear()
+                return
+            }
+            val keys = pendingCheckpoints.keys.toList()
+            for (key in keys) {
+                if (epoch != deletionEpoch.get() || !isRecordingActive()) {
+                    pendingCheckpoints.clear()
+                    return
+                }
+                val record = pendingCheckpoints.remove(key) ?: continue
+                withContext(ioDispatcher) {
+                    runCatching { repository.savePlaybackSessionAndUpdateTimeline(record) }
+                        .onFailure { err ->
+                            recordPersistenceFailure(err, isPlayback = true)
+                            logcat(LogPriority.ERROR, err) { "Failed to persist YTIE playback session" }
+                            // Restore only if no newer coalesced snapshot arrived and no deletion happened
+                            if (epoch == deletionEpoch.get() && isRecordingActive()) {
+                                pendingCheckpoints.putIfAbsent(key, record)
+                            }
+                        }
+                }
+            }
+        }
     }
 
     private suspend fun flushInternal() {
         flushMutex.withLock {
-            val batch = mutableListOf<YtieEventEnvelope>()
-            while (batch.size < MAX_BATCH_SIZE) {
-                val next = eventChannel.tryReceive().getOrNull() ?: break
-                batch.add(next)
-            }
-            if (batch.isNotEmpty()) {
-                withContext(ioDispatcher) {
-                    runCatching { repository.recordEvents(batch) }
-                        .onFailure { logcat(LogPriority.ERROR, it) { "Failed to persist YTIE event batch" } }
+            var batchesProcessed = 0
+            while (batchesProcessed < MAX_FLUSH_BATCHES_PER_PASS) {
+                val epoch = deletionEpoch.get()
+                if (!isRecordingActive()) {
+                    synchronized(criticalLock) { criticalQueue.clear() }
+                    while (standardChannel.tryReceive().isSuccess) {}
+                    return
                 }
+                val batch = mutableListOf<YtieEventEnvelope>()
+                synchronized(criticalLock) {
+                    while (batch.size < MAX_BATCH_SIZE && criticalQueue.isNotEmpty()) {
+                        batch.add(criticalQueue.removeFirst())
+                    }
+                }
+                while (batch.size < MAX_BATCH_SIZE) {
+                    val next = standardChannel.tryReceive().getOrNull() ?: break
+                    batch.add(next)
+                }
+                if (batch.isEmpty()) break
+
+                if (epoch != deletionEpoch.get() || !isRecordingActive()) {
+                    break
+                }
+
+                val result = withContext(ioDispatcher) {
+                    runCatching { repository.recordEvents(batch) }
+                }
+                if (result.isFailure) {
+                    val err = result.exceptionOrNull()
+                    recordPersistenceFailure(err, isPlayback = false)
+                    logcat(LogPriority.ERROR, err) { "Failed to persist YTIE event batch" }
+                    if (epoch == deletionEpoch.get() && isRecordingActive()) {
+                        // Re-queue critical events at the front so transitions survive transient DB failure
+                        val criticalToRestore = batch.filter { it.eventType.isCritical }
+                        if (criticalToRestore.isNotEmpty()) {
+                            synchronized(criticalLock) {
+                                for (i in criticalToRestore.indices.reversed()) {
+                                    if (criticalQueue.size < MAX_CRITICAL_QUEUE) {
+                                        criticalQueue.addFirst(criticalToRestore[i])
+                                    } else {
+                                        droppedCriticalEvents.incrementAndGet()
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    break
+                }
+                batchesProcessed++
             }
         }
+    }
+
+    private fun recordPersistenceFailure(err: Throwable?, isPlayback: Boolean) {
+        persistenceFailures.incrementAndGet()
+        if (isPlayback) {
+            playbackPersistenceFailures.incrementAndGet()
+        }
+        lastPersistenceError = err?.message ?: err?.javaClass?.simpleName ?: "unknown_error"
+        lastPersistenceFailureUtcMs = nowUtcMs()
     }
 
     suspend fun runRetentionPruneNow(): Long {
@@ -1614,6 +1823,7 @@ class YtieBehaviouralEngine(
                         updatedAtUtcMs = nowUtc,
                     ),
                 )
+                recoveredUncleanAppSessions.incrementAndGet()
                 if (isRecordingActive()) {
                     enqueue(
                         buildEnvelope(
@@ -1632,6 +1842,10 @@ class YtieBehaviouralEngine(
                         ),
                     )
                 }
+            }
+            val recoveredPb = repository.recoverUncleanPlaybackSessions(currentAppSessionId(), nowUtc)
+            if (recoveredPb > 0) {
+                recoveredUncleanPlaybackSessions.addAndGet(recoveredPb.toLong())
             }
         }.onFailure {
             logcat(LogPriority.WARN, it) { "Failed to inspect prior YTIE app session" }
@@ -1660,7 +1874,18 @@ class YtieBehaviouralEngine(
                 recentDedupKeys[dedup] = mono
             }
         }
-        eventChannel.trySend(envelope)
+        if (envelope.eventType.isCritical) {
+            synchronized(criticalLock) {
+                if (criticalQueue.size >= MAX_CRITICAL_QUEUE) {
+                    criticalQueue.removeFirst()
+                    droppedCriticalEvents.incrementAndGet()
+                }
+                criticalQueue.addLast(envelope)
+            }
+            flushTriggerChannel.trySend(Unit)
+        } else {
+            standardChannel.trySend(envelope)
+        }
     }
 
     private fun buildEnvelope(
@@ -1745,6 +1970,8 @@ class YtieBehaviouralEngine(
             pauses = rec.snapshotPauses(),
             seeks = rec.snapshotSeeks(),
             isImported = false,
+            isIncomplete = rec.hasIncompleteObservation,
+            incompleteReason = rec.incompleteReason,
         )
     }
 
@@ -1889,7 +2116,9 @@ class YtieBehaviouralEngine(
 
     companion object {
         const val CHANNEL_CAPACITY = 512
-        const val MAX_BATCH_SIZE = 32
+        const val MAX_CRITICAL_QUEUE = 4096
+        const val MAX_BATCH_SIZE = 64
+        const val MAX_FLUSH_BATCHES_PER_PASS = 64
         const val BATCH_FLUSH_INTERVAL_MS = 1_500L
         const val IN_MEMORY_DEDUP_WINDOW_MS = 1_500L
         const val MAX_IN_MEMORY_DEDUP = 512

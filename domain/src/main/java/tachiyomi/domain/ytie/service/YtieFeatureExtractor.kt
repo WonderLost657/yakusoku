@@ -182,6 +182,8 @@ class YtieFeatureExtractor(
 
         val hasImported = sortedEvents.any { it.isImported || it.origin == EventOrigin.IMPORTED } ||
             sessions.any { it.isImported } || timelines.any { it.isImported }
+        val incompleteTimelines = timelines.count { it.isIncomplete } +
+            sessions.count { it.isIncomplete && timelines.none { t -> t.editionKey == it.editionKey && t.episodeKey == it.episodeKey && t.isIncomplete } }
 
         val lifecycleState = deriveWatchLifecycleState(
             explicitDropSignal = explicitDropSignal,
@@ -196,7 +198,7 @@ class YtieFeatureExtractor(
         val quality = when {
             realSessions.isNotEmpty() && technicalFailures > realSessions.size -> EvidenceQuality.CONFOUNDED_TECHNICAL
             realSessions.isNotEmpty() || sortedEvents.any { !it.isImported } -> {
-                if (activeViewingMs > 0L || detailsEnds.isNotEmpty()) {
+                if ((activeViewingMs > 0L || detailsEnds.isNotEmpty()) && incompleteTimelines == 0) {
                     EvidenceQuality.CONFIRMED_RECORDED
                 } else {
                     EvidenceQuality.PARTIAL_RECORDED
@@ -242,6 +244,7 @@ class YtieFeatureExtractor(
             watchLifecycleState = lifecycleState,
             hasExplicitDropSignal = explicitDropSignal,
             hasLegacyImportedObservations = hasImported,
+            incompleteTimelineCount = incompleteTimelines,
             evidenceQuality = quality,
         )
     }
@@ -274,9 +277,10 @@ class YtieFeatureExtractor(
 
         val hasReal = sortedSessions.any { !it.isImported } || timelines.any { !it.isImported }
         val hasImported = sortedSessions.any { it.isImported } || timelines.any { it.isImported }
+        val hasIncomplete = timelines.any { it.isIncomplete } || sortedSessions.any { it.isIncomplete }
         val quality = when {
             sortedSessions.isNotEmpty() && techFailures > sortedSessions.size / 2 -> EvidenceQuality.CONFOUNDED_TECHNICAL
-            hasReal -> EvidenceQuality.CONFIRMED_RECORDED
+            hasReal -> if (hasIncomplete) EvidenceQuality.PARTIAL_RECORDED else EvidenceQuality.CONFIRMED_RECORDED
             hasImported -> EvidenceQuality.LEGACY_IMPORTED
             else -> EvidenceQuality.NO_EVIDENCE
         }
@@ -310,6 +314,7 @@ class YtieFeatureExtractor(
                 ?: sortedSessions.lastOrNull()?.finalPositionMs ?: 0L,
             completed = timelines.any { it.completed } || sortedSessions.any { it.completionState == "COMPLETED" },
             technicalFailureCount = techFailures,
+            hasIncompleteTimeline = hasIncomplete,
             evidenceQuality = quality,
         )
     }
@@ -359,7 +364,11 @@ class YtieFeatureExtractor(
             replayIntervals = timeline.replayIntervals(),
             pausePositionsMs = timeline.pauses.map { it.positionMs },
             genres = genres,
-            evidenceQuality = if (timeline.isImported) EvidenceQuality.LEGACY_IMPORTED else EvidenceQuality.CONFIRMED_RECORDED,
+            evidenceQuality = when {
+                timeline.isImported -> EvidenceQuality.LEGACY_IMPORTED
+                timeline.isIncomplete -> EvidenceQuality.PARTIAL_RECORDED
+                else -> EvidenceQuality.CONFIRMED_RECORDED
+            },
         )
     }
 

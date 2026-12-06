@@ -85,7 +85,9 @@ CREATE TABLE ytie_playback_sessions(
     intervals_json TEXT NOT NULL DEFAULT '[]',
     pauses_json TEXT NOT NULL DEFAULT '[]',
     seeks_json TEXT NOT NULL DEFAULT '[]',
-    is_imported INTEGER NOT NULL DEFAULT 0
+    is_imported INTEGER NOT NULL DEFAULT 0,
+    is_incomplete INTEGER NOT NULL DEFAULT 0,
+    incomplete_reason TEXT
 );
 
 CREATE INDEX ytie_pb_sessions_anime_idx ON ytie_playback_sessions(canonical_anime_key, started_at_utc);
@@ -114,6 +116,8 @@ CREATE TABLE ytie_episode_timelines(
     first_watched_utc INTEGER,
     last_watched_utc INTEGER,
     is_imported INTEGER NOT NULL DEFAULT 0,
+    is_incomplete INTEGER NOT NULL DEFAULT 0,
+    incomplete_reason TEXT,
     UNIQUE(episode_key, edition_key)
 );
 
@@ -264,7 +268,8 @@ INSERT OR REPLACE INTO ytie_playback_sessions(
     episode_duration_ms, active_watch_ms, media_consumed_ms, paused_ms, buffering_ms,
     pip_ms, wall_clock_ms, completion_state, interruption_reason, error_category,
     last_speed, selected_language, selected_quality, seek_count, pause_count,
-    buffer_count, intervals_json, pauses_json, seeks_json, is_imported
+    buffer_count, intervals_json, pauses_json, seeks_json, is_imported,
+    is_incomplete, incomplete_reason
 ) VALUES (
     :playbackSessionId, :appSessionId, :canonicalAnimeKey, :localAnimeId, :anilistId,
     :episodeKey, :localEpisodeId, :sourceId, :editionKey, :startedAtUtc, :endedAtUtc,
@@ -272,7 +277,8 @@ INSERT OR REPLACE INTO ytie_playback_sessions(
     :episodeDurationMs, :activeWatchMs, :mediaConsumedMs, :pausedMs, :bufferingMs,
     :pipMs, :wallClockMs, :completionState, :interruptionReason, :errorCategory,
     :lastSpeed, :selectedLanguage, :selectedQuality, :seekCount, :pauseCount,
-    :bufferCount, :intervalsJson, :pausesJson, :seeksJson, :isImported
+    :bufferCount, :intervalsJson, :pausesJson, :seeksJson, :isImported,
+    :isIncomplete, :incompleteReason
 );
 
 getPlaybackSessionById:
@@ -303,6 +309,12 @@ getAllPlaybackSessions:
 SELECT * FROM ytie_playback_sessions
 ORDER BY started_at_utc ASC;
 
+getUncleanInProgressPlaybackSessions:
+SELECT * FROM ytie_playback_sessions
+WHERE app_session_id != :currentAppSessionId
+  AND completion_state = 'IN_PROGRESS'
+  AND ended_at_utc IS NULL;
+
 countPlaybackSessions:
 SELECT count(*) FROM ytie_playback_sessions;
 
@@ -319,12 +331,14 @@ INSERT OR REPLACE INTO ytie_episode_timelines(
     canonical_anime_key, local_anime_id, episode_key, local_episode_id, edition_key,
     source_id, episode_duration_ms, intervals_json, pauses_json, seeks_json,
     unique_coverage_ms, total_media_consumed_ms, active_watch_ms, session_count,
-    rewatch_count, last_position_ms, completed, first_watched_utc, last_watched_utc, is_imported
+    rewatch_count, last_position_ms, completed, first_watched_utc, last_watched_utc, is_imported,
+    is_incomplete, incomplete_reason
 ) VALUES (
     :canonicalAnimeKey, :localAnimeId, :episodeKey, :localEpisodeId, :editionKey,
     :sourceId, :episodeDurationMs, :intervalsJson, :pausesJson, :seeksJson,
     :uniqueCoverageMs, :totalMediaConsumedMs, :activeWatchMs, :sessionCount,
-    :rewatchCount, :lastPositionMs, :completed, :firstWatchedUtc, :lastWatchedUtc, :isImported
+    :rewatchCount, :lastPositionMs, :completed, :firstWatchedUtc, :lastWatchedUtc, :isImported,
+    :isIncomplete, :incompleteReason
 );
 
 getEpisodeTimelineByKeyAndEdition:

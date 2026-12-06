@@ -23,6 +23,7 @@ import eu.kanade.presentation.util.ioCoroutineScope
 import eu.kanade.tachiyomi.animesource.model.AnimeFilterList
 import eu.kanade.tachiyomi.data.cache.AnimeBackgroundCache
 import eu.kanade.tachiyomi.data.cache.AnimeCoverCache
+import eu.kanade.tachiyomi.data.ytie.YtieBehaviouralEngine
 import eu.kanade.tachiyomi.util.removeBackgrounds
 import eu.kanade.tachiyomi.util.removeCovers
 import kotlinx.collections.immutable.ImmutableList
@@ -51,6 +52,7 @@ import tachiyomi.domain.items.episode.interactor.SetAnimeDefaultEpisodeFlags
 import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.domain.source.anime.interactor.GetRemoteAnime
 import tachiyomi.domain.source.anime.service.AnimeSourceManager
+import tachiyomi.domain.ytie.model.YtieScreenContext
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import java.time.Instant
@@ -74,11 +76,13 @@ class BrowseAnimeSourceScreenModel(
     private val updateAnime: UpdateAnime = Injekt.get(),
     private val addTracks: AddAnimeTracks = Injekt.get(),
     private val getIncognitoState: GetAnimeIncognitoState = Injekt.get(),
+    private val ytieEngine: YtieBehaviouralEngine? = runCatching { Injekt.get<YtieBehaviouralEngine>() }.getOrNull(),
 ) : StateScreenModel<BrowseAnimeSourceScreenModel.State>(State(Listing.valueOf(listingQuery))) {
 
     var displayMode by sourcePreferences.sourceDisplayMode().asState(screenModelScope)
 
     val source = sourceManager.getOrStub(sourceId)
+    private val browseSearchSessionId: String? = ytieEngine?.startSearchSession()
 
     init {
         mutableState.update {
@@ -157,7 +161,15 @@ class BrowseAnimeSourceScreenModel(
     }
 
     fun setListing(listing: Listing) {
+        val prev = state.value.listing::class.simpleName
         mutableState.update { it.copy(listing = listing, toolbarQuery = null) }
+        ytieEngine?.recordSemanticInteraction(
+            screen = YtieScreenContext.BROWSE,
+            action = "filter_changed",
+            category = "source_listing:${source.id}",
+            previousValue = prev,
+            newValue = listing::class.simpleName,
+        )
     }
 
     fun setFilters(filters: AnimeFilterList) {
@@ -171,15 +183,37 @@ class BrowseAnimeSourceScreenModel(
     fun search(query: String? = null, filters: AnimeFilterList? = null) {
         val input = state.value.listing as? Listing.Search
             ?: Listing.Search(query = null, filters = source.getFilterList())
+        val effectiveQuery = query ?: input.query
+        val effectiveFilters = filters ?: input.filters
 
         mutableState.update {
             it.copy(
                 listing = input.copy(
-                    query = query ?: input.query,
-                    filters = filters ?: input.filters,
+                    query = effectiveQuery,
+                    filters = effectiveFilters,
                 ),
-                toolbarQuery = query ?: input.query,
+                toolbarQuery = effectiveQuery,
             )
+        }
+        val activeFilterNames = effectiveFilters.mapNotNull { f ->
+            f.name.takeIf { it.isNotBlank() }
+        }.take(16)
+        browseSearchSessionId?.let { sid ->
+            if (!effectiveQuery.isNullOrBlank()) {
+                ytieEngine?.recordSearchSubmitted(
+                    searchSessionId = sid,
+                    query = effectiveQuery,
+                    filtersSummary = listOf("source:${source.id}") + activeFilterNames,
+                    sortMode = null,
+                    resultCount = 0,
+                )
+            } else if (activeFilterNames.isNotEmpty()) {
+                ytieEngine?.recordSearchFilterChanged(
+                    searchSessionId = sid,
+                    filtersSummary = listOf("source:${source.id}") + activeFilterNames,
+                    sortMode = null,
+                )
+            }
         }
     }
 
@@ -223,6 +257,27 @@ class BrowseAnimeSourceScreenModel(
                 toolbarQuery = listing.query,
             )
         }
+        browseSearchSessionId?.let { sid ->
+            ytieEngine?.recordSearchFilterChanged(
+                searchSessionId = sid,
+                filtersSummary = listOf("source:${source.id}", "genre:$genreName"),
+                sortMode = null,
+            )
+        }
+    }
+
+    fun onAnimeSelectedFromBrowse(anime: Anime) {
+        ytieEngine?.recordSemanticInteraction(
+            screen = YtieScreenContext.BROWSE,
+            action = "anime_opened",
+            anime = anime,
+            category = "source_browse:${source.id}",
+        )
+    }
+
+    override fun onDispose() {
+        browseSearchSessionId?.let { ytieEngine?.endSearchSession(it) }
+        super.onDispose()
     }
 
     /**
@@ -249,6 +304,11 @@ class BrowseAnimeSourceScreenModel(
             }
 
             updateAnime.await(new.toAnimeUpdate())
+            ytieEngine?.recordLibraryChange(
+                anime = new,
+                added = new.favorite,
+                originScreen = YtieScreenContext.BROWSE,
+            )
         }
     }
 

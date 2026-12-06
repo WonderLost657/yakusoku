@@ -1,0 +1,5 @@
+ALTER TABLE ytie_playback_sessions ADD COLUMN is_incomplete INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE ytie_playback_sessions ADD COLUMN incomplete_reason TEXT;
+
+ALTER TABLE ytie_episode_timelines ADD COLUMN is_incomplete INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE ytie_episode_timelines ADD COLUMN incomplete_reason TEXT;

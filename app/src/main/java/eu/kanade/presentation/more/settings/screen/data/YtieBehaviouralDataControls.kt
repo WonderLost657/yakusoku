@@ -157,7 +157,7 @@ fun getYtieBehaviouralGroup(): Preference.PreferenceGroup {
                             onClick = {
                                 showClearAllDialog = false
                                 scope.launch(Dispatchers.IO) {
-                                    ytieRepository.clearAllBehaviouralData()
+                                    ytieEngine.clearAllData()
                                     withContext(Dispatchers.Main) {
                                         refreshSema++
                                         context.toast("Behavioural history cleared")
@@ -204,7 +204,7 @@ fun getYtieBehaviouralGroup(): Preference.PreferenceGroup {
                                         .fillMaxWidth()
                                         .clickable {
                                             scope.launch(Dispatchers.IO) {
-                                                ytieRepository.deleteBehaviouralDataForAnime(
+                                                ytieEngine.deleteAnimeData(
                                                     canonicalAnimeKey = item.aggregate.canonicalAnimeKey,
                                                     localAnimeId = item.aggregate.localAnimeId,
                                                 )
@@ -270,6 +270,10 @@ fun getYtieBehaviouralGroup(): Preference.PreferenceGroup {
                 preference = ytiePreferences.enabled(),
                 title = "Record viewing & navigation signals",
                 subtitle = "Status: $statusLabel",
+                onValueChanged = { newValue ->
+                    ytieEngine.onRecordingToggled(newValue)
+                    true
+                },
             ),
             Preference.PreferenceItem.SwitchPreference(
                 preference = ytiePreferences.storeSearchQueryText(),

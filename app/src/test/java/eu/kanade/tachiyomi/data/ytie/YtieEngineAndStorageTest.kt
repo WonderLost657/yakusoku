@@ -191,7 +191,7 @@ class YtieEngineAndStorageTest {
                 },
             )
             migDriver.executeQuery(null, "SELECT 1", { app.cash.sqldelight.db.QueryResult.Unit }, 0)
-            AnimeDatabase.Schema.migrate(migDriver, 139, 140)
+            AnimeDatabase.Schema.migrate(migDriver, 139, AnimeDatabase.Schema.version)
 
             // Existing data preserved
             val cursor = migDriver.executeQuery(null, "SELECT title, favorite FROM animes WHERE _id = 42", { c ->
@@ -478,5 +478,179 @@ class YtieEngineAndStorageTest {
             0,
         ).value
         assertEquals(1L, tombstones)
+    }
+
+    @Test
+    fun `critical transitions survive standard channel saturation and bursts without silent loss`() = runBlocking {
+        engine.onAppStartOrForeground(YtieScreenContext.HOME)
+        val anime = sampleAnime()
+        val ep = sampleEpisode()
+        val pbId = engine.startPlaybackSession(anime, ep, sourceId = 17L)
+        engine.onPlaybackStarted(pbId, positionMs = 0L, speed = 1.0f, durationMs = 1_440_000L)
+
+        // Saturate standard channel with > 900 distinct recommendation impressions (> 512 capacity)
+        val reqId = engine.recordRecommendationListGenerated(isPersonalized = true, itemCount = 900)
+        repeat(900) { idx ->
+            val item = HomeMediaItem(
+                id = "anilist_${50_000 + idx}",
+                title = "Burst Show $idx",
+                coverUrl = null,
+                bannerUrl = null,
+                description = null,
+                score = "80%",
+                format = "TV",
+                year = "2025",
+                status = "Finished",
+                anilistId = 50_000 + idx,
+            )
+            engine.recordRecommendationImpression(reqId, item, positionIndex = idx)
+        }
+
+        // Interleave critical playback transitions during saturation
+        fakeMono.addAndGet(30_000L)
+        fakeUtc.addAndGet(30_000L)
+        engine.onPlaybackPaused(pbId, positionMs = 30_000L, reason = "user")
+        fakeMono.addAndGet(5_000L)
+        fakeUtc.addAndGet(5_000L)
+        engine.onPlaybackResumed(pbId, positionMs = 30_000L)
+        engine.onPlaybackSeek(pbId, fromMs = 30_000L, toMs = 90_000L)
+        engine.onBufferingChanged(pbId, buffering = true, positionMs = 90_000L)
+        fakeMono.addAndGet(2_000L)
+        fakeUtc.addAndGet(2_000L)
+        engine.onBufferingChanged(pbId, buffering = false, positionMs = 90_000L)
+        engine.onEpisodeCompleted(pbId, positionMs = 1_320_000L, durationMs = 1_440_000L)
+        engine.recordExplicitFeedback(
+            canonicalAnimeKey = engine.contentRefForAnime(anime).canonicalAnimeKey,
+            anilistId = 154274,
+            sourceId = 17L,
+            episodeKey = null,
+            previousReaction = null,
+            newReaction = "LIKE",
+        )
+        engine.endPlaybackSession(pbId, positionMs = 1_320_000L, completionStateOverride = "COMPLETED")
+        engine.onAppBackground()
+        kotlinx.coroutines.delay(150)
+        engine.flush()
+
+        val metrics = engine.getReliabilityMetrics()
+        assertEquals(0L, metrics.droppedCriticalEvents)
+
+        val animeKey = engine.contentRefForAnime(anime).canonicalAnimeKey!!
+        val animeEvents = repository.getEventsForAnime(animeKey).map { it.eventType }.toSet()
+        assertTrue(YtieEventType.PLAYBACK_STARTED in animeEvents)
+        assertTrue(YtieEventType.PLAYBACK_PAUSED in animeEvents)
+        assertTrue(YtieEventType.PLAYBACK_RESUMED in animeEvents)
+        assertTrue(YtieEventType.PLAYBACK_SEEK in animeEvents)
+        assertTrue(YtieEventType.PLAYBACK_BUFFERING_START in animeEvents)
+        assertTrue(YtieEventType.PLAYBACK_BUFFERING_END in animeEvents)
+        assertTrue(YtieEventType.EPISODE_COMPLETED in animeEvents)
+        assertTrue(YtieEventType.EXPLICIT_FEEDBACK_SET in animeEvents)
+        assertTrue(YtieEventType.PLAYBACK_EXITED in animeEvents)
+    }
+
+    @Test
+    fun `persistence failures are measured and critical events recover on retry`() = runBlocking {
+        var shouldFail = true
+        val flakyRepo = object : tachiyomi.domain.ytie.repository.YtieEventRepository by repository {
+            override suspend fun recordEvents(events: List<tachiyomi.domain.ytie.model.YtieEventEnvelope>): Int {
+                if (shouldFail) throw java.io.IOException("Simulated SQLite write failure")
+                return repository.recordEvents(events)
+            }
+        }
+        val flakyEngine = YtieBehaviouralEngine(
+            repository = flakyRepo,
+            preferences = prefs,
+            isIncognito = { false },
+            ioDispatcher = Dispatchers.IO,
+            nowUtcMs = { fakeUtc.get() },
+            elapsedMonoMs = { fakeMono.get() },
+            timeZoneProvider = { TimeZone.getTimeZone("UTC") },
+        )
+
+        val anime = sampleAnime(id = 88L, anilistId = 8801)
+        val ep = sampleEpisode(id = 880L, animeId = 88L)
+        val pbId = flakyEngine.startPlaybackSession(anime, ep, sourceId = 17L)
+        flakyEngine.onPlaybackStarted(pbId, positionMs = 0L, durationMs = 1_440_000L)
+        flakyEngine.flush()
+
+        val failedMetrics = flakyEngine.getReliabilityMetrics()
+        assertTrue(failedMetrics.persistenceFailures >= 1L)
+        assertNotNull(failedMetrics.lastPersistenceError)
+        assertTrue(failedMetrics.pendingCriticalEvents >= 2)
+
+        // Recover DB availability and flush again -> critical events must be persisted
+        shouldFail = false
+        flakyEngine.flush()
+        val recoveredMetrics = flakyEngine.getReliabilityMetrics()
+        assertEquals(0, recoveredMetrics.pendingCriticalEvents)
+        val events = repository.getEventsForAnime("anilist:8801")
+        assertTrue(events.any { it.eventType == YtieEventType.PLAYBACK_STARTED })
+    }
+
+    @Test
+    fun `unclean process death during playback marks session and timeline incomplete without inventing intervals`() = runBlocking {
+        engine.onAppStartOrForeground(YtieScreenContext.HOME)
+        val anime = sampleAnime(id = 77L, anilistId = 7701)
+        val ep = sampleEpisode(id = 770L, animeId = 77L)
+        val pbId = engine.startPlaybackSession(anime, ep, sourceId = 17L)
+        engine.onPlaybackStarted(pbId, positionMs = 0L, durationMs = 1_440_000L)
+        // Advance past checkpoint interval so an IN_PROGRESS snapshot is written
+        fakeMono.addAndGet(20_000L)
+        fakeUtc.addAndGet(20_000L)
+        engine.onPositionCheckpoint(pbId, positionMs = 20_000L, durationMs = 1_440_000L)
+        engine.flush()
+
+        val epKey = engine.contentRefForEpisode(anime, ep).episodeKey!!
+        val beforeRestart = repository.getPlaybackSessionsForEpisode(epKey).single()
+        assertEquals("IN_PROGRESS", beforeRestart.completionState)
+        assertNull(beforeRestart.endedAtUtcMs)
+
+        // Process dies without endPlaybackSession(); new engine starts
+        fakeUtc.addAndGet(60_000L)
+        fakeMono.addAndGet(60_000L)
+        val restarted = createEngine()
+        restarted.onAppStartOrForeground(YtieScreenContext.HOME)
+        kotlinx.coroutines.delay(150)
+        restarted.flush()
+
+        val afterRestart = repository.getPlaybackSessionsForEpisode(epKey).single()
+        assertEquals("INTERRUPTED", afterRestart.completionState)
+        assertEquals("process_death", afterRestart.interruptionReason)
+        assertTrue(afterRestart.isIncomplete)
+        assertNull(afterRestart.endedAtUtcMs)
+        // Watched interval remains strictly the observed 20s, never invented to 80s
+        assertEquals(20_000L, afterRestart.intervals.sumOf { it.mediaDurationMs })
+
+        val timeline = repository.getTimelinesForEpisode(epKey).single()
+        assertTrue(timeline.isIncomplete)
+        assertEquals("process_death", timeline.incompleteReason)
+        val epFeatures = repository.getEpisodeFeatures(epKey)!!
+        assertTrue(epFeatures.hasIncompleteTimeline)
+        assertEquals(EvidenceQuality.CONFOUNDED_TECHNICAL, epFeatures.evidenceQuality)
+    }
+
+    @Test
+    fun `disabling recording and clearing data discard pending events and prevent post-delete writes`() = runBlocking {
+        val anime = sampleAnime(id = 55L, anilistId = 5501)
+        val visitId = engine.startDetailsVisit(anime, "home")
+        engine.markDetailsSynopsisToggled(visitId, anime, true)
+
+        // Disable recording & notify engine before flush -> pending events discarded
+        prefs.enabled().set(false)
+        engine.onRecordingToggled(false)
+        engine.endDetailsVisit(visitId)
+        engine.flush()
+        assertEquals(0L, repository.getStorageStats().eventCount)
+
+        // Re-enable, record, then clearAllData() -> no lingering writes remain
+        prefs.enabled().set(true)
+        engine.onRecordingToggled(true)
+        val v2 = engine.startDetailsVisit(anime, "search")
+        fakeMono.addAndGet(5_000L)
+        engine.endDetailsVisit(v2)
+        engine.clearAllData()
+        engine.flush()
+        assertEquals(0L, repository.getStorageStats().eventCount)
+        assertEquals(0L, repository.getStorageStats().animeAggregateCount)
     }
 }

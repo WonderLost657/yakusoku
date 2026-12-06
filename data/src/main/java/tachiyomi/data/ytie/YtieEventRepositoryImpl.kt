@@ -215,6 +215,8 @@ class YtieEventRepositoryImpl(
                 pausesJson = json.encodeToString(session.pauses),
                 seeksJson = json.encodeToString(session.seeks),
                 isImported = if (session.isImported) 1L else 0L,
+                isIncomplete = if (session.isIncomplete) 1L else 0L,
+                incompleteReason = session.incompleteReason,
             )
 
             val existingTimeline = queries.getEpisodeTimelineByKeyAndEdition(
@@ -274,6 +276,8 @@ class YtieEventRepositoryImpl(
                 firstWatchedUtc = finalTimeline.firstWatchedUtcMs,
                 lastWatchedUtc = finalTimeline.lastWatchedUtcMs,
                 isImported = if (finalTimeline.isImported) 1L else 0L,
+                isIncomplete = if (finalTimeline.isIncomplete) 1L else 0L,
+                incompleteReason = finalTimeline.incompleteReason,
             )
 
             val animeKey = session.canonicalAnimeKey
@@ -615,6 +619,8 @@ class YtieEventRepositoryImpl(
                         firstWatchedUtc = seenAt,
                         lastWatchedUtc = seenAt,
                         isImported = 1L,
+                        isIncomplete = 0L,
+                        incompleteReason = null,
                     )
                 }
 
@@ -689,6 +695,111 @@ class YtieEventRepositoryImpl(
             ytie_behaviouralQueries.getPlaybackSessionsForAppSession(appSessionId)
         }.map { it.toDomain() }
         return featureExtractor.extractSessionFeatures(appSession, events, pbSessions)
+    }
+
+    override suspend fun recoverUncleanPlaybackSessions(currentAppSessionId: String, nowUtcMs: Long): Int {
+        return handler.await(inTransaction = true) {
+            val queries = ytie_behaviouralQueries
+            val uncleanRows = queries.getUncleanInProgressPlaybackSessions(currentAppSessionId).executeAsList()
+            if (uncleanRows.isEmpty()) return@await 0
+
+            val affectedEditions = linkedSetOf<Pair<String, String>>()
+            for (row in uncleanRows) {
+                val updated = row.toDomain().copy(
+                    completionState = "INTERRUPTED",
+                    interruptionReason = row.interruption_reason ?: "process_death",
+                    errorCategory = TechnicalErrorCategory.PROCESS_INTERRUPTION,
+                    isIncomplete = true,
+                    incompleteReason = row.incomplete_reason ?: "process_death",
+                )
+                queries.upsertPlaybackSession(
+                    playbackSessionId = updated.playbackSessionId,
+                    appSessionId = updated.appSessionId,
+                    canonicalAnimeKey = updated.canonicalAnimeKey,
+                    localAnimeId = updated.localAnimeId,
+                    anilistId = updated.anilistId?.toLong(),
+                    episodeKey = updated.episodeKey,
+                    localEpisodeId = updated.localEpisodeId,
+                    sourceId = updated.sourceId,
+                    editionKey = updated.editionKey,
+                    startedAtUtc = updated.startedAtUtcMs,
+                    endedAtUtc = null,
+                    startedMonotonicMs = updated.startedMonotonicMs,
+                    endedMonotonicMs = null,
+                    initialPositionMs = updated.initialPositionMs,
+                    finalPositionMs = updated.finalPositionMs,
+                    episodeDurationMs = updated.episodeDurationMs,
+                    activeWatchMs = updated.activeWatchMs,
+                    mediaConsumedMs = updated.mediaConsumedMs,
+                    pausedMs = updated.pausedMs,
+                    bufferingMs = updated.bufferingMs,
+                    pipMs = updated.pipMs,
+                    wallClockMs = updated.wallClockMs,
+                    completionState = updated.completionState,
+                    interruptionReason = updated.interruptionReason,
+                    errorCategory = updated.errorCategory.name,
+                    lastSpeed = updated.lastSpeed.toDouble(),
+                    selectedLanguage = updated.selectedLanguage,
+                    selectedQuality = updated.selectedQuality,
+                    seekCount = updated.seekCount.toLong(),
+                    pauseCount = updated.pauseCount.toLong(),
+                    bufferCount = updated.bufferCount.toLong(),
+                    intervalsJson = json.encodeToString(updated.intervals),
+                    pausesJson = json.encodeToString(updated.pauses),
+                    seeksJson = json.encodeToString(updated.seeks),
+                    isImported = if (updated.isImported) 1L else 0L,
+                    isIncomplete = 1L,
+                    incompleteReason = updated.incompleteReason,
+                )
+                affectedEditions.add(updated.episodeKey to updated.editionKey)
+            }
+
+            for ((epKey, edKey) in affectedEditions) {
+                val allEditionSessions = queries.getPlaybackSessionsForEpisodeAndEdition(epKey, edKey)
+                    .executeAsList()
+                    .map { it.toDomain() }
+                var merged: EpisodeTimeline? = null
+                for (s in allEditionSessions) {
+                    merged = EpisodeTimelineReconstructor.mergeIntoTimeline(
+                        existing = merged,
+                        canonicalAnimeKey = s.canonicalAnimeKey,
+                        localAnimeId = s.localAnimeId,
+                        episodeKey = s.episodeKey,
+                        localEpisodeId = s.localEpisodeId,
+                        editionKey = s.editionKey,
+                        sourceId = s.sourceId,
+                        session = s,
+                    )
+                }
+                if (merged != null) {
+                    queries.upsertEpisodeTimeline(
+                        canonicalAnimeKey = merged.canonicalAnimeKey,
+                        localAnimeId = merged.localAnimeId,
+                        episodeKey = merged.episodeKey,
+                        localEpisodeId = merged.localEpisodeId,
+                        editionKey = merged.editionKey,
+                        sourceId = merged.sourceId,
+                        episodeDurationMs = merged.episodeDurationMs,
+                        intervalsJson = json.encodeToString(merged.intervals),
+                        pausesJson = json.encodeToString(merged.pauses),
+                        seeksJson = json.encodeToString(merged.seeks),
+                        uniqueCoverageMs = merged.uniqueCoverageMs,
+                        totalMediaConsumedMs = merged.totalMediaConsumedMs,
+                        activeWatchMs = merged.activeWatchMs,
+                        sessionCount = merged.sessionCount.toLong(),
+                        rewatchCount = merged.rewatchCount.toLong(),
+                        lastPositionMs = merged.lastPositionMs,
+                        completed = if (merged.completed) 1L else 0L,
+                        firstWatchedUtc = merged.firstWatchedUtcMs,
+                        lastWatchedUtc = merged.lastWatchedUtcMs,
+                        isImported = if (merged.isImported) 1L else 0L,
+                        isIncomplete = if (merged.isIncomplete) 1L else 0L,
+                        incompleteReason = merged.incompleteReason,
+                    )
+                }
+            }
+            uncleanRows.size
+        }
     }
 
     private fun Ytie_app_sessions.toDomain(): YtieAppSessionRecord {
@@ -779,6 +890,8 @@ class YtieEventRepositoryImpl(
             pauses = runCatching { json.decodeFromString<List<PauseObservation>>(pauses_json) }.getOrDefault(emptyList()),
             seeks = runCatching { json.decodeFromString<List<SeekObservation>>(seeks_json) }.getOrDefault(emptyList()),
             isImported = is_imported != 0L,
+            isIncomplete = is_incomplete != 0L,
+            incompleteReason = incomplete_reason,
         )
     }
 
@@ -804,6 +917,8 @@ class YtieEventRepositoryImpl(
             firstWatchedUtcMs = first_watched_utc,
             lastWatchedUtcMs = last_watched_utc,
             isImported = is_imported != 0L,
+            isIncomplete = is_incomplete != 0L,
+            incompleteReason = incomplete_reason,
         )
     }
 

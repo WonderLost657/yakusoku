@@ -228,7 +228,10 @@ data class BrowseAnimeSourceScreen(
                 onWebViewClick = onWebViewClick,
                 onHelpClick = { uriHandler.openUri(Constants.URL_HELP) },
                 onLocalAnimeSourceHelpClick = onHelpClick,
-                onAnimeClick = { navigator.push((AnimeScreen(it.id, true))) },
+                onAnimeClick = {
+                    screenModel.onAnimeSelectedFromBrowse(it)
+                    navigator.push((AnimeScreen(it.id, true)))
+                },
                 onAnimeLongClick = { anime ->
                     scope.launchIO {
                         val duplicateAnime = screenModel.getDuplicateAnimelibAnime(anime)

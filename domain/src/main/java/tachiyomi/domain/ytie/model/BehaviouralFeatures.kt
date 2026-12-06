@@ -64,6 +64,7 @@ data class AnimeBehaviouralFeatures(
     val watchLifecycleState: WatchLifecycleState = WatchLifecycleState.UNWATCHED,
     val hasExplicitDropSignal: Boolean = false,
     val hasLegacyImportedObservations: Boolean = false,
+    val incompleteTimelineCount: Int = 0,
     val evidenceQuality: EvidenceQuality = EvidenceQuality.NO_EVIDENCE,
 )
 
@@ -91,7 +92,22 @@ data class EpisodeBehaviouralFeatures(
     val lastObservedPositionMs: Long = 0L,
     val completed: Boolean = false,
     val technicalFailureCount: Int = 0,
+    val hasIncompleteTimeline: Boolean = false,
     val evidenceQuality: EvidenceQuality = EvidenceQuality.NO_EVIDENCE,
+)
+
+@Serializable
+data class YtieReliabilityMetrics(
+    val droppedStandardEvents: Long = 0L,
+    val droppedCriticalEvents: Long = 0L,
+    val persistenceFailures: Long = 0L,
+    val playbackPersistenceFailures: Long = 0L,
+    val recoveredUncleanAppSessions: Long = 0L,
+    val recoveredUncleanPlaybackSessions: Long = 0L,
+    val pendingCriticalEvents: Int = 0,
+    val pendingPlaybackCheckpoints: Int = 0,
+    val lastPersistenceError: String? = null,
+    val lastPersistenceFailureUtcMs: Long? = null,
 )
 
 @Serializable

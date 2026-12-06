@@ -43,6 +43,12 @@ enum class YtieScreenContext {
 }
 
 @Serializable
+enum class EventCriticality {
+    CRITICAL,
+    STANDARD,
+}
+
+@Serializable
 enum class YtieEventType {
     // Application & navigation lifecycle
     APP_SESSION_START,
@@ -120,6 +126,56 @@ enum class YtieEventType {
 
     // Historical legacy import marker
     LEGACY_DATA_IMPORTED,
+    ;
+
+    val criticality: EventCriticality
+        get() = when (this) {
+            APP_SESSION_START,
+            APP_SESSION_END,
+            APP_FOREGROUND,
+            APP_BACKGROUND,
+            APP_INTERRUPTED,
+            DETAILS_VISIT_START,
+            DETAILS_VISIT_END,
+            PLAYBACK_REQUESTED,
+            STREAM_RESOLUTION_STARTED,
+            STREAM_RESOLUTION_SUCCEEDED,
+            STREAM_RESOLUTION_FAILED,
+            STREAM_SELECTED,
+            MEDIA_LOADED,
+            PLAYBACK_STARTED,
+            PLAYBACK_PAUSED,
+            PLAYBACK_RESUMED,
+            PLAYBACK_SEEK,
+            PLAYBACK_BUFFERING_START,
+            PLAYBACK_BUFFERING_END,
+            PLAYBACK_SPEED_CHANGED,
+            PLAYBACK_INTERRUPTED,
+            PLAYBACK_ERROR,
+            EPISODE_COMPLETED,
+            EPISODE_TRANSITION,
+            PLAYBACK_EXITED,
+            PLAYBACK_BACKGROUNDED,
+            PLAYBACK_PIP_CHANGED,
+            EXTERNAL_PLAYER_HANDOFF,
+            LIBRARY_ANIME_ADDED,
+            LIBRARY_ANIME_REMOVED,
+            LIBRARY_CATEGORY_CHANGED,
+            WATCH_STATUS_CHANGED,
+            FAVORITE_CHANGED,
+            RATING_CHANGED,
+            EXPLICIT_FEEDBACK_SET,
+            EPISODE_BOOKMARK_CHANGED,
+            EPISODE_FILLERMARK_CHANGED,
+            RECOMMENDATION_DISMISSED,
+            RECOMMENDATION_FEEDBACK,
+            -> EventCriticality.CRITICAL
+
+            else -> EventCriticality.STANDARD
+        }
+
+    val isCritical: Boolean
+        get() = criticality == EventCriticality.CRITICAL
 }
 
 @Serializable

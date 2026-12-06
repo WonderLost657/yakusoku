@@ -66,4 +66,6 @@ interface YtieEventRepository {
     suspend fun getEpisodeFeatures(episodeKey: String): EpisodeBehaviouralFeatures?
 
     suspend fun getSessionFeatures(appSessionId: String): SessionBehaviouralFeatures?
+
+    suspend fun recoverUncleanPlaybackSessions(currentAppSessionId: String, nowUtcMs: Long): Int
 }
