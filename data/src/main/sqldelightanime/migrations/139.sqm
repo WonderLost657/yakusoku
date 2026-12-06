@@ -1,0 +1,157 @@
+CREATE TABLE IF NOT EXISTS ytie_app_sessions(
+    session_id TEXT NOT NULL PRIMARY KEY,
+    started_at_utc INTEGER NOT NULL,
+    ended_at_utc INTEGER,
+    started_monotonic_ms INTEGER NOT NULL,
+    ended_monotonic_ms INTEGER,
+    active_foreground_ms INTEGER NOT NULL DEFAULT 0,
+    background_pip_ms INTEGER NOT NULL DEFAULT 0,
+    inactivity_ms INTEGER NOT NULL DEFAULT 0,
+    termination_state TEXT NOT NULL,
+    last_screen TEXT,
+    screen_transitions_json TEXT NOT NULL DEFAULT '[]',
+    updated_at_utc INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS ytie_app_sessions_started_idx ON ytie_app_sessions(started_at_utc);
+
+CREATE TABLE IF NOT EXISTS ytie_events(
+    _id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+    event_id TEXT NOT NULL UNIQUE,
+    event_type TEXT NOT NULL,
+    schema_version INTEGER NOT NULL,
+    occurred_at_utc INTEGER NOT NULL,
+    timezone_offset_min INTEGER NOT NULL,
+    timezone_id TEXT NOT NULL,
+    elapsed_realtime_ms INTEGER NOT NULL,
+    app_session_id TEXT NOT NULL,
+    interaction_session_id TEXT,
+    playback_session_id TEXT,
+    canonical_anime_key TEXT,
+    local_anime_id INTEGER,
+    anilist_id INTEGER,
+    episode_key TEXT,
+    local_episode_id INTEGER,
+    source_id INTEGER,
+    edition_key TEXT,
+    origin_screen TEXT NOT NULL,
+    event_origin TEXT NOT NULL,
+    dedup_key TEXT,
+    payload_json TEXT NOT NULL,
+    is_imported INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE INDEX IF NOT EXISTS ytie_events_anime_time_idx ON ytie_events(canonical_anime_key, occurred_at_utc);
+CREATE INDEX IF NOT EXISTS ytie_events_local_anime_time_idx ON ytie_events(local_anime_id, occurred_at_utc);
+CREATE INDEX IF NOT EXISTS ytie_events_episode_time_idx ON ytie_events(episode_key, occurred_at_utc);
+CREATE INDEX IF NOT EXISTS ytie_events_app_session_idx ON ytie_events(app_session_id, occurred_at_utc);
+CREATE INDEX IF NOT EXISTS ytie_events_playback_session_idx ON ytie_events(playback_session_id, occurred_at_utc);
+CREATE INDEX IF NOT EXISTS ytie_events_type_time_idx ON ytie_events(event_type, occurred_at_utc);
+CREATE INDEX IF NOT EXISTS ytie_events_occurred_at_idx ON ytie_events(occurred_at_utc);
+CREATE INDEX IF NOT EXISTS ytie_events_dedup_idx ON ytie_events(dedup_key);
+
+CREATE TABLE IF NOT EXISTS ytie_playback_sessions(
+    playback_session_id TEXT NOT NULL PRIMARY KEY,
+    app_session_id TEXT NOT NULL,
+    canonical_anime_key TEXT,
+    local_anime_id INTEGER,
+    anilist_id INTEGER,
+    episode_key TEXT NOT NULL,
+    local_episode_id INTEGER,
+    source_id INTEGER,
+    edition_key TEXT NOT NULL,
+    started_at_utc INTEGER NOT NULL,
+    ended_at_utc INTEGER,
+    started_monotonic_ms INTEGER NOT NULL,
+    ended_monotonic_ms INTEGER,
+    initial_position_ms INTEGER NOT NULL DEFAULT 0,
+    final_position_ms INTEGER NOT NULL DEFAULT 0,
+    episode_duration_ms INTEGER,
+    active_watch_ms INTEGER NOT NULL DEFAULT 0,
+    media_consumed_ms INTEGER NOT NULL DEFAULT 0,
+    paused_ms INTEGER NOT NULL DEFAULT 0,
+    buffering_ms INTEGER NOT NULL DEFAULT 0,
+    pip_ms INTEGER NOT NULL DEFAULT 0,
+    wall_clock_ms INTEGER NOT NULL DEFAULT 0,
+    completion_state TEXT NOT NULL,
+    interruption_reason TEXT,
+    error_category TEXT NOT NULL DEFAULT 'NONE',
+    last_speed REAL NOT NULL DEFAULT 1.0,
+    selected_language TEXT,
+    selected_quality TEXT,
+    seek_count INTEGER NOT NULL DEFAULT 0,
+    pause_count INTEGER NOT NULL DEFAULT 0,
+    buffer_count INTEGER NOT NULL DEFAULT 0,
+    intervals_json TEXT NOT NULL DEFAULT '[]',
+    pauses_json TEXT NOT NULL DEFAULT '[]',
+    seeks_json TEXT NOT NULL DEFAULT '[]',
+    is_imported INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE INDEX IF NOT EXISTS ytie_pb_sessions_anime_idx ON ytie_playback_sessions(canonical_anime_key, started_at_utc);
+CREATE INDEX IF NOT EXISTS ytie_pb_sessions_episode_idx ON ytie_playback_sessions(episode_key, started_at_utc);
+CREATE INDEX IF NOT EXISTS ytie_pb_sessions_local_anime_idx ON ytie_playback_sessions(local_anime_id, started_at_utc);
+
+CREATE TABLE IF NOT EXISTS ytie_episode_timelines(
+    _id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+    canonical_anime_key TEXT,
+    local_anime_id INTEGER,
+    episode_key TEXT NOT NULL,
+    local_episode_id INTEGER,
+    edition_key TEXT NOT NULL,
+    source_id INTEGER,
+    episode_duration_ms INTEGER,
+    intervals_json TEXT NOT NULL DEFAULT '[]',
+    pauses_json TEXT NOT NULL DEFAULT '[]',
+    seeks_json TEXT NOT NULL DEFAULT '[]',
+    unique_coverage_ms INTEGER NOT NULL DEFAULT 0,
+    total_media_consumed_ms INTEGER NOT NULL DEFAULT 0,
+    active_watch_ms INTEGER NOT NULL DEFAULT 0,
+    session_count INTEGER NOT NULL DEFAULT 0,
+    rewatch_count INTEGER NOT NULL DEFAULT 0,
+    last_position_ms INTEGER NOT NULL DEFAULT 0,
+    completed INTEGER NOT NULL DEFAULT 0,
+    first_watched_utc INTEGER,
+    last_watched_utc INTEGER,
+    is_imported INTEGER NOT NULL DEFAULT 0,
+    UNIQUE(episode_key, edition_key)
+);
+
+CREATE INDEX IF NOT EXISTS ytie_ep_timelines_anime_idx ON ytie_episode_timelines(canonical_anime_key);
+CREATE INDEX IF NOT EXISTS ytie_ep_timelines_local_anime_idx ON ytie_episode_timelines(local_anime_id);
+CREATE INDEX IF NOT EXISTS ytie_ep_timelines_episode_idx ON ytie_episode_timelines(episode_key);
+
+CREATE TABLE IF NOT EXISTS ytie_anime_aggregates(
+    canonical_anime_key TEXT NOT NULL PRIMARY KEY,
+    local_anime_id INTEGER,
+    anilist_id INTEGER,
+    first_interaction_utc INTEGER,
+    last_interaction_utc INTEGER,
+    details_visit_count INTEGER NOT NULL DEFAULT 0,
+    details_dwell_ms INTEGER NOT NULL DEFAULT 0,
+    details_visits_without_playback INTEGER NOT NULL DEFAULT 0,
+    search_visit_count INTEGER NOT NULL DEFAULT 0,
+    recommendation_impressions INTEGER NOT NULL DEFAULT 0,
+    recommendation_selections INTEGER NOT NULL DEFAULT 0,
+    playback_session_count INTEGER NOT NULL DEFAULT 0,
+    active_watch_ms INTEGER NOT NULL DEFAULT 0,
+    media_consumed_ms INTEGER NOT NULL DEFAULT 0,
+    episodes_started INTEGER NOT NULL DEFAULT 0,
+    episodes_completed INTEGER NOT NULL DEFAULT 0,
+    rewatch_count INTEGER NOT NULL DEFAULT 0,
+    technical_failure_count INTEGER NOT NULL DEFAULT 0,
+    last_updated_utc INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS ytie_anime_agg_local_idx ON ytie_anime_aggregates(local_anime_id);
+CREATE INDEX IF NOT EXISTS ytie_anime_agg_last_idx ON ytie_anime_aggregates(last_interaction_utc);
+
+CREATE TABLE IF NOT EXISTS ytie_sync_deletions(
+    _id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+    target_type TEXT NOT NULL,
+    target_key TEXT NOT NULL,
+    deleted_at_utc INTEGER NOT NULL,
+    schema_version INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS ytie_sync_deletions_time_idx ON ytie_sync_deletions(deleted_at_utc);

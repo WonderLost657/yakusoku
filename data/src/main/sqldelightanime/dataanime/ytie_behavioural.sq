@@ -1,0 +1,390 @@
+CREATE TABLE ytie_app_sessions(
+    session_id TEXT NOT NULL PRIMARY KEY,
+    started_at_utc INTEGER NOT NULL,
+    ended_at_utc INTEGER,
+    started_monotonic_ms INTEGER NOT NULL,
+    ended_monotonic_ms INTEGER,
+    active_foreground_ms INTEGER NOT NULL DEFAULT 0,
+    background_pip_ms INTEGER NOT NULL DEFAULT 0,
+    inactivity_ms INTEGER NOT NULL DEFAULT 0,
+    termination_state TEXT NOT NULL,
+    last_screen TEXT,
+    screen_transitions_json TEXT NOT NULL DEFAULT '[]',
+    updated_at_utc INTEGER NOT NULL
+);
+
+CREATE INDEX ytie_app_sessions_started_idx ON ytie_app_sessions(started_at_utc);
+
+CREATE TABLE ytie_events(
+    _id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+    event_id TEXT NOT NULL UNIQUE,
+    event_type TEXT NOT NULL,
+    schema_version INTEGER NOT NULL,
+    occurred_at_utc INTEGER NOT NULL,
+    timezone_offset_min INTEGER NOT NULL,
+    timezone_id TEXT NOT NULL,
+    elapsed_realtime_ms INTEGER NOT NULL,
+    app_session_id TEXT NOT NULL,
+    interaction_session_id TEXT,
+    playback_session_id TEXT,
+    canonical_anime_key TEXT,
+    local_anime_id INTEGER,
+    anilist_id INTEGER,
+    episode_key TEXT,
+    local_episode_id INTEGER,
+    source_id INTEGER,
+    edition_key TEXT,
+    origin_screen TEXT NOT NULL,
+    event_origin TEXT NOT NULL,
+    dedup_key TEXT,
+    payload_json TEXT NOT NULL,
+    is_imported INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE INDEX ytie_events_anime_time_idx ON ytie_events(canonical_anime_key, occurred_at_utc);
+CREATE INDEX ytie_events_local_anime_time_idx ON ytie_events(local_anime_id, occurred_at_utc);
+CREATE INDEX ytie_events_episode_time_idx ON ytie_events(episode_key, occurred_at_utc);
+CREATE INDEX ytie_events_app_session_idx ON ytie_events(app_session_id, occurred_at_utc);
+CREATE INDEX ytie_events_playback_session_idx ON ytie_events(playback_session_id, occurred_at_utc);
+CREATE INDEX ytie_events_type_time_idx ON ytie_events(event_type, occurred_at_utc);
+CREATE INDEX ytie_events_occurred_at_idx ON ytie_events(occurred_at_utc);
+CREATE INDEX ytie_events_dedup_idx ON ytie_events(dedup_key);
+
+CREATE TABLE ytie_playback_sessions(
+    playback_session_id TEXT NOT NULL PRIMARY KEY,
+    app_session_id TEXT NOT NULL,
+    canonical_anime_key TEXT,
+    local_anime_id INTEGER,
+    anilist_id INTEGER,
+    episode_key TEXT NOT NULL,
+    local_episode_id INTEGER,
+    source_id INTEGER,
+    edition_key TEXT NOT NULL,
+    started_at_utc INTEGER NOT NULL,
+    ended_at_utc INTEGER,
+    started_monotonic_ms INTEGER NOT NULL,
+    ended_monotonic_ms INTEGER,
+    initial_position_ms INTEGER NOT NULL DEFAULT 0,
+    final_position_ms INTEGER NOT NULL DEFAULT 0,
+    episode_duration_ms INTEGER,
+    active_watch_ms INTEGER NOT NULL DEFAULT 0,
+    media_consumed_ms INTEGER NOT NULL DEFAULT 0,
+    paused_ms INTEGER NOT NULL DEFAULT 0,
+    buffering_ms INTEGER NOT NULL DEFAULT 0,
+    pip_ms INTEGER NOT NULL DEFAULT 0,
+    wall_clock_ms INTEGER NOT NULL DEFAULT 0,
+    completion_state TEXT NOT NULL,
+    interruption_reason TEXT,
+    error_category TEXT NOT NULL DEFAULT 'NONE',
+    last_speed REAL NOT NULL DEFAULT 1.0,
+    selected_language TEXT,
+    selected_quality TEXT,
+    seek_count INTEGER NOT NULL DEFAULT 0,
+    pause_count INTEGER NOT NULL DEFAULT 0,
+    buffer_count INTEGER NOT NULL DEFAULT 0,
+    intervals_json TEXT NOT NULL DEFAULT '[]',
+    pauses_json TEXT NOT NULL DEFAULT '[]',
+    seeks_json TEXT NOT NULL DEFAULT '[]',
+    is_imported INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE INDEX ytie_pb_sessions_anime_idx ON ytie_playback_sessions(canonical_anime_key, started_at_utc);
+CREATE INDEX ytie_pb_sessions_episode_idx ON ytie_playback_sessions(episode_key, started_at_utc);
+CREATE INDEX ytie_pb_sessions_local_anime_idx ON ytie_playback_sessions(local_anime_id, started_at_utc);
+
+CREATE TABLE ytie_episode_timelines(
+    _id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+    canonical_anime_key TEXT,
+    local_anime_id INTEGER,
+    episode_key TEXT NOT NULL,
+    local_episode_id INTEGER,
+    edition_key TEXT NOT NULL,
+    source_id INTEGER,
+    episode_duration_ms INTEGER,
+    intervals_json TEXT NOT NULL DEFAULT '[]',
+    pauses_json TEXT NOT NULL DEFAULT '[]',
+    seeks_json TEXT NOT NULL DEFAULT '[]',
+    unique_coverage_ms INTEGER NOT NULL DEFAULT 0,
+    total_media_consumed_ms INTEGER NOT NULL DEFAULT 0,
+    active_watch_ms INTEGER NOT NULL DEFAULT 0,
+    session_count INTEGER NOT NULL DEFAULT 0,
+    rewatch_count INTEGER NOT NULL DEFAULT 0,
+    last_position_ms INTEGER NOT NULL DEFAULT 0,
+    completed INTEGER NOT NULL DEFAULT 0,
+    first_watched_utc INTEGER,
+    last_watched_utc INTEGER,
+    is_imported INTEGER NOT NULL DEFAULT 0,
+    UNIQUE(episode_key, edition_key)
+);
+
+CREATE INDEX ytie_ep_timelines_anime_idx ON ytie_episode_timelines(canonical_anime_key);
+CREATE INDEX ytie_ep_timelines_local_anime_idx ON ytie_episode_timelines(local_anime_id);
+CREATE INDEX ytie_ep_timelines_episode_idx ON ytie_episode_timelines(episode_key);
+
+CREATE TABLE ytie_anime_aggregates(
+    canonical_anime_key TEXT NOT NULL PRIMARY KEY,
+    local_anime_id INTEGER,
+    anilist_id INTEGER,
+    first_interaction_utc INTEGER,
+    last_interaction_utc INTEGER,
+    details_visit_count INTEGER NOT NULL DEFAULT 0,
+    details_dwell_ms INTEGER NOT NULL DEFAULT 0,
+    details_visits_without_playback INTEGER NOT NULL DEFAULT 0,
+    search_visit_count INTEGER NOT NULL DEFAULT 0,
+    recommendation_impressions INTEGER NOT NULL DEFAULT 0,
+    recommendation_selections INTEGER NOT NULL DEFAULT 0,
+    playback_session_count INTEGER NOT NULL DEFAULT 0,
+    active_watch_ms INTEGER NOT NULL DEFAULT 0,
+    media_consumed_ms INTEGER NOT NULL DEFAULT 0,
+    episodes_started INTEGER NOT NULL DEFAULT 0,
+    episodes_completed INTEGER NOT NULL DEFAULT 0,
+    rewatch_count INTEGER NOT NULL DEFAULT 0,
+    technical_failure_count INTEGER NOT NULL DEFAULT 0,
+    last_updated_utc INTEGER NOT NULL
+);
+
+CREATE INDEX ytie_anime_agg_local_idx ON ytie_anime_aggregates(local_anime_id);
+CREATE INDEX ytie_anime_agg_last_idx ON ytie_anime_aggregates(last_interaction_utc);
+
+CREATE TABLE ytie_sync_deletions(
+    _id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+    target_type TEXT NOT NULL,
+    target_key TEXT NOT NULL,
+    deleted_at_utc INTEGER NOT NULL,
+    schema_version INTEGER NOT NULL
+);
+
+CREATE INDEX ytie_sync_deletions_time_idx ON ytie_sync_deletions(deleted_at_utc);
+
+-- Queries: App Sessions
+upsertAppSession:
+INSERT OR REPLACE INTO ytie_app_sessions(
+    session_id, started_at_utc, ended_at_utc, started_monotonic_ms, ended_monotonic_ms,
+    active_foreground_ms, background_pip_ms, inactivity_ms, termination_state,
+    last_screen, screen_transitions_json, updated_at_utc
+) VALUES (
+    :sessionId, :startedAtUtc, :endedAtUtc, :startedMonotonicMs, :endedMonotonicMs,
+    :activeForegroundMs, :backgroundPipMs, :inactivityMs, :terminationState,
+    :lastScreen, :screenTransitionsJson, :updatedAtUtc
+);
+
+getAppSession:
+SELECT * FROM ytie_app_sessions WHERE session_id = :sessionId;
+
+getLatestAppSession:
+SELECT * FROM ytie_app_sessions ORDER BY started_at_utc DESC LIMIT 1;
+
+getAllAppSessions:
+SELECT * FROM ytie_app_sessions ORDER BY started_at_utc DESC LIMIT :limit;
+
+countAppSessions:
+SELECT count(*) FROM ytie_app_sessions;
+
+clearAppSessions:
+DELETE FROM ytie_app_sessions;
+
+-- Queries: Events
+insertEventIgnore:
+INSERT OR IGNORE INTO ytie_events(
+    event_id, event_type, schema_version, occurred_at_utc, timezone_offset_min, timezone_id,
+    elapsed_realtime_ms, app_session_id, interaction_session_id, playback_session_id,
+    canonical_anime_key, local_anime_id, anilist_id, episode_key, local_episode_id,
+    source_id, edition_key, origin_screen, event_origin, dedup_key, payload_json, is_imported
+) VALUES (
+    :eventId, :eventType, :schemaVersion, :occurredAtUtc, :timezoneOffsetMin, :timezoneId,
+    :elapsedRealtimeMs, :appSessionId, :interactionSessionId, :playbackSessionId,
+    :canonicalAnimeKey, :localAnimeId, :anilistId, :episodeKey, :localEpisodeId,
+    :sourceId, :editionKey, :originScreen, :eventOrigin, :dedupKey, :payloadJson, :isImported
+);
+
+existsByDedupKeySince:
+SELECT EXISTS(
+    SELECT 1 FROM ytie_events
+    WHERE dedup_key = :dedupKey AND occurred_at_utc >= :sinceUtcMs
+);
+
+getEventsForAnime:
+SELECT * FROM ytie_events
+WHERE canonical_anime_key = :canonicalAnimeKey
+ORDER BY occurred_at_utc ASC
+LIMIT :limit;
+
+getEventsForLocalAnime:
+SELECT * FROM ytie_events
+WHERE local_anime_id = :localAnimeId
+ORDER BY occurred_at_utc ASC
+LIMIT :limit;
+
+getEventsForAppSession:
+SELECT * FROM ytie_events
+WHERE app_session_id = :appSessionId
+ORDER BY occurred_at_utc ASC
+LIMIT :limit;
+
+getEventsByType:
+SELECT * FROM ytie_events
+WHERE event_type = :eventType
+ORDER BY occurred_at_utc DESC
+LIMIT :limit;
+
+getRecentEvents:
+SELECT * FROM ytie_events
+ORDER BY occurred_at_utc DESC
+LIMIT :limit;
+
+getAllEventsForExport:
+SELECT * FROM ytie_events
+ORDER BY occurred_at_utc ASC;
+
+countEvents:
+SELECT count(*) FROM ytie_events;
+
+getEventBounds:
+SELECT min(occurred_at_utc) AS oldest, max(occurred_at_utc) AS newest FROM ytie_events;
+
+approxEventsPayloadBytes:
+SELECT coalesce(sum(length(payload_json) + 160), 0) FROM ytie_events;
+
+pruneRawEventsOlderThan:
+DELETE FROM ytie_events WHERE occurred_at_utc < :cutoffUtcMs;
+
+deleteEventsForAnime:
+DELETE FROM ytie_events
+WHERE canonical_anime_key = :canonicalAnimeKey OR (:localAnimeId IS NOT NULL AND local_anime_id = :localAnimeId);
+
+clearEvents:
+DELETE FROM ytie_events;
+
+-- Queries: Playback Sessions
+upsertPlaybackSession:
+INSERT OR REPLACE INTO ytie_playback_sessions(
+    playback_session_id, app_session_id, canonical_anime_key, local_anime_id, anilist_id,
+    episode_key, local_episode_id, source_id, edition_key, started_at_utc, ended_at_utc,
+    started_monotonic_ms, ended_monotonic_ms, initial_position_ms, final_position_ms,
+    episode_duration_ms, active_watch_ms, media_consumed_ms, paused_ms, buffering_ms,
+    pip_ms, wall_clock_ms, completion_state, interruption_reason, error_category,
+    last_speed, selected_language, selected_quality, seek_count, pause_count,
+    buffer_count, intervals_json, pauses_json, seeks_json, is_imported
+) VALUES (
+    :playbackSessionId, :appSessionId, :canonicalAnimeKey, :localAnimeId, :anilistId,
+    :episodeKey, :localEpisodeId, :sourceId, :editionKey, :startedAtUtc, :endedAtUtc,
+    :startedMonotonicMs, :endedMonotonicMs, :initialPositionMs, :finalPositionMs,
+    :episodeDurationMs, :activeWatchMs, :mediaConsumedMs, :pausedMs, :bufferingMs,
+    :pipMs, :wallClockMs, :completionState, :interruptionReason, :errorCategory,
+    :lastSpeed, :selectedLanguage, :selectedQuality, :seekCount, :pauseCount,
+    :bufferCount, :intervalsJson, :pausesJson, :seeksJson, :isImported
+);
+
+getPlaybackSessionById:
+SELECT * FROM ytie_playback_sessions
+WHERE playback_session_id = :playbackSessionId;
+
+getPlaybackSessionsForEpisodeAndEdition:
+SELECT * FROM ytie_playback_sessions
+WHERE episode_key = :episodeKey AND edition_key = :editionKey
+ORDER BY started_at_utc ASC;
+
+getPlaybackSessionsForAnime:
+SELECT * FROM ytie_playback_sessions
+WHERE canonical_anime_key = :canonicalAnimeKey
+ORDER BY started_at_utc ASC;
+
+getPlaybackSessionsForEpisode:
+SELECT * FROM ytie_playback_sessions
+WHERE episode_key = :episodeKey
+ORDER BY started_at_utc ASC;
+
+getPlaybackSessionsForAppSession:
+SELECT * FROM ytie_playback_sessions
+WHERE app_session_id = :appSessionId
+ORDER BY started_at_utc ASC;
+
+getAllPlaybackSessions:
+SELECT * FROM ytie_playback_sessions
+ORDER BY started_at_utc ASC;
+
+countPlaybackSessions:
+SELECT count(*) FROM ytie_playback_sessions;
+
+deletePlaybackSessionsForAnime:
+DELETE FROM ytie_playback_sessions
+WHERE canonical_anime_key = :canonicalAnimeKey OR (:localAnimeId IS NOT NULL AND local_anime_id = :localAnimeId);
+
+clearPlaybackSessions:
+DELETE FROM ytie_playback_sessions;
+
+-- Queries: Episode Timelines
+upsertEpisodeTimeline:
+INSERT OR REPLACE INTO ytie_episode_timelines(
+    canonical_anime_key, local_anime_id, episode_key, local_episode_id, edition_key,
+    source_id, episode_duration_ms, intervals_json, pauses_json, seeks_json,
+    unique_coverage_ms, total_media_consumed_ms, active_watch_ms, session_count,
+    rewatch_count, last_position_ms, completed, first_watched_utc, last_watched_utc, is_imported
+) VALUES (
+    :canonicalAnimeKey, :localAnimeId, :episodeKey, :localEpisodeId, :editionKey,
+    :sourceId, :episodeDurationMs, :intervalsJson, :pausesJson, :seeksJson,
+    :uniqueCoverageMs, :totalMediaConsumedMs, :activeWatchMs, :sessionCount,
+    :rewatchCount, :lastPositionMs, :completed, :firstWatchedUtc, :lastWatchedUtc, :isImported
+);
+
+getEpisodeTimelineByKeyAndEdition:
+SELECT * FROM ytie_episode_timelines
+WHERE episode_key = :episodeKey AND edition_key = :editionKey;
+
+getEpisodeTimelinesForAnime:
+SELECT * FROM ytie_episode_timelines
+WHERE canonical_anime_key = :canonicalAnimeKey;
+
+getEpisodeTimelinesForEpisode:
+SELECT * FROM ytie_episode_timelines
+WHERE episode_key = :episodeKey;
+
+getAllEpisodeTimelines:
+SELECT * FROM ytie_episode_timelines;
+
+countEpisodeTimelines:
+SELECT count(*) FROM ytie_episode_timelines;
+
+deleteEpisodeTimelinesForAnime:
+DELETE FROM ytie_episode_timelines
+WHERE canonical_anime_key = :canonicalAnimeKey OR (:localAnimeId IS NOT NULL AND local_anime_id = :localAnimeId);
+
+clearEpisodeTimelines:
+DELETE FROM ytie_episode_timelines;
+
+-- Queries: Anime Aggregates
+upsertAnimeAggregate:
+INSERT OR REPLACE INTO ytie_anime_aggregates(
+    canonical_anime_key, local_anime_id, anilist_id, first_interaction_utc, last_interaction_utc,
+    details_visit_count, details_dwell_ms, details_visits_without_playback, search_visit_count,
+    recommendation_impressions, recommendation_selections, playback_session_count,
+    active_watch_ms, media_consumed_ms, episodes_started, episodes_completed,
+    rewatch_count, technical_failure_count, last_updated_utc
+) VALUES (
+    :canonicalAnimeKey, :localAnimeId, :anilistId, :firstInteractionUtc, :lastInteractionUtc,
+    :detailsVisitCount, :detailsDwellMs, :detailsVisitsWithoutPlayback, :searchVisitCount,
+    :recommendationImpressions, :recommendationSelections, :playbackSessionCount,
+    :activeWatchMs, :mediaConsumedMs, :episodesStarted, :episodesCompleted,
+    :rewatchCount, :technicalFailureCount, :lastUpdatedUtc
+);
+
+getAnimeAggregate:
+SELECT * FROM ytie_anime_aggregates WHERE canonical_anime_key = :canonicalAnimeKey;
+
+getAllAnimeAggregates:
+SELECT * FROM ytie_anime_aggregates ORDER BY last_interaction_utc DESC;
+
+countAnimeAggregates:
+SELECT count(*) FROM ytie_anime_aggregates;
+
+deleteAnimeAggregate:
+DELETE FROM ytie_anime_aggregates
+WHERE canonical_anime_key = :canonicalAnimeKey OR (:localAnimeId IS NOT NULL AND local_anime_id = :localAnimeId);
+
+clearAnimeAggregates:
+DELETE FROM ytie_anime_aggregates;
+
+-- Queries: Sync Deletions
+insertSyncDeletion:
+INSERT INTO ytie_sync_deletions(target_type, target_key, deleted_at_utc, schema_version)
+VALUES (:targetType, :targetKey, :deletedAtUtc, :schemaVersion);
