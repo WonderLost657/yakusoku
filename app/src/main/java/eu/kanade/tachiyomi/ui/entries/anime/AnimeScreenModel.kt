@@ -176,7 +176,13 @@ class AnimeScreenModel(
     ),
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     val snackbarHostState: SnackbarHostState = SnackbarHostState(),
+    private val ytieEngine: eu.kanade.tachiyomi.data.ytie.YtieBehaviouralEngine? = runCatching {
+        Injekt.get<eu.kanade.tachiyomi.data.ytie.YtieBehaviouralEngine>()
+    }.getOrNull(),
 ) : StateScreenModel<AnimeScreenModel.State>(State.Loading) {
+
+    @Volatile
+    private var detailsVisitSessionId: String? = null
 
     private val successState: State.Success?
         get() = state.value as? State.Success
@@ -292,6 +298,12 @@ class AnimeScreenModel(
                     dialog = null,
                 )
             }
+            if (detailsVisitSessionId == null) {
+                detailsVisitSessionId = ytieEngine?.startDetailsVisit(
+                    anime = anime,
+                    navigationOrigin = if (isFromSource) "source_or_catalog" else "library_or_direct",
+                )
+            }
             // Start observe tracking since it only needs animeId
             observeTrackers()
 
@@ -351,6 +363,9 @@ class AnimeScreenModel(
 
     fun selectSource(sourceId: Long?) {
         val state = successState ?: return
+        if (state.selectedSourceId != sourceId) {
+            ytieEngine?.markDetailsSourceChanged(detailsVisitSessionId, state.anime, state.selectedSourceId, sourceId)
+        }
         episodeLoadJob?.cancel()
 
         screenModelScope.launch(ioDispatcher) {
@@ -661,6 +676,8 @@ class AnimeScreenModel(
             if (isFavorited) {
                 // Remove from library
                 if (updateAnime.awaitUpdateFavorite(anime.id, false)) {
+                    ytieEngine?.markDetailsLibraryChanged(detailsVisitSessionId)
+                    ytieEngine?.recordLibraryChange(anime, added = false)
                     // Remove covers and update last modified in db
                     if (anime.removeCovers() != anime) {
                         updateAnime.awaitUpdateCoverLastModified(anime.id)
@@ -692,6 +709,8 @@ class AnimeScreenModel(
                         val result = updateAnime.awaitUpdateFavorite(anime.id, true)
                         if (!result) return@launchIO
                         moveAnimeToCategory(defaultCategory)
+                        ytieEngine?.markDetailsLibraryChanged(detailsVisitSessionId)
+                        ytieEngine?.recordLibraryChange(anime, added = true, categories = listOf(defaultCategory.name))
                     }
 
                     // Automatic 'Default' or no categories
@@ -699,6 +718,8 @@ class AnimeScreenModel(
                         val result = updateAnime.awaitUpdateFavorite(anime.id, true)
                         if (!result) return@launchIO
                         moveAnimeToCategory(null)
+                        ytieEngine?.markDetailsLibraryChanged(detailsVisitSessionId)
+                        ytieEngine?.recordLibraryChange(anime, added = true)
                     }
 
                     // Choose a category
@@ -792,10 +813,16 @@ class AnimeScreenModel(
 
     fun moveAnimeToCategoriesAndAddToLibrary(anime: Anime, categories: List<Long>) {
         moveAnimeToCategory(categories)
-        if (anime.favorite) return
+        if (anime.favorite) {
+            ytieEngine?.recordCategoryChange(anime, categories.map { it.toString() })
+            return
+        }
 
         screenModelScope.launchIO {
-            updateAnime.awaitUpdateFavorite(anime.id, true)
+            if (updateAnime.awaitUpdateFavorite(anime.id, true)) {
+                ytieEngine?.markDetailsLibraryChanged(detailsVisitSessionId)
+                ytieEngine?.recordLibraryChange(anime, added = true, categories = categories.map { it.toString() })
+            }
         }
     }
 
@@ -1955,6 +1982,13 @@ class AnimeScreenModel(
             if (requestId == anilistMutationRequestId && successState?.anime?.id == targetAnime.id) {
                 when (result) {
                     is AnilistTrackMutationResult.Success -> {
+                        ytieEngine?.recordWatchStatusAndRatingChange(
+                            anime = targetAnime,
+                            previousStatus = currentTrack?.status?.let(::anilistStatusName),
+                            newStatus = anilistStatusName(status),
+                            previousScore = currentTrack?.score,
+                            newScore = score,
+                        )
                         updateSuccessState {
                             it.copy(
                                 dialog = null,
@@ -1981,6 +2015,48 @@ class AnimeScreenModel(
                 }
             }
         }
+    }
+
+    fun onSynopsisToggled(expanded: Boolean) {
+        val currentAnime = anime ?: return
+        ytieEngine?.markDetailsSynopsisToggled(detailsVisitSessionId, currentAnime, expanded)
+    }
+
+    fun onEpisodeListInteracted() {
+        val currentAnime = anime ?: return
+        ytieEngine?.markDetailsEpisodeListInteracted(detailsVisitSessionId, currentAnime)
+    }
+
+    fun onRelatedAnimeSelected(relatedAnime: Anime) {
+        val currentAnime = anime ?: return
+        ytieEngine?.markDetailsRelatedSelected(detailsVisitSessionId, currentAnime, relatedAnime)
+    }
+
+    fun onPlaybackInitiatedFromDetails(episode: Episode, isExternalPlayer: Boolean) {
+        val currentAnime = anime ?: return
+        ytieEngine?.markDetailsPlaybackConverted(detailsVisitSessionId, currentAnime)
+        if (isExternalPlayer) {
+            ytieEngine?.onExternalPlayerHandoff(
+                anime = currentAnime,
+                episode = episode,
+                sourceId = source?.id ?: currentAnime.source,
+                originScreen = tachiyomi.domain.ytie.model.YtieScreenContext.ANIME_DETAILS,
+            )
+        }
+    }
+
+    private fun anilistStatusName(status: Long): String = when (status) {
+        2L -> "COMPLETED"
+        3L -> "PAUSED"
+        4L -> "DROPPED"
+        5L -> "PLANNING"
+        else -> "WATCHING"
+    }
+
+    override fun onDispose() {
+        ytieEngine?.endDetailsVisit(detailsVisitSessionId)
+        detailsVisitSessionId = null
+        super.onDispose()
     }
 
     enum class MatchingStatus {

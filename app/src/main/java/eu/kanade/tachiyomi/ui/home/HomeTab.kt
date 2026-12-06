@@ -223,7 +223,13 @@ data object HomeTab : Tab {
                                         items = state.recommended,
                                         showReasons = showPersonalizedReasons,
                                         onItemClick = { item ->
-                                            screenModel.resolveAndOpenAnime(item, navigator)
+                                            screenModel.onRecommendationItemSelected(item, null, navigator)
+                                        },
+                                        onItemDisplayed = { item, index ->
+                                            screenModel.onRecommendationItemDisplayed(item, index)
+                                        },
+                                        onItemClickWithIndex = { item, index ->
+                                            screenModel.onRecommendationItemSelected(item, index, navigator)
                                         },
                                     )
                                 }

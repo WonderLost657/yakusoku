@@ -365,6 +365,7 @@ fun ExpandableAnimeDescription(
     modifier: Modifier = Modifier,
     anilistMedia: eu.kanade.tachiyomi.metadata.anilist.AnilistMedia? = null,
     showRelatedInline: Boolean = true,
+    onSynopsisToggled: ((Boolean) -> Unit)? = null,
 ) {
     Column(modifier = modifier) {
         val (expanded, onExpanded) = rememberSaveable { mutableStateOf(false) }
@@ -375,7 +376,14 @@ fun ExpandableAnimeDescription(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = CinematicTokens.OuterMarginPhone, vertical = 4.dp)
-                .clickable(role = Role.Button, onClick = { onExpanded(!expanded) })
+                .clickable(
+                    role = Role.Button,
+                    onClick = {
+                        val next = !expanded
+                        onExpanded(next)
+                        onSynopsisToggled?.invoke(next)
+                    },
+                )
                 .animateContentSize(if (cinematicMotionEnabled()) CinematicTokens.mediumTween() else androidx.compose.animation.core.snap()),
         ) {
             Text(

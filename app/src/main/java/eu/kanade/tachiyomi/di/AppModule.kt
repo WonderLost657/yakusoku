@@ -281,9 +281,24 @@ class AppModule(val app: Application) : InjektModule {
             )
         }
         addSingletonFactory {
-            eu.kanade.domain.feedback.FeedbackRepository(get(), scheduleSync = {
-                eu.kanade.tachiyomi.data.feedback.FeedbackSyncJob.enqueue(app)
-            })
+            eu.kanade.domain.feedback.FeedbackRepository(
+                get(),
+                scheduleSync = {
+                    eu.kanade.tachiyomi.data.feedback.FeedbackSyncJob.enqueue(app)
+                },
+                onFeedbackToggled = { target, previous, updated ->
+                    runCatching {
+                        get<eu.kanade.tachiyomi.data.ytie.YtieBehaviouralEngine>().recordExplicitFeedback(
+                            canonicalAnimeKey = target.animeKey,
+                            anilistId = target.anilistId,
+                            sourceId = target.providerId,
+                            episodeKey = target.episodeKey,
+                            previousReaction = previous.name,
+                            newReaction = updated.name,
+                        )
+                    }
+                },
+            )
         }
         addSingletonFactory {
             eu.kanade.tachiyomi.data.feedback.SupabaseFeedbackClient(get<NetworkHelper>().client,get())
@@ -347,6 +362,13 @@ class AppModule(val app: Application) : InjektModule {
             eu.kanade.tachiyomi.data.playback.PlaybackManager(
                 playbackPreferences = get(),
                 resolvers = listOf(get<eu.kanade.tachiyomi.data.playback.jellyfin.JellyfinPlaybackResolver>()),
+            )
+        }
+        addSingletonFactory {
+            eu.kanade.tachiyomi.data.ytie.YtieBehaviouralEngine(
+                repository = get(),
+                preferences = get(),
+                isIncognito = { get<eu.kanade.domain.base.BasePreferences>().incognitoMode().get() },
             )
         }
 

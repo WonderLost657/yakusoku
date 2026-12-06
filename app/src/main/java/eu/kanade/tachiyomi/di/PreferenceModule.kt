@@ -108,5 +108,8 @@ class PreferenceModule(val app: Application) : InjektModule {
         addSingletonFactory {
             eu.kanade.domain.sync.SyncPreferences(get())
         }
+        addSingletonFactory {
+            eu.kanade.tachiyomi.data.ytie.YtiePreferences(get())
+        }
     }
 }

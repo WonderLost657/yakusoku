@@ -40,6 +40,7 @@ class PlayerObserver(val activity: PlayerActivity) :
         val errorMessage = if (status == null) "Playback failed" else "Playback failed (HTTP $status)"
         logcat(LogPriority.ERROR) { "stage=mpv_end_file outcome=${if (status == null) "player_error" else "http_$status"}" }
         activity.runOnUiThread {
+            activity.onPlaybackError(status)
             activity.toast(errorMessage, Toast.LENGTH_LONG)
         }
     }

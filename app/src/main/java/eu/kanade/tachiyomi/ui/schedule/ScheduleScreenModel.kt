@@ -109,6 +109,9 @@ class ScheduleScreenModel(
     val is24Hour: Boolean = false,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     scope: CoroutineScope? = null,
+    private val ytieEngine: eu.kanade.tachiyomi.data.ytie.YtieBehaviouralEngine? = runCatching {
+        Injekt.get<eu.kanade.tachiyomi.data.ytie.YtieBehaviouralEngine>()
+    }.getOrNull(),
 ) : StateScreenModel<ScheduleState>(ScheduleState()) {
 
     private val modelScope = scope ?: screenModelScope
@@ -302,6 +305,11 @@ class ScheduleScreenModel(
                     }
                 }
                 currentCoroutineContext().ensureActive()
+                ytieEngine?.recordSemanticInteraction(
+                    screen = tachiyomi.domain.ytie.model.YtieScreenContext.SCHEDULE,
+                    action = "anime_opened",
+                    anime = localAnime,
+                )
                 navigator.push(AnimeScreen(localAnime.id))
             } catch (e: CancellationException) {
                 throw e

@@ -470,10 +470,16 @@ fun PickedForYourTasteSection(
     onItemClick: (HomeMediaItem) -> Unit,
     modifier: Modifier = Modifier,
     showReasons: Boolean = true,
+    onItemDisplayed: ((HomeMediaItem, Int) -> Unit)? = null,
+    onItemClickWithIndex: ((HomeMediaItem, Int) -> Unit)? = null,
 ) {
     if (items.isEmpty()) return
     val spotlight = items.first()
     val sideItems = items.drop(1).take(3)
+
+    androidx.compose.runtime.LaunchedEffect(spotlight.id) {
+        onItemDisplayed?.invoke(spotlight, 0)
+    }
 
     Column(modifier = modifier.fillMaxWidth()) {
         SectionHeader(title = title)
@@ -488,7 +494,13 @@ fun PickedForYourTasteSection(
             Column(
                 modifier = Modifier
                     .weight(5f)
-                    .clickable { onItemClick(spotlight) },
+                    .clickable {
+                        if (onItemClickWithIndex != null) {
+                            onItemClickWithIndex(spotlight, 0)
+                        } else {
+                            onItemClick(spotlight)
+                        }
+                    },
             ) {
                 Box(
                     modifier = Modifier
@@ -547,11 +559,20 @@ fun PickedForYourTasteSection(
                         .background(CinematicTokens.Surface),
                 ) {
                     sideItems.forEachIndexed { index, item ->
+                        androidx.compose.runtime.LaunchedEffect(item.id, index) {
+                            onItemDisplayed?.invoke(item, index + 1)
+                        }
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .weight(1f)
-                                .clickable { onItemClick(item) }
+                                .clickable {
+                                    if (onItemClickWithIndex != null) {
+                                        onItemClickWithIndex(item, index + 1)
+                                    } else {
+                                        onItemClick(item)
+                                    }
+                                }
                                 .padding(10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp),

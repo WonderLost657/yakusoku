@@ -94,6 +94,7 @@ data class HomeState(
     val newReleases: List<HomeMediaItem> = emptyList(),
     val recommended: List<HomeMediaItem> = emptyList(),
     val isPersonalizedRecommendation: Boolean = false,
+    val recommendationRequestId: String? = null,
 )
 
 data class HomeMediaItem(
@@ -145,6 +146,9 @@ class HomeScreenModel(
     private val bffRepository: MobileBffRepository? = runCatching { Injekt.get<MobileBffRepository>() }.getOrNull(),
     private val prefetchManager: PrefetchManager? = runCatching { Injekt.get<PrefetchManager>() }.getOrNull(),
     private val elapsedRealtime: () -> Long = { SystemClock.elapsedRealtime() },
+    private val ytieEngine: eu.kanade.tachiyomi.data.ytie.YtieBehaviouralEngine? = runCatching {
+        Injekt.get<eu.kanade.tachiyomi.data.ytie.YtieBehaviouralEngine>()
+    }.getOrNull(),
 ) : StateScreenModel<HomeState>(HomeState()) {
 
     private val modelScope = scope ?: screenModelScope
@@ -659,10 +663,16 @@ class HomeScreenModel(
             }
 
             if (isActive && generation == recommendationGeneration && feedbackState?.account == feedbackRepository?.state?.value?.account) {
+                val reqId = ytieEngine?.recordRecommendationListGenerated(
+                    isPersonalized = recommendationResult.isPersonalized,
+                    itemCount = recommendationResult.items.size,
+                    originScreen = tachiyomi.domain.ytie.model.YtieScreenContext.HOME,
+                )
                 mutableState.update {
                     it.copy(
                         recommended = recommendationResult.items,
                         isPersonalizedRecommendation = recommendationResult.isPersonalized,
+                        recommendationRequestId = reqId,
                     )
                 }
             }
@@ -724,7 +734,31 @@ class HomeScreenModel(
     }
 
     fun openAnimeDetails(animeId: Long, navigator: Navigator) {
+        ytieEngine?.recordSemanticInteraction(
+            screen = tachiyomi.domain.ytie.model.YtieScreenContext.HOME,
+            action = "anime_opened",
+        )
         navigator.push(AnimeScreen(animeId))
+    }
+
+    fun onRecommendationItemDisplayed(item: HomeMediaItem, positionIndex: Int) {
+        val reqId = state.value.recommendationRequestId ?: return
+        ytieEngine?.recordRecommendationImpression(
+            requestId = reqId,
+            item = item,
+            positionIndex = positionIndex,
+            originScreen = tachiyomi.domain.ytie.model.YtieScreenContext.HOME,
+        )
+    }
+
+    fun onRecommendationItemSelected(item: HomeMediaItem, positionIndex: Int?, navigator: Navigator) {
+        ytieEngine?.recordRecommendationSelected(
+            requestId = state.value.recommendationRequestId,
+            item = item,
+            positionIndex = positionIndex,
+            originScreen = tachiyomi.domain.ytie.model.YtieScreenContext.HOME,
+        )
+        resolveAndOpenAnime(item, navigator)
     }
 
     /**
@@ -933,6 +967,11 @@ class HomeScreenModel(
         }.onFailure { e ->
             logcat(LogPriority.ERROR, e) { "Failed to persist recommendation dismissal for ${item.title} (${item.id})" }
         }
+        ytieEngine?.recordRecommendationDismissed(
+            requestId = state.value.recommendationRequestId,
+            item = item,
+            originScreen = tachiyomi.domain.ytie.model.YtieScreenContext.HOME,
+        )
 
         // 3. User confirmation
         context?.toast("Removed from recommendations")

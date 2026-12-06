@@ -123,6 +123,7 @@ object SettingsDataScreen : SearchableSettings {
 
             getBackupAndRestoreGroup(backupPreferences = backupPreferences),
             getDataGroup(),
+            eu.kanade.presentation.more.settings.screen.data.getYtieBehaviouralGroup(),
             getExportGroup(),
         )
     }

@@ -132,11 +132,13 @@ class AnimeScreen(
             alwaysUseExternalPlayer = screenModel.alwaysUseExternalPlayer,
             navigateUp = navigator::pop,
             onEpisodeClicked = { episode, alt ->
+                screenModel.onEpisodeListInteracted()
                 scope.launchIO {
                     if (screenModel.isTorrentEnabled() && successState.source.isSourceForTorrents()) {
                         TorrentServerService.start()
                     }
                     val extPlayer = screenModel.alwaysUseExternalPlayer != alt
+                    screenModel.onPlaybackInitiatedFromDetails(episode, extPlayer)
                     openEpisode(context, episode, extPlayer)
                 }
             },
@@ -157,7 +159,11 @@ class AnimeScreen(
             onContinueWatching = {
                 scope.launchIO {
                     val extPlayer = screenModel.alwaysUseExternalPlayer
-                    continueWatching(context, screenModel.getNextUnseenEpisode(), extPlayer)
+                    val nextEp = screenModel.getNextUnseenEpisode()
+                    if (nextEp != null) {
+                        screenModel.onPlaybackInitiatedFromDetails(nextEp, extPlayer)
+                    }
+                    continueWatching(context, nextEp, extPlayer)
                 }
             },
             onSearch = { query, global -> scope.launch { performSearch(navigator, query, global) } },
@@ -193,11 +199,13 @@ class AnimeScreen(
                 scope.launchIO {
                     val episode = screenModel.getNextUnseenEpisode(it.anime)
                     episode?.let { ep ->
+                        screenModel.onPlaybackInitiatedFromDetails(ep, screenModel.alwaysUseExternalPlayer)
                         openEpisode(context, ep, screenModel.alwaysUseExternalPlayer)
                     }
                 }
             },
             onRelatedAnimeClicked = { relatedAnime ->
+                screenModel.onRelatedAnimeSelected(relatedAnime)
                 navigator.push(AnimeScreen(relatedAnime.id, fromSource = !relatedAnime.favorite))
             },
             onRelatedAnimeLongClicked = { relatedAnime ->
@@ -209,6 +217,7 @@ class AnimeScreen(
             onSelectTab = screenModel::selectTab,
             onSelectSource = screenModel::selectSource,
             onSelectProviderCandidate = screenModel::selectProviderCandidate,
+            onSynopsisToggled = screenModel::onSynopsisToggled,
         )
 
         val onDismissRequest = {

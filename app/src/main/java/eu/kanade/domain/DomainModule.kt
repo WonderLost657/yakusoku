@@ -411,5 +411,10 @@ class DomainModule : InjektModule {
         addFactory { TrackSelect(get(), get()) }
 
         addFactory { UpdateAnimeFromRemote(get(), get(), get(), get(), get(), get(), get()) }
+
+        addSingletonFactory { tachiyomi.domain.ytie.service.YtieFeatureExtractor() }
+        addSingletonFactory<tachiyomi.domain.ytie.repository.YtieEventRepository> {
+            tachiyomi.data.ytie.YtieEventRepositoryImpl(get(), get())
+        }
     }
 }

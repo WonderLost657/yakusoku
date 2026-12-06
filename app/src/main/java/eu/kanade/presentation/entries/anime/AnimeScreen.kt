@@ -208,6 +208,7 @@ fun AnimeScreen(
     onSelectTab: (Int) -> Unit = {},
     onSelectSource: (Long?) -> Unit = {},
     onSelectProviderCandidate: (SAnime) -> Unit = {},
+    onSynopsisToggled: ((Boolean) -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val onCopyTagToClipboard: (tag: String) -> Unit = {
@@ -264,6 +265,7 @@ fun AnimeScreen(
             onSelectTab = onSelectTab,
             onSelectSource = onSelectSource,
             onSelectProviderCandidate = onSelectProviderCandidate,
+            onSynopsisToggled = onSynopsisToggled,
         )
     } else {
         AnimeScreenLargeImpl(
@@ -308,6 +310,7 @@ fun AnimeScreen(
             onSelectTab = onSelectTab,
             onSelectSource = onSelectSource,
             onSelectProviderCandidate = onSelectProviderCandidate,
+            onSynopsisToggled = onSynopsisToggled,
         )
     }
 }
@@ -373,6 +376,7 @@ private fun AnimeScreenSmallImpl(
     onSelectTab: (Int) -> Unit = {},
     onSelectSource: (Long?) -> Unit = {},
     onSelectProviderCandidate: (SAnime) -> Unit = {},
+    onSynopsisToggled: ((Boolean) -> Unit)? = null,
 ) {
     val density = LocalDensity.current
     val offsetGridPaddingPx = with(density) { GRID_PADDING.roundToPx() }
@@ -565,6 +569,7 @@ private fun AnimeScreenSmallImpl(
                             modifier = Modifier.ignorePadding(offsetGridPaddingPx),
                             anilistMedia = state.anilistMedia,
                             showRelatedInline = false,
+                            onSynopsisToggled = onSynopsisToggled,
                         )
                     }
 
@@ -826,6 +831,7 @@ fun AnimeScreenLargeImpl(
     onSelectTab: (Int) -> Unit = {},
     onSelectSource: (Long?) -> Unit = {},
     onSelectProviderCandidate: (SAnime) -> Unit = {},
+    onSynopsisToggled: ((Boolean) -> Unit)? = null,
 ) {
     val layoutDirection = LocalLayoutDirection.current
     val density = LocalDensity.current
@@ -994,6 +1000,7 @@ fun AnimeScreenLargeImpl(
                                 relatedDisplayMode = relatedAnimeDisplayMode,
                                 anilistMedia = state.anilistMedia,
                                 showRelatedInline = false,
+                                onSynopsisToggled = onSynopsisToggled,
                             )
                             if (state.anime.fetchType == FetchType.Episodes && nextEpisode != null) {
                                 AnimePlayResumeHeroButton(

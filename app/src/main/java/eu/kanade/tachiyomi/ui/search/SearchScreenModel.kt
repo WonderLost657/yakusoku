@@ -81,6 +81,9 @@ class SearchScreenModel(
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val defaultDispatcher: CoroutineDispatcher = if (ioDispatcher == Dispatchers.IO) Dispatchers.Default else ioDispatcher,
     scope: CoroutineScope? = null,
+    private val ytieEngine: eu.kanade.tachiyomi.data.ytie.YtieBehaviouralEngine? = runCatching {
+        Injekt.get<eu.kanade.tachiyomi.data.ytie.YtieBehaviouralEngine>()
+    }.getOrNull(),
 ) : StateScreenModel<SearchState>(SearchState(query = initialQuery)) {
 
     private val modelScope = scope ?: screenModelScope
@@ -88,6 +91,7 @@ class SearchScreenModel(
     private var searchGeneration = 0L
     private var lastExecutedQuery: String? = null
     private var lastExecutedFilters: SearchFilterState? = null
+    private val searchSessionId: String? = ytieEngine?.startSearchSession()
 
     init {
         if (initialQuery.isNotBlank()) {
@@ -142,11 +146,26 @@ class SearchScreenModel(
 
     fun applyFilters(newFilters: SearchFilterState) {
         mutableState.update { it.copy(filters = newFilters, isFilterSheetOpen = false) }
+        if (searchSessionId != null) {
+            ytieEngine?.recordSearchFilterChanged(
+                searchSessionId = searchSessionId,
+                filtersSummary = summarizeFilters(newFilters),
+                sortMode = newFilters.sort,
+            )
+        }
         search()
     }
 
     fun resetFilters() {
-        mutableState.update { it.copy(filters = SearchFilterState(), isFilterSheetOpen = false) }
+        val reset = SearchFilterState()
+        mutableState.update { it.copy(filters = reset, isFilterSheetOpen = false) }
+        if (searchSessionId != null) {
+            ytieEngine?.recordSearchFilterChanged(
+                searchSessionId = searchSessionId,
+                filtersSummary = emptyList(),
+                sortMode = reset.sort,
+            )
+        }
         if (state.value.query.isBlank()) {
             loadSuggestions()
         } else {
@@ -157,11 +176,26 @@ class SearchScreenModel(
     fun removeFilter(category: FilterCategory, value: String) {
         val updated = state.value.filters.without(category, value)
         mutableState.update { it.copy(filters = updated) }
+        if (searchSessionId != null) {
+            ytieEngine?.recordSearchFilterChanged(
+                searchSessionId = searchSessionId,
+                filtersSummary = summarizeFilters(updated),
+                sortMode = updated.sort,
+            )
+        }
         if (state.value.query.isBlank() && updated.isEmpty) {
             loadSuggestions()
         } else {
             search()
         }
+    }
+
+    private fun summarizeFilters(filters: SearchFilterState): List<String> = buildList {
+        filters.genres.forEach { add("genre:$it") }
+        filters.languages.forEach { add("lang:$it") }
+        filters.types.forEach { add("type:$it") }
+        filters.statuses.forEach { add("status:$it") }
+        filters.years.forEach { add("year:$it") }
     }
 
     fun toggleGenre(genre: String) {
@@ -256,6 +290,15 @@ class SearchScreenModel(
                         isLoading = false,
                         results = groupedResults,
                         error = null,
+                    )
+                }
+                if (searchSessionId != null) {
+                    ytieEngine?.recordSearchSubmitted(
+                        searchSessionId = searchSessionId,
+                        query = query,
+                        filtersSummary = summarizeFilters(currentFilters),
+                        sortMode = currentFilters.sort,
+                        resultCount = groupedResults.size,
                     )
                 }
                 prefetchManager?.prefetchMediaItems(groupedResults, limit = 4)
@@ -418,6 +461,14 @@ class SearchScreenModel(
 
     fun resolveAndOpenAnime(item: HomeMediaItem, navigator: Navigator) {
         val targetItem = item
+        val rank = state.value.results.indexOfFirst { it.id == item.id }.takeIf { it >= 0 } ?: 0
+        if (searchSessionId != null) {
+            ytieEngine?.recordSearchResultSelected(
+                searchSessionId = searchSessionId,
+                item = targetItem,
+                rank = rank,
+            )
+        }
         navigationJob?.cancel()
         val confirmedAnilistId = targetItem.anilistId ?: targetItem.id.removePrefix("anilist_").toIntOrNull()
 
@@ -485,6 +536,7 @@ class SearchScreenModel(
     }
 
     override fun onDispose() {
+        searchSessionId?.let { ytieEngine?.endSearchSession(it) }
         searchJob?.cancel()
         prefetchManager?.cancelAll()
         super.onDispose()

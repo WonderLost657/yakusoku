@@ -328,7 +328,22 @@ private data class TrackStatusSelectorScreen(
 
         fun setStatus() {
             screenModelScope.launchNonCancellable {
-                tracker.animeService.setRemoteAnimeStatus(track.toDbTrack(), state.value.selection)
+                val prevStatus = track.status
+                val nextStatus = state.value.selection
+                tracker.animeService.setRemoteAnimeStatus(track.toDbTrack(), nextStatus)
+                runCatching {
+                    val anime = Injekt.get<tachiyomi.domain.entries.anime.interactor.GetAnime>().await(track.animeId)
+                    if (anime != null) {
+                        Injekt.get<eu.kanade.tachiyomi.data.ytie.YtieBehaviouralEngine>()
+                            .recordWatchStatusAndRatingChange(
+                                anime = anime,
+                                previousStatus = prevStatus.toString(),
+                                newStatus = nextStatus.toString(),
+                                previousScore = null,
+                                newScore = null,
+                            )
+                    }
+                }
             }
         }
 
@@ -445,7 +460,23 @@ private data class TrackScoreSelectorScreen(
 
         fun setScore() {
             screenModelScope.launchNonCancellable {
-                tracker.animeService.setRemoteScore(track.toDbTrack(), state.value.selection)
+                val prevScore = track.score
+                val nextSelection = state.value.selection
+                tracker.animeService.setRemoteScore(track.toDbTrack(), nextSelection)
+                runCatching {
+                    val anime = Injekt.get<tachiyomi.domain.entries.anime.interactor.GetAnime>().await(track.animeId)
+                    val numericScore = nextSelection.toDoubleOrNull()
+                    if (anime != null) {
+                        Injekt.get<eu.kanade.tachiyomi.data.ytie.YtieBehaviouralEngine>()
+                            .recordWatchStatusAndRatingChange(
+                                anime = anime,
+                                previousStatus = null,
+                                newStatus = null,
+                                previousScore = prevScore,
+                                newScore = numericScore,
+                            )
+                    }
+                }
             }
         }
 

@@ -274,10 +274,16 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
     override fun onStart(owner: LifecycleOwner) {
         SecureActivityDelegate.onApplicationStart()
         eu.kanade.tachiyomi.data.feedback.FeedbackSyncJob.enqueue(this)
+        runCatching {
+            Injekt.get<eu.kanade.tachiyomi.data.ytie.YtieBehaviouralEngine>().onAppStartOrForeground()
+        }
     }
 
     override fun onStop(owner: LifecycleOwner) {
         SecureActivityDelegate.onApplicationStopped()
+        runCatching {
+            Injekt.get<eu.kanade.tachiyomi.data.ytie.YtieBehaviouralEngine>().onAppBackground()
+        }
     }
 
     override fun getPackageName(): String {

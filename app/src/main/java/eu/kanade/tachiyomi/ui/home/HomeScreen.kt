@@ -207,6 +207,21 @@ object HomeScreen : Screen() {
             val goToStartScreen = {
                 tabNavigator.current = defaultTab
             }
+            LaunchedEffect(tabNavigator.current::class) {
+                val context = when (tabNavigator.current) {
+                    is HomeTab -> tachiyomi.domain.ytie.model.YtieScreenContext.HOME
+                    is SearchTab -> tachiyomi.domain.ytie.model.YtieScreenContext.SEARCH
+                    is DiscoveryTab -> tachiyomi.domain.ytie.model.YtieScreenContext.DISCOVERY
+                    is AnimeLibraryTab -> tachiyomi.domain.ytie.model.YtieScreenContext.LIBRARY
+                    is ScheduleTab -> tachiyomi.domain.ytie.model.YtieScreenContext.SCHEDULE
+                    is MoreTab -> tachiyomi.domain.ytie.model.YtieScreenContext.MORE
+                    else -> tachiyomi.domain.ytie.model.YtieScreenContext.HOME
+                }
+                runCatching {
+                    Injekt.get<eu.kanade.tachiyomi.data.ytie.YtieBehaviouralEngine>()
+                        .onScreenTransition(context, trigger = "tab_navigation")
+                }
+            }
             BackHandler(
                 enabled = tabNavigator.current is SearchTab || (tabNavigator.current != defaultTab && tabNavigator.current != HomeTab),
                 onBack = { if (tabNavigator.current is SearchTab) tabNavigator.current = DiscoveryTab else goToStartScreen() },

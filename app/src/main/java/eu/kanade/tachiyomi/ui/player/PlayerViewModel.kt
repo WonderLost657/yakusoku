@@ -174,9 +174,20 @@ class PlayerViewModel @JvmOverloads constructor(
     private val getIncognitoState: GetAnimeIncognitoState = Injekt.get(),
     private val libraryPreferences: LibraryPreferences = Injekt.get(),
     uiPreferences: UiPreferences = Injekt.get(),
+    private val ytieEngine: eu.kanade.tachiyomi.data.ytie.YtieBehaviouralEngine? = runCatching {
+        Injekt.get<eu.kanade.tachiyomi.data.ytie.YtieBehaviouralEngine>()
+    }.getOrNull(),
 ) : ViewModel() {
 
     private val streamSelectionMemory = StreamSelectionMemory(playerPreferences)
+    @Volatile
+    private var ytiePlaybackSessionId: String? = null
+    @Volatile
+    private var ytieSeekOriginMs: Long? = null
+    @Volatile
+    private var ytieMediaLoadedSent: Boolean = false
+    @Volatile
+    private var ytiePlaybackStartedSent: Boolean = false
 
     private val _currentPlaylist = MutableStateFlow<List<Episode>>(emptyList())
     val currentPlaylist = _currentPlaylist.asStateFlow()
@@ -532,6 +543,9 @@ class PlayerViewModel @JvmOverloads constructor(
 
     fun updateAudio(id: Int) {
         _selectedAudio.update { id }
+        val sid = ytiePlaybackSessionId ?: return
+        val lang = _audioTracks.value.firstOrNull { it.id == id }?.language
+        ytieEngine?.onAudioTrackChanged(sid, id, lang)
     }
 
     fun addSubtitle(uri: Uri) {
@@ -568,11 +582,18 @@ class PlayerViewModel @JvmOverloads constructor(
 
     fun updateSubtitle(sid: Int, secondarySid: Int) {
         _selectedSubtitles.update { Pair(sid, secondarySid) }
+        val pbSid = ytiePlaybackSessionId ?: return
+        val lang = _subtitleTracks.value.firstOrNull { it.id == sid }?.language
+        ytieEngine?.onSubtitleTrackChanged(pbSid, sid, lang)
     }
 
     fun updatePlayBackPos(pos: Float) {
         onSecondReached(pos.toInt(), duration.value.toInt())
         _pos.update { pos }
+        val pbSid = ytiePlaybackSessionId ?: return
+        val posMs = (pos * 1000f).toLong().coerceAtLeast(0L)
+        val durMs = (duration.value * 1000f).toLong().takeIf { it > 0L }
+        ytieEngine?.onPositionCheckpoint(pbSid, posMs, durMs)
     }
 
     private var lastThumbnailFetch = 0L
@@ -656,16 +677,28 @@ class PlayerViewModel @JvmOverloads constructor(
     }
 
     fun pause() {
+        val wasPaused = paused.value
         activity.player.paused = true
         _paused.update { true }
+        if (!wasPaused) {
+            ytiePlaybackSessionId?.let { sid ->
+                ytieEngine?.onPlaybackPaused(sid, (pos.value * 1000f).toLong().coerceAtLeast(0L), "user")
+            }
+        }
         runCatching {
             activity.setPictureInPictureParams(activity.createPipParams())
         }
     }
 
     fun unpause() {
+        val wasPaused = paused.value
         activity.player.paused = false
         _paused.update { false }
+        if (wasPaused) {
+            ytiePlaybackSessionId?.let { sid ->
+                ytieEngine?.onPlaybackResumed(sid, (pos.value * 1000f).toLong().coerceAtLeast(0L))
+            }
+        }
     }
 
     private val showStatusBar = playerPreferences.showSystemStatusBar().get()
@@ -1107,6 +1140,7 @@ class PlayerViewModel @JvmOverloads constructor(
         if (currentEpisode.value != null) {
             saveWatchingProgress(currentEpisode.value!!)
         }
+        ytieEndPlaybackSession(completionOverride = null, interruptionReason = null)
     }
 
     // ====== OLD ======
@@ -1269,6 +1303,7 @@ class PlayerViewModel @JvmOverloads constructor(
                 _currentSource.update { _ -> source }
 
                 updateEpisode(episode)
+                ytieStartOrTransitionSession(anime, domainEpisode, source.id)
 
                 _hasPreviousEpisode.update { _ -> getCurrentEpisodeIndex() != 0 }
                 _hasNextEpisode.update { _ -> getCurrentEpisodeIndex() != currentPlaylist.value.size - 1 }
@@ -1359,6 +1394,7 @@ class PlayerViewModel @JvmOverloads constructor(
         streamSelectorSource = source
         streamSelectorRetry = { loadHosters(source, hosterList, hosterIndex, videoIndex) }
         _streamSelector.update { if (selectorEnabled) StreamSelectorUiState.Resolving else null }
+        ytiePlaybackSessionId?.let { ytieEngine?.onStreamResolutionStarted(it) }
 
         getHosterVideoLinksJob = viewModelScope.launchIO {
             _hosterState.update { _ ->
@@ -1417,6 +1453,20 @@ class PlayerViewModel @JvmOverloads constructor(
                             }
                         }
                     }.awaitAll()
+
+                    val resolvedVariants = collectStreamVariants()
+                    ytiePlaybackSessionId?.let { sid ->
+                        if (resolvedVariants.isNotEmpty()) {
+                            ytieEngine?.onStreamResolutionSucceeded(sid, resolvedVariants.size)
+                        } else {
+                            val failure = _hosterState.value.firstNotNullOfOrNull { it.failure }
+                            ytieEngine?.onStreamResolutionFailed(
+                                sid,
+                                tachiyomi.domain.ytie.model.TechnicalErrorCategory.EXTENSION_RESOLUTION,
+                                failure?.message,
+                            )
+                        }
+                    }
 
                     if (selectorEnabled) {
                         if (tryPlayRememberedSelection(source)) {
@@ -1625,6 +1675,26 @@ class PlayerViewModel @JvmOverloads constructor(
 
         qualityIndex = Pair(hosterIndex, videoIndex)
 
+        ytiePlaybackSessionId?.let { sid ->
+            val group = StreamSelector.classify(selectedHosterState.name, resolvedVideo)
+            val edition = tachiyomi.domain.ytie.model.PlaybackEdition(
+                sourceId = source?.id ?: currentSource.value?.id ?: -1L,
+                hosterName = selectedHosterState.name,
+                variantLabel = resolvedVideo.videoTitle,
+                resolutionHeight = StreamSelector.resolutionHeight(resolvedVideo),
+                streamLanguage = group.name,
+            )
+            if (ytiePlaybackStartedSent) {
+                ytieEngine?.onQualityChanged(sid, edition, (pos.value * 1000f).toLong().coerceAtLeast(0L))
+            } else {
+                ytieEngine?.onStreamSelected(
+                    sid,
+                    edition,
+                    origin = if (identity != null) tachiyomi.domain.ytie.model.EventOrigin.USER else tachiyomi.domain.ytie.model.EventOrigin.SYSTEM,
+                )
+            }
+        }
+
         viewModelScope.launchIO {
             loadThumbnails(resolvedVideo, source)
         }
@@ -1749,6 +1819,7 @@ class PlayerViewModel @JvmOverloads constructor(
         _currentEpisode.update { _ -> chosenEpisode }
         _currentSource.update { _ -> source }
         updateEpisode(chosenEpisode)
+        ytieStartOrTransitionSession(anime, domainEpisode, source.id)
 
         return withIOContext {
             currentHosterList = null
@@ -1809,6 +1880,11 @@ class PlayerViewModel @JvmOverloads constructor(
 
     private suspend fun updateEpisodeProgressOnComplete(currentEp: Episode) {
         currentEp.seen = true
+        ytiePlaybackSessionId?.let { sid ->
+            val posMs = currentEp.last_second_seen.coerceAtLeast(0L)
+            val durMs = currentEp.total_seconds.takeIf { it > 0L }
+            ytieEngine?.onEpisodeCompleted(sid, posMs, durMs)
+        }
         updateTrackEpisodeSeen(currentEp)
         deleteEpisodeIfNeeded(currentEp)
 
@@ -2256,6 +2332,116 @@ class PlayerViewModel @JvmOverloads constructor(
 
     fun setPrimaryCustomButtonTitle(button: CustomButton) {
         _primaryButtonTitle.update { _ -> button.name }
+    }
+
+    internal fun ytieStartOrTransitionSession(
+        anime: Anime,
+        episode: tachiyomi.domain.items.episode.model.Episode,
+        sourceId: Long,
+    ) {
+        val prevSid = ytiePlaybackSessionId
+        val prevPosMs = (pos.value * 1000f).toLong().coerceAtLeast(0L)
+        ytieSeekOriginMs = null
+        ytieMediaLoadedSent = false
+        ytiePlaybackStartedSent = false
+        ytiePlaybackSessionId = if (prevSid != null) {
+            ytieEngine?.onEpisodeTransition(prevSid, anime, episode, sourceId, prevPosMs)
+        } else {
+            ytieEngine?.startPlaybackSession(anime, episode, sourceId)
+        }
+    }
+
+    internal fun ytieOnDurationKnown(durationSeconds: Long) {
+        val sid = ytiePlaybackSessionId ?: return
+        if (durationSeconds > 0L) {
+            val durMs = durationSeconds * 1000L
+            ytieEngine?.onMediaLoaded(sid, durMs, (pos.value * 1000f).toLong().coerceAtLeast(0L))
+        }
+    }
+
+    internal fun ytieOnMediaLoaded(durationSeconds: Int?) {
+        val sid = ytiePlaybackSessionId ?: return
+        val durMs = durationSeconds?.takeIf { it > 0 }?.let { it * 1000L }
+            ?: (duration.value * 1000f).toLong().takeIf { it > 0L }
+        val posMs = (pos.value * 1000f).toLong().coerceAtLeast(0L)
+        if (!ytieMediaLoadedSent) {
+            ytieMediaLoadedSent = true
+            ytieEngine?.onMediaLoaded(sid, durMs, posMs)
+        }
+    }
+
+    internal fun ytieEnsurePlaybackStarted() {
+        val sid = ytiePlaybackSessionId ?: return
+        if (!ytiePlaybackStartedSent && !paused.value) {
+            ytiePlaybackStartedSent = true
+            val posMs = (pos.value * 1000f).toLong().coerceAtLeast(0L)
+            val durMs = (duration.value * 1000f).toLong().takeIf { it > 0L }
+            ytieEngine?.onPlaybackStarted(sid, posMs, playbackSpeed.value, durMs)
+        }
+    }
+
+    internal fun ytieOnBufferingChanged(buffering: Boolean) {
+        val sid = ytiePlaybackSessionId ?: return
+        ytieEngine?.onBufferingChanged(sid, buffering, (pos.value * 1000f).toLong().coerceAtLeast(0L))
+    }
+
+    internal fun ytieOnSeekingChanged(seeking: Boolean) {
+        val sid = ytiePlaybackSessionId ?: return
+        val posMs = (pos.value * 1000f).toLong().coerceAtLeast(0L)
+        if (seeking) {
+            if (ytieSeekOriginMs == null) {
+                ytieSeekOriginMs = posMs
+            }
+        } else {
+            val fromMs = ytieSeekOriginMs
+            ytieSeekOriginMs = null
+            if (fromMs != null && fromMs != posMs) {
+                ytieEngine?.onPlaybackSeek(sid, fromMs, posMs)
+            }
+        }
+    }
+
+    internal fun ytieOnSpeedChanged(newSpeed: Float) {
+        val sid = ytiePlaybackSessionId ?: return
+        ytieEngine?.onSpeedChanged(sid, newSpeed, (pos.value * 1000f).toLong().coerceAtLeast(0L))
+    }
+
+    internal fun ytieOnPipChanged(inPip: Boolean) {
+        val sid = ytiePlaybackSessionId ?: return
+        ytieEngine?.onPlaybackPipChanged(sid, inPip, (pos.value * 1000f).toLong().coerceAtLeast(0L))
+    }
+
+    internal fun ytieOnBackgroundedChanged(backgrounded: Boolean) {
+        val sid = ytiePlaybackSessionId ?: return
+        ytieEngine?.onPlaybackBackgrounded(sid, backgrounded, (pos.value * 1000f).toLong().coerceAtLeast(0L))
+    }
+
+    internal fun ytieOnPlaybackError(httpStatus: String?) {
+        val sid = ytiePlaybackSessionId ?: return
+        val cat = if (httpStatus != null) {
+            tachiyomi.domain.ytie.model.TechnicalErrorCategory.NETWORK_HTTP
+        } else {
+            tachiyomi.domain.ytie.model.TechnicalErrorCategory.DECODER_ERROR
+        }
+        ytieEngine?.onPlaybackError(sid, cat, httpStatus, (pos.value * 1000f).toLong().coerceAtLeast(0L))
+    }
+
+    internal fun ytieOnEofReached() {
+        val sid = ytiePlaybackSessionId ?: return
+        val posMs = (pos.value * 1000f).toLong().coerceAtLeast(0L)
+        val durMs = (duration.value * 1000f).toLong().takeIf { it > 0L }
+        ytieEngine?.onEpisodeCompleted(sid, posMs, durMs)
+    }
+
+    internal fun ytieEndPlaybackSession(completionOverride: String?, interruptionReason: String?) {
+        val sid = ytiePlaybackSessionId ?: return
+        ytiePlaybackSessionId = null
+        ytieEngine?.endPlaybackSession(
+            playbackSessionId = sid,
+            positionMs = (pos.value * 1000f).toLong().coerceAtLeast(0L),
+            completionStateOverride = completionOverride,
+            interruptionReason = interruptionReason,
+        )
     }
 
     sealed class Event {

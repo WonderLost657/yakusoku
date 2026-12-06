@@ -313,6 +313,10 @@ class PlayerActivity : BaseActivity() {
 
     override fun onDestroy() {
         player.isExiting = true
+        viewModel.ytieEndPlaybackSession(
+            completionOverride = null,
+            interruptionReason = if (isFinishing) null else "activity_destroyed",
+        )
 
         httpServer?.stop()
         httpServer = null
@@ -347,10 +351,12 @@ class PlayerActivity : BaseActivity() {
             return
         }
 
+        viewModel.ytieOnBackgroundedChanged(true)
         player.isExiting = true
         if (isFinishing) {
             viewModel.deletePendingEpisodes()
             MPVLib.command(arrayOf("stop"))
+            viewModel.ytieEndPlaybackSession(completionOverride = null, interruptionReason = null)
         } else {
             viewModel.pause()
         }
@@ -649,6 +655,7 @@ class PlayerActivity : BaseActivity() {
     }
 
     override fun onResume() {
+        viewModel.ytieOnBackgroundedChanged(false)
         if (!player.isExiting) {
             super.onResume()
             return
@@ -677,6 +684,10 @@ class PlayerActivity : BaseActivity() {
         runOnUiThread { toast(message) }
     }
 
+    internal fun onPlaybackError(httpStatus: String?) {
+        viewModel.ytieOnPlaybackError(httpStatus)
+    }
+
     // A bunch of observers
 
     internal fun onObserverEvent(property: String, value: Long) {
@@ -690,7 +701,10 @@ class PlayerActivity : BaseActivity() {
             "volume" -> viewModel.setMPVVolume(value.toInt())
             "volume-max" -> viewModel.volumeBoostCap = value.toInt() - 100
             // "chapter" -> viewModel.updateChapter(value)
-            "duration" -> viewModel.duration.update { value.toFloat() }
+            "duration" -> {
+                viewModel.duration.update { value.toFloat() }
+                viewModel.ytieOnDurationKnown(value)
+            }
             "user-data/current-anime/intro-length" -> viewModel.setAnimeSkipIntroLength(value)
         }
     }
@@ -715,6 +729,7 @@ class PlayerActivity : BaseActivity() {
                     window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                 } else if (!value && player.paused == false) {
                     viewModel.unpause()
+                    viewModel.ytieEnsurePlaybackStarted()
                     window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                 }
 
@@ -725,13 +740,16 @@ class PlayerActivity : BaseActivity() {
 
             "paused-for-cache" -> {
                 viewModel.isLoading.update { value }
+                viewModel.ytieOnBufferingChanged(value)
             }
 
             "seeking" -> {
                 viewModel.isLoading.update { value }
+                viewModel.ytieOnSeekingChanged(value)
             }
 
             "eof-reached" -> {
+                if (value) viewModel.ytieOnEofReached()
                 endFile(value)
             }
         }
@@ -762,7 +780,10 @@ class PlayerActivity : BaseActivity() {
     internal fun onObserverEvent(property: String, value: Double) {
         if (player.isExiting) return
         when (property) {
-            "speed" -> viewModel.playbackSpeed.update { value.toFloat() }
+            "speed" -> {
+                viewModel.playbackSpeed.update { value.toFloat() }
+                viewModel.ytieOnSpeedChanged(value.toFloat())
+            }
             "video-params/aspect" -> if (isPipSupportedAndEnabled) createPipParams()
         }
     }
@@ -781,10 +802,18 @@ class PlayerActivity : BaseActivity() {
                     }
                 }
                 selection?.let(viewModel::onStreamPlaybackStarted)
+                viewModel.ytieOnMediaLoaded(player.duration)
+                viewModel.ytieEnsurePlaybackStarted()
                 viewModel.viewModelScope.launchIO { fileLoaded() }
             }
-            MPVLib.mpvEventId.MPV_EVENT_SEEK -> viewModel.isLoading.update { true }
-            MPVLib.mpvEventId.MPV_EVENT_PLAYBACK_RESTART -> player.isExiting = false
+            MPVLib.mpvEventId.MPV_EVENT_SEEK -> {
+                viewModel.isLoading.update { true }
+                viewModel.ytieOnSeekingChanged(true)
+            }
+            MPVLib.mpvEventId.MPV_EVENT_PLAYBACK_RESTART -> {
+                player.isExiting = false
+                viewModel.ytieEnsurePlaybackStarted()
+            }
         }
     }
 
@@ -821,6 +850,7 @@ class PlayerActivity : BaseActivity() {
 
     @SuppressLint("UnspecifiedRegisterReceiverFlag")
     override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
+        viewModel.ytieOnPipChanged(isInPictureInPictureMode)
         if (!isInPictureInPictureMode) {
             pipReceiver?.let {
                 unregisterReceiver(pipReceiver)

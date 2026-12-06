@@ -13,6 +13,7 @@ class FeedbackRepository(
     private val preferences: PreferenceStore,
     private val scheduleSync: () -> Unit = {},
     private val now: () -> Long = System::currentTimeMillis,
+    private val onFeedbackToggled: ((target: FeedbackTarget, previous: Reaction, updated: Reaction) -> Unit)? = null,
 ) {
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
     val deviceId: String = preferences.getString("feedback_device_id").let { pref ->
@@ -42,9 +43,11 @@ class FeedbackRepository(
         if (state.value.account != expectedAccount) return
         val doc = state.value.document
         val version = maxOf(doc.clock,now()) + 1
-        val reaction = (doc.records[target.key]?.reaction ?: Reaction.NEUTRAL).toggle(selected)
+        val previous = doc.records[target.key]?.reaction ?: Reaction.NEUTRAL
+        val reaction = previous.toggle(selected)
         val record = FeedbackRecord(target.key,target,reaction,version,deviceId,pending = true)
         persist(expectedAccount, doc.copy(clock = version, records = doc.records + (target.key to record)))
+        onFeedbackToggled?.invoke(target, previous, reaction)
         if (expectedAccount != "guest") scheduleSync()
     }
     @Synchronized fun saveSnapshot(account: String, snapshot: TasteSnapshot) {

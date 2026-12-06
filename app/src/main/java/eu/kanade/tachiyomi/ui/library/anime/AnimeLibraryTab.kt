@@ -26,6 +26,8 @@ import cafe.adriel.voyager.navigator.Navigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import cafe.adriel.voyager.navigator.tab.LocalTabNavigator
 import cafe.adriel.voyager.navigator.tab.TabOptions
+import uy.kohesive.injekt.Injekt
+import uy.kohesive.injekt.api.get
 import eu.kanade.presentation.category.components.ChangeCategoryDialog
 import eu.kanade.presentation.entries.components.LibraryBottomActionMenu
 import eu.kanade.presentation.library.DeleteLibraryEntryDialog
@@ -192,7 +194,16 @@ data object AnimeLibraryTab : Tab {
                         hasActiveFilters = state.hasActiveFilters,
                         showPageTabs = state.showCategoryTabs || !state.searchQuery.isNullOrEmpty(),
                         onChangeCurrentPage = { screenModel.activeCategoryIndex = it },
-                        onAnimeClicked = { navigator.push(AnimeScreen(it)) },
+                        onAnimeClicked = { animeId ->
+                            runCatching<Unit> {
+                                Injekt.get<eu.kanade.tachiyomi.data.ytie.YtieBehaviouralEngine>()
+                                    .recordSemanticInteraction(
+                                        screen = tachiyomi.domain.ytie.model.YtieScreenContext.LIBRARY,
+                                        action = "anime_opened",
+                                    )
+                            }
+                            navigator.push(AnimeScreen(animeId))
+                        },
                         onContinueWatchingClicked = { it: LibraryAnime ->
                             scope.launchIO {
                                 val episode = screenModel.getNextUnseenEpisode(it.anime)

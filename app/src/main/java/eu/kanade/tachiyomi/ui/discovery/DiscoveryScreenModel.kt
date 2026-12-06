@@ -74,10 +74,14 @@ class DiscoveryScreenModel(
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     scope: CoroutineScope? = null,
     private val feedbackRepository: FeedbackRepository? = runCatching { Injekt.get<FeedbackRepository>() }.getOrNull(),
+    private val ytieEngine: eu.kanade.tachiyomi.data.ytie.YtieBehaviouralEngine? = runCatching {
+        Injekt.get<eu.kanade.tachiyomi.data.ytie.YtieBehaviouralEngine>()
+    }.getOrNull(),
 ) : StateScreenModel<DiscoveryState>(DiscoveryState()) {
 
     private val modelScope = scope ?: screenModelScope
     private var activeJob: Job? = null
+    private var lastRecommendationRequestId: String? = null
 
     init {
         selectCategory(DiscoveryCategory.RECOMMENDED)
@@ -94,6 +98,16 @@ class DiscoveryScreenModel(
     }
 
     fun selectCategory(category: DiscoveryCategory) {
+        val prevCategory = state.value.selectedCategory
+        if (prevCategory != category) {
+            ytieEngine?.recordSemanticInteraction(
+                screen = tachiyomi.domain.ytie.model.YtieScreenContext.DISCOVERY,
+                action = "filter_changed",
+                category = "discovery_category",
+                previousValue = prevCategory.name,
+                newValue = category.name,
+            )
+        }
         activeJob?.cancel()
         val defaultGenre = if (category == DiscoveryCategory.GENRES) {
             state.value.selectedGenre ?: DiscoveryDefaults.GENRES.first()
@@ -324,6 +338,11 @@ class DiscoveryScreenModel(
             ) {
                 return
             }
+            lastRecommendationRequestId = ytieEngine?.recordRecommendationListGenerated(
+                isPersonalized = result.isPersonalized,
+                itemCount = result.items.size,
+                originScreen = tachiyomi.domain.ytie.model.YtieScreenContext.DISCOVERY,
+            )
             mutableState.update {
                 it.copy(
                     isLoading = false,
@@ -524,6 +543,20 @@ class DiscoveryScreenModel(
     }
 
     fun playOrResolveAnime(item: HomeMediaItem, context: Context, navigator: Navigator, resumePlayback: Boolean = true) {
+        if (state.value.selectedCategory == DiscoveryCategory.RECOMMENDED) {
+            val pos = state.value.items.indexOfFirst { it.id == item.id }.takeIf { it >= 0 }
+            ytieEngine?.recordRecommendationSelected(
+                requestId = lastRecommendationRequestId,
+                item = item,
+                positionIndex = pos,
+                originScreen = tachiyomi.domain.ytie.model.YtieScreenContext.DISCOVERY,
+            )
+        } else {
+            ytieEngine?.recordSemanticInteraction(
+                screen = tachiyomi.domain.ytie.model.YtieScreenContext.DISCOVERY,
+                action = "anime_opened",
+            )
+        }
         modelScope.launch {
             try {
                 var localId = item.localAnimeId

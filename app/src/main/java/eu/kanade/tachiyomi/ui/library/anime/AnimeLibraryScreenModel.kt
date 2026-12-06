@@ -460,7 +460,13 @@ class AnimeLibraryScreenModel(
             val animeToDelete = animeList.distinctBy { it.id }
 
             if (deleteFromLibrary) {
+                val ytie = runCatching { Injekt.get<eu.kanade.tachiyomi.data.ytie.YtieBehaviouralEngine>() }.getOrNull()
                 val toDelete = animeToDelete.map {
+                    ytie?.recordLibraryChange(
+                        anime = it,
+                        added = false,
+                        originScreen = tachiyomi.domain.ytie.model.YtieScreenContext.LIBRARY,
+                    )
                     it.removeCovers(coverCache)
                     it.removeBackgrounds(backgroundCache)
                     AnimeUpdate(
@@ -503,6 +509,14 @@ class AnimeLibraryScreenModel(
                     .toList()
 
                 setAnimeCategories.await(anime.id, categoryIds)
+                runCatching {
+                    Injekt.get<eu.kanade.tachiyomi.data.ytie.YtieBehaviouralEngine>()
+                        .recordCategoryChange(
+                            anime = anime,
+                            categoryNames = categoryIds.map { it.toString() },
+                            originScreen = tachiyomi.domain.ytie.model.YtieScreenContext.LIBRARY,
+                        )
+                }
             }
         }
     }
