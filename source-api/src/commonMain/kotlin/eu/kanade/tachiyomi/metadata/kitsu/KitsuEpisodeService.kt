@@ -262,6 +262,7 @@ class KitsuEpisodeService(
             put("kitsu_episode_id", JsonPrimitive(epId))
             attr.seasonNumber?.let { put("season_number", JsonPrimitive(it)) }
             attr.relativeNumber?.let { put("relative_number", JsonPrimitive(it)) }
+            attr.length?.let { put("length_minutes", JsonPrimitive(it)) }
         }
 
         return SEpisode.create().apply {

@@ -168,3 +168,131 @@ fun AnilistAiringScheduleDto.toDomain(): AnilistAiringEpisode? {
     )
 }
 
+data class AnilistContentTag(
+    val name: String,
+    val category: String?,
+    val rank: Int?,
+    val isGeneralSpoiler: Boolean,
+    val isMediaSpoiler: Boolean,
+    val isAdult: Boolean,
+) : Serializable
+
+data class AnilistCharacterInfo(
+    val id: Int,
+    val name: String,
+    val alternativeNames: List<String>,
+    val role: String?,
+    val description: String?,
+) : Serializable
+
+data class AnilistContentSenseDetails(
+    val id: Int,
+    val idMal: Int?,
+    val preferredTitle: String,
+    val allTitles: List<String>,
+    val description: String?,
+    val format: String?,
+    val season: String?,
+    val seasonYear: Int?,
+    val episodes: Int?,
+    val durationMinutes: Int?,
+    val sourceMaterial: String?,
+    val isAdult: Boolean,
+    val averageScore: Int?,
+    val genres: List<String>,
+    val tags: List<AnilistContentTag>,
+    val studios: List<String>,
+    val characters: List<AnilistCharacterInfo>,
+    val relations: List<AnilistRelation>,
+) : Serializable
+
+fun AnilistContentSenseMediaDto.toContentSenseDomain(): AnilistContentSenseDetails {
+    val preferred = title?.english
+        ?: title?.romaji
+        ?: title?.userPreferred
+        ?: title?.native
+        ?: ""
+    val allTitles = buildList {
+        preferred.takeIf { it.isNotBlank() }?.let(::add)
+        title?.english?.takeIf { it.isNotBlank() }?.let(::add)
+        title?.romaji?.takeIf { it.isNotBlank() }?.let(::add)
+        title?.native?.takeIf { it.isNotBlank() }?.let(::add)
+        synonyms.orEmpty().filter { it.isNotBlank() }.forEach(::add)
+    }.distinct()
+
+    val domainRelations = relations?.edges?.mapNotNull { edge ->
+        val node = edge.node ?: return@mapNotNull null
+        val relType = edge.relationType ?: return@mapNotNull null
+        val relTitle = node.title?.english
+            ?: node.title?.romaji
+            ?: node.title?.userPreferred
+            ?: node.title?.native
+            ?: return@mapNotNull null
+        AnilistRelation(
+            id = node.id,
+            relationType = relType,
+            format = node.format,
+            title = relTitle,
+            romajiTitle = node.title?.romaji,
+            englishTitle = node.title?.english,
+            episodes = node.episodes,
+            startDate = node.startDate,
+        )
+    }.orEmpty()
+
+    val domainTags = tags.orEmpty().map {
+        AnilistContentTag(
+            name = it.name,
+            category = it.category,
+            rank = it.rank,
+            isGeneralSpoiler = it.isGeneralSpoiler == true,
+            isMediaSpoiler = it.isMediaSpoiler == true,
+            isAdult = it.isAdult == true,
+        )
+    }
+
+    val domainStudios = studios?.edges.orEmpty()
+        .sortedByDescending { it.isMain == true }
+        .mapNotNull { it.node?.name?.takeIf { n -> n.isNotBlank() } }
+        .distinct()
+
+    val domainChars = characters?.edges.orEmpty().mapNotNull { edge ->
+        val node = edge.node ?: return@mapNotNull null
+        val cName = node.name?.full?.takeIf { it.isNotBlank() }
+            ?: node.name?.native?.takeIf { it.isNotBlank() }
+            ?: return@mapNotNull null
+        val alts = buildList {
+            node.name?.native?.takeIf { it.isNotBlank() }?.let(::add)
+            node.name?.alternative.orEmpty().filter { it.isNotBlank() }.forEach(::add)
+        }.distinct()
+        AnilistCharacterInfo(
+            id = node.id,
+            name = cName,
+            alternativeNames = alts,
+            role = edge.role,
+            description = node.description,
+        )
+    }
+
+    return AnilistContentSenseDetails(
+        id = id,
+        idMal = idMal,
+        preferredTitle = preferred,
+        allTitles = allTitles,
+        description = description,
+        format = format,
+        season = season,
+        seasonYear = seasonYear,
+        episodes = episodes,
+        durationMinutes = duration,
+        sourceMaterial = source,
+        isAdult = isAdult == true,
+        averageScore = averageScore,
+        genres = genres.orEmpty(),
+        tags = domainTags,
+        studios = domainStudios,
+        characters = domainChars,
+        relations = domainRelations,
+    )
+}
+

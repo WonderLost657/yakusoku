@@ -31,7 +31,18 @@ data class AniZipEpisode(
     val anidbEid: Int? = null,
 )
 
+@Serializable
+data class AniZipMappings(
+    val anilistId: Int? = null,
+    val malId: Int? = null,
+    val kitsuId: Long? = null,
+    val anidbId: Long? = null,
+    val thetvdbId: Int? = null,
+    val imdbId: String? = null,
+)
+
 data class AniZipEpisodeData(
     val anilistId: Int,
     val episodes: Map<String, AniZipEpisode> = emptyMap(),
+    val mappings: AniZipMappings? = null,
 )

@@ -1,0 +1,195 @@
+CREATE TABLE IF NOT EXISTS cs_anime_identities(
+    canonical_anime_key TEXT NOT NULL PRIMARY KEY,
+    anilist_id INTEGER,
+    mal_id INTEGER,
+    kitsu_id INTEGER,
+    anidb_id INTEGER,
+    tvdb_id INTEGER,
+    imdb_id TEXT,
+    local_anime_id INTEGER,
+    source_id INTEGER,
+    provider_anime_key TEXT,
+    franchise_root TEXT,
+    season_adaptation_type TEXT NOT NULL DEFAULT 'UNKNOWN',
+    season_ordinal INTEGER,
+    match_confidence TEXT NOT NULL DEFAULT 'UNRESOLVED',
+    match_reason TEXT,
+    is_uncertain INTEGER NOT NULL DEFAULT 0,
+    updated_at_utc INTEGER NOT NULL,
+    schema_version INTEGER NOT NULL DEFAULT 1
+);
+
+CREATE INDEX IF NOT EXISTS cs_identities_local_idx ON cs_anime_identities(local_anime_id);
+CREATE INDEX IF NOT EXISTS cs_identities_anilist_idx ON cs_anime_identities(anilist_id);
+
+CREATE TABLE IF NOT EXISTS cs_anime_profiles(
+    canonical_anime_key TEXT NOT NULL PRIMARY KEY,
+    preferred_title TEXT NOT NULL,
+    alt_titles_json TEXT NOT NULL DEFAULT '[]',
+    format TEXT,
+    season_name TEXT,
+    season_year INTEGER,
+    episode_count INTEGER,
+    episode_duration_minutes INTEGER,
+    source_material TEXT,
+    is_adult INTEGER NOT NULL DEFAULT 0,
+    studios_json TEXT NOT NULL DEFAULT '[]',
+    genres_json TEXT NOT NULL DEFAULT '[]',
+    sparse_vector_json TEXT NOT NULL DEFAULT '{}',
+    relations_json TEXT NOT NULL DEFAULT '[]',
+    coverage_json TEXT NOT NULL DEFAULT '{}',
+    metadata_version INTEGER NOT NULL DEFAULT 1,
+    taxonomy_version INTEGER NOT NULL DEFAULT 1,
+    last_refreshed_utc INTEGER NOT NULL,
+    sync_updated_at INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE INDEX IF NOT EXISTS cs_profiles_refreshed_idx ON cs_anime_profiles(last_refreshed_utc);
+
+CREATE TABLE IF NOT EXISTS cs_content_features(
+    observation_id TEXT NOT NULL PRIMARY KEY,
+    canonical_anime_key TEXT NOT NULL,
+    target_level TEXT NOT NULL,
+    target_key TEXT NOT NULL,
+    feature_id TEXT NOT NULL,
+    dimension TEXT NOT NULL,
+    relevance REAL NOT NULL,
+    confidence REAL NOT NULL,
+    presence_state TEXT NOT NULL,
+    origin_kind TEXT NOT NULL,
+    extraction_method TEXT NOT NULL,
+    source_id TEXT NOT NULL,
+    evidence_ref TEXT,
+    raw_tag_rank INTEGER,
+    is_spoiler_sensitive INTEGER NOT NULL DEFAULT 0,
+    has_contradiction INTEGER NOT NULL DEFAULT 0,
+    contradictory_refs_json TEXT NOT NULL DEFAULT '[]',
+    metadata_version INTEGER NOT NULL DEFAULT 1,
+    refreshed_at_utc INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS cs_features_anime_idx ON cs_content_features(canonical_anime_key, target_level);
+CREATE INDEX IF NOT EXISTS cs_features_target_idx ON cs_content_features(target_key);
+CREATE INDEX IF NOT EXISTS cs_features_feature_idx ON cs_content_features(feature_id);
+
+CREATE TABLE IF NOT EXISTS cs_characters(
+    character_id TEXT NOT NULL PRIMARY KEY,
+    canonical_anime_key TEXT NOT NULL,
+    name TEXT NOT NULL,
+    alt_names_json TEXT NOT NULL DEFAULT '[]',
+    role TEXT NOT NULL,
+    archetypes_json TEXT NOT NULL DEFAULT '[]',
+    traits_json TEXT NOT NULL DEFAULT '[]',
+    motivations_json TEXT NOT NULL DEFAULT '[]',
+    capabilities_json TEXT NOT NULL DEFAULT '[]',
+    relationships_json TEXT NOT NULL DEFAULT '[]',
+    importance_score REAL NOT NULL DEFAULT 0.5,
+    is_spoiler_sensitive INTEGER NOT NULL DEFAULT 0,
+    origin_kind TEXT NOT NULL,
+    confidence REAL NOT NULL DEFAULT 0.5,
+    refreshed_at_utc INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS cs_characters_anime_idx ON cs_characters(canonical_anime_key);
+
+CREATE TABLE IF NOT EXISTS cs_story_arcs(
+    arc_id TEXT NOT NULL PRIMARY KEY,
+    canonical_anime_key TEXT NOT NULL,
+    title TEXT NOT NULL,
+    description TEXT,
+    start_episode_number REAL,
+    end_episode_number REAL,
+    episode_keys_json TEXT NOT NULL DEFAULT '[]',
+    participating_chars_json TEXT NOT NULL DEFAULT '[]',
+    features_json TEXT NOT NULL DEFAULT '[]',
+    is_spoiler_sensitive INTEGER NOT NULL DEFAULT 1,
+    origin_kind TEXT NOT NULL,
+    confidence REAL NOT NULL DEFAULT 0.5,
+    refreshed_at_utc INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS cs_arcs_anime_idx ON cs_story_arcs(canonical_anime_key);
+
+CREATE TABLE IF NOT EXISTS cs_episodes(
+    episode_key TEXT NOT NULL PRIMARY KEY,
+    canonical_anime_key TEXT NOT NULL,
+    local_episode_id INTEGER,
+    episode_number REAL NOT NULL DEFAULT -1.0,
+    is_special INTEGER NOT NULL DEFAULT 0,
+    title TEXT,
+    synopsis TEXT,
+    duration_ms INTEGER,
+    airdate_utc INTEGER,
+    is_filler INTEGER NOT NULL DEFAULT 0,
+    arc_id TEXT,
+    participating_chars_json TEXT NOT NULL DEFAULT '[]',
+    features_json TEXT NOT NULL DEFAULT '[]',
+    is_spoiler_sensitive INTEGER NOT NULL DEFAULT 0,
+    origin_kind TEXT NOT NULL,
+    confidence REAL NOT NULL DEFAULT 0.0,
+    refreshed_at_utc INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS cs_episodes_anime_idx ON cs_episodes(canonical_anime_key);
+
+CREATE TABLE IF NOT EXISTS cs_scenes(
+    scene_id TEXT NOT NULL PRIMARY KEY,
+    canonical_anime_key TEXT NOT NULL,
+    episode_key TEXT NOT NULL,
+    reference_edition_key TEXT,
+    start_pos_ms INTEGER NOT NULL,
+    end_pos_ms INTEGER NOT NULL,
+    scene_type TEXT NOT NULL,
+    participating_chars_json TEXT NOT NULL DEFAULT '[]',
+    dialogue_features_json TEXT NOT NULL DEFAULT '[]',
+    features_json TEXT NOT NULL DEFAULT '[]',
+    timestamp_alignment_confidence REAL NOT NULL DEFAULT 0.0,
+    annotation_confidence REAL NOT NULL DEFAULT 0.0,
+    origin_kind TEXT NOT NULL,
+    evidence_ref TEXT,
+    is_spoiler_sensitive INTEGER NOT NULL DEFAULT 0,
+    refreshed_at_utc INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS cs_scenes_episode_idx ON cs_scenes(episode_key, start_pos_ms);
+CREATE INDEX IF NOT EXISTS cs_scenes_anime_idx ON cs_scenes(canonical_anime_key);
+
+CREATE TABLE IF NOT EXISTS cs_timeline_alignments(
+    alignment_id TEXT NOT NULL PRIMARY KEY,
+    canonical_anime_key TEXT NOT NULL,
+    episode_key TEXT NOT NULL,
+    observed_edition_key TEXT NOT NULL,
+    reference_edition_key TEXT NOT NULL,
+    strategy TEXT NOT NULL,
+    offset_ms INTEGER NOT NULL DEFAULT 0,
+    scale_factor REAL NOT NULL DEFAULT 1.0,
+    anchors_json TEXT NOT NULL DEFAULT '[]',
+    confidence REAL NOT NULL DEFAULT 0.0,
+    reason TEXT,
+    updated_at_utc INTEGER NOT NULL,
+    UNIQUE(episode_key, observed_edition_key, reference_edition_key)
+);
+
+CREATE INDEX IF NOT EXISTS cs_alignments_anime_idx ON cs_timeline_alignments(canonical_anime_key);
+
+CREATE TABLE IF NOT EXISTS cs_behaviour_evidence_attachments(
+    attachment_id TEXT NOT NULL PRIMARY KEY,
+    canonical_anime_key TEXT NOT NULL,
+    episode_key TEXT,
+    scene_id TEXT,
+    behavioural_evidence_id TEXT NOT NULL,
+    content_level TEXT NOT NULL,
+    content_feature_id TEXT NOT NULL,
+    observed_interaction TEXT NOT NULL,
+    media_interval_start_ms INTEGER,
+    media_interval_end_ms INTEGER,
+    alignment_strategy TEXT NOT NULL,
+    content_confidence REAL NOT NULL,
+    alignment_confidence REAL NOT NULL,
+    behavioural_evidence_quality TEXT NOT NULL,
+    created_at_utc INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS cs_attachments_anime_idx ON cs_behaviour_evidence_attachments(canonical_anime_key);
+CREATE INDEX IF NOT EXISTS cs_attachments_feature_idx ON cs_behaviour_evidence_attachments(content_feature_id);
+CREATE INDEX IF NOT EXISTS cs_attachments_episode_idx ON cs_behaviour_evidence_attachments(episode_key);

@@ -131,3 +131,95 @@ data class AnilistGraphQLError(
     val message: String,
     val status: Int? = null,
 )
+
+@Serializable
+data class AnilistContentSenseMediaResponse(
+    val data: AnilistContentSenseMediaDataDto? = null,
+    val errors: List<AnilistGraphQLError>? = null,
+)
+
+@Serializable
+data class AnilistContentSenseMediaDataDto(
+    val Media: AnilistContentSenseMediaDto? = null,
+)
+
+@Serializable
+data class AnilistContentSenseMediaDto(
+    val id: Int,
+    val idMal: Int? = null,
+    val title: AnilistTitleDto? = null,
+    val synonyms: List<String>? = null,
+    val description: String? = null,
+    val status: String? = null,
+    val episodes: Int? = null,
+    val duration: Int? = null,
+    val season: String? = null,
+    val seasonYear: Int? = null,
+    val source: String? = null,
+    val isAdult: Boolean? = null,
+    val genres: List<String>? = null,
+    val format: String? = null,
+    val averageScore: Int? = null,
+    val startDate: AnilistDateDto? = null,
+    val tags: List<AnilistTagDto>? = null,
+    val studios: AnilistStudioConnectionDto? = null,
+    val characters: AnilistCharacterConnectionDto? = null,
+    val relations: AnilistRelationConnectionDto? = null,
+)
+
+@Serializable
+data class AnilistTagDto(
+    val id: Int? = null,
+    val name: String,
+    val description: String? = null,
+    val category: String? = null,
+    val rank: Int? = null,
+    val isGeneralSpoiler: Boolean? = null,
+    val isMediaSpoiler: Boolean? = null,
+    val isAdult: Boolean? = null,
+)
+
+@Serializable
+data class AnilistStudioConnectionDto(
+    val edges: List<AnilistStudioEdgeDto>? = null,
+)
+
+@Serializable
+data class AnilistStudioEdgeDto(
+    val isMain: Boolean? = null,
+    val node: AnilistStudioNodeDto? = null,
+)
+
+@Serializable
+data class AnilistStudioNodeDto(
+    val id: Int,
+    val name: String,
+    val isAnimationStudio: Boolean? = null,
+)
+
+@Serializable
+data class AnilistCharacterConnectionDto(
+    val edges: List<AnilistCharacterEdgeDto>? = null,
+)
+
+@Serializable
+data class AnilistCharacterEdgeDto(
+    val role: String? = null,
+    val node: AnilistCharacterNodeDto? = null,
+)
+
+@Serializable
+data class AnilistCharacterNodeDto(
+    val id: Int,
+    val name: AnilistCharacterNameDto? = null,
+    val description: String? = null,
+    val age: String? = null,
+    val gender: String? = null,
+)
+
+@Serializable
+data class AnilistCharacterNameDto(
+    val full: String? = null,
+    val native: String? = null,
+    val alternative: List<String>? = null,
+)

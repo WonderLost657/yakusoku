@@ -143,9 +143,22 @@ class AniZipEpisodeService(
             )
         }
 
+        val mappingsObj = root["mappings"]?.let { if (it is JsonObject) it else null }
+        val mappings = mappingsObj?.let { m ->
+            AniZipMappings(
+                anilistId = m["anilist_id"]?.jsonPrimitive?.content?.toIntOrNull(),
+                malId = m["mal_id"]?.jsonPrimitive?.content?.toIntOrNull(),
+                kitsuId = m["kitsu_id"]?.jsonPrimitive?.content?.toLongOrNull(),
+                anidbId = m["anidb_id"]?.jsonPrimitive?.content?.toLongOrNull(),
+                thetvdbId = m["thetvdb_id"]?.jsonPrimitive?.content?.toIntOrNull(),
+                imdbId = m["imdb_id"]?.jsonPrimitive?.content?.takeIf { it.isNotBlank() },
+            )
+        }
+
         return AniZipEpisodeData(
             anilistId = anilistId,
             episodes = episodeMap,
+            mappings = mappings,
         )
     }
 

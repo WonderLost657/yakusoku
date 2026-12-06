@@ -77,6 +77,7 @@ open class AnilistMetadataService(
 
     private val searchCache = SimpleLruCache<String, List<AnilistMedia>>(searchCacheSize)
     private val detailsCache = SimpleLruCache<Int, AnilistMedia>(detailsCacheSize)
+    private val contentSenseCache = SimpleLruCache<Int, AnilistContentSenseDetails>(detailsCacheSize)
     private val curatedCache = SimpleLruCache<String, List<AnilistMedia>>(curatedCacheSize)
     private val scheduleCache = SimpleLruCache<String, List<AnilistAiringEpisode>>(scheduleCacheSize)
 
@@ -419,8 +420,62 @@ open class AnilistMetadataService(
     fun clearCache() {
         searchCache.clear()
         detailsCache.clear()
+        contentSenseCache.clear()
         curatedCache.clear()
         scheduleCache.clear()
+    }
+
+    open suspend fun getContentSenseDetailsById(id: Int): AnilistContentSenseDetails? {
+        if (id <= 0) return null
+        contentSenseCache[id]?.let { return it }
+
+        val variables = buildJsonObject {
+            put("id", JsonPrimitive(id))
+        }
+        val requestPayload = AnilistGraphQLRequest(
+            query = CONTENT_SENSE_DETAILS_QUERY,
+            variables = variables,
+        )
+        val requestBody = json.encodeToString(AnilistGraphQLRequest.serializer(), requestPayload)
+            .toRequestBody(MEDIA_TYPE_JSON)
+        val request = POST(
+            url = apiUrl,
+            headers = headers.newBuilder()
+                .set("Content-Type", "application/json")
+                .set("Accept", "application/json")
+                .build(),
+            body = requestBody,
+        )
+
+        val response = client.newCall(request).await()
+        if (response.code == 429) {
+            val retryAfter = response.header("Retry-After")?.toLongOrNull()
+            response.close()
+            throw AnilistRateLimitException(retryAfterSeconds = retryAfter)
+        }
+
+        val bodyString = response.body.string()
+        if (!response.isSuccessful) {
+            val errorResponse = runCatching {
+                json.decodeFromString<AnilistContentSenseMediaResponse>(bodyString)
+            }.getOrNull()
+            if (!errorResponse?.errors.isNullOrEmpty()) {
+                throw AnilistGraphQLException(errorResponse.errors)
+            }
+            throw HttpException(response.code)
+        }
+
+        val parsed = json.decodeFromString<AnilistContentSenseMediaResponse>(bodyString)
+        if (!parsed.errors.isNullOrEmpty()) {
+            throw AnilistGraphQLException(parsed.errors)
+        }
+
+        val details = parsed.data?.Media?.toContentSenseDomain()
+        if (details != null) {
+            check(details.id == id) { "AniList ContentSense response identity ${details.id} != $id" }
+            contentSenseCache.put(id, details)
+        }
+        return details
     }
 
     companion object {
@@ -679,6 +734,91 @@ query (${'$'}id: Int) {
             medium
           }
           bannerImage
+        }
+      }
+    }
+  }
+}
+"""
+
+        const val CONTENT_SENSE_DETAILS_QUERY = """
+query (${'$'}id: Int) {
+  Media(id: ${'$'}id, type: ANIME) {
+    id
+    idMal
+    title {
+      romaji
+      english
+      native
+      userPreferred
+    }
+    synonyms
+    description(asHtml: false)
+    status
+    episodes
+    duration
+    season
+    seasonYear
+    source
+    isAdult
+    genres
+    format
+    averageScore
+    tags {
+      id
+      name
+      description
+      category
+      rank
+      isGeneralSpoiler
+      isMediaSpoiler
+      isAdult
+    }
+    studios(isMain: true) {
+      edges {
+        isMain
+        node {
+          id
+          name
+          isAnimationStudio
+        }
+      }
+    }
+    characters(sort: [ROLE, RELEVANCE, ID], page: 1, perPage: 15) {
+      edges {
+        role
+        node {
+          id
+          name {
+            full
+            native
+            alternative
+          }
+          description(asHtml: false)
+          age
+          gender
+        }
+      }
+    }
+    relations {
+      edges {
+        relationType(version: 2)
+        node {
+          id
+          format
+          status
+          episodes
+          startDate {
+            year
+            month
+            day
+          }
+          title {
+            romaji
+            english
+            native
+            userPreferred
+          }
         }
       }
     }

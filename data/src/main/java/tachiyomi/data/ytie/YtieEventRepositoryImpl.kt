@@ -444,6 +444,7 @@ class YtieEventRepositoryImpl(
             queries.deletePlaybackSessionsForAnime(canonicalAnimeKey, localAnimeId)
             queries.deleteEpisodeTimelinesForAnime(canonicalAnimeKey, localAnimeId)
             queries.deleteAnimeAggregate(canonicalAnimeKey, localAnimeId)
+            ytie_contentsenseQueries.deleteAttachmentsForAnime(canonicalAnimeKey)
             queries.insertSyncDeletion(
                 targetType = "anime",
                 targetKey = canonicalAnimeKey,
@@ -461,6 +462,7 @@ class YtieEventRepositoryImpl(
             queries.clearEpisodeTimelines()
             queries.clearAnimeAggregates()
             queries.clearAppSessions()
+            ytie_contentsenseQueries.clearAllAttachments()
             queries.insertSyncDeletion(
                 targetType = "all",
                 targetKey = "*",

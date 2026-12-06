@@ -1,0 +1,406 @@
+CREATE TABLE cs_anime_identities(
+    canonical_anime_key TEXT NOT NULL PRIMARY KEY,
+    anilist_id INTEGER,
+    mal_id INTEGER,
+    kitsu_id INTEGER,
+    anidb_id INTEGER,
+    tvdb_id INTEGER,
+    imdb_id TEXT,
+    local_anime_id INTEGER,
+    source_id INTEGER,
+    provider_anime_key TEXT,
+    franchise_root TEXT,
+    season_adaptation_type TEXT NOT NULL DEFAULT 'UNKNOWN',
+    season_ordinal INTEGER,
+    match_confidence TEXT NOT NULL DEFAULT 'UNRESOLVED',
+    match_reason TEXT,
+    is_uncertain INTEGER NOT NULL DEFAULT 0,
+    updated_at_utc INTEGER NOT NULL,
+    schema_version INTEGER NOT NULL DEFAULT 1
+);
+
+CREATE INDEX cs_identities_local_idx ON cs_anime_identities(local_anime_id);
+CREATE INDEX cs_identities_anilist_idx ON cs_anime_identities(anilist_id);
+
+CREATE TABLE cs_anime_profiles(
+    canonical_anime_key TEXT NOT NULL PRIMARY KEY,
+    preferred_title TEXT NOT NULL,
+    alt_titles_json TEXT NOT NULL DEFAULT '[]',
+    format TEXT,
+    season_name TEXT,
+    season_year INTEGER,
+    episode_count INTEGER,
+    episode_duration_minutes INTEGER,
+    source_material TEXT,
+    is_adult INTEGER NOT NULL DEFAULT 0,
+    studios_json TEXT NOT NULL DEFAULT '[]',
+    genres_json TEXT NOT NULL DEFAULT '[]',
+    sparse_vector_json TEXT NOT NULL DEFAULT '{}',
+    relations_json TEXT NOT NULL DEFAULT '[]',
+    coverage_json TEXT NOT NULL DEFAULT '{}',
+    metadata_version INTEGER NOT NULL DEFAULT 1,
+    taxonomy_version INTEGER NOT NULL DEFAULT 1,
+    last_refreshed_utc INTEGER NOT NULL,
+    sync_updated_at INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE INDEX cs_profiles_refreshed_idx ON cs_anime_profiles(last_refreshed_utc);
+
+CREATE TABLE cs_content_features(
+    observation_id TEXT NOT NULL PRIMARY KEY,
+    canonical_anime_key TEXT NOT NULL,
+    target_level TEXT NOT NULL,
+    target_key TEXT NOT NULL,
+    feature_id TEXT NOT NULL,
+    dimension TEXT NOT NULL,
+    relevance REAL NOT NULL,
+    confidence REAL NOT NULL,
+    presence_state TEXT NOT NULL,
+    origin_kind TEXT NOT NULL,
+    extraction_method TEXT NOT NULL,
+    source_id TEXT NOT NULL,
+    evidence_ref TEXT,
+    raw_tag_rank INTEGER,
+    is_spoiler_sensitive INTEGER NOT NULL DEFAULT 0,
+    has_contradiction INTEGER NOT NULL DEFAULT 0,
+    contradictory_refs_json TEXT NOT NULL DEFAULT '[]',
+    metadata_version INTEGER NOT NULL DEFAULT 1,
+    refreshed_at_utc INTEGER NOT NULL
+);
+
+CREATE INDEX cs_features_anime_idx ON cs_content_features(canonical_anime_key, target_level);
+CREATE INDEX cs_features_target_idx ON cs_content_features(target_key);
+CREATE INDEX cs_features_feature_idx ON cs_content_features(feature_id);
+
+CREATE TABLE cs_characters(
+    character_id TEXT NOT NULL PRIMARY KEY,
+    canonical_anime_key TEXT NOT NULL,
+    name TEXT NOT NULL,
+    alt_names_json TEXT NOT NULL DEFAULT '[]',
+    role TEXT NOT NULL,
+    archetypes_json TEXT NOT NULL DEFAULT '[]',
+    traits_json TEXT NOT NULL DEFAULT '[]',
+    motivations_json TEXT NOT NULL DEFAULT '[]',
+    capabilities_json TEXT NOT NULL DEFAULT '[]',
+    relationships_json TEXT NOT NULL DEFAULT '[]',
+    importance_score REAL NOT NULL DEFAULT 0.5,
+    is_spoiler_sensitive INTEGER NOT NULL DEFAULT 0,
+    origin_kind TEXT NOT NULL,
+    confidence REAL NOT NULL DEFAULT 0.5,
+    refreshed_at_utc INTEGER NOT NULL
+);
+
+CREATE INDEX cs_characters_anime_idx ON cs_characters(canonical_anime_key);
+
+CREATE TABLE cs_story_arcs(
+    arc_id TEXT NOT NULL PRIMARY KEY,
+    canonical_anime_key TEXT NOT NULL,
+    title TEXT NOT NULL,
+    description TEXT,
+    start_episode_number REAL,
+    end_episode_number REAL,
+    episode_keys_json TEXT NOT NULL DEFAULT '[]',
+    participating_chars_json TEXT NOT NULL DEFAULT '[]',
+    features_json TEXT NOT NULL DEFAULT '[]',
+    is_spoiler_sensitive INTEGER NOT NULL DEFAULT 1,
+    origin_kind TEXT NOT NULL,
+    confidence REAL NOT NULL DEFAULT 0.5,
+    refreshed_at_utc INTEGER NOT NULL
+);
+
+CREATE INDEX cs_arcs_anime_idx ON cs_story_arcs(canonical_anime_key);
+
+CREATE TABLE cs_episodes(
+    episode_key TEXT NOT NULL PRIMARY KEY,
+    canonical_anime_key TEXT NOT NULL,
+    local_episode_id INTEGER,
+    episode_number REAL NOT NULL DEFAULT -1.0,
+    is_special INTEGER NOT NULL DEFAULT 0,
+    title TEXT,
+    synopsis TEXT,
+    duration_ms INTEGER,
+    airdate_utc INTEGER,
+    is_filler INTEGER NOT NULL DEFAULT 0,
+    arc_id TEXT,
+    participating_chars_json TEXT NOT NULL DEFAULT '[]',
+    features_json TEXT NOT NULL DEFAULT '[]',
+    is_spoiler_sensitive INTEGER NOT NULL DEFAULT 0,
+    origin_kind TEXT NOT NULL,
+    confidence REAL NOT NULL DEFAULT 0.0,
+    refreshed_at_utc INTEGER NOT NULL
+);
+
+CREATE INDEX cs_episodes_anime_idx ON cs_episodes(canonical_anime_key);
+
+CREATE TABLE cs_scenes(
+    scene_id TEXT NOT NULL PRIMARY KEY,
+    canonical_anime_key TEXT NOT NULL,
+    episode_key TEXT NOT NULL,
+    reference_edition_key TEXT,
+    start_pos_ms INTEGER NOT NULL,
+    end_pos_ms INTEGER NOT NULL,
+    scene_type TEXT NOT NULL,
+    participating_chars_json TEXT NOT NULL DEFAULT '[]',
+    dialogue_features_json TEXT NOT NULL DEFAULT '[]',
+    features_json TEXT NOT NULL DEFAULT '[]',
+    timestamp_alignment_confidence REAL NOT NULL DEFAULT 0.0,
+    annotation_confidence REAL NOT NULL DEFAULT 0.0,
+    origin_kind TEXT NOT NULL,
+    evidence_ref TEXT,
+    is_spoiler_sensitive INTEGER NOT NULL DEFAULT 0,
+    refreshed_at_utc INTEGER NOT NULL
+);
+
+CREATE INDEX cs_scenes_episode_idx ON cs_scenes(episode_key, start_pos_ms);
+CREATE INDEX cs_scenes_anime_idx ON cs_scenes(canonical_anime_key);
+
+CREATE TABLE cs_timeline_alignments(
+    alignment_id TEXT NOT NULL PRIMARY KEY,
+    canonical_anime_key TEXT NOT NULL,
+    episode_key TEXT NOT NULL,
+    observed_edition_key TEXT NOT NULL,
+    reference_edition_key TEXT NOT NULL,
+    strategy TEXT NOT NULL,
+    offset_ms INTEGER NOT NULL DEFAULT 0,
+    scale_factor REAL NOT NULL DEFAULT 1.0,
+    anchors_json TEXT NOT NULL DEFAULT '[]',
+    confidence REAL NOT NULL DEFAULT 0.0,
+    reason TEXT,
+    updated_at_utc INTEGER NOT NULL,
+    UNIQUE(episode_key, observed_edition_key, reference_edition_key)
+);
+
+CREATE INDEX cs_alignments_anime_idx ON cs_timeline_alignments(canonical_anime_key);
+
+CREATE TABLE cs_behaviour_evidence_attachments(
+    attachment_id TEXT NOT NULL PRIMARY KEY,
+    canonical_anime_key TEXT NOT NULL,
+    episode_key TEXT,
+    scene_id TEXT,
+    behavioural_evidence_id TEXT NOT NULL,
+    content_level TEXT NOT NULL,
+    content_feature_id TEXT NOT NULL,
+    observed_interaction TEXT NOT NULL,
+    media_interval_start_ms INTEGER,
+    media_interval_end_ms INTEGER,
+    alignment_strategy TEXT NOT NULL,
+    content_confidence REAL NOT NULL,
+    alignment_confidence REAL NOT NULL,
+    behavioural_evidence_quality TEXT NOT NULL,
+    created_at_utc INTEGER NOT NULL
+);
+
+CREATE INDEX cs_attachments_anime_idx ON cs_behaviour_evidence_attachments(canonical_anime_key);
+CREATE INDEX cs_attachments_feature_idx ON cs_behaviour_evidence_attachments(content_feature_id);
+CREATE INDEX cs_attachments_episode_idx ON cs_behaviour_evidence_attachments(episode_key);
+
+-- Queries: Identities
+upsertIdentity:
+INSERT OR REPLACE INTO cs_anime_identities(
+    canonical_anime_key, anilist_id, mal_id, kitsu_id, anidb_id, tvdb_id, imdb_id,
+    local_anime_id, source_id, provider_anime_key, franchise_root,
+    season_adaptation_type, season_ordinal, match_confidence, match_reason,
+    is_uncertain, updated_at_utc, schema_version
+) VALUES (
+    :canonicalAnimeKey, :anilistId, :malId, :kitsuId, :anidbId, :tvdbId, :imdbId,
+    :localAnimeId, :sourceId, :providerAnimeKey, :franchiseRoot,
+    :seasonAdaptationType, :seasonOrdinal, :matchConfidence, :matchReason,
+    :isUncertain, :updatedAtUtc, :schemaVersion
+);
+
+getIdentity:
+SELECT * FROM cs_anime_identities WHERE canonical_anime_key = :canonicalAnimeKey;
+
+getIdentityByLocalAnimeId:
+SELECT * FROM cs_anime_identities WHERE local_anime_id = :localAnimeId LIMIT 1;
+
+-- Queries: Anime Profiles
+upsertAnimeProfile:
+INSERT OR REPLACE INTO cs_anime_profiles(
+    canonical_anime_key, preferred_title, alt_titles_json, format, season_name,
+    season_year, episode_count, episode_duration_minutes, source_material, is_adult,
+    studios_json, genres_json, sparse_vector_json, relations_json, coverage_json,
+    metadata_version, taxonomy_version, last_refreshed_utc, sync_updated_at
+) VALUES (
+    :canonicalAnimeKey, :preferredTitle, :altTitlesJson, :format, :seasonName,
+    :seasonYear, :episodeCount, :episodeDurationMinutes, :sourceMaterial, :isAdult,
+    :studiosJson, :genresJson, :sparseVectorJson, :relationsJson, :coverageJson,
+    :metadataVersion, :taxonomyVersion, :lastRefreshedUtc, :syncUpdatedAt
+);
+
+getAnimeProfile:
+SELECT * FROM cs_anime_profiles WHERE canonical_anime_key = :canonicalAnimeKey;
+
+getAllAnimeProfiles:
+SELECT * FROM cs_anime_profiles ORDER BY last_refreshed_utc DESC;
+
+countAnimeProfiles:
+SELECT count(*) FROM cs_anime_profiles;
+
+-- Queries: Content Features
+deleteFeaturesForAnime:
+DELETE FROM cs_content_features WHERE canonical_anime_key = :canonicalAnimeKey;
+
+upsertContentFeature:
+INSERT OR REPLACE INTO cs_content_features(
+    observation_id, canonical_anime_key, target_level, target_key, feature_id, dimension,
+    relevance, confidence, presence_state, origin_kind, extraction_method, source_id,
+    evidence_ref, raw_tag_rank, is_spoiler_sensitive, has_contradiction,
+    contradictory_refs_json, metadata_version, refreshed_at_utc
+) VALUES (
+    :observationId, :canonicalAnimeKey, :targetLevel, :targetKey, :featureId, :dimension,
+    :relevance, :confidence, :presenceState, :originKind, :extractionMethod, :sourceId,
+    :evidenceRef, :rawTagRank, :isSpoilerSensitive, :hasContradiction,
+    :contradictoryRefsJson, :metadataVersion, :refreshedAtUtc
+);
+
+getFeaturesForTarget:
+SELECT * FROM cs_content_features
+WHERE canonical_anime_key = :canonicalAnimeKey AND target_level = :targetLevel AND target_key = :targetKey;
+
+-- Queries: Characters
+deleteCharactersForAnime:
+DELETE FROM cs_characters WHERE canonical_anime_key = :canonicalAnimeKey;
+
+upsertCharacter:
+INSERT OR REPLACE INTO cs_characters(
+    character_id, canonical_anime_key, name, alt_names_json, role, archetypes_json,
+    traits_json, motivations_json, capabilities_json, relationships_json,
+    importance_score, is_spoiler_sensitive, origin_kind, confidence, refreshed_at_utc
+) VALUES (
+    :characterId, :canonicalAnimeKey, :name, :altNamesJson, :role, :archetypesJson,
+    :traitsJson, :motivationsJson, :capabilitiesJson, :relationshipsJson,
+    :importanceScore, :isSpoilerSensitive, :originKind, :confidence, :refreshedAtUtc
+);
+
+getCharactersForAnime:
+SELECT * FROM cs_characters WHERE canonical_anime_key = :canonicalAnimeKey ORDER BY importance_score DESC;
+
+countCharacters:
+SELECT count(*) FROM cs_characters;
+
+-- Queries: Story Arcs
+deleteStoryArcsForAnime:
+DELETE FROM cs_story_arcs WHERE canonical_anime_key = :canonicalAnimeKey;
+
+upsertStoryArc:
+INSERT OR REPLACE INTO cs_story_arcs(
+    arc_id, canonical_anime_key, title, description, start_episode_number,
+    end_episode_number, episode_keys_json, participating_chars_json, features_json,
+    is_spoiler_sensitive, origin_kind, confidence, refreshed_at_utc
+) VALUES (
+    :arcId, :canonicalAnimeKey, :title, :description, :startEpisodeNumber,
+    :endEpisodeNumber, :episodeKeysJson, :participatingCharsJson, :featuresJson,
+    :isSpoilerSensitive, :originKind, :confidence, :refreshedAtUtc
+);
+
+getStoryArcsForAnime:
+SELECT * FROM cs_story_arcs WHERE canonical_anime_key = :canonicalAnimeKey ORDER BY start_episode_number ASC;
+
+countStoryArcs:
+SELECT count(*) FROM cs_story_arcs;
+
+-- Queries: Episodes
+deleteEpisodesForAnime:
+DELETE FROM cs_episodes WHERE canonical_anime_key = :canonicalAnimeKey;
+
+upsertEpisode:
+INSERT OR REPLACE INTO cs_episodes(
+    episode_key, canonical_anime_key, local_episode_id, episode_number, is_special,
+    title, synopsis, duration_ms, airdate_utc, is_filler, arc_id,
+    participating_chars_json, features_json, is_spoiler_sensitive, origin_kind,
+    confidence, refreshed_at_utc
+) VALUES (
+    :episodeKey, :canonicalAnimeKey, :localEpisodeId, :episodeNumber, :isSpecial,
+    :title, :synopsis, :durationMs, :airdateUtc, :isFiller, :arcId,
+    :participatingCharsJson, :featuresJson, :isSpoilerSensitive, :originKind,
+    :confidence, :refreshedAtUtc
+);
+
+getEpisodesForAnime:
+SELECT * FROM cs_episodes WHERE canonical_anime_key = :canonicalAnimeKey ORDER BY episode_number ASC;
+
+getEpisodeByKey:
+SELECT * FROM cs_episodes WHERE episode_key = :episodeKey;
+
+countEpisodes:
+SELECT count(*) FROM cs_episodes;
+
+countEnrichedEpisodes:
+SELECT count(*) FROM cs_episodes WHERE (synopsis IS NOT NULL AND synopsis != '') OR features_json != '[]';
+
+-- Queries: Scenes
+upsertScene:
+INSERT OR REPLACE INTO cs_scenes(
+    scene_id, canonical_anime_key, episode_key, reference_edition_key,
+    start_pos_ms, end_pos_ms, scene_type, participating_chars_json,
+    dialogue_features_json, features_json, timestamp_alignment_confidence,
+    annotation_confidence, origin_kind, evidence_ref, is_spoiler_sensitive, refreshed_at_utc
+) VALUES (
+    :sceneId, :canonicalAnimeKey, :episodeKey, :referenceEditionKey,
+    :startPosMs, :endPosMs, :sceneType, :participatingCharsJson,
+    :dialogueFeaturesJson, :featuresJson, :timestampAlignmentConfidence,
+    :annotationConfidence, :originKind, :evidenceRef, :isSpoilerSensitive, :refreshedAtUtc
+);
+
+getScenesForEpisode:
+SELECT * FROM cs_scenes WHERE episode_key = :episodeKey ORDER BY start_pos_ms ASC;
+
+getScenesForAnime:
+SELECT * FROM cs_scenes WHERE canonical_anime_key = :canonicalAnimeKey ORDER BY episode_key, start_pos_ms ASC;
+
+countScenes:
+SELECT count(*) FROM cs_scenes;
+
+countAnnotatedSceneEpisodes:
+SELECT count(DISTINCT episode_key) FROM cs_scenes;
+
+-- Queries: Timeline Alignments
+upsertTimelineAlignment:
+INSERT OR REPLACE INTO cs_timeline_alignments(
+    alignment_id, canonical_anime_key, episode_key, observed_edition_key,
+    reference_edition_key, strategy, offset_ms, scale_factor, anchors_json,
+    confidence, reason, updated_at_utc
+) VALUES (
+    :alignmentId, :canonicalAnimeKey, :episodeKey, :observedEditionKey,
+    :referenceEditionKey, :strategy, :offsetMs, :scaleFactor, :anchorsJson,
+    :confidence, :reason, :updatedAtUtc
+);
+
+getTimelineAlignment:
+SELECT * FROM cs_timeline_alignments
+WHERE episode_key = :episodeKey
+  AND observed_edition_key = :observedEditionKey
+  AND reference_edition_key = :referenceEditionKey;
+
+countAlignments:
+SELECT count(*) FROM cs_timeline_alignments;
+
+-- Queries: Behaviour-to-Content Evidence Attachments
+deleteAttachmentsForAnime:
+DELETE FROM cs_behaviour_evidence_attachments WHERE canonical_anime_key = :canonicalAnimeKey;
+
+clearAllAttachments:
+DELETE FROM cs_behaviour_evidence_attachments;
+
+upsertAttachment:
+INSERT OR REPLACE INTO cs_behaviour_evidence_attachments(
+    attachment_id, canonical_anime_key, episode_key, scene_id,
+    behavioural_evidence_id, content_level, content_feature_id, observed_interaction,
+    media_interval_start_ms, media_interval_end_ms, alignment_strategy,
+    content_confidence, alignment_confidence, behavioural_evidence_quality, created_at_utc
+) VALUES (
+    :attachmentId, :canonicalAnimeKey, :episodeKey, :sceneId,
+    :behaviouralEvidenceId, :contentLevel, :contentFeatureId, :observedInteraction,
+    :mediaIntervalStartMs, :mediaIntervalEndMs, :alignmentStrategy,
+    :contentConfidence, :alignmentConfidence, :behaviouralEvidenceQuality, :createdAtUtc
+);
+
+getAttachmentsForAnime:
+SELECT * FROM cs_behaviour_evidence_attachments WHERE canonical_anime_key = :canonicalAnimeKey;
+
+getAllAttachments:
+SELECT * FROM cs_behaviour_evidence_attachments;
+
+countAttachments:
+SELECT count(*) FROM cs_behaviour_evidence_attachments;
