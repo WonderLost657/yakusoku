@@ -31,13 +31,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -55,6 +52,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import eu.kanade.presentation.components.AdaptiveSheet
 import eu.kanade.presentation.components.TabbedDialogPaddings
+import eu.kanade.presentation.theme.CinematicCircularProgressIndicator
+import eu.kanade.presentation.theme.CinematicFilterChip
+import eu.kanade.presentation.theme.CinematicPrimaryButton
+import eu.kanade.presentation.theme.CinematicSecondaryButton
+import eu.kanade.presentation.theme.CinematicTokens
 import eu.kanade.tachiyomi.data.track.anilist.Anilist
 import eu.kanade.tachiyomi.ui.entries.anime.AnimeScreenModel
 import tachiyomi.i18n.MR
@@ -131,7 +133,7 @@ fun AnilistTrackingEditorDialog(
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 statuses.forEach { (statusId, statusLabel) ->
-                    FilterChip(
+                    CinematicFilterChip(
                         selected = selectedStatus == statusId,
                         onClick = {
                             if (!dialog.isSaving) {
@@ -142,8 +144,7 @@ fun AnilistTrackingEditorDialog(
                                 }
                             }
                         },
-                        label = { Text(statusLabel, style = MaterialTheme.typography.bodySmall) },
-                        colors = FilterChipDefaults.filterChipColors(),
+                        label = statusLabel,
                     )
                 }
             }
@@ -275,8 +276,8 @@ fun AnilistTrackingEditorDialog(
                 Spacer(Modifier.height(12.dp))
                 Text(
                     text = dialog.errorMessage,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error,
+                    style = CinematicTokens.BodySmallStyle,
+                    color = CinematicTokens.Error,
                 )
             }
 
@@ -287,40 +288,40 @@ fun AnilistTrackingEditorDialog(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                OutlinedButton(
+                CinematicSecondaryButton(
+                    text = stringResource(MR.strings.action_cancel),
                     onClick = onDismissRequest,
                     modifier = Modifier.weight(1f),
                     enabled = !dialog.isSaving,
-                ) {
-                    Text(
-                        text = stringResource(MR.strings.action_cancel),
-                        style = MaterialTheme.typography.labelLarge,
-                        fontSize = 16.sp,
-                    )
-                }
+                )
 
-                Button(
-                    onClick = {
-                        val parsedProgress = progressText.toDoubleOrNull() ?: progressVal
-                        val parsedScore = scoreText.toDoubleOrNull() ?: scoreVal
-                        onSave(selectedStatus, parsedProgress, parsedScore)
-                    },
-                    modifier = Modifier.weight(1f),
-                    enabled = !dialog.isSaving,
-                ) {
-                    if (dialog.isSaving) {
-                        CircularProgressIndicator(
+                if (dialog.isSaving) {
+                    Button(
+                        onClick = {},
+                        modifier = Modifier.weight(1f),
+                        enabled = false,
+                        shape = CinematicTokens.ShapeMedium,
+                        colors = ButtonDefaults.buttonColors(
+                            disabledContainerColor = CinematicTokens.PrimaryCoral.copy(alpha = 0.6f),
+                            disabledContentColor = CinematicTokens.Background,
+                        ),
+                    ) {
+                        CinematicCircularProgressIndicator(
                             modifier = Modifier.size(18.dp),
                             strokeWidth = 2.dp,
-                            color = MaterialTheme.colorScheme.onPrimary,
-                        )
-                    } else {
-                        Text(
-                            text = if (dialog.isTracked) "Save" else "Add",
-                            style = MaterialTheme.typography.labelLarge,
-                            fontSize = 16.sp,
+                            color = CinematicTokens.Background,
                         )
                     }
+                } else {
+                    CinematicPrimaryButton(
+                        text = if (dialog.isTracked) "Save" else "Add",
+                        onClick = {
+                            val parsedProgress = progressText.toDoubleOrNull() ?: progressVal
+                            val parsedScore = scoreText.toDoubleOrNull() ?: scoreVal
+                            onSave(selectedStatus, parsedProgress, parsedScore)
+                        },
+                        modifier = Modifier.weight(1f),
+                    )
                 }
             }
         }

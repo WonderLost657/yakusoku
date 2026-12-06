@@ -176,7 +176,7 @@ fun CinematicSecondaryButton(
         ),
         border = BorderStroke(1.dp, CinematicTokens.SubtleBorder),
         contentPadding = contentPadding,
-        modifier = modifier.cinematicPressFeedback(pressSource, enabled),
+        modifier = modifier.cinematicPressFeedback(pressSource, enabled).sizeIn(minHeight = 48.dp),
     ) {
         if (icon != null) {
             Icon(

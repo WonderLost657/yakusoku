@@ -288,9 +288,12 @@ fun AnimeHeroSlide(
                     icon = Icons.Default.PlayArrow,
                     onClick = onPlayClick,
                 )
-                androidx.compose.material3.TextButton(onClick = onDetailsClick) {
-                    Text("Details", color = CinematicTokens.TextPrimary)
-                }
+                Spacer(Modifier.width(10.dp))
+                CinematicSecondaryButton(
+                    text = "Details",
+                    onClick = onDetailsClick,
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 20.dp, vertical = 12.dp),
+                )
             }
         }
     }

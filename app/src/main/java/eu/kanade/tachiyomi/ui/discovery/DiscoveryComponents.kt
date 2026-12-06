@@ -52,7 +52,6 @@ import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.CollectionsBookmark
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Refresh
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -82,6 +81,7 @@ import coil3.compose.AsyncImage
 import eu.kanade.presentation.feedback.MediaFeedbackMenu
 import eu.kanade.presentation.theme.CinematicBadge
 import eu.kanade.presentation.theme.CinematicBadgeVariant
+import eu.kanade.presentation.theme.CinematicCircularProgressIndicator
 import eu.kanade.presentation.theme.CinematicEmptyState
 import eu.kanade.presentation.theme.CinematicErrorState
 import eu.kanade.presentation.theme.CinematicFilterChip
@@ -313,7 +313,7 @@ fun DiscoveryAdaptiveGrid(
                         .padding(vertical = 16.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    CircularProgressIndicator(
+                    CinematicCircularProgressIndicator(
                         modifier = Modifier.size(28.dp),
                         color = CinematicTokens.PrimaryCoral,
                         strokeWidth = 2.5.dp,

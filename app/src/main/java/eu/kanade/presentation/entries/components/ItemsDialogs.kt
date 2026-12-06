@@ -5,10 +5,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -19,6 +20,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import eu.kanade.presentation.theme.CinematicTokens
+import eu.kanade.presentation.theme.KineticDialog
 import eu.kanade.tachiyomi.util.system.isReleaseBuildType
 import kotlinx.collections.immutable.toImmutableList
 import tachiyomi.domain.entries.anime.interactor.AnimeFetchInterval
@@ -40,29 +43,18 @@ fun DeleteItemsDialog(
     isManga: Boolean,
 ) {
     val subtitle = if (isManga) MR.strings.confirm_delete_chapters else AYMR.strings.confirm_delete_episodes
-    AlertDialog(
+    KineticDialog(
         onDismissRequest = onDismissRequest,
-        dismissButton = {
-            TextButton(onClick = onDismissRequest) {
-                Text(text = stringResource(MR.strings.action_cancel))
-            }
+        title = stringResource(MR.strings.are_you_sure),
+        icon = Icons.Outlined.DeleteOutline,
+        message = stringResource(subtitle),
+        confirmText = stringResource(MR.strings.action_ok),
+        onConfirm = {
+            onDismissRequest()
+            onConfirm()
         },
-        confirmButton = {
-            TextButton(
-                onClick = {
-                    onDismissRequest()
-                    onConfirm()
-                },
-            ) {
-                Text(text = stringResource(MR.strings.action_ok))
-            }
-        },
-        title = {
-            Text(text = stringResource(MR.strings.are_you_sure))
-        },
-        text = {
-            Text(text = stringResource(subtitle))
-        },
+        dismissText = stringResource(MR.strings.action_cancel),
+        isDestructive = true,
     )
 }
 
@@ -85,10 +77,17 @@ fun SetIntervalDialog(
         }
     }
 
-    AlertDialog(
+    KineticDialog(
         onDismissRequest = onDismissRequest,
-        title = { Text(stringResource(MR.strings.pref_library_update_smart_update)) },
-        text = {
+        title = stringResource(MR.strings.pref_library_update_smart_update),
+        icon = Icons.Outlined.Schedule,
+        confirmText = stringResource(MR.strings.action_ok),
+        onConfirm = {
+            onValueChanged?.invoke(selectedInterval)
+            onDismissRequest()
+        },
+        dismissText = stringResource(MR.strings.action_cancel),
+        content = {
             Column {
                 if (nextUpdateDays != null && nextUpdateDays >= 0 && interval >= 0) {
                     Text(
@@ -109,6 +108,7 @@ fun SetIntervalDialog(
                                 interval.absoluteValue,
                             ),
                         ),
+                        style = CinematicTokens.BodyMediumStyle.copy(color = CinematicTokens.TextSecondary),
                     )
                 } else {
                     Text(
@@ -119,12 +119,16 @@ fun SetIntervalDialog(
                                 AYMR.strings.anime_interval_expected_update_null
                             },
                         ),
+                        style = CinematicTokens.BodyMediumStyle.copy(color = CinematicTokens.TextSecondary),
                     )
                 }
                 Spacer(Modifier.height(MaterialTheme.padding.small))
 
                 if (onValueChanged != null && (!isReleaseBuildType)) {
-                    Text(stringResource(MR.strings.manga_interval_custom_amount))
+                    Text(
+                        text = stringResource(MR.strings.manga_interval_custom_amount),
+                        style = CinematicTokens.BodyMediumStyle.copy(color = CinematicTokens.TextPrimary),
+                    )
 
                     BoxWithConstraints(
                         modifier = Modifier.fillMaxWidth(),
@@ -153,19 +157,6 @@ fun SetIntervalDialog(
                         )
                     }
                 }
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismissRequest) {
-                Text(text = stringResource(MR.strings.action_cancel))
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = {
-                onValueChanged?.invoke(selectedInterval)
-                onDismissRequest()
-            }) {
-                Text(text = stringResource(MR.strings.action_ok))
             }
         },
     )

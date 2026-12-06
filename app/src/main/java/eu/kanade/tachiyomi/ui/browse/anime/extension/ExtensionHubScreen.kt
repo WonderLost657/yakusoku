@@ -46,24 +46,19 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material3.Badge
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -81,6 +76,12 @@ import cafe.adriel.voyager.core.model.rememberScreenModel
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import eu.kanade.presentation.components.AppBar
+import eu.kanade.presentation.theme.CinematicCircularProgressIndicator
+import eu.kanade.presentation.theme.CinematicPrimaryButton
+import eu.kanade.presentation.theme.CinematicSecondaryButton
+import eu.kanade.presentation.theme.CinematicSurface
+import eu.kanade.presentation.theme.CinematicTokens
+import eu.kanade.presentation.theme.KineticDialog
 import eu.kanade.presentation.util.Screen
 import eu.kanade.tachiyomi.extension.InstallStep
 import eu.kanade.tachiyomi.extension.anime.model.AnimeExtension
@@ -227,7 +228,7 @@ class ExtensionHubScreen : Screen() {
                             .padding(8.dp),
                         contentAlignment = Alignment.Center,
                     ) {
-                        CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+                        CinematicCircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
                     }
                 }
 
@@ -276,54 +277,35 @@ class ExtensionHubScreen : Screen() {
         }
 
         repoToDelete?.let { repo ->
-            AlertDialog(
+            KineticDialog(
                 onDismissRequest = { repoToDelete = null },
-                title = { Text("Remove Repository") },
-                text = { Text("Are you sure you want to remove \"${repo.name}\"? Installed extensions will remain until uninstalled.") },
-                confirmButton = {
-                    TextButton(
-                        onClick = {
-                            screenModel.removeRepository(repo.indexUrl)
-                            repoToDelete = null
-                        },
-                    ) {
-                        Text("Remove", color = MaterialTheme.colorScheme.error)
-                    }
+                title = "Remove Repository",
+                icon = Icons.Outlined.DeleteOutline,
+                message = "Are you sure you want to remove \"${repo.name}\"? Installed extensions will remain until uninstalled.",
+                confirmText = "Remove",
+                onConfirm = {
+                    screenModel.removeRepository(repo.indexUrl)
+                    repoToDelete = null
                 },
-                dismissButton = {
-                    TextButton(onClick = { repoToDelete = null }) {
-                        Text("Cancel")
-                    }
-                },
+                dismissText = "Cancel",
+                isDestructive = true,
             )
         }
 
         extensionToTrust?.let { extension ->
-            AlertDialog(
+            KineticDialog(
                 onDismissRequest = { extensionToTrust = null },
-                title = { Text("Trust this extension?") },
-                text = {
-                    Text(
-                        "${extension.name} (${extension.pkgName}, v${extension.versionName}) is signed by " +
-                            "${extension.signatureHash}. Trusting it allows its code to run and access the " +
-                            "extension source features. Only continue if you trust this publisher.",
-                    )
+                title = "Trust this extension?",
+                icon = Icons.Default.Security,
+                message = "${extension.name} (${extension.pkgName}, v${extension.versionName}) is signed by " +
+                    "${extension.signatureHash}. Trusting it allows its code to run and access the " +
+                    "extension source features. Only continue if you trust this publisher.",
+                confirmText = "Trust and enable",
+                onConfirm = {
+                    screenModel.trustExtension(extension)
+                    extensionToTrust = null
                 },
-                confirmButton = {
-                    TextButton(
-                        onClick = {
-                            screenModel.trustExtension(extension)
-                            extensionToTrust = null
-                        },
-                    ) {
-                        Text("Trust and enable")
-                    }
-                },
-                dismissButton = {
-                    TextButton(onClick = { extensionToTrust = null }) {
-                        Text("Cancel")
-                    }
-                },
+                dismissText = "Cancel",
             )
         }
     }
@@ -378,22 +360,18 @@ class ExtensionHubScreen : Screen() {
                                     )
                                 }
                                 Row {
-                                    Button(
+                                    CinematicPrimaryButton(
+                                        text = "Trust",
+                                        icon = Icons.Default.Security,
                                         onClick = { onTrust(item) },
-                                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
                                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                                    ) {
-                                        Icon(Icons.Default.Security, contentDescription = null, modifier = Modifier.size(14.dp))
-                                        Spacer(Modifier.width(4.dp))
-                                        Text("Trust")
-                                    }
+                                    )
                                     Spacer(Modifier.width(8.dp))
-                                    OutlinedButton(
+                                    CinematicSecondaryButton(
+                                        text = "Uninstall",
                                         onClick = { onUninstall(item) },
                                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                                    ) {
-                                        Text("Uninstall")
-                                    }
+                                    )
                                 }
                             }
                         }
@@ -404,33 +382,33 @@ class ExtensionHubScreen : Screen() {
             item {
                 Text(
                     text = "Installed Extensions (${installed.size})",
-                    style = MaterialTheme.typography.titleMedium,
+                    style = CinematicTokens.TitleMediumStyle.copy(color = CinematicTokens.TextPrimary),
                     fontWeight = FontWeight.Bold,
                 )
             }
 
             if (installed.isEmpty() && untrusted.isEmpty()) {
                 item {
-                    Card(
+                    CinematicSurface(
                         modifier = Modifier.fillMaxWidth(),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                        backgroundColor = CinematicTokens.SurfaceContainer,
                     ) {
-                        Column(modifier = Modifier.padding(vertical = 12.dp)) {
+                        Column(modifier = Modifier.padding(16.dp)) {
                             Text(
                                 text = "No extensions installed.",
-                                style = MaterialTheme.typography.bodyMedium,
+                                style = CinematicTokens.BodyMediumStyle.copy(color = CinematicTokens.TextPrimary),
                                 fontWeight = FontWeight.SemiBold,
                             )
                             Spacer(Modifier.height(4.dp))
                             Text(
                                 text = "Install community extensions from the Discover or Repositories tab to add anime streaming sources.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = CinematicTokens.BodySmallStyle.copy(color = CinematicTokens.TextSecondary),
                             )
                             Spacer(Modifier.height(12.dp))
-                            OutlinedButton(onClick = onNavigateToDiscover) {
-                                Text("Browse available extensions")
-                            }
+                            CinematicSecondaryButton(
+                                text = "Browse available extensions",
+                                onClick = onNavigateToDiscover,
+                            )
                         }
                     }
                 }
@@ -633,9 +611,10 @@ class ExtensionHubScreen : Screen() {
                             )
                             if (available.isEmpty()) {
                                 Spacer(Modifier.height(12.dp))
-                                OutlinedButton(onClick = onNavigateToRepositories) {
-                                    Text("Manage repositories")
-                                }
+                                CinematicSecondaryButton(
+                                    text = "Manage repositories",
+                                    onClick = onNavigateToRepositories,
+                                )
                             }
                         }
                     }
@@ -675,7 +654,11 @@ class ExtensionHubScreen : Screen() {
                                         style = MaterialTheme.typography.labelMedium,
                                     )
                                     installStep != null && !installStep.isCompleted() -> Text(installStep.name)
-                                    else -> Button(onClick = { onInstall(extension) }) { Text("Install") }
+                                    else -> CinematicPrimaryButton(
+                                        text = "Install",
+                                        onClick = { onInstall(extension) },
+                                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                                    )
                                 }
                             }
                             Spacer(Modifier.height(6.dp))
@@ -711,46 +694,41 @@ class ExtensionHubScreen : Screen() {
                 ) {
                     Text(
                         text = "Configured Repositories (${repositories.size})",
-                        style = MaterialTheme.typography.titleMedium,
+                        style = CinematicTokens.TitleMediumStyle.copy(color = CinematicTokens.TextPrimary),
                         fontWeight = FontWeight.Bold,
                     )
-                    Button(
+                    CinematicPrimaryButton(
+                        text = "Add Repo",
+                        icon = Icons.Default.Add,
                         onClick = onAddClick,
-                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
-                    ) {
-                        Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("Add Repo")
-                    }
+                    )
                 }
             }
 
             if (repositories.isEmpty()) {
                 item {
-                    Card(
+                    CinematicSurface(
                         modifier = Modifier.fillMaxWidth(),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                        backgroundColor = CinematicTokens.SurfaceContainer,
                     ) {
-                        Column(modifier = Modifier.padding(vertical = 12.dp)) {
+                        Column(modifier = Modifier.padding(16.dp)) {
                             Text(
                                 text = "No extension repositories configured.",
-                                style = MaterialTheme.typography.bodyMedium,
+                                style = CinematicTokens.BodyMediumStyle.copy(color = CinematicTokens.TextPrimary),
                                 fontWeight = FontWeight.SemiBold,
                             )
                             Spacer(Modifier.height(8.dp))
                             Text(
                                 text = "Add an Aniyomi-compatible extension repository URL (HTTPS) to discover and install community anime extensions.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = CinematicTokens.BodySmallStyle.copy(color = CinematicTokens.TextSecondary),
                             )
                             Spacer(Modifier.height(12.dp))
-                            OutlinedButton(
+                            CinematicSecondaryButton(
+                                text = "Add Official Aniyomi Repo",
                                 onClick = {
                                     onAddSuggested("https://raw.githubusercontent.com/aniyomiorg/aniyomi-extensions/repo/index.min.json")
                                 },
-                            ) {
-                                Text("Add Official Aniyomi Repo")
-                            }
+                            )
                         }
                     }
                 }
@@ -833,22 +811,23 @@ class ExtensionHubScreen : Screen() {
                 ) {
                     Text(
                         text = "Pending Updates (${installed.size})",
-                        style = MaterialTheme.typography.titleMedium,
+                        style = CinematicTokens.TitleMediumStyle.copy(color = CinematicTokens.TextPrimary),
                         fontWeight = FontWeight.Bold,
                     )
                     if (installed.isNotEmpty()) {
-                        Button(onClick = { installed.forEach(onUpdate) }) {
-                            Text("Update All")
-                        }
+                        CinematicPrimaryButton(
+                            text = "Update All",
+                            onClick = { installed.forEach(onUpdate) },
+                        )
                     }
                 }
             }
 
             if (installed.isEmpty()) {
                 item {
-                    Card(
+                    CinematicSurface(
                         modifier = Modifier.fillMaxWidth(),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                        backgroundColor = CinematicTokens.SurfaceContainer,
                     ) {
                         Row(
                             modifier = Modifier.padding(16.dp),
@@ -857,20 +836,19 @@ class ExtensionHubScreen : Screen() {
                             Icon(
                                 Icons.Default.Check,
                                 contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
+                                tint = CinematicTokens.PrimaryCoral,
                                 modifier = Modifier.size(28.dp),
                             )
                             Spacer(Modifier.width(12.dp))
                             Column {
                                 Text(
                                     text = "All extensions are up to date",
-                                    style = MaterialTheme.typography.titleSmall,
+                                    style = CinematicTokens.AnimeTitleSmallStyle.copy(color = CinematicTokens.TextPrimary),
                                     fontWeight = FontWeight.SemiBold,
                                 )
                                 Text(
                                     text = "You are running the latest versions of your installed providers.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    style = CinematicTokens.BodySmallStyle.copy(color = CinematicTokens.TextSecondary),
                                 )
                             }
                         }
@@ -878,38 +856,33 @@ class ExtensionHubScreen : Screen() {
                 }
             } else {
                 items(installed, key = { "update_${it.pkgName}" }) { ext ->
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f)),
-                    ) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(16.dp),
+                                .padding(vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = ext.name,
-                                    style = MaterialTheme.typography.titleSmall,
+                                    style = CinematicTokens.AnimeTitleSmallStyle.copy(color = CinematicTokens.TextPrimary),
                                     fontWeight = FontWeight.Bold,
                                 )
                                 Spacer(Modifier.height(4.dp))
                                 Text(
                                     text = "Current: v${ext.versionName} • New update available",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    style = CinematicTokens.BodySmallStyle.copy(color = CinematicTokens.TextSecondary),
                                 )
                             }
-                            Button(
+                            CinematicPrimaryButton(
+                                text = "Update",
+                                icon = Icons.Default.SystemUpdate,
                                 onClick = { onUpdate(ext) },
                                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                            ) {
-                                Icon(Icons.Default.SystemUpdate, contentDescription = null, modifier = Modifier.size(14.dp))
-                                Spacer(Modifier.width(4.dp))
-                                Text("Update")
-                            }
+                            )
                         }
+                        HorizontalDivider(color = CinematicTokens.Divider)
                     }
                 }
             }
@@ -924,14 +897,25 @@ class ExtensionHubScreen : Screen() {
         var url by remember { mutableStateOf("") }
         var isError by remember { mutableStateOf(false) }
 
-        AlertDialog(
+        KineticDialog(
             onDismissRequest = onDismiss,
-            title = { Text("Add Extension Repository") },
-            text = {
+            title = "Add Extension Repository",
+            icon = Icons.Default.Add,
+            confirmText = "Add",
+            onConfirm = {
+                val trimmed = url.trim()
+                if (trimmed.startsWith("https://", ignoreCase = true)) {
+                    onConfirm(trimmed)
+                } else {
+                    isError = true
+                }
+            },
+            dismissText = "Cancel",
+            content = {
                 Column {
                     Text(
                         text = "Enter the repository index URL (must start with https://).",
-                        style = MaterialTheme.typography.bodySmall,
+                        style = CinematicTokens.BodySmallStyle.copy(color = CinematicTokens.TextSecondary),
                     )
                     Spacer(Modifier.height(12.dp))
                     OutlinedTextField(
@@ -950,29 +934,10 @@ class ExtensionHubScreen : Screen() {
                         Spacer(Modifier.height(4.dp))
                         Text(
                             text = "URL must start with https://",
-                            color = MaterialTheme.colorScheme.error,
-                            style = MaterialTheme.typography.bodySmall,
+                            color = CinematicTokens.Error,
+                            style = CinematicTokens.BodySmallStyle,
                         )
                     }
-                }
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        val trimmed = url.trim()
-                        if (trimmed.startsWith("https://", ignoreCase = true)) {
-                            onConfirm(trimmed)
-                        } else {
-                            isError = true
-                        }
-                    },
-                ) {
-                    Text("Add")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = onDismiss) {
-                    Text("Cancel")
                 }
             },
         )

@@ -13,12 +13,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -32,6 +30,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.entries.components.ItemCover
+import eu.kanade.presentation.theme.KineticDialog
 import eu.kanade.tachiyomi.util.toSize
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
@@ -144,39 +143,19 @@ private fun ItemDeleteDialog(
     onDismissRequest: () -> Unit,
     onDelete: () -> Unit,
 ) {
-    AlertDialog(
+    KineticDialog(
         onDismissRequest = onDismissRequest,
-        confirmButton = {
-            TextButton(
-                onClick = {
-                    onDelete()
-                    onDismissRequest()
-                },
-                content = {
-                    Text(text = stringResource(MR.strings.action_ok))
-                },
-            )
+        title = stringResource(
+            if (isManga) MR.strings.delete_downloads_for_manga else AYMR.strings.delete_downloads_for_anime,
+        ),
+        message = stringResource(AYMR.strings.delete_confirmation, title),
+        confirmText = stringResource(MR.strings.action_ok),
+        onConfirm = {
+            onDelete()
+            onDismissRequest()
         },
-        dismissButton = {
-            TextButton(
-                onClick = onDismissRequest,
-                content = {
-                    Text(text = stringResource(MR.strings.action_cancel))
-                },
-            )
-        },
-        title = {
-            Text(
-                text = stringResource(
-                    if (isManga) MR.strings.delete_downloads_for_manga else AYMR.strings.delete_downloads_for_anime,
-                ),
-            )
-        },
-        text = {
-            Text(
-                text = stringResource(AYMR.strings.delete_confirmation, title),
-            )
-        },
+        dismissText = stringResource(MR.strings.action_cancel),
+        isDestructive = true,
     )
 }
 

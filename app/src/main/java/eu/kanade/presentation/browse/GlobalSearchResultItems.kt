@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material.icons.outlined.Error
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -21,8 +20,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import eu.kanade.presentation.theme.CinematicCircularProgressIndicator
+import eu.kanade.presentation.theme.CinematicTokens
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.material.padding
 import tachiyomi.presentation.core.i18n.stringResource
@@ -50,12 +52,22 @@ fun GlobalSearchResultItem(
             Column {
                 Text(
                     text = title,
-                    style = MaterialTheme.typography.titleMedium,
+                    style = CinematicTokens.TitleMediumStyle.copy(
+                        fontWeight = FontWeight.SemiBold,
+                        color = CinematicTokens.TextPrimary,
+                    ),
                 )
-                Text(text = subtitle)
+                Text(
+                    text = subtitle,
+                    style = CinematicTokens.BodySmallStyle.copy(color = CinematicTokens.TextSecondary),
+                )
             }
             IconButton(onClick = onClick) {
-                Icon(imageVector = Icons.AutoMirrored.Outlined.ArrowForward, contentDescription = null)
+                Icon(
+                    imageVector = Icons.AutoMirrored.Outlined.ArrowForward,
+                    contentDescription = null,
+                    tint = CinematicTokens.TextSecondary,
+                )
             }
         }
         content()
@@ -69,9 +81,9 @@ fun GlobalSearchLoadingResultItem() {
             .fillMaxWidth()
             .padding(vertical = MaterialTheme.padding.medium),
     ) {
-        CircularProgressIndicator(
+        CinematicCircularProgressIndicator(
             modifier = Modifier
-                .size(16.dp)
+                .size(20.dp)
                 .align(Alignment.Center),
             strokeWidth = 2.dp,
         )
@@ -90,10 +102,15 @@ fun GlobalSearchErrorResultItem(message: String?) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Icon(imageVector = Icons.Outlined.Error, contentDescription = null)
+        Icon(
+            imageVector = Icons.Outlined.Error,
+            contentDescription = null,
+            tint = CinematicTokens.Error,
+        )
         Spacer(Modifier.height(4.dp))
         Text(
             text = message ?: stringResource(MR.strings.unknown_error),
+            style = CinematicTokens.BodySmallStyle.copy(color = CinematicTokens.TextSecondary),
             textAlign = TextAlign.Center,
         )
     }

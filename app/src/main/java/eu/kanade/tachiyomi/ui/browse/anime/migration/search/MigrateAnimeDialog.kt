@@ -6,16 +6,16 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ErrorOutline
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.collectAsState
@@ -25,12 +25,20 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import cafe.adriel.voyager.core.model.StateScreenModel
 import eu.kanade.domain.entries.anime.interactor.UpdateAnime
 import eu.kanade.domain.entries.anime.model.hasCustomBackground
 import eu.kanade.domain.entries.anime.model.hasCustomCover
 import eu.kanade.presentation.components.IndicatorSize
+import eu.kanade.presentation.theme.CinematicPrimaryButton
+import eu.kanade.presentation.theme.CinematicTextButton
+import eu.kanade.presentation.theme.CinematicTokens
+import eu.kanade.presentation.theme.KineticDialogSurface
 import eu.kanade.tachiyomi.animesource.AnimeSource
 import eu.kanade.tachiyomi.animesource.model.FetchType
 import eu.kanade.tachiyomi.data.cache.AnimeBackgroundCache
@@ -85,114 +93,132 @@ internal fun MigrateAnimeDialog(
     if (state.isMigrating) {
         LoadingScreen(
             modifier = Modifier
-                .background(MaterialTheme.colorScheme.background.copy(alpha = 0.7f)),
+                .background(CinematicTokens.Background.copy(alpha = 0.78f)),
         )
     } else {
-        AlertDialog(
+        Dialog(
             onDismissRequest = onDismissRequest,
-            title = {
-                Text(text = stringResource(MR.strings.migration_dialog_what_to_include))
-            },
-            text = {
+            properties = DialogProperties(usePlatformDefaultWidth = false),
+        ) {
+            KineticDialogSurface(
+                modifier = Modifier
+                    .fillMaxWidth(0.92f)
+                    .padding(vertical = 16.dp),
+            ) {
                 Column(
-                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(24.dp),
                 ) {
-                    if (canMigrate) {
-                        flags.forEachIndexed { index, flag ->
-                            LabeledCheckbox(
-                                label = stringResource(flag.titleId),
-                                checked = selectedFlags[index],
-                                onCheckedChange = { selectedFlags[index] = it },
-                            )
-                        }
-                    } else {
-                        val message = if (oldAnime.fetchType == FetchType.Seasons) {
-                            AYMR.strings.label_cant_migrate_season
-                        } else {
-                            AYMR.strings.label_cant_migrate_episode
-                        }
-
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.ErrorOutline,
-                                contentDescription = null,
-                                modifier = Modifier.size(IndicatorSize),
-                                tint = MaterialTheme.colorScheme.error,
-                            )
-                            Text(
-                                text = stringResource(message),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.error,
-                            )
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.extraSmall),
-                ) {
-                    TextButton(
-                        onClick = {
-                            onDismissRequest()
-                            onClickTitle()
-                        },
+                    Text(
+                        text = stringResource(MR.strings.migration_dialog_what_to_include),
+                        style = CinematicTokens.HeadlineMediumStyle.copy(
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 18.sp,
+                            color = CinematicTokens.TextPrimary,
+                        ),
+                    )
+                    Spacer(modifier = Modifier.height(16.dp))
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f, fill = false)
+                            .verticalScroll(rememberScrollState()),
                     ) {
-                        Text(text = stringResource(AYMR.strings.action_show_anime))
-                    }
+                        if (canMigrate) {
+                            flags.forEachIndexed { index, flag ->
+                                LabeledCheckbox(
+                                    label = stringResource(flag.titleId),
+                                    checked = selectedFlags[index],
+                                    onCheckedChange = { selectedFlags[index] = it },
+                                )
+                            }
+                        } else {
+                            val message = if (oldAnime.fetchType == FetchType.Seasons) {
+                                AYMR.strings.label_cant_migrate_season
+                            } else {
+                                AYMR.strings.label_cant_migrate_episode
+                            }
 
-                    if (newAnime.fetchType != FetchType.Episodes) {
-                        TextButton(
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.ErrorOutline,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(IndicatorSize),
+                                    tint = CinematicTokens.Error,
+                                )
+                                Text(
+                                    text = stringResource(message),
+                                    style = CinematicTokens.BodyMediumStyle.copy(color = CinematicTokens.Error),
+                                )
+                            }
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(20.dp))
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        CinematicTextButton(
+                            text = stringResource(AYMR.strings.action_show_anime),
                             onClick = {
                                 onDismissRequest()
-                                onClickSeasons()
+                                onClickTitle()
                             },
-                        ) {
-                            Text(text = stringResource(AYMR.strings.label_show_seasons))
+                            contentColor = CinematicTokens.TextSecondary,
+                        )
+
+                        if (newAnime.fetchType != FetchType.Episodes) {
+                            CinematicTextButton(
+                                text = stringResource(AYMR.strings.label_show_seasons),
+                                onClick = {
+                                    onDismissRequest()
+                                    onClickSeasons()
+                                },
+                                contentColor = CinematicTokens.TextSecondary,
+                            )
                         }
-                    }
 
-                    Spacer(modifier = Modifier.weight(1f))
+                        Spacer(modifier = Modifier.weight(1f))
 
-                    if (canMigrate) {
-                        TextButton(
-                            onClick = {
-                                scope.launchIO {
-                                    screenModel.migrateAnime(
-                                        oldAnime,
-                                        newAnime,
-                                        false,
-                                        AnimeMigrationFlags.getSelectedFlagsBitMap(selectedFlags, flags),
-                                    )
-                                    withUIContext { onPopScreen() }
-                                }
-                            },
-                        ) {
-                            Text(text = stringResource(MR.strings.copy))
-                        }
-                        TextButton(
-                            onClick = {
-                                scope.launchIO {
-                                    screenModel.migrateAnime(
-                                        oldAnime,
-                                        newAnime,
-                                        true,
-                                        AnimeMigrationFlags.getSelectedFlagsBitMap(selectedFlags, flags),
-                                    )
+                        if (canMigrate) {
+                            CinematicTextButton(
+                                text = stringResource(MR.strings.copy),
+                                onClick = {
+                                    scope.launchIO {
+                                        screenModel.migrateAnime(
+                                            oldAnime,
+                                            newAnime,
+                                            false,
+                                            AnimeMigrationFlags.getSelectedFlagsBitMap(selectedFlags, flags),
+                                        )
+                                        withUIContext { onPopScreen() }
+                                    }
+                                },
+                            )
+                            CinematicPrimaryButton(
+                                text = stringResource(MR.strings.migrate),
+                                onClick = {
+                                    scope.launchIO {
+                                        screenModel.migrateAnime(
+                                            oldAnime,
+                                            newAnime,
+                                            true,
+                                            AnimeMigrationFlags.getSelectedFlagsBitMap(selectedFlags, flags),
+                                        )
 
-                                    withUIContext { onPopScreen() }
-                                }
-                            },
-                        ) {
-                            Text(text = stringResource(MR.strings.migrate))
+                                        withUIContext { onPopScreen() }
+                                    }
+                                },
+                            )
                         }
                     }
                 }
-            },
-        )
+            }
+        }
     }
 }
 

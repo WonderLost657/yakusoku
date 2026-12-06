@@ -45,7 +45,6 @@ import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.outlined.BookmarkAdd
 import androidx.compose.material.icons.outlined.Done
 import androidx.compose.material.icons.outlined.Sync
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
@@ -92,6 +91,7 @@ import eu.kanade.presentation.components.DropdownMenu
 import eu.kanade.presentation.entries.components.DotSeparatorText
 import eu.kanade.presentation.theme.CinematicBadge
 import eu.kanade.presentation.theme.CinematicBadgeVariant
+import eu.kanade.presentation.theme.CinematicCircularProgressIndicator
 import eu.kanade.presentation.theme.CinematicGenreChip
 import eu.kanade.presentation.theme.CinematicPosterCard
 import eu.kanade.presentation.theme.CinematicPrimaryButton
@@ -753,7 +753,7 @@ private fun ColumnScope.AnimeContentInfo(
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            CircularProgressIndicator(
+                            CinematicCircularProgressIndicator(
                                 modifier = Modifier.size(12.dp),
                                 strokeWidth = 1.5.dp,
                                 color = CinematicTokens.PrimaryCoral,

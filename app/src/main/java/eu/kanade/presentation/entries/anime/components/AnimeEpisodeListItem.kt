@@ -169,6 +169,7 @@ fun AnimeEpisodeListItem(
                     }
                     Text(
                         text = title,
+                        modifier = Modifier.fillMaxWidth(),
                         style = CinematicTokens.LabelLargeStyle,
                         color = if (seen) CinematicTokens.TextSecondary else CinematicTokens.TextPrimary,
                         maxLines = 2,

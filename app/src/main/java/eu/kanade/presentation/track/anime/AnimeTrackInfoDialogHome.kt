@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.VisibilityOff
@@ -27,7 +26,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -40,6 +38,8 @@ import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.unit.dp
 import dev.icerock.moko.resources.StringResource
+import eu.kanade.presentation.theme.CinematicTextButton
+import eu.kanade.presentation.theme.CinematicTokens
 import eu.kanade.presentation.theme.TachiyomiPreviewTheme
 import eu.kanade.presentation.track.components.TrackLogoIcon
 import eu.kanade.presentation.track.manga.TrackDetailsItem
@@ -161,8 +161,8 @@ private fun TrackInfoItem(
                 badge = {
                     if (private) {
                         Badge(
-                            containerColor = MaterialTheme.colorScheme.primary,
-                            contentColor = MaterialTheme.colorScheme.onPrimary,
+                            containerColor = CinematicTokens.PrimaryCoral,
+                            contentColor = CinematicTokens.Background,
                             modifier = Modifier.absoluteOffset(x = (-5).dp),
                         ) {
                             Icon(
@@ -198,10 +198,10 @@ private fun TrackInfoItem(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    color = CinematicTokens.TextPrimary,
                 )
             }
-            VerticalDivider()
+            VerticalDivider(color = CinematicTokens.Divider)
             TrackInfoItemMenu(
                 onOpenInBrowser = onOpenInBrowser,
                 onRemoved = onRemoved,
@@ -214,10 +214,10 @@ private fun TrackInfoItem(
         Box(
             modifier = Modifier
                 .padding(top = 12.dp)
-                .clip(MaterialTheme.shapes.medium)
-                .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+                .clip(CinematicTokens.ShapeMedium)
+                .background(CinematicTokens.SurfaceContainer)
                 .padding(8.dp)
-                .clip(RoundedCornerShape(6.dp)),
+                .clip(CinematicTokens.ShapeSmall),
         ) {
             Column {
                 Row(modifier = Modifier.height(IntrinsicSize.Min)) {
@@ -226,14 +226,14 @@ private fun TrackInfoItem(
                         text = status?.let { stringResource(it) } ?: "",
                         onClick = onStatusClick,
                     )
-                    VerticalDivider()
+                    VerticalDivider(color = CinematicTokens.Divider)
                     TrackDetailsItem(
                         modifier = Modifier.weight(1f),
                         text = episodes,
                         onClick = onEpisodesClick,
                     )
                     if (onScoreClick != null) {
-                        VerticalDivider()
+                        VerticalDivider(color = CinematicTokens.Divider)
                         TrackDetailsItem(
                             modifier = Modifier.weight(1f),
                             text = score,
@@ -244,7 +244,7 @@ private fun TrackInfoItem(
                 }
 
                 if (onStartDateClick != null && onEndDateClick != null) {
-                    HorizontalDivider()
+                    HorizontalDivider(color = CinematicTokens.Divider)
                     Row(modifier = Modifier.height(IntrinsicSize.Min)) {
                         TrackDetailsItem(
                             modifier = Modifier.weight(1F),
@@ -252,7 +252,7 @@ private fun TrackInfoItem(
                             placeholder = stringResource(MR.strings.track_started_reading_date),
                             onClick = onStartDateClick,
                         )
-                        VerticalDivider()
+                        VerticalDivider(color = CinematicTokens.Divider)
                         TrackDetailsItem(
                             modifier = Modifier.weight(1F),
                             text = endDate,
@@ -275,14 +275,13 @@ private fun TrackInfoItemEmpty(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         TrackLogoIcon(tracker)
-        TextButton(
+        CinematicTextButton(
+            text = stringResource(MR.strings.add_tracking),
             onClick = onNewSearch,
             modifier = Modifier
                 .padding(start = 16.dp)
                 .weight(1f),
-        ) {
-            Text(text = stringResource(MR.strings.add_tracking))
-        }
+        )
     }
 }
 

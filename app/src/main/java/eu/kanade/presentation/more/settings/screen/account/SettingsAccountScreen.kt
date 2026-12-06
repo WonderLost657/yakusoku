@@ -21,7 +21,15 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import eu.kanade.presentation.theme.CinematicPrimaryButton
+import eu.kanade.presentation.theme.CinematicTextButton
 import eu.kanade.presentation.theme.CinematicTokens
+import eu.kanade.presentation.theme.KineticDialog
+import eu.kanade.presentation.theme.KineticDialogSurface
 import eu.kanade.presentation.theme.cinematicCardAction
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
@@ -296,10 +304,15 @@ internal fun AccountEditor(
         "password" -> PasswordEditDialog(busy, message, { editor = null; message = null }) { current, password ->
             perform("Password updated.") { manager.changePassword(user.id, current, password) }
         }
-        "logout" -> AlertDialog(onDismissRequest = { if (!busy) editor = null }, title = { Text("Sign out?") },
-            text = { Text("Your local library and watch progress will remain on this device.") },
-            confirmButton = { TextButton(onClick = { if (!busy) { busy = true; logout() } }, enabled = !busy) { Text("Sign out") } },
-            dismissButton = { TextButton(onClick = { editor = null }) { Text("Cancel") } })
+        "logout" -> KineticDialog(
+            onDismissRequest = { if (!busy) editor = null },
+            title = "Sign out?",
+            message = "Your local library and watch progress will remain on this device.",
+            confirmText = "Sign out",
+            onConfirm = { if (!busy) { busy = true; logout() } },
+            dismissText = "Cancel",
+            isDestructive = true,
+        )
     }
     selected?.let { bitmap ->
         AvatarEditDialog(bitmap, busy, message, { if (!busy) selected = null }) { crop ->
@@ -374,15 +387,69 @@ internal fun AccountEditor(
 ) {
     var confirmDiscard by remember { mutableStateOf(false) }
     val requestDismiss = { if (!busy) { if (dirty) confirmDiscard = true else dismiss() } }
-    AlertDialog(onDismissRequest = requestDismiss, title = { Text(title) },
-        containerColor = CinematicTokens.SurfaceContainer,
-        text = { Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()).imePadding(), verticalArrangement = Arrangement.spacedBy(12.dp), content = content) },
-        confirmButton = { TextButton(onClick = save, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp)) { Text(if (busy) "Saving…" else "Save") } },
-        dismissButton = { TextButton(onClick = requestDismiss, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp)) { Text("Cancel") } })
-    if (confirmDiscard) AlertDialog(onDismissRequest = { confirmDiscard = false }, title = { Text("Discard changes?") },
-        text = { Text("Your unsaved changes will be lost.") },
-        confirmButton = { TextButton(onClick = { confirmDiscard = false; dismiss() }) { Text("Discard") } },
-        dismissButton = { TextButton(onClick = { confirmDiscard = false }) { Text("Keep editing") } })
+    Dialog(
+        onDismissRequest = requestDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        KineticDialogSurface(
+            modifier = Modifier
+                .fillMaxWidth(0.92f)
+                .padding(vertical = 16.dp),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(24.dp),
+            ) {
+                Text(
+                    text = title,
+                    style = CinematicTokens.HeadlineMediumStyle.copy(
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 18.sp,
+                        color = CinematicTokens.TextPrimary,
+                    ),
+                )
+                Spacer(modifier = Modifier.height(16.dp))
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 420.dp)
+                        .verticalScroll(rememberScrollState())
+                        .imePadding(),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    content = content,
+                )
+                Spacer(modifier = Modifier.height(20.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                ) {
+                    CinematicTextButton(
+                        text = "Cancel",
+                        onClick = requestDismiss,
+                        enabled = !busy,
+                        contentColor = CinematicTokens.TextSecondary,
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    )
+                    CinematicPrimaryButton(
+                        text = if (busy) "Saving…" else "Save",
+                        onClick = save,
+                        enabled = !busy,
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    )
+                }
+            }
+        }
+    }
+    if (confirmDiscard) KineticDialog(
+        onDismissRequest = { confirmDiscard = false },
+        title = "Discard changes?",
+        message = "Your unsaved changes will be lost.",
+        confirmText = "Discard",
+        onConfirm = { confirmDiscard = false; dismiss() },
+        dismissText = "Keep editing",
+        isDestructive = true,
+    )
 }
 @Composable private fun AvatarEditDialog(bitmap: Bitmap, busy: Boolean, error: String?, dismiss: () -> Unit, save: (Bitmap) -> Unit) {
     var zoom by remember { mutableFloatStateOf(1f) }

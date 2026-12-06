@@ -9,8 +9,10 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
@@ -19,19 +21,27 @@ import androidx.compose.material3.DatePicker
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import dev.icerock.moko.resources.StringResource
+import eu.kanade.presentation.theme.CinematicPrimaryButton
+import eu.kanade.presentation.theme.CinematicTextButton
+import eu.kanade.presentation.theme.CinematicTokens
+import eu.kanade.presentation.theme.KineticDialogSurface
 import eu.kanade.presentation.theme.TachiyomiPreviewTheme
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentMapOf
@@ -41,8 +51,6 @@ import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.presentation.core.components.ScrollbarLazyColumn
 import tachiyomi.presentation.core.components.WheelNumberPicker
 import tachiyomi.presentation.core.components.WheelTextPicker
-import tachiyomi.presentation.core.components.material.AlertDialogContent
-import tachiyomi.presentation.core.components.material.padding
 import tachiyomi.presentation.core.i18n.stringResource
 
 @Composable
@@ -75,18 +83,25 @@ fun TrackStatusSelector(
                             RadioButton(
                                 selected = isSelected,
                                 onClick = null,
+                                colors = RadioButtonDefaults.colors(
+                                    selectedColor = CinematicTokens.PrimaryCoral,
+                                    unselectedColor = CinematicTokens.TextSecondary,
+                                ),
                             )
                             Text(
                                 text = value?.let { stringResource(it) } ?: "",
-                                style = MaterialTheme.typography.bodyLarge.merge(),
+                                style = CinematicTokens.BodyMediumStyle.copy(
+                                    color = CinematicTokens.TextPrimary,
+                                    fontSize = 16.sp,
+                                ),
                                 modifier = Modifier.padding(start = 24.dp),
                             )
                         }
                     }
                 }
             }
-            if (state.canScrollBackward) HorizontalDivider(modifier = Modifier.align(Alignment.TopCenter))
-            if (state.canScrollForward) HorizontalDivider(modifier = Modifier.align(Alignment.BottomCenter))
+            if (state.canScrollBackward) HorizontalDivider(modifier = Modifier.align(Alignment.TopCenter), color = CinematicTokens.Divider)
+            if (state.canScrollForward) HorizontalDivider(modifier = Modifier.align(Alignment.BottomCenter), color = CinematicTokens.Divider)
         },
         onConfirm = onConfirm,
         onDismissRequest = onDismissRequest,
@@ -154,11 +169,31 @@ fun TrackDateSelector(
         initialSelectedDateMillis = initialSelectedDateMillis,
         selectableDates = selectableDates,
     )
-    AlertDialogContent(
-        modifier = Modifier.windowInsetsPadding(WindowInsets.systemBars),
-        title = { Text(text = title) },
-        content = {
-            Column {
+    Dialog(
+        onDismissRequest = onDismissRequest,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        KineticDialogSurface(
+            modifier = Modifier
+                .windowInsetsPadding(WindowInsets.systemBars)
+                .fillMaxWidth(0.92f)
+                .padding(vertical = 16.dp),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 24.dp),
+            ) {
+                Text(
+                    text = title,
+                    style = CinematicTokens.HeadlineMediumStyle.copy(
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 18.sp,
+                        color = CinematicTokens.TextPrimary,
+                    ),
+                    modifier = Modifier.padding(horizontal = 24.dp),
+                )
+                Spacer(modifier = Modifier.height(12.dp))
                 DatePicker(
                     state = pickerState,
                     title = null,
@@ -168,28 +203,31 @@ fun TrackDateSelector(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(start = 12.dp, top = 8.dp, end = 12.dp, bottom = 24.dp),
-                    horizontalArrangement = Arrangement.spacedBy(
-                        MaterialTheme.padding.small,
-                        Alignment.End,
-                    ),
+                        .padding(start = 16.dp, top = 8.dp, end = 24.dp, bottom = 24.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
                     if (onRemove != null) {
-                        TextButton(onClick = onRemove) {
-                            Text(text = stringResource(MR.strings.action_remove))
-                        }
+                        CinematicTextButton(
+                            text = stringResource(MR.strings.action_remove),
+                            onClick = onRemove,
+                            contentColor = CinematicTokens.Error,
+                        )
                         Spacer(modifier = Modifier.weight(1f))
                     }
-                    TextButton(onClick = onDismissRequest) {
-                        Text(text = stringResource(MR.strings.action_cancel))
-                    }
-                    TextButton(onClick = { onConfirm(pickerState.selectedDateMillis!!) }) {
-                        Text(text = stringResource(MR.strings.action_ok))
-                    }
+                    CinematicTextButton(
+                        text = stringResource(MR.strings.action_cancel),
+                        onClick = onDismissRequest,
+                        contentColor = CinematicTokens.TextSecondary,
+                    )
+                    CinematicPrimaryButton(
+                        text = stringResource(MR.strings.action_ok),
+                        onClick = { onConfirm(pickerState.selectedDateMillis!!) },
+                    )
                 }
             }
-        },
-    )
+        }
+    }
 }
 
 @Composable
@@ -200,36 +238,58 @@ fun BaseSelector(
     onDismissRequest: () -> Unit,
     thirdButton: @Composable (RowScope.() -> Unit)? = null,
 ) {
-    AlertDialogContent(
-        modifier = Modifier.windowInsetsPadding(WindowInsets.systemBars),
-        title = { Text(text = title) },
-        text = {
-            Box(
-                modifier = Modifier.fillMaxWidth(),
-                content = content,
-            )
-        },
-        buttons = {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(
-                    MaterialTheme.padding.small,
-                    Alignment.End,
-                ),
+    Dialog(
+        onDismissRequest = onDismissRequest,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        KineticDialogSurface(
+            modifier = Modifier
+                .windowInsetsPadding(WindowInsets.systemBars)
+                .fillMaxWidth(0.92f)
+                .padding(vertical = 16.dp),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(24.dp),
             ) {
-                if (thirdButton != null) {
-                    thirdButton()
-                    Spacer(modifier = Modifier.weight(1f))
-                }
-                TextButton(onClick = onDismissRequest) {
-                    Text(text = stringResource(MR.strings.action_cancel))
-                }
-                TextButton(onClick = onConfirm) {
-                    Text(text = stringResource(MR.strings.action_ok))
+                Text(
+                    text = title,
+                    style = CinematicTokens.HeadlineMediumStyle.copy(
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 18.sp,
+                        color = CinematicTokens.TextPrimary,
+                    ),
+                )
+                Spacer(modifier = Modifier.height(16.dp))
+                Box(
+                    modifier = Modifier.fillMaxWidth(),
+                    content = content,
+                )
+                Spacer(modifier = Modifier.height(24.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (thirdButton != null) {
+                        thirdButton()
+                        Spacer(modifier = Modifier.weight(1f))
+                    }
+                    CinematicTextButton(
+                        text = stringResource(MR.strings.action_cancel),
+                        onClick = onDismissRequest,
+                        contentColor = CinematicTokens.TextSecondary,
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    CinematicPrimaryButton(
+                        text = stringResource(MR.strings.action_ok),
+                        onClick = onConfirm,
+                    )
                 }
             }
-        },
-    )
+        }
+    }
 }
 
 @PreviewLightDark

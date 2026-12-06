@@ -30,7 +30,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -41,12 +40,13 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import eu.kanade.presentation.components.AdaptiveSheet
 import eu.kanade.presentation.components.TabbedDialogPaddings
+import eu.kanade.presentation.theme.CinematicSecondaryButton
+import eu.kanade.presentation.theme.CinematicTokens
 import eu.kanade.tachiyomi.metadata.anilist.AnilistMedia
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
@@ -98,22 +98,20 @@ fun AnilistCandidatePickerDialog(
                         candidate = candidate,
                         onClick = { onSelectCandidate(candidate) },
                     )
-                    HorizontalDivider(modifier = Modifier.padding(top = 8.dp))
+                    HorizontalDivider(
+                        modifier = Modifier.padding(top = 8.dp),
+                        color = CinematicTokens.Divider,
+                    )
                 }
             }
 
             Spacer(Modifier.height(16.dp))
 
-            OutlinedButton(
+            CinematicSecondaryButton(
+                text = stringResource(MR.strings.action_cancel),
                 onClick = onDismissRequest,
                 modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text(
-                    text = stringResource(MR.strings.action_cancel),
-                    style = MaterialTheme.typography.labelLarge,
-                    fontSize = 16.sp,
-                )
-            }
+            )
         }
     }
 }

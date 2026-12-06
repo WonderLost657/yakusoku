@@ -15,18 +15,17 @@ import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Book
 import androidx.compose.material.icons.outlined.SwapVert
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import eu.kanade.presentation.components.AdaptiveSheet
 import eu.kanade.presentation.components.TabbedDialogPaddings
 import eu.kanade.presentation.more.settings.LocalPreferenceMinHeight
 import eu.kanade.presentation.more.settings.widget.TextPreferenceWidget
+import eu.kanade.presentation.theme.CinematicSecondaryButton
+import eu.kanade.presentation.theme.CinematicTokens
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.presentation.core.i18n.stringResource
@@ -56,12 +55,12 @@ fun DuplicateAnimeDialog(
             Text(
                 modifier = Modifier.padding(TitlePadding),
                 text = stringResource(MR.strings.are_you_sure),
-                style = MaterialTheme.typography.headlineMedium,
+                style = CinematicTokens.HeadlineMediumStyle.copy(color = CinematicTokens.TextPrimary),
             )
 
             Text(
                 text = stringResource(MR.strings.confirm_add_duplicate_manga),
-                style = MaterialTheme.typography.bodyMedium,
+                style = CinematicTokens.BodyMediumStyle.copy(color = CinematicTokens.TextSecondary),
             )
 
             Spacer(Modifier.height(PaddingSize))
@@ -75,7 +74,7 @@ fun DuplicateAnimeDialog(
                 },
             )
 
-            HorizontalDivider()
+            HorizontalDivider(color = CinematicTokens.Divider)
 
             TextPreferenceWidget(
                 title = stringResource(MR.strings.action_migrate_duplicate),
@@ -86,7 +85,7 @@ fun DuplicateAnimeDialog(
                 },
             )
 
-            HorizontalDivider()
+            HorizontalDivider(color = CinematicTokens.Divider)
 
             TextPreferenceWidget(
                 title = stringResource(MR.strings.action_add_anyway),
@@ -105,7 +104,7 @@ fun DuplicateAnimeDialog(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.Center,
             ) {
-                eu.kanade.presentation.theme.CinematicSecondaryButton(
+                CinematicSecondaryButton(
                     text = stringResource(MR.strings.action_cancel),
                     onClick = onDismissRequest,
                     modifier = Modifier.fillMaxWidth(),

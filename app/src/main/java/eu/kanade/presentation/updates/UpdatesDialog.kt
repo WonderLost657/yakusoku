@@ -1,9 +1,9 @@
 package eu.kanade.presentation.updates
 
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.runtime.Composable
+import eu.kanade.presentation.theme.KineticDialog
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.presentation.core.i18n.stringResource
@@ -15,23 +15,17 @@ fun UpdatesDeleteConfirmationDialog(
     isManga: Boolean,
 ) {
     val title = if (isManga) MR.strings.confirm_delete_chapters else AYMR.strings.confirm_delete_episodes
-    AlertDialog(
-        text = {
-            Text(text = stringResource(title))
-        },
+    KineticDialog(
         onDismissRequest = onDismissRequest,
-        confirmButton = {
-            TextButton(onClick = {
-                onConfirm()
-                onDismissRequest()
-            }) {
-                Text(text = stringResource(MR.strings.action_ok))
-            }
+        title = stringResource(MR.strings.are_you_sure),
+        icon = Icons.Outlined.DeleteOutline,
+        message = stringResource(title),
+        confirmText = stringResource(MR.strings.action_ok),
+        onConfirm = {
+            onConfirm()
+            onDismissRequest()
         },
-        dismissButton = {
-            TextButton(onClick = onDismissRequest) {
-                Text(text = stringResource(MR.strings.action_cancel))
-            }
-        },
+        dismissText = stringResource(MR.strings.action_cancel),
+        isDestructive = true,
     )
 }

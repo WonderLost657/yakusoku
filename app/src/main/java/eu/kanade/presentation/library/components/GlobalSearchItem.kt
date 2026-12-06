@@ -1,10 +1,9 @@
 package eu.kanade.presentation.library.components
 
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.zIndex
+import eu.kanade.presentation.theme.CinematicTextButton
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
 
@@ -14,13 +13,9 @@ internal fun GlobalSearchItem(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    TextButton(
-        modifier = modifier,
+    CinematicTextButton(
+        text = stringResource(MR.strings.action_global_search_query, searchQuery),
         onClick = onClick,
-    ) {
-        Text(
-            text = stringResource(MR.strings.action_global_search_query, searchQuery),
-            modifier = Modifier.zIndex(99f),
-        )
-    }
+        modifier = modifier.zIndex(99f),
+    )
 }

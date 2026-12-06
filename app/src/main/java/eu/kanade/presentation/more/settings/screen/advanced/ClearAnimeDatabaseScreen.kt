@@ -10,15 +10,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.FlipToBack
 import androidx.compose.material.icons.outlined.SelectAll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.collectAsState
@@ -37,6 +35,9 @@ import cafe.adriel.voyager.navigator.currentOrThrow
 import eu.kanade.presentation.browse.anime.components.AnimeSourceIcon
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.components.AppBarActions
+import eu.kanade.presentation.theme.CinematicPrimaryButton
+import eu.kanade.presentation.theme.CinematicTokens
+import eu.kanade.presentation.theme.KineticDialog
 import eu.kanade.presentation.util.Screen
 import eu.kanade.tachiyomi.animesource.model.FetchType
 import eu.kanade.tachiyomi.util.system.toast
@@ -77,30 +78,22 @@ class ClearAnimeDatabaseScreen : Screen() {
             is ClearAnimeDatabaseScreenModel.State.Loading -> LoadingScreen()
             is ClearAnimeDatabaseScreenModel.State.Ready -> {
                 if (s.showConfirmation) {
-                    AlertDialog(
+                    KineticDialog(
                         onDismissRequest = model::hideConfirmation,
-                        confirmButton = {
-                            TextButton(
-                                onClick = {
-                                    scope.launchUI {
-                                        model.removeAnimeBySourceId()
-                                        model.clearSelection()
-                                        model.hideConfirmation()
-                                        context.toast(MR.strings.clear_database_completed)
-                                    }
-                                },
-                            ) {
-                                Text(text = stringResource(MR.strings.action_ok))
+                        title = stringResource(AYMR.strings.pref_clear_anime_database),
+                        icon = Icons.Outlined.DeleteOutline,
+                        message = stringResource(AYMR.strings.clear_database_confirmation),
+                        confirmText = stringResource(MR.strings.action_ok),
+                        onConfirm = {
+                            scope.launchUI {
+                                model.removeAnimeBySourceId()
+                                model.clearSelection()
+                                model.hideConfirmation()
+                                context.toast(MR.strings.clear_database_completed)
                             }
                         },
-                        dismissButton = {
-                            TextButton(onClick = model::hideConfirmation) {
-                                Text(text = stringResource(MR.strings.action_cancel))
-                            }
-                        },
-                        text = {
-                            Text(text = stringResource(AYMR.strings.clear_database_confirmation))
-                        },
+                        dismissText = stringResource(MR.strings.action_cancel),
+                        isDestructive = true,
                     )
                 }
 
@@ -159,20 +152,16 @@ class ClearAnimeDatabaseScreen : Screen() {
                                 }
                             }
 
-                            HorizontalDivider()
+                            HorizontalDivider(color = CinematicTokens.Divider)
 
-                            Button(
+                            CinematicPrimaryButton(
+                                text = stringResource(MR.strings.action_delete),
                                 modifier = Modifier
-                                    .padding(horizontal = 16.dp, vertical = 8.dp)
+                                    .padding(horizontal = 16.dp, vertical = 12.dp)
                                     .fillMaxWidth(),
                                 onClick = model::showConfirmation,
                                 enabled = s.selection.isNotEmpty(),
-                            ) {
-                                Text(
-                                    text = stringResource(MR.strings.action_delete),
-                                    color = MaterialTheme.colorScheme.onPrimary,
-                                )
-                            }
+                            )
                         }
                     }
                 }

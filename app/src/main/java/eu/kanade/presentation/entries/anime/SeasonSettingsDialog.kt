@@ -6,8 +6,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -19,6 +17,8 @@ import androidx.compose.ui.Modifier
 import aniyomi.domain.anime.SeasonDisplayMode
 import eu.kanade.presentation.components.TabbedDialog
 import eu.kanade.presentation.components.TabbedDialogPaddings
+import eu.kanade.presentation.theme.CinematicFilterChip
+import eu.kanade.presentation.theme.CinematicTokens
 import kotlinx.collections.immutable.persistentListOf
 import tachiyomi.core.common.preference.TriState
 import tachiyomi.domain.entries.anime.model.Anime
@@ -227,10 +227,10 @@ private fun ColumnScope.SeasonDisplayPage(
 ) {
     SettingsChipRow(MR.strings.action_display_mode) {
         displayModes.map { (titleRes, mode) ->
-            FilterChip(
+            CinematicFilterChip(
                 selected = displayGridMode == mode,
                 onClick = { displayGridModeChange(mode) },
-                label = { Text(stringResource(titleRes)) },
+                label = stringResource(titleRes),
             )
         }
     }
@@ -246,7 +246,7 @@ private fun ColumnScope.SeasonDisplayPage(
                 stringResource(MR.strings.label_auto)
             },
             onChange = { displayGridModeSizeChange(it) },
-            pillColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+            pillColor = CinematicTokens.SurfaceContainerHighest,
         )
     } else {
         SliderItem(
@@ -259,7 +259,7 @@ private fun ColumnScope.SeasonDisplayPage(
                 stringResource(MR.strings.label_auto)
             },
             onChange = { displayGridModeSizeChange(it) },
-            pillColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+            pillColor = CinematicTokens.SurfaceContainerHighest,
         )
     }
 

@@ -367,6 +367,7 @@ class AnimeLibraryScreenModel(
                         } else {
                             ""
                         },
+                        sourceManager = sourceManager,
                     )
                 }
                 .groupBy { it.libraryAnime.category }

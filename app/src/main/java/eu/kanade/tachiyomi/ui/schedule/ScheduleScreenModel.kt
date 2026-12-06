@@ -153,7 +153,7 @@ class ScheduleScreenModel(
 
             val label = when (offset) {
                 0 -> "Today"
-                1 -> "Tomorrow"
+                1 -> "Tmrw"
                 else -> date.format(dayOfWeekFormatter)
             }
             val sublabel = date.format(sublabelFormatter)
