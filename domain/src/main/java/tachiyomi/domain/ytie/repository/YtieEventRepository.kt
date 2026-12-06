@@ -1,0 +1,69 @@
+package tachiyomi.domain.ytie.repository
+
+import kotlinx.coroutines.flow.Flow
+import tachiyomi.domain.ytie.model.AnimeBehaviouralFeatures
+import tachiyomi.domain.ytie.model.EpisodeBehaviouralFeatures
+import tachiyomi.domain.ytie.model.EpisodeTimeline
+import tachiyomi.domain.ytie.model.PlaybackSessionRecord
+import tachiyomi.domain.ytie.model.SessionBehaviouralFeatures
+import tachiyomi.domain.ytie.model.YtieAnimeAggregateRecord
+import tachiyomi.domain.ytie.model.YtieAppSessionRecord
+import tachiyomi.domain.ytie.model.YtieEventEnvelope
+import tachiyomi.domain.ytie.model.YtieEventType
+import tachiyomi.domain.ytie.model.YtieExportDocument
+import tachiyomi.domain.ytie.model.YtieStorageStats
+
+interface YtieEventRepository {
+
+    suspend fun recordEvents(events: List<YtieEventEnvelope>): Int
+
+    suspend fun upsertAppSession(session: YtieAppSessionRecord)
+
+    suspend fun getAppSession(sessionId: String): YtieAppSessionRecord?
+
+    suspend fun getLatestAppSession(): YtieAppSessionRecord?
+
+    suspend fun getAllAppSessions(limit: Int = 500): List<YtieAppSessionRecord>
+
+    suspend fun savePlaybackSessionAndUpdateTimeline(session: PlaybackSessionRecord): EpisodeTimeline
+
+    suspend fun getEventsForAnime(canonicalAnimeKey: String, limit: Int = 2000): List<YtieEventEnvelope>
+
+    suspend fun getEventsForLocalAnime(localAnimeId: Long, limit: Int = 2000): List<YtieEventEnvelope>
+
+    suspend fun getEventsByType(eventType: YtieEventType, limit: Int = 2000): List<YtieEventEnvelope>
+
+    suspend fun getRecentEvents(limit: Int = 500): List<YtieEventEnvelope>
+
+    suspend fun getPlaybackSessionsForAnime(canonicalAnimeKey: String): List<PlaybackSessionRecord>
+
+    suspend fun getPlaybackSessionsForEpisode(episodeKey: String): List<PlaybackSessionRecord>
+
+    suspend fun getTimelinesForAnime(canonicalAnimeKey: String): List<EpisodeTimeline>
+
+    suspend fun getTimelinesForEpisode(episodeKey: String): List<EpisodeTimeline>
+
+    suspend fun getAnimeAggregate(canonicalAnimeKey: String): YtieAnimeAggregateRecord?
+
+    suspend fun getAllAnimeAggregates(): List<YtieAnimeAggregateRecord>
+
+    suspend fun getStorageStats(): YtieStorageStats
+
+    fun subscribeStorageStats(): Flow<YtieStorageStats>
+
+    suspend fun buildExportDocument(deviceId: String): YtieExportDocument
+
+    suspend fun pruneRawEventsOlderThan(cutoffUtcMs: Long): Long
+
+    suspend fun deleteBehaviouralDataForAnime(canonicalAnimeKey: String, localAnimeId: Long? = null)
+
+    suspend fun clearAllBehaviouralData()
+
+    suspend fun importLegacyDataIfNeeded(nowUtcMs: Long): Int
+
+    suspend fun getAnimeFeatures(canonicalAnimeKey: String): AnimeBehaviouralFeatures?
+
+    suspend fun getEpisodeFeatures(episodeKey: String): EpisodeBehaviouralFeatures?
+
+    suspend fun getSessionFeatures(appSessionId: String): SessionBehaviouralFeatures?
+}
