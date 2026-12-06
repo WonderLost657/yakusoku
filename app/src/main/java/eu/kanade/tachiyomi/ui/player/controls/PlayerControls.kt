@@ -369,7 +369,7 @@ fun PlayerControls(
                         size = 40.dp,
                         iconSize = 20.dp,
                         tint = CinematicTokens.TextPrimary,
-                        containerColor = CinematicTokens.SurfaceContainerHighest.copy(alpha = 0.6f),
+                        containerColor = CinematicTokens.SurfaceContainerLowest.copy(alpha = 0.78f),
                         border = BorderStroke(1.dp, CinematicTokens.SubtleBorder.copy(alpha = 0.7f)),
                     )
                 }

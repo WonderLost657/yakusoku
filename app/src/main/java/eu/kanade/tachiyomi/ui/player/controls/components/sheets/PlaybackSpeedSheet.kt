@@ -26,8 +26,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -38,6 +36,8 @@ import androidx.compose.ui.Modifier
 import eu.kanade.presentation.player.components.PlayerSheet
 import eu.kanade.presentation.player.components.SliderItem
 import eu.kanade.presentation.player.components.SwitchPreference
+import eu.kanade.presentation.theme.CinematicFilterChip
+import eu.kanade.presentation.theme.CinematicTextButton
 import eu.kanade.presentation.theme.CinematicTokens
 import eu.kanade.tachiyomi.ui.player.settings.AudioPreferences
 import eu.kanade.tachiyomi.ui.player.settings.PlayerPreferences
@@ -96,32 +96,31 @@ fun PlaybackSpeedSheet(
                 horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.extraSmall),
             ) {
                 presets.forEach { preset ->
-                    FilterChip(
+                    CinematicFilterChip(
                         selected = speed == preset,
                         onClick = { onSpeedChange(preset) },
-                        label = { Text(stringResource(AYMR.strings.player_speed, preset)) },
+                        label = stringResource(AYMR.strings.player_speed, preset),
                     )
                 }
             }
             Row(Modifier.padding(horizontal = MaterialTheme.padding.medium)) {
-                TextButton(
+                CinematicTextButton(
+                    text = stringResource(
+                        if (matchingPresets.isEmpty()) AYMR.strings.player_save_speed_preset
+                        else AYMR.strings.player_remove_speed_preset,
+                    ),
                     onClick = {
                         presetPreference.set(
                             if (matchingPresets.isEmpty()) storedPresets + currentPreset.toString()
                             else storedPresets - matchingPresets,
                         )
                     },
-                ) {
-                    Text(
-                        stringResource(
-                            if (matchingPresets.isEmpty()) AYMR.strings.player_save_speed_preset
-                            else AYMR.strings.player_remove_speed_preset,
-                        ),
-                    )
-                }
-                TextButton(onClick = { presetPreference.delete() }) {
-                    Text(stringResource(AYMR.strings.player_reset_speed_presets))
-                }
+                )
+                CinematicTextButton(
+                    text = stringResource(AYMR.strings.player_reset_speed_presets),
+                    onClick = { presetPreference.delete() },
+                    contentColor = CinematicTokens.TextSecondary,
+                )
             }
             HorizontalDivider(color = CinematicTokens.SubtleBorder)
             val pitchCorrection by audioPreferences.enablePitchCorrection().collectAsState()
@@ -148,20 +147,19 @@ fun PlaybackSpeedSheet(
                     .padding(horizontal = MaterialTheme.padding.medium),
                 horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.small),
             ) {
-                TextButton(
+                CinematicTextButton(
+                    text = stringResource(AYMR.strings.player_sheets_speed_make_default),
                     modifier = Modifier.weight(1f),
                     onClick = { preferences.playerSpeed().set(speed) },
-                ) {
-                    Text(text = stringResource(AYMR.strings.player_sheets_speed_make_default))
-                }
-                TextButton(
+                )
+                CinematicTextButton(
+                    text = stringResource(MR.strings.action_reset),
                     onClick = {
                         preferences.playerSpeed().delete()
                         onSpeedChange(1f)
                     },
-                ) {
-                    Text(stringResource(MR.strings.action_reset))
-                }
+                    contentColor = CinematicTokens.TextSecondary,
+                )
             }
         }
     }

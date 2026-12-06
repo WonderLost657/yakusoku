@@ -109,7 +109,7 @@ fun BottomRightPlayerControls(
                 size = CinematicTokens.CompactIconSurface,
                 iconSize = 18.dp,
                 tint = CinematicTokens.TextPrimary,
-                containerColor = CinematicTokens.SurfaceContainerHighest.copy(alpha = 0.5f),
+                containerColor = CinematicTokens.SurfaceContainerLowest.copy(alpha = 0.78f),
                 border = BorderStroke(1.dp, CinematicTokens.SubtleBorder.copy(alpha = 0.7f)),
             )
         }
@@ -121,7 +121,7 @@ fun BottomRightPlayerControls(
             size = CinematicTokens.CompactIconSurface,
             iconSize = 18.dp,
             tint = CinematicTokens.TextPrimary,
-            containerColor = CinematicTokens.SurfaceContainerHighest.copy(alpha = 0.5f),
+            containerColor = CinematicTokens.SurfaceContainerLowest.copy(alpha = 0.78f),
             border = BorderStroke(1.dp, CinematicTokens.SubtleBorder.copy(alpha = 0.7f)),
         )
 
@@ -135,7 +135,7 @@ fun BottomRightPlayerControls(
                         onEpisodesClick()
                     },
                 shape = CinematicTokens.ShapePill,
-                color = CinematicTokens.SurfaceContainerHighest.copy(alpha = 0.65f),
+                color = CinematicTokens.SurfaceContainerLowest.copy(alpha = 0.78f),
                 border = BorderStroke(1.dp, CinematicTokens.SubtleBorder.copy(alpha = 0.7f)),
             ) {
                 Row(
