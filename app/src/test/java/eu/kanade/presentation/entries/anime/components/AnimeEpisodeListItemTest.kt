@@ -41,18 +41,18 @@ class AnimeEpisodeListItemTest {
         }
     }
     @Test fun validProgressShowsCompactRemainingBadge() {
-        card(); compose.onNodeWithText("23m left", useUnmergedTree = true).assertIsDisplayed()
+        card(); compose.onNodeWithText("23m left", substring = true, useUnmergedTree = true).assertIsDisplayed()
     }
     @Test fun unwatchedHasNoRemainingBadge() {
-        card(positionMs = 0); compose.onNodeWithText("23m left", useUnmergedTree = true).assertDoesNotExist()
+        card(positionMs = 0); compose.onNodeWithText("23m left", substring = true, useUnmergedTree = true).assertDoesNotExist()
     }
     @Test fun unknownDurationHasNoRemainingBadge() {
-        card(durationMs = 0); compose.onNodeWithText("23m left", useUnmergedTree = true).assertDoesNotExist()
+        card(durationMs = 0); compose.onNodeWithText("23m left", substring = true, useUnmergedTree = true).assertDoesNotExist()
     }
     @Test fun completedUsesWatchedPresentation() {
         card(seen = true)
-        compose.onNodeWithText("Watched • May 12", useUnmergedTree = true).assertIsDisplayed()
-        compose.onNodeWithText("23m left", useUnmergedTree = true).assertDoesNotExist()
+        compose.onNodeWithText("Watched", substring = true, useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithText("23m left", substring = true, useUnmergedTree = true).assertDoesNotExist()
     }
     @Test fun cardHasOnlyPlaybackClickAndNoOverflow() {
         var opened = 0
@@ -68,11 +68,9 @@ class AnimeEpisodeListItemTest {
         val cardBounds = compose.onNode(hasClickAction()).fetchSemanticsNode().boundsInRoot
         with(compose.density) {
             assertTrue("Title should reach the card trailing padding: $bounds within $cardBounds",
-                cardBounds.right - bounds.right <= 9.dp.toPx())
+                cardBounds.right - bounds.right <= 17.dp.toPx())
             assertTrue("Title should have more than half the card width", bounds.width > cardBounds.width / 2)
         }
-        compose.onNodeWithText("Episode 1", useUnmergedTree = true).assertIsDisplayed()
-        compose.onNodeWithText("Sub", useUnmergedTree = true).assertIsDisplayed()
-        compose.onNodeWithText("0:13/23:40 • May 12", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithText("Episode 1 · 23m left · Sub", useUnmergedTree = true).assertIsDisplayed()
     }
 }

@@ -11,6 +11,7 @@ import cafe.adriel.voyager.navigator.Navigator
 import eu.kanade.domain.auth.model.AuthState
 import eu.kanade.domain.auth.service.AuthManager
 import eu.kanade.domain.auth.service.AuthPreferences
+import eu.kanade.domain.sync.SyncPreferences
 import io.mockk.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.*
@@ -53,12 +54,12 @@ class Milestone35A1Test {
         compose.waitForIdle()
 
         compose.onNodeWithText("Sign in with Google").assertIsDisplayed()
-        compose.onNodeWithText("Sign in with Email").assertIsDisplayed()
+        compose.onNodeWithText("Sign in with email").assertIsDisplayed()
 
         compose.onNodeWithText("Sign in with Google").performClick()
         assertTrue(googleClicked)
 
-        compose.onNodeWithText("Sign in with Email").performClick()
+        compose.onNodeWithText("Sign in with email").performClick()
         assertTrue(emailClicked)
     }
 
@@ -67,6 +68,7 @@ class Milestone35A1Test {
         val manager = mockk<AuthManager>()
         every { manager.state } returns MutableStateFlow(AuthState.Guest)
         Injekt.addSingleton(manager)
+        Injekt.addSingleton(SyncPreferences(InMemoryPreferenceStore()))
 
         lateinit var navigator: Navigator
 
@@ -84,7 +86,7 @@ class Milestone35A1Test {
         }
         compose.waitForIdle()
 
-        compose.onNodeWithText("Sign in with Email").performClick()
+        compose.onNodeWithText("Sign in with email").performClick()
         compose.waitForIdle()
 
         assertTrue(navigator.lastItem is FirebaseEmailAuthScreen)
@@ -96,6 +98,7 @@ class Milestone35A1Test {
         val manager = mockk<AuthManager>()
         every { manager.state } returns MutableStateFlow(AuthState.Guest)
         Injekt.addSingleton(manager)
+        Injekt.addSingleton(SyncPreferences(InMemoryPreferenceStore()))
 
         lateinit var navigator: Navigator
 
@@ -137,7 +140,7 @@ class Milestone35A1Test {
         compose.waitForIdle()
 
         compose.onNodeWithText("Sign in with Email").assertIsDisplayed()
-        compose.onNodeWithText("Email Address").assertIsDisplayed()
+        compose.onNodeWithText("Email address").assertIsDisplayed()
         compose.onNodeWithText("Password").assertIsDisplayed()
         compose.onNodeWithText("Forgot Password?").assertIsDisplayed()
 

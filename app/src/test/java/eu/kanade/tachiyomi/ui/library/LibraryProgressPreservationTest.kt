@@ -28,7 +28,7 @@ import cafe.adriel.voyager.core.annotation.InternalVoyagerApi
 
 @OptIn(ExperimentalCoroutinesApi::class, InternalVoyagerApi::class)
 class LibraryProgressPreservationTest {
-    private class Harness {
+    private class Harness(val mainDispatcher: TestDispatcher) {
         val holder = "saved-library-test-${java.util.UUID.randomUUID()}"
         val preferences = LibraryPreferences(InMemoryPreferenceStore())
         val library = MutableStateFlow(listOf(
@@ -57,13 +57,20 @@ class LibraryProgressPreservationTest {
                 source, mockk(relaxed = true), trackers) }
         }
         suspend fun ready(predicate: () -> Boolean = { !model.state.value.isLoading }) {
-            withTimeout(5000) { while (!predicate()) delay(10) }
+            withTimeout(5000) {
+                while (!predicate()) {
+                    mainDispatcher.scheduler.advanceTimeBy(100)
+                    mainDispatcher.scheduler.runCurrent()
+                    delay(10)
+                }
+            }
         }
         fun titles() = model.state.value.getAnimelibItemsByPage(0).map { it.libraryAnime.anime.title }
     }
     private fun check(block: suspend (Harness) -> Unit) = runBlocking {
-        Dispatchers.setMain(UnconfinedTestDispatcher())
-        val h = Harness()
+        val mainDispatcher = UnconfinedTestDispatcher()
+        Dispatchers.setMain(mainDispatcher)
+        val h = Harness(mainDispatcher)
         try { h.ready(); block(h) } finally { ScreenModelStore.onDisposeNavigator(h.holder); Dispatchers.resetMain() }
     }
     @Test fun `saved library loads directly and real search filters saved anime`() = check { h ->

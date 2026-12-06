@@ -47,8 +47,11 @@ import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
@@ -254,79 +257,89 @@ class AnimeDetailsMetadataAndSourceTest {
 
     @Test
     fun `anime-card navigation in HomeScreenModel opens AnimeScreen directly`() = runTest(testDispatcher) {
-        val homeModel = HomeScreenModel(
-            sourceManager = mockSourceManager,
-            networkToLocalAnime = mockNetworkToLocalAnime,
-            updateAnime = mockUpdateAnime,
-            anilistMetadataService = mockAnilistMetadataService,
-            ioDispatcher = testDispatcher,
-            scope = this,
-        )
-        advanceUntilIdle()
+        val modelScope = CoroutineScope(testDispatcher + SupervisorJob())
+        try {
+            val homeModel = HomeScreenModel(
+                sourceManager = mockSourceManager,
+                networkToLocalAnime = mockNetworkToLocalAnime,
+                updateAnime = mockUpdateAnime,
+                anilistMetadataService = mockAnilistMetadataService,
+                ioDispatcher = testDispatcher,
+                scope = modelScope,
+            )
+            advanceUntilIdle()
 
-        val mediaItem = HomeMediaItem(
-            id = "anilist_12345",
-            title = "Test Anime",
-            coverUrl = "https://example.com/cover.jpg",
-            bannerUrl = null,
-            description = "Test description",
-            score = "8.5",
-            format = "TV",
-            year = "2024",
-            status = "RELEASING",
-            anilistId = 12345,
-        )
+            val mediaItem = HomeMediaItem(
+                id = "anilist_12345",
+                title = "Test Anime",
+                coverUrl = "https://example.com/cover.jpg",
+                bannerUrl = null,
+                description = "Test description",
+                score = "8.5",
+                format = "TV",
+                year = "2024",
+                status = "RELEASING",
+                anilistId = 12345,
+            )
 
-        val localAnime = mockk<Anime>(relaxed = true)
-        every { localAnime.id } returns 555L
-        coEvery { mockNetworkToLocalAnime.await(any()) } returns localAnime
+            val localAnime = mockk<Anime>(relaxed = true)
+            every { localAnime.id } returns 555L
+            coEvery { mockNetworkToLocalAnime.await(any()) } returns localAnime
 
-        val mockNavigator = mockk<cafe.adriel.voyager.navigator.Navigator>(relaxed = true)
-        homeModel.resolveAndOpenAnime(mediaItem, mockNavigator)
-        advanceUntilIdle()
+            val mockNavigator = mockk<cafe.adriel.voyager.navigator.Navigator>(relaxed = true)
+            homeModel.resolveAndOpenAnime(mediaItem, mockNavigator)
+            advanceUntilIdle()
 
-        val screenSlot = slot<AnimeScreen>()
-        coVerify(exactly = 1) { mockNavigator.push(capture(screenSlot)) }
-        assertNotNull(screenSlot.captured)
+            val screenSlot = slot<AnimeScreen>()
+            coVerify(exactly = 1) { mockNavigator.push(capture(screenSlot)) }
+            assertNotNull(screenSlot.captured)
+        } finally {
+            modelScope.cancel()
+        }
     }
 
     @Test
     fun `anime-card navigation in SearchScreenModel opens AnimeScreen directly`() = runTest(testDispatcher) {
-        val searchModel = SearchScreenModel(
-            initialQuery = "",
-            anilistMetadataService = mockAnilistMetadataService,
-            sourceManager = mockSourceManager,
-            networkToLocalAnime = mockNetworkToLocalAnime,
-            updateAnime = mockUpdateAnime,
-            ioDispatcher = testDispatcher,
-            scope = this,
-        )
-        advanceUntilIdle()
+        val modelScope = CoroutineScope(testDispatcher + SupervisorJob())
+        try {
+            val searchModel = SearchScreenModel(
+                initialQuery = "",
+                anilistMetadataService = mockAnilistMetadataService,
+                sourceManager = mockSourceManager,
+                networkToLocalAnime = mockNetworkToLocalAnime,
+                updateAnime = mockUpdateAnime,
+                ioDispatcher = testDispatcher,
+                scope = modelScope,
+            )
+            advanceUntilIdle()
 
-        val mediaItem = HomeMediaItem(
-            id = "anilist_67890",
-            title = "Search Anime Title",
-            coverUrl = "https://example.com/cover2.jpg",
-            bannerUrl = null,
-            description = null,
-            score = null,
-            format = null,
-            year = null,
-            status = null,
-            anilistId = 67890,
-        )
+            val mediaItem = HomeMediaItem(
+                id = "anilist_67890",
+                title = "Search Anime Title",
+                coverUrl = "https://example.com/cover2.jpg",
+                bannerUrl = null,
+                description = null,
+                score = null,
+                format = null,
+                year = null,
+                status = null,
+                anilistId = 67890,
+            )
 
-        val localAnime = mockk<Anime>(relaxed = true)
-        every { localAnime.id } returns 666L
-        coEvery { mockNetworkToLocalAnime.await(any()) } returns localAnime
+            val localAnime = mockk<Anime>(relaxed = true)
+            every { localAnime.id } returns 666L
+            coEvery { mockNetworkToLocalAnime.await(any()) } returns localAnime
 
-        val mockNavigator = mockk<cafe.adriel.voyager.navigator.Navigator>(relaxed = true)
-        searchModel.resolveAndOpenAnime(mediaItem, mockNavigator)
-        advanceUntilIdle()
+            val mockNavigator = mockk<cafe.adriel.voyager.navigator.Navigator>(relaxed = true)
+            searchModel.resolveAndOpenAnime(mediaItem, mockNavigator)
+            advanceUntilIdle()
 
-        val screenSlot = slot<AnimeScreen>()
-        coVerify(exactly = 1) { mockNavigator.push(capture(screenSlot)) }
-        assertNotNull(screenSlot.captured)
+            val screenSlot = slot<AnimeScreen>()
+            coVerify(exactly = 1) { mockNavigator.push(capture(screenSlot)) }
+            assertNotNull(screenSlot.captured)
+        } finally {
+            modelScope.cancel()
+        }
     }
 
     @Test

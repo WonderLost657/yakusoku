@@ -62,7 +62,7 @@ class SavedLibraryUiTest {
         var resumed: ContinueWatchingItem? = null
         compose.setContent { MaterialTheme { ContinueWatchingRail(listOf(item), {}, { resumed = it }) } }
         compose.onNodeWithText("History", ignoreCase = true).assertDoesNotExist()
-        compose.onNodeWithContentDescription("Resume").performClick()
+        compose.onNodeWithContentDescription("Resume episode").performClick()
         assertEquals(item, resumed)
         assertEquals(360L, resumed?.lastSecond)
         assertEquals(0.25f, resumed?.progressPercent)
