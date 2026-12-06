@@ -38,6 +38,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.LocalContentColor
@@ -358,20 +359,36 @@ fun PlayerControls(
                     enter = fadeIn(playerControlsEnterAnimationSpec(motion)),
                     exit = fadeOut(playerControlsExitAnimationSpec(motion)),
                     modifier = Modifier.constrainAs(unlockControlsButton) {
-                        top.linkTo(parent.top, spacing.medium)
+                        bottom.linkTo(parent.bottom, spacing.medium)
                         start.linkTo(parent.start, spacing.medium)
                     },
                 ) {
-                    CinematicIconButton(
-                        icon = Icons.Filled.Lock,
-                        contentDescription = "Unlock Controls",
+                    androidx.compose.material3.Surface(
                         onClick = { viewModel.unlockControls() },
-                        size = 40.dp,
-                        iconSize = 20.dp,
-                        tint = CinematicTokens.TextPrimary,
-                        containerColor = CinematicTokens.SurfaceContainerLowest.copy(alpha = 0.78f),
-                        border = BorderStroke(1.dp, CinematicTokens.SubtleBorder.copy(alpha = 0.7f)),
-                    )
+                        shape = CinematicTokens.ShapePill,
+                        color = CinematicTokens.Canvas.copy(alpha = 0.86f),
+                        border = BorderStroke(1.dp, CinematicTokens.Divider),
+                    ) {
+                        androidx.compose.foundation.layout.Row(
+                            modifier = Modifier
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp),
+                        ) {
+                            androidx.compose.material3.Icon(
+                                imageVector = Icons.Filled.Lock,
+                                contentDescription = "Unlock Controls",
+                                tint = CinematicTokens.AccentGold,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            androidx.compose.material3.Text(
+                                text = "Locked",
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    color = CinematicTokens.TextSecondary,
+                                ),
+                            )
+                        }
+                    }
                 }
                 AnimatedVisibility(
                     visible =
@@ -726,6 +743,7 @@ fun PlayerControls(
             onOpenPanel = viewModel::showPanel,
             onDismissRequest = { viewModel.showSheet(Sheets.None) },
             dismissSheet = dismissSheet,
+            onSwitchSheet = viewModel::showSheet,
         )
         val panel by viewModel.panelShown.collectAsState()
         PlayerPanels(
@@ -755,9 +773,18 @@ fun PlayerControls(
         )
 
         val streamSelector by viewModel.streamSelector.collectAsState()
+        val selectorAnimeTitle by viewModel.animeTitle.collectAsState()
+        val selectorMediaTitle by viewModel.mediaTitle.collectAsState()
+        val selectorSubtitle = remember(selectorAnimeTitle, selectorMediaTitle) {
+            listOfNotNull(
+                selectorAnimeTitle.takeIf { it.isNotBlank() },
+                selectorMediaTitle.takeIf { it.isNotBlank() },
+            ).joinToString(", ").ifBlank { null }
+        }
         streamSelector?.let { selectorState ->
             StreamSelectorDialog(
                 state = selectorState,
+                episodeSubtitle = selectorSubtitle,
                 onSelect = viewModel::selectStreamVariant,
                 onConfirm = viewModel::confirmStreamSelection,
                 onRetry = viewModel::retryStreamSelection,

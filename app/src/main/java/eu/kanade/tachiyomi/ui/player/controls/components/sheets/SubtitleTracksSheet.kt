@@ -68,7 +68,7 @@ fun SubtitlesSheet(
                 actions = {
                     TextButton(
                         onClick = onOpenSubtitleSettings,
-                        colors = ButtonDefaults.textButtonColors(contentColor = CinematicTokens.PrimaryCoral),
+                        colors = ButtonDefaults.textButtonColors(contentColor = CinematicTokens.AccentGold),
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -80,7 +80,7 @@ fun SubtitlesSheet(
                     }
                     TextButton(
                         onClick = onOpenSubtitleDelay,
-                        colors = ButtonDefaults.textButtonColors(contentColor = CinematicTokens.PrimaryCoral),
+                        colors = ButtonDefaults.textButtonColors(contentColor = CinematicTokens.AccentGold),
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -146,8 +146,8 @@ fun SubtitleTrackRow(
             checked = selected > -1,
             onCheckedChange = null,
             colors = CheckboxDefaults.colors(
-                checkedColor = CinematicTokens.PrimaryCoral,
-                checkmarkColor = CinematicTokens.DeepMidnight,
+                checkedColor = CinematicTokens.AccentGold,
+                checkmarkColor = CinematicTokens.OnAccent,
                 uncheckedColor = CinematicTokens.TextSecondary,
             ),
         )
@@ -156,13 +156,13 @@ fun SubtitleTrackRow(
             modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
             style = CinematicTokens.BodyMediumStyle,
             fontWeight = if (selected >= 0) FontWeight.SemiBold else FontWeight.Normal,
-            color = if (selected > -1) CinematicTokens.PrimaryCoral else CinematicTokens.TextPrimary,
+            color = if (selected > -1) CinematicTokens.AccentGold else CinematicTokens.TextPrimary,
         )
         if (selected != -1) {
             Text(
                 text = "#${selected + 1}",
                 style = CinematicTokens.BodySmallStyle.copy(fontFeatureSettings = "tnum"),
-                color = CinematicTokens.PrimaryCoral,
+                color = CinematicTokens.AccentGold,
             )
         }
     }

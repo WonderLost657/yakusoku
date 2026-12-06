@@ -124,7 +124,7 @@ private fun AnimeSourceItem(
                 CinematicTextButton(
                     text = stringResource(MR.strings.latest),
                     onClick = { onClickItem(source, Listing.Latest) },
-                    contentColor = CinematicTokens.PrimaryCoral,
+                    contentColor = CinematicTokens.AccentGold,
                 )
             }
             AnimeSourcePinButton(
@@ -171,7 +171,7 @@ private fun AnimeSourcePinButton(
     onClick: () -> Unit,
 ) {
     val icon = if (isPinned) Icons.Filled.PushPin else Icons.Outlined.PushPin
-    val tint = if (isPinned) CinematicTokens.PrimaryCoral else CinematicTokens.TextSecondary
+    val tint = if (isPinned) CinematicTokens.AccentGold else CinematicTokens.TextSecondary
     val description = if (isPinned) MR.strings.action_unpin else MR.strings.action_pin
     IconButton(onClick = onClick) {
         Icon(

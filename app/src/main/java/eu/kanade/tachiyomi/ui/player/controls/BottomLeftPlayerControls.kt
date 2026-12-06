@@ -71,25 +71,25 @@ fun BottomLeftPlayerControls(
         // Authoritative Stitch Lock Screen Pill
         Surface(
             modifier = Modifier
-                .clip(CinematicTokens.ShapePill)
+                .clip(CinematicTokens.ShapeCard)
                 .clickable {
                     clickEvent()
                     onLockControls()
                 },
-            shape = CinematicTokens.ShapePill,
-            color = CinematicTokens.SurfaceContainerLowest.copy(alpha = 0.78f),
-            border = BorderStroke(1.dp, CinematicTokens.SubtleBorder.copy(alpha = 0.7f)),
+            shape = CinematicTokens.ShapeCard,
+            color = CinematicTokens.Surface.copy(alpha = 0.88f),
+            border = BorderStroke(1.dp, CinematicTokens.Divider),
         ) {
             Row(
-                modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Icon(
                     imageVector = Icons.Default.LockOpen,
                     contentDescription = "Lock",
-                    tint = CinematicTokens.TextSecondary,
-                    modifier = Modifier.size(17.dp),
+                    tint = CinematicTokens.AccentGold,
+                    modifier = Modifier.size(16.dp),
                 )
                 Text(
                     text = "Lock",

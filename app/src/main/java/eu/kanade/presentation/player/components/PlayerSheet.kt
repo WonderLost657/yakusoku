@@ -35,17 +35,23 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.ZeroCornerSize
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
@@ -75,25 +81,28 @@ import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
-private val sheetAnimationSpec = tween<Float>(200)
+private val sheetAnimationSpec = tween<Float>(160)
+
+val LocalPlayerSheetTabs = compositionLocalOf<(@Composable () -> Unit)?> { null }
 
 @Composable
 fun PlayerSheet(
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier,
-    tonalElevation: Dp = 1.dp,
+    tonalElevation: Dp = 0.dp,
     dismissEvent: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
     val latestOnDismissRequest by rememberUpdatedState(onDismissRequest)
-    val maxWidth = if (LocalConfiguration.current.orientation == ORIENTATION_LANDSCAPE) {
-        420.dp
+    val isLandscape = LocalConfiguration.current.orientation == ORIENTATION_LANDSCAPE
+    val maxWidth = 420.dp
+    val maxHeight = if (isLandscape) {
+        LocalConfiguration.current.screenHeightDp.dp
     } else {
-        420.dp
+        LocalConfiguration.current.screenHeightDp.dp * .92f
     }
-    val maxHeight = LocalConfiguration.current.screenHeightDp.dp * .95f
 
     var backgroundAlpha by remember { mutableFloatStateOf(0f) }
     val alpha by animateFloatAsState(
@@ -137,7 +146,7 @@ fun PlayerSheet(
                 onClick = internalOnDismissRequest,
             )
             .fillMaxSize()
-            .background(Color.Black.copy(alpha))
+            .background(CinematicTokens.Canvas.copy(alpha = alpha))
             .onSizeChanged {
                 val anchors = DraggableAnchors {
                     0 at 0f
@@ -145,11 +154,12 @@ fun PlayerSheet(
                 }
                 anchoredDraggableState.updateAnchors(anchors)
             },
-        contentAlignment = Alignment.BottomCenter,
+        contentAlignment = if (isLandscape) Alignment.CenterEnd else Alignment.BottomCenter,
     ) {
         Surface(
             modifier = Modifier
                 .sizeIn(maxWidth = maxWidth, maxHeight = maxHeight)
+                .then(if (isLandscape) Modifier.fillMaxHeight() else Modifier.fillMaxWidth())
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
@@ -178,17 +188,28 @@ fun PlayerSheet(
                     WindowInsets.systemBars
                         .only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
                 ),
-            shape = MaterialTheme.shapes.extraLarge.copy(bottomEnd = ZeroCornerSize, bottomStart = ZeroCornerSize),
-            color = CinematicTokens.GlassElevated,
-            border = BorderStroke(1.dp, CinematicTokens.glassElevatedBorder()),
-            tonalElevation = tonalElevation,
+            shape = if (isLandscape) {
+                RoundedCornerShape(topStart = 16.dp, bottomStart = 16.dp)
+            } else {
+                RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)
+            },
+            color = CinematicTokens.Surface,
+            border = BorderStroke(1.dp, CinematicTokens.Divider),
+            tonalElevation = 0.dp,
             content = {
                 BackHandler(
                     enabled = anchoredDraggableState.targetValue == 0,
                     onBack = internalOnDismissRequest,
                 )
+                val headerTabs = LocalPlayerSheetTabs.current
                 Column {
-                    CinematicBottomSheetDragHandle(modifier = Modifier.align(Alignment.CenterHorizontally))
+                    if (!isLandscape) {
+                        CinematicBottomSheetDragHandle(modifier = Modifier.align(Alignment.CenterHorizontally))
+                    }
+                    if (headerTabs != null) {
+                        headerTabs()
+                        HorizontalDivider(color = CinematicTokens.Divider)
+                    }
                     content()
                 }
             },

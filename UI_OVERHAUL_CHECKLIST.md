@@ -17,12 +17,12 @@ Streaming-only scope: exclude episode download buttons, indicators, queues, down
 | 06 | Library (`bf2cfde6bea14fa7bc6a9cd4a0ae73a3`) | Group 2 | implemented | pending | verified (unit) | - | Status filter mapping vs custom categories |
 | 07 | Library — Selection & Bulk Management (`b85bae9fcdbf4f11874838c8805cae39`) | Group 2 | implemented | pending | verified (unit) | - | Bulk watch-status mutation vs categories |
 | 08 | Schedule (`1817fef146a64a849cfddacfb5b19d57`) | Group 2 | implemented | pending | verified (unit) | - | - |
-| 09 | Video Player — Controls Visible (`a0bb9eab6b5e4c82a1285d070f81e5a2`) | Group 3 | pending | pending | pending | - | - |
-| 10 | Video Player — Hidden, Buffering & Error (`91d6268d6aa243e4b692e179c27a614c`) | Group 3 | pending | pending | pending | - | - |
-| 11 | Video Player — Track & Settings Sheets (`7ae05b2666044f69ba11e61873cac298`) | Group 3 | pending | pending | pending | - | - |
-| 12 | Pre-playback Stream Selector — Ready & Resolving (`12402f26ad3841c4800fc75238706e0c`) | Group 3 | pending | pending | pending | - | - |
-| 13 | Pre-playback Stream Selector — Empty, Error & Retry (`e7a6093a0a5d40d68acbbc2fb0a99fa7`) | Group 3 | pending | pending | pending | - | - |
-| 14 | Source Selection (`46d0f0875a1f49238a0e00064738da38`) | Group 3 | pending | pending | pending | - | - |
+| 09 | Video Player — Controls Visible (`a0bb9eab6b5e4c82a1285d070f81e5a2`) | Group 3 | implemented | pending | verified (unit) | - | - |
+| 10 | Video Player — Hidden, Buffering & Error (`91d6268d6aa243e4b692e179c27a614c`) | Group 3 | implemented | pending | verified (unit) | - | - |
+| 11 | Video Player — Track & Settings Sheets (`7ae05b2666044f69ba11e61873cac298`) | Group 3 | implemented | pending | verified (unit) | - | - |
+| 12 | Pre-playback Stream Selector — Ready & Resolving (`12402f26ad3841c4800fc75238706e0c`) | Group 3 | implemented | pending | verified (unit) | - | - |
+| 13 | Pre-playback Stream Selector — Empty, Error & Retry (`e7a6093a0a5d40d68acbbc2fb0a99fa7`) | Group 3 | implemented | pending | verified (unit) | - | - |
+| 14 | Source Selection (`46d0f0875a1f49238a0e00064738da38`) | Group 3 | implemented | pending | verified (unit) | - | - |
 | 15 | You — Personal Hub (`9fc873537fbb4b8986e9a2c6daa2d15b`) | Group 4 | pending | pending | pending | - | - |
 | 16 | Taste Profile (`4648a720560e461882c5998981cdd0bc`) | Group 4 | pending | pending | pending | - | Boosted/muted genre & theme editors unsupported |
 | 17 | Watch History (`c561a1264091440390a395c596cbcffb`) | Group 4 | pending | pending | pending | - | - |

@@ -121,7 +121,7 @@ fun QualitySheet(
                     contentAlignment = Alignment.Center,
                 ) {
                     CircularProgressIndicator(
-                        color = CinematicTokens.PrimaryCoral,
+                        color = CinematicTokens.AccentGold,
                     )
                 }
             }
@@ -436,10 +436,9 @@ private fun VideoText(
 ) {
     Text(
         text = video.videoTitle,
-        fontStyle = if (selected) FontStyle.Italic else FontStyle.Normal,
-        fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Normal,
+        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
         style = MaterialTheme.typography.bodyMedium,
-        color = if (selected) CinematicTokens.PrimaryCoral else CinematicTokens.TextPrimary,
+        color = if (selected) CinematicTokens.AccentGold else CinematicTokens.TextPrimary,
         maxLines = 6,
         overflow = TextOverflow.Ellipsis,
         modifier = modifier

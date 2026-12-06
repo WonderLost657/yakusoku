@@ -64,7 +64,7 @@ fun AudioTracksSheet(
                 actions = {
                     TextButton(
                         onClick = onOpenDelayPanel,
-                        colors = ButtonDefaults.textButtonColors(contentColor = CinematicTokens.PrimaryCoral),
+                        colors = ButtonDefaults.textButtonColors(contentColor = CinematicTokens.AccentGold),
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -113,7 +113,7 @@ fun AudioTrackRow(
             selected = isSelected,
             onClick = null,
             colors = RadioButtonDefaults.colors(
-                selectedColor = CinematicTokens.PrimaryCoral,
+                selectedColor = CinematicTokens.AccentGold,
                 unselectedColor = CinematicTokens.TextSecondary,
             ),
         )
@@ -121,7 +121,7 @@ fun AudioTrackRow(
             title,
             style = CinematicTokens.BodyMediumStyle,
             fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-            color = if (isSelected) CinematicTokens.PrimaryCoral else CinematicTokens.TextPrimary,
+            color = if (isSelected) CinematicTokens.AccentGold else CinematicTokens.TextPrimary,
         )
     }
 }

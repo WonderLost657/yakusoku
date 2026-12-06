@@ -16,7 +16,9 @@
 
 package eu.kanade.tachiyomi.ui.player.controls.components.dialogs
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -33,14 +35,15 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.RadioButton
-import androidx.compose.material3.RadioButtonDefaults
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import eu.kanade.presentation.theme.CinematicCircularProgressIndicator
 import androidx.compose.material3.Text
@@ -48,8 +51,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -76,6 +81,7 @@ fun StreamSelectorDialog(
     onConfirm: () -> Unit,
     onRetry: () -> Unit,
     onDismissRequest: () -> Unit,
+    episodeSubtitle: String? = null,
 ) {
     Dialog(
         onDismissRequest = onDismissRequest,
@@ -87,28 +93,71 @@ fun StreamSelectorDialog(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color.Black.copy(alpha = 0.55f)),
+                .background(CinematicTokens.Canvas.copy(alpha = 0.80f)),
             contentAlignment = Alignment.Center,
         ) {
             Surface(
                 modifier = Modifier
-                    .padding(24.dp)
+                    .padding(20.dp)
                     .widthIn(max = 460.dp)
                     .fillMaxWidth()
-                    .heightIn(max = 560.dp),
-                shape = CinematicTokens.ShapeMedium,
-                color = CinematicTokens.SurfaceContainer,
+                    .heightIn(max = 580.dp),
+                shape = RoundedCornerShape(12.dp),
+                color = CinematicTokens.Surface,
+                border = BorderStroke(1.dp, CinematicTokens.Divider),
+                shadowElevation = 0.dp,
             ) {
-                Column(Modifier.padding(20.dp)) {
-                    Text(
-                        text = stringResource(
-                            if (state is StreamSelectorUiState.Failed) AYMR.strings.player_unable_to_play
-                            else AYMR.strings.stream_selector_title,
-                        ),
-                        style = CinematicTokens.SectionHeadingStyle,
-                        color = CinematicTokens.TextPrimary,
-                    )
-                    androidx.compose.material3.HorizontalDivider(Modifier.padding(top = 12.dp), color = CinematicTokens.SubtleBorder)
+                Column {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp, vertical = 16.dp),
+                    ) {
+                        if (state is StreamSelectorUiState.Failed) {
+                            Row(
+                                verticalAlignment = Alignment.Top,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.WarningAmber,
+                                    contentDescription = null,
+                                    tint = CinematicTokens.AccentGold,
+                                    modifier = Modifier.padding(top = 2.dp).size(22.dp),
+                                )
+                                Text(
+                                    text = stringResource(
+                                        if (state.message.isNullOrBlank()) AYMR.strings.stream_selector_empty
+                                        else AYMR.strings.player_unable_to_play,
+                                    ),
+                                    style = MaterialTheme.typography.headlineSmall.copy(
+                                        color = CinematicTokens.TextPrimary,
+                                        fontWeight = FontWeight.SemiBold,
+                                    ),
+                                )
+                            }
+                        } else {
+                            Text(
+                                text = stringResource(AYMR.strings.stream_selector_title),
+                                style = MaterialTheme.typography.headlineSmall.copy(
+                                    color = CinematicTokens.TextPrimary,
+                                    fontWeight = FontWeight.SemiBold,
+                                ),
+                            )
+                            if (!episodeSubtitle.isNullOrBlank()) {
+                                Text(
+                                    text = episodeSubtitle,
+                                    style = MaterialTheme.typography.bodySmall.copy(
+                                        color = CinematicTokens.TextSecondary,
+                                        fontFeatureSettings = "tnum",
+                                    ),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.padding(top = 4.dp),
+                                )
+                            }
+                        }
+                    }
+                    HorizontalDivider(color = CinematicTokens.Divider)
 
                     when (state) {
                         StreamSelectorUiState.Resolving -> ResolvingContent()
@@ -135,18 +184,18 @@ private fun ResolvingContent() {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 24.dp),
+            .padding(horizontal = 20.dp, vertical = 24.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         CinematicCircularProgressIndicator(
             modifier = Modifier.size(22.dp),
             strokeWidth = 2.dp,
-            color = CinematicTokens.PrimaryCoral,
+            color = CinematicTokens.AccentGold,
         )
         Text(
             text = stringResource(AYMR.strings.stream_selector_resolving),
-            color = CinematicTokens.TextSecondary,
+            style = MaterialTheme.typography.bodyMedium.copy(color = CinematicTokens.TextPrimary),
         )
     }
 }
@@ -157,20 +206,28 @@ private fun FailedContent(
     onRetry: () -> Unit,
     onDismissRequest: () -> Unit,
 ) {
-    Column(Modifier.fillMaxWidth()) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(20.dp),
+    ) {
         Text(
             text = message?.takeIf { it.isNotBlank() }
                 ?.let { stringResource(AYMR.strings.stream_selector_failed, it) }
                 ?: stringResource(AYMR.strings.stream_selector_empty),
-            color = CinematicTokens.TextSecondary,
-            modifier = Modifier.padding(vertical = 12.dp),
+            style = MaterialTheme.typography.bodyMedium.copy(color = CinematicTokens.TextSecondary),
+            modifier = Modifier.padding(bottom = 20.dp),
         )
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.End,
+            horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             TextButton(onClick = onDismissRequest) {
-                Text(stringResource(AYMR.strings.stream_selector_cancel), color = CinematicTokens.TextSecondary)
+                Text(
+                    stringResource(AYMR.strings.stream_selector_cancel),
+                    color = CinematicTokens.TextSecondary,
+                )
             }
             eu.kanade.presentation.theme.CinematicPrimaryButton(
                 text = stringResource(AYMR.strings.stream_selector_retry),
@@ -201,13 +258,20 @@ private fun ColumnScope.ReadyContent(
             .selectableGroup()
             .weight(1f, fill = false),
     ) {
-        indexed.forEach { (group, entries) ->
+        indexed.forEachIndexed { groupIdx, (group, entries) ->
+            if (groupIdx > 0) {
+                item(key = "div-${group.name}") {
+                    HorizontalDivider(color = CinematicTokens.Divider)
+                }
+            }
             item(key = "header-${group.name}") {
                 Text(
                     text = groupLabel(group),
-                    style = CinematicTokens.AnimeTitleSmallStyle,
-                    color = CinematicTokens.TextSecondary,
-                    modifier = Modifier.padding(top = 16.dp, bottom = 4.dp),
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        color = CinematicTokens.TextSecondary,
+                        fontWeight = FontWeight.Medium,
+                    ),
+                    modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 4.dp),
                 )
             }
             items(
@@ -224,24 +288,32 @@ private fun ColumnScope.ReadyContent(
         }
     }
 
-    androidx.compose.material3.HorizontalDivider(Modifier.padding(top = 8.dp), color = CinematicTokens.SubtleBorder)
+    HorizontalDivider(color = CinematicTokens.Divider)
+    Text(
+        text = "Confirmed choice is remembered for this episode and source.",
+        style = MaterialTheme.typography.bodySmall.copy(color = CinematicTokens.TextSecondary),
+        modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
+    )
     Row(
-        modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 20.dp, end = 20.dp, bottom = 18.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         TextButton(onClick = onDismissRequest) {
-            Text(stringResource(AYMR.strings.stream_selector_cancel), color = CinematicTokens.TextSecondary)
+            Text(
+                stringResource(AYMR.strings.stream_selector_cancel),
+                color = CinematicTokens.TextSecondary,
+            )
         }
         eu.kanade.presentation.theme.CinematicPrimaryButton(
             text = stringResource(AYMR.strings.stream_selector_play),
             onClick = onConfirm,
             enabled = state.selectedIndex in state.variants.indices,
-            icon = Icons.Default.PlayArrow,
             modifier = Modifier.weight(1f),
         )
     }
-
 }
 
 @Composable
@@ -255,35 +327,56 @@ private fun VariantRow(
         modifier = Modifier
             .fillMaxWidth()
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
-            .heightIn(min = 48.dp)
-            .padding(vertical = 6.dp),
+            .heightIn(min = 52.dp)
+            .padding(horizontal = 20.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        RadioButton(
-            selected = selected,
-            onClick = null,
-            colors = RadioButtonDefaults.colors(selectedColor = CinematicTokens.PrimaryCoral),
-        )
-        Spacer(Modifier.size(8.dp))
         Column(Modifier.weight(1f)) {
             Text(
                 text = variant.video.videoTitle,
-                style = CinematicTokens.AnimeTitleSmallStyle,
-                color = CinematicTokens.TextPrimary,
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    color = CinematicTokens.TextPrimary,
+                    fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
+                    fontFeatureSettings = "tnum",
+                ),
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
-            val meta = listOfNotNull(
-                variantMeta(variant).takeIf { it.isNotEmpty() },
-                stringResource(AYMR.strings.stream_selector_recommended).takeIf { recommended },
-            ).joinToString(" • ")
-            if (meta.isNotEmpty()) {
+            if (recommended || variantMeta(variant).isNotEmpty()) {
+                val metaText = listOfNotNull(
+                    stringResource(AYMR.strings.stream_selector_recommended).takeIf { recommended },
+                    variantMeta(variant).takeIf { it.isNotEmpty() },
+                ).joinToString(" · ")
                 Text(
-                    text = meta,
-                    style = CinematicTokens.LabelTagStyle,
-                    color = CinematicTokens.TextSecondary,
+                    text = metaText,
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        color = if (recommended) CinematicTokens.AccentGold else CinematicTokens.TextSecondary,
+                        fontFeatureSettings = "tnum",
+                    ),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 2.dp),
+                )
+            }
+        }
+        Box(
+            modifier = Modifier
+                .size(20.dp)
+                .clip(CircleShape)
+                .border(
+                    width = if (selected) 2.dp else 1.dp,
+                    color = if (selected) CinematicTokens.AccentGold else CinematicTokens.Divider,
+                    shape = CircleShape,
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (selected) {
+                Box(
+                    modifier = Modifier
+                        .size(10.dp)
+                        .clip(CircleShape)
+                        .background(CinematicTokens.AccentGold),
                 )
             }
         }

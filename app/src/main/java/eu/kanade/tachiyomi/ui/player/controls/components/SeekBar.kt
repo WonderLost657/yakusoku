@@ -104,10 +104,10 @@ fun SeekbarWithTimers(
                 segments = markers,
                 modifier = Modifier.fillMaxWidth(),
                 colors = SeekerDefaults.seekerColors(
-                    progressColor = CinematicTokens.PrimaryCoral,
-                    thumbColor = CinematicTokens.PrimaryCoral,
-                    trackColor = Color.White.copy(alpha = 0.26f),
-                    readAheadColor = Color.White.copy(alpha = 0.48f),
+                    progressColor = CinematicTokens.AccentGold,
+                    thumbColor = CinematicTokens.TextPrimary,
+                    trackColor = Color.White.copy(alpha = 0.24f),
+                    readAheadColor = Color.White.copy(alpha = 0.45f),
                 ),
             )
         } else {

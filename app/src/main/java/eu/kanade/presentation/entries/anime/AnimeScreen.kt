@@ -39,7 +39,10 @@ import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Sort
@@ -59,8 +62,11 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.ui.semantics.Role
 import eu.kanade.presentation.theme.CinematicCircularProgressIndicator
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.draw.clip
@@ -604,6 +610,7 @@ private fun AnimeScreenSmallImpl(
                             availableSources = state.availableExtensionSources,
                             onSourceSelected = onSelectSource,
                             fallbackSourceName = remember { state.source.getNameForAnimeInfo() },
+                            animeTitle = state.anime.title,
                             modifier = Modifier.ignorePadding(offsetGridPaddingPx),
                         )
                     }
@@ -1009,6 +1016,7 @@ fun AnimeScreenLargeImpl(
                                 availableSources = state.availableExtensionSources,
                                 onSourceSelected = onSelectSource,
                                 fallbackSourceName = remember { state.source.getNameForAnimeInfo() },
+                                animeTitle = state.anime.title,
                             )
                         }
                     },
@@ -1532,6 +1540,7 @@ fun AnimeEpisodesSectionHeader(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AnimeSourcePicker(
     selectedSourceId: Long?,
@@ -1539,8 +1548,10 @@ fun AnimeSourcePicker(
     onSourceSelected: (Long?) -> Unit,
     modifier: Modifier = Modifier,
     fallbackSourceName: String? = null,
+    animeTitle: String? = null,
 ) {
-    var expanded by remember { mutableStateOf(false) }
+    var sheetOpen by remember { mutableStateOf(false) }
+    var pendingSourceId by remember(selectedSourceId, sheetOpen) { mutableStateOf(selectedSourceId) }
     val selectedSource = remember(selectedSourceId, availableSources) {
         availableSources.find { it.id == selectedSourceId }
     }
@@ -1557,7 +1568,10 @@ fun AnimeSourcePicker(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clickable { expanded = true }
+                .clickable {
+                    pendingSourceId = selectedSourceId
+                    sheetOpen = true
+                }
                 .padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -1582,45 +1596,176 @@ fun AnimeSourcePicker(
                 color = eu.kanade.presentation.theme.CinematicTokens.AccentGold,
             )
         }
+    }
 
-        DropdownMenu(
-            expanded = expanded,
-            onDismissRequest = { expanded = false },
+    if (sheetOpen) {
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(
+            onDismissRequest = { sheetOpen = false },
+            sheetState = sheetState,
+            shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
+            containerColor = eu.kanade.presentation.theme.CinematicTokens.Surface,
+            contentColor = eu.kanade.presentation.theme.CinematicTokens.TextPrimary,
+            scrimColor = eu.kanade.presentation.theme.CinematicTokens.Canvas.copy(alpha = 0.75f),
+            dragHandle = { eu.kanade.presentation.theme.CinematicBottomSheetDragHandle() },
         ) {
-            DropdownMenuItem(
-                text = { Text("Clear selection") },
-                onClick = {
-                    onSourceSelected(null)
-                    expanded = false
-                },
-            )
-            HorizontalDivider(color = eu.kanade.presentation.theme.CinematicTokens.Divider)
-            if (availableSources.isEmpty()) {
-                DropdownMenuItem(
-                    text = { Text("No compatible installed sources available") },
-                    onClick = { expanded = false },
-                    enabled = false,
-                )
-            } else {
-                availableSources.forEach { source ->
-                    DropdownMenuItem(
-                        text = {
-                            Column {
-                                Text(source.name, fontWeight = FontWeight.SemiBold)
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp)
+                        .padding(bottom = 14.dp),
+                ) {
+                    Text(
+                        text = "Select playback source",
+                        style = MaterialTheme.typography.headlineSmall.copy(
+                            color = eu.kanade.presentation.theme.CinematicTokens.TextPrimary,
+                            fontWeight = FontWeight.SemiBold,
+                        ),
+                    )
+                    if (!animeTitle.isNullOrBlank()) {
+                        Text(
+                            text = animeTitle,
+                            style = MaterialTheme.typography.bodySmall.copy(
+                                color = eu.kanade.presentation.theme.CinematicTokens.TextSecondary,
+                            ),
+                            maxLines = 1,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(top = 2.dp),
+                        )
+                    }
+                }
+                HorizontalDivider(color = eu.kanade.presentation.theme.CinematicTokens.Divider)
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .selectableGroup()
+                        .verticalScroll(rememberScrollState()),
+                ) {
+                    if (availableSources.isEmpty()) {
+                        Text(
+                            text = "No compatible installed sources available.",
+                            style = MaterialTheme.typography.bodyMedium.copy(
+                                color = eu.kanade.presentation.theme.CinematicTokens.TextSecondary,
+                            ),
+                            modifier = Modifier.padding(20.dp),
+                        )
+                    } else {
+                        availableSources.forEach { source ->
+                            val isSelected = source.id == pendingSourceId
+                            val isCurrentSaved = source.id == selectedSourceId
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .selectable(
+                                        selected = isSelected,
+                                        role = Role.RadioButton,
+                                        onClick = { pendingSourceId = source.id },
+                                    )
+                                    .padding(horizontal = 20.dp, vertical = 14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                                ) {
+                                    Text(
+                                        text = source.name,
+                                        style = MaterialTheme.typography.labelLarge.copy(
+                                            color = eu.kanade.presentation.theme.CinematicTokens.TextPrimary,
+                                        ),
+                                        maxLines = 1,
+                                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                    )
+                                    val sub = if (isCurrentSaved) {
+                                        "Currently selected · ${source.lang.uppercase()}"
+                                    } else {
+                                        "Available · ${source.lang.uppercase()}"
+                                    }
+                                    Text(
+                                        text = sub,
+                                        style = MaterialTheme.typography.bodySmall.copy(
+                                            color = if (isSelected) {
+                                                eu.kanade.presentation.theme.CinematicTokens.AccentGold
+                                            } else {
+                                                eu.kanade.presentation.theme.CinematicTokens.TextSecondary
+                                            },
+                                        ),
+                                        maxLines = 1,
+                                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                    )
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .size(20.dp)
+                                        .clip(CircleShape)
+                                        .border(
+                                            width = if (isSelected) 2.dp else 1.dp,
+                                            color = if (isSelected) {
+                                                eu.kanade.presentation.theme.CinematicTokens.AccentGold
+                                            } else {
+                                                eu.kanade.presentation.theme.CinematicTokens.Divider
+                                            },
+                                            shape = CircleShape,
+                                        ),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    if (isSelected) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(10.dp)
+                                                .clip(CircleShape)
+                                                .background(eu.kanade.presentation.theme.CinematicTokens.AccentGold),
+                                        )
+                                    }
+                                }
+                            }
+                            HorizontalDivider(color = eu.kanade.presentation.theme.CinematicTokens.Divider)
+                        }
+                        if (selectedSourceId != null) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .selectable(
+                                        selected = pendingSourceId == null,
+                                        role = Role.RadioButton,
+                                        onClick = { pendingSourceId = null },
+                                    )
+                                    .padding(horizontal = 20.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
                                 Text(
-                                    source.lang.uppercase(),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = eu.kanade.presentation.theme.CinematicTokens.TextSecondary,
+                                    text = "Clear selection",
+                                    style = MaterialTheme.typography.bodyMedium.copy(
+                                        color = eu.kanade.presentation.theme.CinematicTokens.TextSecondary,
+                                    ),
                                 )
                             }
-                        },
+                            HorizontalDivider(color = eu.kanade.presentation.theme.CinematicTokens.Divider)
+                        }
+                    }
+                }
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    eu.kanade.presentation.theme.CinematicPrimaryButton(
+                        text = "Confirm source",
                         onClick = {
-                            onSourceSelected(source.id)
-                            expanded = false
+                            onSourceSelected(pendingSourceId)
+                            sheetOpen = false
                         },
-                        leadingIcon = if (source.id == selectedSourceId) {
-                            { Icon(Icons.Default.Check, contentDescription = null, tint = eu.kanade.presentation.theme.CinematicTokens.AccentGold) }
-                        } else null,
+                        enabled = availableSources.isNotEmpty() || selectedSourceId != null,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    eu.kanade.presentation.theme.CinematicTextButton(
+                        text = "Cancel",
+                        onClick = { sheetOpen = false },
+                        contentColor = eu.kanade.presentation.theme.CinematicTokens.TextSecondary,
+                        modifier = Modifier.fillMaxWidth(),
                     )
                 }
             }

@@ -85,8 +85,9 @@ fun MiddlePlayerControls(
         val isForward = gestureSeekAmount.second >= 0
         Surface(
             modifier = modifier,
-            shape = CinematicTokens.ShapePill,
-            color = CinematicTokens.DeepMidnight.copy(alpha = 0.94f),
+            shape = CinematicTokens.ShapeCard,
+            color = CinematicTokens.Surface,
+            border = BorderStroke(1.dp, CinematicTokens.Divider),
         ) {
             Column(
                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
@@ -100,7 +101,7 @@ fun MiddlePlayerControls(
                     Icon(
                         imageVector = if (isForward) Icons.Filled.FastForward else Icons.Filled.FastRewind,
                         contentDescription = null,
-                        tint = CinematicTokens.PrimaryCoral,
+                        tint = CinematicTokens.AccentGold,
                         modifier = Modifier.size(20.dp),
                     )
                     Text(
@@ -108,6 +109,7 @@ fun MiddlePlayerControls(
                         style = CinematicTokens.ScreenHeadingStyle.copy(
                             fontWeight = FontWeight.Bold,
                             color = CinematicTokens.TextPrimary,
+                            fontFeatureSettings = "tnum",
                         ),
                     )
                 }
@@ -115,6 +117,7 @@ fun MiddlePlayerControls(
                     text = "${Utils.prettyTime(gestureSeekAmount.first + gestureSeekAmount.second)}",
                     style = CinematicTokens.LabelTagStyle.copy(
                         color = CinematicTokens.TextSecondary,
+                        fontFeatureSettings = "tnum",
                     ),
                     textAlign = TextAlign.Center,
                 )
@@ -127,8 +130,9 @@ fun MiddlePlayerControls(
     if ((isLoading || isLoadingEpisode) && showLoadingCircle) {
         Surface(
             modifier = modifier,
-            shape = CinematicTokens.ShapeSmall,
-            color = CinematicTokens.DeepMidnight.copy(alpha = 0.94f),
+            shape = CinematicTokens.ShapeCard,
+            color = CinematicTokens.Surface.copy(alpha = 0.94f),
+            border = BorderStroke(1.dp, CinematicTokens.Divider),
         ) {
             Row(
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
@@ -137,7 +141,7 @@ fun MiddlePlayerControls(
             ) {
                 CinematicCircularProgressIndicator(
                     modifier = Modifier.size(22.dp),
-                    color = CinematicTokens.PrimaryCoral,
+                    color = CinematicTokens.AccentGold,
                     strokeWidth = 2.dp,
                 )
                 Text(
@@ -198,8 +202,9 @@ fun MiddlePlayerControls(
                 },
                 size = 64.dp,
                 iconSize = 34.dp,
-                tint = CinematicTokens.DeepMidnight,
-                containerColor = CinematicTokens.PrimaryCoral,
+                tint = CinematicTokens.TextPrimary,
+                containerColor = CinematicTokens.Canvas.copy(alpha = 0.72f),
+                border = BorderStroke(1.5.dp, CinematicTokens.AccentGold),
             )
 
             // 4. Forward 10s Button (w-14 h-14)

@@ -20,8 +20,28 @@ package eu.kanade.tachiyomi.ui.player.controls
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import dev.vivvvek.seeker.Segment
+import eu.kanade.presentation.player.components.LocalPlayerSheetTabs
+import eu.kanade.presentation.theme.CinematicTokens
 import eu.kanade.tachiyomi.ui.player.ArtType
 import eu.kanade.tachiyomi.ui.player.Decoder
 import eu.kanade.tachiyomi.ui.player.Panels
@@ -97,8 +117,58 @@ fun PlayerSheets(
     onOpenPanel: (Panels) -> Unit,
     onDismissRequest: () -> Unit,
     dismissSheet: Boolean,
+    onSwitchSheet: ((Sheets) -> Unit)? = null,
 ) {
-    when (sheetShown) {
+    val isTrackSettingsSheet = sheetShown == Sheets.QualityTracks ||
+        sheetShown == Sheets.AudioTracks ||
+        sheetShown == Sheets.SubtitleTracks ||
+        sheetShown == Sheets.PlaybackSpeed
+    val sheetTabsComposable: (@Composable () -> Unit)? = if (isTrackSettingsSheet && onSwitchSheet != null) {
+        {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
+            ) {
+                listOf(
+                    Sheets.QualityTracks to "Quality",
+                    Sheets.AudioTracks to "Audio",
+                    Sheets.SubtitleTracks to "Subtitles",
+                    Sheets.PlaybackSpeed to "Speed",
+                ).forEach { (tabSheet, label) ->
+                    val active = sheetShown == tabSheet
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clickable { onSwitchSheet(tabSheet) },
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Box(
+                            modifier = Modifier.height(44.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.labelLarge.copy(
+                                    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
+                                    color = if (active) CinematicTokens.AccentGold else CinematicTokens.TextSecondary,
+                                ),
+                                maxLines = 1,
+                            )
+                        }
+                        HorizontalDivider(
+                            thickness = 2.dp,
+                            color = if (active) CinematicTokens.AccentGold else Color.Transparent,
+                        )
+                    }
+                }
+            }
+        }
+    } else {
+        null
+    }
+    CompositionLocalProvider(LocalPlayerSheetTabs provides sheetTabsComposable) {
+        when (sheetShown) {
         Sheets.None -> {}
         Sheets.SubtitleTracks -> {
             val subtitlesPicker = rememberLauncherForActivityResult(
@@ -150,7 +220,7 @@ fun PlayerSheets(
         }
 
         Sheets.Chapters -> {
-            if (chapter == null) return
+            if (chapter == null) return@CompositionLocalProvider
             ChaptersSheet(
                 chapters = chapters,
                 currentChapter = chapter,
@@ -193,6 +263,7 @@ fun PlayerSheets(
                 takeScreenshot = takeScreenshot,
                 onDismissRequest = onDismissScreenshot,
             )
+        }
         }
     }
 }

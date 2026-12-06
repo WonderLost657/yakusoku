@@ -86,7 +86,7 @@ fun PlaybackSpeedSheet(
             }
             val currentPreset = speed.toFixed(2)
             val matchingPresets = storedPresets.filter { it.toFloatOrNull() == currentPreset }.toSet()
-            HorizontalDivider(color = CinematicTokens.SubtleBorder)
+            HorizontalDivider(color = CinematicTokens.Divider)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -122,7 +122,7 @@ fun PlaybackSpeedSheet(
                     contentColor = CinematicTokens.TextSecondary,
                 )
             }
-            HorizontalDivider(color = CinematicTokens.SubtleBorder)
+            HorizontalDivider(color = CinematicTokens.Divider)
             val pitchCorrection by audioPreferences.enablePitchCorrection().collectAsState()
             SwitchPreference(
                 value = pitchCorrection,

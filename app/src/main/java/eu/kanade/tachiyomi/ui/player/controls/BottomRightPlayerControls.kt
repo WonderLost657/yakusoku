@@ -60,41 +60,34 @@ fun BottomRightPlayerControls(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        // Authoritative Stitch Prominent Skip Intro Yakusoku Coral Action Pill
+        // Authoritative Stitch Skip Intro Champagne Gold Action Pill (0dp shadow)
         if (skipIntroButton != null) {
             Surface(
                 modifier = Modifier
-                    .clip(CinematicTokens.ShapePill)
+                    .clip(CinematicTokens.ShapeCard)
                     .clickable {
                         clickEvent()
                         onPressSkipIntroButton()
-                    }
-                    .shadow(
-                        elevation = 8.dp,
-                        shape = CinematicTokens.ShapePill,
-                        ambientColor = CinematicTokens.PrimaryCoral.copy(alpha = 0.35f),
-                        spotColor = CinematicTokens.PrimaryCoral.copy(alpha = 0.35f),
-                    ),
-                shape = CinematicTokens.ShapePill,
-                color = CinematicTokens.PrimaryCoral,
+                    },
+                shape = CinematicTokens.ShapeCard,
+                color = CinematicTokens.AccentGold,
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     Icon(
                         imageVector = Icons.Default.FastForward,
                         contentDescription = null,
-                        tint = Color.White,
-                        modifier = Modifier.size(20.dp),
+                        tint = CinematicTokens.OnAccent,
+                        modifier = Modifier.size(18.dp),
                     )
                     Text(
                         text = skipIntroButton,
                         style = CinematicTokens.LabelMediumStyle.copy(
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White,
-                            letterSpacing = 0.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = CinematicTokens.OnAccent,
                         ),
                     )
                 }
