@@ -340,7 +340,7 @@ object AnilistMatchingHelper {
     /**
      * Returns the inferred AniList format string for the query, or null when no signal.
      */
-    internal fun inferQueryFormat(queryLower: String): String? = when {
+    fun inferQueryFormat(queryLower: String): String? = when {
         queryLower.contains("movie") ||
             queryLower.contains("film") ||
             queryLower.contains("gekijouban") -> "MOVIE"
@@ -361,7 +361,7 @@ object AnilistMatchingHelper {
      * Extracts a numeric season ordinal from a text string, or null when none is found.
      * Handles patterns like "Season 2", "2nd Season", "Part 2", "II", "2nd Cour".
      */
-    internal fun extractSeasonOrdinal(text: String): Int? {
+    fun extractSeasonOrdinal(text: String): Int? {
         for (pattern in SEASON_PATTERNS) {
             val match = pattern.find(text) ?: continue
             val raw = match.groupValues[1]
