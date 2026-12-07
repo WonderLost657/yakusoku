@@ -423,5 +423,25 @@ class DomainModule : InjektModule {
         addSingletonFactory<tachiyomi.domain.contentsense.repository.ContentSenseRepository> {
             tachiyomi.data.contentsense.ContentSenseRepositoryImpl(get())
         }
+
+        addSingletonFactory { tachiyomi.domain.behavioursense.service.BehaviouralSequenceReconstructor() }
+        addSingletonFactory { tachiyomi.domain.behavioursense.service.PersonalBaselineEstimator() }
+        addSingletonFactory { tachiyomi.domain.behavioursense.service.TechnicalConfounderAnalyzer() }
+        addSingletonFactory { tachiyomi.domain.behavioursense.service.ContinuityAndInterestAnalyzer() }
+        addSingletonFactory { tachiyomi.domain.behavioursense.service.PlaybackInteractionInterpreter() }
+        addSingletonFactory { tachiyomi.domain.behavioursense.service.EvidenceScoringAndDeduplicationEngine() }
+        addSingletonFactory {
+            tachiyomi.domain.behavioursense.service.BehaviourSenseEngine(
+                sequenceReconstructor = get(),
+                baselineEstimator = get(),
+                confounderAnalyzer = get(),
+                continuityAnalyzer = get(),
+                playbackInterpreter = get(),
+                scoringEngine = get(),
+            )
+        }
+        addSingletonFactory<tachiyomi.domain.behavioursense.repository.BehaviourSenseRepository> {
+            tachiyomi.data.behavioursense.BehaviourSenseRepositoryImpl(get(), get(), get())
+        }
     }
 }

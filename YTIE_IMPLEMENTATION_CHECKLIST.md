@@ -3,6 +3,8 @@
 - Phase 1A Target: Comprehensive Behavioural Event Engine (local-first, privacy-controlled, non-destructive)
 - Phase 1A Checkpoint: `02a0ed88a` (Hardened in `17fb4200a`)
 - Phase 1B Target: ContentSense — Hierarchical Content Intelligence & Behaviour-to-Content Attachment
+- Phase 1B Checkpoint: `4c305ec09`
+- Phase 1C Target: BehaviourSense — Behavioural Interpretation & Confidence-Aware Preference Evidence
 
 ## Phase 1A — Behavioural Event Engine
 
@@ -38,3 +40,22 @@
 - [x] 13. Semantic extraction comparison & specialized model feasibility (`ContentSenseEvaluator`, `SparseTfIdfClassifier`, `CompactLinearMultilabelClassifier` benchmarked; deterministic primary retained with 0 B APK bloat)
 - [x] 14. Domain, integration, migration, regression & performance tests (`ContentSenseDomainTest`, `ContentSenseIntegrationTest`, `ContentSenseBenchmarkTest`)
 - [x] 15. Signed ARM64 debug APK build & verification (`app/build/outputs/apk/debug/`)
+
+## Phase 1C — BehaviourSense
+
+- [x] 1. Targeted infrastructure & reliability validation (queue ordering, retry ordering, idempotent aggregate updates, coalesced checkpoints, process death recovery, deletion while pending, memory bounds, batched dedup optimization)
+- [x] 2. Versioned `PreferenceEvidence` & `PreferenceEvidenceLedger` contracts (`domain`: `tachiyomi.domain.behavioursense.model.*`)
+- [x] 3. Behavioural sequence reconstruction & probabilistic interaction intent (`BehaviouralSequenceReconstructor`)
+- [x] 4. Personal behavioural baselines with robust quantiles, format normalization & cold-start regularization (`PersonalBaselineEstimator`)
+- [x] 5. Viewing continuity & recurring-interest analysis (`ContinuityAndInterestAnalyzer`, airing-aware & inactivity-safe)
+- [x] 6. Rewatch, replay, pause, and seek interpretation (`PlaybackInteractionInterpreter`, OP/ED & dialogue-rewind separation)
+- [x] 7. Technical confounder detection & playback-source separation (`TechnicalConfounderAnalyzer`)
+- [x] 8. Content-aware evidence attachment & unknown scene preservation (`UnresolvedContentObservation`, non-duplicating backfill)
+- [x] 9. Positive, conservative negative, contrastive, and bounded conditional preference evidence (`EvidenceScoringAndDeduplicationEngine`)
+- [x] 10. Confidence estimation, completeness tracking, deduplication (`dedupGroupId`), and spoiler-safe explainability
+- [x] 11. Versioned SQLDelight BehaviourSense storage & non-destructive migration (`142.sqm`, `ytie_behavioursense.sq`, `BehaviourSenseRepositoryImpl`)
+- [x] 12. Incremental processing, backfill coordinator & playback-safe worker (`BehaviourSensePipeline`, `BehaviourSenseWorker`)
+- [x] 13. Explicit user correction contracts & coupled deletion/reset compatibility (`PreferenceCorrectionRecord`, `YtieEventRepositoryImpl`)
+- [x] 14. Evaluation suite & specialized model feasibility (`BehaviourSenseEvaluator`, `BehaviourSenseLinearClassifier` benchmarked; deterministic confidence-aware engine retained)
+- [x] 15. Mandatory 24-scenario domain tests, migration, incremental backfill, and performance benchmarks (`BehaviourSenseDomainTest`, `BehaviourSenseIntegrationAndBenchmarkTest`)
+- [x] 16. Signed ARM64 debug APK build & verification (`app/build/outputs/apk/debug/`)

@@ -280,6 +280,9 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
         runCatching {
             eu.kanade.tachiyomi.data.contentsense.ContentEnrichmentWorker.enqueue(this)
         }
+        runCatching {
+            eu.kanade.tachiyomi.data.behavioursense.BehaviourSenseWorker.enqueue(this)
+        }
     }
 
     override fun onStop(owner: LifecycleOwner) {

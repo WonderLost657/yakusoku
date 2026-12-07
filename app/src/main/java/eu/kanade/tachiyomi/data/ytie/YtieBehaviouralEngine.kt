@@ -39,6 +39,7 @@ import java.util.ArrayDeque
 import java.util.TimeZone
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
 
 /**
@@ -93,8 +94,9 @@ class YtieBehaviouralEngine(
     )
     private val flushTriggerChannel = Channel<Unit>(capacity = Channel.CONFLATED)
 
-    // Coalesced playback checkpoint buffer keyed by playbackSessionId
+    // Coalesced playback checkpoint buffer keyed by playbackSessionId (bounded under prolonged DB failure)
     private val pendingCheckpoints = ConcurrentHashMap<String, PlaybackSessionRecord>()
+    private val pendingStandardApprox = AtomicInteger(0)
 
     // Windowed in-memory dedup cache: dedupKey -> monotonic ms
     private val dedupLock = Any()
@@ -379,6 +381,9 @@ class YtieBehaviouralEngine(
         val isRevisit = prevVisit != null
         val timeSincePrev = prevVisit?.let { (now - it).coerceAtLeast(0L) }
 
+        if (detailsVisits.size >= MAX_ACTIVE_UI_SESSIONS) {
+            detailsVisits.entries.minByOrNull { it.value.startedMonoMs }?.key?.let { detailsVisits.remove(it) }
+        }
         detailsVisits[interactionId] = ActiveDetailsVisit(
             interactionSessionId = interactionId,
             ref = ref,
@@ -571,6 +576,9 @@ class YtieBehaviouralEngine(
 
     fun startSearchSession(): String {
         val id = UUID.randomUUID().toString()
+        if (searchSessions.size >= MAX_ACTIVE_UI_SESSIONS) {
+            searchSessions.keys.firstOrNull()?.let { searchSessions.remove(it) }
+        }
         searchSessions[id] = ActiveSearchSession(sessionId = id)
         return id
     }
@@ -1199,7 +1207,7 @@ class YtieBehaviouralEngine(
             s.lastCheckpointEventMonoMs = mono
             // Coalesce periodic intermediate snapshots by playbackSessionId without per-second DB spam
             val snapshot = buildPlaybackSessionRecord(s, mono, endedUtc = null, endedMono = null)
-            pendingCheckpoints[playbackSessionId] = snapshot
+            putBoundedCheckpoint(playbackSessionId, snapshot)
             flushTriggerChannel.trySend(Unit)
         }
     }
@@ -1603,7 +1611,7 @@ class YtieBehaviouralEngine(
                 monoMs = mono,
             ),
         )
-        pendingCheckpoints[playbackSessionId] = record
+        putBoundedCheckpoint(playbackSessionId, record)
         flushTriggerChannel.trySend(Unit)
         scope.launch {
             persistPendingCheckpoints()
@@ -1636,6 +1644,7 @@ class YtieBehaviouralEngine(
     }
 
     suspend fun deleteAnimeData(canonicalAnimeKey: String, localAnimeId: Long?) {
+        lastAnimeVisitUtcByKey.remove(canonicalAnimeKey)
         playbackSessions.entries.removeIf { (_, s) ->
             s.ref.canonicalAnimeKey == canonicalAnimeKey || (localAnimeId != null && s.ref.localAnimeId == localAnimeId)
         }
@@ -1647,6 +1656,9 @@ class YtieBehaviouralEngine(
         }
         playbackPersistMutex.withLock {
             flushMutex.withLock {
+                pendingCheckpoints.entries.removeIf { (_, r) ->
+                    r.canonicalAnimeKey == canonicalAnimeKey || (localAnimeId != null && r.localAnimeId == localAnimeId)
+                }
                 synchronized(criticalLock) {
                     val kept = ArrayDeque<YtieEventEnvelope>(criticalQueue.size)
                     while (criticalQueue.isNotEmpty()) {
@@ -1664,6 +1676,7 @@ class YtieBehaviouralEngine(
                         (localAnimeId != null && ev.localAnimeId == localAnimeId)
                     if (!matches) keptStandard.add(ev)
                 }
+                pendingStandardApprox.set(keptStandard.size)
                 for (ev in keptStandard) {
                     standardChannel.trySend(ev)
                 }
@@ -1682,9 +1695,11 @@ class YtieBehaviouralEngine(
         while (standardChannel.tryReceive().isSuccess) {
             // Drain standard channel cleanly without counting intentional discard as burst drop
         }
+        pendingStandardApprox.set(0)
         pendingCheckpoints.clear()
         playbackSessions.clear()
         detailsVisits.clear()
+        lastAnimeVisitUtcByKey.clear()
         searchSessions.clear()
         recordedImpressions.clear()
         synchronized(dedupLock) {
@@ -1743,9 +1758,14 @@ class YtieBehaviouralEngine(
                         batch.add(criticalQueue.removeFirst())
                     }
                 }
+                var standardTaken = 0
                 while (batch.size < MAX_BATCH_SIZE) {
                     val next = standardChannel.tryReceive().getOrNull() ?: break
                     batch.add(next)
+                    standardTaken++
+                }
+                if (standardTaken > 0) {
+                    pendingStandardApprox.updateAndGet { (it - standardTaken).coerceAtLeast(0) }
                 }
                 if (batch.isEmpty()) break
 
@@ -1760,6 +1780,9 @@ class YtieBehaviouralEngine(
                     val err = result.exceptionOrNull()
                     recordPersistenceFailure(err, isPlayback = false)
                     logcat(LogPriority.ERROR, err) { "Failed to persist YTIE event batch" }
+                    if (standardTaken > 0) {
+                        droppedStandardEvents.addAndGet(standardTaken.toLong())
+                    }
                     if (epoch == deletionEpoch.get() && isRecordingActive()) {
                         // Re-queue critical events at the front so transitions survive transient DB failure
                         val criticalToRestore = batch.filter { it.eventType.isCritical }
@@ -1886,8 +1909,28 @@ class YtieBehaviouralEngine(
             }
             flushTriggerChannel.trySend(Unit)
         } else {
-            standardChannel.trySend(envelope)
+            if (standardChannel.trySend(envelope).isSuccess) {
+                if (pendingStandardApprox.incrementAndGet() >= STANDARD_BATCH_WAKEUP_THRESHOLD) {
+                    flushTriggerChannel.trySend(Unit)
+                }
+            }
         }
+    }
+
+    private fun putBoundedCheckpoint(playbackSessionId: String, record: PlaybackSessionRecord) {
+        if (!pendingCheckpoints.containsKey(playbackSessionId) && pendingCheckpoints.size >= MAX_PENDING_CHECKPOINTS) {
+            val evictKey = pendingCheckpoints.entries
+                .sortedWith(
+                    compareBy<Map.Entry<String, PlaybackSessionRecord>> { it.value.endedAtUtcMs == null }
+                        .thenBy { it.value.startedAtUtcMs },
+                )
+                .firstOrNull()
+                ?.key
+            if (evictKey != null && pendingCheckpoints.remove(evictKey) != null) {
+                playbackPersistenceFailures.incrementAndGet()
+            }
+        }
+        pendingCheckpoints[playbackSessionId] = record
     }
 
     private fun buildEnvelope(
@@ -2119,8 +2162,11 @@ class YtieBehaviouralEngine(
     companion object {
         const val CHANNEL_CAPACITY = 512
         const val MAX_CRITICAL_QUEUE = 4096
-        const val MAX_BATCH_SIZE = 64
+        const val MAX_BATCH_SIZE = 128
         const val MAX_FLUSH_BATCHES_PER_PASS = 64
+        const val STANDARD_BATCH_WAKEUP_THRESHOLD = 32
+        const val MAX_PENDING_CHECKPOINTS = 32
+        const val MAX_ACTIVE_UI_SESSIONS = 64
         const val BATCH_FLUSH_INTERVAL_MS = 1_500L
         const val IN_MEMORY_DEDUP_WINDOW_MS = 1_500L
         const val MAX_IN_MEMORY_DEDUP = 512

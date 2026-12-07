@@ -388,6 +388,20 @@ class AppModule(val app: Application) : InjektModule {
                 allowAdultContent = { get<eu.kanade.domain.source.service.SourcePreferences>().showNsfwSource().get() },
             )
         }
+        addSingletonFactory {
+            eu.kanade.tachiyomi.data.behavioursense.BehaviourSensePipeline(
+                ytieRepository = get(),
+                contentSenseRepository = get(),
+                behaviourSenseRepository = get(),
+                animeRepository = get(),
+                episodeRepository = get(),
+                ytiePreferences = get(),
+                ytieEngine = get(),
+                feedbackRepository = get(),
+                engine = get(),
+                scoringEngine = get(),
+            )
+        }
 
         // Asynchronously init expensive components for a faster cold start
         ContextCompat.getMainExecutor(app).execute {

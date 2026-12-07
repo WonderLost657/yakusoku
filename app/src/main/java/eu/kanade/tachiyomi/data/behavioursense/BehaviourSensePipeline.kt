@@ -1,0 +1,356 @@
+package eu.kanade.tachiyomi.data.behavioursense
+
+import eu.kanade.domain.feedback.FeedbackRepository
+import eu.kanade.domain.feedback.Reaction
+import eu.kanade.tachiyomi.animesource.model.SAnime
+import eu.kanade.tachiyomi.data.ytie.YtieBehaviouralEngine
+import eu.kanade.tachiyomi.data.ytie.YtiePreferences
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import logcat.LogPriority
+import tachiyomi.core.common.util.system.logcat
+import tachiyomi.domain.behavioursense.model.PreferenceCorrectionKind
+import tachiyomi.domain.behavioursense.model.PreferenceCorrectionRecord
+import tachiyomi.domain.behavioursense.model.PreferenceEvidenceLedger
+import tachiyomi.domain.behavioursense.repository.BehaviourSenseRepository
+import tachiyomi.domain.behavioursense.service.AnimeBehaviourSenseInput
+import tachiyomi.domain.behavioursense.service.BehaviourSenseEngine
+import tachiyomi.domain.behavioursense.service.EvidenceScoringAndDeduplicationEngine
+import tachiyomi.domain.contentsense.model.EditionTimelineAlignment
+import tachiyomi.domain.contentsense.model.HierarchicalAnimeContent
+import tachiyomi.domain.contentsense.model.TimelineAlignmentEngine
+import tachiyomi.domain.contentsense.repository.ContentSenseRepository
+import tachiyomi.domain.entries.anime.repository.AnimeRepository
+import tachiyomi.domain.items.episode.repository.EpisodeRepository
+import tachiyomi.domain.ytie.repository.YtieEventRepository
+import java.util.UUID
+import kotlin.system.measureNanoTime
+
+data class BehaviourSenseUpdateReport(
+    val evaluatedAnimeCount: Int,
+    val updatedAnimeCount: Int,
+    val skippedUnchangedCount: Int,
+    val backfilledObservationCount: Int,
+    val activeEvidenceCount: Int,
+    val elapsedMs: Long,
+)
+
+/**
+ * Incremental processing & backfill coordinator for BehaviourSense (Phase 1C).
+ *
+ * Guarantees:
+ * - Local-first only: never uploads private behavioural interpretations externally.
+ * - Respects YTIE recording preferences and defers during active video playback.
+ * - Reprocesses only affected anime when events, timelines, metadata, alignments,
+ *   or explicit user corrections change; supports full deterministic rebuild.
+ */
+class BehaviourSensePipeline(
+    private val ytieRepository: YtieEventRepository,
+    private val contentSenseRepository: ContentSenseRepository,
+    private val behaviourSenseRepository: BehaviourSenseRepository,
+    private val animeRepository: AnimeRepository,
+    private val episodeRepository: EpisodeRepository,
+    private val ytiePreferences: YtiePreferences,
+    private val ytieEngine: YtieBehaviouralEngine? = null,
+    private val feedbackRepository: FeedbackRepository? = null,
+    private val engine: BehaviourSenseEngine = BehaviourSenseEngine(),
+    private val scoringEngine: EvidenceScoringAndDeduplicationEngine = EvidenceScoringAndDeduplicationEngine(),
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val nowUtcMs: () -> Long = System::currentTimeMillis,
+) {
+    private val runMutex = Mutex()
+
+    suspend fun runIncrementalUpdate(
+        forceRebuild: Boolean = false,
+        includeSpoilers: Boolean = false,
+    ): BehaviourSenseUpdateReport = withContext(ioDispatcher) {
+        if (!ytiePreferences.enabled().get()) {
+            return@withContext BehaviourSenseUpdateReport(0, 0, 0, 0, 0, 0L)
+        }
+        runMutex.withLock {
+            val now = nowUtcMs()
+            var evaluated = 0
+            var updated = 0
+            var skipped = 0
+            var backfilledCount = 0
+
+            val elapsedNs = measureNanoTime {
+                val aggregates = runCatching { ytieRepository.getAllAnimeAggregates() }.getOrDefault(emptyList())
+                val activeCorrections = runCatching { behaviourSenseRepository.getAllActiveCorrections() }.getOrDefault(emptyList())
+                val correctionsByAnime = activeCorrections.groupBy { it.canonicalAnimeKey }
+
+                val animeKeys = (aggregates.map { it.canonicalAnimeKey } + correctionsByAnime.keys).distinct()
+                evaluated = animeKeys.size
+                if (animeKeys.isEmpty()) {
+                    if (forceRebuild) {
+                        behaviourSenseRepository.clearAllBehaviourSense()
+                    }
+                    return@measureNanoTime
+                }
+
+                // Check pending unresolved observations that may now have scene annotations & alignment
+                val pendingUnresolved = runCatching { behaviourSenseRepository.getPendingUnresolvedObservations() }
+                    .getOrDefault(emptyList())
+                val backfillCandidateAnime = mutableSetOf<String>()
+                val newlyBackfilledObsIds = mutableListOf<String>()
+                if (pendingUnresolved.isNotEmpty()) {
+                    for ((epKey, obsList) in pendingUnresolved.groupBy { it.episodeKey }) {
+                        val scenes = runCatching { contentSenseRepository.getScenesForEpisode(epKey) }.getOrDefault(emptyList())
+                        if (scenes.isEmpty()) continue
+                        for (obs in obsList) {
+                            val canAlign = scenes.any { scene ->
+                                val refEd = scene.referenceEditionKey ?: return@any false
+                                val alignment = runCatching {
+                                    contentSenseRepository.getTimelineAlignment(epKey, obs.editionKey, refEd)
+                                }.getOrNull()
+                                val aligned = TimelineAlignmentEngine.alignInterval(
+                                    observedStartMs = obs.intervalStartMs,
+                                    observedEndMs = obs.intervalEndMs,
+                                    observedEditionKey = obs.editionKey,
+                                    referenceEditionKey = refEd,
+                                    alignment = alignment,
+                                )
+                                aligned.canAttachToScene &&
+                                    aligned.referenceStartMs != null &&
+                                    aligned.referenceEndMs != null &&
+                                    scene.overlaps(aligned.referenceStartMs!!, aligned.referenceEndMs!!)
+                            }
+                            if (canAlign) {
+                                newlyBackfilledObsIds.add(obs.observationId)
+                                backfillCandidateAnime.add(obs.canonicalAnimeKey)
+                            }
+                        }
+                    }
+                }
+
+                // Determine which anime require incremental processing
+                val aggByKey = aggregates.associateBy { it.canonicalAnimeKey }
+                val inputsByKey = linkedMapOf<String, AnimeBehaviourSenseInput>()
+                val sigByKey = mutableMapOf<String, String>()
+                val dirtyKeys = mutableListOf<String>()
+
+                for (animeKey in animeKeys) {
+                    val agg = aggByKey[animeKey]
+                    val content = runCatching { contentSenseRepository.getHierarchicalContent(animeKey) }.getOrNull()
+                    val timelines = runCatching { ytieRepository.getTimelinesForAnime(animeKey) }.getOrDefault(emptyList())
+                    val eventCount = runCatching { ytieRepository.countEventsForAnime(animeKey) }.getOrDefault(0L)
+                    val state = if (forceRebuild) null else behaviourSenseRepository.getProcessingState(animeKey)
+                    val inputSig = "$eventCount:${agg?.playbackSessionCount ?: 0}:${timelines.size}:${correctionsByAnime[animeKey]?.size ?: 0}"
+                    sigByKey[animeKey] = inputSig
+
+                    val latestEventTs = agg?.lastUpdatedUtcMs ?: 0L
+                    val latestTimelineTs = timelines.mapNotNull { it.lastWatchedUtcMs }.maxOrNull() ?: 0L
+                    val latestContentTs = content?.anime?.lastRefreshedUtcMs ?: 0L
+                    val latestCorrTs = correctionsByAnime[animeKey]?.maxOfOrNull { it.createdAtUtcMs } ?: 0L
+                    val prevSig = state?.evidenceHash?.substringBefore("|")
+
+                    val needsRun = forceRebuild ||
+                        animeKey in backfillCandidateAnime ||
+                        prevSig != inputSig ||
+                        engine.needsReprocessing(
+                            state = state,
+                            latestEventUtcMs = latestEventTs,
+                            latestTimelineUtcMs = latestTimelineTs,
+                            latestContentRefreshUtcMs = latestContentTs,
+                            latestCorrectionUtcMs = latestCorrTs,
+                        )
+
+                    if (needsRun) {
+                        dirtyKeys.add(animeKey)
+                    } else {
+                        skipped++
+                    }
+
+                    // Load full input for baseline & dirty processing (bounded to exposed anime)
+                    if (needsRun || forceRebuild || behaviourSenseRepository.getPersonalBaseline() == null) {
+                        inputsByKey[animeKey] = loadInputForAnime(
+                            canonicalAnimeKey = animeKey,
+                            localAnimeIdHint = agg?.localAnimeId,
+                            timelines = timelines,
+                            content = content,
+                            corrections = correctionsByAnime[animeKey].orEmpty(),
+                        )
+                    }
+                }
+
+                if (dirtyKeys.isEmpty() && !forceRebuild) {
+                    return@measureNanoTime
+                }
+
+                // Compute / refresh personal baseline
+                val baselineInputs = if (inputsByKey.size == animeKeys.size) {
+                    inputsByKey.values.toList()
+                } else {
+                    animeKeys.mapNotNull { key ->
+                        inputsByKey[key] ?: loadInputForAnime(
+                            canonicalAnimeKey = key,
+                            localAnimeIdHint = aggByKey[key]?.localAnimeId,
+                            timelines = runCatching { ytieRepository.getTimelinesForAnime(key) }.getOrDefault(emptyList()),
+                            content = null,
+                            corrections = correctionsByAnime[key].orEmpty(),
+                        )
+                    }
+                }
+                val baseline = engine.computeBaseline(baselineInputs, now)
+                behaviourSenseRepository.savePersonalBaseline(baseline)
+
+                for (animeKey in dirtyKeys) {
+                    val input = inputsByKey[animeKey] ?: continue
+                    val rawOutput = engine.analyzeAnime(
+                        input = input,
+                        baseline = baseline,
+                        includeSpoilers = includeSpoilers,
+                        nowUtc = now,
+                    )
+                    val aggLastUpdated = aggByKey[animeKey]?.lastUpdatedUtcMs ?: 0L
+                    val sigPrefix = sigByKey[animeKey].orEmpty()
+                    val output = rawOutput.copy(
+                        processingState = rawOutput.processingState.copy(
+                            lastProcessedEventUtcMs = maxOf(rawOutput.processingState.lastProcessedEventUtcMs, aggLastUpdated),
+                            evidenceHash = "$sigPrefix|${rawOutput.processingState.evidenceHash}",
+                        ),
+                    )
+                    behaviourSenseRepository.saveAnimeAnalysis(output)
+                    updated++
+                }
+
+                if (newlyBackfilledObsIds.isNotEmpty()) {
+                    behaviourSenseRepository.markObservationsBackfilled(newlyBackfilledObsIds, now)
+                    backfilledCount = newlyBackfilledObsIds.size
+                }
+
+                // Update cross-anime contrastive & conditional evidence from active evidences
+                val allActive = behaviourSenseRepository.getAllActiveEvidences()
+                val contentMap = animeKeys.mapNotNull { key ->
+                    val content = inputsByKey[key]?.content
+                        ?: runCatching { contentSenseRepository.getHierarchicalContent(key) }.getOrNull()
+                    content?.let { key to it }
+                }.toMap()
+                val crossEvidences = scoringEngine.generateCrossAnimeEvidence(
+                    animeEvidences = allActive,
+                    contentByAnime = contentMap,
+                    includeSpoilers = includeSpoilers,
+                    nowUtcMs = now,
+                )
+                behaviourSenseRepository.saveCrossAnimeEvidence(crossEvidences)
+            }
+
+            val totalActive = runCatching { behaviourSenseRepository.getAllActiveEvidences().size }.getOrDefault(0)
+            BehaviourSenseUpdateReport(
+                evaluatedAnimeCount = evaluated,
+                updatedAnimeCount = updated,
+                skippedUnchangedCount = skipped,
+                backfilledObservationCount = backfilledCount,
+                activeEvidenceCount = totalActive,
+                elapsedMs = elapsedNs / 1_000_000L,
+            )
+        }
+    }
+
+    suspend fun submitCorrection(
+        kind: PreferenceCorrectionKind,
+        canonicalAnimeKey: String,
+        episodeKey: String? = null,
+        targetEvidenceId: String? = null,
+        contentFeatureId: String? = null,
+        characterId: String? = null,
+        noteCode: String? = null,
+    ): PreferenceCorrectionRecord = withContext(ioDispatcher) {
+        val now = nowUtcMs()
+        val record = PreferenceCorrectionRecord(
+            correctionId = "corr:${UUID.randomUUID()}",
+            kind = kind,
+            canonicalAnimeKey = canonicalAnimeKey,
+            episodeKey = episodeKey,
+            targetEvidenceId = targetEvidenceId,
+            contentFeatureId = contentFeatureId,
+            characterId = characterId,
+            noteCode = noteCode,
+            createdAtUtcMs = now,
+            isActive = true,
+        )
+        behaviourSenseRepository.saveCorrection(record)
+        runCatching { runIncrementalUpdate(forceRebuild = false) }
+            .onFailure { if (it is CancellationException) throw it else logcat(LogPriority.WARN, it) { "Incremental update after correction failed" } }
+        record
+    }
+
+    suspend fun getEvidenceLedger(): PreferenceEvidenceLedger = withContext(ioDispatcher) {
+        behaviourSenseRepository.getEvidenceLedgerSnapshot(nowUtcMs())
+    }
+
+    private suspend fun loadInputForAnime(
+        canonicalAnimeKey: String,
+        localAnimeIdHint: Long?,
+        timelines: List<tachiyomi.domain.ytie.model.EpisodeTimeline>,
+        content: HierarchicalAnimeContent?,
+        corrections: List<PreferenceCorrectionRecord>,
+    ): AnimeBehaviourSenseInput {
+        val baseFeatures = runCatching { ytieRepository.getAnimeFeatures(canonicalAnimeKey) }.getOrNull()
+        val events = runCatching { ytieRepository.getEventsForAnime(canonicalAnimeKey) }.getOrDefault(emptyList())
+        val sessions = runCatching { ytieRepository.getPlaybackSessionsForAnime(canonicalAnimeKey) }.getOrDefault(emptyList())
+
+        val feedbackReaction = feedbackRepository?.state?.value?.document?.records?.get("anime|$canonicalAnimeKey")
+            ?.reaction
+            ?.takeIf { it != Reaction.NEUTRAL }
+            ?.name
+        val featuresWithFeedback = baseFeatures?.let { f ->
+            if (f.explicitReaction == null && feedbackReaction != null) {
+                f.copy(explicitReaction = feedbackReaction)
+            } else {
+                f
+            }
+        }
+
+        val localId = localAnimeIdHint ?: featuresWithFeedback?.localAnimeId
+        val localAnime = localId?.let { runCatching { animeRepository.getAnimeById(it) }.getOrNull() }
+        val localEpisodes = localId?.let { runCatching { episodeRepository.getEpisodeByAnimeId(it) }.getOrDefault(emptyList()) }
+            .orEmpty()
+        val isAiring = localAnime?.status == SAnime.ONGOING.toLong()
+        val epNumbersByKey = buildMap<String, Double> {
+            content?.episodes?.forEach { ep -> put(ep.episodeKey, ep.episodeNumber) }
+            localEpisodes.forEach { ep ->
+                val epKey = timelines.firstOrNull { it.localEpisodeId == ep.id }?.episodeKey
+                if (epKey != null && !containsKey(epKey)) {
+                    put(epKey, ep.episodeNumber)
+                }
+            }
+        }
+
+        val alignments = mutableMapOf<String, EditionTimelineAlignment>()
+        if (content != null && content.scenes.isNotEmpty()) {
+            for (tl in timelines) {
+                val scenes = content.scenesForEpisode(tl.episodeKey)
+                for (scene in scenes) {
+                    val refEd = scene.referenceEditionKey ?: continue
+                    if (refEd == tl.editionKey) continue
+                    val mapKey = "${tl.episodeKey}|${tl.editionKey}|$refEd"
+                    if (!alignments.containsKey(mapKey)) {
+                        runCatching {
+                            contentSenseRepository.getTimelineAlignment(tl.episodeKey, tl.editionKey, refEd)
+                        }.getOrNull()?.let { alignments[mapKey] = it }
+                    }
+                }
+            }
+        }
+
+        return AnimeBehaviourSenseInput(
+            canonicalAnimeKey = canonicalAnimeKey,
+            animeFeatures = featuresWithFeedback,
+            events = events,
+            sessions = sessions,
+            timelines = timelines,
+            content = content,
+            alignmentsByKey = alignments,
+            episodeNumbersByKey = epNumbersByKey,
+            isCurrentlyAiring = isAiring,
+            availableEpisodesCount = localEpisodes.size,
+            corrections = corrections,
+            reliabilityMetrics = ytieEngine?.getReliabilityMetrics(),
+        )
+    }
+}

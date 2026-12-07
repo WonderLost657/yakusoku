@@ -675,4 +675,119 @@ class YtieEngineAndStorageTest {
         assertEquals(0L, repository.getStorageStats().eventCount)
         assertEquals(0L, repository.getStorageStats().animeAggregateCount)
     }
+
+    @Test
+    fun `idempotent event insertion does not inflate aggregates and retry preserves critical order`() = runBlocking {
+        val anime = sampleAnime(id = 61L, anilistId = 6101)
+        val ep = sampleEpisode(id = 610L, animeId = 61L)
+        val animeKey = engine.contentRefForAnime(anime).canonicalAnimeKey!!
+        val baseEvent = tachiyomi.domain.ytie.model.YtieEventEnvelope(
+            eventId = "fixed-idemp-1",
+            eventType = YtieEventType.DETAILS_VISIT_END,
+            occurredAtUtcMs = fakeUtc.get(),
+            timezoneOffsetMinutes = 0,
+            timezoneId = "UTC",
+            elapsedRealtimeMs = 1_000L,
+            appSessionId = "app-idemp",
+            canonicalAnimeKey = animeKey,
+            localAnimeId = anime.id,
+            anilistId = 6101,
+            originScreen = YtieScreenContext.ANIME_DETAILS.name,
+            origin = EventOrigin.USER,
+            payload = tachiyomi.domain.ytie.model.YtieEventPayload.DetailsVisit(
+                action = "visit_end",
+                navigationOrigin = "search",
+                dwellActiveMs = 12_000L,
+                convertedToPlayback = false,
+            ),
+        )
+        assertEquals(1, repository.recordEvents(listOf(baseEvent)))
+        assertEquals(0, repository.recordEvents(listOf(baseEvent)))
+        val agg = repository.getAnimeAggregate(animeKey)!!
+        assertEquals(12_000L, agg.detailsDwellMs)
+        assertEquals(1, agg.detailsVisitsWithoutPlayback)
+
+        // Retry ordering after failure: critical events C1, C2 fail then retry ahead of newer C3
+        val failGate = AtomicBoolean(true)
+        val flakyRepo = object : tachiyomi.domain.ytie.repository.YtieEventRepository by repository {
+            override suspend fun recordEvents(events: List<tachiyomi.domain.ytie.model.YtieEventEnvelope>): Int {
+                if (failGate.get()) throw java.io.IOException("Simulated transient failure")
+                return repository.recordEvents(events)
+            }
+        }
+        val retryEngine = YtieBehaviouralEngine(
+            repository = flakyRepo,
+            preferences = prefs,
+            isIncognito = { false },
+            ioDispatcher = Dispatchers.IO,
+            nowUtcMs = { fakeUtc.get() },
+            elapsedMonoMs = { fakeMono.get() },
+            timeZoneProvider = { TimeZone.getTimeZone("UTC") },
+        )
+        val pb = retryEngine.startPlaybackSession(anime, ep, sourceId = 17L)
+        fakeUtc.addAndGet(1_000L)
+        fakeMono.addAndGet(1_000L)
+        retryEngine.onPlaybackStarted(pb, positionMs = 0L, durationMs = 1_440_000L)
+        retryEngine.flush()
+        assertTrue(retryEngine.getReliabilityMetrics().persistenceFailures >= 1L)
+
+        // Enqueue C3 while C1, C2 are restored at the front
+        fakeUtc.addAndGet(1_000L)
+        fakeMono.addAndGet(1_000L)
+        retryEngine.onPlaybackPaused(pb, positionMs = 1_000L)
+        failGate.set(false)
+        retryEngine.flush()
+
+        val persisted = repository.getEventsForAnime(animeKey).filter { it.playbackSessionId == pb }
+        assertEquals(
+            listOf(
+                YtieEventType.PLAYBACK_REQUESTED,
+                YtieEventType.PLAYBACK_STARTED,
+                YtieEventType.PLAYBACK_PAUSED,
+            ),
+            persisted.map { it.eventType },
+        )
+    }
+
+    @Test
+    fun `coalesced checkpoints do not double count and selective delete removes pending events`() = runBlocking {
+        val target = sampleAnime(id = 91L, anilistId = 9101)
+        val other = sampleAnime(id = 92L, anilistId = 9202)
+        val targetEp = sampleEpisode(id = 910L, animeId = 91L)
+        val otherEp = sampleEpisode(id = 920L, animeId = 92L)
+
+        val pbTarget = engine.startPlaybackSession(target, targetEp, sourceId = 17L)
+        engine.onPlaybackStarted(pbTarget, positionMs = 0L, durationMs = 1_440_000L)
+        fakeMono.addAndGet(20_000L)
+        fakeUtc.addAndGet(20_000L)
+        engine.onPositionCheckpoint(pbTarget, positionMs = 20_000L)
+        engine.flush()
+
+        fakeMono.addAndGet(20_000L)
+        fakeUtc.addAndGet(20_000L)
+        engine.onPositionCheckpoint(pbTarget, positionMs = 40_000L)
+        engine.endPlaybackSession(pbTarget, positionMs = 40_000L)
+        engine.flush()
+
+        val targetEpKey = engine.contentRefForEpisode(target, targetEp).episodeKey!!
+        val tl = repository.getTimelinesForEpisode(targetEpKey).single()
+        assertEquals(40_000L, tl.activeWatchMs)
+        assertEquals(1, tl.sessionCount)
+
+        // Pending events & checkpoints for target + other; delete only target while pending
+        val pbOther = engine.startPlaybackSession(other, otherEp, sourceId = 17L)
+        engine.onPlaybackStarted(pbOther, positionMs = 0L, durationMs = 1_440_000L)
+        engine.endPlaybackSession(pbOther, positionMs = 10_000L)
+        val vTarget = engine.startDetailsVisit(target, "search")
+        engine.endDetailsVisit(vTarget)
+
+        val targetKey = engine.contentRefForAnime(target).canonicalAnimeKey!!
+        val otherKey = engine.contentRefForAnime(other).canonicalAnimeKey!!
+        engine.deleteAnimeData(targetKey, target.id)
+        engine.flush()
+
+        assertTrue(repository.getEventsForAnime(targetKey).isEmpty())
+        assertNull(repository.getAnimeAggregate(targetKey))
+        assertTrue(repository.getEventsForAnime(otherKey).isNotEmpty())
+    }
 }
