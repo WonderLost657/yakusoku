@@ -38,6 +38,7 @@ class BehaviourSenseWorker(
 
         try {
             pipeline.runIncrementalUpdate(forceRebuild = false)
+            eu.kanade.tachiyomi.data.tastefusion.TasteFusionWorker.enqueue(applicationContext)
             Result.success()
         } catch (e: CancellationException) {
             throw e

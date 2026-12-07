@@ -5,6 +5,8 @@
 - Phase 1B Target: ContentSense — Hierarchical Content Intelligence & Behaviour-to-Content Attachment
 - Phase 1B Checkpoint: `4c305ec09`
 - Phase 1C Target: BehaviourSense — Behavioural Interpretation & Confidence-Aware Preference Evidence
+- Phase 1C Checkpoint: `d0575ac4c`
+- Phase 1D Target: TasteFusion — Adaptive Multidimensional Entertainment Taste Profile
 
 ## Phase 1A — Behavioural Event Engine
 
@@ -59,3 +61,23 @@
 - [x] 14. Evaluation suite & specialized model feasibility (`BehaviourSenseEvaluator`, `BehaviourSenseLinearClassifier` benchmarked; deterministic confidence-aware engine retained)
 - [x] 15. Mandatory 24-scenario domain tests, migration, incremental backfill, and performance benchmarks (`BehaviourSenseDomainTest`, `BehaviourSenseIntegrationAndBenchmarkTest`)
 - [x] 16. Signed ARM64 debug APK build & verification (`app/build/outputs/apk/debug/`)
+
+## Phase 1D — TasteFusion
+
+- [x] 1. Targeted infrastructure inspection (`UserTasteProfile`, `PreferenceEvidenceLedger`, `BehaviourSensePipeline`, `ContentTaxonomyRegistry`, `FeedbackRepository`, `PlayerPreferences`, `YtieEventRepositoryImpl`)
+- [x] 2. Versioned `TasteFusionProfile` unified contracts & Firebase Sync 2.0 compatible envelope (`domain`: `tachiyomi.domain.tastefusion.model.*`)
+- [x] 3. Explicit vs inferred preference separation, hard exclusions & rejection watermarks (`ExplicitTastePreferences`, `RejectedInferenceWatermark`)
+- [x] 4. Evidence-weighted Bayesian-inspired affinity estimation & heuristic confidence separation (`TasteFusionEngine`)
+- [x] 5. Evidence independence, deduplication & per-anime logarithmic saturation (`EvidenceQualityAndIndependenceNormalizer`)
+- [x] 6. Hierarchical child-to-parent taxonomy sharing without double-counting (`HierarchicalFeatureLearner`)
+- [x] 7. Continuous-time long-term & recent preference profiles (`TemporalPreferenceModel`, inactivity-safe decay & historical snapshots)
+- [x] 8. Conditional feature interaction learning with lift & contrastive differentiation (`ConditionalAndContrastiveLearner`)
+- [x] 9. Character-specific & scene-aligned preference intelligence (strictly grounded, spoiler-safe, no blind trait/anime projection)
+- [x] 10. Contradiction handling, cold-start library/legacy compatibility & playback language/quality modelling
+- [x] 11. Explainable evidence-backed taste summaries & reversible user correction/agency contracts
+- [x] 12. Versioned SQLDelight TasteFusion storage & non-destructive migration (`143.sqm`, `ytie_tastefusion.sq`, `TasteFusionRepositoryImpl`, coupled deletions)
+- [x] 13. BehaviourSense incremental optimization (bulk state/count/content-timestamp queries cutting no-op/incremental latency ~10x) & `TasteFusionPipeline` / `TasteFusionWorker`
+- [x] 14. Stable Phase 1E TasteRank consumption contract (`TasteRankConsumer`, `TasteFusionRankAdapter`)
+- [x] 15. Evaluation framework & model feasibility analysis (`TasteFusionEvaluator`; deterministic adaptive fusion retained with 0 genuine confirmed labels)
+- [x] 16. Domain scenario tests, migration 143, incremental/rebuild equivalence, deletion/reset safety & 200-anime benchmarks (`TasteFusionDomainTest`, `TasteFusionIntegrationAndBenchmarkTest`)
+- [x] 17. Signed ARM64 debug APK build & verification (`app/build/outputs/apk/debug/`)

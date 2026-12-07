@@ -1,0 +1,227 @@
+CREATE TABLE tf_profiles(
+    profile_id TEXT NOT NULL PRIMARY KEY,
+    schema_version INTEGER NOT NULL DEFAULT 1,
+    algorithm_version TEXT NOT NULL,
+    taxonomy_version INTEGER NOT NULL DEFAULT 1,
+    profile_revision INTEGER NOT NULL DEFAULT 0,
+    generated_at_utc INTEGER NOT NULL,
+    last_meaningful_update_utc INTEGER NOT NULL,
+    is_cold_start INTEGER NOT NULL DEFAULT 1,
+    profile_json TEXT NOT NULL
+);
+
+CREATE TABLE tf_feature_preferences(
+    feature_id TEXT NOT NULL PRIMARY KEY,
+    dimension TEXT NOT NULL,
+    status TEXT NOT NULL,
+    affinity REAL NOT NULL,
+    confidence REAL NOT NULL,
+    confidence_category TEXT NOT NULL,
+    pos_mass REAL NOT NULL,
+    neg_mass REAL NOT NULL,
+    effective_independent_count REAL NOT NULL,
+    distinct_anime_count INTEGER NOT NULL,
+    long_term_affinity REAL NOT NULL,
+    recent_affinity REAL NOT NULL,
+    contradiction_level REAL NOT NULL,
+    correction_status TEXT NOT NULL DEFAULT 'NONE',
+    is_explicit INTEGER NOT NULL DEFAULT 0,
+    is_spoiler_sensitive INTEGER NOT NULL DEFAULT 0,
+    latest_observed_utc INTEGER NOT NULL,
+    summary_json TEXT NOT NULL
+);
+
+CREATE INDEX tf_feature_dim_idx ON tf_feature_preferences(dimension, status);
+CREATE INDEX tf_feature_aff_idx ON tf_feature_preferences(affinity DESC);
+
+CREATE TABLE tf_conditional_preferences(
+    condition_id TEXT NOT NULL PRIMARY KEY,
+    feature_ids_json TEXT NOT NULL,
+    affinity REAL NOT NULL,
+    interaction_lift REAL NOT NULL,
+    confidence REAL NOT NULL,
+    distinct_anime_count INTEGER NOT NULL,
+    latest_observed_utc INTEGER NOT NULL,
+    summary_json TEXT NOT NULL
+);
+
+CREATE TABLE tf_character_preferences(
+    character_id TEXT NOT NULL PRIMARY KEY,
+    canonical_anime_key TEXT NOT NULL,
+    character_name TEXT NOT NULL,
+    affinity REAL NOT NULL,
+    confidence REAL NOT NULL,
+    contradiction_level REAL NOT NULL,
+    is_explicit INTEGER NOT NULL DEFAULT 0,
+    latest_observed_utc INTEGER NOT NULL,
+    summary_json TEXT NOT NULL
+);
+
+CREATE INDEX tf_character_anime_idx ON tf_character_preferences(canonical_anime_key);
+
+CREATE TABLE tf_anime_preferences(
+    canonical_anime_key TEXT NOT NULL PRIMARY KEY,
+    affinity REAL NOT NULL,
+    confidence REAL NOT NULL,
+    status TEXT NOT NULL,
+    contradiction_level REAL NOT NULL,
+    latest_observed_utc INTEGER NOT NULL,
+    summary_json TEXT NOT NULL
+);
+
+CREATE TABLE tf_explicit_preferences(
+    profile_id TEXT NOT NULL PRIMARY KEY,
+    updated_at_utc INTEGER NOT NULL,
+    explicit_json TEXT NOT NULL
+);
+
+CREATE TABLE tf_processing_state(
+    profile_id TEXT NOT NULL PRIMARY KEY,
+    profile_revision INTEGER NOT NULL DEFAULT 0,
+    last_processed_ledger_utc INTEGER NOT NULL,
+    last_explicit_update_utc INTEGER NOT NULL,
+    last_correction_utc INTEGER NOT NULL,
+    last_content_refresh_utc INTEGER NOT NULL,
+    algorithm_version TEXT NOT NULL,
+    taxonomy_version INTEGER NOT NULL DEFAULT 1,
+    input_fingerprint TEXT NOT NULL
+);
+
+CREATE TABLE tf_profile_snapshots(
+    snapshot_id TEXT NOT NULL PRIMARY KEY,
+    profile_id TEXT NOT NULL DEFAULT 'default',
+    profile_revision INTEGER NOT NULL,
+    captured_at_utc INTEGER NOT NULL,
+    snapshot_json TEXT NOT NULL
+);
+
+CREATE INDEX tf_snapshots_rev_idx ON tf_profile_snapshots(profile_id, profile_revision DESC);
+
+-- Queries: Profile
+upsertProfile:
+INSERT OR REPLACE INTO tf_profiles(
+    profile_id, schema_version, algorithm_version, taxonomy_version,
+    profile_revision, generated_at_utc, last_meaningful_update_utc,
+    is_cold_start, profile_json
+) VALUES (
+    :profileId, :schemaVersion, :algorithmVersion, :taxonomyVersion,
+    :profileRevision, :generatedAtUtc, :lastMeaningfulUpdateUtc,
+    :isColdStart, :profileJson
+);
+
+getProfile:
+SELECT * FROM tf_profiles WHERE profile_id = :profileId;
+
+deleteProfile:
+DELETE FROM tf_profiles WHERE profile_id = :profileId;
+
+clearAllProfiles:
+DELETE FROM tf_profiles;
+
+-- Queries: Feature Preferences
+upsertFeaturePreference:
+INSERT OR REPLACE INTO tf_feature_preferences(
+    feature_id, dimension, status, affinity, confidence, confidence_category,
+    pos_mass, neg_mass, effective_independent_count, distinct_anime_count,
+    long_term_affinity, recent_affinity, contradiction_level, correction_status,
+    is_explicit, is_spoiler_sensitive, latest_observed_utc, summary_json
+) VALUES (
+    :featureId, :dimension, :status, :affinity, :confidence, :confidenceCategory,
+    :posMass, :negMass, :effectiveIndependentCount, :distinctAnimeCount,
+    :longTermAffinity, :recentAffinity, :contradictionLevel, :correctionStatus,
+    :isExplicit, :isSpoilerSensitive, :latestObservedUtc, :summaryJson
+);
+
+clearFeaturePreferences:
+DELETE FROM tf_feature_preferences;
+
+-- Queries: Conditional Preferences
+upsertConditionalPreference:
+INSERT OR REPLACE INTO tf_conditional_preferences(
+    condition_id, feature_ids_json, affinity, interaction_lift, confidence,
+    distinct_anime_count, latest_observed_utc, summary_json
+) VALUES (
+    :conditionId, :featureIdsJson, :affinity, :interactionLift, :confidence,
+    :distinctAnimeCount, :latestObservedUtc, :summaryJson
+);
+
+clearConditionalPreferences:
+DELETE FROM tf_conditional_preferences;
+
+-- Queries: Character Preferences
+upsertCharacterPreference:
+INSERT OR REPLACE INTO tf_character_preferences(
+    character_id, canonical_anime_key, character_name, affinity, confidence,
+    contradiction_level, is_explicit, latest_observed_utc, summary_json
+) VALUES (
+    :characterId, :canonicalAnimeKey, :characterName, :affinity, :confidence,
+    :contradictionLevel, :isExplicit, :latestObservedUtc, :summaryJson
+);
+
+deleteCharacterPreferencesForAnime:
+DELETE FROM tf_character_preferences WHERE canonical_anime_key = :canonicalAnimeKey AND is_explicit = 0;
+
+clearCharacterPreferences:
+DELETE FROM tf_character_preferences;
+
+-- Queries: Anime Preferences
+upsertAnimePreference:
+INSERT OR REPLACE INTO tf_anime_preferences(
+    canonical_anime_key, affinity, confidence, status, contradiction_level,
+    latest_observed_utc, summary_json
+) VALUES (
+    :canonicalAnimeKey, :affinity, :confidence, :status, :contradictionLevel,
+    :latestObservedUtc, :summaryJson
+);
+
+deleteAnimePreference:
+DELETE FROM tf_anime_preferences WHERE canonical_anime_key = :canonicalAnimeKey;
+
+clearAnimePreferences:
+DELETE FROM tf_anime_preferences;
+
+-- Queries: Explicit Preferences
+upsertExplicitPreferences:
+INSERT OR REPLACE INTO tf_explicit_preferences(profile_id, updated_at_utc, explicit_json)
+VALUES (:profileId, :updatedAtUtc, :explicitJson);
+
+getExplicitPreferences:
+SELECT * FROM tf_explicit_preferences WHERE profile_id = :profileId;
+
+deleteExplicitPreferences:
+DELETE FROM tf_explicit_preferences WHERE profile_id = :profileId;
+
+-- Queries: Processing State
+upsertProcessingState:
+INSERT OR REPLACE INTO tf_processing_state(
+    profile_id, profile_revision, last_processed_ledger_utc,
+    last_explicit_update_utc, last_correction_utc, last_content_refresh_utc,
+    algorithm_version, taxonomy_version, input_fingerprint
+) VALUES (
+    :profileId, :profileRevision, :lastProcessedLedgerUtc,
+    :lastExplicitUpdateUtc, :lastCorrectionUtc, :lastContentRefreshUtc,
+    :algorithmVersion, :taxonomyVersion, :inputFingerprint
+);
+
+getProcessingState:
+SELECT * FROM tf_processing_state WHERE profile_id = :profileId;
+
+deleteProcessingState:
+DELETE FROM tf_processing_state WHERE profile_id = :profileId;
+
+-- Queries: Historical Snapshots
+upsertSnapshot:
+INSERT OR REPLACE INTO tf_profile_snapshots(
+    snapshot_id, profile_id, profile_revision, captured_at_utc, snapshot_json
+) VALUES (
+    :snapshotId, :profileId, :profileRevision, :capturedAtUtc, :snapshotJson
+);
+
+getSnapshots:
+SELECT * FROM tf_profile_snapshots
+WHERE profile_id = :profileId
+ORDER BY profile_revision DESC
+LIMIT :limit;
+
+clearSnapshotsForProfile:
+DELETE FROM tf_profile_snapshots WHERE profile_id = :profileId;

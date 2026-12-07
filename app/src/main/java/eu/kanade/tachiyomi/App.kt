@@ -283,6 +283,9 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
         runCatching {
             eu.kanade.tachiyomi.data.behavioursense.BehaviourSenseWorker.enqueue(this)
         }
+        runCatching {
+            eu.kanade.tachiyomi.data.tastefusion.TasteFusionWorker.enqueue(this)
+        }
     }
 
     override fun onStop(owner: LifecycleOwner) {

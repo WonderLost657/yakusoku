@@ -402,6 +402,23 @@ class AppModule(val app: Application) : InjektModule {
                 scoringEngine = get(),
             )
         }
+        addSingletonFactory {
+            eu.kanade.tachiyomi.data.tastefusion.TasteFusionPipeline(
+                ytieRepository = get(),
+                contentSenseRepository = get(),
+                behaviourSenseRepository = get(),
+                tasteFusionRepository = get(),
+                animeRepository = get(),
+                ytiePreferences = get(),
+                playerPreferences = get(),
+                audioPreferences = get(),
+                subtitlePreferences = get(),
+                feedbackRepository = get(),
+                recommendationPreferences = get(),
+                ytieEngine = get(),
+                engine = get(),
+            )
+        }
 
         // Asynchronously init expensive components for a faster cold start
         ContextCompat.getMainExecutor(app).execute {

@@ -443,5 +443,10 @@ class DomainModule : InjektModule {
         addSingletonFactory<tachiyomi.domain.behavioursense.repository.BehaviourSenseRepository> {
             tachiyomi.data.behavioursense.BehaviourSenseRepositoryImpl(get(), get(), get())
         }
+
+        addSingletonFactory { tachiyomi.domain.tastefusion.service.TasteFusionEngine() }
+        addSingletonFactory<tachiyomi.domain.tastefusion.repository.TasteFusionRepository> {
+            tachiyomi.data.tastefusion.TasteFusionRepositoryImpl(get())
+        }
     }
 }
