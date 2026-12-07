@@ -1,6 +1,6 @@
 # projectmem - yakusoku-repo
 
-_Last updated: 2026-12-06_
+_Last updated: 2026-12-07_
 
 ## Project purpose
 **Yakusoku** combines high-performance native streaming, deterministic franchise graph ordering, instant season switching, an intelligent recommendation engine, and a fluid, cinematic Material3 design.
@@ -27,8 +27,6 @@ _Last updated: 2026-12-06_
 - Retain Midnight Sakura semantic roles. Use artwork for Home and Anime Details, and flat content-first rows for search, schedule, setup and utility screens. Keep routing and authorization on existing services.
 
 ## Notes
-- feat: add active tracker selection, tabbed anime details UI, and updated onboarding
-- feat: integrate Firebase authentication, multi-step onboarding, and account invitation
 - feat: integrate Firebase Authentication state and session management
 - ```text test: add unit tests for Firebase authentication, session restoration, and feedback sync
 - Preserve extension playback failure reasons
@@ -37,6 +35,8 @@ _Last updated: 2026-12-06_
 - New feature: feat(ytie): add domain event contracts, timeline reconstructor, and feature extractor [domain/src/main/java/tachiyomi/domain/ytie/model/BehaviouralFeatures.kt]
 - New feature: feat(ytie): add versioned SQLDelight behavioural storage, migration 139, and repository [data/src/main/java/tachiyomi/data/ytie/YtieEventRepositoryImpl.kt]
 - New feature: feat(ytie): add centralized behavioural engine, instrumentation, and privacy controls [app/src/main/java/eu/kanade/domain/DomainModule.kt]
+- New feature: feat(behavioursense): add domain evidence contracts, analyzers, scoring, and evaluation suite [domain/src/main/java/tachiyomi/domain/behavioursense/model/BehaviouralInterpretations.kt]
+- New feature: feat(behavioursense): add versioned SQLDelight storage, coupled deletions, and batched YTIE flush [data/src/main/java/tachiyomi/data/behavioursense/BehaviourSenseRepositoryImpl.kt]
 
 ## Key files
 - `app/src/main/java/eu/kanade/tachiyomi/ui/entries/anime/AnimeScreenModel.kt`
@@ -44,17 +44,17 @@ _Last updated: 2026-12-06_
 - `app/src/main/java/eu/kanade/tachiyomi/ui/player/PlayerViewModel.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/ui/home/HomeScreen.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/ui/search/SearchScreenModel.kt`
-- `app/src/main/java/eu/kanade/presentation/home/HomeComponents.kt`
 - `app/src/main/java/eu/kanade/presentation/entries/anime/components/AnimeInfoHeader.kt`
-- `app/src/main/java/eu/kanade/presentation/schedule/ScheduleComponents.kt`
+- `app/src/main/java/eu/kanade/presentation/home/HomeComponents.kt`
 - `app/src/test/java/eu/kanade/tachiyomi/ui/home/HomeScreenModelTest.kt`
+- `app/src/main/java/eu/kanade/presentation/schedule/ScheduleComponents.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/ui/player/controls/components/dialogs/PlayerEpisodeDrawer.kt`
 - `app/src/test/java/eu/kanade/tachiyomi/ui/search/FranchiseGroupingReliabilityTest.kt`
-- `app/src/main/java/eu/kanade/tachiyomi/ui/search/SearchTab.kt`
 - `app/src/test/java/eu/kanade/tachiyomi/ui/search/SearchScreenModelTest.kt`
-- `app/src/test/java/eu/kanade/presentation/more/settings/screen/account/SettingsNavigationTest.kt`
-- `app/src/main/java/eu/kanade/presentation/more/settings/screen/SettingsMainScreen.kt`
+- `app/src/main/java/eu/kanade/tachiyomi/ui/search/SearchTab.kt`
 - `app/src/test/java/eu/kanade/tachiyomi/ui/library/LibraryProgressPreservationTest.kt`
+- `app/src/main/java/eu/kanade/presentation/more/settings/screen/SettingsMainScreen.kt`
+- `app/src/test/java/eu/kanade/presentation/more/settings/screen/account/SettingsNavigationTest.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/ui/main/MainActivity.kt`
 - `app/src/test/java/eu/kanade/tachiyomi/ui/more/YakusokuOnboardingGateTest.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/App.kt`
