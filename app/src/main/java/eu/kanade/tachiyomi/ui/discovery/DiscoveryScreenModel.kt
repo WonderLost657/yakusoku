@@ -77,11 +77,25 @@ class DiscoveryScreenModel(
     private val ytieEngine: eu.kanade.tachiyomi.data.ytie.YtieBehaviouralEngine? = runCatching {
         Injekt.get<eu.kanade.tachiyomi.data.ytie.YtieBehaviouralEngine>()
     }.getOrNull(),
+    private val tasteRankCoordinator: eu.kanade.tachiyomi.data.tasterank.TasteRankCoordinator? = runCatching {
+        Injekt.get<eu.kanade.tachiyomi.data.tasterank.TasteRankCoordinator>()
+    }.getOrNull(),
 ) : StateScreenModel<DiscoveryState>(DiscoveryState()) {
 
     private val modelScope = scope ?: screenModelScope
     private var activeJob: Job? = null
     private var lastRecommendationRequestId: String? = null
+    private var lastRecommendationAlgoVersion: String? = null
+    private var lastRecommendationProfileRevision: Long? = null
+    private var lastRecommendationContextName: String? = null
+    private val effectiveTasteRankCoordinator by lazy {
+        tasteRankCoordinator ?: eu.kanade.tachiyomi.data.tasterank.TasteRankCoordinator(
+            legacyEngine = recommendationEngine,
+            recommendationPreferences = recommendationPreferences,
+            feedbackRepository = feedbackRepository,
+            computeDispatcher = if (ioDispatcher == Dispatchers.IO) Dispatchers.Default else ioDispatcher,
+        )
+    }
 
     init {
         selectCategory(DiscoveryCategory.RECOMMENDED)
@@ -315,22 +329,21 @@ class DiscoveryScreenModel(
             }
             val localAnimeMap: Map<Long, Anime> = libraryList.associate { it.anime.id to it.anime }
 
-            val defaultDispatcher = if (ioDispatcher == Dispatchers.IO) Dispatchers.Default else ioDispatcher
-            val result = withContext(defaultDispatcher) {
-                recommendationEngine.computeRecommendations(
-                    candidates = allCandidates,
-                    library = libraryList,
-                    history = historyList,
-                    localAnimeById = localAnimeMap,
-                    fallbackPool = allCandidates.take(20),
-                    dismissedAnimeIds = dismissedIds,
-                    feedback = feedback?.document?.records?.values.orEmpty(),
-                    remoteModels = feedback?.document?.remoteModels?.filterKeys {
-                        it != feedbackRepository?.deviceId
-                    }?.values.orEmpty(),
-                    limit = 30,
-                )
-            }
+            val coordinated = effectiveTasteRankCoordinator.computeRecommendations(
+                candidates = allCandidates,
+                library = libraryList,
+                history = historyList,
+                localAnimeById = localAnimeMap,
+                fallbackPool = allCandidates.take(20),
+                dismissedAnimeIds = dismissedIds,
+                feedback = feedback?.document?.records?.values.orEmpty(),
+                remoteModels = feedback?.document?.remoteModels?.filterKeys {
+                    it != feedbackRepository?.deviceId
+                }?.values.orEmpty(),
+                limit = 30,
+                context = tachiyomi.domain.tasterank.model.RecommendationContext.PERSONALIZED_DISCOVERY,
+            )
+            val result = coordinated.result
 
             coroutineContext.ensureActive()
             if (feedback?.account != feedbackRepository?.state?.value?.account ||
@@ -338,10 +351,16 @@ class DiscoveryScreenModel(
             ) {
                 return
             }
+            lastRecommendationAlgoVersion = coordinated.algorithmVersion
+            lastRecommendationProfileRevision = coordinated.profileRevision
+            lastRecommendationContextName = coordinated.context.name
             lastRecommendationRequestId = ytieEngine?.recordRecommendationListGenerated(
                 isPersonalized = result.isPersonalized,
                 itemCount = result.items.size,
                 originScreen = tachiyomi.domain.ytie.model.YtieScreenContext.DISCOVERY,
+                algorithmVersion = coordinated.algorithmVersion,
+                profileRevision = coordinated.profileRevision,
+                recommendationContext = coordinated.context.name,
             )
             mutableState.update {
                 it.copy(
@@ -550,6 +569,9 @@ class DiscoveryScreenModel(
                 item = item,
                 positionIndex = pos,
                 originScreen = tachiyomi.domain.ytie.model.YtieScreenContext.DISCOVERY,
+                algorithmVersion = lastRecommendationAlgoVersion,
+                profileRevision = lastRecommendationProfileRevision,
+                recommendationContext = lastRecommendationContextName,
             )
         } else {
             ytieEngine?.recordSemanticInteraction(

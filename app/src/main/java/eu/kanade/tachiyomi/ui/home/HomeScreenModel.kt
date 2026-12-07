@@ -149,10 +149,27 @@ class HomeScreenModel(
     private val ytieEngine: eu.kanade.tachiyomi.data.ytie.YtieBehaviouralEngine? = runCatching {
         Injekt.get<eu.kanade.tachiyomi.data.ytie.YtieBehaviouralEngine>()
     }.getOrNull(),
+    private val tasteRankCoordinator: eu.kanade.tachiyomi.data.tasterank.TasteRankCoordinator? = runCatching {
+        Injekt.get<eu.kanade.tachiyomi.data.tasterank.TasteRankCoordinator>()
+    }.getOrNull(),
 ) : StateScreenModel<HomeState>(HomeState()) {
 
     private val modelScope = scope ?: screenModelScope
     private val defaultDispatcher = if (ioDispatcher == Dispatchers.IO) Dispatchers.Default else ioDispatcher
+    private val effectiveTasteRankCoordinator by lazy {
+        tasteRankCoordinator ?: eu.kanade.tachiyomi.data.tasterank.TasteRankCoordinator(
+            legacyEngine = recommendationEngine,
+            recommendationPreferences = recommendationPreferences,
+            feedbackRepository = feedbackRepository,
+            computeDispatcher = defaultDispatcher,
+        )
+    }
+    @Volatile
+    private var lastRecommendationAlgoVersion: String? = null
+    @Volatile
+    private var lastRecommendationProfileRevision: Long? = null
+    @Volatile
+    private var lastRecommendationContextName: String? = null
     private var currentHistory: List<AnimeHistoryWithRelations> = emptyList()
     private var loadDataJob: Job? = null
     @Volatile
@@ -646,27 +663,34 @@ class HomeScreenModel(
                 recommendationPreferences.dismissedAnimeIds().get()
             }.getOrNull() ?: emptySet()
 
-            val recommendationResult = withContext(defaultDispatcher) {
-                val pooled = runCatching { CandidateCatalogRepository.SHARED_INSTANCE.getCandidates() }.getOrDefault(emptyList())
-                val candidatePool = if (pooled.isEmpty()) candidates else (candidates + pooled).distinctBy { it.id }
-                recommendationEngine.computeRecommendations(
-                    candidates = candidatePool,
-                    library = library,
-                    history = history,
-                    localAnimeById = localAnimeMap,
-                    fallbackPool = fallbackPool,
-                    dismissedAnimeIds = dismissedIds,
-                    feedback = feedbackState?.document?.records?.values.orEmpty(),
-                    remoteModels = feedbackState?.document?.remoteModels?.filterKeys { it != feedbackRepository?.deviceId }?.values.orEmpty(),
-                    limit = 15,
-                )
-            }
+            val coordinated = effectiveTasteRankCoordinator.computeRecommendations(
+                candidates = run {
+                    val pooled = runCatching { CandidateCatalogRepository.SHARED_INSTANCE.getCandidates() }.getOrDefault(emptyList())
+                    if (pooled.isEmpty()) candidates else (candidates + pooled).distinctBy { it.id }
+                },
+                library = library,
+                history = history,
+                localAnimeById = localAnimeMap,
+                fallbackPool = fallbackPool,
+                dismissedAnimeIds = dismissedIds,
+                feedback = feedbackState?.document?.records?.values.orEmpty(),
+                remoteModels = feedbackState?.document?.remoteModels?.filterKeys { it != feedbackRepository?.deviceId }?.values.orEmpty(),
+                limit = 15,
+                context = tachiyomi.domain.tasterank.model.RecommendationContext.PERSONALIZED_DISCOVERY,
+            )
+            val recommendationResult = coordinated.result
 
             if (isActive && generation == recommendationGeneration && feedbackState?.account == feedbackRepository?.state?.value?.account) {
+                lastRecommendationAlgoVersion = coordinated.algorithmVersion
+                lastRecommendationProfileRevision = coordinated.profileRevision
+                lastRecommendationContextName = coordinated.context.name
                 val reqId = ytieEngine?.recordRecommendationListGenerated(
                     isPersonalized = recommendationResult.isPersonalized,
                     itemCount = recommendationResult.items.size,
                     originScreen = tachiyomi.domain.ytie.model.YtieScreenContext.HOME,
+                    algorithmVersion = coordinated.algorithmVersion,
+                    profileRevision = coordinated.profileRevision,
+                    recommendationContext = coordinated.context.name,
                 )
                 mutableState.update {
                     it.copy(
@@ -748,6 +772,9 @@ class HomeScreenModel(
             item = item,
             positionIndex = positionIndex,
             originScreen = tachiyomi.domain.ytie.model.YtieScreenContext.HOME,
+            algorithmVersion = lastRecommendationAlgoVersion,
+            profileRevision = lastRecommendationProfileRevision,
+            recommendationContext = lastRecommendationContextName,
         )
     }
 
@@ -757,6 +784,9 @@ class HomeScreenModel(
             item = item,
             positionIndex = positionIndex,
             originScreen = tachiyomi.domain.ytie.model.YtieScreenContext.HOME,
+            algorithmVersion = lastRecommendationAlgoVersion,
+            profileRevision = lastRecommendationProfileRevision,
+            recommendationContext = lastRecommendationContextName,
         )
         resolveAndOpenAnime(item, navigator)
     }
@@ -967,10 +997,14 @@ class HomeScreenModel(
         }.onFailure { e ->
             logcat(LogPriority.ERROR, e) { "Failed to persist recommendation dismissal for ${item.title} (${item.id})" }
         }
+        effectiveTasteRankCoordinator.invalidateCache()
         ytieEngine?.recordRecommendationDismissed(
             requestId = state.value.recommendationRequestId,
             item = item,
             originScreen = tachiyomi.domain.ytie.model.YtieScreenContext.HOME,
+            algorithmVersion = lastRecommendationAlgoVersion,
+            profileRevision = lastRecommendationProfileRevision,
+            recommendationContext = lastRecommendationContextName,
         )
 
         // 3. User confirmation
@@ -1002,6 +1036,7 @@ class HomeScreenModel(
             runCatching {
                 recommendationPreferences?.clearDismissedAnime()
             }
+            effectiveTasteRankCoordinator.invalidateCache()
             withContext(Dispatchers.Main) {
                 context?.toast("Recommendations reset")
             }
