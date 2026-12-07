@@ -416,5 +416,12 @@ class DomainModule : InjektModule {
         addSingletonFactory<tachiyomi.domain.ytie.repository.YtieEventRepository> {
             tachiyomi.data.ytie.YtieEventRepositoryImpl(get(), get())
         }
+
+        addSingletonFactory { tachiyomi.domain.contentsense.service.SemanticFeatureExtractor() }
+        addSingletonFactory { tachiyomi.domain.contentsense.service.SceneAnnotationIngestor() }
+        addSingletonFactory { tachiyomi.domain.contentsense.service.BehaviourContentAttachmentService(get()) }
+        addSingletonFactory<tachiyomi.domain.contentsense.repository.ContentSenseRepository> {
+            tachiyomi.data.contentsense.ContentSenseRepositoryImpl(get())
+        }
     }
 }

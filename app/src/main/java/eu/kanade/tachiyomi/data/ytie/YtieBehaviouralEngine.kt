@@ -168,6 +168,8 @@ class YtieBehaviouralEngine(
 
     fun currentScreenName(): String = synchronized(sessionLock) { currentScreen }
 
+    fun hasActivePlayback(): Boolean = playbackSessions.isNotEmpty()
+
     // =========================================================================
     // Application & Navigation Session Lifecycle
     // =========================================================================

@@ -631,18 +631,40 @@ class YtieEngineAndStorageTest {
 
     @Test
     fun `disabling recording and clearing data discard pending events and prevent post-delete writes`() = runBlocking {
-        val anime = sampleAnime(id = 55L, anilistId = 5501)
-        val visitId = engine.startDetailsVisit(anime, "home")
-        engine.markDetailsSynopsisToggled(visitId, anime, true)
+        // Part 1: Pending queued events are discarded immediately when recording is disabled
+        val failWrite = AtomicBoolean(true)
+        val gatedRepo = object : tachiyomi.domain.ytie.repository.YtieEventRepository by repository {
+            override suspend fun recordEvents(events: List<tachiyomi.domain.ytie.model.YtieEventEnvelope>): Int {
+                if (failWrite.get()) throw java.io.IOException("Simulated temporary lock")
+                return repository.recordEvents(events)
+            }
+        }
+        val gatedEngine = YtieBehaviouralEngine(
+            repository = gatedRepo,
+            preferences = prefs,
+            isIncognito = { false },
+            ioDispatcher = Dispatchers.IO,
+            nowUtcMs = { fakeUtc.get() },
+            elapsedMonoMs = { fakeMono.get() },
+            timeZoneProvider = { TimeZone.getTimeZone("UTC") },
+        )
 
-        // Disable recording & notify engine before flush -> pending events discarded
+        val anime = sampleAnime(id = 55L, anilistId = 5501)
+        val visitId = gatedEngine.startDetailsVisit(anime, "home")
+        gatedEngine.markDetailsSynopsisToggled(visitId, anime, true)
+        gatedEngine.flush()
+        assertTrue(gatedEngine.getReliabilityMetrics().pendingCriticalEvents >= 1)
+
+        // Disable recording -> pending queued events discarded & post-disable events suppressed
         prefs.enabled().set(false)
-        engine.onRecordingToggled(false)
-        engine.endDetailsVisit(visitId)
-        engine.flush()
+        gatedEngine.onRecordingToggled(false)
+        assertEquals(0, gatedEngine.getReliabilityMetrics().pendingCriticalEvents)
+        failWrite.set(false)
+        gatedEngine.endDetailsVisit(visitId)
+        gatedEngine.flush()
         assertEquals(0L, repository.getStorageStats().eventCount)
 
-        // Re-enable, record, then clearAllData() -> no lingering writes remain
+        // Part 2: Re-enable, record, then clearAllData() -> no lingering writes remain
         prefs.enabled().set(true)
         engine.onRecordingToggled(true)
         val v2 = engine.startDetailsVisit(anime, "search")

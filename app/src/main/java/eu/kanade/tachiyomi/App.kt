@@ -277,6 +277,9 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
         runCatching {
             Injekt.get<eu.kanade.tachiyomi.data.ytie.YtieBehaviouralEngine>().onAppStartOrForeground()
         }
+        runCatching {
+            eu.kanade.tachiyomi.data.contentsense.ContentEnrichmentWorker.enqueue(this)
+        }
     }
 
     override fun onStop(owner: LifecycleOwner) {

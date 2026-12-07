@@ -209,6 +209,8 @@ class AppModule(val app: Application) : InjektModule {
 
         addSingletonFactory { NetworkHelper(app, get()) }
         addSingletonFactory { AnilistMetadataService(client = get<NetworkHelper>().client, json = get()) }
+        addSingletonFactory { eu.kanade.tachiyomi.metadata.anizip.AniZipEpisodeService(client = get<NetworkHelper>().client, json = get()) }
+        addSingletonFactory { eu.kanade.tachiyomi.metadata.kitsu.KitsuEpisodeService(client = get<NetworkHelper>().client, json = get()) }
         addSingletonFactory { JavaScriptEngine(app) }
 
         addSingletonFactory<MangaSourceManager> { AndroidMangaSourceManager(app, get(), get()) }
@@ -369,6 +371,21 @@ class AppModule(val app: Application) : InjektModule {
                 repository = get(),
                 preferences = get(),
                 isIncognito = { get<eu.kanade.domain.base.BasePreferences>().incognitoMode().get() },
+            )
+        }
+        addSingletonFactory {
+            eu.kanade.tachiyomi.data.contentsense.ContentEnrichmentPipeline(
+                animeRepository = get(),
+                episodeRepository = get(),
+                contentSenseRepository = get(),
+                ytieRepository = get(),
+                ytiePreferences = get(),
+                anilistMetadataService = get(),
+                aniZipEpisodeService = get(),
+                kitsuEpisodeService = get(),
+                featureExtractor = get(),
+                attachmentService = get(),
+                allowAdultContent = { get<eu.kanade.domain.source.service.SourcePreferences>().showNsfwSource().get() },
             )
         }
 

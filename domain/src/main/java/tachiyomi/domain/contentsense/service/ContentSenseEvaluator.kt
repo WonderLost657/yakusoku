@@ -180,11 +180,11 @@ class CompactLinearMultilabelClassifier(
         biasByFeature.clear()
         for (label in allLabels) {
             weightsByFeature[label] = FloatArray(numBuckets)
-            biasByFeature[label] = -1.2f
+            biasByFeature[label] = -0.5f
         }
 
         val vectors = trainingExamples.map { ex -> featurize("${ex.title} ${ex.synopsis}") }
-        repeat(epochs) {
+        repeat(60) {
             for (i in trainingExamples.indices) {
                 val ex = trainingExamples[i]
                 val x = vectors[i]
@@ -358,7 +358,9 @@ object ContentSenseEvaluator {
             linear.predict("${ex.title} ${ex.synopsis}")
         }
 
-        val decision = if (detEval.f1 >= linearEval.f1 && detEval.unsupportedInferenceRate <= linearEval.unsupportedInferenceRate) {
+        val decision = if (detEval.f1 >= linearEval.f1 &&
+            (linearEval.f1 == 0f || detEval.unsupportedInferenceRate <= linearEval.unsupportedInferenceRate)
+        ) {
             "RETAIN_DETERMINISTIC_PRIMARY"
         } else {
             "HYBRID_EXPERIMENTAL"

@@ -1,22 +1,40 @@
-# YAKUSOKU TASTE INTELLIGENCE ENGINE (YTIE) — PHASE 1A CHECKLIST
+# YAKUSOKU TASTE INTELLIGENCE ENGINE (YTIE) — IMPLEMENTATION CHECKLIST
 
-- Target: Comprehensive Behavioural Event Engine (local-first, privacy-controlled, non-destructive)
-- Baseline Checkpoint: `328d5cc10` / `bd8a9f5b7`
+- Phase 1A Target: Comprehensive Behavioural Event Engine (local-first, privacy-controlled, non-destructive)
+- Phase 1A Checkpoint: `02a0ed88a` (Hardened in `17fb4200a`)
+- Phase 1B Target: ContentSense — Hierarchical Content Intelligence & Behaviour-to-Content Attachment
 
-## Stages
+## Phase 1A — Behavioural Event Engine
 
-- [x] 1. Existing infrastructure inspection (SQLDelight `AnimeDatabase` v138, Injekt DI, `PlayerViewModel`/`PlayerActivity`/MPV, `HomeScreenModel`, `DiscoveryScreenModel`, `SearchScreenModel`, `AnimeScreenModel`, `FeedbackRepository`, `SyncManager`, `SettingsDataScreen`)
+- [x] 1. Existing infrastructure inspection (SQLDelight `AnimeDatabase`, Injekt DI, MPV player, Home/Discovery/Search/Anime/Browse screens, `FeedbackRepository`, `SyncManager`, `SettingsDataScreen`)
 - [x] 2. Typed event contract, playback timeline reconstructor, and neutral feature models (`domain`: `tachiyomi.domain.ytie.*`)
 - [x] 3. Persistent versioned event storage & non-destructive migration (`data`: `139.sqm`, `ytie_behavioural.sq`, `YtieEventRepositoryImpl`, legacy importer, portable export, deletion tombstones)
-- [x] 4. Application & navigation session intelligence (`app`: `YtieBehaviouralEngine`, `ProcessLifecycleOwner`, `HomeScreen` tab transitions, unclean process-death recovery)
-- [x] 5. Semantic interaction instrumentation (`HomeScreenModel`, `AnimeLibraryScreenModel`, `AnimeLibraryTab`, `ScheduleScreenModel`, `DiscoveryScreenModel`, `AnimeScreenModel`)
-- [x] 6. Search & discovery instrumentation (`SearchScreenModel`, `DiscoveryScreenModel`, `HomeScreenModel` recommendation impressions & selections, `HomeComponents.PickedForYourTasteSection`)
-- [x] 7. Anime Details interaction intelligence (`AnimeScreenModel`, `AnimeScreen`, `AnimeInfoHeader` synopsis expansion, related anime, source switching, active dwell tracking)
+- [x] 4. Application & navigation session intelligence (`app`: `YtieBehaviouralEngine`, `ProcessLifecycleOwner`, unclean process-death recovery)
+- [x] 5. Semantic interaction instrumentation (`HomeScreenModel`, `AnimeLibraryScreenModel`, `AnimeLibraryTab`, `ScheduleScreenModel`, `DiscoveryScreenModel`, `AnimeScreenModel`, `BrowseAnimeSourceScreenModel`, `BrowseAnimeSourceScreen`)
+- [x] 6. Search & discovery instrumentation (`SearchScreenModel`, `DiscoveryScreenModel`, `HomeScreenModel` recommendation impressions & selections)
+- [x] 7. Anime Details interaction intelligence (`AnimeScreenModel`, `AnimeScreen`, synopsis expansion, related anime, source switching, active dwell tracking)
 - [x] 8. Comprehensive MPV playback event instrumentation (`PlayerActivity`, `PlayerViewModel`, `PlayerObserver`)
-- [x] 9. Episode timeline & interval reconstruction (`EpisodeTimelineReconstructor`: watched intervals, seeks, pauses, buffering, speed-adjusted real vs media duration, PiP vs background, edition separation, idempotent checkpoint persistence)
+- [x] 9. Episode timeline & interval reconstruction (`EpisodeTimelineReconstructor`: watched intervals, seeks, pauses, buffering, speed-adjusted real vs media duration, PiP vs background, edition separation, coalesced checkpoint persistence)
 - [x] 10. Library & explicit-feedback instrumentation (`FeedbackRepository`, `AnimeScreenModel` library/favorite/track/rating mutations, `AnimeTrackInfoDialog`)
-- [x] 11. Deterministic behavioural feature extraction (`YtieFeatureExtractor`: anime, episode, session features, rewatch vs resume vs error restart, explicit drop vs inactivity, `ContentSenseAttachment` interface)
+- [x] 11. Deterministic behavioural feature extraction (`YtieFeatureExtractor`, `ContentSenseAttachment` interface)
 - [x] 12. Privacy & user controls (`YtiePreferences`, `YtieBehaviouralDataControls` in `SettingsDataScreen`: enable/disable, query text opt-in, retention window, storage volume, export JSON, selective/full delete)
-- [x] 13. Migration, compatibility, event, playback, timeline & feature extraction unit tests (`YtieTimelineAndFeatureTest` + `YtieEngineAndStorageTest`)
-- [x] 14. Realistic workload performance benchmarks (`YtiePerformanceBenchmarkTest`)
-- [x] 15. Signed ARM64 debug APK build & verification (`app/build/outputs/apk/...`)
+- [x] 13. Phase 1A reliability hardening (`140.sqm`, dual critical/standard queues preventing burst eviction of critical transitions, persistence failure retry & metrics, incomplete timeline markers on process death, race-safe disable/clear/delete)
+- [x] 14. Migration, compatibility, event, playback, timeline, reliability & benchmark tests (`YtieTimelineAndFeatureTest`, `YtieEngineAndStorageTest`, `YtiePerformanceBenchmarkTest`)
+
+## Phase 1B — ContentSense
+
+- [x] 1. Existing metadata & identity audit (`AnilistMetadataService`, `AniZipEpisodeService`, `KitsuEpisodeService`, `FranchiseIdentity`, `animes`/`episodes`/`anime_relations`)
+- [x] 2. Canonical content identity (`ContentIdentityResolver`: AniList/MAL/Kitsu/AniDB/provider keys, distinct season/sequel/remake/OVA/movie guards, explicit `Uncertain`/`Unresolved` states)
+- [x] 3. Hierarchical 5-level content models (`AnimeContentProfile`, `CharacterContentProfile`, `StoryArcProfile`, `EpisodeContentProfile`, `SceneContentAnnotation`, `HierarchicalAnimeContent`)
+- [x] 4. Extensible normalized content taxonomy (`ContentTaxonomyRegistry`: 70+ features across 8 dimensions, synonyms, parent-child hierarchy, related features, specificity, spoiler flags, unknown != absent)
+- [x] 5. Metadata provenance & confidence (`MetadataProvenance`, `ContentFeatureObservation`, separate `relevance` vs `confidence`, contradiction detection, inferred vs verified separation)
+- [x] 6. Authorized metadata acquisition extensions (`AnilistMetadataService.getContentSenseDetailsById` for scored tags/studios/characters/duration/season/source/isAdult; `AniZipEpisodeService` mappings; `KitsuEpisodeService` length metadata)
+- [x] 7. Semantic feature extraction (`SemanticFeatureExtractor`: structured tag/genre mapping, negation & hedging guards, single-mention gating, character role filtering, L2 sparse vectors)
+- [x] 8. Scene annotation infrastructure (`SceneAnnotationIngestor`: user scene annotations & `.srt`/`.vtt`/`.ass` cue parsing without persisting raw subtitle text; explicit `SceneType.UNKNOWN` fallback)
+- [x] 9. Playback timeline alignment (`TimelineAlignmentEngine`: exact edition, verified constant offset, piecewise linear anchors, unknown/incompatible edition isolation)
+- [x] 10. Behaviour-to-content evidence attachment (`BehaviourContentAttachmentService`: neutral attachment at finest reliable level + all 6 Section 15 queries + unanalyzable interval reporting)
+- [x] 11. Controlled cache-aware enrichment pipeline & background worker (`ContentEnrichmentPipeline`, `ContentEnrichmentWorker`, prioritized queue, rate-limit handling, offline degradation, adult-content filtering)
+- [x] 12. Versioned SQLDelight ContentSense storage & migration (`141.sqm`, `ytie_contentsense.sq`, `ContentSenseRepositoryImpl`, coupled deletion of behavioural attachments)
+- [x] 13. Semantic extraction comparison & specialized model feasibility (`ContentSenseEvaluator`, `SparseTfIdfClassifier`, `CompactLinearMultilabelClassifier` benchmarked; deterministic primary retained with 0 B APK bloat)
+- [x] 14. Domain, integration, migration, regression & performance tests (`ContentSenseDomainTest`, `ContentSenseIntegrationTest`, `ContentSenseBenchmarkTest`)
+- [x] 15. Signed ARM64 debug APK build & verification (`app/build/outputs/apk/debug/`)
