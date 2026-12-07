@@ -7,6 +7,10 @@
 - Phase 1C Target: BehaviourSense — Behavioural Interpretation & Confidence-Aware Preference Evidence
 - Phase 1C Checkpoint: `d0575ac4c`
 - Phase 1D Target: TasteFusion — Adaptive Multidimensional Entertainment Taste Profile
+- Phase 1E Target: TasteRank — Production Statistical & Guarded Learned Recommendation Engine
+- Phase 1E Checkpoint: `ee7692afd`
+- Phase 1F Target: Intelligence Evaluation, Continuous Attribution, Calibration & Production Hardening
+- Phase 1F Checkpoint: `b74740e74`
 
 ## Phase 1A — Behavioural Event Engine
 
@@ -97,6 +101,15 @@
 - [x] 11. Home & Explore (`DiscoveryScreenModel`) integration + coupled deletion/reset invalidation (`YtieEventRepositoryImpl`, `HomeScreenModel`, `DiscoveryScreenModel`)
 - [x] 12. Integration, regression & large-catalogue benchmarks (1k, 5k, 10k, 25k) (`TasteRankIntegrationAndBenchmarkTest`)
 - [x] 13. Signed ARM64 debug APK build & final verification (`app/build/outputs/apk/debug/`)
+
+## Phase 1F — Intelligence Evaluation & Calibration
+
+- [x] 1. End-to-end production pipeline wiring audit & fixes (playback/feedback/deletion worker triggers, `HomeScreenModel` & `DiscoveryScreenModel` profile observation, `TasteRankCoordinator` cache key & stale-profile guard, monotonic `profileRevision` on `forceRebuild`, cross-anime cleanup on deletion)
+- [x] 2. Continuous exposure-based evaluation infrastructure (`RecommendationQualityEvaluator`, `RecommendationQualityReporter`, `DiscoveryComponents` impression attribution, `isPersonalized` cohort join, `AppModule` DI)
+- [x] 3. Recommendation quality comparison & 10-component ablation suite (`TasteRankEvaluator`, `TasteRankDomainTest` 6-scenario comparison)
+- [x] 4. Scoring calibration & explanation grounding audit (`TasteRankStatisticalScorer` confidence fix, `TasteRankExplainer` dislike/unknown/character/library-root grounding fixes)
+- [x] 5. ML readiness & ContentSense coverage audit (64-feature schema, linear/MLP contracts, 0 genuine labels -> learned ranking deferred; 0% remote story-arc/scene coverage documented, unresolved observations preserved)
+- [x] 6. Repeated warmup/p95 benchmarks, full regression suites (Domain 263/263, App YTIE/Home/Discovery 186/186), signed ARM64 debug APK (`065f6944e557a274d2a186ae650efdfcff35f438e14ce39f42e684baa7d3659c`), and `docs/ytie/tasterank/PHASE_1F_REPORT.md`
 
 ### Relevant Files
 - `domain/src/main/java/tachiyomi/domain/tasterank/...` (Phase 1E core domain & ML contracts)

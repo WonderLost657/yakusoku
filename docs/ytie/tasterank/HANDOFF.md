@@ -1,10 +1,25 @@
-# TasteRank (Phase 1E) — Continuation Handoff
+# TasteRank (Phase 1E / 1F) — Continuation Handoff
 
 ## Current Status
-- **Git HEAD**: `a84e2234e` (Stage A `e83ef3bbf` + Stage B commits `98120218f`, `317444d5d`, `a84e2234e`).
-- **Current Milestone**: Stage B Milestones 10–13 complete: tests pass, signed ARM64 debug APK produced.
-- **Active engine**: `TasteRankEngineMode.TASTERANK_STATISTICAL` (0 genuine BehaviourSense labels → learned/ML ranking disabled by design).
-- **Compiles/tests**: Yes. Domain `243/243`, app `162/162` unit tests pass (`fail=0, err=0`), including `TasteRankDomainTest` 19/19 and `TasteRankIntegrationAndBenchmarkTest` 2/2.
+- **Git HEAD**: `b74740e74` (Phase 1F evaluation, calibration, and pipeline wiring on top of Phase 1E `ee7692afd` & Explore fix `e294c27dc`).
+- **Current Milestone**: Phase 1F complete. Full YTIE pipeline verified; signed ARM64 debug APK produced; `PHASE_1F_REPORT.md` generated.
+- **Active engine**: `TasteRankEngineMode.TASTERANK_STATISTICAL` (0 genuine BehaviourSense labels → learned/ML ranking remains deferred/disabled by design).
+- **Compiles/tests**: Yes. `:domain:testDebugUnitTest` `263/263` pass; `:app:testDebugUnitTest` YTIE + Home + Discovery suites `186/186` pass.
+
+## Phase 1F Additions
+- `domain/src/main/java/tachiyomi/domain/tasterank/service/RecommendationQualityEvaluator.kt` & `RecommendationQualityEvaluatorTest.kt` (9 tests).
+- `app/src/main/java/eu/kanade/tachiyomi/data/tasterank/RecommendationQualityReporter.kt` (registered in `AppModule`).
+- Pipeline/wiring fixes in `YtieBehaviouralEngine`, `YtieEventRepositoryImpl`, `BehaviourSensePipeline`, `TasteFusionPipeline`, `ContentEnrichmentWorker`, `BehaviourSenseWorker`, `TasteFusionWorker`, `TasteRankCoordinator`, `HomeScreenModel`, `DiscoveryScreenModel`, `AppModule`.
+- Calibration & explanation fixes in `TasteRankStatisticalScorer`, `TasteRankExplainer`, `TasteRankEngine`, `TasteRankEvaluator`.
+- Report: `docs/ytie/tasterank/PHASE_1F_REPORT.md`.
+
+## Verified APK (Phase 1F)
+- `app/build/outputs/apk/debug/app-arm64-v8a-debug.apk` (98,950,347 bytes)
+- SHA-256: `065f6944e557a274d2a186ae650efdfcff35f438e14ce39f42e684baa7d3659c`
+- Signed: `CN=Android Debug` (SHA-256 `62037049b0897a3f717f23c54f7e55cbf1bff62cbc866a377cd1206815aab4ee`)
+
+## Next Phase
+- Stop after Phase 1F. Personalization Settings and Watch History will be addressed separately.
 
 ## Completed Work
 ### Stage A (committed, `e83ef3bbf`)
