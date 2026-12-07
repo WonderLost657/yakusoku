@@ -21,6 +21,17 @@ import kotlin.math.min
 import kotlin.math.sqrt
 import kotlin.math.tanh
 
+data class ScoringCalibrationConfig(
+    val useLongTermPreferences: Boolean = true,
+    val useRecentPreferences: Boolean = true,
+    val useCharacterPreferences: Boolean = true,
+    val useNarrativeFeatures: Boolean = true,
+    val useConditionalPreferences: Boolean = true,
+    val useNegativePenalties: Boolean = true,
+    val useConfidenceWeighting: Boolean = true,
+    val useQualityPriors: Boolean = true,
+)
+
 /**
  * Primary explainable statistical ranker for TasteRank (Phase 1E).
  *
@@ -34,6 +45,7 @@ import kotlin.math.tanh
  */
 class TasteRankStatisticalScorer(
     private val conditionalRefiner: ConditionalPreferenceRefiner = ConditionalPreferenceRefiner(),
+    private val calibration: ScoringCalibrationConfig = ScoringCalibrationConfig(),
 ) {
 
     fun score(
@@ -78,6 +90,7 @@ class TasteRankStatisticalScorer(
         var explicitEffectSum = 0.0
         var negativePenaltySum = 0.0
         var totalFeatureMass = 0.0
+        var knownFeatureMass = 0.0
 
         var knownCount = 0
         var unknownCount = 0
@@ -88,15 +101,17 @@ class TasteRankStatisticalScorer(
         val confidenceNotes = mutableListOf<String>()
         val metadataNotes = mutableListOf<String>()
 
-        val recentBlend = when (request.context) {
-            RecommendationContext.RECENT_INTERESTS -> 0.75
-            RecommendationContext.REWATCH_SUGGESTIONS -> 0.15
+        val recentBlend = when {
+            !calibration.useRecentPreferences -> 0.0
+            !calibration.useLongTermPreferences -> 1.0
+            request.context == RecommendationContext.RECENT_INTERESTS -> 0.75
+            request.context == RecommendationContext.REWATCH_SUGGESTIONS -> 0.15
             else -> 0.30
         }
 
         for (sig in features) {
             val w = sig.normalizedWeight.toDouble()
-            val cCand = sig.confidence.toDouble()
+            val cCand = if (calibration.useConfidenceWeighting) sig.confidence.toDouble() else 1.0
             val wc = w * cCand
             totalFeatureMass += wc
 
@@ -122,13 +137,18 @@ class TasteRankStatisticalScorer(
             }
 
             knownCount++
-            val fpConf = fp.confidence.toDouble()
+            knownFeatureMass += wc
+            val fpConf = if (calibration.useConfidenceWeighting) fp.confidence.toDouble() else 1.0
             // Combine candidate confidence and TasteFusion confidence without re-applying BehaviourSense penalties
             val effW = wc * (0.30 + 0.70 * fpConf)
             weightNorm += effW
 
-            val longAff = fp.longTermAffinity.toDouble()
-            val recAff = if (fp.recentConfidence >= 0.20f) fp.recentAffinity.toDouble() else longAff
+            val longAff = if (calibration.useLongTermPreferences) fp.longTermAffinity.toDouble() else 0.0
+            val recAff = when {
+                !calibration.useRecentPreferences -> longAff
+                fp.recentConfidence >= 0.20f -> fp.recentAffinity.toDouble()
+                else -> longAff
+            }
 
             longSum += longAff * effW
             recentSum += recAff * effW
@@ -140,8 +160,10 @@ class TasteRankStatisticalScorer(
                 TaxonomyDimension.NARRATIVE_THEME,
                 TaxonomyDimension.SETTING,
                 -> {
-                    narrativeSum += blendedAff * effW
-                    narrativeWeight += effW
+                    if (calibration.useNarrativeFeatures) {
+                        narrativeSum += blendedAff * effW
+                        narrativeWeight += effW
+                    }
                 }
                 TaxonomyDimension.STORYTELLING,
                 TaxonomyDimension.TONE_MOOD,
@@ -152,8 +174,10 @@ class TasteRankStatisticalScorer(
                     storytellingWeight += effW
                 }
                 TaxonomyDimension.CHARACTER_TRAIT -> {
-                    narrativeSum += blendedAff * effW * 0.5
-                    narrativeWeight += effW * 0.5
+                    if (calibration.useNarrativeFeatures) {
+                        narrativeSum += blendedAff * effW * 0.5
+                        narrativeWeight += effW * 0.5
+                    }
                     storytellingSum += blendedAff * effW * 0.5
                     storytellingWeight += effW * 0.5
                 }
@@ -162,7 +186,7 @@ class TasteRankStatisticalScorer(
             val contrib = (blendedAff * fpConf * wc).toFloat()
             if (contrib > 0.03f) {
                 posMatches.add(sig.displayName to contrib)
-            } else if (contrib < -0.03f || fp.status == PreferenceStatus.WEAK_NEGATIVE || fp.status == PreferenceStatus.STRONG_NEGATIVE) {
+            } else if (calibration.useNegativePenalties && (contrib < -0.03f || fp.status == PreferenceStatus.WEAK_NEGATIVE || fp.status == PreferenceStatus.STRONG_NEGATIVE)) {
                 val negAmt = abs(blendedAff) * fpConf * wc
                 if (blendedAff < 0.0) {
                     negativePenaltySum += negAmt
@@ -178,15 +202,23 @@ class TasteRankStatisticalScorer(
         val storytellingScore = if (storytellingWeight > 0.0) (storytellingSum / (storytellingWeight + 0.35)).toFloat().coerceIn(-1f, 1f) else 0f
 
         // 2. Character-specific & archetype compatibility
-        val charScore = computeCharacterCompatibility(content.characterIds, content.characterArchetypes, profile)
+        val charScore = if (calibration.useCharacterPreferences) {
+            computeCharacterCompatibility(content.characterIds, content.characterArchetypes, profile)
+        } else {
+            0f
+        }
 
         // 3. Conditional preference refinement (residual only, sparse-shrunk, bounded)
-        val condEval = conditionalRefiner.evaluateCandidateConditionals(
-            candidateFeatureWeights = featureWeights,
-            conditionalPreferences = profile.conditionalPreferences,
-            individualPreferences = profile.featurePreferences,
-            totalExposedAnimeCount = profile.stats.supportingAnimeCount.coerceAtLeast(profile.animePreferences.size),
-        )
+        val condEval = if (calibration.useConditionalPreferences) {
+            conditionalRefiner.evaluateCandidateConditionals(
+                candidateFeatureWeights = featureWeights,
+                conditionalPreferences = profile.conditionalPreferences,
+                individualPreferences = profile.featurePreferences,
+                totalExposedAnimeCount = profile.stats.supportingAnimeCount.coerceAtLeast(profile.animePreferences.size),
+            )
+        } else {
+            ConditionalEvaluationSummary(0f, emptyList())
+        }
 
         // 4. Explicit anime-level reaction/favorite/rating signals (e.g. rewatch/planned/franchise boost)
         if (candidate.isFavorite && request.context == RecommendationContext.REWATCH_SUGGESTIONS) {
@@ -210,7 +242,11 @@ class TasteRankStatisticalScorer(
         // 7. Quality & freshness priors (bounded so popularity never overwhelms personal taste)
         val qualityPrior = (content.communityScoreNormalized ?: 0.50f).coerceIn(0f, 1f)
         val freshnessPrior = computeFreshness(content.year, content.isAiring, request.referenceYear)
-        val priorBlend = (0.65f * qualityPrior + 0.35f * freshnessPrior).coerceIn(0f, 1f)
+        val priorBlend = if (calibration.useQualityPriors) {
+            (0.65f * qualityPrior + 0.35f * freshnessPrior).coerceIn(0f, 1f)
+        } else {
+            0.50f
+        }
 
         // 8. Novelty & context bonuses
         val knownCov = if (knownCount + unknownCount > 0) knownCount.toFloat() / (knownCount + unknownCount) else 0f
@@ -252,7 +288,7 @@ class TasteRankStatisticalScorer(
                 ).coerceIn(0f, 1f)
         }
 
-        val avgProfileConf = if (totalFeatureMass > 0.0) (confSum / totalFeatureMass).toFloat().coerceIn(0f, 1f) else 0f
+        val avgProfileConf = if (knownFeatureMass > 0.0) (confSum / knownFeatureMass).toFloat().coerceIn(0f, 1f) else 0f
         val overallConf = (avgProfileConf * (0.35f + 0.65f * knownCov) * (0.50f + 0.50f * content.meanFeatureConfidence))
             .coerceIn(0f, 1f)
 

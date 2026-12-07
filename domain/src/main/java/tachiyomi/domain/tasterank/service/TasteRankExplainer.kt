@@ -29,10 +29,19 @@ class TasteRankExplainer {
         val limitations = (breakdown.confidenceLimitations + breakdown.metadataLimitations).distinct()
         val spoilerSafe = !request.includeSpoilersInExplanations
 
+        val explicitPreferredNames = breakdown.explicitEffectsApplied
+            .filter { it.startsWith("Preferred: ") }
+            .map { it.removePrefix("Preferred: ").trim() }
+            .filter { it.isNotBlank() }
+        val hasPositiveExplicit = explicitPreferredNames.isNotEmpty() ||
+            breakdown.explicitEffectsApplied.any { it.startsWith("Favorited") }
+
         if (isColdStart) {
             val summary = when {
-                breakdown.explicitEffectsApplied.isNotEmpty() ->
-                    "Matches your selected preferences: ${breakdown.positiveMatches.take(2).joinToString(" & ").ifBlank { c.genres.take(2).joinToString(" & ") }}."
+                hasPositiveExplicit -> {
+                    val names = explicitPreferredNames.ifEmpty { breakdown.positiveMatches }.ifEmpty { c.genres }
+                    "Matches your selected preferences: ${names.take(2).joinToString(" & ")}."
+                }
                 breakdown.qualityPrior >= 0.80f ->
                     "Highly rated anime${if (c.genres.isNotEmpty()) " in ${c.genres.take(2).joinToString(" · ")}" else ""}."
                 else ->
@@ -40,8 +49,8 @@ class TasteRankExplainer {
             }
             return TasteRankExplanation(
                 summary = summary,
-                primaryReasonTag = if (breakdown.qualityPrior >= 0.80f) "top_rated" else "popular_cold_start",
-                supportingFeatures = breakdown.positiveMatches.take(2),
+                primaryReasonTag = if (hasPositiveExplicit) "explicit_cold_start" else if (breakdown.qualityPrior >= 0.80f) "top_rated" else "popular_cold_start",
+                supportingFeatures = explicitPreferredNames.ifEmpty { breakdown.positiveMatches }.take(2),
                 limitations = limitations,
                 isSpoilerSafe = spoilerSafe,
             )
@@ -49,7 +58,6 @@ class TasteRankExplainer {
 
         val pos = breakdown.positiveMatches
         val cond = breakdown.conditionalMatches
-        val exp = breakdown.explicitEffectsApplied
 
         val (summary, tag) = when {
             isNextSeason ->
@@ -60,14 +68,14 @@ class TasteRankExplainer {
                 "A favorite from your library worth revisiting." to "library_favorite"
             request.context == RecommendationContext.PREVIOUSLY_CONSIDERED && candidate.isPreviouslyConsidered ->
                 "Previously explored and aligned with your current taste." to "previously_considered"
-            exp.isNotEmpty() && pos.isNotEmpty() ->
-                "Matches your explicit preference for ${pos.take(2).joinToString(" and ")}." to "explicit_match"
+            explicitPreferredNames.isNotEmpty() ->
+                "Matches your explicit preference for ${explicitPreferredNames.take(2).joinToString(" and ")}." to "explicit_match"
             cond.isNotEmpty() && breakdown.conditionalContribution >= 0.04f ->
-                "Combines ${cond.first()}, a pairing you tend to enjoy." to "conditional_combination"
+                "Combines ${cond.first()}, matching a pattern in your history." to "conditional_combination"
             request.context == RecommendationContext.RECENT_INTERESTS && breakdown.recentAffinity >= 0.25f && pos.isNotEmpty() ->
                 "Aligns with your recent interest in ${pos.take(2).joinToString(" and ")}." to "recent_interest"
             breakdown.characterCompatibility >= 0.25f ->
-                "Features character traits aligned with your taste." to "character_affinity"
+                "Aligned with characters or traits you liked." to "character_affinity"
             pos.size >= 2 ->
                 "Matches your interest in ${pos[0]} and ${pos[1]}." to "multi_feature_match"
             pos.size == 1 ->
@@ -77,6 +85,10 @@ class TasteRankExplainer {
             breakdown.languageStatus == LanguageAvailabilityStatus.CONFIRMED_COMPATIBLE &&
                 request.languageMode != LanguageCompatibilityMode.NO_PREFERENCE ->
                 "Compatible with your preferred audio/subtitle setup." to "language_match"
+            breakdown.overallConfidence < 0.15f && breakdown.qualityPrior >= 0.80f ->
+                "Highly rated release with limited overlap to your current profile." to "low_overlap_top_rated"
+            breakdown.overallConfidence < 0.15f ->
+                "Popular release with limited overlap to your current profile." to "low_overlap_popular"
             breakdown.freshnessPrior >= 0.85f ->
                 "Recent release aligned with your taste profile." to "fresh_match"
             else ->
@@ -86,7 +98,7 @@ class TasteRankExplainer {
         return TasteRankExplanation(
             summary = summary,
             primaryReasonTag = tag,
-            supportingFeatures = pos.take(4),
+            supportingFeatures = (explicitPreferredNames + pos).distinct().take(4),
             conditionalNotes = cond.take(2),
             limitations = limitations,
             isSpoilerSafe = spoilerSafe,

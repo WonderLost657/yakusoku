@@ -219,9 +219,6 @@ class TasteRankEngine(
                 roots.add(c.content.franchiseRoot)
             }
         }
-        for (key in profile.animePreferences.keys) {
-            roots.add(key)
-        }
         return roots
     }
 

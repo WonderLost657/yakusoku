@@ -157,7 +157,8 @@ class TasteRankCoordinator(
         try {
             val recordingEnabled = runCatching { ytiePreferences?.enabled()?.get() }.getOrNull() ?: true
             val storedProfile = if (recordingEnabled) {
-                runCatching { tasteFusionRepository?.getProfile() }.getOrNull()
+                val hasValidState = runCatching { tasteFusionRepository?.getProcessingState() != null }.getOrDefault(false)
+                if (hasValidState) runCatching { tasteFusionRepository?.getProfile() }.getOrNull() else null
             } else {
                 null
             }
@@ -185,11 +186,17 @@ class TasteRankCoordinator(
             val catalogFp = buildCatalogFingerprint(rawPool)
             val fbClock = feedbackRepository?.state?.value?.document?.clock ?: 0L
 
+            val libraryProgressHash = library.fold(0) { acc, lib ->
+                ((acc * 31 + lib.anime.id.hashCode()) * 31 + lib.seenCount.toInt()) * 31 +
+                    (lib.totalCount.toInt() shl 1) + if (lib.anime.favorite) 1 else 0
+            }
+            val historyLatestTs = history.maxOfOrNull { it.seenAt?.time ?: 0L } ?: 0L
             val effectiveProfileHash = (
                 effectiveProfile.featurePreferences.hashCode() * 31 +
                     effectiveProfile.isColdStart.hashCode() * 17 +
-                    library.size * 7 +
+                    libraryProgressHash * 7 +
                     history.size * 13 +
+                    historyLatestTs.hashCode() * 5 +
                     userRatings.hashCode()
                 )
             val cacheKey = TasteRankCacheKey(
@@ -637,7 +644,12 @@ class TasteRankCoordinator(
     }
 
     private fun buildCatalogFingerprint(items: List<HomeMediaItem>): String {
-        val sig = items.take(64).joinToString(",") { "${it.id}:${it.genres.size}:${it.score.orEmpty()}" }
-        return "${items.size}:${sig.hashCode()}"
+        var h = items.size
+        for (item in items) {
+            h = 31 * h + item.id.hashCode()
+            h = 31 * h + item.genres.size
+            h = 31 * h + (item.score?.hashCode() ?: 0)
+        }
+        return "${items.size}:$h"
     }
 }

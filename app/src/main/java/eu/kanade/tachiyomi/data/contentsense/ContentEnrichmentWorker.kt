@@ -41,7 +41,11 @@ class ContentEnrichmentWorker(
             val report = pipeline.runPrioritizedEnrichment(maxItems = 25, allowNetwork = true)
             if (report.enrichedCount > 0) {
                 runCatching {
-                    eu.kanade.tachiyomi.data.behavioursense.BehaviourSenseWorker.enqueue(applicationContext)
+                    eu.kanade.tachiyomi.data.behavioursense.BehaviourSenseWorker.enqueue(
+                        context = applicationContext,
+                        delaySeconds = 0L,
+                        replace = true,
+                    )
                 }
             }
             if (report.rateLimitHits > 0 && report.enrichedCount == 0) {

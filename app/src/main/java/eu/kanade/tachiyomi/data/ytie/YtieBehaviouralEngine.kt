@@ -64,6 +64,7 @@ class YtieBehaviouralEngine(
     private val timeZoneProvider: () -> TimeZone = TimeZone::getDefault,
     private val onDataCleared: (() -> Unit)? = null,
     private val onAnimeDataDeleted: ((String) -> Unit)? = null,
+    private val onPlaybackEnded: (() -> Unit)? = null,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + ioDispatcher)
     private val flushMutex = Mutex()
@@ -744,6 +745,7 @@ class YtieBehaviouralEngine(
         algorithmVersion: String? = null,
         profileRevision: Long? = null,
         recommendationContext: String? = null,
+        isPersonalized: Boolean? = null,
     ) {
         if (!isRecordingActive()) return
         val ref = contentRefForHomeItem(item)
@@ -764,6 +766,7 @@ class YtieBehaviouralEngine(
                     action = "displayed",
                     recommendationRequestId = requestId,
                     positionIndex = positionIndex,
+                    isPersonalized = isPersonalized,
                     reasonTag = item.explanation?.take(120),
                     algorithmVersion = algorithmVersion,
                     profileRevision = profileRevision,
@@ -782,6 +785,7 @@ class YtieBehaviouralEngine(
         algorithmVersion: String? = null,
         profileRevision: Long? = null,
         recommendationContext: String? = null,
+        isPersonalized: Boolean? = null,
     ) {
         if (!isRecordingActive()) return
         val reqId = requestId ?: "unattributed"
@@ -797,6 +801,7 @@ class YtieBehaviouralEngine(
                     action = "selected",
                     recommendationRequestId = reqId,
                     positionIndex = positionIndex,
+                    isPersonalized = isPersonalized,
                     reasonTag = item.explanation?.take(120),
                     algorithmVersion = algorithmVersion,
                     profileRevision = profileRevision,
@@ -814,6 +819,7 @@ class YtieBehaviouralEngine(
         algorithmVersion: String? = null,
         profileRevision: Long? = null,
         recommendationContext: String? = null,
+        isPersonalized: Boolean? = null,
     ) {
         if (!isRecordingActive()) return
         val reqId = requestId ?: "unattributed"
@@ -828,6 +834,7 @@ class YtieBehaviouralEngine(
                 payload = YtieEventPayload.Recommendation(
                     action = "not_interested",
                     recommendationRequestId = reqId,
+                    isPersonalized = isPersonalized,
                     feedbackReaction = "NOT_INTERESTED",
                     algorithmVersion = algorithmVersion,
                     profileRevision = profileRevision,
@@ -1645,6 +1652,9 @@ class YtieBehaviouralEngine(
         scope.launch {
             persistPendingCheckpoints()
             flushInternal()
+            if (isRecordingActive() && !hasActivePlayback()) {
+                onPlaybackEnded?.invoke()
+            }
         }
     }
 

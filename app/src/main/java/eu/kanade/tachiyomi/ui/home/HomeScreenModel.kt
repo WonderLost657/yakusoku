@@ -47,6 +47,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChangedBy
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
@@ -152,6 +154,9 @@ class HomeScreenModel(
     private val tasteRankCoordinator: eu.kanade.tachiyomi.data.tasterank.TasteRankCoordinator? = runCatching {
         Injekt.get<eu.kanade.tachiyomi.data.tasterank.TasteRankCoordinator>()
     }.getOrNull(),
+    private val tasteFusionRepository: tachiyomi.domain.tastefusion.repository.TasteFusionRepository? = runCatching {
+        Injekt.get<tachiyomi.domain.tastefusion.repository.TasteFusionRepository>()
+    }.getOrNull(),
 ) : StateScreenModel<HomeState>(HomeState()) {
 
     private val modelScope = scope ?: screenModelScope
@@ -170,6 +175,8 @@ class HomeScreenModel(
     private var lastRecommendationProfileRevision: Long? = null
     @Volatile
     private var lastRecommendationContextName: String? = null
+    @Volatile
+    private var lastRecommendationIsPersonalized: Boolean? = null
     private var currentHistory: List<AnimeHistoryWithRelations> = emptyList()
     private var loadDataJob: Job? = null
     @Volatile
@@ -192,6 +199,14 @@ class HomeScreenModel(
         observeContinueWatching()
         observeDismissals()
         feedbackRepository?.let { repo -> modelScope.launch { repo.state.recommendationChanges(repo.deviceId).collectLatest { refreshRecommendations() } } }
+        tasteFusionRepository?.let { repo ->
+            modelScope.launch {
+                repo.subscribeProfile()
+                    .drop(1)
+                    .distinctUntilChangedBy { it?.profileRevision }
+                    .collectLatest { refreshRecommendations() }
+            }
+        }
     }
 
     fun loadData(refresh: Boolean = false) {
@@ -684,6 +699,7 @@ class HomeScreenModel(
                 lastRecommendationAlgoVersion = coordinated.algorithmVersion
                 lastRecommendationProfileRevision = coordinated.profileRevision
                 lastRecommendationContextName = coordinated.context.name
+                lastRecommendationIsPersonalized = recommendationResult.isPersonalized
                 val reqId = ytieEngine?.recordRecommendationListGenerated(
                     isPersonalized = recommendationResult.isPersonalized,
                     itemCount = recommendationResult.items.size,
@@ -775,6 +791,7 @@ class HomeScreenModel(
             algorithmVersion = lastRecommendationAlgoVersion,
             profileRevision = lastRecommendationProfileRevision,
             recommendationContext = lastRecommendationContextName,
+            isPersonalized = lastRecommendationIsPersonalized ?: state.value.isPersonalizedRecommendation,
         )
     }
 
@@ -787,6 +804,7 @@ class HomeScreenModel(
             algorithmVersion = lastRecommendationAlgoVersion,
             profileRevision = lastRecommendationProfileRevision,
             recommendationContext = lastRecommendationContextName,
+            isPersonalized = lastRecommendationIsPersonalized ?: state.value.isPersonalizedRecommendation,
         )
         resolveAndOpenAnime(item, navigator)
     }
@@ -1005,6 +1023,7 @@ class HomeScreenModel(
             algorithmVersion = lastRecommendationAlgoVersion,
             profileRevision = lastRecommendationProfileRevision,
             recommendationContext = lastRecommendationContextName,
+            isPersonalized = lastRecommendationIsPersonalized ?: state.value.isPersonalizedRecommendation,
         )
 
         // 3. User confirmation

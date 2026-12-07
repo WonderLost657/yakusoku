@@ -145,7 +145,7 @@ class TasteFusionPipeline(
                 val fingerprint = YtieContentRef.sha256(fingerprintRaw).take(32)
 
                 val prevState = if (forceRebuild) null else tasteFusionRepository.getProcessingState()
-                val prevProfile = if (forceRebuild) null else tasteFusionRepository.getProfile()
+                val prevProfile = tasteFusionRepository.getProfile()
 
                 if (!forceRebuild &&
                     prevState != null &&

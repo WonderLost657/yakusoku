@@ -21,6 +21,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -237,6 +238,7 @@ class TasteRankIntegrationAndBenchmarkTest {
             algorithmVersion = out1.algorithmVersion,
             profileRevision = out1.profileRevision,
             recommendationContext = out1.context.name,
+            isPersonalized = out1.result.isPersonalized,
         )
         ytieEngine.flush()
         val recEvents = ytieRepo.getEventsByType(YtieEventType.RECOMMENDATION_IMPRESSION)
@@ -244,6 +246,7 @@ class TasteRankIntegrationAndBenchmarkTest {
         val payload = recEvents.first().payload as YtieEventPayload.Recommendation
         assertEquals(out1.algorithmVersion, payload.algorithmVersion)
         assertEquals(out1.profileRevision, payload.profileRevision)
+        assertEquals(true, payload.isPersonalized)
 
         // Explicit exclusion invalidates cache & excludes matching item
         tfPipeline.setExplicitFeaturePolarity("theme.political_intrigue", ExplicitPreferencePolarity.HARD_EXCLUDED)
@@ -314,6 +317,261 @@ class TasteRankIntegrationAndBenchmarkTest {
         )
         assertFalse(outCleared.usedFallback)
         assertFalse(outCleared.result.isPersonalized)
+    }
+
+    @Test
+    fun phase1f_endToEndSequences_rewatch_technicalError_dislike_correction_metadataBackfill_and_deletion() = runBlocking {
+        // 1. Technical playback failure does NOT create unjustified negative preference
+        seedTechnicalFailureAnime(601, "Stream Glitched", listOf("genre.mystery", "theme.investigation"))
+        bsPipeline.runIncrementalUpdate()
+        tfPipeline.runIncrementalUpdate()
+        val afterTechFailProfile = tfRepo.getProfile()
+        // Mystery should NOT become STRONG_NEGATIVE from a playback error
+        val mysteryPref = afterTechFailProfile?.featurePreferences?.get("genre.mystery")
+        assertTrue(mysteryPref == null || mysteryPref.affinity >= -0.05f)
+
+        // 2. Deliberate episode rewatch + newly available metadata -> profile update -> changed recommendations
+        seedWatchedAnime(602, "Rewatch Tactics", listOf("theme.political_intrigue", "genre.drama"), rewatchCount = 2)
+        // Initially sparse candidate metadata; then enriched ContentSense profile arrives
+        saveCsProfile(603, "Enriched Strategy", listOf("genre.drama"))
+        bsPipeline.runIncrementalUpdate()
+        tfPipeline.runIncrementalUpdate()
+
+        fakeUtc.addAndGet(5_000L)
+        saveCsProfile(603, "Enriched Strategy", listOf("theme.political_intrigue", "genre.drama"))
+        // Simulate metadata refresh on watched anime too & reprocess
+        saveCsProfile(602, "Rewatch Tactics", listOf("theme.political_intrigue", "genre.drama", "theme.strategic_conflict"))
+        bsPipeline.runIncrementalUpdate()
+        val tfUpdated = tfPipeline.runIncrementalUpdate()
+        assertTrue(tfUpdated.updated)
+
+        val cand603 = homeItem("603", "Enriched Strategy", listOf("Drama"), score = "80%")
+        val cand604 = homeItem("604", "Generic Slice", listOf("Slice of Life"), score = "92%")
+        saveCsProfile(604, "Generic Slice", listOf("genre.slice_of_life"))
+
+        val outPersonalized = coordinator.computeRecommendations(
+            candidates = listOf(cand604, cand603),
+            library = emptyList(),
+            history = emptyList(),
+            localAnimeById = emptyMap(),
+            limit = 5,
+        )
+        assertEquals("603", outPersonalized.result.items.first().id)
+
+        // 3. Preference correction -> profile revision increments & ranking updates
+        val prevRevision = outPersonalized.profileRevision
+        tfPipeline.rejectInferredFeature("theme.political_intrigue", canonicalAnimeKey = "anilist:602")
+        val afterReject = tfRepo.getProfile()!!
+        assertTrue(afterReject.profileRevision > prevRevision)
+
+        // 4. Explicit dislike suppresses item cleanly
+        val fbTarget = eu.kanade.domain.feedback.FeedbackTarget.anime(cand603)!!
+        feedbackRepo.toggle(fbTarget, eu.kanade.domain.feedback.Reaction.DISLIKE)
+        val outAfterDislike = coordinator.computeRecommendations(
+            candidates = listOf(cand604, cand603),
+            library = emptyList(),
+            history = emptyList(),
+            localAnimeById = emptyMap(),
+            feedback = feedbackRepo.state.value.document.records.values,
+            limit = 5,
+        )
+        assertEquals(listOf("604"), outAfterDislike.result.items.map { it.id })
+
+        // 5. Single-anime deletion removes dependent evidence, invalidates stale profile until rebuild, and rebuild drops deleted anime
+        ytieEngine.deleteAnimeData("anilist:602", 602L)
+        assertNull(tfRepo.getProcessingState())
+        // Stale profile is not trusted before TasteFusion rebuild
+        val outMidDeletion = coordinator.computeRecommendations(
+            candidates = listOf(cand604),
+            library = emptyList(),
+            history = emptyList(),
+            localAnimeById = emptyMap(),
+            limit = 5,
+        )
+        assertFalse(outMidDeletion.result.isPersonalized)
+
+        // Rebuild remaining data
+        bsPipeline.runIncrementalUpdate()
+        tfPipeline.runIncrementalUpdate()
+        assertFalse(tfRepo.getProfile()?.animePreferences?.containsKey("anilist:602") == true)
+
+        // 6. ContentSense coverage & ML readiness audit (0 genuine labels -> deferred)
+        val csStats = csRepo.getCoverageStats()
+        assertTrue(csStats.animeProfileCount >= 3)
+        assertEquals(0L, csStats.storyArcCount)
+        assertEquals(0L, csStats.sceneCount)
+        val trainerAudit = tachiyomi.domain.tasterank.ml.TasteRankOfflineTrainer().auditLabels(emptyList())
+        assertEquals(0, trainerAudit.genuineUsableCount)
+        assertFalse(trainerAudit.sufficientForLinear)
+        assertFalse(trainerAudit.sufficientForMlp)
+    }
+
+    @Test
+    fun phase1f_repeatedWarmupBenchmarks() = runBlocking {
+        seedWatchedAnime(701, "Bench Seed 1", listOf("theme.political_intrigue", "genre.drama", "theme.strategic_conflict"))
+        seedWatchedAnime(702, "Bench Seed 2", listOf("genre.mystery", "theme.investigation"))
+        bsPipeline.runIncrementalUpdate()
+        tfPipeline.runIncrementalUpdate()
+        val profile = tfRepo.getProfile()!!
+
+        val normalizer = CandidateContentNormalizer()
+        val retriever = MultiChannelCandidateRetriever()
+        val scorer = TasteRankStatisticalScorer()
+        val reranker = TasteRankReranker()
+        val trEngine = TasteRankEngine(retriever, scorer, reranker)
+        val linearModel = LinearRankerModel(
+            modelId = "bench-linear-1f",
+            weights = FloatArray(TasteRankFeatureSchemaV1.FEATURE_DIM) { 0.01f },
+            bias = 0f,
+        )
+
+        fun percentile(sortedMs: List<Double>, p: Double): Double {
+            if (sortedMs.isEmpty()) return 0.0
+            val idx = kotlin.math.ceil(p * sortedMs.size).toInt().coerceIn(1, sortedMs.size) - 1
+            return sortedMs[idx]
+        }
+
+        val genresCycle = listOf(
+            listOf("Drama", "Mystery"),
+            listOf("Action", "Fantasy"),
+            listOf("Sci-Fi", "Psychological"),
+            listOf("Comedy", "Slice of Life"),
+        )
+        for (n in listOf(1_000, 5_000, 10_000, 25_000)) {
+            val rawItems = ArrayList<HomeMediaItem>(n)
+            val preNormalized = ArrayList<TasteRankCandidateInput>(n)
+            val featNs = measureNanoTime {
+                for (i in 0 until n) {
+                    val g = genresCycle[i % genresCycle.size]
+                    val item = homeItem(
+                        id = "${20_000 + i}",
+                        title = "Perf Anime $i",
+                        genres = g,
+                        score = "${70 + (i % 28)}%",
+                    )
+                    rawItems.add(item)
+                    preNormalized.add(
+                        TasteRankCandidateInput(
+                            content = normalizer.normalize(
+                                RawCandidateMetadata(
+                                    candidateId = item.id,
+                                    canonicalAnimeKey = "anilist:${20_000 + i}",
+                                    title = item.title,
+                                    anilistId = 20_000 + i,
+                                    format = "TV",
+                                    year = 2015 + (i % 12),
+                                    genres = g,
+                                    communityScoreNormalized = (70 + (i % 28)) / 100f,
+                                    languageMetadata = CandidateLanguageMetadata(),
+                                ),
+                            ),
+                        ),
+                    )
+                }
+            }
+            val req = TasteRankRequest(limit = 20, maxRetrievedPoolSize = 600)
+            // Warmup
+            repeat(2) { trEngine.rank(preNormalized, profile, req) }
+            val rankTimesMs = (0 until 7).map {
+                measureNanoTime {
+                    val res = trEngine.rank(preNormalized, profile, req)
+                    assertEquals(20, res.ranked.size)
+                } / 1_000_000.0
+            }.sorted()
+
+            val retrieved = retriever.retrieve(preNormalized, profile, req).candidates
+            // Warmup ML
+            repeat(2) {
+                for (cand in retrieved) {
+                    val bd = scorer.score(cand, profile, req, emptyMap(), emptySet())
+                    linearModel.predictResidual(TasteRankFeatureSchemaV1.extract(cand, bd, profile, req))
+                }
+            }
+            val mlTimesMs = (0 until 7).map {
+                measureNanoTime {
+                    for (cand in retrieved) {
+                        val bd = scorer.score(cand, profile, req, emptyMap(), emptySet())
+                        linearModel.predictResidual(TasteRankFeatureSchemaV1.extract(cand, bd, profile, req))
+                    }
+                } / 1_000_000.0
+            }.sorted()
+
+            var coordColdMedian = 0.0
+            var coordWarmMedian = 0.0
+            if (n == 1_000) {
+                val coldRuns = (0 until 5).map {
+                    coordinator.invalidateCache()
+                    measureNanoTime {
+                        coordinator.computeRecommendations(rawItems, emptyList(), emptyList(), emptyMap(), limit = 15)
+                    } / 1_000_000.0
+                }.sorted()
+                val warmRuns = (0 until 7).map {
+                    measureNanoTime {
+                        coordinator.computeRecommendations(rawItems, emptyList(), emptyList(), emptyMap(), limit = 15)
+                    } / 1_000_000.0
+                }.sorted()
+                coordColdMedian = percentile(coldRuns, 0.5)
+                coordWarmMedian = percentile(warmRuns, 0.5)
+            }
+
+            println(
+                "PHASE1F_BENCH: n=$n featMs=${"%.2f".format(featNs / 1_000_000.0)} " +
+                    "rankMedMs=${"%.2f".format(percentile(rankTimesMs, 0.5))} rankP95Ms=${"%.2f".format(percentile(rankTimesMs, 0.95))} " +
+                    "ml600MedMs=${"%.2f".format(percentile(mlTimesMs, 0.5))} " +
+                    "coordColdMedMs=${"%.2f".format(coordColdMedian)} coordWarmMedMs=${"%.2f".format(coordWarmMedian)}",
+            )
+            assertTrue(percentile(rankTimesMs, 0.95) < 2_000.0)
+        }
+    }
+
+    @Test
+    fun reporter_attributes_persisted_recommendation_outcomes() = runBlocking {
+        val t0 = fakeUtc.get()
+        val requestId = "req-report-1"
+        ytieRepo.recordEvents(
+            listOf(
+                YtieEventEnvelope(
+                    eventType = YtieEventType.RECOMMENDATION_LIST_GENERATED,
+                    occurredAtUtcMs = t0,
+                    timezoneOffsetMinutes = 0,
+                    timezoneId = "UTC",
+                    elapsedRealtimeMs = t0,
+                    appSessionId = "session-report",
+                    originScreen = YtieScreenContext.HOME.name,
+                    payload = YtieEventPayload.Recommendation(
+                        action = "list_generated",
+                        recommendationRequestId = requestId,
+                        itemCount = 2,
+                        isPersonalized = true,
+                        algorithmVersion = "tasterank-statistical-v1",
+                        profileRevision = 4L,
+                        recommendationContext = "HOME",
+                    ),
+                ),
+                recommendationEvent("anilist:701", YtieEventType.RECOMMENDATION_IMPRESSION, requestId, 0, t0),
+                recommendationEvent("anilist:702", YtieEventType.RECOMMENDATION_IMPRESSION, requestId, 1, t0),
+                recommendationEvent("anilist:701", YtieEventType.RECOMMENDATION_SELECTED, requestId, 0, t0 + 1_000L),
+                playbackEvent("anilist:701", YtieEventType.PLAYBACK_STARTED, t0 + 2_000L),
+                playbackEvent("anilist:701", YtieEventType.EPISODE_COMPLETED, t0 + 3_000L),
+            ),
+        )
+
+        val report = RecommendationQualityReporter(ytieRepo, nowUtcMs = { fakeUtc.get() }).report()
+        val snapshot = report.snapshots.single()
+
+        assertEquals(2, snapshot.impressions)
+        assertEquals(1, snapshot.selections)
+        assertEquals(0.5f, snapshot.selectionRate!!, 0.0001f)
+        assertEquals(0.5f, snapshot.personalizedSelectionRate!!, 0.0001f)
+        assertEquals(1f, snapshot.attributionCoverage!!, 0.0001f)
+        assertEquals(1f, snapshot.selectedPlaybackRate!!, 0.0001f)
+        assertEquals(1f, snapshot.selectedCompletionRate!!, 0.0001f)
+        // The unselected exposure is not a negative: only observed actions count.
+        assertEquals(0, snapshot.dismissals)
+        assertEquals(2, snapshot.uniqueItems)
+        assertTrue(snapshot.notes.any { "below interpretable threshold" in it })
+        assertFalse(snapshot.personalizationLiftInterpretable)
+        assertNull(snapshot.personalizationLift)
     }
 
     @Test
@@ -414,6 +672,50 @@ class TasteRankIntegrationAndBenchmarkTest {
         }
     }
 
+    private fun recommendationEvent(
+        key: String,
+        type: YtieEventType,
+        requestId: String,
+        positionIndex: Int,
+        occurredAtUtcMs: Long,
+    ) = YtieEventEnvelope(
+        eventType = type,
+        occurredAtUtcMs = occurredAtUtcMs,
+        timezoneOffsetMinutes = 0,
+        timezoneId = "UTC",
+        elapsedRealtimeMs = occurredAtUtcMs,
+        appSessionId = "session-report",
+        canonicalAnimeKey = key,
+        originScreen = YtieScreenContext.HOME.name,
+        payload = YtieEventPayload.Recommendation(
+            action = if (type == YtieEventType.RECOMMENDATION_IMPRESSION) "displayed" else "selected",
+            recommendationRequestId = requestId,
+            positionIndex = positionIndex,
+            algorithmVersion = "tasterank-statistical-v1",
+            profileRevision = 4L,
+            recommendationContext = "HOME",
+            candidateId = key.substringAfter(':'),
+        ),
+    )
+
+    private fun playbackEvent(
+        key: String,
+        type: YtieEventType,
+        occurredAtUtcMs: Long,
+    ) = YtieEventEnvelope(
+        eventType = type,
+        occurredAtUtcMs = occurredAtUtcMs,
+        timezoneOffsetMinutes = 0,
+        timezoneId = "UTC",
+        elapsedRealtimeMs = occurredAtUtcMs,
+        appSessionId = "session-report",
+        canonicalAnimeKey = key,
+        originScreen = YtieScreenContext.PLAYER.name,
+        payload = YtieEventPayload.Playback(
+            stage = if (type == YtieEventType.PLAYBACK_STARTED) "started" else "completed",
+        ),
+    )
+
     private fun homeItem(id: String, title: String, genres: List<String>, score: String) = HomeMediaItem(
         id = id,
         title = title,
@@ -460,7 +762,12 @@ class TasteRankIntegrationAndBenchmarkTest {
         )
     }
 
-    private suspend fun seedWatchedAnime(anilistId: Int, title: String, featureIds: List<String>) {
+    private suspend fun seedWatchedAnime(
+        anilistId: Int,
+        title: String,
+        featureIds: List<String>,
+        rewatchCount: Int = 1,
+    ) {
         saveCsProfile(anilistId, title, featureIds)
         val key = "anilist:$anilistId"
         val ts = fakeUtc.get()
@@ -483,10 +790,53 @@ class TasteRankIntegrationAndBenchmarkTest {
                 ),
             ),
         )
+        repeat(rewatchCount.coerceAtLeast(1)) { idx ->
+            val offset = idx * 3_600_000L
+            ytieRepo.savePlaybackSessionAndUpdateTimeline(
+                PlaybackSessionRecord(
+                    playbackSessionId = "tr-pb-$anilistId-$ts-$idx",
+                    appSessionId = "tr-sess-$anilistId-$idx",
+                    canonicalAnimeKey = key,
+                    localAnimeId = anilistId.toLong(),
+                    anilistId = anilistId,
+                    episodeKey = "ep:$anilistId:1",
+                    localEpisodeId = (anilistId * 10 + 1).toLong(),
+                    sourceId = 1L,
+                    editionKey = "ed:sub",
+                    startedAtUtcMs = ts + offset,
+                    endedAtUtcMs = ts + offset + 1_400_000L,
+                    startedMonotonicMs = 1_000L + offset,
+                    endedMonotonicMs = 1_401_000L + offset,
+                    initialPositionMs = 0L,
+                    finalPositionMs = 1_400_000L,
+                    episodeDurationMs = 1_440_000L,
+                    activeWatchMs = 1_400_000L,
+                    mediaConsumedMs = 1_400_000L,
+                    pausedMs = 0L,
+                    bufferingMs = 0L,
+                    pipMs = 0L,
+                    wallClockMs = 1_400_000L,
+                    completionState = "COMPLETED",
+                    selectedLanguage = "JapaneseSub",
+                    selectedQuality = "1080p",
+                    intervals = listOf(WatchedInterval(0L, 1_400_000L, 1, 1_400_000L, "ed:sub")),
+                ),
+            )
+        }
+    }
+
+    private suspend fun seedTechnicalFailureAnime(
+        anilistId: Int,
+        title: String,
+        featureIds: List<String>,
+    ) {
+        saveCsProfile(anilistId, title, featureIds)
+        val key = "anilist:$anilistId"
+        val ts = fakeUtc.get()
         ytieRepo.savePlaybackSessionAndUpdateTimeline(
             PlaybackSessionRecord(
-                playbackSessionId = "tr-pb-$anilistId-$ts",
-                appSessionId = "tr-sess-$anilistId",
+                playbackSessionId = "tr-fail-$anilistId-$ts",
+                appSessionId = "tr-sess-fail-$anilistId",
                 canonicalAnimeKey = key,
                 localAnimeId = anilistId.toLong(),
                 anilistId = anilistId,
@@ -495,22 +845,25 @@ class TasteRankIntegrationAndBenchmarkTest {
                 sourceId = 1L,
                 editionKey = "ed:sub",
                 startedAtUtcMs = ts,
-                endedAtUtcMs = ts + 1_400_000L,
+                endedAtUtcMs = ts + 25_000L,
                 startedMonotonicMs = 1_000L,
-                endedMonotonicMs = 1_401_000L,
+                endedMonotonicMs = 26_000L,
                 initialPositionMs = 0L,
-                finalPositionMs = 1_400_000L,
+                finalPositionMs = 10_000L,
                 episodeDurationMs = 1_440_000L,
-                activeWatchMs = 1_400_000L,
-                mediaConsumedMs = 1_400_000L,
+                activeWatchMs = 10_000L,
+                mediaConsumedMs = 10_000L,
                 pausedMs = 0L,
-                bufferingMs = 0L,
+                bufferingMs = 15_000L,
                 pipMs = 0L,
-                wallClockMs = 1_400_000L,
-                completionState = "COMPLETED",
+                wallClockMs = 25_000L,
+                completionState = "INTERRUPTED",
+                interruptionReason = "STREAM_NETWORK_TIMEOUT",
+                errorCategory = tachiyomi.domain.ytie.model.TechnicalErrorCategory.NETWORK_TIMEOUT,
                 selectedLanguage = "JapaneseSub",
                 selectedQuality = "1080p",
-                intervals = listOf(WatchedInterval(0L, 1_400_000L, 1, 1_400_000L, "ed:sub")),
+                bufferCount = 4,
+                intervals = listOf(WatchedInterval(0L, 10_000L, 1, 10_000L, "ed:sub")),
             ),
         )
     }

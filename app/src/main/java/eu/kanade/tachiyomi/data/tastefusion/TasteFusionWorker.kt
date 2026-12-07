@@ -50,7 +50,11 @@ class TasteFusionWorker(
     companion object {
         private const val UNIQUE_WORK_NAME = "ytie_tastefusion_incremental"
 
-        fun enqueue(context: Context) {
+        fun enqueue(
+            context: Context,
+            delaySeconds: Long = 35L,
+            replace: Boolean = false,
+        ) {
             val constraints = Constraints.Builder()
                 .setRequiresBatteryNotLow(true)
                 .build()
@@ -58,12 +62,16 @@ class TasteFusionWorker(
             val request = OneTimeWorkRequestBuilder<TasteFusionWorker>()
                 .setConstraints(constraints)
                 .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 5, TimeUnit.MINUTES)
-                .setInitialDelay(35, TimeUnit.SECONDS)
+                .apply {
+                    if (delaySeconds > 0L) {
+                        setInitialDelay(delaySeconds, TimeUnit.SECONDS)
+                    }
+                }
                 .build()
 
             WorkManager.getInstance(context).enqueueUniqueWork(
                 UNIQUE_WORK_NAME,
-                ExistingWorkPolicy.KEEP,
+                if (replace) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.KEEP,
                 request,
             )
         }

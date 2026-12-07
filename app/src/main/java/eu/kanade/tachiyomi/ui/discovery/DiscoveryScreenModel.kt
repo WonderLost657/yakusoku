@@ -43,6 +43,7 @@ import tachiyomi.domain.entries.anime.model.getAnilistId
 import tachiyomi.domain.entries.anime.model.withAnilistId
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
@@ -80,6 +81,9 @@ class DiscoveryScreenModel(
     private val tasteRankCoordinator: eu.kanade.tachiyomi.data.tasterank.TasteRankCoordinator? = runCatching {
         Injekt.get<eu.kanade.tachiyomi.data.tasterank.TasteRankCoordinator>()
     }.getOrNull(),
+    private val tasteFusionRepository: tachiyomi.domain.tastefusion.repository.TasteFusionRepository? = runCatching {
+        Injekt.get<tachiyomi.domain.tastefusion.repository.TasteFusionRepository>()
+    }.getOrNull(),
 ) : StateScreenModel<DiscoveryState>(DiscoveryState()) {
 
     private val modelScope = scope ?: screenModelScope
@@ -88,6 +92,7 @@ class DiscoveryScreenModel(
     private var lastRecommendationAlgoVersion: String? = null
     private var lastRecommendationProfileRevision: Long? = null
     private var lastRecommendationContextName: String? = null
+    private var lastRecommendationIsPersonalized: Boolean? = null
     private val effectiveTasteRankCoordinator by lazy {
         tasteRankCoordinator ?: eu.kanade.tachiyomi.data.tasterank.TasteRankCoordinator(
             legacyEngine = recommendationEngine,
@@ -107,6 +112,19 @@ class DiscoveryScreenModel(
                         activeJob = modelScope.launch { loadRecommendedData(refresh = false, feedbackOnly = true) }
                     }
                 }
+            }
+        }
+        tasteFusionRepository?.let { repo ->
+            modelScope.launch {
+                repo.subscribeProfile()
+                    .drop(1)
+                    .distinctUntilChangedBy { it?.profileRevision }
+                    .collectLatest {
+                        if (state.value.selectedCategory == DiscoveryCategory.RECOMMENDED) {
+                            activeJob?.cancel()
+                            activeJob = modelScope.launch { loadRecommendedData(refresh = false, feedbackOnly = true) }
+                        }
+                    }
             }
         }
     }
@@ -354,6 +372,7 @@ class DiscoveryScreenModel(
             lastRecommendationAlgoVersion = coordinated.algorithmVersion
             lastRecommendationProfileRevision = coordinated.profileRevision
             lastRecommendationContextName = coordinated.context.name
+            lastRecommendationIsPersonalized = result.isPersonalized
             lastRecommendationRequestId = ytieEngine?.recordRecommendationListGenerated(
                 isPersonalized = result.isPersonalized,
                 itemCount = result.items.size,
@@ -576,6 +595,7 @@ class DiscoveryScreenModel(
             algorithmVersion = lastRecommendationAlgoVersion,
             profileRevision = lastRecommendationProfileRevision,
             recommendationContext = lastRecommendationContextName,
+            isPersonalized = lastRecommendationIsPersonalized ?: state.value.isPersonalized,
         )
     }
 
@@ -590,6 +610,7 @@ class DiscoveryScreenModel(
                 algorithmVersion = lastRecommendationAlgoVersion,
                 profileRevision = lastRecommendationProfileRevision,
                 recommendationContext = lastRecommendationContextName,
+                isPersonalized = lastRecommendationIsPersonalized ?: state.value.isPersonalized,
             )
         } else {
             ytieEngine?.recordSemanticInteraction(

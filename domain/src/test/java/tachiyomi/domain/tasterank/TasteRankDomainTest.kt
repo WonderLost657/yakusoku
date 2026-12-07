@@ -548,7 +548,274 @@ class TasteRankDomainTest {
         assertEquals(1.0f, trMetrics.explicitComplianceRate)
         assertTrue(trMetrics.ndcgAtK >= popMetrics.ndcgAtK)
         assertTrue(trMetrics.pairwiseAccuracy >= popMetrics.pairwiseAccuracy)
-        assertTrue(report.ablationComparisons.size == 3)
+        assertEquals(10, report.ablationComparisons.size)
+    }
+
+    @Test
+    fun `explanation audit prevents misattribution of dislikes and unknown overlap`() {
+        val profile = profileWithFeatures(
+            features = listOf(
+                fp("genre.drama", TaxonomyDimension.GENRE, 0.85f, 0.90f),
+            ),
+            explicit = ExplicitTastePreferences(
+                preferredFeatureIds = setOf("theme.time_manipulation"),
+                dislikedFeatureIds = setOf("genre.action"),
+            ),
+        )
+        // Candidate has disliked Action + unknown Sci-Fi, no positive inferred match
+        val dislikedOverlap = candidate(
+            "anilist:901",
+            "Action Sci-Fi",
+            features = listOf("genre.action" to 0.90f, "genre.sci_fi" to 0.80f),
+            score = 0.88f,
+        )
+        val resDisliked = engine.rank(listOf(dislikedOverlap), profile).ranked.single()
+        assertFalse(resDisliked.explanation.summary.contains("explicit preference", ignoreCase = true))
+        assertFalse(resDisliked.explanation.summary.contains("Balanced pick", ignoreCase = true))
+        assertTrue(resDisliked.explanation.isSpoilerSafe)
+
+        // Candidate has explicit preferred feature not yet in inferred profile + unrelated inferred Drama
+        val explicitCandidate = candidate(
+            "anilist:902",
+            "Time Drama",
+            features = listOf("theme.time_manipulation" to 0.90f, "genre.drama" to 0.70f),
+            score = 0.80f,
+        )
+        val resExplicit = engine.rank(listOf(explicitCandidate), profile).ranked.single()
+        assertEquals("explicit_match", resExplicit.explanation.primaryReasonTag)
+        assertTrue(resExplicit.explanation.summary.contains("Time Manipulation"))
+    }
+
+    @Test
+    fun `confidence calculation does not double penalize known coverage`() {
+        val profile = profileWithFeatures(
+            features = listOf(
+                fp("genre.drama", TaxonomyDimension.GENRE, 0.85f, 0.92f),
+            ),
+        )
+        val halfKnown = candidate(
+            "anilist:903",
+            "Half Known",
+            features = listOf("genre.drama" to 0.90f, "theme.economics_trade" to 0.80f),
+            score = 0.82f,
+        )
+        val bd = TasteRankStatisticalScorer().score(
+            candidate = halfKnown,
+            profile = profile,
+            request = TasteRankRequest(),
+            positiveProfileL2 = mapOf("genre.drama" to 1f),
+            libraryFranchiseRoots = emptySet(),
+        )
+        assertTrue(bd.overallConfidence >= 0.35f)
+        assertTrue(bd.confidenceLimitations.none { it.contains("Low preference confidence") })
+    }
+
+    @Test
+    fun `phase 1f multi-scenario evaluation and ablation study`() {
+        val scenarios = listOf(
+            // Scenario 1: Narrative + conditional match vs popular horror/action
+            TasteRankEvalScenario(
+                id = "narrative_and_conditional",
+                profile = profileWithFeatures(
+                    features = listOf(
+                        fp("theme.political_intrigue", TaxonomyDimension.NARRATIVE_THEME, 0.90f, 0.92f),
+                        fp("genre.drama", TaxonomyDimension.GENRE, 0.72f, 0.85f),
+                        fp("genre.horror", TaxonomyDimension.GENRE, -0.85f, 0.90f, status = PreferenceStatus.STRONG_NEGATIVE),
+                    ),
+                    explicit = ExplicitTastePreferences(hardExcludedFeatureIds = setOf("genre.horror")),
+                ).copy(
+                    conditionalPreferences = mapOf(
+                        "cond:theme.political_intrigue+genre.drama" to ConditionalPreference(
+                            conditionId = "cond:theme.political_intrigue+genre.drama",
+                            featureIds = listOf("theme.political_intrigue", "genre.drama"),
+                            displayName = "Political Intrigue + Drama",
+                            affinity = 0.95f,
+                            interactionLift = 0.35f,
+                            confidence = 0.85f,
+                            confidenceCategory = ConfidenceCategory.HIGH,
+                            positiveEvidenceMass = 4f,
+                            negativeEvidenceMass = 0f,
+                            effectiveIndependentEvidenceCount = 4f,
+                            distinctAnimeCount = 4,
+                            contradictionLevel = 0f,
+                            latestObservedUtcMs = nowMs,
+                            explanation = TastePreferenceExplanation("cond", ContentLevel.ANIME, "test"),
+                        ),
+                    ),
+                ),
+                candidates = listOf(
+                    candidate("anilist:11", "Court Tactics", features = listOf("theme.political_intrigue" to 0.92f, "genre.drama" to 0.88f), score = 0.78f),
+                    candidate("anilist:12", "Sports Star", features = listOf("genre.sports" to 0.90f, "genre.action" to 0.85f), score = 0.94f),
+                    candidate("anilist:13", "Nightmare Gore", features = listOf("genre.horror" to 0.95f), score = 0.97f),
+                    candidate("anilist:14", "Drama Slice", features = listOf("genre.drama" to 0.75f, "genre.slice_of_life" to 0.70f), score = 0.75f),
+                ),
+                request = TasteRankRequest(limit = 4),
+                relevantPositiveKeys = setOf("anilist:11", "anilist:14"),
+                judgedNegativeKeys = setOf("anilist:13"),
+                legacyOrderKeys = listOf("anilist:13", "anilist:12", "anilist:11", "anilist:14"),
+            ),
+            // Scenario 2: Recent interest shift vs long-term
+            TasteRankEvalScenario(
+                id = "recent_interest_shift",
+                profile = profileWithFeatures(
+                    features = listOf(
+                        fp("genre.sci_fi", TaxonomyDimension.GENRE, longAffinity = 0.80f, conf = 0.90f, recentAffinity = 0.15f, recentConf = 0.85f),
+                        fp("genre.mystery", TaxonomyDimension.GENRE, longAffinity = 0.25f, conf = 0.85f, recentAffinity = 0.94f, recentConf = 0.90f),
+                    ),
+                ),
+                candidates = listOf(
+                    candidate("anilist:21", "Detective Case", features = listOf("genre.mystery" to 0.95f), score = 0.77f),
+                    candidate("anilist:22", "Space Fleet", features = listOf("genre.sci_fi" to 0.95f), score = 0.85f),
+                    candidate("anilist:23", "Idol Pop", features = listOf("genre.music" to 0.90f), score = 0.92f),
+                ),
+                request = TasteRankRequest(context = RecommendationContext.RECENT_INTERESTS, limit = 3),
+                relevantPositiveKeys = setOf("anilist:21"),
+                judgedNegativeKeys = setOf("anilist:23"),
+                legacyOrderKeys = listOf("anilist:23", "anilist:22", "anilist:21"),
+            ),
+            // Scenario 3: Character affinity & confidence weighting
+            TasteRankEvalScenario(
+                id = "character_and_confidence",
+                profile = profileWithFeatures(
+                    features = listOf(
+                        fp("theme.time_manipulation", TaxonomyDimension.NARRATIVE_THEME, 0.95f, 0.12f, status = PreferenceStatus.WEAK_POSITIVE),
+                        fp("genre.thriller", TaxonomyDimension.GENRE, 0.84f, 0.92f),
+                    ),
+                    chars = mapOf(
+                        "char:tactician_1" to CharacterPreference(
+                            characterId = "char:tactician_1",
+                            canonicalAnimeKey = "anilist:31",
+                            characterName = "Strategist",
+                            role = CharacterRole.PROTAGONIST,
+                            archetypes = listOf("tactician"),
+                            status = PreferenceStatus.STRONG_POSITIVE,
+                            affinity = 0.92f,
+                            confidence = 0.88f,
+                            confidenceCategory = ConfidenceCategory.HIGH,
+                            positiveEvidenceMass = 3.0f,
+                            negativeEvidenceMass = 0f,
+                            contradictionLevel = 0f,
+                            explanation = TastePreferenceExplanation("char", ContentLevel.CHARACTER, "test"),
+                        ),
+                    ),
+                ),
+                candidates = listOf(
+                    candidate("anilist:31", "Mind Thriller", features = listOf("genre.thriller" to 0.90f), score = 0.79f, characterIds = listOf("char:tactician_1")),
+                    candidate("anilist:32", "Speculative Loop", features = listOf("theme.time_manipulation" to 0.90f), score = 0.80f),
+                    candidate("anilist:33", "Generic Comedy", features = listOf("genre.comedy" to 0.90f), score = 0.93f),
+                ),
+                request = TasteRankRequest(limit = 3),
+                relevantPositiveKeys = setOf("anilist:31"),
+                judgedNegativeKeys = setOf("anilist:33"),
+                legacyOrderKeys = listOf("anilist:33", "anilist:32", "anilist:31"),
+            ),
+            // Scenario 4: Soft negative penalty & hierarchical bloat fairness
+            TasteRankEvalScenario(
+                id = "negative_and_hierarchical_fairness",
+                profile = profileWithFeatures(
+                    features = listOf(
+                        fp("theme.political_intrigue", TaxonomyDimension.NARRATIVE_THEME, 0.88f, 0.90f),
+                        fp("genre.drama", TaxonomyDimension.GENRE, 0.78f, 0.88f),
+                        fp("genre.ecchi", TaxonomyDimension.GENRE, -0.75f, 0.88f, status = PreferenceStatus.STRONG_NEGATIVE),
+                    ),
+                ),
+                candidates = listOf(
+                    candidate("anilist:41", "Clean Politics", features = listOf("theme.political_intrigue" to 0.90f, "genre.drama" to 0.85f), score = 0.78f),
+                    candidate(
+                        "anilist:42",
+                        "Bloated Mixed",
+                        features = listOf("theme.political_intrigue" to 0.55f, "genre.ecchi" to 0.70f) +
+                            (1..16).map { i -> "story.extra_$i" to 0.60f },
+                        score = 0.84f,
+                    ),
+                ),
+                request = TasteRankRequest(limit = 2),
+                relevantPositiveKeys = setOf("anilist:41"),
+                judgedNegativeKeys = setOf("anilist:42"),
+                legacyOrderKeys = listOf("anilist:42", "anilist:41"),
+            ),
+            // Scenario 5: Conditional lift tie-break & quality prior tie-break
+            TasteRankEvalScenario(
+                id = "conditional_and_quality_tiebreak",
+                profile = profileWithFeatures(
+                    features = listOf(
+                        fp("genre.romance", TaxonomyDimension.GENRE, 0.70f, 0.88f),
+                        fp("tone.dark_serious", TaxonomyDimension.TONE_MOOD, 0.68f, 0.88f),
+                        fp("genre.comedy", TaxonomyDimension.GENRE, 0.70f, 0.88f),
+                    ),
+                ).copy(
+                    conditionalPreferences = mapOf(
+                        "cond:genre.romance+tone.dark_serious" to ConditionalPreference(
+                            conditionId = "cond:genre.romance+tone.dark_serious",
+                            featureIds = listOf("genre.romance", "tone.dark_serious"),
+                            displayName = "Romance + Dark",
+                            affinity = 0.98f,
+                            interactionLift = 0.40f,
+                            confidence = 0.90f,
+                            confidenceCategory = ConfidenceCategory.HIGH,
+                            positiveEvidenceMass = 5f,
+                            negativeEvidenceMass = 0f,
+                            effectiveIndependentEvidenceCount = 5f,
+                            distinctAnimeCount = 5,
+                            contradictionLevel = 0f,
+                            latestObservedUtcMs = nowMs,
+                            explanation = TastePreferenceExplanation("cond", ContentLevel.ANIME, "test"),
+                        ),
+                    ),
+                ),
+                candidates = listOf(
+                    candidate("anilist:51", "Dark Romance", features = listOf("genre.romance" to 0.85f, "tone.dark_serious" to 0.85f), score = 0.86f),
+                    candidate("anilist:52", "Plain Comedy", features = listOf("genre.comedy" to 0.85f), score = 0.52f),
+                ),
+                request = TasteRankRequest(limit = 2),
+                relevantPositiveKeys = setOf("anilist:51"),
+                judgedNegativeKeys = setOf("anilist:52"),
+                legacyOrderKeys = listOf("anilist:52", "anilist:51"),
+            ),
+            // Scenario 6: MMR franchise diversification
+            TasteRankEvalScenario(
+                id = "mmr_franchise_diversity",
+                profile = profileWithFeatures(
+                    features = listOf(
+                        fp("genre.fantasy", TaxonomyDimension.GENRE, 0.85f, 0.90f),
+                    ),
+                ),
+                candidates = listOf(
+                    candidate("anilist:61", "Dragon Saga", features = listOf("genre.fantasy" to 0.95f), score = 0.88f),
+                    candidate("anilist:62", "Dragon Saga Movie", format = "MOVIE", adaptation = SeasonAdaptationType.MOVIE, features = listOf("genre.fantasy" to 0.94f), score = 0.87f),
+                    candidate("anilist:63", "Realm Chronicles", features = listOf("genre.fantasy" to 0.90f), score = 0.85f),
+                ),
+                request = TasteRankRequest(limit = 2, maxPerFranchise = 1),
+                relevantPositiveKeys = setOf("anilist:61", "anilist:63"),
+                judgedNegativeKeys = emptySet(),
+                legacyOrderKeys = listOf("anilist:61", "anilist:62", "anilist:63"),
+            ),
+        )
+
+        val report = TasteRankEvaluator(engine).evaluateSuite(scenarios, k = 2)
+        report.baselineComparisons.forEach { m ->
+            println(
+                "TASTERANK_EVAL_BASELINE: name=${m.methodName} p@k=${"%.3f".format(m.precisionAtK)} " +
+                    "r@k=${"%.3f".format(m.recallAtK)} ndcg=${"%.3f".format(m.ndcgAtK)} mrr=${"%.3f".format(m.mrr)} " +
+                    "pair=${"%.3f".format(m.pairwiseAccuracy)} div=${"%.3f".format(m.intraListDiversity)} " +
+                    "nov=${"%.3f".format(m.noveltyRate)} rep=${"%.3f".format(m.franchiseRepetitionRate)} " +
+                    "exp=${"%.3f".format(m.explicitComplianceRate)} stab=${"%.3f".format(m.stabilityJaccard)} " +
+                    "ground=${"%.3f".format(m.explanationGroundingRate)}",
+            )
+        }
+        report.ablationComparisons.forEach { m ->
+            println(
+                "TASTERANK_EVAL_ABLATION: name=${m.methodName} ndcg=${"%.3f".format(m.ndcgAtK)} " +
+                    "mrr=${"%.3f".format(m.mrr)} pair=${"%.3f".format(m.pairwiseAccuracy)} " +
+                    "div=${"%.3f".format(m.intraListDiversity)} nov=${"%.3f".format(m.noveltyRate)}",
+            )
+        }
+        val full = report.baselineComparisons.first { it.methodName == "tasterank_statistical_full" }
+        val pop = report.baselineComparisons.first { it.methodName == "popularity_baseline" }
+        assertTrue(full.ndcgAtK > pop.ndcgAtK)
+        assertEquals(1.0f, full.explicitComplianceRate)
+        assertEquals(1.0f, full.stabilityJaccard)
+        assertEquals(1.0f, full.explanationGroundingRate)
     }
 
     private fun obs(

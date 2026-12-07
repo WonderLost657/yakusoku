@@ -522,6 +522,7 @@ class YtieEventRepositoryImpl(
             queries.deleteAnimeAggregate(canonicalAnimeKey, localAnimeId)
             ytie_contentsenseQueries.deleteAttachmentsForAnime(canonicalAnimeKey)
             ytie_behavioursenseQueries.deleteAllEvidenceForAnime(canonicalAnimeKey)
+            ytie_behavioursenseQueries.deleteCrossAnimeEvidence()
             ytie_behavioursenseQueries.deleteInterpretationForAnime(canonicalAnimeKey)
             ytie_behavioursenseQueries.deleteUnresolvedForAnime(canonicalAnimeKey)
             ytie_behavioursenseQueries.deleteProcessingStateForAnime(canonicalAnimeKey)

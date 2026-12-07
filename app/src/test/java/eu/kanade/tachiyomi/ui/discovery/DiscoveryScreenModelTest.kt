@@ -548,6 +548,7 @@ class DiscoveryScreenModelTest {
                 algorithmVersion = any(),
                 profileRevision = any(),
                 recommendationContext = any(),
+                isPersonalized = any(),
             )
         }
 
@@ -564,6 +565,7 @@ class DiscoveryScreenModelTest {
                 algorithmVersion = any(),
                 profileRevision = any(),
                 recommendationContext = any(),
+                isPersonalized = any(),
             )
         }
         coroutineContext.cancelChildren()

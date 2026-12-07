@@ -100,21 +100,54 @@ class TasteRankEvaluator(
         val noMmrEngine = TasteRankEngine(
             reranker = TasteRankReranker(),
         )
+        fun engineWith(config: ScoringCalibrationConfig) = TasteRankEngine(
+            scorer = TasteRankStatisticalScorer(calibration = config),
+        )
         val ablations = listOf(
+            evalMethod("ablation_no_long_term_preferences", scenarios, k) { sc ->
+                engineWith(ScoringCalibrationConfig(useLongTermPreferences = false)).rank(sc.candidates, sc.profile, sc.request).ranked
+            },
+            evalMethod("ablation_no_recent_interest", scenarios, k) { sc ->
+                engineWith(ScoringCalibrationConfig(useRecentPreferences = false)).rank(sc.candidates, sc.profile, sc.request).ranked
+            },
+            evalMethod("ablation_no_character_preferences", scenarios, k) { sc ->
+                engineWith(ScoringCalibrationConfig(useCharacterPreferences = false)).rank(sc.candidates, sc.profile, sc.request).ranked
+            },
+            evalMethod("ablation_no_narrative_features", scenarios, k) { sc ->
+                engineWith(ScoringCalibrationConfig(useNarrativeFeatures = false)).rank(sc.candidates, sc.profile, sc.request).ranked
+            },
             evalMethod("ablation_no_conditional_refinement", scenarios, k) { sc ->
-                val stripped = sc.profile.copy(conditionalPreferences = emptyMap())
-                engine.rank(sc.candidates, stripped, sc.request).ranked
+                engineWith(ScoringCalibrationConfig(useConditionalPreferences = false)).rank(sc.candidates, sc.profile, sc.request).ranked
+            },
+            evalMethod("ablation_no_negative_penalties", scenarios, k) { sc ->
+                engineWith(ScoringCalibrationConfig(useNegativePenalties = false)).rank(sc.candidates, sc.profile, sc.request).ranked
+            },
+            evalMethod("ablation_no_hierarchical_dedup", scenarios, k) { sc ->
+                val rawCandidates = sc.candidates.map { c ->
+                    val rawSignals = c.content.rawObservations.map { obs ->
+                        tachiyomi.domain.tasterank.model.DeduplicatedFeatureSignal(
+                            featureId = obs.featureId,
+                            dimension = obs.dimension,
+                            displayName = obs.featureId.substringAfter('.').replace('_', ' '),
+                            rawWeight = obs.relevance,
+                            deduplicatedWeight = obs.relevance,
+                            normalizedWeight = obs.relevance,
+                            confidence = obs.confidence,
+                            isSpoilerSensitive = obs.isSpoilerSensitive,
+                        )
+                    }
+                    if (rawSignals.isEmpty()) c else c.copy(content = c.content.copy(deduplicatedFeatures = rawSignals))
+                }
+                engine.rank(rawCandidates, sc.profile, sc.request).ranked
+            },
+            evalMethod("ablation_no_confidence_weighting", scenarios, k) { sc ->
+                engineWith(ScoringCalibrationConfig(useConfidenceWeighting = false)).rank(sc.candidates, sc.profile, sc.request).ranked
+            },
+            evalMethod("ablation_no_quality_priors", scenarios, k) { sc ->
+                engineWith(ScoringCalibrationConfig(useQualityPriors = false)).rank(sc.candidates, sc.profile, sc.request).ranked
             },
             evalMethod("ablation_no_mmr_diversity", scenarios, k) { sc ->
                 noMmrEngine.rank(sc.candidates, sc.profile, sc.request.copy(diversityLambda = 0.95f)).ranked
-            },
-            evalMethod("ablation_no_recent_interest", scenarios, k) { sc ->
-                val noRec = sc.profile.copy(
-                    featurePreferences = sc.profile.featurePreferences.mapValues { (_, fp) ->
-                        fp.copy(recentAffinity = fp.longTermAffinity, recentConfidence = 0f)
-                    },
-                )
-                engine.rank(sc.candidates, noRec, sc.request).ranked
             },
         )
 
@@ -231,10 +264,17 @@ class TasteRankEvaluator(
             }
             if (!violated) expOk++
 
-            // Explanation grounding check
+            // Explanation grounding check (verifies non-empty, spoiler-safe, and evidence-backed claims)
             for (item in topK) {
                 groundTot++
-                if (item.explanation.summary.isNotBlank() && item.explanation.isSpoilerSafe) {
+                val exp = item.explanation
+                val evidenceBacked = when (exp.primaryReasonTag) {
+                    "explicit_match" -> exp.supportingFeatures.isNotEmpty() && item.breakdown.explicitEffectsApplied.any { it.startsWith("Preferred:") }
+                    "conditional_combination" -> exp.conditionalNotes.isNotEmpty()
+                    "multi_feature_match", "single_feature_match" -> exp.supportingFeatures.isNotEmpty()
+                    else -> true
+                }
+                if (exp.summary.isNotBlank() && exp.isSpoilerSafe && evidenceBacked) {
                     groundOk++
                 }
             }

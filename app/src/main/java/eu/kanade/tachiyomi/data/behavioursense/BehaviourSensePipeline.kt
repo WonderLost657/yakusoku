@@ -133,6 +133,7 @@ class BehaviourSensePipeline(
                 val eventCountsByKey = ytieRepository.getEventCountsByAnime()
                 val timelineStatsByKey = ytieRepository.getTimelineStatsByAnime()
                 val contentRefreshByKey = contentSenseRepository.getContentRefreshTimestamps()
+                val fbClock = feedbackRepository?.state?.value?.document?.clock ?: 0L
 
                 val sigByKey = mutableMapOf<String, String>()
                 val dirtyKeys = mutableListOf<String>()
@@ -144,7 +145,7 @@ class BehaviourSensePipeline(
                     val latestTimelineTs = tlStats?.second ?: 0L
                     val eventCount = eventCountsByKey[animeKey] ?: 0L
                     val state = existingStates[animeKey]
-                    val inputSig = "$eventCount:${agg?.playbackSessionCount ?: 0}:$tlCount:${correctionsByAnime[animeKey]?.size ?: 0}"
+                    val inputSig = "$eventCount:${agg?.playbackSessionCount ?: 0}:$tlCount:${correctionsByAnime[animeKey]?.size ?: 0}:$fbClock"
                     sigByKey[animeKey] = inputSig
 
                     val latestEventTs = agg?.lastUpdatedUtcMs ?: 0L
@@ -310,13 +311,11 @@ class BehaviourSensePipeline(
         val events = runCatching { ytieRepository.getEventsForAnime(canonicalAnimeKey) }.getOrDefault(emptyList())
         val sessions = runCatching { ytieRepository.getPlaybackSessionsForAnime(canonicalAnimeKey) }.getOrDefault(emptyList())
 
-        val feedbackReaction = feedbackRepository?.state?.value?.document?.records?.get("anime|$canonicalAnimeKey")
-            ?.reaction
-            ?.takeIf { it != Reaction.NEUTRAL }
-            ?.name
+        val feedbackRecord = feedbackRepository?.state?.value?.document?.records?.get("anime|$canonicalAnimeKey")
         val featuresWithFeedback = baseFeatures?.let { f ->
-            if (f.explicitReaction == null && feedbackReaction != null) {
-                f.copy(explicitReaction = feedbackReaction)
+            if (feedbackRecord != null) {
+                val reactionName = feedbackRecord.reaction.takeIf { it != Reaction.NEUTRAL }?.name
+                if (f.explicitReaction != reactionName) f.copy(explicitReaction = reactionName) else f
             } else {
                 f
             }

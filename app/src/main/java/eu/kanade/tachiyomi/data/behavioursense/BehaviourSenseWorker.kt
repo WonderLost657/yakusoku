@@ -38,7 +38,11 @@ class BehaviourSenseWorker(
 
         try {
             pipeline.runIncrementalUpdate(forceRebuild = false)
-            eu.kanade.tachiyomi.data.tastefusion.TasteFusionWorker.enqueue(applicationContext)
+            eu.kanade.tachiyomi.data.tastefusion.TasteFusionWorker.enqueue(
+                context = applicationContext,
+                delaySeconds = 0L,
+                replace = true,
+            )
             Result.success()
         } catch (e: CancellationException) {
             throw e
@@ -51,7 +55,11 @@ class BehaviourSenseWorker(
     companion object {
         private const val UNIQUE_WORK_NAME = "ytie_behavioursense_incremental"
 
-        fun enqueue(context: Context) {
+        fun enqueue(
+            context: Context,
+            delaySeconds: Long = 25L,
+            replace: Boolean = false,
+        ) {
             val constraints = Constraints.Builder()
                 .setRequiresBatteryNotLow(true)
                 .build()
@@ -59,12 +67,16 @@ class BehaviourSenseWorker(
             val request = OneTimeWorkRequestBuilder<BehaviourSenseWorker>()
                 .setConstraints(constraints)
                 .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 5, TimeUnit.MINUTES)
-                .setInitialDelay(25, TimeUnit.SECONDS)
+                .apply {
+                    if (delaySeconds > 0L) {
+                        setInitialDelay(delaySeconds, TimeUnit.SECONDS)
+                    }
+                }
                 .build()
 
             WorkManager.getInstance(context).enqueueUniqueWork(
                 UNIQUE_WORK_NAME,
-                ExistingWorkPolicy.KEEP,
+                if (replace) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.KEEP,
                 request,
             )
         }

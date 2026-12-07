@@ -298,6 +298,12 @@ class AppModule(val app: Application) : InjektModule {
                             previousReaction = previous.name,
                             newReaction = updated.name,
                         )
+                        get<eu.kanade.tachiyomi.data.tasterank.TasteRankRecommendationCache>().invalidateForAnime(target.animeKey)
+                        eu.kanade.tachiyomi.data.behavioursense.BehaviourSenseWorker.enqueue(
+                            context = app,
+                            delaySeconds = 2L,
+                            replace = true,
+                        )
                     }
                 },
             )
@@ -371,9 +377,28 @@ class AppModule(val app: Application) : InjektModule {
                 repository = get(),
                 preferences = get(),
                 isIncognito = { get<eu.kanade.domain.base.BasePreferences>().incognitoMode().get() },
-                onDataCleared = { runCatching { get<eu.kanade.tachiyomi.data.tasterank.TasteRankRecommendationCache>().invalidateAll() } },
+                onDataCleared = {
+                    runCatching { get<eu.kanade.tachiyomi.data.tasterank.TasteRankCoordinator>().setOptionalModelArtifact(null) }
+                    runCatching { get<eu.kanade.tachiyomi.data.tasterank.TasteRankRecommendationCache>().invalidateAll() }
+                },
                 onAnimeDataDeleted = { key ->
                     runCatching { get<eu.kanade.tachiyomi.data.tasterank.TasteRankRecommendationCache>().invalidateForAnime(key) }
+                    runCatching {
+                        eu.kanade.tachiyomi.data.behavioursense.BehaviourSenseWorker.enqueue(
+                            context = app,
+                            delaySeconds = 0L,
+                            replace = true,
+                        )
+                    }
+                },
+                onPlaybackEnded = {
+                    runCatching {
+                        eu.kanade.tachiyomi.data.behavioursense.BehaviourSenseWorker.enqueue(
+                            context = app,
+                            delaySeconds = 2L,
+                            replace = true,
+                        )
+                    }
                 },
             )
         }
@@ -438,6 +463,11 @@ class AppModule(val app: Application) : InjektModule {
                 sourcePreferences = get(),
                 feedbackRepository = get(),
                 cache = get(),
+            )
+        }
+        addSingletonFactory {
+            eu.kanade.tachiyomi.data.tasterank.RecommendationQualityReporter(
+                repository = get(),
             )
         }
 
