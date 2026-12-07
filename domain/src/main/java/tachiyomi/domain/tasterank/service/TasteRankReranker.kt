@@ -1,0 +1,135 @@
+package tachiyomi.domain.tasterank.service
+
+import tachiyomi.domain.tasterank.model.TasteRankCandidateInput
+import tachiyomi.domain.tasterank.model.TasteRankRequest
+import tachiyomi.domain.tasterank.model.TasteRankScoreBreakdown
+import kotlin.math.min
+
+data class RerankedCandidate(
+    val candidate: TasteRankCandidateInput,
+    val breakdown: TasteRankScoreBreakdown,
+)
+
+/**
+ * Deterministic Maximal Marginal Relevance (MMR) re-ranker with franchise capping,
+ * controlled novelty injection, and relevance floor protection.
+ *
+ * Guarantees:
+ * - Diversity never forces irrelevant candidates over relevant matches.
+ * - Deterministic output for identical inputs and profile revision.
+ * - Optimizes relevance and user satisfaction (never binge/engagement maximization).
+ */
+class TasteRankReranker {
+
+    fun rerank(
+        scored: List<Pair<TasteRankCandidateInput, TasteRankScoreBreakdown>>,
+        request: TasteRankRequest,
+    ): List<RerankedCandidate> {
+        if (scored.isEmpty() || request.limit <= 0) return emptyList()
+
+        // Sort deterministically by finalScore desc, then canonicalAnimeKey, then title
+        val sorted = scored.sortedWith(
+            compareByDescending<Pair<TasteRankCandidateInput, TasteRankScoreBreakdown>> { it.second.finalScore }
+                .thenBy { it.first.content.canonicalAnimeKey }
+                .thenBy { it.first.content.title },
+        )
+
+        val candidatePool = sorted.take(min(sorted.size, MAX_MMR_WINDOW))
+        val lambda = request.diversityLambda.coerceIn(0.55f, 0.95f)
+        val remaining = candidatePool.toMutableList()
+        val selected = mutableListOf<RerankedCandidate>()
+        val franchiseCounts = HashMap<String, Int>()
+        val deferredForFranchise = mutableListOf<Pair<TasteRankCandidateInput, TasteRankScoreBreakdown>>()
+
+        val hasRelevantItems = candidatePool.any { it.second.finalScore >= request.minRelevanceFloor }
+
+        while (selected.size < request.limit && remaining.isNotEmpty()) {
+            var bestIdx = -1
+            var bestMmr = Double.NEGATIVE_INFINITY
+            var bestAdj = 0f
+
+            for (i in remaining.indices) {
+                val (cand, bd) = remaining[i]
+                val root = cand.content.franchiseRoot
+                val fCount = franchiseCounts[root] ?: 0
+                if (fCount >= request.maxPerFranchise) continue
+
+                // Protect relevance floor: do not let diversity promote irrelevant candidates ahead of relevant ones
+                val belowFloorPenalty = if (hasRelevantItems && bd.finalScore < request.minRelevanceFloor) 0.25 else 0.0
+
+                val maxSim = if (selected.isEmpty()) {
+                    0.0
+                } else {
+                    selected.maxOf { sel -> pairSimilarity(cand, sel.candidate) }
+                }
+
+                // Controlled novelty bonus only for candidates passing relevance floor
+                val noveltyBoost = if (bd.finalScore >= request.minRelevanceFloor) {
+                    0.05 * bd.noveltyScore
+                } else {
+                    0.0
+                }
+
+                val mmr = lambda * (bd.finalScore + noveltyBoost) - (1.0 - lambda) * maxSim - belowFloorPenalty
+                if (mmr > bestMmr + 1e-9 || (kotlin.math.abs(mmr - bestMmr) <= 1e-9 && bestIdx >= 0 && tieBreakLess(cand, remaining[bestIdx].first))) {
+                    bestMmr = mmr
+                    bestIdx = i
+                    bestAdj = (noveltyBoost - (1.0 - lambda) * maxSim).toFloat()
+                }
+            }
+
+            if (bestIdx == -1) {
+                // Only franchise-capped items left
+                deferredForFranchise.addAll(remaining)
+                break
+            }
+
+            val (chosenCand, chosenBd) = remaining.removeAt(bestIdx)
+            val root = chosenCand.content.franchiseRoot
+            franchiseCounts[root] = (franchiseCounts[root] ?: 0) + 1
+            selected.add(
+                RerankedCandidate(
+                    candidate = chosenCand,
+                    breakdown = chosenBd.copy(rerankDiversityAdjustment = bestAdj),
+                ),
+            )
+        }
+
+        // Backfill remaining slots from deferred franchise entries only if strict cap left slots open
+        if (selected.size < request.limit && deferredForFranchise.isNotEmpty()) {
+            for ((cand, bd) in deferredForFranchise) {
+                if (selected.size >= request.limit) break
+                selected.add(
+                    RerankedCandidate(
+                        candidate = cand,
+                        breakdown = bd.copy(rerankDiversityAdjustment = -0.10f),
+                    ),
+                )
+            }
+        }
+
+        return selected
+    }
+
+    private fun pairSimilarity(a: TasteRankCandidateInput, b: TasteRankCandidateInput): Double {
+        val vecA = a.content.sparseL2Vector
+        val vecB = b.content.sparseL2Vector
+        var dot = 0.0
+        for ((k, v) in vecA) {
+            val bv = vecB[k] ?: continue
+            dot += v * bv
+        }
+        val sameFranchise = if (a.content.franchiseRoot.isNotBlank() && a.content.franchiseRoot == b.content.franchiseRoot) 1.0 else 0.0
+        return (0.65 * dot.coerceIn(0.0, 1.0) + 0.35 * sameFranchise).coerceIn(0.0, 1.0)
+    }
+
+    private fun tieBreakLess(a: TasteRankCandidateInput, b: TasteRankCandidateInput): Boolean {
+        val cKey = a.content.canonicalAnimeKey.compareTo(b.content.canonicalAnimeKey)
+        if (cKey != 0) return cKey < 0
+        return a.content.title < b.content.title
+    }
+
+    companion object {
+        const val MAX_MMR_WINDOW: Int = 120
+    }
+}

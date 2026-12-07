@@ -81,3 +81,26 @@
 - [x] 15. Evaluation framework & model feasibility analysis (`TasteFusionEvaluator`; deterministic adaptive fusion retained with 0 genuine confirmed labels)
 - [x] 16. Domain scenario tests, migration 143, incremental/rebuild equivalence, deletion/reset safety & 200-anime benchmarks (`TasteFusionDomainTest`, `TasteFusionIntegrationAndBenchmarkTest`)
 - [x] 17. Signed ARM64 debug APK build & verification (`app/build/outputs/apk/debug/`)
+
+## Phase 1E — TasteRank
+
+- [x] 1. Baseline & infrastructure audit (`LocalAnimeRecommendationEngine`, `HomeScreenModel`, `DiscoveryScreenModel`, `TasteFusionProfile`, `TasteRankConsumer`, `ContentSenseRepository`, `FeedbackRepository`)
+- [x] 2. Persistent handoff & authoritative architecture docs (`docs/ytie/tasterank/{ARCHITECTURE,HANDOFF,DECISIONS}.md`)
+- [x] 3. Core TasteRank domain contracts & normalized candidate content representation (`tachiyomi.domain.tasterank.model.*`, `CandidateContentNormalizer`)
+- [x] 4. Hierarchical taxonomy deduplication & correlated-tag saturation (`HierarchicalTaxonomyDeduplicator`)
+- [x] 5. Multi-channel candidate retrieval with bounded pools & canonical season/OVA/remake preservation (`MultiChannelCandidateRetriever`)
+- [x] 6. Confidence-aware statistical scoring, language intelligence, negative/explicit gates & conditional refinement (`TasteRankStatisticalScorer`, `ConditionalPreferenceRefiner`)
+- [x] 7. Deterministic MMR relevance-diversity re-ranking & spoiler-safe evidence-backed explainability (`TasteRankReranker`, `TasteRankExplainer`, `TasteRankEngine`)
+- [x] 8. Versioned 64-feature ML schema, artifact validation, linear/MLP rankers & chronological trainer (`tachiyomi.domain.tasterank.ml.*`)
+- [x] 9. Reproducible baseline & ablation evaluation suite (`TasteRankEvaluator`, `TasteRankDomainTest`)
+- [ ] 10. Production coordinator, recommendation cache, engine-mode rollback & YTIE attribution (`TasteRankCoordinator`, `TasteRankRecommendationCache`, `RecommendationPreferences`, `YtieEvent`, `YtieBehaviouralEngine`, `AppModule`)
+- [ ] 11. Home & Explore (`DiscoveryScreenModel`) integration + coupled deletion/reset invalidation (`YtieEventRepositoryImpl`, `HomeScreenModel`, `DiscoveryScreenModel`)
+- [ ] 12. Integration, regression & large-catalogue benchmarks (1k, 5k, 10k, 25k) (`TasteRankIntegrationAndBenchmarkTest`)
+- [ ] 13. Signed ARM64 debug APK build & final verification (`app/build/outputs/apk/debug/`)
+
+### Relevant Files
+- `domain/src/main/java/tachiyomi/domain/tasterank/...` (Phase 1E core domain & ML contracts)
+- `app/src/main/java/eu/kanade/tachiyomi/data/tasterank/...` (Coordinator, cache, DI)
+- `app/src/main/java/eu/kanade/tachiyomi/ui/home/{HomeScreenModel,LocalAnimeRecommendationEngine}.kt`
+- `app/src/main/java/eu/kanade/tachiyomi/ui/discovery/DiscoveryScreenModel.kt`
+- `app/src/main/java/eu/kanade/domain/recommendation/service/RecommendationPreferences.kt`
