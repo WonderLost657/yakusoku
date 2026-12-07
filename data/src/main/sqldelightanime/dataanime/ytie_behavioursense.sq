@@ -1,0 +1,266 @@
+CREATE TABLE bs_preference_evidence(
+    evidence_id TEXT NOT NULL PRIMARY KEY,
+    schema_version INTEGER NOT NULL DEFAULT 1,
+    dedup_group_id TEXT NOT NULL,
+    canonical_anime_key TEXT NOT NULL,
+    episode_key TEXT,
+    character_id TEXT,
+    story_arc_id TEXT,
+    scene_id TEXT,
+    content_feature_id TEXT,
+    secondary_feature_ids_json TEXT NOT NULL DEFAULT '[]',
+    granularity TEXT NOT NULL,
+    evidence_type TEXT NOT NULL,
+    direction TEXT NOT NULL,
+    magnitude REAL NOT NULL,
+    confidence REAL NOT NULL,
+    content_confidence REAL NOT NULL,
+    alignment_confidence REAL NOT NULL,
+    completeness TEXT NOT NULL,
+    confounders_json TEXT NOT NULL DEFAULT '[]',
+    source_observation_ids_json TEXT NOT NULL DEFAULT '[]',
+    supporting_count INTEGER NOT NULL DEFAULT 1,
+    contradictory_count INTEGER NOT NULL DEFAULT 0,
+    supporting_obs_json TEXT NOT NULL DEFAULT '[]',
+    contradictory_obs_json TEXT NOT NULL DEFAULT '[]',
+    temporal_pattern TEXT NOT NULL,
+    inference_method TEXT NOT NULL,
+    inference_version INTEGER NOT NULL DEFAULT 1,
+    first_observed_utc INTEGER NOT NULL,
+    latest_observed_utc INTEGER NOT NULL,
+    correction_status TEXT NOT NULL DEFAULT 'NONE',
+    lifecycle_state TEXT NOT NULL DEFAULT 'ACTIVE',
+    is_explicit INTEGER NOT NULL DEFAULT 0,
+    is_spoiler_sensitive INTEGER NOT NULL DEFAULT 0,
+    needs_content_backfill INTEGER NOT NULL DEFAULT 0,
+    explanation_json TEXT NOT NULL,
+    is_cross_anime INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE INDEX bs_evidence_anime_idx ON bs_preference_evidence(canonical_anime_key, lifecycle_state);
+CREATE INDEX bs_evidence_feature_idx ON bs_preference_evidence(content_feature_id, lifecycle_state);
+CREATE INDEX bs_evidence_episode_idx ON bs_preference_evidence(episode_key);
+CREATE INDEX bs_evidence_cross_idx ON bs_preference_evidence(is_cross_anime);
+
+CREATE TABLE bs_personal_baselines(
+    baseline_id TEXT NOT NULL PRIMARY KEY,
+    version INTEGER NOT NULL DEFAULT 1,
+    updated_at_utc INTEGER NOT NULL,
+    baseline_json TEXT NOT NULL
+);
+
+CREATE TABLE bs_behavioural_interpretations(
+    canonical_anime_key TEXT NOT NULL PRIMARY KEY,
+    sequences_json TEXT NOT NULL DEFAULT '[]',
+    intent_json TEXT NOT NULL,
+    continuity_json TEXT NOT NULL,
+    recurring_json TEXT NOT NULL,
+    confounder_json TEXT NOT NULL,
+    updated_at_utc INTEGER NOT NULL
+);
+
+CREATE TABLE bs_unresolved_observations(
+    observation_id TEXT NOT NULL PRIMARY KEY,
+    canonical_anime_key TEXT NOT NULL,
+    episode_key TEXT NOT NULL,
+    edition_key TEXT NOT NULL,
+    observed_interaction TEXT NOT NULL,
+    interval_start_ms INTEGER NOT NULL,
+    interval_end_ms INTEGER NOT NULL,
+    position_ms INTEGER,
+    repeat_count INTEGER NOT NULL DEFAULT 1,
+    behavioural_confidence REAL NOT NULL,
+    reason TEXT NOT NULL,
+    occurred_at_utc INTEGER NOT NULL,
+    backfilled INTEGER NOT NULL DEFAULT 0,
+    backfilled_at_utc INTEGER
+);
+
+CREATE INDEX bs_unresolved_anime_idx ON bs_unresolved_observations(canonical_anime_key);
+CREATE INDEX bs_unresolved_episode_idx ON bs_unresolved_observations(episode_key, backfilled);
+
+CREATE TABLE bs_processing_state(
+    canonical_anime_key TEXT NOT NULL PRIMARY KEY,
+    last_processed_event_utc INTEGER NOT NULL,
+    last_processed_timeline_utc INTEGER NOT NULL,
+    last_content_refresh_utc INTEGER NOT NULL,
+    last_correction_utc INTEGER NOT NULL,
+    inference_version INTEGER NOT NULL DEFAULT 1,
+    evidence_hash TEXT NOT NULL
+);
+
+CREATE TABLE bs_user_corrections(
+    correction_id TEXT NOT NULL PRIMARY KEY,
+    kind TEXT NOT NULL,
+    canonical_anime_key TEXT NOT NULL,
+    episode_key TEXT,
+    target_evidence_id TEXT,
+    content_feature_id TEXT,
+    character_id TEXT,
+    note_code TEXT,
+    created_at_utc INTEGER NOT NULL,
+    is_active INTEGER NOT NULL DEFAULT 1
+);
+
+CREATE INDEX bs_corrections_anime_idx ON bs_user_corrections(canonical_anime_key, is_active);
+
+-- Queries: Preference Evidence
+deleteAnimeEvidence:
+DELETE FROM bs_preference_evidence
+WHERE canonical_anime_key = :canonicalAnimeKey AND is_cross_anime = 0;
+
+deleteCrossAnimeEvidence:
+DELETE FROM bs_preference_evidence
+WHERE is_cross_anime = 1;
+
+deleteAllEvidenceForAnime:
+DELETE FROM bs_preference_evidence
+WHERE canonical_anime_key = :canonicalAnimeKey;
+
+clearAllEvidence:
+DELETE FROM bs_preference_evidence;
+
+upsertPreferenceEvidence:
+INSERT OR REPLACE INTO bs_preference_evidence(
+    evidence_id, schema_version, dedup_group_id, canonical_anime_key, episode_key,
+    character_id, story_arc_id, scene_id, content_feature_id, secondary_feature_ids_json,
+    granularity, evidence_type, direction, magnitude, confidence, content_confidence,
+    alignment_confidence, completeness, confounders_json, source_observation_ids_json,
+    supporting_count, contradictory_count, supporting_obs_json, contradictory_obs_json,
+    temporal_pattern, inference_method, inference_version, first_observed_utc, latest_observed_utc,
+    correction_status, lifecycle_state, is_explicit, is_spoiler_sensitive,
+    needs_content_backfill, explanation_json, is_cross_anime
+) VALUES (
+    :evidenceId, :schemaVersion, :dedupGroupId, :canonicalAnimeKey, :episodeKey,
+    :characterId, :storyArcId, :sceneId, :contentFeatureId, :secondaryFeatureIdsJson,
+    :granularity, :evidenceType, :direction, :magnitude, :confidence, :contentConfidence,
+    :alignmentConfidence, :completeness, :confoundersJson, :sourceObservationIdsJson,
+    :supportingCount, :contradictoryCount, :supportingObsJson, :contradictoryObsJson,
+    :temporalPattern, :inferenceMethod, :inferenceVersion, :firstObservedUtc, :latestObservedUtc,
+    :correctionStatus, :lifecycleState, :isExplicit, :isSpoilerSensitive,
+    :needsContentBackfill, :explanationJson, :isCrossAnime
+);
+
+getEvidencesForAnime:
+SELECT * FROM bs_preference_evidence
+WHERE canonical_anime_key = :canonicalAnimeKey
+ORDER BY is_explicit DESC, confidence DESC, latest_observed_utc DESC;
+
+getAllActiveEvidences:
+SELECT * FROM bs_preference_evidence
+WHERE lifecycle_state = 'ACTIVE'
+ORDER BY latest_observed_utc DESC;
+
+getEvidencesForFeature:
+SELECT * FROM bs_preference_evidence
+WHERE content_feature_id = :featureId AND lifecycle_state = 'ACTIVE'
+ORDER BY confidence DESC;
+
+countActiveEvidences:
+SELECT count(*) FROM bs_preference_evidence WHERE lifecycle_state = 'ACTIVE';
+
+-- Queries: Personal Baselines
+upsertPersonalBaseline:
+INSERT OR REPLACE INTO bs_personal_baselines(baseline_id, version, updated_at_utc, baseline_json)
+VALUES (:baselineId, :version, :updatedAtUtc, :baselineJson);
+
+getPersonalBaseline:
+SELECT * FROM bs_personal_baselines WHERE baseline_id = :baselineId;
+
+clearPersonalBaselines:
+DELETE FROM bs_personal_baselines;
+
+-- Queries: Behavioural Interpretations
+upsertInterpretation:
+INSERT OR REPLACE INTO bs_behavioural_interpretations(
+    canonical_anime_key, sequences_json, intent_json, continuity_json,
+    recurring_json, confounder_json, updated_at_utc
+) VALUES (
+    :canonicalAnimeKey, :sequencesJson, :intentJson, :continuityJson,
+    :recurringJson, :confounderJson, :updatedAtUtc
+);
+
+getInterpretationForAnime:
+SELECT * FROM bs_behavioural_interpretations WHERE canonical_anime_key = :canonicalAnimeKey;
+
+deleteInterpretationForAnime:
+DELETE FROM bs_behavioural_interpretations WHERE canonical_anime_key = :canonicalAnimeKey;
+
+clearAllInterpretations:
+DELETE FROM bs_behavioural_interpretations;
+
+-- Queries: Unresolved Observations
+deleteUnresolvedForAnime:
+DELETE FROM bs_unresolved_observations WHERE canonical_anime_key = :canonicalAnimeKey;
+
+clearAllUnresolved:
+DELETE FROM bs_unresolved_observations;
+
+upsertUnresolvedObservation:
+INSERT OR IGNORE INTO bs_unresolved_observations(
+    observation_id, canonical_anime_key, episode_key, edition_key, observed_interaction,
+    interval_start_ms, interval_end_ms, position_ms, repeat_count, behavioural_confidence,
+    reason, occurred_at_utc, backfilled, backfilled_at_utc
+) VALUES (
+    :observationId, :canonicalAnimeKey, :episodeKey, :editionKey, :observedInteraction,
+    :intervalStartMs, :intervalEndMs, :positionMs, :repeatCount, :behaviouralConfidence,
+    :reason, :occurredAtUtc, :backfilled, :backfilledAtUtc
+);
+
+getUnresolvedForEpisode:
+SELECT * FROM bs_unresolved_observations WHERE episode_key = :episodeKey ORDER BY interval_start_ms ASC;
+
+getPendingUnresolved:
+SELECT * FROM bs_unresolved_observations WHERE backfilled = 0 ORDER BY occurred_at_utc DESC;
+
+getAllUnresolved:
+SELECT * FROM bs_unresolved_observations ORDER BY occurred_at_utc DESC;
+
+markObservationsBackfilled:
+UPDATE bs_unresolved_observations
+SET backfilled = 1, backfilled_at_utc = :backfilledAtUtc
+WHERE observation_id IN :observationIds;
+
+-- Queries: Processing State
+upsertProcessingState:
+INSERT OR REPLACE INTO bs_processing_state(
+    canonical_anime_key, last_processed_event_utc, last_processed_timeline_utc,
+    last_content_refresh_utc, last_correction_utc, inference_version, evidence_hash
+) VALUES (
+    :canonicalAnimeKey, :lastProcessedEventUtc, :lastProcessedTimelineUtc,
+    :lastContentRefreshUtc, :lastCorrectionUtc, :inferenceVersion, :evidenceHash
+);
+
+getProcessingState:
+SELECT * FROM bs_processing_state WHERE canonical_anime_key = :canonicalAnimeKey;
+
+deleteProcessingStateForAnime:
+DELETE FROM bs_processing_state WHERE canonical_anime_key = :canonicalAnimeKey;
+
+clearAllProcessingStates:
+DELETE FROM bs_processing_state;
+
+-- Queries: User Corrections
+upsertCorrection:
+INSERT OR REPLACE INTO bs_user_corrections(
+    correction_id, kind, canonical_anime_key, episode_key, target_evidence_id,
+    content_feature_id, character_id, note_code, created_at_utc, is_active
+) VALUES (
+    :correctionId, :kind, :canonicalAnimeKey, :episodeKey, :targetEvidenceId,
+    :contentFeatureId, :characterId, :noteCode, :createdAtUtc, :isActive
+);
+
+getCorrectionsForAnime:
+SELECT * FROM bs_user_corrections WHERE canonical_anime_key = :canonicalAnimeKey ORDER BY created_at_utc ASC;
+
+getAllActiveCorrections:
+SELECT * FROM bs_user_corrections WHERE is_active = 1 ORDER BY created_at_utc ASC;
+
+deactivateCorrection:
+UPDATE bs_user_corrections SET is_active = 0 WHERE correction_id = :correctionId;
+
+deleteCorrectionsForAnime:
+DELETE FROM bs_user_corrections WHERE canonical_anime_key = :canonicalAnimeKey;
+
+clearAllCorrections:
+DELETE FROM bs_user_corrections;

@@ -54,17 +54,49 @@ class YtieEventRepositoryImpl(
 
         return handler.await(inTransaction = true) {
             val queries = ytie_behaviouralQueries
-            val batchDedup = mutableSetOf<String>()
+            val existingEventIds = valid.map { it.eventId }
+                .distinct()
+                .chunked(200)
+                .flatMapTo(HashSet()) { chunk ->
+                    queries.getExistingEventIds(chunk).executeAsList()
+                }
+            val dedupCandidates = valid.mapNotNull { ev ->
+                ev.dedupKey?.let { key -> key to (ev.occurredAtUtcMs - DEDUP_WINDOW_MS).coerceAtLeast(0L) }
+            }
+            val latestByDedupKey = if (dedupCandidates.isEmpty()) {
+                emptyMap()
+            } else {
+                val minSince = dedupCandidates.minOf { it.second }
+                dedupCandidates.map { it.first }
+                    .distinct()
+                    .chunked(200)
+                    .flatMap { chunk ->
+                        queries.getLatestEventTimesByDedupKeys(chunk, minSince).executeAsList()
+                    }
+                    .mapNotNull { row ->
+                        val k = row.dedup_key
+                        val ts = row.latest_utc ?: return@mapNotNull null
+                        k to ts
+                    }
+                    .toMap()
+            }
+
+            val batchEventIds = HashSet<String>(valid.size)
+            val batchDedup = HashSet<String>()
             var insertedCount = 0
 
             val aggregateDeltas = mutableMapOf<String, AggregateDelta>()
 
             for (event in valid) {
+                if (event.eventId in existingEventIds || !batchEventIds.add(event.eventId)) {
+                    continue
+                }
                 val dedup = event.dedupKey
                 if (dedup != null) {
                     if (!batchDedup.add(dedup)) continue
                     val since = (event.occurredAtUtcMs - DEDUP_WINDOW_MS).coerceAtLeast(0L)
-                    if (queries.existsByDedupKeySince(dedup, since).executeAsOne()) {
+                    val existingTs = latestByDedupKey[dedup]
+                    if (existingTs != null && existingTs >= since) {
                         continue
                     }
                 }
@@ -224,36 +256,52 @@ class YtieEventRepositoryImpl(
                 editionKey = session.editionKey,
             ).executeAsOneOrNull()?.toDomain()
 
-            // Rebuild idempotently from all sessions for this (episodeKey, editionKey) so intermediate
-            // checkpoints never double-count coverage, activeWatchMs, sessionCount, or rewatchCount.
-            val allEditionSessions = queries.getPlaybackSessionsForEpisodeAndEdition(
-                episodeKey = session.episodeKey,
-                editionKey = session.editionKey,
-            ).executeAsList().map { it.toDomain() }
+            // When updating an already-persisted checkpointed session, rebuild idempotently from
+            // all sessions for this (episodeKey, editionKey) so intermediate checkpoints never
+            // double-count coverage, activeWatchMs, sessionCount, or rewatchCount.
+            // For a brand-new session (prevSession == null), incremental merge with existingTimeline
+            // is exact and avoids re-reading & deserializing all prior sessions.
+            val finalTimeline = if (prevSession != null) {
+                val allEditionSessions = queries.getPlaybackSessionsForEpisodeAndEdition(
+                    episodeKey = session.episodeKey,
+                    editionKey = session.editionKey,
+                ).executeAsList().map { it.toDomain() }
 
-            var merged: EpisodeTimeline? = null
-            for (s in allEditionSessions) {
-                merged = EpisodeTimelineReconstructor.mergeIntoTimeline(
-                    existing = merged,
-                    canonicalAnimeKey = s.canonicalAnimeKey,
-                    localAnimeId = s.localAnimeId,
-                    episodeKey = s.episodeKey,
-                    localEpisodeId = s.localEpisodeId,
-                    editionKey = s.editionKey,
-                    sourceId = s.sourceId,
-                    session = s,
+                var merged: EpisodeTimeline? = null
+                for (s in allEditionSessions) {
+                    merged = EpisodeTimelineReconstructor.mergeIntoTimeline(
+                        existing = merged,
+                        canonicalAnimeKey = s.canonicalAnimeKey,
+                        localAnimeId = s.localAnimeId,
+                        episodeKey = s.episodeKey,
+                        localEpisodeId = s.localEpisodeId,
+                        editionKey = s.editionKey,
+                        sourceId = s.sourceId,
+                        session = s,
+                    )
+                }
+                merged ?: EpisodeTimelineReconstructor.mergeIntoTimeline(
+                    existing = existingTimeline,
+                    canonicalAnimeKey = session.canonicalAnimeKey,
+                    localAnimeId = session.localAnimeId,
+                    episodeKey = session.episodeKey,
+                    localEpisodeId = session.localEpisodeId,
+                    editionKey = session.editionKey,
+                    sourceId = session.sourceId,
+                    session = session,
+                )
+            } else {
+                EpisodeTimelineReconstructor.mergeIntoTimeline(
+                    existing = existingTimeline,
+                    canonicalAnimeKey = session.canonicalAnimeKey,
+                    localAnimeId = session.localAnimeId,
+                    episodeKey = session.episodeKey,
+                    localEpisodeId = session.localEpisodeId,
+                    editionKey = session.editionKey,
+                    sourceId = session.sourceId,
+                    session = session,
                 )
             }
-            val finalTimeline = merged ?: EpisodeTimelineReconstructor.mergeIntoTimeline(
-                existing = existingTimeline,
-                canonicalAnimeKey = session.canonicalAnimeKey,
-                localAnimeId = session.localAnimeId,
-                episodeKey = session.episodeKey,
-                localEpisodeId = session.localEpisodeId,
-                editionKey = session.editionKey,
-                sourceId = session.sourceId,
-                session = session,
-            )
 
             queries.upsertEpisodeTimeline(
                 canonicalAnimeKey = finalTimeline.canonicalAnimeKey,
@@ -324,6 +372,12 @@ class YtieEventRepositoryImpl(
         return handler.awaitList {
             ytie_behaviouralQueries.getEventsForAnime(canonicalAnimeKey, limit.toLong())
         }.mapNotNull { it.toDomainOrNull() }
+    }
+
+    override suspend fun countEventsForAnime(canonicalAnimeKey: String): Long {
+        return handler.awaitOne {
+            ytie_behaviouralQueries.countEventsForAnime(canonicalAnimeKey)
+        }
     }
 
     override suspend fun getEventsForLocalAnime(localAnimeId: Long, limit: Int): List<YtieEventEnvelope> {
@@ -445,6 +499,11 @@ class YtieEventRepositoryImpl(
             queries.deleteEpisodeTimelinesForAnime(canonicalAnimeKey, localAnimeId)
             queries.deleteAnimeAggregate(canonicalAnimeKey, localAnimeId)
             ytie_contentsenseQueries.deleteAttachmentsForAnime(canonicalAnimeKey)
+            ytie_behavioursenseQueries.deleteAllEvidenceForAnime(canonicalAnimeKey)
+            ytie_behavioursenseQueries.deleteInterpretationForAnime(canonicalAnimeKey)
+            ytie_behavioursenseQueries.deleteUnresolvedForAnime(canonicalAnimeKey)
+            ytie_behavioursenseQueries.deleteProcessingStateForAnime(canonicalAnimeKey)
+            ytie_behavioursenseQueries.deleteCorrectionsForAnime(canonicalAnimeKey)
             queries.insertSyncDeletion(
                 targetType = "anime",
                 targetKey = canonicalAnimeKey,
@@ -463,6 +522,12 @@ class YtieEventRepositoryImpl(
             queries.clearAnimeAggregates()
             queries.clearAppSessions()
             ytie_contentsenseQueries.clearAllAttachments()
+            ytie_behavioursenseQueries.clearAllEvidence()
+            ytie_behavioursenseQueries.clearPersonalBaselines()
+            ytie_behavioursenseQueries.clearAllInterpretations()
+            ytie_behavioursenseQueries.clearAllUnresolved()
+            ytie_behavioursenseQueries.clearAllProcessingStates()
+            ytie_behavioursenseQueries.clearAllCorrections()
             queries.insertSyncDeletion(
                 targetType = "all",
                 targetKey = "*",

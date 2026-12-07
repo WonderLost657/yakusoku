@@ -29,6 +29,8 @@ interface YtieEventRepository {
 
     suspend fun getEventsForAnime(canonicalAnimeKey: String, limit: Int = 2000): List<YtieEventEnvelope>
 
+    suspend fun countEventsForAnime(canonicalAnimeKey: String): Long
+
     suspend fun getEventsForLocalAnime(localAnimeId: Long, limit: Int = 2000): List<YtieEventEnvelope>
 
     suspend fun getEventsByType(eventType: YtieEventType, limit: Int = 2000): List<YtieEventEnvelope>

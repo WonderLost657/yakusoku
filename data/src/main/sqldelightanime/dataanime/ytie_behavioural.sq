@@ -207,11 +207,26 @@ SELECT EXISTS(
     WHERE dedup_key = :dedupKey AND occurred_at_utc >= :sinceUtcMs
 );
 
+getExistingEventIds:
+SELECT event_id FROM ytie_events
+WHERE event_id IN :eventIds;
+
+getLatestEventTimesByDedupKeys:
+SELECT dedup_key, max(occurred_at_utc) AS latest_utc FROM ytie_events
+WHERE dedup_key IS NOT NULL
+  AND dedup_key IN :dedupKeys
+  AND occurred_at_utc >= :minSinceUtcMs
+GROUP BY dedup_key;
+
 getEventsForAnime:
 SELECT * FROM ytie_events
 WHERE canonical_anime_key = :canonicalAnimeKey
 ORDER BY occurred_at_utc ASC
 LIMIT :limit;
+
+countEventsForAnime:
+SELECT count(*) FROM ytie_events
+WHERE canonical_anime_key = :canonicalAnimeKey;
 
 getEventsForLocalAnime:
 SELECT * FROM ytie_events

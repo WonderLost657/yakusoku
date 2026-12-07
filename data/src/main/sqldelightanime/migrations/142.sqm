@@ -1,0 +1,105 @@
+CREATE TABLE IF NOT EXISTS bs_preference_evidence(
+    evidence_id TEXT NOT NULL PRIMARY KEY,
+    schema_version INTEGER NOT NULL DEFAULT 1,
+    dedup_group_id TEXT NOT NULL,
+    canonical_anime_key TEXT NOT NULL,
+    episode_key TEXT,
+    character_id TEXT,
+    story_arc_id TEXT,
+    scene_id TEXT,
+    content_feature_id TEXT,
+    secondary_feature_ids_json TEXT NOT NULL DEFAULT '[]',
+    granularity TEXT NOT NULL,
+    evidence_type TEXT NOT NULL,
+    direction TEXT NOT NULL,
+    magnitude REAL NOT NULL,
+    confidence REAL NOT NULL,
+    content_confidence REAL NOT NULL,
+    alignment_confidence REAL NOT NULL,
+    completeness TEXT NOT NULL,
+    confounders_json TEXT NOT NULL DEFAULT '[]',
+    source_observation_ids_json TEXT NOT NULL DEFAULT '[]',
+    supporting_count INTEGER NOT NULL DEFAULT 1,
+    contradictory_count INTEGER NOT NULL DEFAULT 0,
+    supporting_obs_json TEXT NOT NULL DEFAULT '[]',
+    contradictory_obs_json TEXT NOT NULL DEFAULT '[]',
+    temporal_pattern TEXT NOT NULL,
+    inference_method TEXT NOT NULL,
+    inference_version INTEGER NOT NULL DEFAULT 1,
+    first_observed_utc INTEGER NOT NULL,
+    latest_observed_utc INTEGER NOT NULL,
+    correction_status TEXT NOT NULL DEFAULT 'NONE',
+    lifecycle_state TEXT NOT NULL DEFAULT 'ACTIVE',
+    is_explicit INTEGER NOT NULL DEFAULT 0,
+    is_spoiler_sensitive INTEGER NOT NULL DEFAULT 0,
+    needs_content_backfill INTEGER NOT NULL DEFAULT 0,
+    explanation_json TEXT NOT NULL,
+    is_cross_anime INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE INDEX IF NOT EXISTS bs_evidence_anime_idx ON bs_preference_evidence(canonical_anime_key, lifecycle_state);
+CREATE INDEX IF NOT EXISTS bs_evidence_feature_idx ON bs_preference_evidence(content_feature_id, lifecycle_state);
+CREATE INDEX IF NOT EXISTS bs_evidence_episode_idx ON bs_preference_evidence(episode_key);
+CREATE INDEX IF NOT EXISTS bs_evidence_cross_idx ON bs_preference_evidence(is_cross_anime);
+
+CREATE TABLE IF NOT EXISTS bs_personal_baselines(
+    baseline_id TEXT NOT NULL PRIMARY KEY,
+    version INTEGER NOT NULL DEFAULT 1,
+    updated_at_utc INTEGER NOT NULL,
+    baseline_json TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS bs_behavioural_interpretations(
+    canonical_anime_key TEXT NOT NULL PRIMARY KEY,
+    sequences_json TEXT NOT NULL DEFAULT '[]',
+    intent_json TEXT NOT NULL,
+    continuity_json TEXT NOT NULL,
+    recurring_json TEXT NOT NULL,
+    confounder_json TEXT NOT NULL,
+    updated_at_utc INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS bs_unresolved_observations(
+    observation_id TEXT NOT NULL PRIMARY KEY,
+    canonical_anime_key TEXT NOT NULL,
+    episode_key TEXT NOT NULL,
+    edition_key TEXT NOT NULL,
+    observed_interaction TEXT NOT NULL,
+    interval_start_ms INTEGER NOT NULL,
+    interval_end_ms INTEGER NOT NULL,
+    position_ms INTEGER,
+    repeat_count INTEGER NOT NULL DEFAULT 1,
+    behavioural_confidence REAL NOT NULL,
+    reason TEXT NOT NULL,
+    occurred_at_utc INTEGER NOT NULL,
+    backfilled INTEGER NOT NULL DEFAULT 0,
+    backfilled_at_utc INTEGER
+);
+
+CREATE INDEX IF NOT EXISTS bs_unresolved_anime_idx ON bs_unresolved_observations(canonical_anime_key);
+CREATE INDEX IF NOT EXISTS bs_unresolved_episode_idx ON bs_unresolved_observations(episode_key, backfilled);
+
+CREATE TABLE IF NOT EXISTS bs_processing_state(
+    canonical_anime_key TEXT NOT NULL PRIMARY KEY,
+    last_processed_event_utc INTEGER NOT NULL,
+    last_processed_timeline_utc INTEGER NOT NULL,
+    last_content_refresh_utc INTEGER NOT NULL,
+    last_correction_utc INTEGER NOT NULL,
+    inference_version INTEGER NOT NULL DEFAULT 1,
+    evidence_hash TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS bs_user_corrections(
+    correction_id TEXT NOT NULL PRIMARY KEY,
+    kind TEXT NOT NULL,
+    canonical_anime_key TEXT NOT NULL,
+    episode_key TEXT,
+    target_evidence_id TEXT,
+    content_feature_id TEXT,
+    character_id TEXT,
+    note_code TEXT,
+    created_at_utc INTEGER NOT NULL,
+    is_active INTEGER NOT NULL DEFAULT 1
+);
+
+CREATE INDEX IF NOT EXISTS bs_corrections_anime_idx ON bs_user_corrections(canonical_anime_key, is_active);
