@@ -371,6 +371,10 @@ class AppModule(val app: Application) : InjektModule {
                 repository = get(),
                 preferences = get(),
                 isIncognito = { get<eu.kanade.domain.base.BasePreferences>().incognitoMode().get() },
+                onDataCleared = { runCatching { get<eu.kanade.tachiyomi.data.tasterank.TasteRankRecommendationCache>().invalidateAll() } },
+                onAnimeDataDeleted = { key ->
+                    runCatching { get<eu.kanade.tachiyomi.data.tasterank.TasteRankRecommendationCache>().invalidateForAnime(key) }
+                },
             )
         }
         addSingletonFactory {
@@ -417,6 +421,23 @@ class AppModule(val app: Application) : InjektModule {
                 recommendationPreferences = get(),
                 ytieEngine = get(),
                 engine = get(),
+                onProfileUpdated = { runCatching { get<eu.kanade.tachiyomi.data.tasterank.TasteRankRecommendationCache>().invalidateAll() } },
+            )
+        }
+        addSingletonFactory { eu.kanade.tachiyomi.data.tasterank.TasteRankRecommendationCache() }
+        addSingletonFactory {
+            eu.kanade.tachiyomi.data.tasterank.TasteRankCoordinator(
+                tasteRankEngine = get(),
+                candidateNormalizer = get(),
+                tasteFusionEngine = get(),
+                tasteFusionRepository = get(),
+                contentSenseRepository = get(),
+                recommendationPreferences = get(),
+                ytiePreferences = get(),
+                playerPreferences = get(),
+                sourcePreferences = get(),
+                feedbackRepository = get(),
+                cache = get(),
             )
         }
 

@@ -62,6 +62,8 @@ class YtieBehaviouralEngine(
     private val nowUtcMs: () -> Long = System::currentTimeMillis,
     private val elapsedMonoMs: () -> Long = SystemClock::elapsedRealtime,
     private val timeZoneProvider: () -> TimeZone = TimeZone::getDefault,
+    private val onDataCleared: (() -> Unit)? = null,
+    private val onAnimeDataDeleted: ((String) -> Unit)? = null,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + ioDispatcher)
     private val flushMutex = Mutex()
@@ -702,6 +704,9 @@ class YtieBehaviouralEngine(
         isPersonalized: Boolean,
         itemCount: Int,
         originScreen: YtieScreenContext = YtieScreenContext.HOME,
+        algorithmVersion: String? = null,
+        profileRevision: Long? = null,
+        recommendationContext: String? = null,
     ): String {
         val requestId = UUID.randomUUID().toString()
         recordedImpressions[requestId] = mutableSetOf()
@@ -722,6 +727,9 @@ class YtieBehaviouralEngine(
                     recommendationRequestId = requestId,
                     itemCount = itemCount,
                     isPersonalized = isPersonalized,
+                    algorithmVersion = algorithmVersion,
+                    profileRevision = profileRevision,
+                    recommendationContext = recommendationContext,
                 ),
             ),
         )
@@ -733,6 +741,9 @@ class YtieBehaviouralEngine(
         item: HomeMediaItem,
         positionIndex: Int,
         originScreen: YtieScreenContext = YtieScreenContext.HOME,
+        algorithmVersion: String? = null,
+        profileRevision: Long? = null,
+        recommendationContext: String? = null,
     ) {
         if (!isRecordingActive()) return
         val ref = contentRefForHomeItem(item)
@@ -754,6 +765,10 @@ class YtieBehaviouralEngine(
                     recommendationRequestId = requestId,
                     positionIndex = positionIndex,
                     reasonTag = item.explanation?.take(120),
+                    algorithmVersion = algorithmVersion,
+                    profileRevision = profileRevision,
+                    recommendationContext = recommendationContext,
+                    candidateId = item.id,
                 ),
             ),
         )
@@ -764,6 +779,9 @@ class YtieBehaviouralEngine(
         item: HomeMediaItem,
         positionIndex: Int?,
         originScreen: YtieScreenContext = YtieScreenContext.HOME,
+        algorithmVersion: String? = null,
+        profileRevision: Long? = null,
+        recommendationContext: String? = null,
     ) {
         if (!isRecordingActive()) return
         val reqId = requestId ?: "unattributed"
@@ -780,6 +798,10 @@ class YtieBehaviouralEngine(
                     recommendationRequestId = reqId,
                     positionIndex = positionIndex,
                     reasonTag = item.explanation?.take(120),
+                    algorithmVersion = algorithmVersion,
+                    profileRevision = profileRevision,
+                    recommendationContext = recommendationContext,
+                    candidateId = item.id,
                 ),
             ),
         )
@@ -789,6 +811,9 @@ class YtieBehaviouralEngine(
         requestId: String?,
         item: HomeMediaItem,
         originScreen: YtieScreenContext = YtieScreenContext.HOME,
+        algorithmVersion: String? = null,
+        profileRevision: Long? = null,
+        recommendationContext: String? = null,
     ) {
         if (!isRecordingActive()) return
         val reqId = requestId ?: "unattributed"
@@ -804,6 +829,10 @@ class YtieBehaviouralEngine(
                     action = "not_interested",
                     recommendationRequestId = reqId,
                     feedbackReaction = "NOT_INTERESTED",
+                    algorithmVersion = algorithmVersion,
+                    profileRevision = profileRevision,
+                    recommendationContext = recommendationContext,
+                    candidateId = item.id,
                 ),
             ),
         )
@@ -1639,6 +1668,7 @@ class YtieBehaviouralEngine(
                 withContext(ioDispatcher) {
                     repository.clearAllBehaviouralData()
                 }
+                onDataCleared?.invoke()
             }
         }
     }
@@ -1683,6 +1713,7 @@ class YtieBehaviouralEngine(
                 withContext(ioDispatcher) {
                     repository.deleteBehaviouralDataForAnime(canonicalAnimeKey, localAnimeId)
                 }
+                onAnimeDataDeleted?.invoke(canonicalAnimeKey)
             }
         }
     }

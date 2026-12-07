@@ -18,6 +18,9 @@ package eu.kanade.domain.recommendation.service
 
 import tachiyomi.core.common.preference.Preference
 import tachiyomi.core.common.preference.PreferenceStore
+import tachiyomi.core.common.preference.getEnum
+import tachiyomi.domain.tasterank.model.TasteRankEngineMode
+import tachiyomi.domain.tasterank.model.UnknownLanguagePolicy
 
 class RecommendationPreferences(
     private val preferenceStore: PreferenceStore,
@@ -34,6 +37,16 @@ class RecommendationPreferences(
     fun showPersonalizedReasons(): Preference<Boolean> = preferenceStore.getBoolean(
         "pref_show_personalized_reasons",
         true,
+    )
+
+    fun tasteRankEngineMode(): Preference<TasteRankEngineMode> = preferenceStore.getEnum(
+        "pref_tasterank_engine_mode",
+        TasteRankEngineMode.TASTERANK_STATISTICAL,
+    )
+
+    fun unknownLanguagePolicy(): Preference<UnknownLanguagePolicy> = preferenceStore.getEnum(
+        "pref_tasterank_unknown_language_policy",
+        UnknownLanguagePolicy.ALLOW_UNKNOWN_EXCLUDE_CONFIRMED_MISMATCH,
     )
 
     /**

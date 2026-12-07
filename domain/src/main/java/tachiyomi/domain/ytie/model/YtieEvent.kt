@@ -370,6 +370,10 @@ sealed interface YtieEventPayload {
         val isPersonalized: Boolean? = null,
         val feedbackReaction: String? = null,
         val reasonTag: String? = null,
+        val algorithmVersion: String? = null,
+        val profileRevision: Long? = null,
+        val recommendationContext: String? = null,
+        val candidateId: String? = null,
     ) : YtieEventPayload
 
     @Serializable

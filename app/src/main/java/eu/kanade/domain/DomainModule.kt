@@ -448,5 +448,9 @@ class DomainModule : InjektModule {
         addSingletonFactory<tachiyomi.domain.tastefusion.repository.TasteFusionRepository> {
             tachiyomi.data.tastefusion.TasteFusionRepositoryImpl(get())
         }
+
+        addSingletonFactory { tachiyomi.domain.tasterank.service.CandidateContentNormalizer() }
+        addSingletonFactory { tachiyomi.domain.tasterank.service.TasteRankEngine() }
+        addSingletonFactory { tachiyomi.domain.tasterank.service.TasteRankEvaluator(get()) }
     }
 }

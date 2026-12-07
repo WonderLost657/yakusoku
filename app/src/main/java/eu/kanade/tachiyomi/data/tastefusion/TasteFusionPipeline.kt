@@ -79,6 +79,7 @@ class TasteFusionPipeline(
     private val engine: TasteFusionEngine = TasteFusionEngine(),
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val nowUtcMs: () -> Long = System::currentTimeMillis,
+    private val onProfileUpdated: (() -> Unit)? = null,
 ) {
     private val runMutex = Mutex()
     private val resetEpoch = AtomicLong(0L)
@@ -255,6 +256,7 @@ class TasteFusionPipeline(
                 tasteFusionRepository.saveProfile(profile, state)
                 resultProfile = profile
                 didUpdate = true
+                onProfileUpdated?.invoke()
             }
 
             TasteFusionUpdateReport(
@@ -397,6 +399,7 @@ class TasteFusionPipeline(
         runMutex.withLock {
             resetEpoch.incrementAndGet()
             tasteFusionRepository.resetInferredProfile(includeExplicit = includeExplicit)
+            onProfileUpdated?.invoke()
         }
     }
 
@@ -404,6 +407,7 @@ class TasteFusionPipeline(
         resetEpoch.incrementAndGet()
         runMutex.withLock {
             tasteFusionRepository.deleteInferredForAnime(canonicalAnimeKey)
+            onProfileUpdated?.invoke()
         }
     }
 
