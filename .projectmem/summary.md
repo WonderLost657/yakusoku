@@ -27,8 +27,6 @@ _Last updated: 2026-12-07_
 - Retain Midnight Sakura semantic roles. Use artwork for Home and Anime Details, and flat content-first rows for search, schedule, setup and utility screens. Keep routing and authorization on existing services.
 
 ## Notes
-- feat: integrate Firebase Authentication state and session management
-- ```text test: add unit tests for Firebase authentication, session restoration, and feedback sync
 - Preserve extension playback failure reasons
 - Add pre-playback stream selector with language and quality preferences
 - gotcha: On this host, the headless Android 35 emulator intermittently stops with launcher or System UI ANRs while Gradle is active. Install native x86_64 for emulator UI checks and keep ARM64 as the delivery APK.
@@ -37,6 +35,8 @@ _Last updated: 2026-12-07_
 - New feature: feat(ytie): add centralized behavioural engine, instrumentation, and privacy controls [app/src/main/java/eu/kanade/domain/DomainModule.kt]
 - New feature: feat(behavioursense): add domain evidence contracts, analyzers, scoring, and evaluation suite [domain/src/main/java/tachiyomi/domain/behavioursense/model/BehaviouralInterpretations.kt]
 - New feature: feat(behavioursense): add versioned SQLDelight storage, coupled deletions, and batched YTIE flush [data/src/main/java/tachiyomi/data/behavioursense/BehaviourSenseRepositoryImpl.kt]
+- New feature: feat(tasterank): add production coordinator, cache, prefs and attribution plumbing [app/src/main/java/eu/kanade/domain/DomainModule.kt]
+- New feature: feat(tasterank): route Home and Explore recommendations through coordinator [app/src/main/java/eu/kanade/tachiyomi/ui/discovery/DiscoveryScreenModel.kt]
 
 ## Key files
 - `app/src/main/java/eu/kanade/tachiyomi/ui/entries/anime/AnimeScreenModel.kt`
@@ -44,21 +44,21 @@ _Last updated: 2026-12-07_
 - `app/src/main/java/eu/kanade/tachiyomi/ui/player/PlayerViewModel.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/ui/home/HomeScreen.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/ui/search/SearchScreenModel.kt`
-- `app/src/main/java/eu/kanade/presentation/entries/anime/components/AnimeInfoHeader.kt`
 - `app/src/main/java/eu/kanade/presentation/home/HomeComponents.kt`
+- `app/src/main/java/eu/kanade/presentation/entries/anime/components/AnimeInfoHeader.kt`
 - `app/src/test/java/eu/kanade/tachiyomi/ui/home/HomeScreenModelTest.kt`
 - `app/src/main/java/eu/kanade/presentation/schedule/ScheduleComponents.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/ui/player/controls/components/dialogs/PlayerEpisodeDrawer.kt`
 - `app/src/test/java/eu/kanade/tachiyomi/ui/search/FranchiseGroupingReliabilityTest.kt`
 - `app/src/test/java/eu/kanade/tachiyomi/ui/search/SearchScreenModelTest.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/ui/search/SearchTab.kt`
-- `app/src/test/java/eu/kanade/tachiyomi/ui/library/LibraryProgressPreservationTest.kt`
-- `app/src/main/java/eu/kanade/presentation/more/settings/screen/SettingsMainScreen.kt`
+- `app/src/main/java/eu/kanade/tachiyomi/ui/home/HomeScreenModel.kt`
+- `app/src/main/java/eu/kanade/tachiyomi/ui/discovery/DiscoveryScreenModel.kt`
 - `app/src/test/java/eu/kanade/presentation/more/settings/screen/account/SettingsNavigationTest.kt`
-- `app/src/main/java/eu/kanade/tachiyomi/ui/main/MainActivity.kt`
+- `app/src/main/java/eu/kanade/presentation/more/settings/screen/SettingsMainScreen.kt`
+- `app/src/test/java/eu/kanade/tachiyomi/ui/library/LibraryProgressPreservationTest.kt`
 - `app/src/test/java/eu/kanade/tachiyomi/ui/more/YakusokuOnboardingGateTest.kt`
-- `app/src/main/java/eu/kanade/tachiyomi/App.kt`
-- `app/src/main/java/eu/kanade/tachiyomi/ui/player/loader/EpisodeLoader.kt`
+- `app/src/main/java/eu/kanade/tachiyomi/ui/main/MainActivity.kt`
 
 ## Open questions
 - None logged yet.

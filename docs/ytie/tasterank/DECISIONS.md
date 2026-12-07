@@ -31,3 +31,15 @@
 9. **Cinematic Noir UI & Privacy Preservation**:
    - Keep `HomeScreenModel` / `DiscoveryScreenModel` emitting `HomeMediaItem` with concise spoiler-safe `explanation` strings. Do not redesign UI screens.
    - Respect `YtiePreferences.enabled()`, incognito mode, and coupled deletion (`YtieEventRepositoryImpl.clearAllBehaviouralData()` / `deleteDataForAnime()`).
+
+10. **Cache Identity Includes Effective Profile + Engine Configuration**:
+    - `TasteRankCacheKey` includes `effectiveProfileHash` in addition to the explicit preference hash. This catches cold-start → personalized transitions (BehaviourSense completion) that leave the explicit preference hash unchanged; without it HomeScreenModel could serve stale non-personalized results.
+    - Key also includes `feedbackClock`, dismissed hash, catalogue fingerprint, engine mode, language mode, unknown-language policy, and exclusion flags so any preference or data mutation invalidates correctly.
+
+11. **Coordinator Is the Single Production Seam; Legacy Engine Untouched**:
+    - `HomeScreenModel`/`DiscoveryScreenModel` call `TasteRankCoordinator`; it dispatches to TasteRank or delegates to `LocalAnimeRecommendationEngine` for `ORIGINAL_LEGACY`. Rollback is a preference flip, not a code change.
+    - `SHADOW_EVALUATION` computes TasteRank internally for overlap metrics while serving legacy output. `TASTERANK_LEARNED` only activates a model artifact that passes schema/hash/checksum validation and `isValidatedForProduction`; otherwise it silently falls back to statistical.
+    - Deletion/reset (`clearAllData`) marks cached results non-personalized rather than throwing, so UI recovery is graceful.
+
+12. **Attribution Records Provenance, Not Causality**:
+    - Recommendation events carry `algorithmVersion`, `profileRevision`, `recommendationContext`, and optional `candidateId` to support offline evaluation and debugging. They record what the system showed, never a causal claim that a recommendation caused a watch.
