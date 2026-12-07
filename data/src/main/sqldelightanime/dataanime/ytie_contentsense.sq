@@ -234,6 +234,12 @@ SELECT * FROM cs_anime_profiles WHERE canonical_anime_key = :canonicalAnimeKey;
 getAllAnimeProfiles:
 SELECT * FROM cs_anime_profiles ORDER BY last_refreshed_utc DESC;
 
+getContentRefreshTimestamps:
+SELECT canonical_anime_key, last_refreshed_utc FROM cs_anime_profiles;
+
+getAllAnimeLevelFeatures:
+SELECT * FROM cs_content_features WHERE target_level = 'ANIME';
+
 countAnimeProfiles:
 SELECT count(*) FROM cs_anime_profiles;
 

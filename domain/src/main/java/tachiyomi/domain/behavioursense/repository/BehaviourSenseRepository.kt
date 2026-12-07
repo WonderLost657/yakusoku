@@ -17,6 +17,10 @@ interface BehaviourSenseRepository {
 
     suspend fun saveAnimeAnalysis(output: AnimeBehaviourSenseOutput)
 
+    suspend fun saveAnimeAnalyses(outputs: List<AnimeBehaviourSenseOutput>) {
+        for (o in outputs) saveAnimeAnalysis(o)
+    }
+
     suspend fun saveCrossAnimeEvidence(evidences: List<PreferenceEvidence>)
 
     suspend fun savePersonalBaseline(baseline: PersonalBehaviouralBaseline)
@@ -44,6 +48,8 @@ interface BehaviourSenseRepository {
     suspend fun markObservationsBackfilled(observationIds: List<String>, backfilledAtUtcMs: Long)
 
     suspend fun getProcessingState(canonicalAnimeKey: String): BehaviourSenseProcessingState?
+
+    suspend fun getAllProcessingStates(): Map<String, BehaviourSenseProcessingState> = emptyMap()
 
     suspend fun saveCorrection(correction: PreferenceCorrectionRecord)
 

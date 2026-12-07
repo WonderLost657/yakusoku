@@ -25,6 +25,10 @@ interface ContentSenseRepository {
 
     suspend fun getAllAnimeProfiles(): List<AnimeContentProfile>
 
+    suspend fun getContentRefreshTimestamps(): Map<String, Long> = emptyMap()
+
+    suspend fun getAllAnimeProfilesWithFeatures(): List<AnimeContentProfile> = getAllAnimeProfiles()
+
     suspend fun getHierarchicalContent(canonicalAnimeKey: String): HierarchicalAnimeContent?
 
     suspend fun getCharactersForAnime(canonicalAnimeKey: String): List<CharacterContentProfile>

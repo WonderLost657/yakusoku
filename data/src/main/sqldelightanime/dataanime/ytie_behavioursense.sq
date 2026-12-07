@@ -234,6 +234,9 @@ INSERT OR REPLACE INTO bs_processing_state(
 getProcessingState:
 SELECT * FROM bs_processing_state WHERE canonical_anime_key = :canonicalAnimeKey;
 
+getAllProcessingStates:
+SELECT * FROM bs_processing_state;
+
 deleteProcessingStateForAnime:
 DELETE FROM bs_processing_state WHERE canonical_anime_key = :canonicalAnimeKey;
 

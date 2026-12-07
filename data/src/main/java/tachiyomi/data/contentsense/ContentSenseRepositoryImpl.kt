@@ -209,15 +209,24 @@ class ContentSenseRepositoryImpl(
     }
 
     override suspend fun getAllAnimeProfiles(): List<AnimeContentProfile> {
+        return getAllAnimeProfilesWithFeatures()
+    }
+
+    override suspend fun getContentRefreshTimestamps(): Map<String, Long> {
+        return handler.awaitList {
+            ytie_contentsenseQueries.getContentRefreshTimestamps()
+        }.associate { it.canonical_anime_key to it.last_refreshed_utc }
+    }
+
+    override suspend fun getAllAnimeProfilesWithFeatures(): List<AnimeContentProfile> {
         return handler.await {
             val q = ytie_contentsenseQueries
-            q.getAllAnimeProfiles().executeAsList().map { row ->
-                val identity = q.getIdentity(row.canonical_anime_key).executeAsOneOrNull()?.toDomain()
-                    ?: CanonicalAnimeIdentity(canonicalAnimeKey = row.canonical_anime_key)
-                val features = q.getFeaturesForTarget(row.canonical_anime_key, ContentLevel.ANIME.name, row.canonical_anime_key)
-                    .executeAsList()
-                    .map { it.toDomain() }
-                row.toDomain(identity, features)
+            val profiles = q.getAllAnimeProfiles().executeAsList()
+            val featuresByAnime = q.getAllAnimeLevelFeatures().executeAsList()
+                .groupBy { it.canonical_anime_key }
+            profiles.map { row ->
+                val features = featuresByAnime[row.canonical_anime_key].orEmpty().map { it.toDomain() }
+                row.toDomain(CanonicalAnimeIdentity(canonicalAnimeKey = row.canonical_anime_key), features)
             }
         }
     }

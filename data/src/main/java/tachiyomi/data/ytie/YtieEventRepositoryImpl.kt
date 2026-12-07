@@ -380,6 +380,22 @@ class YtieEventRepositoryImpl(
         }
     }
 
+    override suspend fun getEventCountsByAnime(): Map<String, Long> {
+        return handler.awaitList {
+            ytie_behaviouralQueries.getEventCountsByAnime()
+        }.associate { row ->
+            row.canonical_anime_key to row.event_count
+        }
+    }
+
+    override suspend fun getTimelineStatsByAnime(): Map<String, Pair<Int, Long>> {
+        return handler.awaitList {
+            ytie_behaviouralQueries.getTimelineStatsByAnime()
+        }.associate { row ->
+            row.canonical_anime_key to (row.timeline_count.toInt() to row.max_last_watched_utc)
+        }
+    }
+
     override suspend fun getEventsForLocalAnime(localAnimeId: Long, limit: Int): List<YtieEventEnvelope> {
         return handler.awaitList {
             ytie_behaviouralQueries.getEventsForLocalAnime(localAnimeId, limit.toLong())
@@ -401,6 +417,12 @@ class YtieEventRepositoryImpl(
     override suspend fun getPlaybackSessionsForAnime(canonicalAnimeKey: String): List<PlaybackSessionRecord> {
         return handler.awaitList {
             ytie_behaviouralQueries.getPlaybackSessionsForAnime(canonicalAnimeKey)
+        }.map { it.toDomain() }
+    }
+
+    override suspend fun getAllPlaybackSessions(): List<PlaybackSessionRecord> {
+        return handler.awaitList {
+            ytie_behaviouralQueries.getAllPlaybackSessions()
         }.map { it.toDomain() }
     }
 
@@ -504,6 +526,9 @@ class YtieEventRepositoryImpl(
             ytie_behavioursenseQueries.deleteUnresolvedForAnime(canonicalAnimeKey)
             ytie_behavioursenseQueries.deleteProcessingStateForAnime(canonicalAnimeKey)
             ytie_behavioursenseQueries.deleteCorrectionsForAnime(canonicalAnimeKey)
+            ytie_tastefusionQueries.deleteAnimePreference(canonicalAnimeKey)
+            ytie_tastefusionQueries.deleteCharacterPreferencesForAnime(canonicalAnimeKey)
+            ytie_tastefusionQueries.deleteProcessingState("default")
             queries.insertSyncDeletion(
                 targetType = "anime",
                 targetKey = canonicalAnimeKey,
@@ -528,6 +553,13 @@ class YtieEventRepositoryImpl(
             ytie_behavioursenseQueries.clearAllUnresolved()
             ytie_behavioursenseQueries.clearAllProcessingStates()
             ytie_behavioursenseQueries.clearAllCorrections()
+            ytie_tastefusionQueries.clearAllProfiles()
+            ytie_tastefusionQueries.clearFeaturePreferences()
+            ytie_tastefusionQueries.clearConditionalPreferences()
+            ytie_tastefusionQueries.clearCharacterPreferences()
+            ytie_tastefusionQueries.clearAnimePreferences()
+            ytie_tastefusionQueries.deleteProcessingState("default")
+            ytie_tastefusionQueries.clearSnapshotsForProfile("default")
             queries.insertSyncDeletion(
                 targetType = "all",
                 targetKey = "*",

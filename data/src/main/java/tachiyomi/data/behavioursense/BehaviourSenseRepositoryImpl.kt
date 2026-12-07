@@ -47,61 +47,73 @@ class BehaviourSenseRepositoryImpl(
     }
 
     override suspend fun saveAnimeAnalysis(output: AnimeBehaviourSenseOutput) {
+        saveAnimeAnalyses(listOf(output))
+    }
+
+    override suspend fun saveAnimeAnalyses(outputs: List<AnimeBehaviourSenseOutput>) {
+        if (outputs.isEmpty()) return
         handler.await(inTransaction = true) {
             val q = ytie_behavioursenseQueries
-            val animeKey = output.canonicalAnimeKey
-
-            q.deleteAnimeEvidence(animeKey)
-            for (ev in output.evidences) {
-                upsertEvidenceInternal(q, ev, isCrossAnime = false)
+            val hasAnyUnresolved = outputs.any { it.unresolvedObservations.isNotEmpty() }
+            val existingByObsId = if (hasAnyUnresolved) {
+                q.getAllUnresolved().executeAsList().associateBy { it.observation_id }
+            } else {
+                emptyMap()
             }
 
-            q.upsertInterpretation(
-                canonicalAnimeKey = animeKey,
-                sequencesJson = json.encodeToString(output.sequences),
-                intentJson = json.encodeToString(output.intent),
-                continuityJson = json.encodeToString(output.continuity),
-                recurringJson = json.encodeToString(output.recurringInterest),
-                confounderJson = json.encodeToString(output.confounderReport),
-                updatedAtUtc = output.processingState.lastProcessedEventUtcMs.coerceAtLeast(
-                    output.processingState.lastProcessedTimelineUtcMs,
-                ),
-            )
+            for (output in outputs) {
+                val animeKey = output.canonicalAnimeKey
 
-            // Preserve any previously backfilled status for existing observation IDs
-            val existingByObsId = q.getAllUnresolved().executeAsList().associateBy { it.observation_id }
-            for (obs in output.unresolvedObservations) {
-                val prev = existingByObsId[obs.observationId]
-                if (prev == null) {
-                    q.upsertUnresolvedObservation(
-                        observationId = obs.observationId,
-                        canonicalAnimeKey = obs.canonicalAnimeKey,
-                        episodeKey = obs.episodeKey,
-                        editionKey = obs.editionKey,
-                        observedInteraction = obs.observedInteraction,
-                        intervalStartMs = obs.intervalStartMs,
-                        intervalEndMs = obs.intervalEndMs,
-                        positionMs = obs.positionMs,
-                        repeatCount = obs.repeatCount.toLong(),
-                        behaviouralConfidence = obs.behaviouralConfidence.toDouble(),
-                        reason = obs.reason,
-                        occurredAtUtc = obs.occurredAtUtcMs,
-                        backfilled = if (obs.backfilled) 1L else 0L,
-                        backfilledAtUtc = obs.backfilledAtUtcMs,
-                    )
+                q.deleteAnimeEvidence(animeKey)
+                for (ev in output.evidences) {
+                    upsertEvidenceInternal(q, ev, isCrossAnime = false)
                 }
-            }
 
-            val st = output.processingState
-            q.upsertProcessingState(
-                canonicalAnimeKey = st.canonicalAnimeKey,
-                lastProcessedEventUtc = st.lastProcessedEventUtcMs,
-                lastProcessedTimelineUtc = st.lastProcessedTimelineUtcMs,
-                lastContentRefreshUtc = st.lastContentRefreshUtcMs,
-                lastCorrectionUtc = st.lastCorrectionUtcMs,
-                inferenceVersion = st.inferenceVersion.toLong(),
-                evidenceHash = st.evidenceHash,
-            )
+                q.upsertInterpretation(
+                    canonicalAnimeKey = animeKey,
+                    sequencesJson = json.encodeToString(output.sequences),
+                    intentJson = json.encodeToString(output.intent),
+                    continuityJson = json.encodeToString(output.continuity),
+                    recurringJson = json.encodeToString(output.recurringInterest),
+                    confounderJson = json.encodeToString(output.confounderReport),
+                    updatedAtUtc = output.processingState.lastProcessedEventUtcMs.coerceAtLeast(
+                        output.processingState.lastProcessedTimelineUtcMs,
+                    ),
+                )
+
+                for (obs in output.unresolvedObservations) {
+                    val prev = existingByObsId[obs.observationId]
+                    if (prev == null) {
+                        q.upsertUnresolvedObservation(
+                            observationId = obs.observationId,
+                            canonicalAnimeKey = obs.canonicalAnimeKey,
+                            episodeKey = obs.episodeKey,
+                            editionKey = obs.editionKey,
+                            observedInteraction = obs.observedInteraction,
+                            intervalStartMs = obs.intervalStartMs,
+                            intervalEndMs = obs.intervalEndMs,
+                            positionMs = obs.positionMs,
+                            repeatCount = obs.repeatCount.toLong(),
+                            behaviouralConfidence = obs.behaviouralConfidence.toDouble(),
+                            reason = obs.reason,
+                            occurredAtUtc = obs.occurredAtUtcMs,
+                            backfilled = if (obs.backfilled) 1L else 0L,
+                            backfilledAtUtc = obs.backfilledAtUtcMs,
+                        )
+                    }
+                }
+
+                val st = output.processingState
+                q.upsertProcessingState(
+                    canonicalAnimeKey = st.canonicalAnimeKey,
+                    lastProcessedEventUtc = st.lastProcessedEventUtcMs,
+                    lastProcessedTimelineUtc = st.lastProcessedTimelineUtcMs,
+                    lastContentRefreshUtc = st.lastContentRefreshUtcMs,
+                    lastCorrectionUtc = st.lastCorrectionUtcMs,
+                    inferenceVersion = st.inferenceVersion.toLong(),
+                    evidenceHash = st.evidenceHash,
+                )
+            }
         }
     }
 
@@ -204,6 +216,12 @@ class BehaviourSenseRepositoryImpl(
         return handler.awaitOneOrNull {
             ytie_behavioursenseQueries.getProcessingState(canonicalAnimeKey)
         }?.toDomain()
+    }
+
+    override suspend fun getAllProcessingStates(): Map<String, BehaviourSenseProcessingState> {
+        return handler.awaitList {
+            ytie_behavioursenseQueries.getAllProcessingStates()
+        }.associate { it.canonical_anime_key to it.toDomain() }
     }
 
     override suspend fun saveCorrection(correction: PreferenceCorrectionRecord) {

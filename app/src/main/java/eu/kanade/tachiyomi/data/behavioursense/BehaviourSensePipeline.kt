@@ -127,24 +127,28 @@ class BehaviourSensePipeline(
                     }
                 }
 
-                // Determine which anime require incremental processing
+                // Determine which anime require incremental processing using bulk metadata lookups
                 val aggByKey = aggregates.associateBy { it.canonicalAnimeKey }
-                val inputsByKey = linkedMapOf<String, AnimeBehaviourSenseInput>()
+                val existingStates = if (forceRebuild) emptyMap() else behaviourSenseRepository.getAllProcessingStates()
+                val eventCountsByKey = ytieRepository.getEventCountsByAnime()
+                val timelineStatsByKey = ytieRepository.getTimelineStatsByAnime()
+                val contentRefreshByKey = contentSenseRepository.getContentRefreshTimestamps()
+
                 val sigByKey = mutableMapOf<String, String>()
                 val dirtyKeys = mutableListOf<String>()
 
                 for (animeKey in animeKeys) {
                     val agg = aggByKey[animeKey]
-                    val content = runCatching { contentSenseRepository.getHierarchicalContent(animeKey) }.getOrNull()
-                    val timelines = runCatching { ytieRepository.getTimelinesForAnime(animeKey) }.getOrDefault(emptyList())
-                    val eventCount = runCatching { ytieRepository.countEventsForAnime(animeKey) }.getOrDefault(0L)
-                    val state = if (forceRebuild) null else behaviourSenseRepository.getProcessingState(animeKey)
-                    val inputSig = "$eventCount:${agg?.playbackSessionCount ?: 0}:${timelines.size}:${correctionsByAnime[animeKey]?.size ?: 0}"
+                    val tlStats = timelineStatsByKey[animeKey]
+                    val tlCount = tlStats?.first ?: 0
+                    val latestTimelineTs = tlStats?.second ?: 0L
+                    val eventCount = eventCountsByKey[animeKey] ?: 0L
+                    val state = existingStates[animeKey]
+                    val inputSig = "$eventCount:${agg?.playbackSessionCount ?: 0}:$tlCount:${correctionsByAnime[animeKey]?.size ?: 0}"
                     sigByKey[animeKey] = inputSig
 
                     val latestEventTs = agg?.lastUpdatedUtcMs ?: 0L
-                    val latestTimelineTs = timelines.mapNotNull { it.lastWatchedUtcMs }.maxOrNull() ?: 0L
-                    val latestContentTs = content?.anime?.lastRefreshedUtcMs ?: 0L
+                    val latestContentTs = contentRefreshByKey[animeKey] ?: 0L
                     val latestCorrTs = correctionsByAnime[animeKey]?.maxOfOrNull { it.createdAtUtcMs } ?: 0L
                     val prevSig = state?.evidenceHash?.substringBefore("|")
 
@@ -164,42 +168,54 @@ class BehaviourSensePipeline(
                     } else {
                         skipped++
                     }
-
-                    // Load full input for baseline & dirty processing (bounded to exposed anime)
-                    if (needsRun || forceRebuild || behaviourSenseRepository.getPersonalBaseline() == null) {
-                        inputsByKey[animeKey] = loadInputForAnime(
-                            canonicalAnimeKey = animeKey,
-                            localAnimeIdHint = agg?.localAnimeId,
-                            timelines = timelines,
-                            content = content,
-                            corrections = correctionsByAnime[animeKey].orEmpty(),
-                        )
-                    }
                 }
 
                 if (dirtyKeys.isEmpty() && !forceRebuild) {
                     return@measureNanoTime
                 }
 
+                val existingBaseline = if (forceRebuild) null else behaviourSenseRepository.getPersonalBaseline()
+                val needsFullBaseline = forceRebuild ||
+                    existingBaseline == null ||
+                    existingBaseline.sampleAnimeCount < 5 ||
+                    dirtyKeys.size >= 5
+
+                val allAnimeProfilesByKey = contentSenseRepository.getAllAnimeProfilesWithFeatures()
+                    .associateBy { it.canonicalAnimeKey }
+
+                val inputsByKey = linkedMapOf<String, AnimeBehaviourSenseInput>()
+                for (animeKey in dirtyKeys) {
+                    val content = runCatching { contentSenseRepository.getHierarchicalContent(animeKey) }.getOrNull()
+                    val timelines = runCatching { ytieRepository.getTimelinesForAnime(animeKey) }.getOrDefault(emptyList())
+                    inputsByKey[animeKey] = loadInputForAnime(
+                        canonicalAnimeKey = animeKey,
+                        localAnimeIdHint = aggByKey[animeKey]?.localAnimeId,
+                        timelines = timelines,
+                        content = content,
+                        corrections = correctionsByAnime[animeKey].orEmpty(),
+                    )
+                }
+
                 // Compute / refresh personal baseline
-                val baselineInputs = if (inputsByKey.size == animeKeys.size) {
-                    inputsByKey.values.toList()
+                val baseline = if (!needsFullBaseline && existingBaseline != null) {
+                    existingBaseline
                 } else {
-                    animeKeys.mapNotNull { key ->
+                    val baselineInputs = animeKeys.map { key ->
                         inputsByKey[key] ?: loadInputForAnime(
                             canonicalAnimeKey = key,
                             localAnimeIdHint = aggByKey[key]?.localAnimeId,
                             timelines = runCatching { ytieRepository.getTimelinesForAnime(key) }.getOrDefault(emptyList()),
-                            content = null,
+                            content = allAnimeProfilesByKey[key]?.let { HierarchicalAnimeContent(anime = it) },
                             corrections = correctionsByAnime[key].orEmpty(),
                         )
                     }
+                    engine.computeBaseline(baselineInputs, now).also {
+                        behaviourSenseRepository.savePersonalBaseline(it)
+                    }
                 }
-                val baseline = engine.computeBaseline(baselineInputs, now)
-                behaviourSenseRepository.savePersonalBaseline(baseline)
 
-                for (animeKey in dirtyKeys) {
-                    val input = inputsByKey[animeKey] ?: continue
+                val dirtyOutputs = dirtyKeys.mapNotNull { animeKey ->
+                    val input = inputsByKey[animeKey] ?: return@mapNotNull null
                     val rawOutput = engine.analyzeAnime(
                         input = input,
                         baseline = baseline,
@@ -208,15 +224,15 @@ class BehaviourSensePipeline(
                     )
                     val aggLastUpdated = aggByKey[animeKey]?.lastUpdatedUtcMs ?: 0L
                     val sigPrefix = sigByKey[animeKey].orEmpty()
-                    val output = rawOutput.copy(
+                    rawOutput.copy(
                         processingState = rawOutput.processingState.copy(
                             lastProcessedEventUtcMs = maxOf(rawOutput.processingState.lastProcessedEventUtcMs, aggLastUpdated),
                             evidenceHash = "$sigPrefix|${rawOutput.processingState.evidenceHash}",
                         ),
                     )
-                    behaviourSenseRepository.saveAnimeAnalysis(output)
-                    updated++
                 }
+                behaviourSenseRepository.saveAnimeAnalyses(dirtyOutputs)
+                updated = dirtyOutputs.size
 
                 if (newlyBackfilledObsIds.isNotEmpty()) {
                     behaviourSenseRepository.markObservationsBackfilled(newlyBackfilledObsIds, now)
@@ -227,7 +243,7 @@ class BehaviourSensePipeline(
                 val allActive = behaviourSenseRepository.getAllActiveEvidences()
                 val contentMap = animeKeys.mapNotNull { key ->
                     val content = inputsByKey[key]?.content
-                        ?: runCatching { contentSenseRepository.getHierarchicalContent(key) }.getOrNull()
+                        ?: allAnimeProfilesByKey[key]?.let { HierarchicalAnimeContent(anime = it) }
                     content?.let { key to it }
                 }.toMap()
                 val crossEvidences = scoringEngine.generateCrossAnimeEvidence(

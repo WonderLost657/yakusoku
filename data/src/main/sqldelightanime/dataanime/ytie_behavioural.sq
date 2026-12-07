@@ -228,6 +228,11 @@ countEventsForAnime:
 SELECT count(*) FROM ytie_events
 WHERE canonical_anime_key = :canonicalAnimeKey;
 
+getEventCountsByAnime:
+SELECT canonical_anime_key, count(*) AS event_count FROM ytie_events
+WHERE canonical_anime_key IS NOT NULL
+GROUP BY canonical_anime_key;
+
 getEventsForLocalAnime:
 SELECT * FROM ytie_events
 WHERE local_anime_id = :localAnimeId
@@ -370,6 +375,12 @@ WHERE episode_key = :episodeKey;
 
 getAllEpisodeTimelines:
 SELECT * FROM ytie_episode_timelines;
+
+getTimelineStatsByAnime:
+SELECT canonical_anime_key, count(*) AS timeline_count, coalesce(max(last_watched_utc), 0) AS max_last_watched_utc
+FROM ytie_episode_timelines
+WHERE canonical_anime_key IS NOT NULL
+GROUP BY canonical_anime_key;
 
 countEpisodeTimelines:
 SELECT count(*) FROM ytie_episode_timelines;

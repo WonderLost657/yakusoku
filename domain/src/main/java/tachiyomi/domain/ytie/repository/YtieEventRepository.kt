@@ -31,6 +31,10 @@ interface YtieEventRepository {
 
     suspend fun countEventsForAnime(canonicalAnimeKey: String): Long
 
+    suspend fun getEventCountsByAnime(): Map<String, Long> = emptyMap()
+
+    suspend fun getTimelineStatsByAnime(): Map<String, Pair<Int, Long>> = emptyMap()
+
     suspend fun getEventsForLocalAnime(localAnimeId: Long, limit: Int = 2000): List<YtieEventEnvelope>
 
     suspend fun getEventsByType(eventType: YtieEventType, limit: Int = 2000): List<YtieEventEnvelope>
@@ -38,6 +42,8 @@ interface YtieEventRepository {
     suspend fun getRecentEvents(limit: Int = 500): List<YtieEventEnvelope>
 
     suspend fun getPlaybackSessionsForAnime(canonicalAnimeKey: String): List<PlaybackSessionRecord>
+
+    suspend fun getAllPlaybackSessions(): List<PlaybackSessionRecord> = emptyList()
 
     suspend fun getPlaybackSessionsForEpisode(episodeKey: String): List<PlaybackSessionRecord>
 
