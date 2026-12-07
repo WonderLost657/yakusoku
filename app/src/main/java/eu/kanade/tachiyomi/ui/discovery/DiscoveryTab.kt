@@ -255,6 +255,9 @@ data object DiscoveryTab : Tab {
                                         screenModel.selectCategory(DiscoveryCategory.GENRES)
                                         screenModel.selectGenre(genre)
                                     },
+                                    onItemDisplayed = { item, index ->
+                                        screenModel.onRecommendationItemDisplayed(item, index)
+                                    },
                                 )
                             }
                             else -> {

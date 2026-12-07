@@ -253,10 +253,17 @@ fun ExploreEditorialFeed(
     onItemClick: (HomeMediaItem) -> Unit,
     onGenreClick: (String) -> Unit,
     modifier: Modifier = Modifier,
+    onItemDisplayed: ((HomeMediaItem, Int) -> Unit)? = null,
 ) {
     val spotlightItem = spotlight ?: items.firstOrNull()
     val tasteMatches = items.filter { it.id != spotlightItem?.id }.take(6).ifEmpty { items.take(6) }
     val trendingItems = items.drop(6).take(4).ifEmpty { items.take(4) }
+    // Recommendation exposure is attributed to the item's position in the full ranked list so
+    // impressions and selections share one denominator even though the editorial layout groups
+    // items into separate visual sections.
+    val positionOf: (HomeMediaItem) -> Int = { item ->
+        items.indexOfFirst { it.id == item.id }.takeIf { it >= 0 } ?: 0
+    }
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -271,6 +278,9 @@ fun ExploreEditorialFeed(
         // 1. Compact 16:9 Inset Editorial Spotlight
         if (spotlightItem != null) {
             item(key = "explore_spotlight") {
+                LaunchedEffect(spotlightItem.id) {
+                    onItemDisplayed?.invoke(spotlightItem, positionOf(spotlightItem))
+                }
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -377,6 +387,9 @@ fun ExploreEditorialFeed(
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
                             rowItems.forEach { item ->
+                                LaunchedEffect(item.id) {
+                                    onItemDisplayed?.invoke(item, positionOf(item))
+                                }
                                 Column(
                                     modifier = Modifier
                                         .weight(1f)
@@ -428,6 +441,9 @@ fun ExploreEditorialFeed(
                     )
                     HorizontalDivider(color = CinematicTokens.Divider, thickness = 1.dp)
                     trendingItems.forEachIndexed { index, item ->
+                        LaunchedEffect(item.id) {
+                            onItemDisplayed?.invoke(item, positionOf(item))
+                        }
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()

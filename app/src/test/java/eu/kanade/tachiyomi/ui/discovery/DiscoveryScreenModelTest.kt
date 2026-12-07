@@ -45,6 +45,7 @@ import io.mockk.mockk
 import io.mockk.mockkObject
 import io.mockk.slot
 import io.mockk.unmockkObject
+import io.mockk.verify
 import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.Dispatchers
@@ -511,6 +512,63 @@ class DiscoveryScreenModelTest {
         coVerify(exactly = 1) { mockNavigator.push(capture(screenSlot)) }
         assertTrue(screenSlot.captured is AnimeScreen)
     }
+    @Test
+    fun `M25-13 recommendation impressions are recorded for displayed Explore items`() = runTest {
+        val engine = mockk<eu.kanade.tachiyomi.data.ytie.YtieBehaviouralEngine>(relaxed = true)
+        every {
+            engine.recordRecommendationListGenerated(any(), any(), any(), any(), any(), any())
+        } returns "req-discovery-1"
+
+        val model = DiscoveryScreenModel(
+            candidateCatalogRepository = repository,
+            recommendationEngine = LocalAnimeRecommendationEngine(),
+            getAnimeHistory = mockGetAnimeHistory,
+            getLibraryAnime = mockGetLibraryAnime,
+            recommendationPreferences = mockRecommendationPreferences,
+            seriesGrouper = AnimeSeriesGrouper(),
+            networkToLocalAnime = mockNetworkToLocalAnime,
+            sourceManager = mockSourceManager,
+            ioDispatcher = testDispatcher,
+            scope = kotlinx.coroutines.CoroutineScope(testDispatcher),
+            ytieEngine = engine,
+        )
+
+        val state = model.state.value
+        assertEquals(DiscoveryCategory.RECOMMENDED, state.selectedCategory)
+        val displayed = state.items.first()
+
+        model.onRecommendationItemDisplayed(displayed, positionIndex = 0)
+
+        verify(exactly = 1) {
+            engine.recordRecommendationImpression(
+                requestId = "req-discovery-1",
+                item = displayed,
+                positionIndex = 0,
+                originScreen = tachiyomi.domain.ytie.model.YtieScreenContext.DISCOVERY,
+                algorithmVersion = any(),
+                profileRevision = any(),
+                recommendationContext = any(),
+            )
+        }
+
+        // Impressions must be suppressed when the current category is not the ranked feed.
+        model.selectCategory(DiscoveryCategory.TRENDING)
+        model.onRecommendationItemDisplayed(displayed, positionIndex = 0)
+
+        verify(exactly = 1) {
+            engine.recordRecommendationImpression(
+                requestId = any(),
+                item = any(),
+                positionIndex = any(),
+                originScreen = any(),
+                algorithmVersion = any(),
+                profileRevision = any(),
+                recommendationContext = any(),
+            )
+        }
+        coroutineContext.cancelChildren()
+    }
+
     @Test
     fun `feedback refreshes Discovery from cached candidates without new network requests`() = runTest {
         val feedback = eu.kanade.domain.feedback.FeedbackRepository(tachiyomi.core.common.preference.InMemoryPreferenceStore())

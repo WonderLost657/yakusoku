@@ -561,6 +561,24 @@ class DiscoveryScreenModel(
         }
     }
 
+    fun onRecommendationItemDisplayed(item: HomeMediaItem, positionIndex: Int) {
+        if (state.value.selectedCategory != DiscoveryCategory.RECOMMENDED) return
+        val reqId = lastRecommendationRequestId ?: return
+        val resolvedPosition = state.value.items
+            .indexOfFirst { it.id == item.id }
+            .takeIf { it >= 0 }
+            ?: positionIndex
+        ytieEngine?.recordRecommendationImpression(
+            requestId = reqId,
+            item = item,
+            positionIndex = resolvedPosition,
+            originScreen = tachiyomi.domain.ytie.model.YtieScreenContext.DISCOVERY,
+            algorithmVersion = lastRecommendationAlgoVersion,
+            profileRevision = lastRecommendationProfileRevision,
+            recommendationContext = lastRecommendationContextName,
+        )
+    }
+
     fun playOrResolveAnime(item: HomeMediaItem, context: Context, navigator: Navigator, resumePlayback: Boolean = true) {
         if (state.value.selectedCategory == DiscoveryCategory.RECOMMENDED) {
             val pos = state.value.items.indexOfFirst { it.id == item.id }.takeIf { it >= 0 }
