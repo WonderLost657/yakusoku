@@ -117,3 +117,26 @@
 - `app/src/main/java/eu/kanade/tachiyomi/ui/home/{HomeScreenModel,LocalAnimeRecommendationEngine}.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/ui/discovery/DiscoveryScreenModel.kt`
 - `app/src/main/java/eu/kanade/domain/recommendation/service/RecommendationPreferences.kt`
+
+## Phase 2 — Personalization Settings & Watch History
+
+- [x] 1. You-menu navigation fix: distinct Personalization settings and Watch history destinations, redundant Taste profile row removed (`MoreScreen.kt`)
+- [x] 2. Explicit preferences over existing playback, language, recommendation and TasteFusion APIs with no second preference store (`PersonalizationSettingsScreen.kt`)
+- [x] 3. Real discovery control: `diversityLambda` threaded through `TasteRankCoordinator`/`TasteRankRequest`/cache key; unsupported novelty/recency sliders omitted and documented
+- [x] 4. Inferred Taste Profile across all eight taxonomy dimensions with affinity/confidence separation, evidence inspection, conditional and character preferences, evolution snapshots and empty states
+- [x] 5. Reversible corrections (confirm/reject, like/dislike, correct, clear) and individual/all resets that refresh TasteFusion and TasteRank without deleting watch history
+- [x] 6. Engine mode/active-engine/label-availability controls, behavioural recording switch, export and delete in one place
+- [x] 7. Paged playback-session query layer and per-session deletion with timeline/aggregate rebuild and cache/BehaviourSense invalidation (`ytie_behavioural.sq`, `YtieEventRepositoryImpl`, `YtieBehaviouralEngine`)
+- [x] 8. Watch History rewrite: canonical anime grouping, episode/session expansion, compact interval timelines, active vs media time, coverage, unobserved gaps, resume/rewatch, legacy marking and overlap de-duplication
+- [x] 9. History search, newest/oldest sort, date-range presets, completion filters and preserved expansion state
+- [x] 10. History management/privacy: per-record, per-anime and clear-all deletion with confirmations plus JSON export, separate from library/progress deletion
+- [x] 11. Tests: `WatchHistoryGroupingTest` (10) plus engine per-session-deletion integration in `YtieEngineAndStorageTest`
+- [x] 12. Signed ARM64 debug APK (`acc95c6b78506e32730f12b62a9276e2b9a19eacd2257eb12270fb5a78966399`) and `PHASE_2_REPORT.md`
+
+### Relevant Files
+- `app/src/main/java/eu/kanade/presentation/more/{MoreScreen,PersonalizationSettingsScreen,WatchHistoryScreen}.kt`
+- `app/src/main/java/eu/kanade/tachiyomi/data/ytie/YtieBehaviouralEngine.kt`
+- `data/src/main/java/tachiyomi/data/ytie/YtieEventRepositoryImpl.kt`
+- `data/src/main/sqldelightanime/dataanime/ytie_behavioural.sq`
+- `app/src/main/java/eu/kanade/domain/recommendation/service/RecommendationPreferences.kt`
+- `app/src/main/java/eu/kanade/tachiyomi/data/tasterank/{TasteRankCoordinator,TasteRankRecommendationCache}.kt`

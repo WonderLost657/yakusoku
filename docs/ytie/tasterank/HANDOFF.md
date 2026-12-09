@@ -79,3 +79,27 @@
 
 ## Environment Caveat
 - Prior agent hit Antigravity quota; continuing on OpenCode free model. Rely on this file + `DECISIONS.md` + `ARCHITECTURE.md`, not volatile context.
+
+## Phase 2 Update (Personalization Settings & Watch History)
+
+- `diversityLambda` is now a real preference (`RecommendationPreferences.diversityLambda()`,
+  default 0.78, clamped 0.55–0.95) threaded through `TasteRankCoordinator` into
+  `TasteRankRequest` and `TasteRankCacheKey`.
+- `PersonalizationSettingsScreen` replaces the old taste-profile screen and presents the
+  existing TasteFusion profile (explicit preferences separate from inferred taste,
+  evidence inspection, conditional/character preferences, evolution, corrections).
+- `WatchHistoryScreen` now reads YTIE playback sessions (paged) plus compatible legacy
+  history, grouped by canonical anime → episode → session, with search/filters/date
+  ranges, interval timelines, session details and per-record/per-anime/clear-all
+  deletion plus export.
+- Commits: `cb5b837b6`, `da6021442`, `9b993d0a4`, `f883de157` (plus the docs commit).
+- Tests: `WatchHistoryGroupingTest` 10/10; `YtieEngineAndStorageTest` 15/15 including
+  per-session deletion. Full app suite: 1080 tests, 1 pre-existing unrelated failure
+  (`AnilistPlaybackTrackingTest` MockK `activeTracker()` stub), 2 skipped.
+- APK: `app/build/outputs/apk/debug/app-arm64-v8a-debug.apk`,
+  SHA-256 `acc95c6b78506e32730f12b62a9276e2b9a19eacd2257eb12270fb5a78966399`.
+- Visual verification is pending: no emulator or device was attached.
+
+## Exact Next Unfinished Task (Phase 2)
+1. Render the new screens on an emulator/device and capture the required screenshots.
+2. Collect genuine confirmed labels to cross the learned-ranking gates (120 linear / 500 MLP).
