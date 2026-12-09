@@ -790,4 +790,43 @@ class YtieEngineAndStorageTest {
         assertNull(repository.getAnimeAggregate(targetKey))
         assertTrue(repository.getEventsForAnime(otherKey).isNotEmpty())
     }
+
+    @Test
+    fun `deleting one playback session rebuilds timeline and aggregate without touching others`() = runBlocking {
+        val anime = sampleAnime(id = 95L, anilistId = 9505)
+        val ep = sampleEpisode(id = 950L, animeId = 95L)
+        val animeKey = engine.contentRefForAnime(anime).canonicalAnimeKey!!
+        val epKey = engine.contentRefForEpisode(anime, ep).episodeKey!!
+
+        val pb1 = engine.startPlaybackSession(anime, ep, sourceId = 17L)
+        engine.onPlaybackStarted(pb1, positionMs = 0L, durationMs = 1_440_000L)
+        fakeMono.addAndGet(30_000L)
+        fakeUtc.addAndGet(30_000L)
+        engine.onPositionCheckpoint(pb1, positionMs = 30_000L)
+        engine.endPlaybackSession(pb1, positionMs = 30_000L)
+        engine.flush()
+
+        val pb2 = engine.startPlaybackSession(anime, ep, sourceId = 17L)
+        engine.onPlaybackStarted(pb2, positionMs = 0L, durationMs = 1_440_000L)
+        fakeMono.addAndGet(10_000L)
+        fakeUtc.addAndGet(10_000L)
+        engine.onPositionCheckpoint(pb2, positionMs = 10_000L)
+        engine.endPlaybackSession(pb2, positionMs = 10_000L)
+        engine.flush()
+
+        assertEquals(2, repository.getTimelinesForEpisode(epKey).single().sessionCount)
+        assertEquals(2, repository.getAnimeAggregate(animeKey)!!.playbackSessionCount)
+        assertEquals(2, repository.getStorageStats().playbackSessionCount)
+
+        engine.deletePlaybackSession(animeKey, pb1)
+        engine.flush()
+
+        val timeline = repository.getTimelinesForEpisode(epKey).single()
+        assertEquals(1, timeline.sessionCount)
+        assertEquals(10_000L, timeline.activeWatchMs)
+        assertEquals(1, repository.getAnimeAggregate(animeKey)!!.playbackSessionCount)
+        assertEquals(1, repository.getStorageStats().playbackSessionCount)
+        assertTrue(repository.getEventsForAnime(animeKey).none { it.playbackSessionId == pb1 })
+        assertTrue(repository.getEventsForAnime(animeKey).any { it.playbackSessionId == pb2 })
+    }
 }

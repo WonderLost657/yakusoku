@@ -1728,6 +1728,43 @@ class YtieBehaviouralEngine(
         }
     }
 
+    /**
+     * Removes one playback session from history and raw event storage, rebuilds the affected
+     * timeline/aggregate, and notifies consumers (TasteRank caches + BehaviourSense/TasteFusion)
+     * exactly as an anime-level deletion would.
+     */
+    suspend fun deletePlaybackSession(canonicalAnimeKey: String, playbackSessionId: String) {
+        playbackSessions.remove(playbackSessionId)
+        pendingCheckpoints.remove(playbackSessionId)
+        playbackPersistMutex.withLock {
+            flushMutex.withLock {
+                pendingCheckpoints.remove(playbackSessionId)
+                synchronized(criticalLock) {
+                    val kept = ArrayDeque<YtieEventEnvelope>(criticalQueue.size)
+                    while (criticalQueue.isNotEmpty()) {
+                        val ev = criticalQueue.removeFirst()
+                        if (ev.playbackSessionId != playbackSessionId) kept.addLast(ev)
+                    }
+                    criticalQueue.addAll(kept)
+                }
+                val keptStandard = mutableListOf<YtieEventEnvelope>()
+                while (true) {
+                    val ev = standardChannel.tryReceive().getOrNull() ?: break
+                    if (ev.playbackSessionId != playbackSessionId) keptStandard.add(ev)
+                }
+                pendingStandardApprox.set(keptStandard.size)
+                for (ev in keptStandard) {
+                    standardChannel.trySend(ev)
+                }
+                withContext(ioDispatcher) {
+                    repository.deletePlaybackSession(playbackSessionId)
+                }
+                lastAnimeVisitUtcByKey.remove(canonicalAnimeKey)
+                onAnimeDataDeleted?.invoke(canonicalAnimeKey)
+            }
+        }
+    }
+
     private fun discardPendingInMemoryState() {
         deletionEpoch.incrementAndGet()
         synchronized(criticalLock) {

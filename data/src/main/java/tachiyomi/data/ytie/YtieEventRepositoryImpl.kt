@@ -426,6 +426,13 @@ class YtieEventRepositoryImpl(
         }.map { it.toDomain() }
     }
 
+    override suspend fun getPlaybackSessionPage(limit: Int, offset: Int): List<PlaybackSessionRecord> {
+        if (limit <= 0) return emptyList()
+        return handler.awaitList {
+            ytie_behaviouralQueries.getPlaybackSessionPage(limit.toLong(), offset.coerceAtLeast(0).toLong())
+        }.map { it.toDomain() }
+    }
+
     override suspend fun getPlaybackSessionsForEpisode(episodeKey: String): List<PlaybackSessionRecord> {
         return handler.awaitList {
             ytie_behaviouralQueries.getPlaybackSessionsForEpisode(episodeKey)
@@ -537,6 +544,130 @@ class YtieEventRepositoryImpl(
                 schemaVersion = YtieSchema.CURRENT_VERSION.toLong(),
             )
         }
+    }
+
+    override suspend fun deletePlaybackSession(playbackSessionId: String) {
+        handler.await(inTransaction = true) {
+            val queries = ytie_behaviouralQueries
+            val target = queries.getPlaybackSessionById(playbackSessionId).executeAsOneOrNull() ?: return@await
+
+            queries.deleteEventsForPlaybackSession(playbackSessionId)
+            queries.deletePlaybackSessionById(playbackSessionId)
+
+            rebuildEpisodeTimelineAfterSessionDeletion(
+                queries = queries,
+                episodeKey = target.episode_key,
+                editionKey = target.edition_key,
+            )
+
+            val animeKey = target.canonical_anime_key
+            if (animeKey != null) {
+                rebuildAnimeAggregatePlaybackCounters(queries = queries, canonicalAnimeKey = animeKey)
+            }
+        }
+    }
+
+    /**
+     * Merges whatever sessions remain for one (episodeKey, editionKey) pair into a single timeline,
+     * or removes the timeline when the last session for that edition is gone.
+     */
+    private fun rebuildEpisodeTimelineAfterSessionDeletion(
+        queries: dataanime.Ytie_behaviouralQueries,
+        episodeKey: String,
+        editionKey: String,
+    ) {
+        val remaining = queries.getPlaybackSessionsForEpisodeAndEdition(episodeKey, editionKey)
+            .executeAsList()
+            .map { it.toDomain() }
+
+        if (remaining.isEmpty()) {
+            queries.deleteEpisodeTimelineByKeyAndEdition(episodeKey, editionKey)
+            return
+        }
+
+        var merged: EpisodeTimeline? = null
+        for (s in remaining) {
+            merged = EpisodeTimelineReconstructor.mergeIntoTimeline(
+                existing = merged,
+                canonicalAnimeKey = s.canonicalAnimeKey,
+                localAnimeId = s.localAnimeId,
+                episodeKey = s.episodeKey,
+                localEpisodeId = s.localEpisodeId,
+                editionKey = s.editionKey,
+                sourceId = s.sourceId,
+                session = s,
+            )
+        }
+
+        val timeline = merged ?: return
+        queries.upsertEpisodeTimeline(
+            canonicalAnimeKey = timeline.canonicalAnimeKey,
+            localAnimeId = timeline.localAnimeId,
+            episodeKey = timeline.episodeKey,
+            localEpisodeId = timeline.localEpisodeId,
+            editionKey = timeline.editionKey,
+            sourceId = timeline.sourceId,
+            episodeDurationMs = timeline.episodeDurationMs,
+            intervalsJson = json.encodeToString(timeline.intervals),
+            pausesJson = json.encodeToString(timeline.pauses),
+            seeksJson = json.encodeToString(timeline.seeks),
+            uniqueCoverageMs = timeline.uniqueCoverageMs,
+            totalMediaConsumedMs = timeline.totalMediaConsumedMs,
+            activeWatchMs = timeline.activeWatchMs,
+            sessionCount = timeline.sessionCount.toLong(),
+            rewatchCount = timeline.rewatchCount.toLong(),
+            lastPositionMs = timeline.lastPositionMs,
+            completed = if (timeline.completed) 1L else 0L,
+            firstWatchedUtc = timeline.firstWatchedUtcMs,
+            lastWatchedUtc = timeline.lastWatchedUtcMs,
+            isImported = if (timeline.isImported) 1L else 0L,
+            isIncomplete = if (timeline.isIncomplete) 1L else 0L,
+            incompleteReason = timeline.incompleteReason,
+        )
+    }
+
+    /**
+     * Recomputes the playback portion of an anime aggregate from the sessions and timelines that
+     * still exist, leaving interaction counters (details, search, recommendations) untouched.
+     */
+    private fun rebuildAnimeAggregatePlaybackCounters(
+        queries: dataanime.Ytie_behaviouralQueries,
+        canonicalAnimeKey: String,
+    ) {
+        val existing = queries.getAnimeAggregate(canonicalAnimeKey).executeAsOneOrNull() ?: return
+        val sessions = queries.getPlaybackSessionsForAnime(canonicalAnimeKey)
+            .executeAsList()
+            .map { it.toDomain() }
+        val timelines = queries.getEpisodeTimelinesForAnime(canonicalAnimeKey)
+            .executeAsList()
+            .map { it.toDomain() }
+
+        if (sessions.isEmpty() && timelines.isEmpty()) {
+            queries.deleteAnimeAggregate(canonicalAnimeKey, null)
+            return
+        }
+
+        queries.upsertAnimeAggregate(
+            canonicalAnimeKey = existing.canonical_anime_key,
+            localAnimeId = existing.local_anime_id,
+            anilistId = existing.anilist_id,
+            firstInteractionUtc = existing.first_interaction_utc,
+            lastInteractionUtc = existing.last_interaction_utc,
+            detailsVisitCount = existing.details_visit_count,
+            detailsDwellMs = existing.details_dwell_ms,
+            detailsVisitsWithoutPlayback = existing.details_visits_without_playback,
+            searchVisitCount = existing.search_visit_count,
+            recommendationImpressions = existing.recommendation_impressions,
+            recommendationSelections = existing.recommendation_selections,
+            playbackSessionCount = sessions.size.toLong(),
+            activeWatchMs = sessions.sumOf { it.activeWatchMs },
+            mediaConsumedMs = sessions.sumOf { it.mediaConsumedMs },
+            episodesStarted = timelines.size.toLong(),
+            episodesCompleted = timelines.count { it.completed }.toLong(),
+            rewatchCount = timelines.sumOf { it.rewatchCount.toLong() },
+            technicalFailureCount = sessions.count { it.errorCategory != TechnicalErrorCategory.NONE }.toLong(),
+            lastUpdatedUtc = existing.last_updated_utc,
+        )
     }
 
     override suspend fun clearAllBehaviouralData() {

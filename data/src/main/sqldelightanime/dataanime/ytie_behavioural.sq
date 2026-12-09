@@ -329,6 +329,14 @@ getAllPlaybackSessions:
 SELECT * FROM ytie_playback_sessions
 ORDER BY started_at_utc ASC;
 
+getPlaybackSessionPage:
+SELECT * FROM ytie_playback_sessions
+ORDER BY started_at_utc DESC
+LIMIT :limit OFFSET :offset;
+
+countPlaybackSessionsShown:
+SELECT count(*) FROM ytie_playback_sessions;
+
 getUncleanInProgressPlaybackSessions:
 SELECT * FROM ytie_playback_sessions
 WHERE app_session_id != :currentAppSessionId
@@ -341,6 +349,14 @@ SELECT count(*) FROM ytie_playback_sessions;
 deletePlaybackSessionsForAnime:
 DELETE FROM ytie_playback_sessions
 WHERE canonical_anime_key = :canonicalAnimeKey OR (:localAnimeId IS NOT NULL AND local_anime_id = :localAnimeId);
+
+deletePlaybackSessionById:
+DELETE FROM ytie_playback_sessions
+WHERE playback_session_id = :playbackSessionId;
+
+deleteEventsForPlaybackSession:
+DELETE FROM ytie_events
+WHERE playback_session_id = :playbackSessionId;
 
 clearPlaybackSessions:
 DELETE FROM ytie_playback_sessions;
@@ -388,6 +404,10 @@ SELECT count(*) FROM ytie_episode_timelines;
 deleteEpisodeTimelinesForAnime:
 DELETE FROM ytie_episode_timelines
 WHERE canonical_anime_key = :canonicalAnimeKey OR (:localAnimeId IS NOT NULL AND local_anime_id = :localAnimeId);
+
+deleteEpisodeTimelineByKeyAndEdition:
+DELETE FROM ytie_episode_timelines
+WHERE episode_key = :episodeKey AND edition_key = :editionKey;
 
 clearEpisodeTimelines:
 DELETE FROM ytie_episode_timelines;

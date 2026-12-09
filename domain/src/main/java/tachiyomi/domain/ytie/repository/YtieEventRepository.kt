@@ -45,6 +45,12 @@ interface YtieEventRepository {
 
     suspend fun getAllPlaybackSessions(): List<PlaybackSessionRecord> = emptyList()
 
+    /**
+     * Newest-first page of playback sessions for paged history screens.
+     * Defaults to an empty page so non-database implementations stay source-compatible.
+     */
+    suspend fun getPlaybackSessionPage(limit: Int, offset: Int): List<PlaybackSessionRecord> = emptyList()
+
     suspend fun getPlaybackSessionsForEpisode(episodeKey: String): List<PlaybackSessionRecord>
 
     suspend fun getTimelinesForAnime(canonicalAnimeKey: String): List<EpisodeTimeline>
@@ -64,6 +70,12 @@ interface YtieEventRepository {
     suspend fun pruneRawEventsOlderThan(cutoffUtcMs: Long): Long
 
     suspend fun deleteBehaviouralDataForAnime(canonicalAnimeKey: String, localAnimeId: Long? = null)
+
+    /**
+     * Removes a single playback session and the raw events that belong to it, then rebuilds the
+     * affected episode timeline and the anime aggregate playback counters from what remains.
+     */
+    suspend fun deletePlaybackSession(playbackSessionId: String) = Unit
 
     suspend fun clearAllBehaviouralData()
 
