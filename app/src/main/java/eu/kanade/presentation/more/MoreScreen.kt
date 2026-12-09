@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Backup
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.CloudSync
@@ -59,9 +58,6 @@ import eu.kanade.presentation.more.settings.screen.SettingsDataScreen
 import eu.kanade.presentation.more.settings.screen.account.SettingsAccountScreen
 import eu.kanade.presentation.theme.CinematicTokens
 import eu.kanade.tachiyomi.ui.browse.anime.extension.ExtensionHubScreen
-import eu.kanade.tachiyomi.ui.home.LocalAnimeRecommendationEngine
-import eu.kanade.tachiyomi.ui.player.StreamLanguage
-import eu.kanade.tachiyomi.ui.player.settings.PlayerPreferences
 import eu.kanade.tachiyomi.ui.setting.SettingsScreen
 import eu.kanade.tachiyomi.ui.stats.StatsTab
 import kotlinx.coroutines.Dispatchers
@@ -69,14 +65,12 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
 import tachiyomi.domain.entries.anime.interactor.GetLibraryAnime
 import tachiyomi.domain.history.anime.interactor.GetAnimeHistory
-import tachiyomi.presentation.core.util.collectAsState as collectPrefAsState
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 
 private data class ViewingProfile(
     val libraryCount: Int,
     val watchedCount: Long,
-    val genres: List<String>,
 )
 
 @Composable
@@ -86,40 +80,19 @@ fun MoreScreen() {
     val feedback = remember { Injekt.get<FeedbackRepository>() }
     val account by auth.state.collectAsState()
     val feedbackState by feedback.state.collectAsState()
-    val profileFlow = remember(feedback) {
-        val engine = LocalAnimeRecommendationEngine()
+    val profileFlow = remember {
         combine(
             Injekt.get<GetLibraryAnime>().subscribe(),
             Injekt.get<GetAnimeHistory>().subscribe(""),
-            feedback.state,
-        ) { entries, history, state ->
+        ) { entries, _ ->
             val library = entries.distinctBy { it.id }
-            val taste = engine.buildTasteProfile(
-                library = library,
-                history = history,
-                localAnimeById = library.associate { it.id to it.anime },
-                feedback = state.document.records.values,
-                remoteModels = state.document.remoteModels.filterKeys { it != feedback.deviceId }.values,
-            )
             ViewingProfile(
                 libraryCount = library.size,
                 watchedCount = library.sumOf { it.seenCount },
-                genres = taste.positiveGenreWeights.entries
-                    .filter { it.value > 0 }
-                    .sortedByDescending { it.value }
-                    .take(5)
-                    .map { it.key.replaceFirstChar(Char::titlecase) },
             )
         }.flowOn(Dispatchers.Default)
     }
     val profile by profileFlow.collectAsState(initial = null)
-    val playerPreferences = remember { Injekt.get<PlayerPreferences>() }
-    val preferredLang by playerPreferences.preferredStreamLanguage().collectPrefAsState()
-    val preferredLangLabel = when (preferredLang) {
-        StreamLanguage.EnglishDub -> "English dub preference"
-        StreamLanguage.JapaneseSub -> "Japanese sub preference"
-        StreamLanguage.OtherLanguage -> "Other language preference"
-    }
     val (displayName, accountSubtitle) = when (val state = account) {
         is AuthState.Authenticated -> (state.user.displayName ?: state.user.username) to "Signed in · Sync enabled"
         is AuthState.FirebaseAuthenticated -> (state.user.displayName ?: state.user.username) to "Signed in · Sync enabled"
@@ -251,25 +224,17 @@ fun MoreScreen() {
                     detail = "Watch duration, completed titles, trackers",
                     onClick = { navigator.push(StatsTab) },
                 )
-                val genresText = profile?.genres?.take(2)?.joinToString(", ")?.takeIf { it.isNotBlank() }
-                val tasteDetail = listOfNotNull(genresText, preferredLangLabel).joinToString(", ")
                 HubRow(
                     icon = Icons.Outlined.Tune,
-                    title = "Taste profile",
-                    detail = tasteDetail,
-                    onClick = { navigator.push(TasteProfileScreen) },
+                    title = "Personalization settings",
+                    detail = "Explicit preferences, inferred taste, and discovery controls",
+                    onClick = { navigator.push(PersonalizationSettingsScreen) },
                 )
                 HubRow(
                     icon = Icons.Outlined.History,
                     title = "Watch history",
-                    detail = "Resume recent episodes by date",
+                    detail = "Grouped titles with detailed playback sessions",
                     onClick = { navigator.push(WatchHistoryScreen) },
-                )
-                HubRow(
-                    icon = Icons.Outlined.AutoAwesome,
-                    title = "Personalization settings",
-                    detail = "Recommendation signals and feedback",
-                    onClick = { navigator.push(TasteProfileScreen) },
                 )
                 HubRow(
                     icon = Icons.Outlined.CloudSync,
