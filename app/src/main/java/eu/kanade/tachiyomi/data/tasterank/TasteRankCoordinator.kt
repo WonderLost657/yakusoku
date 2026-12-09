@@ -181,6 +181,12 @@ class TasteRankCoordinator(
                 recommendationPreferences?.unknownLanguagePolicy()?.get()
             }.getOrNull() ?: UnknownLanguagePolicy.ALLOW_UNKNOWN_EXCLUDE_CONFIRMED_MISMATCH
             val allowAdult = runCatching { sourcePreferences?.showNsfwSource()?.get() }.getOrNull() ?: false
+            val diversityLambda = runCatching {
+                recommendationPreferences?.diversityLambda()?.get()
+            }.getOrNull()?.coerceIn(
+                RecommendationPreferences.MIN_DIVERSITY_LAMBDA,
+                RecommendationPreferences.MAX_DIVERSITY_LAMBDA,
+            ) ?: RecommendationPreferences.DEFAULT_DIVERSITY_LAMBDA
 
             val rawPool = (candidates + fallbackPool).distinctBy { it.id }
             val catalogFp = buildCatalogFingerprint(rawPool)
@@ -215,6 +221,7 @@ class TasteRankCoordinator(
                 allowAdult = allowAdult,
                 limit = limit,
                 seedAnimeKey = seedAnimeKey,
+                diversityLambda = diversityLambda,
                 ytieRecordingEnabled = recordingEnabled,
                 invalidationEpoch = cache.currentEpoch(),
             )
@@ -276,6 +283,7 @@ class TasteRankCoordinator(
                 unknownLanguagePolicy = unknownLangPolicy,
                 referenceYear = refYear,
                 seedAnimeKey = seedAnimeKey,
+                diversityLambda = diversityLambda,
             )
 
             val trResult = tasteRankEngine.rank(

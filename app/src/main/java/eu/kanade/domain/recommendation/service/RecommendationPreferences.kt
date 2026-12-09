@@ -50,6 +50,21 @@ class RecommendationPreferences(
     )
 
     /**
+     * Exploration weight for TasteRank's MMR-style diversity reranking.
+     * Higher values favour variety across the result set; the engine clamps it to [0.55, 0.95].
+     */
+    fun diversityLambda(): Preference<Float> = preferenceStore.getFloat(
+        "pref_tasterank_diversity_lambda",
+        DEFAULT_DIVERSITY_LAMBDA,
+    )
+
+    companion object {
+        const val DEFAULT_DIVERSITY_LAMBDA: Float = 0.78f
+        const val MIN_DIVERSITY_LAMBDA: Float = 0.55f
+        const val MAX_DIVERSITY_LAMBDA: Float = 0.95f
+    }
+
+    /**
      * Dismisses an anime title from recommendations by its candidate ID and optional title.
      * Persists canonical ID variations and title identity to prevent reappearance across provider formats.
      */

@@ -25,6 +25,7 @@ data class TasteRankCacheKey(
     val allowAdult: Boolean,
     val limit: Int,
     val seedAnimeKey: String?,
+    val diversityLambda: Float,
     val ytieRecordingEnabled: Boolean,
     val invalidationEpoch: Long,
 )
