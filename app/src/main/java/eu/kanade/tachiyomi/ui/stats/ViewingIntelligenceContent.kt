@@ -565,7 +565,7 @@ private fun ActivityPanel(activity: ViewingActivity) {
         (List(monthStart.dayOfWeek.ordinal) { null } + dates).chunked(7).forEach { week ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 week.forEach { date ->
-                    val count = days[date] ?: 0L
+                    val count = date?.let(days::get) ?: 0L
                     if (date == null) Box(Modifier.weight(1f).height(40.dp))
                     else Box(
                         Modifier.weight(1f).height(40.dp)
