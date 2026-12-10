@@ -59,6 +59,8 @@ import dataanime.EpisodeRows
 import eu.kanade.presentation.more.PersonalizationSettingsScreen
 import eu.kanade.presentation.more.WatchHistoryScreen
 import eu.kanade.presentation.theme.CinematicTokens
+import eu.kanade.tachiyomi.data.viewing.AnimeViewingReport
+import eu.kanade.tachiyomi.data.viewing.ContentWeight
 import eu.kanade.tachiyomi.data.viewing.EditionReport
 import eu.kanade.tachiyomi.data.viewing.ViewingGroup
 import eu.kanade.tachiyomi.data.viewing.ViewingIntelligence
@@ -117,6 +119,7 @@ internal fun ViewingIntelligenceContent(navigator: Navigator) {
     var search by rememberSaveable { mutableStateOf("") }
     var facet by rememberSaveable { mutableStateOf<String?>(null) }
     var sort by rememberSaveable { mutableStateOf(AnimeSort.ACTIVE) }
+    var contentWeight by rememberSaveable { mutableStateOf(ContentWeight.TITLES) }
     var selectedAnime by remember { mutableStateOf<AnimeRows?>(null) }
     var selectedEpisode by remember { mutableStateOf<EpisodeRows?>(null) }
     val anime = selectedAnime
@@ -146,7 +149,7 @@ internal fun ViewingIntelligenceContent(navigator: Navigator) {
     // Reports are scoped to one screen visit and one database observation revision.
     val memo = remember(revision) { LinkedHashMap<Triple<ViewingSection, ViewingDateRange?, ZoneId>, ViewingPanel>() }
     var panel by remember(section, range, zone, anime, episode, revision) { mutableStateOf<ViewingPanel?>(null) }
-    var episodes by remember(range, anime, revision) { mutableStateOf<List<EpisodeRows>?>(null) }
+    var animeDetail by remember(range, anime, revision) { mutableStateOf<AnimeViewingReport?>(null) }
     var edition by remember(range, anime, episode, revision) { mutableStateOf<EditionReport?>(null) }
     var failed by remember(section, range, zone, anime, episode, revision) { mutableStateOf(false) }
     var retry by remember { mutableStateOf(0) }
@@ -160,8 +163,10 @@ internal fun ViewingIntelligenceContent(navigator: Navigator) {
                 animeKey != null && episode != null -> edition = withContext(Dispatchers.Default) {
                     intelligence.edition(animeKey, episode, range)
                 }
-                animeKey != null -> episodes = intelligence.episodes(animeKey, range).also {
-                    if (it.isEmpty()) {
+                animeKey != null -> animeDetail = withContext(Dispatchers.Default) {
+                    intelligence.animeDetail(animeKey, range, zone)
+                }.also {
+                    if (it.episodes.isEmpty()) {
                         selectedEpisode = null
                         selectedAnime = null
                     }
@@ -311,7 +316,7 @@ internal fun ViewingIntelligenceContent(navigator: Navigator) {
                                 TextButton(onClick = { navigator.push(ViewingHistoryLink(requireNotNull(anime.anime_key))) }) { Accent("Watch history") }
                             }
                         }
-                        val list = episodes
+                        val list = animeDetail?.episodes
                         if (list == null) item("loading") { LoadingScreen() } else {
                             if (list.isEmpty()) item("empty") { Quiet("No episode editions in this range.") }
                             items(list, key = { "${it.episode_key}|${it.edition_key}" }) { row ->
@@ -319,6 +324,9 @@ internal fun ViewingIntelligenceContent(navigator: Navigator) {
                                 LinkRow(row.title ?: "Episode", "${row.sessions} sessions · ${if (editionNumber > 1) "Edition ${row.edition_key.takeLast(8)}" else "Edition timeline"}") {
                                     selectedEpisode = row
                                 }
+                            }
+                            animeDetail?.interactions?.let { details ->
+                                item("animeInteractions") { GroupPanel(details) }
                             }
                         }
                     }
@@ -344,6 +352,18 @@ internal fun ViewingIntelligenceContent(navigator: Navigator) {
                             current.activity?.let { activity -> item("activity") { ActivityPanel(activity) } }
                             if (current.groups.isNotEmpty()) {
                                 items(current.groups, key = { it.title }) { group -> GroupPanel(group) }
+                            }
+                            if (section == ViewingSection.CONTENT) {
+                                item("contentWeights") {
+                                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        ContentWeight.entries.forEach { weight ->
+                                            FilterChip(contentWeight == weight, onClick = { contentWeight = weight }, label = { Text(weight.label) })
+                                        }
+                                    }
+                                }
+                                val weightedGroups = current.contentBreakdowns[contentWeight].orEmpty()
+                                if (weightedGroups.isEmpty()) item("noContent") { Quiet("No eligible observations for this measure.") }
+                                items(weightedGroups, key = { "${contentWeight.name}:${it.title}" }) { GroupPanel(it) }
                             }
                             if (section == ViewingSection.ANIME) {
                                 item("search") {

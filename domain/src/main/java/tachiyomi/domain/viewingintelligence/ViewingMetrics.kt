@@ -75,6 +75,13 @@ enum class ViewingPeriod(val label: String) {
 fun observedRatio(numerator: Long, denominator: Long, minimumSamples: Long = 1): Double? =
     if (denominator >= minimumSamples && denominator > 0) numerator.toDouble() / denominator else null
 
+/** Middle sample; averages the middle pair for even counts. Null for an empty sample. */
+fun median(samples: List<Long>): Long? {
+    if (samples.isEmpty()) return null
+    val sorted = samples.sorted()
+    return (sorted[(sorted.size - 1) / 2] + sorted[sorted.size / 2]) / 2
+}
+
 class ViewingActivity(private val zone: ZoneId) {
     val days = sortedMapOf<LocalDate, Long>()
     val timedActiveDays = sortedMapOf<LocalDate, Long>()

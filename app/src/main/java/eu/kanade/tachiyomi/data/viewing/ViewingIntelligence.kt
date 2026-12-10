@@ -19,14 +19,18 @@ import tachiyomi.domain.contentsense.repository.ContentSenseRepository
 import tachiyomi.domain.tastefusion.repository.TasteFusionRepository
 import tachiyomi.domain.tasterank.ml.ModelArtifactValidator
 import tachiyomi.domain.tasterank.ml.TasteRankFeatureSchemaV1
+import tachiyomi.domain.tasterank.service.RecommendationQualityEvaluator
 import tachiyomi.domain.viewingintelligence.CoverageSpan
 import tachiyomi.domain.viewingintelligence.ViewingActivity
 import tachiyomi.domain.viewingintelligence.ViewingDateRange
 import tachiyomi.domain.viewingintelligence.ViewingMetric
 import tachiyomi.domain.viewingintelligence.editionCoverage
+import tachiyomi.domain.viewingintelligence.median
 import tachiyomi.domain.viewingintelligence.observedRatio
 import tachiyomi.domain.ytie.model.ActiveViewingWindow
 import tachiyomi.domain.ytie.model.YtieEventPayload
+import tachiyomi.domain.ytie.model.YtieEventType
+import tachiyomi.domain.ytie.repository.YtieEventRepository
 import tachiyomi.domain.ytie.model.PauseObservation
 import tachiyomi.domain.ytie.model.SeekObservation
 import tachiyomi.domain.ytie.model.WatchedInterval
@@ -49,6 +53,19 @@ internal enum class ViewingSection(val title: String, val description: String) {
     HEALTH("Data health & ML", "Recording, coverage and model readiness"),
 }
 
+internal enum class ContentWeight(val label: String) {
+    TITLES("Titles"), EPISODES("Episodes"), ACTIVE_TIME("Active time"),
+    ;
+
+    fun value(row: AnimeRows): Long? = when (this) {
+        TITLES -> 1
+        EPISODES -> row.episodes
+        ACTIVE_TIME -> row.active_ms
+    }
+
+    fun format(value: Long): String = if (this == ACTIVE_TIME) durationText(value) else value.toString()
+}
+
 internal data class ViewingRow(val label: String, val value: String, val count: Long? = null)
 internal data class ViewingGroup(val title: String, val rows: List<ViewingRow>, val note: String? = null)
 internal data class ViewingPanel(
@@ -57,7 +74,10 @@ internal data class ViewingPanel(
     val activity: ViewingActivity? = null,
     val anime: List<AnimeRows> = emptyList(),
     val animeFacets: Map<String, Set<String>> = emptyMap(),
+    val contentBreakdowns: Map<ContentWeight, List<ViewingGroup>> = emptyMap(),
 )
+
+internal data class AnimeViewingReport(val episodes: List<EpisodeRows>, val interactions: ViewingGroup)
 
 internal data class EditionReport(
     val sessions: List<Ytie_playback_sessions>,
@@ -77,6 +97,7 @@ internal class ViewingIntelligence(
     private val recommendationPrefs: RecommendationPreferences = Injekt.get(),
     private val quality: RecommendationQualityReporter = Injekt.get(),
     private val ranking: TasteRankCoordinator = Injekt.get(),
+    private val observations: YtieEventRepository = Injekt.get(),
 ) {
     private val json = Json { ignoreUnknownKeys = true }
 
@@ -182,8 +203,34 @@ internal class ViewingIntelligence(
 
     private suspend fun anime(start: Long, end: Long) = db.awaitList { viewing_intelligenceQueries.animeRows(end, start) }
 
-    suspend fun episodes(animeKey: String, range: ViewingDateRange?): List<EpisodeRows> = db.awaitList {
-        viewing_intelligenceQueries.episodeRows(range?.startUtcMs ?: 0L, range?.endExclusiveUtcMs ?: Long.MAX_VALUE, animeKey)
+    suspend fun animeDetail(animeKey: String, range: ViewingDateRange?, zone: ZoneId): AnimeViewingReport {
+        val episodes = db.awaitList {
+            viewing_intelligenceQueries.episodeRows(range?.startUtcMs ?: 0L, range?.endExclusiveUtcMs ?: Long.MAX_VALUE, animeKey)
+        }
+        val localId = animeKey.takeIf { it.startsWith("local_anime:") }?.substringAfter(':')?.toLongOrNull()
+        val retained = if (localId == null) observations.getEventsForAnime(animeKey, limit = 2_000)
+        else observations.getEventsForLocalAnime(localId, limit = 2_000)
+        val events = retained.filter { !it.isImported && range?.contains(it.occurredAtUtcMs) != false }
+        val visitStarts = events.filter { it.eventType == YtieEventType.DETAILS_VISIT_START }
+            .map { it.occurredAtUtcMs }.sorted()
+        val gaps = visitStarts.zipWithNext { first, second -> second - first }
+        val medianGap = median(gaps)
+        val visitEnds = events.filter { it.eventType == YtieEventType.DETAILS_VISIT_END }
+            .mapNotNull { it.payload as? YtieEventPayload.DetailsVisit }
+        val rating = events.filter { it.eventType == YtieEventType.RATING_CHANGED }
+            .maxByOrNull { it.occurredAtUtcMs }?.payload as? YtieEventPayload.LibraryFeedback
+        val counts = events.groupingBy { it.eventType }.eachCount()
+        return AnimeViewingReport(episodes, ViewingGroup("Recorded interactions", listOf(
+            ViewingRow("First retained interaction", timestamp(events.minOfOrNull { it.occurredAtUtcMs }, zone)),
+            ViewingRow("Latest retained interaction", timestamp(events.maxOfOrNull { it.occurredAtUtcMs }, zone)),
+            countRow("Details visits", visitStarts.size.toLong()),
+            countRow("Details visits from search", visitEnds.count { it.navigationOrigin.equals("search", ignoreCase = true) }.toLong()),
+            ViewingRow("Active details dwell", visitEnds.takeIf { it.isNotEmpty() }?.sumOf { it.dwellActiveMs }?.let(::durationText) ?: "Unavailable"),
+            ViewingRow("Median time between details visits", medianGap?.let(::durationText) ?: "Unavailable"),
+            countRow("Details-to-playback events", (counts[YtieEventType.DETAILS_PLAYBACK_CONVERTED] ?: 0).toLong()),
+            countRow("Playback errors", (counts[YtieEventType.PLAYBACK_ERROR] ?: 0).toLong()),
+            ViewingRow("Latest recorded rating", rating?.scoreNormalized?.let(::percent) ?: "Unavailable"),
+        ), "Selected dates across up to 2,000 most recent retained events for this title."))
     }
 
     suspend fun edition(animeKey: String, episode: EpisodeRows, range: ViewingDateRange?): EditionReport {
@@ -224,11 +271,16 @@ internal class ViewingIntelligence(
 
     private suspend fun content(start: Long, end: Long): ViewingPanel {
         val titles = anime(start, end)
-        val groups = linkedMapOf<String, MutableMap<String, Long>>()
-        val covered = mutableMapOf<String, Int>()
+        val rowsByKey = titles.associateBy { it.anime_key }
+        val weights = ContentWeight.entries
+        val groupSums = weights.associateWith { linkedMapOf<String, MutableMap<String, Long>>() }
+        val denominators = weights.associateWith { mutableMapOf<String, Long>() }
+        val annotated = mutableMapOf<String, Int>()
+        val measured = mutableMapOf<String, Int>()
         var profiles = 0
         for (profile in content.getAnimeProfiles(titles.mapNotNull { it.anime_key })) {
             currentCoroutineContext().ensureActive()
+            val row = rowsByKey.getValue(profile.canonicalAnimeKey)
             profiles++
             val labels = mutableMapOf(
                 "Genres" to profile.genres,
@@ -248,22 +300,34 @@ internal class ViewingIntelligence(
             labels.forEach { (group, values) ->
                 val unique = values.filter { it.isNotBlank() }.toSet()
                 if (unique.isNotEmpty()) {
-                    covered.merge(group, 1, Int::plus)
-                    unique.forEach { groups.getOrPut(group, ::mutableMapOf).merge(it, 1L, Long::plus) }
+                    annotated.merge(group, 1, Int::plus)
+                    if (row.active_ms != null) measured.merge(group, 1, Int::plus)
+                    for (weight in weights) {
+                        val amount = weight.value(row) ?: continue
+                        denominators.getValue(weight).merge(group, amount, Long::plus)
+                        val labelsForGroup = groupSums.getValue(weight).getOrPut(group, ::mutableMapOf)
+                        unique.forEach { labelsForGroup.merge(it, amount, Long::plus) }
+                    }
                 }
             }
         }
         return ViewingPanel(
             groups = listOf(
                 ViewingGroup("Metadata coverage", listOf(ViewingRow("Known anime with ContentSense profiles", "$profiles / ${titles.size}"))),
-            ) + groups.map { (name, labels) ->
-                val denominator = covered.getValue(name)
-                ViewingGroup(
-                    name, labels.entries.sortedByDescending { it.value }.map {
-                        ViewingRow(it.key, "${it.value} · ${percent(it.value.toDouble() / denominator)}", it.value)
-                    },
-                    "$denominator / ${titles.size} watched titles annotated in this category. Labels can overlap.",
-                )
+            ),
+            contentBreakdowns = weights.associateWith { weight ->
+                groupSums.getValue(weight).map { (name, labels) ->
+                    val denominator = denominators.getValue(weight).getValue(name)
+                    val coverage = "${annotated.getValue(name)} / ${titles.size} watched titles annotated."
+                    val sample = if (weight == ContentWeight.ACTIVE_TIME) " ${measured[name] ?: 0} annotated titles have measured time." else ""
+                    ViewingGroup(
+                        name, labels.entries.sortedByDescending { it.value }.map {
+                            val share = observedRatio(it.value, denominator)?.let(::percent) ?: "Unavailable"
+                            ViewingRow(it.key, "${weight.format(it.value)} · $share", it.value)
+                        },
+                        "$coverage$sample Denominator: ${weight.format(denominator)} across eligible annotated titles. Labels can overlap.",
+                    )
+                }
             },
         )
     }
@@ -356,11 +420,11 @@ internal class ViewingIntelligence(
                 (toMs - fromMs).takeIf { it >= 0L }
             }.sorted()
             val n = samples.size
-            val median = if (n > 0) (samples[(n - 1) / 2] + samples[n / 2]) / 2 else null
+            val middle = median(samples)
             val p95 = if (n >= 10) samples[(kotlin.math.ceil(n * .95).toInt() - 1)] else null
             return ViewingGroup(label, listOf(
                 countRow("Matched observations", n.toLong()),
-                ViewingRow("Median", median?.let(::durationText) ?: "Unavailable"),
+                ViewingRow("Median", middle?.let(::durationText) ?: "Unavailable"),
                 ViewingRow("p95", p95?.let(::durationText) ?: "Insufficient observations"),
             ), "Exactly one start and one success of the corresponding kind within the range. ${if (matched.size > 10_000) "Latest 10,000 pairs." else ""}")
         }
@@ -412,18 +476,21 @@ internal class ViewingIntelligence(
 
     private suspend fun recommendations(start: Long, end: Long): ViewingPanel {
         val events = eventCounts(start, end)
-        val report = quality.report(start, minOf(end, System.currentTimeMillis()))
-        val rows = report.snapshots.map { snapshot ->
-            ViewingGroup("Observed outcomes", listOf(
+        val lastMatureExposure = minOf(end - 1, System.currentTimeMillis() - RecommendationQualityEvaluator.DEFAULT_ATTRIBUTION_WINDOW_MS)
+        val snapshots = if (lastMatureExposure >= start) quality.report(start, lastMatureExposure).snapshots else emptyList()
+        val rows = snapshots.map { snapshot ->
+            val adequateSelections = snapshot.selections >= snapshot.minCellSamples
+            ViewingGroup("Mature exposure outcomes", listOf(
                 countRow("Attributed impressions", snapshot.impressions.toLong()),
                 countRow("Unique exposed anime", snapshot.uniqueItems.toLong()),
+                countRow("Repeated item exposures", (snapshot.impressions - snapshot.uniqueItems).toLong()),
                 countRow("Selections", snapshot.selections.toLong()),
                 countRow("Dismissals", snapshot.dismissals.toLong()),
                 ViewingRow("Selection rate", snapshot.selectionRate?.takeIf { snapshot.isInterpretable }?.toDouble()?.let(::percent) ?: "Insufficient observations"),
-                ViewingRow("Selection followed by playback", snapshot.selectedPlaybackRate?.takeIf { snapshot.isInterpretable }?.toDouble()?.let(::percent) ?: "Insufficient observations"),
-                ViewingRow("Selection followed by completion", snapshot.selectedCompletionRate?.takeIf { snapshot.isInterpretable }?.toDouble()?.let(::percent) ?: "Insufficient observations"),
+                ViewingRow("Selection followed by playback", snapshot.selectedPlaybackRate?.takeIf { adequateSelections }?.toDouble()?.let(::percent) ?: "Insufficient observations"),
+                ViewingRow("Selection followed by completion", snapshot.selectedCompletionRate?.takeIf { adequateSelections }?.toDouble()?.let(::percent) ?: "Insufficient observations"),
                 ViewingRow("Selection attribution coverage", snapshot.attributionCoverage?.toDouble()?.let(::percent) ?: "Unavailable"),
-            ), "Bounded recent input from the existing evaluator. Follow-up observations may still arrive.")
+            ), "Retained impressions with a full 24-hour follow-up window. The evaluator reads up to 2,000 recent events of each type.")
         }
         return ViewingPanel(groups = listOf(
             ViewingGroup("Recorded exposure", listOf(
@@ -432,7 +499,8 @@ internal class ViewingIntelligence(
                 countRow("Selection events", events["RECOMMENDATION_SELECTED"] ?: 0),
                 countRow("Feedback events", events["RECOMMENDATION_FEEDBACK"] ?: 0),
             ), RETAINED),
-        ) + rows + ViewingGroup("Label coverage", listOf(ViewingRow("Relevance evaluation", "Independent exposure and relevance labels unavailable"))))
+        ) + rows.ifEmpty { listOf(ViewingGroup("Mature exposure outcomes", emptyList(), "No exposure in this date range has a full follow-up window.")) } +
+            ViewingGroup("Label coverage", listOf(ViewingRow("Relevance evaluation", "Independent exposure and relevance labels unavailable"))))
     }
 
     private suspend fun health(zone: ZoneId): ViewingPanel {

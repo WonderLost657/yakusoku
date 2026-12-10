@@ -78,4 +78,12 @@ class ViewingMetricsTest {
         assertNull(observedRatio(2, 2, 10))
         assertEquals(0.8, observedRatio(8, 10, 10))
     }
+
+    @Test
+    fun `median resamples unsorted gaps and averages the middle pair`() {
+        assertNull(median(emptyList()))
+        assertEquals(7L, median(listOf(9, 1, 7)))
+        assertEquals(5L, median(listOf(9, 1, 7, 3)))
+        assertEquals(0L, median(listOf(0, 0)))
+    }
 }
