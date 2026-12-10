@@ -130,6 +130,23 @@ class FeedbackTest {
         assertTrue(FeedbackSyncEngine(repo,transport) { FeedbackSession(other,"test-token") }.sync())
         assertTrue(repo.state.value.document.records.values.single().pending)
     }
+    @Test fun `profile change blocks feedback upload and response application`() = runTest {
+        val repo = repo(); repo.toggle(target(), Reaction.LIKE)
+        var allowed = false
+        var calls = 0
+        val transport = object : FeedbackTransport {
+            override suspend fun exchange(token: String, deviceId: String, records: List<FeedbackRecord>, snapshot: TasteSnapshot?): FeedbackSyncResponse {
+                calls++
+                allowed = false
+                return FeedbackSyncResponse(records.map { it.copy(pending = false) })
+            }
+        }
+        val engine = FeedbackSyncEngine(repo, transport, isAllowed = { allowed }) { FeedbackSession(owner, "test-token") }
+        assertFalse(engine.sync()); assertEquals(0, calls)
+        allowed = true
+        assertFalse(engine.sync()); assertEquals(1, calls)
+        assertTrue(repo.state.value.document.records.values.single().pending)
+    }
     @Test fun `recommendations react to like dislike and neutral without excluding entire franchise`() {
         val engine=LocalAnimeRecommendationEngine(); val liked=record()
         val profile=engine.buildTasteProfile(emptyList(),emptyList(),emptyMap(),feedback=listOf(liked))

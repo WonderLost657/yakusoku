@@ -73,6 +73,17 @@ class ViewingMetricsTest {
     }
 
     @Test
+    fun `range intersections use half open UTC bounds across timezone dates`() {
+        val zone = ZoneId.of("America/New_York")
+        val day = LocalDate.of(2026, 3, 8)
+        val range = ViewingDateRange.fromLocalDates(day, day, zone)
+        assertEquals(23 * 60 * 60 * 1000L, range.endExclusiveUtcMs - range.startUtcMs)
+        assertEquals(1_000L, range.intersectionDuration(range.startUtcMs - 1_000, range.startUtcMs + 1_000))
+        assertEquals(0L, range.intersectionDuration(range.endExclusiveUtcMs, range.endExclusiveUtcMs + 1_000))
+        assertEquals(0L, range.intersectionDuration(range.startUtcMs - 1_000, range.startUtcMs))
+    }
+
+    @Test
     fun `outcome ratios report insufficient coverage and do not change the denominator`() {
         assertNull(observedRatio(0, 0))
         assertNull(observedRatio(2, 2, 10))

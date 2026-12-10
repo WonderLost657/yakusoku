@@ -413,8 +413,9 @@ class DomainModule : InjektModule {
         addFactory { UpdateAnimeFromRemote(get(), get(), get(), get(), get(), get(), get()) }
 
         addSingletonFactory { tachiyomi.domain.ytie.service.YtieFeatureExtractor() }
+        addSingletonFactory { tachiyomi.data.ytie.YtieEventRepositoryImpl(get(), get()) }
         addSingletonFactory<tachiyomi.domain.ytie.repository.YtieEventRepository> {
-            tachiyomi.data.ytie.YtieEventRepositoryImpl(get(), get())
+            get<tachiyomi.data.ytie.YtieEventRepositoryImpl>()
         }
 
         addSingletonFactory { tachiyomi.domain.contentsense.service.SemanticFeatureExtractor() }

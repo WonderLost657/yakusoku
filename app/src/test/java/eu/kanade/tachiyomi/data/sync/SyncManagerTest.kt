@@ -103,6 +103,26 @@ class SyncManagerTest {
     }
 
     @Test
+    fun `profile change prevents uploads and remote application`() = runTest {
+        every { authManager.isGuest() } returns false
+        tokenStorage.saveTokens(AuthTokens(accessToken = "test_token", expiresAt = System.currentTimeMillis() + 3600000L))
+        var allowed = false
+        val manager = SyncManager(syncClient, syncPreferences, authManager, tokenStorage, animeRepository, episodeRepository, uiPreferences, playerPreferences, audioPreferences, isAllowed = { allowed })
+        uiPreferences.themeMode().set(ThemeMode.LIGHT)
+        assertEquals(SyncResult.GuestSkipped, manager.sync().getOrThrow())
+        coVerify(exactly = 0) { syncClient.pull(any(), any(), any(), any()) }
+        allowed = true
+        coEvery { animeRepository.getLibraryAnime() } returns emptyList()
+        coEvery { syncClient.pull(any(), any(), any(), any()) } coAnswers {
+            allowed = false
+            Result.success(SyncPullResponse(serverVersion = 5, serverTimestamp = "2026-11-02T03:00:00Z", hasMore = false, libraryChanges = emptyList(), progressChanges = emptyList(), preferenceChanges = UserPreferencesSyncItem(theme = "dark")))
+        }
+        assertTrue(manager.sync().isFailure)
+        assertEquals(0L, syncPreferences.lastSyncVersion().get())
+        assertEquals(ThemeMode.LIGHT, uiPreferences.themeMode().get())
+    }
+
+    @Test
     fun `sync when disabled returns Disabled`() = runTest {
         syncPreferences.isSyncEnabled().set(false)
 

@@ -16,6 +16,7 @@ import dataanime.Episodes
 import eu.kanade.domain.auth.service.AuthManager
 import eu.kanade.domain.auth.service.AuthPreferences
 import eu.kanade.domain.track.anime.store.DelayedAnimeTrackingStore
+import eu.kanade.tachiyomi.data.accountsync.registerAccountSync
 import eu.kanade.tachiyomi.data.auth.AuthClient
 import eu.kanade.tachiyomi.data.auth.AuthInterceptor
 import eu.kanade.tachiyomi.data.auth.NetworkAuthClient
@@ -80,15 +81,16 @@ import uy.kohesive.injekt.api.addSingleton
 import uy.kohesive.injekt.api.addSingletonFactory
 import uy.kohesive.injekt.api.get
 
-class AppModule(val app: Application) : InjektModule {
+class AppModule(val app: Application, private val profile: eu.kanade.tachiyomi.data.profile.LocalProfileStore = eu.kanade.tachiyomi.data.profile.LocalProfileStore(app)) : InjektModule {
 
     override fun InjektRegistrar.registerInjectables() {
         addSingleton(app)
+        addSingleton(profile)
 
         val sqlDriverManga = AndroidSqliteDriver(
             schema = Database.Schema,
             context = app,
-            name = "tachiyomi.db",
+            name = profile.active.mangaDatabase,
             factory = if (BuildConfig.DEBUG && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 // Support database inspector in Android Studio
                 FrameworkSQLiteOpenHelperFactory()
@@ -113,7 +115,7 @@ class AppModule(val app: Application) : InjektModule {
         val sqlDriverAnime = AndroidSqliteDriver(
             schema = AnimeDatabase.Schema,
             context = app,
-            name = "tachiyomi.animedb",
+            name = profile.active.animeDatabase,
             factory = if (BuildConfig.DEBUG && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 // Support database inspector in Android Studio
                 FrameworkSQLiteOpenHelperFactory()
@@ -203,9 +205,9 @@ class AppModule(val app: Application) : InjektModule {
 
         addSingletonFactory { ChapterCache(app, get()) }
 
-        addSingletonFactory { MangaCoverCache(app) }
-        addSingletonFactory { AnimeCoverCache(app) }
-        addSingletonFactory { AnimeBackgroundCache(app) }
+        addSingletonFactory { MangaCoverCache(app, profile.active.preferenceName) }
+        addSingletonFactory { AnimeCoverCache(app, profile.active.preferenceName) }
+        addSingletonFactory { AnimeBackgroundCache(app, profile.active.preferenceName) }
 
         addSingletonFactory { NetworkHelper(app, get()) }
         addSingletonFactory { AnilistMetadataService(client = get<NetworkHelper>().client, json = get()) }
@@ -251,7 +253,7 @@ class AppModule(val app: Application) : InjektModule {
         addSingletonFactory { TorrentServerApi(get(), get()) }
         addSingletonFactory { TorrentServerUtils(get(), get()) }
 
-        addSingletonFactory<TokenStorage> { AndroidKeystoreTokenStorage(preferenceStore = get(), json = get()) }
+        addSingletonFactory<TokenStorage> { AndroidKeystoreTokenStorage(preferenceStore = tachiyomi.core.common.preference.AndroidPreferenceStore(app), json = get()) }
         addSingletonFactory {
             AuthInterceptor(
                 tokenStorage = get(),
@@ -280,6 +282,20 @@ class AppModule(val app: Application) : InjektModule {
                 tokenStorage = get(),
                 authPreferences = get(),
                 syncPreferences = get(),
+                beforeStateChange = { state ->
+                    if (profile.active.ownerKey != null) {
+                        val principal = eu.kanade.tachiyomi.data.profile.localPrincipal(state, get())
+                        val changed = when (state) {
+                            eu.kanade.domain.auth.model.AuthState.Guest -> true
+                            is eu.kanade.domain.auth.model.AuthState.Authenticated,
+                            is eu.kanade.domain.auth.model.AuthState.FirebaseAuthenticated -> principal == null || !profile.matches(principal)
+                            is eu.kanade.domain.auth.model.AuthState.BackendUnavailable,
+                            eu.kanade.domain.auth.model.AuthState.RestoringSession -> !eu.kanade.tachiyomi.data.profile.canShowLocalProfile(profile, state, get())
+                            else -> false
+                        }
+                        if (changed) eu.kanade.tachiyomi.data.profile.exitForProfileChange(app, profile, null)
+                    }
+                },
             )
         }
         addSingletonFactory {
@@ -319,7 +335,15 @@ class AppModule(val app: Application) : InjektModule {
         }
         addSingletonFactory {
             eu.kanade.tachiyomi.data.feedback.FeedbackSyncEngine(get(),get<eu.kanade.tachiyomi.data.feedback.SupabaseFeedbackClient>(),
-                session = { eu.kanade.tachiyomi.data.feedback.FeedbackSyncEngine.session(get<AuthManager>()) })
+                session = { eu.kanade.tachiyomi.data.feedback.FeedbackSyncEngine.session(get<AuthManager>()) },
+                isAllowed = { session ->
+                    val state = get<AuthManager>().state.value
+                    val principal = eu.kanade.tachiyomi.data.profile.localPrincipal(state, get())
+                    state is eu.kanade.domain.auth.model.AuthState.Authenticated &&
+                        state.user.id == session.account && state.tokens.accessToken == session.token &&
+                        principal != null && profile.matches(principal)
+                },
+            )
         }
         addSingletonFactory {
             eu.kanade.tachiyomi.data.sync.SyncClient(
@@ -344,8 +368,16 @@ class AppModule(val app: Application) : InjektModule {
                 uiPreferences = get(),
                 playerPreferences = get(),
                 audioPreferences = get(),
+                isAllowed = { token ->
+                    val state = get<AuthManager>().state.value
+                    val principal = eu.kanade.tachiyomi.data.profile.localPrincipal(state, get())
+                    state is eu.kanade.domain.auth.model.AuthState.Authenticated &&
+                        state.tokens.accessToken == token && principal != null && profile.matches(principal)
+                },
             )
         }
+
+        registerAccountSync(app)
 
         addSingletonFactory<eu.kanade.tachiyomi.data.playback.jellyfin.JellyfinTokenStorage> {
             eu.kanade.tachiyomi.data.playback.jellyfin.AndroidKeystoreJellyfinTokenStorage(

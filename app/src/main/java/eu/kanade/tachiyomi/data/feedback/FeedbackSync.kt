@@ -49,6 +49,7 @@ data class FeedbackSession(val account: String, val token: String)
 class FeedbackSyncEngine(
     private val repository: FeedbackRepository,
     private val transport: FeedbackTransport,
+    private val isAllowed: (FeedbackSession) -> Boolean = { true },
     private val session: suspend () -> FeedbackSession?,
 ) {
     private val mutex = Mutex()
@@ -60,7 +61,9 @@ class FeedbackSyncEngine(
             if (auth.account != before.account) return@withLock true
             val pending = before.document.records.values.filter { it.pending }.sortedBy { it.version }.take(200)
             val snapshot = before.document.snapshot.takeIf { before.document.snapshotPending }
+            if (!isAllowed(auth)) return@withLock false
             val response = transport.exchange(auth.token,repository.deviceId,pending,snapshot)
+            if (!isAllowed(auth)) return@withLock false
             repository.applySync(auth.account,pending,snapshot,response)
             val after = repository.state.value
             after.account != auth.account || after.document.records.values.none { it.pending } && !after.document.snapshotPending

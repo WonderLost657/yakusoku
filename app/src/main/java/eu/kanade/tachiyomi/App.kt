@@ -99,8 +99,9 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
             if (packageName != process) WebView.setDataDirectorySuffix(process)
         }
 
-        Injekt.importModule(PreferenceModule(this))
-        Injekt.importModule(AppModule(this))
+        val profile = eu.kanade.tachiyomi.data.profile.LocalProfileStore(this)
+        Injekt.importModule(PreferenceModule(this, profile))
+        Injekt.importModule(AppModule(this, profile))
         Injekt.importModule(DomainModule())
         // SY -->
         Injekt.importModule(SYDomainModule())
@@ -110,10 +111,20 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
 
         ProcessLifecycleOwner.get().lifecycle.addObserver(this)
 
+        val processName = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
+            Application.getProcessName()
+        } else {
+            packageName
+        }
+
         val scope = ProcessLifecycleOwner.get().lifecycleScope
         val feedback = Injekt.get<eu.kanade.domain.feedback.FeedbackRepository>()
         Injekt.get<eu.kanade.domain.auth.service.AuthManager>().state
             .onEach { authState ->
+                if (packageName == processName) {
+                    eu.kanade.tachiyomi.data.accountsync.AccountSyncWorker.configure(this)
+                    eu.kanade.tachiyomi.data.accountsync.AccountSyncWorker.enqueue(this)
+                }
                 if (authState is eu.kanade.domain.auth.model.AuthState.FirebaseAuthenticated) {
                     feedback.selectAccount("guest")
                 } else {
@@ -122,13 +133,8 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
             }
             .launchIn(scope)
 
-        val processName = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
-            Application.getProcessName()
-        } else {
-            packageName
-        }
-
         if (packageName == processName) {
+            eu.kanade.tachiyomi.data.accountsync.observeAccountSyncMutations(this, scope)
             eu.kanade.tachiyomi.data.feedback.FeedbackSyncJob.setup(this)
             eu.kanade.tachiyomi.data.feedback.FeedbackSyncJob.enqueue(this)
         }
@@ -236,7 +242,10 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
             }
             diskCache {
                 DiskCache.Builder()
-                    .directory(cacheDir.resolve("image_cache"))
+                    .directory(cacheDir.resolve(
+                        Injekt.get<eu.kanade.tachiyomi.data.profile.LocalProfileStore>().active.slot
+                            .let { if (it == "legacy") "image_cache" else "image_cache_$it" },
+                    ))
                     .maxSizeBytes(150L * 1024 * 1024)
                     .build()
             }

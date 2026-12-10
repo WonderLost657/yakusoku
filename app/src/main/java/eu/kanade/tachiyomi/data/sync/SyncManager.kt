@@ -36,10 +36,12 @@ class SyncManager(
     private val uiPreferences: UiPreferences,
     private val playerPreferences: PlayerPreferences,
     private val audioPreferences: AudioPreferences,
+    private val isAllowed: (String) -> Boolean = { true },
 ) {
     private val mutex = Mutex()
 
     suspend fun sync(force: Boolean = false): Result<SyncResult> = mutex.withLock {
+        var checkedToken: String? = null
         runCatching {
             if (!syncPreferences.isSyncEnabled().get()) {
                 return@runCatching SyncResult.Disabled
@@ -53,12 +55,15 @@ class SyncManager(
             if (tokens == null || tokens.accessToken.startsWith("firebase_")) {
                 return@runCatching SyncResult.GuestSkipped
             }
+            if (!isAllowed(tokens.accessToken)) return@runCatching SyncResult.GuestSkipped
 
             val accessToken = if (tokens.isExpired()) {
                 authManager.refreshToken().getOrThrow().accessToken
             } else {
                 tokens.accessToken
             }
+            checkedToken = accessToken
+            check(isAllowed(accessToken)) { "Local profile changed." }
 
             syncPreferences.lastSyncStatus().set("SYNCING")
 
@@ -126,12 +131,15 @@ class SyncManager(
                     progressUpdates = progressUpdates,
                     preferenceUpdates = prefUpdate,
                 )
+                check(isAllowed(accessToken)) { "Local profile changed." }
                 val pushRes = syncClient.push(pushReq, accessToken).getOrThrow()
                 uploadedCount = pushRes.acceptedLibraryCount + pushRes.acceptedProgressCount
             }
 
             // 3. Pull remote updates since lastVersion
+            check(isAllowed(accessToken)) { "Local profile changed." }
             val pullRes = syncClient.pull(deviceId, sinceVersion = lastVersion, accessToken = accessToken).getOrThrow()
+            check(isAllowed(accessToken)) { "Local profile changed." }
             var downloadedCount = 0
 
             // Apply remote library updates
@@ -139,6 +147,7 @@ class SyncManager(
                 // Find anime by url
                 for (libItem in libraryAnime) {
                     if (libItem.anime.url == item.animeKey) {
+                        check(isAllowed(accessToken)) { "Local profile changed." }
                         animeRepository.updateAnime(
                             AnimeUpdate(
                                 id = libItem.anime.id,
@@ -160,6 +169,7 @@ class SyncManager(
                     if (libItem.anime.url == prog.animeKey) {
                         val ep = episodeRepository.getEpisodeByUrlAndAnimeId(prog.episodeKey, libItem.anime.id)
                         if (ep != null) {
+                            check(isAllowed(accessToken)) { "Local profile changed." }
                             episodeRepository.updateEpisode(
                                 EpisodeUpdate(
                                     id = ep.id,
@@ -178,12 +188,14 @@ class SyncManager(
             }
 
             // Apply remote preferences
+            check(isAllowed(accessToken)) { "Local profile changed." }
             pullRes.preferenceChanges?.let { pref ->
                 pref.theme?.let { uiPreferences.themeMode().set(mapStringToTheme(it)) }
                 pref.autoplay?.let { playerPreferences.autoplayEnabled().set(it) }
             }
 
             // Commit sync markers
+            check(isAllowed(accessToken)) { "Local profile changed." }
             syncPreferences.lastSyncVersion().set(pullRes.serverVersion)
             syncPreferences.lastSyncTimestamp().set(syncStartedAt)
             syncPreferences.lastSyncStatus().set("SUCCESS")
@@ -192,8 +204,10 @@ class SyncManager(
             SyncResult.Success(uploadedCount, downloadedCount, pullRes.serverVersion)
         }.onFailure { e ->
             logcat(LogPriority.ERROR, e) { "Synchronization failed: ${e.message}" }
-            syncPreferences.lastSyncStatus().set("ERROR")
-            syncPreferences.lastSyncError().set(e.message.orEmpty())
+            if (checkedToken?.let(isAllowed) != false) {
+                syncPreferences.lastSyncStatus().set("ERROR")
+                syncPreferences.lastSyncError().set(e.message.orEmpty())
+            }
         }
     }
 

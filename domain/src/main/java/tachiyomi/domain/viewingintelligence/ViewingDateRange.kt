@@ -12,6 +12,9 @@ data class ViewingDateRange(val startUtcMs: Long, val endExclusiveUtcMs: Long) {
     fun contains(timestampUtcMs: Long): Boolean =
         timestampUtcMs >= startUtcMs && timestampUtcMs < endExclusiveUtcMs
 
+    fun intersectionDuration(startUtcMs: Long, endUtcMs: Long): Long =
+        (minOf(endUtcMs, endExclusiveUtcMs) - maxOf(startUtcMs, this.startUtcMs)).coerceAtLeast(0L)
+
     companion object {
         fun fromLocalDates(start: LocalDate, endInclusive: LocalDate, zone: ZoneId): ViewingDateRange {
             require(!endInclusive.isBefore(start))

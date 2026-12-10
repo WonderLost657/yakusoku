@@ -28,11 +28,19 @@ class AuthManager(
     private val authPreferences: AuthPreferences,
     private val syncPreferences: eu.kanade.domain.sync.SyncPreferences? = null,
     private val scope: CoroutineScope = CoroutineScope(Dispatchers.IO + SupervisorJob()),
+    private val beforeStateChange: (AuthState) -> Unit = {},
 ) {
     private val mutex = Mutex()
     @Volatile private var sessionGeneration = 0L
+    @Volatile private var loggingOut = false
     private val _state = MutableStateFlow<AuthState>(AuthState.Guest)
     val state: StateFlow<AuthState> = _state.asStateFlow()
+    private var currentState: AuthState
+        get() = _state.value
+        set(value) {
+            beforeStateChange(value)
+            _state.value = value
+        }
 
     init {
         restoreSession()
@@ -42,11 +50,13 @@ class AuthManager(
                 val user = firebaseUser.toAuthUser()
                 authPreferences.saveUser(user)
                 authPreferences.isGuestMode().set(false)
-                _state.value = AuthState.FirebaseAuthenticated(user)
+                currentState = AuthState.FirebaseAuthenticated(user)
                 logcat(LogPriority.INFO) { "YK_AUTH: AuthStateListener received authenticated state for uid=${user.id}" }
             } else {
-                if (_state.value is AuthState.FirebaseAuthenticated) {
-                    _state.value = AuthState.Guest
+                if (!loggingOut && _state.value is AuthState.FirebaseAuthenticated) {
+                    tokenStorage.clearTokens()
+                    authPreferences.clearUser()
+                    currentState = AuthState.Guest
                 }
             }
         })
@@ -61,7 +71,7 @@ class AuthManager(
                 val user = firebaseUser.toAuthUser()
                 authPreferences.saveUser(user)
                 val state = AuthState.FirebaseAuthenticated(user)
-                _state.value = state
+                currentState = state
                 logcat(LogPriority.INFO) { "YK_AUTH: Session restored from active FirebaseUser uid=${user.id}" }
                 return state
             }
@@ -72,24 +82,24 @@ class AuthManager(
             if (user != null) {
                 if (tokens == null || tokens.accessToken.startsWith("firebase_")) {
                     val state = AuthState.FirebaseAuthenticated(user)
-                    _state.value = state
+                    currentState = state
                     logcat(LogPriority.INFO) { "YK_AUTH: Session restored from preferences for Firebase user id=${user.id}" }
                     return state
                 }
 
                 if (tokens.isExpired()) {
                     if (!tokens.refreshToken.isNullOrBlank()) {
-                        _state.value = AuthState.RestoringSession
+                        currentState = AuthState.RestoringSession
                         scope.launch {
                             refreshToken()
                         }
                     } else {
                         tokenStorage.clearTokens()
                         authPreferences.clearUser()
-                        _state.value = AuthState.Guest
+                        currentState = AuthState.Guest
                     }
                 } else {
-                    _state.value = AuthState.Authenticated(user, tokens)
+                    currentState = AuthState.Authenticated(user, tokens)
                     scope.launch {
                         runCatching { getCurrentUser() }
                     }
@@ -97,11 +107,11 @@ class AuthManager(
                 return _state.value
             }
 
-            _state.value = AuthState.Guest
+            currentState = AuthState.Guest
             AuthState.Guest
         } catch (e: Throwable) {
             logcat(LogPriority.ERROR) { "YK_AUTH: Error restoring session: ${e.message}" }
-            _state.value = AuthState.Guest
+            currentState = AuthState.Guest
             AuthState.Guest
         }
     }
@@ -115,15 +125,15 @@ class AuthManager(
             check(generation == sessionGeneration)
             authPreferences.saveUser(user)
             authPreferences.isGuestMode().set(false)
-            _state.value = AuthState.FirebaseAuthenticated(user)
+            currentState = AuthState.FirebaseAuthenticated(user)
         }.onFailure { e ->
             if (generation == sessionGeneration) {
                 if (e is AuthException && e.errorType == AuthErrorType.CANCELLED) {
-                    _state.value = previous
+                    currentState = previous
                 } else {
                     val errorType = (e as? AuthException)?.errorType ?: AuthErrorType.UNKNOWN
                     val msg = e.message ?: "Google sign-in failed."
-                    _state.value = AuthState.Error(msg, errorType, previousState = previous)
+                    currentState = AuthState.Error(msg, errorType, previousState = previous)
                 }
             }
         }
@@ -133,23 +143,23 @@ class AuthManager(
     suspend fun signInWithFirebaseEmail(email: String, password: String): Result<AuthUser> = mutex.withLock {
         if (email.isBlank() || password.isEmpty()) {
             val error = AuthState.Error("Email and password cannot be empty.", AuthErrorType.VALIDATION_ERROR, _state.value)
-            _state.value = error
+            currentState = error
             return Result.failure(AuthException(error.errorType, error.message))
         }
         val generation = ++sessionGeneration
         val previous = _state.value
-        _state.value = AuthState.Loading
+        currentState = AuthState.Loading
 
         val result = FirebaseAuthService.signInWithEmail(email, password)
         result.onSuccess { user ->
             check(generation == sessionGeneration)
             authPreferences.saveUser(user)
             authPreferences.isGuestMode().set(false)
-            _state.value = AuthState.FirebaseAuthenticated(user)
+            currentState = AuthState.FirebaseAuthenticated(user)
         }.onFailure { e ->
             if (generation == sessionGeneration) {
                 val msg = e.message ?: "Sign-in failed."
-                _state.value = AuthState.Error(msg, AuthErrorType.INVALID_CREDENTIALS, previousState = previous)
+                currentState = AuthState.Error(msg, AuthErrorType.INVALID_CREDENTIALS, previousState = previous)
             }
         }
         result
@@ -158,23 +168,23 @@ class AuthManager(
     suspend fun registerWithFirebaseEmail(email: String, password: String, displayName: String?): Result<AuthUser> = mutex.withLock {
         if (email.isBlank() || password.isEmpty()) {
             val error = AuthState.Error("Email and password cannot be empty.", AuthErrorType.VALIDATION_ERROR, _state.value)
-            _state.value = error
+            currentState = error
             return Result.failure(AuthException(error.errorType, error.message))
         }
         val generation = ++sessionGeneration
         val previous = _state.value
-        _state.value = AuthState.Loading
+        currentState = AuthState.Loading
 
         val result = FirebaseAuthService.registerWithEmail(email, password, displayName)
         result.onSuccess { user ->
             check(generation == sessionGeneration)
             authPreferences.saveUser(user)
             authPreferences.isGuestMode().set(false)
-            _state.value = AuthState.FirebaseAuthenticated(user)
+            currentState = AuthState.FirebaseAuthenticated(user)
         }.onFailure { e ->
             if (generation == sessionGeneration) {
                 val msg = e.message ?: "Registration failed."
-                _state.value = AuthState.Error(msg, AuthErrorType.USER_ALREADY_EXISTS, previousState = previous)
+                currentState = AuthState.Error(msg, AuthErrorType.USER_ALREADY_EXISTS, previousState = previous)
             }
         }
         result
@@ -194,13 +204,13 @@ class AuthManager(
                 errorType = AuthErrorType.VALIDATION_ERROR,
                 previousState = _state.value,
             )
-            _state.value = error
+            currentState = error
             return Result.failure(AuthException(error.errorType, error.message))
         }
 
         val generation = ++sessionGeneration
         val previous = _state.value
-        _state.value = AuthState.Loading
+        currentState = AuthState.Loading
 
         return try {
             val response = authClient.login(credentials).getOrThrow()
@@ -208,12 +218,12 @@ class AuthManager(
             tokenStorage.saveTokens(response.tokens)
             authPreferences.saveUser(response.user)
             authPreferences.isGuestMode().set(false)
-            _state.value = AuthState.Authenticated(response.user, response.tokens)
+            currentState = AuthState.Authenticated(response.user, response.tokens)
             Result.success(response.user)
         } catch (e: Throwable) {
             val errorType = (e as? AuthException)?.errorType ?: AuthErrorType.UNKNOWN
             val message = e.message ?: "Authentication failed."
-            if (generation == sessionGeneration) _state.value = AuthState.Error(message = message, errorType = errorType, previousState = previous)
+            if (generation == sessionGeneration) currentState = AuthState.Error(message = message, errorType = errorType, previousState = previous)
             Result.failure(e)
         }
     }
@@ -225,13 +235,13 @@ class AuthManager(
                 errorType = AuthErrorType.VALIDATION_ERROR,
                 previousState = _state.value,
             )
-            _state.value = error
+            currentState = error
             return Result.failure(AuthException(error.errorType, error.message))
         }
 
         val generation = ++sessionGeneration
         val previous = _state.value
-        _state.value = AuthState.Loading
+        currentState = AuthState.Loading
 
         return try {
             val response = authClient.register(credentials).getOrThrow()
@@ -240,15 +250,15 @@ class AuthManager(
                 tokenStorage.saveTokens(response.tokens)
                 authPreferences.saveUser(response.user)
                 authPreferences.isGuestMode().set(false)
-                _state.value = AuthState.Authenticated(response.user, response.tokens)
+                currentState = AuthState.Authenticated(response.user, response.tokens)
             } else {
-                _state.value = AuthState.EmailVerificationPending(credentials.email)
+                currentState = AuthState.EmailVerificationPending(credentials.email)
             }
             Result.success(response.user)
         } catch (e: Throwable) {
             val errorType = (e as? AuthException)?.errorType ?: AuthErrorType.UNKNOWN
             val message = e.message ?: "Registration failed."
-            if (generation == sessionGeneration) _state.value = AuthState.Error(message = message, errorType = errorType, previousState = previous)
+            if (generation == sessionGeneration) currentState = AuthState.Error(message = message, errorType = errorType, previousState = previous)
             Result.failure(e)
         }
     }
@@ -270,7 +280,7 @@ class AuthManager(
         if (!force && !currentTokens.isExpired()) {
             val user = authPreferences.currentUser()
             if (user != null) {
-                _state.value = AuthState.Authenticated(user, currentTokens)
+                currentState = AuthState.Authenticated(user, currentTokens)
             }
             return Result.success(currentTokens)
         }
@@ -279,16 +289,17 @@ class AuthManager(
             ?: run {
                 tokenStorage.clearTokens()
                 authPreferences.clearUser()
-                _state.value = AuthState.Guest
+                currentState = AuthState.Guest
                 return Result.failure(IllegalStateException("No refresh token available."))
             }
 
         return try {
             val response = authClient.refresh(refreshToken).getOrThrow()
             check(generation == sessionGeneration) { "Account request changed." }
-            tokenStorage.saveTokens(response.tokens)
             val currentUser = authPreferences.currentUser() ?: response.user
-            _state.value = AuthState.Authenticated(currentUser, response.tokens)
+            check(response.user.id == currentUser.id) { "Refresh account identity mismatch." }
+            tokenStorage.saveTokens(response.tokens)
+            currentState = AuthState.Authenticated(currentUser, response.tokens)
             Result.success(response.tokens)
         } catch (e: Throwable) {
             val authEx = e as? AuthException
@@ -298,11 +309,11 @@ class AuthManager(
                     val updatedTokens = tokenStorage.getTokens()
                     val user = authPreferences.currentUser()
                     if (updatedTokens != null && !updatedTokens.isExpired() && user != null) {
-                        _state.value = AuthState.Authenticated(user, updatedTokens)
+                        currentState = AuthState.Authenticated(user, updatedTokens)
                         Result.success(updatedTokens)
                     } else {
                         if (user != null) {
-                            _state.value = AuthState.BackendUnavailable(user, "Session refresh in progress or conflict")
+                            currentState = AuthState.BackendUnavailable(user, "Session refresh in progress or conflict")
                         }
                         Result.failure(e)
                     }
@@ -310,13 +321,13 @@ class AuthManager(
                 AuthErrorType.INVALID_CREDENTIALS, AuthErrorType.SESSION_EXPIRED -> {
                     tokenStorage.clearTokens()
                     authPreferences.clearUser()
-                    _state.value = AuthState.Guest
+                    currentState = AuthState.Guest
                     Result.failure(e)
                 }
                 AuthErrorType.NETWORK_ERROR -> {
                     val user = authPreferences.currentUser()
                     if (user != null) {
-                        _state.value = AuthState.BackendUnavailable(user, e.message ?: "Authentication service unreachable")
+                        currentState = AuthState.BackendUnavailable(user, e.message ?: "Authentication service unreachable")
                     }
                     Result.failure(e)
                 }
@@ -332,7 +343,7 @@ class AuthManager(
         if (firebaseUser != null) {
             val user = firebaseUser.toAuthUser()
             authPreferences.saveUser(user)
-            _state.value = AuthState.FirebaseAuthenticated(user)
+            currentState = AuthState.FirebaseAuthenticated(user)
             return Result.success(user)
         }
 
@@ -353,7 +364,7 @@ class AuthManager(
             val user = authClient.loadProfile(activeTokens.accessToken).getOrThrow()
             check(generation == sessionGeneration) { "Account request changed." }
             authPreferences.saveUser(user)
-            _state.value = AuthState.Authenticated(user, activeTokens)
+            currentState = AuthState.Authenticated(user, activeTokens)
             Result.success(user)
         } catch (e: Throwable) {
             val authEx = e as? AuthException
@@ -366,7 +377,7 @@ class AuthManager(
                         val user = authClient.loadProfile(refreshedTokens.accessToken).getOrThrow()
                         check(generation == sessionGeneration) { "Account request changed." }
                         authPreferences.saveUser(user)
-                        _state.value = AuthState.Authenticated(user, refreshedTokens)
+                        currentState = AuthState.Authenticated(user, refreshedTokens)
                         return Result.success(user)
                     } catch (retryEx: Throwable) {
                         return Result.failure(retryEx)
@@ -382,21 +393,26 @@ class AuthManager(
     fun selectGuestMode() {
         ++sessionGeneration
         authPreferences.isGuestMode().set(true)
-        _state.value = AuthState.Guest
+        currentState = AuthState.Guest
     }
 
     suspend fun logout(): Result<Unit> {
         ++sessionGeneration
         val token = tokenStorage.getTokens()?.accessToken
-        FirebaseAuthService.signOut()
-        tokenStorage.clearTokens()
-        authPreferences.clearUser()
-        authPreferences.isGuestMode().set(false)
-        syncPreferences?.clear()
-        _state.value = AuthState.Guest
-        return mutex.withLock {
-            if (token != null) runCatching { authClient.logout(token) }
-            Result.success(Unit)
+        loggingOut = true
+        currentState = AuthState.Loading
+        try {
+            tokenStorage.clearTokens()
+            authPreferences.clearUser()
+            FirebaseAuthService.signOut()
+            authPreferences.isGuestMode().set(false)
+            return mutex.withLock {
+                if (token != null) runCatching { authClient.logout(token) }
+                Result.success(Unit)
+            }
+        } finally {
+            loggingOut = false
+            currentState = AuthState.Guest
         }
     }
 
@@ -415,7 +431,7 @@ class AuthManager(
     }
     private fun publishAccount(user: AuthUser, tokens: AuthTokens) {
         authPreferences.saveUser(user)
-        _state.value = AuthState.Authenticated(user, tokens)
+        currentState = AuthState.Authenticated(user, tokens)
     }
     private fun commitProfile(user: AuthUser, active: AuthState.Authenticated) {
         require(user.id == active.user.id) { "Profile identity mismatch." }
@@ -450,7 +466,7 @@ class AuthManager(
     fun dismissError() {
         val current = _state.value
         if (current is AuthState.Error) {
-            _state.value = current.previousState
+            currentState = current.previousState
         }
     }
 }

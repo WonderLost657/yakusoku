@@ -28,10 +28,11 @@ import uy.kohesive.injekt.api.InjektRegistrar
 import uy.kohesive.injekt.api.addSingletonFactory
 import uy.kohesive.injekt.api.get
 
-class PreferenceModule(val app: Application) : InjektModule {
+class PreferenceModule(val app: Application, private val profile: eu.kanade.tachiyomi.data.profile.LocalProfileStore = eu.kanade.tachiyomi.data.profile.LocalProfileStore(app)) : InjektModule {
     override fun InjektRegistrar.registerInjectables() {
         addSingletonFactory<PreferenceStore> {
-            AndroidPreferenceStore(app)
+            val name = profile.active.preferenceName
+            if (name == null) AndroidPreferenceStore(app) else AndroidPreferenceStore(app, app.getSharedPreferences(name, android.content.Context.MODE_PRIVATE))
         }
         addSingletonFactory {
             NetworkPreferences(
@@ -100,7 +101,7 @@ class PreferenceModule(val app: Application) : InjektModule {
             eu.kanade.domain.recommendation.service.RecommendationPreferences(get())
         }
         addSingletonFactory {
-            eu.kanade.domain.auth.service.AuthPreferences(get())
+            eu.kanade.domain.auth.service.AuthPreferences(AndroidPreferenceStore(app))
         }
         addSingletonFactory {
             eu.kanade.tachiyomi.data.playback.PlaybackPreferences(get())

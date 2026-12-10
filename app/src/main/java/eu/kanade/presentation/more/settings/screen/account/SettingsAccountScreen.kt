@@ -141,12 +141,7 @@ object SettingsAccountScreen : Screen() {
                         manager = manager,
                         padding = padding,
                         loadError = error,
-                        syncSummary = syncSummary,
-                        syncEnabled = enabled,
-                        syncErrorMessage = lastSyncError.takeIf { status == "ERROR" },
-                        isSyncing = isSyncingNow || status == "SYNCING",
-                        onToggleSync = { checked -> syncEnabledPref.set(checked) },
-                        onSyncNow = triggerSync,
+                        journal = { AccountJournalSection() },
                         onOpenBackup = { navigator.push(SettingsDataScreen) },
                     ) { scope.launch { manager.logout() } }
                     AuthState.Loading, AuthState.RestoringSession -> Box(
@@ -348,6 +343,7 @@ internal fun AccountEditor(
     onToggleSync: ((Boolean) -> Unit)? = null,
     onSyncNow: (() -> Unit)? = null,
     onOpenBackup: (() -> Unit)? = null,
+    journal: (@Composable () -> Unit)? = null,
     logout: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
@@ -416,77 +412,81 @@ internal fun AccountEditor(
             syncSummary?.let { AccountField("Library sync", it) }
         }
 
-        PreferenceGroupHeader("Firebase synchronization")
-        SettingsGroup(Modifier.padding(horizontal = 16.dp)) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Sync library",
-                        style = CinematicTokens.BodyLargeStyle.copy(
-                            color = CinematicTokens.TextPrimary,
-                            fontWeight = FontWeight.Medium,
-                        ),
-                    )
-                    Text(
-                        text = syncSummary ?: "Active",
-                        style = CinematicTokens.BodySmallStyle.copy(
-                            color = CinematicTokens.TextSecondary,
-                            fontFeatureSettings = "tnum",
-                        ),
-                    )
-                }
-                Switch(
-                    checked = syncEnabled,
-                    onCheckedChange = { onToggleSync?.invoke(it) },
-                    enabled = onToggleSync != null && !busy,
-                    colors = cinematicSwitchColors(),
-                )
-            }
-            if (!syncErrorMessage.isNullOrBlank()) {
-                SettingsRowDivider()
+        if (journal != null) {
+            journal()
+        } else {
+            PreferenceGroupHeader("Library synchronization")
+            SettingsGroup(Modifier.padding(horizontal = 16.dp)) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(
-                        Icons.Outlined.ErrorOutline,
-                        contentDescription = null,
-                        tint = CinematicTokens.Error,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Spacer(Modifier.width(10.dp))
-                    Text(
-                        text = syncErrorMessage,
-                        style = CinematicTokens.BodySmallStyle.copy(color = CinematicTokens.TextPrimary),
-                        modifier = Modifier.weight(1f),
-                    )
-                    if (onSyncNow != null) {
-                        CinematicTextButton(
-                            text = "Retry sync",
-                            onClick = onSyncNow,
-                            enabled = !isSyncing,
-                            contentColor = CinematicTokens.AccentGold,
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Sync library",
+                            style = CinematicTokens.BodyLargeStyle.copy(
+                                color = CinematicTokens.TextPrimary,
+                                fontWeight = FontWeight.Medium,
+                            ),
+                        )
+                        Text(
+                            text = syncSummary ?: "Active",
+                            style = CinematicTokens.BodySmallStyle.copy(
+                                color = CinematicTokens.TextSecondary,
+                                fontFeatureSettings = "tnum",
+                            ),
                         )
                     }
-                }
-            }
-            if (onSyncNow != null) {
-                SettingsRowDivider()
-                Box(modifier = Modifier.padding(16.dp)) {
-                    CinematicPrimaryButton(
-                        text = if (isSyncing) "Syncing..." else "Sync now",
-                        icon = Icons.Outlined.Sync,
-                        onClick = onSyncNow,
-                        enabled = !isSyncing && !busy,
-                        modifier = Modifier.fillMaxWidth(),
+                    Switch(
+                        checked = syncEnabled,
+                        onCheckedChange = { onToggleSync?.invoke(it) },
+                        enabled = onToggleSync != null && !busy,
+                        colors = cinematicSwitchColors(),
                     )
+                }
+                if (!syncErrorMessage.isNullOrBlank()) {
+                    SettingsRowDivider()
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            Icons.Outlined.ErrorOutline,
+                            contentDescription = null,
+                            tint = CinematicTokens.Error,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        Text(
+                            text = syncErrorMessage,
+                            style = CinematicTokens.BodySmallStyle.copy(color = CinematicTokens.TextPrimary),
+                            modifier = Modifier.weight(1f),
+                        )
+                        if (onSyncNow != null) {
+                            CinematicTextButton(
+                                text = "Retry sync",
+                                onClick = onSyncNow,
+                                enabled = !isSyncing,
+                                contentColor = CinematicTokens.AccentGold,
+                            )
+                        }
+                    }
+                }
+                if (onSyncNow != null) {
+                    SettingsRowDivider()
+                    Box(modifier = Modifier.padding(16.dp)) {
+                        CinematicPrimaryButton(
+                            text = if (isSyncing) "Syncing..." else "Sync now",
+                            icon = Icons.Outlined.Sync,
+                            onClick = onSyncNow,
+                            enabled = !isSyncing && !busy,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
                 }
             }
         }

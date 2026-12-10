@@ -173,6 +173,32 @@ class MainActivity : BaseActivity() {
         }
 
         setComposeContent {
+            val profileStore = remember { Injekt.get<eu.kanade.tachiyomi.data.profile.LocalProfileStore>() }
+            val auth = remember { Injekt.get<eu.kanade.domain.auth.service.AuthManager>() }
+            val authPreferences = remember { Injekt.get<AuthPreferences>() }
+            val authState by auth.state.collectAsState()
+            if (!eu.kanade.tachiyomi.data.profile.canShowLocalProfile(profileStore, authState, authPreferences)) {
+                val principal = eu.kanade.tachiyomi.data.profile.localPrincipal(authState, authPreferences)
+                if (principal != null && profileStore.active.ownerKey == null && profileStore.isCurrent()) {
+                    eu.kanade.presentation.more.settings.screen.account.LocalProfileChoice(
+                        hasAccountProfile = profileStore.hasProfile(principal),
+                        onAdopt = { eu.kanade.tachiyomi.data.profile.exitForProfileChange(this, profileStore, principal, true) },
+                        onSeparate = { eu.kanade.tachiyomi.data.profile.exitForProfileChange(this, profileStore, principal) },
+                        onCancel = { lifecycleScope.launch { auth.logout() } },
+                    )
+                } else if (profileStore.active.ownerKey == null && (authState is eu.kanade.domain.auth.model.AuthState.FirebaseAuthenticated || authState is eu.kanade.domain.auth.model.AuthState.Authenticated)) {
+                    androidx.compose.material3.AlertDialog(
+                        onDismissRequest = {},
+                        title = { Text("Account unavailable") },
+                        text = { Text("The account could not be verified on this device. Sign out to continue with guest data.") },
+                        confirmButton = { androidx.compose.material3.TextButton(onClick = { lifecycleScope.launch { auth.logout() } }) { Text("Sign out") } },
+                    )
+                } else {
+                    tachiyomi.presentation.core.screens.LoadingScreen()
+                }
+                ready = true
+                return@setComposeContent
+            }
             // Database-dependent content is not composed until the application-owned
             // migration completes. Recreation cancels only this waiter, not migration.
             val migration = eu.kanade.presentation.startup.rememberStartupMigration()

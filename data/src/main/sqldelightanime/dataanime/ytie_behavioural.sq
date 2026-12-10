@@ -458,3 +458,15 @@ DELETE FROM ytie_anime_aggregates;
 insertSyncDeletion:
 INSERT INTO ytie_sync_deletions(target_type, target_key, deleted_at_utc, schema_version)
 VALUES (:targetType, :targetKey, :deletedAtUtc, :schemaVersion);
+
+-- Keyset page for bounded account synchronization.
+syncPlaybackPage:
+SELECT * FROM ytie_playback_sessions
+WHERE playback_session_id > :afterId
+ORDER BY playback_session_id
+LIMIT :pageSize;
+
+syncUpdatePlaybackDetails:
+UPDATE ytie_playback_sessions
+SET intervals_json = :intervalsJson, pauses_json = :pausesJson, seeks_json = :seeksJson
+WHERE playback_session_id = :playbackSessionId;

@@ -1,0 +1,65 @@
+CREATE TABLE account_sync_cursor(
+    category TEXT NOT NULL PRIMARY KEY,
+    revision INTEGER NOT NULL,
+    initial_complete INTEGER NOT NULL
+);
+
+CREATE TABLE account_sync_generation(
+    category TEXT NOT NULL,
+    scope TEXT NOT NULL,
+    generation INTEGER NOT NULL,
+    revision INTEGER NOT NULL,
+    PRIMARY KEY (category, scope)
+);
+
+CREATE TABLE account_sync_record(
+    category TEXT NOT NULL,
+    entity TEXT NOT NULL,
+    entity_key TEXT NOT NULL,
+    scope TEXT NOT NULL,
+    revision INTEGER NOT NULL,
+    change_json TEXT NOT NULL,
+    projected INTEGER NOT NULL,
+    PRIMARY KEY (entity, entity_key)
+);
+
+CREATE INDEX account_sync_record_pending ON account_sync_record(category, projected, revision);
+CREATE INDEX account_sync_record_scope ON account_sync_record(category, scope);
+
+CREATE TABLE account_sync_outbox(
+    sequence INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+    operation_id TEXT NOT NULL UNIQUE,
+    category TEXT NOT NULL,
+    entity TEXT NOT NULL,
+    entity_key TEXT NOT NULL,
+    scope TEXT NOT NULL,
+    mutation_json TEXT NOT NULL
+);
+
+CREATE INDEX account_sync_outbox_category ON account_sync_outbox(category, sequence);
+CREATE UNIQUE INDEX account_sync_outbox_entity ON account_sync_outbox(entity, entity_key);
+CREATE INDEX account_sync_outbox_scope ON account_sync_outbox(category, scope);
+
+CREATE TABLE account_sync_local_baseline(
+    category TEXT NOT NULL,
+    entity TEXT NOT NULL,
+    entity_key TEXT NOT NULL,
+    scope TEXT NOT NULL,
+    fingerprint TEXT NOT NULL,
+    PRIMARY KEY (entity, entity_key)
+);
+
+CREATE INDEX account_sync_baseline_scope ON account_sync_local_baseline(category, scope);
+
+CREATE TABLE account_sync_category_key(
+    category_id INTEGER NOT NULL PRIMARY KEY REFERENCES categories(_id) ON DELETE CASCADE,
+    portable_key TEXT NOT NULL UNIQUE
+);
+
+CREATE TABLE account_sync_erase_outbox(
+    category TEXT NOT NULL PRIMARY KEY,
+    operation_id TEXT NOT NULL UNIQUE,
+    request_json TEXT,
+    failed INTEGER NOT NULL DEFAULT 0
+);
+

@@ -647,6 +647,7 @@ class YtieEventRepositoryImpl(
     private fun rebuildAnimeAggregatePlaybackCounters(
         queries: dataanime.Ytie_behaviouralQueries,
         canonicalAnimeKey: String,
+        preserveInteractions: Boolean = false,
     ) {
         val existing = queries.getAnimeAggregate(canonicalAnimeKey).executeAsOneOrNull() ?: return
         val sessions = queries.getPlaybackSessionsForAnime(canonicalAnimeKey)
@@ -656,7 +657,7 @@ class YtieEventRepositoryImpl(
             .executeAsList()
             .map { it.toDomain() }
 
-        if (sessions.isEmpty() && timelines.isEmpty()) {
+        if (!preserveInteractions && sessions.isEmpty() && timelines.isEmpty()) {
             queries.deleteAnimeAggregate(canonicalAnimeKey, null)
             return
         }
@@ -1096,6 +1097,29 @@ class YtieEventRepositoryImpl(
             payload = decodedPayload,
             isImported = is_imported != 0L,
         )
+    }
+
+    /** Transaction-level helpers for imported sync data. Caller owns the database transaction. */
+    fun syncPlaybackRecord(row: Ytie_playback_sessions): PlaybackSessionRecord = row.toDomain()
+
+    fun rebuildSyncedTimeline(queries: dataanime.Ytie_behaviouralQueries, episodeKey: String, editionKey: String) {
+        rebuildEpisodeTimelineAfterSessionDeletion(queries, episodeKey, editionKey)
+    }
+
+    fun rebuildSyncedAnime(queries: dataanime.Ytie_behaviouralQueries, animeKey: String) {
+        val sessions = queries.getPlaybackSessionsForAnime(animeKey).executeAsList()
+        if (sessions.isNotEmpty() && queries.getAnimeAggregate(animeKey).executeAsOneOrNull() == null) {
+            queries.upsertAnimeAggregate(
+                canonicalAnimeKey = animeKey, localAnimeId = null, anilistId = null,
+                firstInteractionUtc = null, lastInteractionUtc = null, detailsVisitCount = 0L,
+                detailsDwellMs = 0L, detailsVisitsWithoutPlayback = 0L, searchVisitCount = 0L,
+                recommendationImpressions = 0L, recommendationSelections = 0L, playbackSessionCount = 0L,
+                activeWatchMs = 0L, mediaConsumedMs = 0L, episodesStarted = 0L,
+                episodesCompleted = 0L, rewatchCount = 0L, technicalFailureCount = 0L,
+                lastUpdatedUtc = sessions.maxOf { it.ended_at_utc ?: it.started_at_utc },
+            )
+        }
+        rebuildAnimeAggregatePlaybackCounters(queries, animeKey, preserveInteractions = true)
     }
 
     private fun Ytie_playback_sessions.toDomain(): PlaybackSessionRecord {

@@ -132,11 +132,37 @@ internal class ViewingIntelligence(
     private suspend fun overview(start: Long, end: Long): ViewingPanel = db.await(inTransaction = true) {
         val queries = viewing_intelligenceQueries
         val row = queries.overview(end, start).executeAsOne()
-        val n = row.duration_samples
-        val median = if (n == 0L) null else queries.medianActive(start, end, 2 - n % 2, (n - 1) / 2).executeAsOne().avg
+        var crossingActiveMs = 0L
+        var crossingSamples = 0L
+        val crossingDurations = mutableListOf<Long>()
+        var afterUtc = Long.MIN_VALUE
+        var afterId = ""
+        val range = ViewingDateRange(start, end)
+        while (true) {
+            val page = queries.crossingActiveWindowsPage(start, end, afterUtc, afterId, 256).executeAsList()
+            if (page.isEmpty()) break
+            page.forEach { session ->
+                val activeMs = json.decodeFromString<List<ActiveViewingWindow>>(session.active_windows_json)
+                    .sumOf { range.intersectionDuration(it.startUtcMs, it.endUtcMs) }
+                if (activeMs > 0) {
+                    crossingActiveMs += activeMs
+                    crossingSamples++
+                    crossingDurations.add(activeMs)
+                }
+            }
+            afterUtc = page.last().started_at_utc
+            afterId = page.last().playback_session_id
+        }
+        val n = row.duration_samples + crossingSamples
+        val activeMs = row.active_ms?.plus(crossingActiveMs) ?: crossingActiveMs.takeIf { it > 0 }
+        val median = if (crossingSamples == 0L) {
+            if (row.duration_samples == 0L) null else queries.medianActive(start, end, 2 - row.duration_samples % 2, (row.duration_samples - 1) / 2).executeAsOne().avg
+        } else {
+            median(queries.containedActiveSamples(start, end).executeAsList() + crossingDurations)
+        }
         ViewingPanel(
             metrics = linkedMapOf(
-                ViewingMetric.ACTIVE to row.active_ms,
+                ViewingMetric.ACTIVE to activeMs,
                 ViewingMetric.MEDIA to row.media_ms,
                 ViewingMetric.SESSIONS to row.sessions,
                 ViewingMetric.ANIME to row.anime_watched,
@@ -149,7 +175,7 @@ internal class ViewingIntelligence(
                 ViewingMetric.BUFFER to row.buffering_total,
                 ViewingMetric.WALL to row.wall_total,
                 ViewingMetric.DURATION_SAMPLES to n,
-                ViewingMetric.MEAN to row.active_ms?.takeIf { n > 0 }?.let { it.toDouble() / n },
+                ViewingMetric.MEAN to activeMs?.takeIf { n > 0 }?.let { it.toDouble() / n },
                 ViewingMetric.MEDIAN to median,
                 ViewingMetric.LEGACY to queries.legacyOnly().executeAsOne(),
                 ViewingMetric.LIBRARY to queries.currentLibrary().executeAsOne(),

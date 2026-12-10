@@ -102,6 +102,7 @@ import uy.kohesive.injekt.api.get
 import java.io.ByteArrayOutputStream
 
 class ReaderActivity : BaseActivity() {
+    private var profileBlocked = false
 
     companion object {
         fun newIntent(context: Context, mangaId: Long?, chapterId: Long?): Intent {
@@ -156,6 +157,9 @@ class ReaderActivity : BaseActivity() {
         }
 
         super.onCreate(savedInstanceState)
+
+        profileBlocked = redirectIfProfileLocked()
+        if (profileBlocked) return
 
         binding = ReaderActivityBinding.inflate(layoutInflater)
         setContentView(binding.root)
@@ -248,6 +252,7 @@ class ReaderActivity : BaseActivity() {
      * Called when the activity is destroyed. Cleans up the viewer, configuration and any view.
      */
     override fun onDestroy() {
+        if (profileBlocked) { super.onDestroy(); return }
         super.onDestroy()
         viewModel.state.value.viewer?.destroy()
         config = null
@@ -256,6 +261,7 @@ class ReaderActivity : BaseActivity() {
     }
 
     override fun onPause() {
+        if (profileBlocked) { super.onPause(); return }
         viewModel.flushReadTimer()
         super.onPause()
     }
@@ -265,6 +271,7 @@ class ReaderActivity : BaseActivity() {
      * Helps with rotations.
      */
     override fun onResume() {
+        if (profileBlocked) { super.onResume(); return }
         super.onResume()
         viewModel.restartReadTimer()
         setMenuVisibility(viewModel.state.value.menuVisible)

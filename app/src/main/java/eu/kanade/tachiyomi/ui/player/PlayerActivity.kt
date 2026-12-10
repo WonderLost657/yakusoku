@@ -117,6 +117,7 @@ import kotlin.math.floor
 import kotlin.time.Duration.Companion.seconds
 
 class PlayerActivity : BaseActivity() {
+    private var profileBlocked = false
     private val viewModel by viewModels<PlayerViewModel>(factoryProducer = { PlayerViewModelProviderFactory(this) })
     private val binding by lazy { PlayerLayoutBinding.inflate(layoutInflater) }
     private val playerObserver by lazy { PlayerObserver(this) }
@@ -184,6 +185,7 @@ class PlayerActivity : BaseActivity() {
     }
 
     override fun onNewIntent(intent: Intent) {
+        if (profileBlocked) { super.onNewIntent(intent); return }
         super.onNewIntent(intent)
 
         val animeId = intent.extras?.getLong("animeId") ?: -1
@@ -241,6 +243,8 @@ class PlayerActivity : BaseActivity() {
         enableEdgeToEdge()
         registerSecureActivity(this)
         super.onCreate(savedInstanceState)
+        profileBlocked = redirectIfProfileLocked()
+        if (profileBlocked) return
         setContentView(binding.root)
 
         setupPlayerMPV()
@@ -312,6 +316,7 @@ class PlayerActivity : BaseActivity() {
     }
 
     override fun onDestroy() {
+        if (profileBlocked) { super.onDestroy(); return }
         player.isExiting = true
         viewModel.ytieEndPlaybackSession(
             completionOverride = null,
@@ -344,6 +349,7 @@ class PlayerActivity : BaseActivity() {
     }
 
     override fun onPause() {
+        if (profileBlocked) { super.onPause(); return }
         viewModel.saveCurrentEpisodeWatchingProgress()
 
         if (isInPictureInPictureMode) {
@@ -365,6 +371,7 @@ class PlayerActivity : BaseActivity() {
     }
 
     override fun onStop() {
+        if (profileBlocked) { super.onStop(); return }
         window.attributes.screenBrightness.let {
             if (playerPreferences.rememberPlayerBrightness().get() && it != -1f) {
                 playerPreferences.playerBrightnessValue().set(it)
@@ -400,6 +407,7 @@ class PlayerActivity : BaseActivity() {
     }
 
     override fun onStart() {
+        if (profileBlocked) { super.onStart(); return }
         super.onStart()
         setPictureInPictureParams(createPipParams())
         WindowCompat.setDecorFitsSystemWindows(window, false)
@@ -655,6 +663,7 @@ class PlayerActivity : BaseActivity() {
     }
 
     override fun onResume() {
+        if (profileBlocked) { super.onResume(); return }
         viewModel.ytieOnBackgroundedChanged(false)
         if (!player.isExiting) {
             super.onResume()

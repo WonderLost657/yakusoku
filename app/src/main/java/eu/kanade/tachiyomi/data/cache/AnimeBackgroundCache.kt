@@ -15,7 +15,7 @@ import java.io.InputStream
  * @param context the application context.
  * @constructor creates an instance of the background cache.
  */
-class AnimeBackgroundCache(private val context: Context) {
+class AnimeBackgroundCache(private val context: Context, private val profileDirectory: String? = null) {
 
     companion object {
         private const val BACKGROUNDS_DIR = "animebackgrounds"
@@ -99,7 +99,8 @@ class AnimeBackgroundCache(private val context: Context) {
     }
 
     private fun getCacheDir(dir: String): File {
-        return context.getExternalFilesDir(dir)
-            ?: File(context.filesDir, dir).also { it.mkdirs() }
+        val scopedDir = profileDirectory?.let { "$it/$dir" } ?: dir
+        return context.getExternalFilesDir(scopedDir)
+            ?: File(context.filesDir, scopedDir).also { it.mkdirs() }
     }
 }

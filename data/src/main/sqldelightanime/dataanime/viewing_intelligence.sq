@@ -105,6 +105,22 @@ SELECT avg(active_watch_ms) FROM (
     LIMIT :sampleSize OFFSET :sampleOffset
 );
 
+containedActiveSamples:
+SELECT active_watch_ms
+FROM ytie_playback_sessions
+WHERE started_at_utc >= :startUtc AND started_at_utc < :endUtc
+  AND ended_at_utc < :endUtc AND is_imported = 0 AND active_watch_ms > 0;
+
+crossingActiveWindowsPage:
+SELECT playback_session_id, started_at_utc, active_windows_json
+FROM ytie_playback_sessions
+WHERE (started_at_utc < :startUtc OR ended_at_utc IS NULL OR ended_at_utc >= :endUtc)
+  AND started_at_utc < :endUtc AND (ended_at_utc IS NULL OR ended_at_utc >= :startUtc)
+  AND is_imported = 0 AND active_windows_json IS NOT NULL
+  AND started_at_utc >= :afterUtc
+  AND (started_at_utc != :afterUtc OR playback_session_id > :afterId)
+ORDER BY started_at_utc, playback_session_id LIMIT :pageSize;
+
 changes:
 SELECT EXISTS (SELECT 1 FROM ytie_playback_sessions)
     OR EXISTS (SELECT 1 FROM ytie_events)
