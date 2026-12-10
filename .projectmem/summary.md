@@ -6,60 +6,71 @@ _Last updated: 2026-12-10_
 **Yakusoku** combines high-performance native streaming, deterministic franchise graph ordering, instant season switching, an intelligent recommendation engine, and a fluid, cinematic Material3 design.
 
 ## Recent issues
+- [OPEN] #0032 TasteFusion profile save persists merged library and legacy feedback as explicit preferences, obscuring sync provenance [data/src/main/java/tachiyomi/data/tastefusion/TasteFusionRepositoryImpl.kt:108] (open)
+  - Partial attempt: Deferred: merged explicit preferences come from user gestures that sync as separate personalization records, and derived taste snapshots remain disabled, so Phase 4 does not expose obscured provenance. Revisit before enabling snapshot/model transport. [data/src/main/java/tachiyomi/data/tastefusion/TasteFusionPipeline.kt]
+- [OPEN] #0027 YTIE account sync requires verified transaction-level reconstruction and separately gated timeline payloads before enablement [app/src/main/java/eu/kanade/tachiyomi/data/accountsync/YtieSessionSyncProjection.kt] (open)
+  - Partial attempt: Drafted bounded session and timeline projections, transaction reconstruction, and fixtures; both entities remain disabled pending Android verification.
+  - Partial attempt: Typed portable session/timeline wire models, history+timeline gating and transaction reconstruction verified by focused unit test; two-device restore on Android still outstanding. [app/src/test/java/eu/kanade/tachiyomi/data/accountsync/YtieSessionSyncProjectionTest.kt]
+- [OPEN] #0022 Installation-wide databases and preferences expose prior account data after account switches [app/src/main/java/eu/kanade/tachiyomi/di/AppModule.kt:88] (open)
+  - Partial attempt: Added durable profile-slot registry and synthetic transition tests; integration and verification remain.
+  - Partial attempt: Bound SQLDelight and profile preferences to frozen local slot; auth metadata and encrypted token store remain device-scoped. UI/auth transitions are not wired.
+  - Partial attempt: Added process-frozen scoped storage, auth transition barrier, profile choice, and feedback scope gates; Android compilation and full lifecycle verification remain.
 - [OPEN] #0001 Partial stream selection memory saves before player initialization and lacks settings [app/src/main/java/eu/kanade/tachiyomi/ui/player/PlayerViewModel.kt] (open)
   - Partial attempt: Require unique exact server and title match; player success callback and settings remain unfinished.
   - Partial attempt: Added MPV file-loaded confirmation and settings; debug build exposed nullable episode ID compile errors.
   - Partial attempt: Added settings and MPV file-loaded persistence; debug build and 12 selector tests pass, device playback unverified.
-- [DONE] #0019 Viewing patterns crashes on native calendar rendering when leading week cells look up null in TreeMap [app/src/main/java/eu/kanade/tachiyomi/ui/stats/ViewingIntelligenceContent.kt:568] (fixed)
-- [DONE] #0018 Disposable Android 35 emulator shows System UI and launcher ANRs, followed by Yakusoku first-launch ANR after upgrade [PHASE_3_REPORT.md] (fixed)
-- [DONE] #0017 Combined Phase 3 app regression and package run terminated with exit 143 after Kotlin compilation [app/build.gradle.kts] (fixed)
-- [DONE] #0016 100k session activity query takes 16s warm because each minute-group page sorts the remaining history [data/src/main/sqldelightanime/dataanime/viewing_intelligence.sq:23] (fixed)
-- [DONE] #0015 Phase 3 compile saw repository edits before SQLDelight and domain artifacts were regenerated [data/src/main/java/tachiyomi/data/contentsense/ContentSenseRepositoryImpl.kt:211] (fixed)
-- [DONE] #0014 Phase 3 regression run reproduced AniList playback test failure: TrackerManager.activeTracker() has no MockK answer [app/src/test/java/eu/kanade/tachiyomi/data/track/anilist/AnilistPlaybackTrackingTest.kt] (fixed)
-- [DONE] #0013 Anime statistics presents library progress estimate as watched duration and formats seconds as milliseconds [app/src/main/java/eu/kanade/presentation/more/stats/AnimeStatsScreenContent.kt:127] (fixed)
-- [DONE] #0012 ViewingDateRangeTest fails to compile with JUnit 4 imports [domain/src/test/java/tachiyomi/domain/viewingintelligence/ViewingDateRangeTest.kt] (fixed)
-- [DONE] #0011 Player timeline appends chapter markers twice, including when no synthetic zero marker is needed. [app/src/main/java/eu/kanade/tachiyomi/ui/player/controls/components/SeekBar.kt] (fixed)
-- [DONE] #0010 Final route and Schedule tests flagged the new Today label and Settings layout assumptions. Review failures against rendered semantics. [app/src/test/java/eu/kanade/presentation/schedule/CompactScheduleTest.kt] (fixed)
-- ...and 11 older fixed issues not shown (`pjm search`, or `get_issue(issue_id)` via MCP)
+- [DONE] #0031 Account sync push performed per-mutation queries and flushes, limiting initial restore throughput [backend/app/api/v1/account_sync.py] (fixed)
+- [DONE] #0030 YTIE canonical keys can fall back to device-local row IDs and must not enter cloud journal [app/src/main/java/eu/kanade/tachiyomi/data/accountsync/YtieSessionSyncProjection.kt] (fixed)
+- [DONE] #0029 Pydantic Literal accepted boolean true as schemaVersion 1 in account sync [backend/app/api/v1/account_sync.py] (fixed)
+- [DONE] #0028 SQLDelight interface generation fails on Phase 4 queries with Array contains no element matching the predicate [data/src/main/sqldelightanime/dataanime/account_sync.sq] (fixed)
+- [DONE] #0026 Shared custom image caches keyed by row ID leak covers and backgrounds across local profile databases [app/src/main/java/eu/kanade/tachiyomi/data/cache/AnimeCoverCache.kt:50] (fixed)
+- [DONE] #0025 An upload acknowledged before its download echo can overwrite a newer local checkpoint unless the echo is skipped [app/src/main/java/eu/kanade/tachiyomi/data/accountsync/AccountSyncStore.kt] (fixed)
+- [DONE] #0024 Account sync rejects Android library scopes and omits schemaVersion in push acknowledgements [backend/app/api/v1/account_sync.py] (fixed)
+- [DONE] #0023 Journal payload schemas are unspecified; arbitrary JSON can bypass search redaction and contain sensitive data [backend/app/api/v1/account_sync.py] (fixed)
+- [DONE] #0021 Date-filtered viewing totals omit active-window intersections from sessions crossing range bounds [app/src/main/java/eu/kanade/tachiyomi/data/viewing/ViewingIntelligence.kt] (fixed)
+- [DONE] #0020 Audit account sync authority and local ownership before adding Phase 4 cross-device restoration [PHASE_4_HANDOFF.md] (fixed)
+- ...and 21 older fixed issues not shown (`pjm search`, or `get_issue(issue_id)` via MCP)
 
 ## Decisions
 - Redesign stream selection as grouped radio rows with plain metadata, preserving stream selection and playback logic. [app/src/main/java/eu/kanade/tachiyomi/ui/player/controls/components/dialogs/StreamSelectorDialog.kt]
 - Retain Midnight Sakura semantic roles. Use artwork for Home and Anime Details, and flat content-first rows for search, schedule, setup and utility screens. Keep routing and authorization on existing services.
 - Viewing Intelligence reads existing YTIE tables. Date-filtered historical durations cover fully contained sessions; activity buckets count starts, since stored watched intervals lack UTC endpoints. [PHASE_3_HANDOFF.md]
+- Phase 4 extends FastAPI and managed PostgreSQL. Verify Firebase and Supabase identities independently; preserve separate provider principals. Preserve existing Supabase legacy sync and feedback stores as their current authorities. [PHASE_4_SYNC_ARCHITECTURE.md]
+- Bind local profile slots to provider, issuer and subject; explicit guest adoption transfers slot ownership and rotates guest storage. [app/src/main/java/eu/kanade/tachiyomi/data/profile]
 
 ## Notes
-- New feature: feat(behavioursense): add versioned SQLDelight storage, coupled deletions, and batched YTIE flush [data/src/main/java/tachiyomi/data/behavioursense/BehaviourSenseRepositoryImpl.kt]
-- New feature: feat(tasterank): add production coordinator, cache, prefs and attribution plumbing [app/src/main/java/eu/kanade/domain/DomainModule.kt]
-- New feature: feat(tasterank): route Home and Explore recommendations through coordinator [app/src/main/java/eu/kanade/tachiyomi/ui/discovery/DiscoveryScreenModel.kt]
-- New feature: feat(ytie): paged playback sessions and per-session deletion [app/src/main/java/eu/kanade/tachiyomi/data/ytie/YtieBehaviouralEngine.kt]
-- New feature: feat(tasterank): make MMR diversity lambda a real preference [app/src/main/java/eu/kanade/domain/recommendation/service/RecommendationPreferences.kt]
 - New feature: feat(settings): dedicated personalization settings screen [app/src/main/java/eu/kanade/presentation/more/MoreScreen.kt]
 - New feature: feat(history): session-based watch history grouped by anime [app/src/main/java/eu/kanade/presentation/more/WatchHistoryScreen.kt]
 - gotcha: Episode totalSeconds and lastSecondSeen are stored in milliseconds by PlayerViewModel despite their names. [app/src/main/java/eu/kanade/tachiyomi/ui/player/PlayerViewModel.kt:1857]
 - New feature: feat(analytics): add native viewing intelligence [app/src/main/java/eu/kanade/presentation/more/MoreScreen.kt]
 - New feature: feat(analytics): selectable content measures and title interactions [app/src/main/java/eu/kanade/tachiyomi/data/viewing/ViewingIntelligence.kt]
+- gotcha: Firebase listener publishes identity changes independently of sign-in UI; process-bound SQLDelight and multiple activities require a global transition barrier before profile activation. [app/src/main/java/eu/kanade/domain/auth/service/AuthManager.kt:39]
+- New feature: feat(sync): add verified account-owned PostgreSQL journal [backend/alembic/versions/0003_account_sync_journal.py]
+- Issue #0032 deferred: merged explicit preferences are built from genuine user gestures (library favorites, legacy reactions, dismissals) that sync as their own personalization records, and taste snapshots remain disabled, so no Phase 4 provenance leak. Keep open until derived snapshots are enabled. [data/src/main/java/tachiyomi/data/tastefusion/TasteFusionPipeline.kt]
+- New feature: feat(sync): type journal payloads, cascade erasure and batch push writes [backend/app/api/v1/account_sync.py]
+- New feature: feat(account): local-first account journal, profile slots and YTIE restore [app/src/main/java/eu/kanade/domain/DomainModule.kt]
 
 ## Key files
+- `backend/app/api/v1/account_sync.py`
 - `app/src/main/java/eu/kanade/tachiyomi/ui/entries/anime/AnimeScreenModel.kt`
 - `app/src/main/java/eu/kanade/presentation/entries/anime/AnimeScreen.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/ui/player/PlayerViewModel.kt`
+- `app/src/main/java/eu/kanade/tachiyomi/data/viewing/ViewingIntelligence.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/ui/home/HomeScreen.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/ui/search/SearchScreenModel.kt`
-- `app/src/main/java/eu/kanade/presentation/home/HomeComponents.kt`
 - `app/src/main/java/eu/kanade/presentation/entries/anime/components/AnimeInfoHeader.kt`
+- `app/src/main/java/eu/kanade/presentation/home/HomeComponents.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/ui/discovery/DiscoveryScreenModel.kt`
+- `app/src/main/java/eu/kanade/domain/auth/service/AuthManager.kt`
+- `app/src/main/java/eu/kanade/tachiyomi/App.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/data/ytie/YtieBehaviouralEngine.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/ui/stats/ViewingIntelligenceContent.kt`
-- `app/src/test/java/eu/kanade/tachiyomi/ui/home/HomeScreenModelTest.kt`
-- `app/src/main/java/eu/kanade/presentation/schedule/ScheduleComponents.kt`
 - `app/src/test/java/eu/kanade/tachiyomi/ui/discovery/DiscoveryScreenModelTest.kt`
+- `app/src/main/java/eu/kanade/presentation/schedule/ScheduleComponents.kt`
+- `app/src/test/java/eu/kanade/tachiyomi/ui/home/HomeScreenModelTest.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/ui/player/controls/components/dialogs/PlayerEpisodeDrawer.kt`
-- `app/src/test/java/eu/kanade/tachiyomi/ui/search/FranchiseGroupingReliabilityTest.kt`
 - `app/src/test/java/eu/kanade/tachiyomi/ui/search/SearchScreenModelTest.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/ui/search/SearchTab.kt`
-- `app/src/main/java/eu/kanade/tachiyomi/ui/discovery/DiscoveryTab.kt`
-- `app/src/main/java/eu/kanade/tachiyomi/ui/home/HomeScreenModel.kt`
-- `app/src/test/java/eu/kanade/presentation/more/settings/screen/account/SettingsNavigationTest.kt`
 
 ## Open questions
 - None logged yet.
