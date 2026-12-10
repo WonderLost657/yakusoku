@@ -53,3 +53,5 @@ __all__ = [
     "NotificationPreference",
     "NotificationRecord",
 ]
+
+from app.models.account_sync import JournalOwner, JournalRecord, JournalChange, JournalOperation

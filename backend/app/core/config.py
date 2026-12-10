@@ -34,6 +34,8 @@ class Settings(BaseSettings):
     SUPABASE_ANON_KEY: Optional[str] = Field(default=None, description="Public Supabase Anonymous Client Key")
     SUPABASE_JWT_SECRET: Optional[str] = Field(default=None, description="Supabase JWT secret for token verification")
 
+    FIREBASE_PROJECT_ID: Optional[str] = None
+
     # Database (Supabase PostgreSQL)
     DATABASE_URL: str = Field(
         default="postgresql+asyncpg://yakusoku_app_user:placeholder_password@localhost:5432/postgres?ssl=require",
