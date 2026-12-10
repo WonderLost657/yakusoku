@@ -2,17 +2,19 @@
 import hashlib
 import json
 import math
+import re
 from typing import Any, Literal
 from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
-from sqlalchemy import select, update, text, func, tuple_
+from sqlalchemy import select, update, text, func, tuple_, or_
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.v1.account_sync_auth import Principal, journal_principal
 from app.db.session import get_db
 from app.models.account_sync import JournalOwner, JournalRecord, JournalChange, JournalOperation
+from app.schemas.account_sync_ytie import PlaybackSession, PlaybackTimeline
 
 router = APIRouter(prefix="/account-sync", tags=["account-sync"])
 ENTITIES = {"library_entry": "library", "category": "library", "membership": "library", "episode_progress": "progress", "setting": "settings", "correction": "personalization", "feedback": "personalization", "dismissal": "personalization", "history": "history", "playback_session": "history", "playback_timeline": "timeline", "behaviour_event": "behaviour", "raw_search": "raw_search", "evaluation": "evaluation", "taste_snapshot": "derived", "model_artifact": "derived"}
@@ -20,6 +22,8 @@ CATEGORIES = set(ENTITIES.values())
 OBSERVATIONS = {"playback_session", "playback_timeline", "behaviour_event", "raw_search", "evaluation"}
 SCOPED = {"library_entry", "membership", "episode_progress", "history", "playback_session", "playback_timeline", "behaviour_event", "raw_search", "evaluation"}
 ENUMS = {"theme_mode": {"LIGHT", "DARK", "SYSTEM"}, "stream_language": {"EnglishDub", "JapaneseSub", "OtherLanguage"}, "stream_quality": {"P1080", "P720", "P480", "Any"}, "recommendation_engine": {"ORIGINAL_LEGACY", "TASTERANK_STATISTICAL", "SHADOW_EVALUATION"}, "unknown_language_policy": {"ALLOW_WITH_NEUTRAL_SCORE", "ALLOW_UNKNOWN_EXCLUDE_CONFIRMED_MISMATCH", "REQUIRE_CONFIRMED_MATCH"}}
+CORRECTION_SETS = {"preferredFeatureIds", "dislikedFeatureIds", "hardExcludedFeatureIds", "preferredCharacterArchetypes", "dislikedCharacterArchetypes", "preferredCharacterIds", "dislikedCharacterIds", "strictExcludedLanguages", "confirmedInferredFeatureIds"}
+CORRECTION_MAPS = {"explicitAnimeRatings"}
 SETTINGS = {"theme_mode": str, "preferred_audio": str, "preferred_subtitles": str, "stream_language": str, "stream_quality": str, "remember_stream_selection": bool, "autoplay": bool, "player_speed": float, "completion_threshold": float, "recommendation_diversity": float, "recommendation_engine": str, "unknown_language_policy": str, "show_personalized_reasons": bool, "recording_enabled": bool, "retention_days": int}
 
 
@@ -57,7 +61,41 @@ class HistoryPayload(Wire):
     lastSeen: int = Field(gt=0, le=2**63-1)
 
 
-PAYLOAD_MODELS = {"library_entry": LibraryPayload, "category": CategoryPayload, "membership": MembershipPayload, "episode_progress": ProgressPayload, "history": HistoryPayload}
+PAYLOAD_MODELS = {"library_entry": LibraryPayload, "category": CategoryPayload, "membership": MembershipPayload, "episode_progress": ProgressPayload, "history": HistoryPayload, "playback_session": PlaybackSession, "playback_timeline": PlaybackTimeline}
+
+
+def timeline_identity(key):
+    try:
+        value = json.loads(key)
+        if not isinstance(value, list) or len(value) != 2 or not all(isinstance(item, str) for item in value):
+            raise ValueError("invalid timeline key")
+        session_id, edition = value
+        if str(UUID(session_id)) != session_id or not re.fullmatch(r"edition:(?:[0-9a-f]{24}|legacy_imported)", edition) or json.dumps(value, separators=(',', ':'), ensure_ascii=False) != key:
+            raise ValueError("invalid timeline identity")
+        return session_id, edition
+    except (ValueError, TypeError):
+        raise ValueError("invalid timeline identity") from None
+
+
+def correction_identity(key):
+    try:
+        value = json.loads(key)
+        if not isinstance(value, list) or len(value) != 2 or not all(isinstance(item, str) for item in value):
+            raise ValueError("invalid correction key")
+        field, member = value
+        if json.dumps(value, separators=(',', ':'), ensure_ascii=False) != key:
+            raise ValueError("noncanonical correction key")
+        if field in CORRECTION_SETS:
+            if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.:-]{0,159}", member):
+                raise ValueError("invalid correction member")
+        elif field in CORRECTION_MAPS:
+            if not re.fullmatch(r"(?:anilist:[1-9][0-9]*|provider:-?[0-9]+:[0-9a-f]{64})", member):
+                raise ValueError("rating identity is not portable")
+        elif field != "playbackLanguageOverride" or member:
+            raise ValueError("unsupported correction field")
+        return field, member
+    except (ValueError, TypeError):
+        raise ValueError("invalid correction identity") from None
 
 
 class Mutation(Wire):
@@ -78,7 +116,7 @@ class Mutation(Wire):
             raise ValueError("unknown entity or missing scope")
         if self.entity not in SCOPED and self.scope:
             raise ValueError("unexpected scope")
-        if self.entity not in PAYLOAD_MODELS and self.entity != "setting":
+        if self.entity not in PAYLOAD_MODELS and self.entity not in {"setting", "correction", "dismissal"}:
             raise ValueError("entity requires a validated payload schema")
         if (self.intent == "delete") != (self.payload is None):
             raise ValueError("delete requires null payload; other intents require an object")
@@ -86,8 +124,38 @@ class Mutation(Wire):
             raise ValueError("progress intent requires episode progress")
         if self.entity == "episode_progress" and self.intent == "upsert":
             raise ValueError("episode progress requires explicit intent")
-        if self.payload is not None and self.entity in PAYLOAD_MODELS:
+        if self.entity == "playback_session":
+            if str(UUID(self.key)) != self.key:
+                raise ValueError("invalid session key")
+            if self.payload is not None:
+                session = PlaybackSession.model_validate(self.payload)
+                if session.playbackSessionId != self.key or session.canonicalAnimeKey != self.scope:
+                    raise ValueError("session identity mismatch")
+        elif self.entity == "playback_timeline":
+            session_id, edition = timeline_identity(self.key)
+            if self.payload is not None:
+                timeline = PlaybackTimeline.model_validate(self.payload)
+                if timeline.editionKey != edition:
+                    raise ValueError("timeline edition mismatch")
+        elif self.payload is not None and self.entity in PAYLOAD_MODELS:
             PAYLOAD_MODELS[self.entity].model_validate(self.payload)
+        if self.entity == "correction":
+            field, member = correction_identity(self.key)
+            if self.payload is not None:
+                if set(self.payload) != {"value"}:
+                    raise ValueError("invalid correction payload")
+                value = self.payload["value"]
+                if field in CORRECTION_SETS and value is not True:
+                    raise ValueError("invalid correction member")
+                if field in CORRECTION_MAPS and (type(value) not in (int, float) or not math.isfinite(value) or not 0 <= value <= 1):
+                    raise ValueError("invalid correction rating")
+                if field == "playbackLanguageOverride" and value not in {"SUB", "DUB", "NO_PREFERENCE"}:
+                    raise ValueError("invalid playback preference")
+        if self.entity == "dismissal":
+            if not re.fullmatch(r"(?:anilist|anidb)_[1-9][0-9]{0,18}", self.key):
+                raise ValueError("dismissal identity is not portable")
+            if self.payload is not None and self.payload != {"value": True}:
+                raise ValueError("invalid dismissal")
         if self.entity == "setting":
             kind = SETTINGS.get(self.key)
             if kind is None:
@@ -196,18 +264,48 @@ def add_change(db, owner, entity, key, scope, generation, scope_generation, inte
     db.add(JournalChange(owner_id=owner.id, revision=owner.revision, category=category, entity=entity, key=key, scope=scope, generation=generation, scope_generation=scope_generation, intent=intent, payload=payload))
 
 
+def timeline_parent_matches(mutation, records):
+    session_id, edition = timeline_identity(mutation.key)
+    parent = records.get(("playback_session", session_id))
+    return bool(parent and parent.intent != "delete" and parent.scope == mutation.scope and parent.payload and
+                parent.payload.get("editionKey") == edition and parent.payload.get("episodeKey") == mutation.payload.get("episodeKey"))
+
+
+async def scrub_timeline(db, owner, record):
+    await db.execute(update(JournalChange).where(JournalChange.owner_id == owner.id, JournalChange.entity == "playback_timeline", JournalChange.key == record.key).values(payload=None, intent="delete"))
+    for pending in db.new:
+        if isinstance(pending, JournalChange) and pending.entity == "playback_timeline" and pending.key == record.key:
+            pending.payload, pending.intent = None, "delete"
+
+
+async def tombstone_timeline(db, owner, record):
+    await scrub_timeline(db, owner, record)
+    generation, scope_generation = generations(owner, "timeline", record.scope)
+    add_change(db, owner, "playback_timeline", record.key, record.scope, generation, scope_generation, "delete", None, "timeline")
+    record.revision, record.generation, record.scope_generation = owner.revision, generation, scope_generation
+    record.base_revision, record.intent, record.payload = owner.revision, "delete", None
+
+
 @router.post("/push")
 async def push(request: Request, principal: Principal = Depends(journal_principal), db: AsyncSession = Depends(get_db)):
     body = await parse(request, Push)
     owner = await locked_owner(db, principal)
     operation_ids = {mutation.operationId for mutation in body.mutations}
     record_keys = {(mutation.entity, mutation.key) for mutation in body.mutations}
+    record_keys.update(("playback_session", timeline_identity(mutation.key)[0]) for mutation in body.mutations if mutation.entity == "playback_timeline")
     operations = {row.operation_id: row for row in (await db.execute(
         select(JournalOperation).where(JournalOperation.owner_id == owner.id, JournalOperation.operation_id.in_(operation_ids))
     )).scalars()}
     records = {(row.entity, row.key): row for row in (await db.execute(
         select(JournalRecord).where(JournalRecord.owner_id == owner.id, tuple_(JournalRecord.entity, JournalRecord.key).in_(record_keys))
     )).scalars()}
+    deleted_sessions = {mutation.key for mutation in body.mutations if mutation.entity == "playback_session" and mutation.intent == "delete"}
+    if deleted_sessions:
+        dependent = (await db.execute(select(JournalRecord).where(
+            JournalRecord.owner_id == owner.id, JournalRecord.entity == "playback_timeline",
+            or_(*(JournalRecord.key.like('["' + session_id + '",%') for session_id in deleted_sessions)),
+        ))).scalars()
+        records.update({(row.entity, row.key): row for row in dependent})
     fence_keys = set()
     for mutation in body.mutations:
         category = ENTITIES[mutation.entity]
@@ -239,6 +337,10 @@ async def push(request: Request, principal: Principal = Depends(journal_principa
             status = "stale_generation"
         elif record and record.scope != mutation.scope:
             status = "conflict"
+        elif mutation.entity == "playback_session" and mutation.intent != "delete" and record and record.intent != "delete" and record.payload and any(record.payload.get(field) != mutation.payload.get(field) for field in ("canonicalAnimeKey", "episodeKey", "editionKey")):
+            status = "conflict"
+        elif mutation.entity == "playback_timeline" and mutation.intent != "delete" and not timeline_parent_matches(mutation, records):
+            status = "conflict"
         elif record and mutation.baseRevision > record.revision:
             status = "conflict"
         elif record and mutation.entity in OBSERVATIONS and record.intent == mutation.intent and record.payload == mutation.payload:
@@ -265,6 +367,12 @@ async def push(request: Request, principal: Principal = Depends(journal_principa
                 db.add(record)
                 records[(mutation.entity, mutation.key)] = record
             record.scope, record.revision, record.generation, record.scope_generation, record.intent, record.payload, record.base_revision = mutation.scope, revision, generation, scope_generation, mutation.intent, mutation.payload, mutation.baseRevision
+            if mutation.entity == "playback_timeline" and mutation.intent == "delete":
+                await scrub_timeline(db, owner, record)
+            if mutation.entity == "playback_session" and mutation.intent == "delete":
+                for (entity, key), dependent in list(records.items()):
+                    if entity == "playback_timeline" and dependent.scope == mutation.scope and timeline_identity(key)[0] == mutation.key and dependent.intent != "delete":
+                        await tombstone_timeline(db, owner, dependent)
         operation = JournalOperation(owner_id=owner.id, operation_id=mutation.operationId, digest=digest, revision=revision, status=status)
         db.add(operation)
         operations[mutation.operationId] = operation
@@ -298,6 +406,15 @@ async def erase(request: Request, principal: Principal = Depends(journal_princip
         all_generations[body.category] = generation + 1
         owner.generations = all_generations
         generation += 1
+    if body.category == "history":
+        dependent_query = select(JournalRecord).where(JournalRecord.owner_id == owner.id, JournalRecord.entity == "playback_timeline")
+        if body.scope:
+            dependent_query = dependent_query.where(JournalRecord.scope == body.scope)
+        for dependent in (await db.execute(dependent_query)).scalars():
+            if dependent.intent == "delete":
+                await scrub_timeline(db, owner, dependent)
+            else:
+                await tombstone_timeline(db, owner, dependent)
     entities = [entity for entity, category in ENTITIES.items() if category == body.category]
     records = update(JournalRecord).where(JournalRecord.owner_id == owner.id, JournalRecord.entity.in_(entities))
     changes = update(JournalChange).where(JournalChange.owner_id == owner.id, JournalChange.category == body.category, JournalChange.entity != "erase")

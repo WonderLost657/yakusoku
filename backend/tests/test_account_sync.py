@@ -130,3 +130,43 @@ async def test_new_key_after_category_erase_uses_fence(client):
     assert (await client.post('/api/v1/account-sync/push', json=batch(stale))).json()['acknowledgements'][0]['status'] == 'conflict'
     fresh = mutation(key='recording_enabled', generation=1, baseRevision=marker['revision'])
     assert (await client.post('/api/v1/account-sync/push', json=batch(fresh))).json()['acknowledgements'][0]['status'] == 'applied'
+
+
+@pytest.mark.asyncio
+async def test_session_deletion_scrubs_timeline_without_timeline_consent(client, db_session):
+    import json
+    from test_account_sync_ytie_schema import session, timeline
+    item = session()
+    item_id, scope = item['playbackSessionId'], item['canonicalAnimeKey']
+    timeline_key = json.dumps([item_id, item['editionKey']], separators=(',', ':'))
+    session_mutation = mutation(entity='playback_session', key=item_id, scope=scope, payload=item)
+    timeline_mutation = mutation(entity='playback_timeline', key=timeline_key, scope=scope, payload=timeline())
+    assert (await client.post('/api/v1/account-sync/push', json=batch(timeline_mutation))).json()['acknowledgements'][0]['status'] == 'conflict'
+    assert (await client.post('/api/v1/account-sync/push', json=batch(session_mutation))).json()['acknowledgements'][0]['status'] == 'applied'
+    timeline_mutation['operationId'] = str(uuid4())
+    timeline_ack = (await client.post('/api/v1/account-sync/push', json=batch(timeline_mutation))).json()['acknowledgements'][0]
+    assert timeline_ack['status'] == 'applied'
+    delete = mutation(entity='playback_session', key=item_id, scope=scope, payload=None, intent='delete', baseRevision=1)
+    assert (await client.post('/api/v1/account-sync/push', json=batch(delete))).json()['acknowledgements'][0]['status'] == 'applied'
+    changes = (await client.get('/api/v1/account-sync/pull?categories=timeline')).json()['changes']
+    assert len(changes) == 2 and all(row['payload'] is None and row['intent'] == 'delete' for row in changes)
+    other = (await client.get('/api/v1/account-sync/pull?categories=timeline', headers={'x-test-user':'bob'})).json()
+    assert other['changes'] == []
+    stale = dict(timeline_mutation, operationId=str(uuid4()), baseRevision=timeline_ack['revision'])
+    assert (await client.post('/api/v1/account-sync/push', json=batch(stale))).json()['acknowledgements'][0]['status'] == 'conflict'
+
+
+@pytest.mark.asyncio
+async def test_history_erase_scrubs_dependent_timeline(client):
+    import json
+    from test_account_sync_ytie_schema import session, timeline
+    item = session()
+    scope = item['canonicalAnimeKey']
+    session_mutation = mutation(entity='playback_session', key=item['playbackSessionId'], scope=scope, payload=item)
+    timeline_key = json.dumps([item['playbackSessionId'], item['editionKey']], separators=(',', ':'))
+    timeline_mutation = mutation(entity='playback_timeline', key=timeline_key, scope=scope, payload=timeline())
+    assert (await client.post('/api/v1/account-sync/push', json=batch(session_mutation, timeline_mutation))).status_code == 200
+    erase = {'schemaVersion':1, 'operationId':str(uuid4()), 'category':'history', 'scope':scope, 'generation':0, 'scopeGeneration':0}
+    assert (await client.post('/api/v1/account-sync/erase', json=erase)).json()['status'] == 'applied'
+    page = (await client.get('/api/v1/account-sync/pull?categories=timeline')).json()['changes']
+    assert len(page) == 2 and all(row['payload'] is None and row['intent'] == 'delete' for row in page)
