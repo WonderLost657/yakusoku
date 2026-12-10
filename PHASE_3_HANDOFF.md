@@ -1,25 +1,43 @@
 # Phase 3 handoff
 
-Status: started; Viewing Intelligence is not implemented. Base: `8b190443d`.
+Base `8b190443d`. Existing scope is Phase 3 Viewing Intelligence.
 
-## Checklist
+- [x] Read Phase 1F and Phase 2 materials, YTIE storage, and approved 18 Viewing Stats Stitch reference.
+- [x] Replace the You-menu anime statistics destination. Add shared local date filters, analytics sections, title search and sort, content facet selection, and edition timelines.
+- [x] Add SQLDelight queries, metric definitions, observable invalidation, scoped in-memory report cache, and aggregate JSON/CSV export.
+- [x] Extend existing YTIE session checkpoints with bounded timestamped active windows. Keep imported data and legacy intervals readable.
+- [x] Pass 271 domain tests and 66 focused app tests. Verify signed ARM64 APK and SHA-256. The combined full-app run was terminated before completion.
+- [x] Refine ContentSense aggregates to selectable Titles / Episodes / Active time with per-measure denominators, and add a date-filtered per-title interaction panel.
+- [x] Upgrade an isolated Android 17 (API 37) emulator from Phase 2 and capture native screens using synthetic fixtures. Retest the calendar fix on the rebuilt APK.
+- [ ] Extend remaining partially supported metrics listed in PHASE_3_REPORT.md where genuine data permits.
 
-- [x] Inspect Git state, Phase 2 report, TasteRank handoff and relevant YTIE contracts.
-- [x] Add local-date to UTC boundary primitive and DST boundary tests (passed).
-- [ ] Audit every requested metric against data and approved Stitch reference (`design/stitch-final/reference-code/18-viewing-stats.html`).
-- [ ] Define metric registry and query contracts; implement bounded database aggregations.
-- [ ] Implement all analytics, filters, export, reactive invalidation and Compose interface.
-- [ ] Test deletion, privacy, regressions and workloads; benchmark and record conditions.
-- [ ] Capture device screenshots or document pending acceptance; build signed ARM64 debug APK and report hash.
+UI entry is `StatsTab` in You. Query layer is `viewing_intelligence.sq`, assembled by `ViewingIntelligence`. Unit calculations and metric contracts are in `ViewingMetrics.kt`. SQLDelight listens to the existing source tables. A database update drops the screen's six-entry report cache and cancels obsolete queries. No derived history survives a screen visit. Calendar bins split at local midnight. Historical session totals with both boundaries within range are shown separately from timestamped active activity.
 
-## Findings and next task
+Run domain tests, focused app tests, and `:app:assembleDebug` separately with `--max-workers=2`. Run one Gradle command at a time and avoid edits mid-build. Verify with:
 
-`YtieEventRepository` exposes paged playback sessions, edition-aware timelines and observable storage counts. `PlaybackSessionRecord` has active, media, pause, buffering and wall-clock totals, plus session timestamps. These totals alone do not establish how much activity occurred on either side of midnight or a filter boundary. Do not proportionally allocate them as measured activity. Watched intervals contain media positions and real-world duration but no UTC endpoints; pause and seek observations have UTC timestamps. Investigate raw event coverage before implementing temporal duration queries; show unavailable where exact allocation cannot be supported. Legacy history lacks reliable durations and must remain separate.
+```
+./gradlew --max-workers=2 :domain:test
+./gradlew --max-workers=2 :app:testDebugUnitTest \
+  --tests "eu.kanade.tachiyomi.data.ytie.YtieEngineAndStorageTest" \
+  --tests "eu.kanade.presentation.more.WatchHistoryGroupingTest" \
+  --tests "eu.kanade.tachiyomi.data.track.anilist.AnilistPlaybackTrackingTest" \
+  --tests "eu.kanade.tachiyomi.ui.library.LibraryProgressPreservationTest" \
+  --tests "eu.kanade.tachiyomi.ui.entries.anime.AnimeDetailsMetadataAndSourceTest" \
+  --tests "eu.kanade.tachiyomi.ui.stats.ViewingIntelligenceExportTest" \
+  --tests "eu.kanade.tachiyomi.data.viewing.ViewingContentWeightTest"
+./gradlew --max-workers=2 :app:assembleDebug
+```
 
-`EpisodeTimeline` is keyed by episode and edition; preserve this separation. Existing session deletion rebuilds the corresponding timeline and aggregate. Avoid a detached cache until deletion and recording invalidation are proven.
+The first focused run reproduced the known AniList fixture omission. The test fixture now provides its configured tracker, with the original assertions intact (`476891a55`). Native emulator uses the x86_64 APK. Deliver the separate ARM64 APK.
 
-Next: inspect SQLDelight session schema and interval timestamps, then define a metric registry with source, denominator, coverage, filters and missing-data treatment. Add indexed queries before wiring the UI. Existing anime statistics now label the library progress total as an estimate. The episode fields named totalSeconds and lastSecondSeen are stored in milliseconds by PlayerViewModel; do not convert them as seconds. The statistics screen still needs replacement. No instrumentation, export, benchmarks, APK, or visual verification has been performed in Phase 3.
+Benchmark command is `python3 docs/ytie/viewing-intelligence/benchmark.py`. Early benchmark caught a repeated sort in calendar preparation. The revised session-start query uses a composite index and keyset pages.
 
-Focused test: `./gradlew :domain:testDebugUnitTest --tests 'tachiyomi.domain.viewingintelligence.ViewingDateRangeTest' --quiet` (passed; initial JUnit 4 import failure corrected to JUnit Jupiter). No Phase 4 or 5 work started.
+The current signed APK, 18 native captures, metric definitions, denominators, and limitations are recorded in PHASE_3_REPORT.md. For remaining work, add per-title rating and behavioural overlays using the same indexed canonical-key path, completion trends, returning-interest sequences, and finer scene-level alignment where real annotations exist. Do not present an inferred scene or an interpolated duration as measured.
 
-`subscribeStorageStats()` currently observes the event count query, not playback-session changes directly. Do not rely on it alone for session checkpoint or deletion invalidation.
+Refinement notes for future work:
+
+- Content measures are `Titles`, `Episodes`, and `Active time`. The active-time denominator is the measured sum across annotated watched titles; titles without stored time are excluded and the coverage line states how many contributed. Do not silently treat missing time as zero.
+- The anime interaction panel reads up to 2,000 recent retained events for the canonical key, excludes imports, and intersects the selected range. If an event type is absent, show no value rather than inferring one.
+- Reliability rates use successful recorded terminal outcomes ÷ recorded terminal outcomes; source shares require ≥10 outcomes; latencies require exactly one beginning and one successful terminal per session in range.
+- Recommendation outcomes require a complete 24-hour follow-up window. Precision@K and similar ranking metrics remain unavailable without independent relevance labels.
+- The current taste profile is date-independent. Snapshots are real snapshots, not reconstructed history.
