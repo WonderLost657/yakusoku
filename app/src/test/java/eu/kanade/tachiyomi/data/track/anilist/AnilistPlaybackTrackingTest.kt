@@ -837,6 +837,7 @@ class AnilistPlaybackTrackingTest {
         coEvery { mockGetTracks.await(anime.id) } returns listOf(currentTrack)
 
         val trackerManager = mockk<TrackerManager>()
+        every { trackerManager.activeTracker() } returns anilist
         every { trackerManager.get(TrackerManager.ANILIST) } returns anilist
 
         val mockDelayedStore = mockk<DelayedAnimeTrackingStore>(relaxed = true)
