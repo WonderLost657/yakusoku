@@ -51,6 +51,12 @@ interface YtieEventRepository {
      */
     suspend fun getPlaybackSessionPage(limit: Int, offset: Int): List<PlaybackSessionRecord> = emptyList()
 
+    suspend fun getPlaybackSessionPageForAnime(
+        animeKey: String,
+        limit: Int,
+        offset: Int,
+    ): List<PlaybackSessionRecord> = emptyList()
+
     suspend fun getPlaybackSessionsForEpisode(episodeKey: String): List<PlaybackSessionRecord>
 
     suspend fun getTimelinesForAnime(canonicalAnimeKey: String): List<EpisodeTimeline>

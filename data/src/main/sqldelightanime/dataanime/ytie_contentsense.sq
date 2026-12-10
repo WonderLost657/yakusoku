@@ -410,3 +410,9 @@ SELECT * FROM cs_behaviour_evidence_attachments;
 
 countAttachments:
 SELECT count(*) FROM cs_behaviour_evidence_attachments;
+
+getAnimeProfilesByKeys:
+SELECT * FROM cs_anime_profiles WHERE canonical_anime_key IN :animeKeys;
+
+getAnimeLevelFeaturesByKeys:
+SELECT * FROM cs_content_features WHERE target_level = 'ANIME' AND canonical_anime_key IN :animeKeys;

@@ -11,6 +11,7 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonPrimitive
 import tachiyomi.data.handlers.anime.AnimeDatabaseHandler
+import tachiyomi.domain.ytie.model.ActiveViewingWindow
 import tachiyomi.domain.ytie.model.AnimeBehaviouralFeatures
 import tachiyomi.domain.ytie.model.EpisodeBehaviouralFeatures
 import tachiyomi.domain.ytie.model.EpisodeTimeline
@@ -249,6 +250,7 @@ class YtieEventRepositoryImpl(
                 isImported = if (session.isImported) 1L else 0L,
                 isIncomplete = if (session.isIncomplete) 1L else 0L,
                 incompleteReason = session.incompleteReason,
+                activeWindowsJson = session.activeViewingWindows.takeIf { it.isNotEmpty() }?.let { json.encodeToString(it) },
             )
 
             val existingTimeline = queries.getEpisodeTimelineByKeyAndEdition(
@@ -430,6 +432,18 @@ class YtieEventRepositoryImpl(
         if (limit <= 0) return emptyList()
         return handler.awaitList {
             ytie_behaviouralQueries.getPlaybackSessionPage(limit.toLong(), offset.coerceAtLeast(0).toLong())
+        }.map { it.toDomain() }
+    }
+
+    override suspend fun getPlaybackSessionPageForAnime(
+        animeKey: String,
+        limit: Int,
+        offset: Int,
+    ): List<PlaybackSessionRecord> {
+        if (limit <= 0) return emptyList()
+        val localId = animeKey.takeIf { it.startsWith("local_anime:") }?.substringAfter(':')?.toLongOrNull()
+        return handler.awaitList {
+            ytie_behaviouralQueries.getPlaybackSessionPageForAnime(animeKey, localId, limit.toLong(), offset.coerceAtLeast(0).toLong())
         }.map { it.toDomain() }
     }
 
@@ -981,6 +995,7 @@ class YtieEventRepositoryImpl(
                     isImported = if (updated.isImported) 1L else 0L,
                     isIncomplete = 1L,
                     incompleteReason = updated.incompleteReason,
+                    activeWindowsJson = updated.activeViewingWindows.takeIf { it.isNotEmpty() }?.let { json.encodeToString(it) },
                 )
                 affectedEditions.add(updated.episodeKey to updated.editionKey)
             }
@@ -1123,6 +1138,9 @@ class YtieEventRepositoryImpl(
             isImported = is_imported != 0L,
             isIncomplete = is_incomplete != 0L,
             incompleteReason = incomplete_reason,
+            activeViewingWindows = active_windows_json?.let {
+                runCatching { json.decodeFromString<List<ActiveViewingWindow>>(it) }.getOrNull()
+            }.orEmpty(),
         )
     }
 

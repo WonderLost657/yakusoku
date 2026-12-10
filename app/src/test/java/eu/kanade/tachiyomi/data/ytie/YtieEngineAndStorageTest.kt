@@ -814,6 +814,15 @@ class YtieEngineAndStorageTest {
         engine.endPlaybackSession(pb2, positionMs = 10_000L)
         engine.flush()
 
+        val analytics = database.viewing_intelligenceQueries
+        val all = analytics.overview(Long.MAX_VALUE, 0).executeAsOne()
+        assertEquals(2L, all.sessions)
+        assertEquals(1L, all.episodes_watched)
+        assertEquals(40_000L, all.active_ms)
+        val beforeFirstSessionEnds = analytics.overview(fakeUtc.get() - 15_000L, 0).executeAsOne()
+        assertEquals(1L, beforeFirstSessionEnds.sessions)
+        assertNull(beforeFirstSessionEnds.active_ms)
+
         assertEquals(2, repository.getTimelinesForEpisode(epKey).single().sessionCount)
         assertEquals(2, repository.getAnimeAggregate(animeKey)!!.playbackSessionCount)
         assertEquals(2, repository.getStorageStats().playbackSessionCount)
@@ -822,6 +831,8 @@ class YtieEngineAndStorageTest {
         engine.flush()
 
         val timeline = repository.getTimelinesForEpisode(epKey).single()
+        assertEquals(1L, analytics.overview(Long.MAX_VALUE, 0).executeAsOne().sessions)
+        assertEquals(10_000L, analytics.overview(Long.MAX_VALUE, 0).executeAsOne().active_ms)
         assertEquals(1, timeline.sessionCount)
         assertEquals(10_000L, timeline.activeWatchMs)
         assertEquals(1, repository.getAnimeAggregate(animeKey)!!.playbackSessionCount)

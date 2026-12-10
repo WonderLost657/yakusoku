@@ -199,7 +199,10 @@ internal data class HistoryAnimeGroup(
 object WatchHistoryScreen : Screen {
 
     @Composable
-    override fun Content() {
+    override fun Content() = HistoryContent()
+
+    @Composable
+    internal fun HistoryContent(initialAnimeKey: String? = null) {
         val navigator = LocalNavigator.currentOrThrow
         val context = LocalContext.current
         val scope = rememberCoroutineScope()
@@ -229,7 +232,7 @@ object WatchHistoryScreen : Screen {
         var sortAscending by remember { mutableStateOf(false) }
         var dateRange by remember { mutableStateOf(HistoryDateRange.ALL) }
         var filter by remember { mutableStateOf(HistoryFilter.ALL) }
-        var expandedAnime by remember { mutableStateOf<Set<String>>(emptySet()) }
+        var expandedAnime by remember { mutableStateOf(setOfNotNull(initialAnimeKey)) }
         var expandedEpisodes by remember { mutableStateOf<Set<String>>(emptySet()) }
         var expandedSessions by remember { mutableStateOf<Set<String>>(emptySet()) }
         var pendingSessionDelete by remember { mutableStateOf<HistoryRecord?>(null) }
@@ -245,7 +248,11 @@ object WatchHistoryScreen : Screen {
             loadError = null
             runCatching {
                 val rows = withContext(Dispatchers.IO) {
-                    ytieRepository.getPlaybackSessionPage(HISTORY_PAGE_SIZE, offset)
+                    if (initialAnimeKey == null) {
+                        ytieRepository.getPlaybackSessionPage(HISTORY_PAGE_SIZE, offset)
+                    } else {
+                        ytieRepository.getPlaybackSessionPageForAnime(initialAnimeKey, HISTORY_PAGE_SIZE, offset)
+                    }
                 }
                 val missingAnimeIds = rows.mapNotNull { it.localAnimeId }
                     .distinct()
@@ -303,7 +310,7 @@ object WatchHistoryScreen : Screen {
                 nowMs = nowMs,
                 ascending = sortAscending,
                 zoneId = ZoneId.systemDefault(),
-            )
+            ).filter { initialAnimeKey == null || initialAnimeKey == it.key }
         }
         val hasAnyHistory = sessions.isNotEmpty() || legacyHistory.isNotEmpty()
 

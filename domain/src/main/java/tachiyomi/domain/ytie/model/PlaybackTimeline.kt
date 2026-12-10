@@ -113,6 +113,10 @@ data class EpisodeTimeline(
     }
 }
 
+/** A positive-progress active interval measured by the monotonic clock. */
+@Serializable
+data class ActiveViewingWindow(val startUtcMs: Long, val endUtcMs: Long)
+
 @Serializable
 data class PlaybackSessionRecord(
     val playbackSessionId: String,
@@ -152,6 +156,7 @@ data class PlaybackSessionRecord(
     val isImported: Boolean = false,
     val isIncomplete: Boolean = false,
     val incompleteReason: String? = null,
+    val activeViewingWindows: List<ActiveViewingWindow> = emptyList(),
 )
 
 /**
@@ -168,6 +173,7 @@ class EpisodeTimelineReconstructor(
     private val maxReasonableJumpWithoutSeekMs: Long = DEFAULT_DISCONTINUITY_MS,
 ) {
     private val rawSegments = mutableListOf<WatchedInterval>()
+    private val activeMonoWindows = mutableListOf<Pair<Long, Long>>()
     private val pauseList = mutableListOf<PauseObservation>()
     private val seekList = mutableListOf<SeekObservation>()
 
@@ -277,6 +283,16 @@ class EpisodeTimelineReconstructor(
 
         if (mediaDelta > 0L) {
             val realDelta = computeBoundedRealDelta(mediaDelta, monoDelta)
+            if (monoDelta in 1L..5_000L && realDelta == monoDelta &&
+                mediaDelta <= monoDelta * currentSpeed + duplicateCallbackJitterMs
+            ) {
+                val previous = activeMonoWindows.lastOrNull()
+                if (previous?.second == segLastMono) {
+                    activeMonoWindows[activeMonoWindows.lastIndex] = previous.first to monotonicMs
+                } else if (activeMonoWindows.size < 4096) {
+                    activeMonoWindows.add(segLastMono to monotonicMs)
+                }
+            }
             activeSegmentLastMediaMs = clampedPos
             activeSegmentLastMonoMs = monotonicMs
             activeSegmentRealMs += realDelta
@@ -440,6 +456,11 @@ class EpisodeTimelineReconstructor(
         }
         return consolidateIntervals(combined, mergeAdjacentGapMs)
     }
+
+    fun snapshotActiveViewingWindows(sessionUtcMs: Long, sessionMonotonicMs: Long): List<ActiveViewingWindow> =
+        activeMonoWindows.map { (start, end) ->
+            ActiveViewingWindow(sessionUtcMs + (start - sessionMonotonicMs), sessionUtcMs + (end - sessionMonotonicMs))
+        }
 
     fun snapshotPauses(): List<PauseObservation> = pauseList.toList()
 

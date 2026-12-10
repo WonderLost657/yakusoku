@@ -1,0 +1,173 @@
+overview:
+SELECT count(*) AS sessions,
+       count(DISTINCT CASE WHEN active_watch_ms > 0 THEN coalesce(canonical_anime_key, 'local_anime:' || local_anime_id) END) AS anime_watched,
+       count(DISTINCT CASE WHEN active_watch_ms > 0 THEN episode_key END) AS episodes_watched,
+       count(DISTINCT CASE WHEN active_watch_ms > 0 AND completion_state = 'COMPLETED'
+                           AND ended_at_utc < :endUtc THEN episode_key END) AS episodes_completed,
+       count(CASE WHEN completion_state = 'PARTIAL' THEN 1 END) AS partial_sessions,
+       count(CASE WHEN is_incomplete != 0 THEN 1 END) AS incomplete_sessions,
+       count(CASE WHEN active_watch_ms > 0 AND ended_at_utc < :endUtc THEN 1 END) AS duration_samples,
+       sum(CASE WHEN ended_at_utc < :endUtc THEN active_watch_ms END) AS active_ms,
+       sum(CASE WHEN ended_at_utc < :endUtc THEN media_consumed_ms END) AS media_ms,
+       sum(CASE WHEN ended_at_utc < :endUtc THEN paused_ms END) AS paused_total,
+       sum(CASE WHEN ended_at_utc < :endUtc THEN buffering_ms END) AS buffering_total,
+       sum(CASE WHEN ended_at_utc < :endUtc THEN wall_clock_ms END) AS wall_total,
+       sum(CASE WHEN ended_at_utc < :endUtc AND active_watch_ms > 0 THEN buffering_ms END) AS viewed_buffering_ms
+FROM ytie_playback_sessions
+WHERE started_at_utc >= :startUtc AND started_at_utc < :endUtc AND is_imported = 0;
+
+legacyOnly:
+SELECT count(*)
+FROM animehistory h
+WHERE h.last_seen > 0 AND NOT EXISTS (
+    SELECT 1 FROM ytie_playback_sessions s
+    WHERE s.local_episode_id = h.episode_id AND s.is_imported = 0
+);
+
+sessionStartsPage:
+SELECT started_at_utc, playback_session_id
+FROM ytie_playback_sessions
+WHERE started_at_utc >= :afterUtc AND started_at_utc < :endUtc
+  AND is_imported = 0 AND active_watch_ms > 0
+  AND (started_at_utc != :afterUtc OR playback_session_id > :afterId)
+ORDER BY started_at_utc, playback_session_id LIMIT :pageSize;
+
+animeRows:
+SELECT coalesce(s.canonical_anime_key, 'local_anime:' || s.local_anime_id) AS anime_key,
+       min(a._id) AS anime_id, min(a.title) AS title,
+       count(*) AS sessions,
+       count(DISTINCT s.episode_key) AS episodes,
+       count(DISTINCT CASE WHEN s.completion_state = 'COMPLETED'
+                           AND s.ended_at_utc < :endUtc THEN s.episode_key END) AS completed,
+       sum(CASE WHEN s.ended_at_utc < :endUtc THEN s.active_watch_ms END) AS active_ms,
+       min(s.started_at_utc) AS first_start, max(s.started_at_utc) AS last_start
+FROM ytie_playback_sessions s LEFT JOIN animes a ON a._id = s.local_anime_id
+WHERE s.started_at_utc >= :startUtc AND s.started_at_utc < :endUtc
+  AND s.is_imported = 0 AND s.active_watch_ms > 0
+  AND (s.canonical_anime_key IS NOT NULL OR s.local_anime_id IS NOT NULL)
+GROUP BY anime_key ORDER BY active_ms DESC, anime_key;
+
+episodeRows:
+SELECT s.episode_key, s.edition_key, min(e.name) AS title,
+       count(*) AS sessions, max(s.started_at_utc) AS last_start
+FROM ytie_playback_sessions s LEFT JOIN episodes e ON e._id = s.local_episode_id
+WHERE s.started_at_utc >= :startUtc AND s.started_at_utc < :endUtc AND s.is_imported = 0
+  AND coalesce(s.canonical_anime_key, 'local_anime:' || s.local_anime_id) = :animeKey
+  AND s.active_watch_ms > 0
+GROUP BY s.episode_key, s.edition_key ORDER BY last_start DESC, s.episode_key, s.edition_key;
+
+episodeSessions:
+SELECT s.* FROM ytie_playback_sessions s
+WHERE s.episode_key = :episodeKey AND s.edition_key = :editionKey
+  AND s.started_at_utc >= :startUtc AND s.started_at_utc < :endUtc AND s.is_imported = 0
+  AND coalesce(s.canonical_anime_key, 'local_anime:' || s.local_anime_id) = :animeKey
+ORDER BY s.started_at_utc DESC, s.playback_session_id LIMIT :pageSize OFFSET :offset;
+
+streamCounts:
+SELECT selected_language, selected_quality, last_speed, source_id, count(*) AS sessions
+FROM ytie_playback_sessions
+WHERE started_at_utc >= :startUtc AND started_at_utc < :endUtc
+  AND is_imported = 0 AND active_watch_ms > 0
+GROUP BY selected_language, selected_quality, last_speed, source_id;
+
+eventCounts:
+SELECT event_type, count(*) AS observations
+FROM ytie_events
+WHERE occurred_at_utc >= :startUtc AND occurred_at_utc < :endUtc AND is_imported = 0
+GROUP BY event_type;
+
+sourceOutcomes:
+SELECT source_id, event_type, count(*) AS observations
+FROM ytie_events
+WHERE occurred_at_utc >= :startUtc AND occurred_at_utc < :endUtc AND is_imported = 0
+  AND event_type IN ('STREAM_RESOLUTION_SUCCEEDED', 'STREAM_RESOLUTION_FAILED')
+GROUP BY source_id, event_type;
+
+eventWindow:
+SELECT count(*) AS events, min(occurred_at_utc) AS first_event, max(occurred_at_utc) AS last_event
+FROM ytie_events;
+
+appSessionStarts:
+SELECT count(*) FROM ytie_app_sessions WHERE started_at_utc >= :startUtc AND started_at_utc < :endUtc;
+
+currentLibrary:
+SELECT count(*) FROM animes WHERE favorite = 1;
+
+timelineCount:
+SELECT count(*) FROM ytie_episode_timelines;
+
+medianActive:
+SELECT avg(active_watch_ms) FROM (
+    SELECT active_watch_ms FROM ytie_playback_sessions
+    WHERE started_at_utc >= :startUtc AND started_at_utc < :endUtc
+      AND ended_at_utc < :endUtc AND is_imported = 0 AND active_watch_ms > 0
+    ORDER BY active_watch_ms
+    LIMIT :sampleSize OFFSET :sampleOffset
+);
+
+changes:
+SELECT EXISTS (SELECT 1 FROM ytie_playback_sessions)
+    OR EXISTS (SELECT 1 FROM ytie_events)
+    OR EXISTS (SELECT 1 FROM ytie_app_sessions)
+    OR EXISTS (SELECT 1 FROM ytie_episode_timelines)
+    OR EXISTS (SELECT 1 FROM animehistory)
+    OR EXISTS (SELECT 1 FROM animes)
+    OR EXISTS (SELECT 1 FROM episodes)
+    OR EXISTS (SELECT 1 FROM tf_profiles)
+    OR EXISTS (SELECT 1 FROM cs_anime_profiles)
+    OR EXISTS (SELECT 1 FROM cs_content_features);
+
+timedSessionPage:
+SELECT playback_session_id, started_at_utc, active_windows_json
+FROM ytie_playback_sessions
+WHERE started_at_utc < :endUtc
+  AND (ended_at_utc IS NULL OR ended_at_utc >= :startUtc)
+  AND is_imported = 0 AND active_windows_json IS NOT NULL
+  AND started_at_utc >= :afterUtc
+  AND (started_at_utc != :afterUtc OR playback_session_id > :afterId)
+ORDER BY started_at_utc, playback_session_id LIMIT :pageSize;
+
+timedOutcomes:
+SELECT s.playback_session_id, s.app_session_id, min(s.occurred_at_utc) AS first_utc,
+       e.event_type AS outcome_type, min(s.elapsed_realtime_ms) AS from_ms,
+       max(e.elapsed_realtime_ms) AS to_ms
+FROM ytie_events s JOIN ytie_events e
+  ON e.playback_session_id = s.playback_session_id AND e.app_session_id = s.app_session_id
+WHERE s.event_type = :startType AND e.event_type = :endType
+  AND s.occurred_at_utc >= :startUtc AND s.occurred_at_utc < :endUtc
+  AND e.occurred_at_utc >= :startUtc AND e.occurred_at_utc < :endUtc
+  AND s.is_imported = 0 AND e.is_imported = 0
+GROUP BY s.playback_session_id, s.app_session_id, e.event_type
+HAVING count(*) = 1 AND to_ms >= from_ms
+ORDER BY first_utc DESC LIMIT 10001;
+
+episodeRewatches:
+SELECT count(*) FROM ytie_playback_sessions s
+WHERE s.started_at_utc >= :startUtc AND s.started_at_utc < :endUtc
+  AND s.is_imported = 0 AND s.ended_at_utc < :endUtc AND s.active_watch_ms > 0
+  AND (s.media_consumed_ms >= 60000 OR s.media_consumed_ms >= s.episode_duration_ms * 0.2)
+  AND EXISTS (
+      SELECT 1 FROM ytie_playback_sessions previous
+      WHERE previous.episode_key = s.episode_key AND previous.edition_key = s.edition_key
+        AND previous.started_at_utc < s.started_at_utc AND previous.ended_at_utc <= s.started_at_utc
+        AND previous.completion_state = 'COMPLETED' AND previous.is_imported = 0
+        AND previous.active_watch_ms > 0
+  );
+
+storedEditionCoverage:
+SELECT sum(unique_coverage_ms) AS coverage_ms,
+       avg(CASE WHEN episode_duration_ms > 0 THEN min(1.0, (1.0 * unique_coverage_ms) / episode_duration_ms) END) AS mean_coverage,
+       count(CASE WHEN episode_duration_ms > 0 THEN 1 END) AS duration_samples
+FROM ytie_episode_timelines
+WHERE is_imported = 0 AND session_count > 0;
+
+detailEventsPage:
+SELECT _id, event_type, origin_screen, payload_json FROM ytie_events
+WHERE occurred_at_utc >= :startUtc AND occurred_at_utc < :endUtc AND is_imported = 0
+  AND event_type = 'DETAILS_VISIT_END' AND _id > :afterId
+ORDER BY _id LIMIT :pageSize;
+
+storedSessionCounts:
+SELECT count(*) AS all_sessions,
+       count(CASE WHEN is_incomplete != 0 THEN 1 END) AS incomplete_sessions
+FROM ytie_playback_sessions;

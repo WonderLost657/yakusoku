@@ -40,6 +40,8 @@ import tachiyomi.domain.tastefusion.model.TasteFusionProfile
 import tachiyomi.domain.tastefusion.repository.TasteFusionRepository
 import tachiyomi.domain.tastefusion.service.TasteFusionEngine
 import tachiyomi.domain.tastefusion.service.TasteFusionInput
+import tachiyomi.domain.tasterank.ml.ArtifactValidationResult
+import tachiyomi.domain.tasterank.ml.ModelArtifactValidator
 import tachiyomi.domain.tasterank.ml.SerializedModelArtifact
 import tachiyomi.domain.tasterank.model.CandidateLanguageMetadata
 import tachiyomi.domain.tasterank.model.CandidateWatchStatus
@@ -94,6 +96,15 @@ class TasteRankCoordinator(
     fun setOptionalModelArtifact(artifact: SerializedModelArtifact?) {
         optionalModelArtifact = artifact
         cache.invalidateAll()
+    }
+
+    internal fun learnedRankingStatus(): Pair<String, Int?> {
+        val artifact = optionalModelArtifact ?: return "No model artifact loaded" to null
+        val validity = ModelArtifactValidator.validate(artifact, requireProductionGate = true)
+        return when (validity) {
+            is ArtifactValidationResult.Valid -> "Artifact passed production validation" to artifact.genuineLabelCount
+            is ArtifactValidationResult.Invalid -> "Artifact did not pass production validation" to null
+        }
     }
 
     fun invalidateCache() = cache.invalidateAll()

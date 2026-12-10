@@ -208,6 +208,19 @@ class ContentSenseRepositoryImpl(
         }
     }
 
+    override suspend fun getAnimeProfiles(animeKeys: List<String>): List<AnimeContentProfile> = handler.await {
+        val queries = ytie_contentsenseQueries
+        animeKeys.distinct().chunked(256).flatMap { batch ->
+            val features = queries.getAnimeLevelFeaturesByKeys(batch).executeAsList().groupBy { it.canonical_anime_key }
+            queries.getAnimeProfilesByKeys(batch).executeAsList().map { row ->
+                row.toDomain(
+                    CanonicalAnimeIdentity(canonicalAnimeKey = row.canonical_anime_key),
+                    features[row.canonical_anime_key].orEmpty().map { it.toDomain() },
+                )
+            }
+        }
+    }
+
     override suspend fun getAllAnimeProfiles(): List<AnimeContentProfile> {
         return getAllAnimeProfilesWithFeatures()
     }

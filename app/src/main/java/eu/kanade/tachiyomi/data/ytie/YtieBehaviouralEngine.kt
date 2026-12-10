@@ -2095,6 +2095,11 @@ class YtieBehaviouralEngine(
             isImported = false,
             isIncomplete = rec.hasIncompleteObservation,
             incompleteReason = rec.incompleteReason,
+            activeViewingWindows = if (kotlin.math.abs(nowUtcMs() - (s.startedUtcMs + mono - s.startedMonoMs)) <= 5_000L) {
+                rec.snapshotActiveViewingWindows(s.startedUtcMs, s.startedMonoMs)
+            } else {
+                emptyList()
+            },
         )
     }
 
