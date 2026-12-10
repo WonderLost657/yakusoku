@@ -1,6 +1,6 @@
 # projectmem - yakusoku-repo
 
-_Last updated: 2026-12-09_
+_Last updated: 2026-12-10_
 
 ## Project purpose
 **Yakusoku** combines high-performance native streaming, deterministic franchise graph ordering, instant season switching, an intelligent recommendation engine, and a fluid, cinematic Material3 design.
@@ -10,6 +10,7 @@ _Last updated: 2026-12-09_
   - Partial attempt: Require unique exact server and title match; player success callback and settings remain unfinished.
   - Partial attempt: Added MPV file-loaded confirmation and settings; debug build exposed nullable episode ID compile errors.
   - Partial attempt: Added settings and MPV file-loaded persistence; debug build and 12 selector tests pass, device playback unverified.
+- [DONE] #0012 ViewingDateRangeTest fails to compile with JUnit 4 imports [domain/src/test/java/tachiyomi/domain/viewingintelligence/ViewingDateRangeTest.kt] (fixed)
 - [DONE] #0011 Player timeline appends chapter markers twice, including when no synthetic zero marker is needed. [app/src/main/java/eu/kanade/tachiyomi/ui/player/controls/components/SeekBar.kt] (fixed)
 - [DONE] #0010 Final route and Schedule tests flagged the new Today label and Settings layout assumptions. Review failures against rendered semantics. [app/src/test/java/eu/kanade/presentation/schedule/CompactScheduleTest.kt] (fixed)
 - [DONE] #0009 Selected player controls use white on light lavender, below non-text contrast requirements. [app/src/main/java/eu/kanade/tachiyomi/ui/player/controls/MiddlePlayerControls.kt] (fixed)
@@ -19,8 +20,7 @@ _Last updated: 2026-12-09_
 - [DONE] #0005 Library progress regression fixture still passes the removed download filter dependencies to AnimeLibraryScreenModel. [app/src/test/java/eu/kanade/tachiyomi/ui/library/LibraryProgressPreservationTest.kt:59] (fixed)
 - [DONE] #0004 Player title always displays SUB, including English dub and unclassified streams. [app/src/main/java/eu/kanade/tachiyomi/ui/player/controls/TopLeftPlayerControls.kt] (fixed)
 - [DONE] #0003 Anime Details CTA can offer playback with no unseen episode, and tablet label can name a different episode than playback. [app/src/main/java/eu/kanade/presentation/entries/anime/AnimeScreen.kt] (fixed)
-- [DONE] #0002 Anime Details episode rows omit downloaded state and download controls [app/src/main/java/eu/kanade/presentation/entries/anime/AnimeScreen.kt] (fixed)
-- ...and 3 older fixed issues not shown (`pjm search`, or `get_issue(issue_id)` via MCP)
+- ...and 4 older fixed issues not shown (`pjm search`, or `get_issue(issue_id)` via MCP)
 
 ## Decisions
 - Redesign stream selection as grouped radio rows with plain metadata, preserving stream selection and playback logic. [app/src/main/java/eu/kanade/tachiyomi/ui/player/controls/components/dialogs/StreamSelectorDialog.kt]
@@ -47,18 +47,18 @@ _Last updated: 2026-12-09_
 - `app/src/main/java/eu/kanade/presentation/home/HomeComponents.kt`
 - `app/src/main/java/eu/kanade/presentation/entries/anime/components/AnimeInfoHeader.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/ui/discovery/DiscoveryScreenModel.kt`
-- `app/src/test/java/eu/kanade/tachiyomi/ui/home/HomeScreenModelTest.kt`
 - `app/src/test/java/eu/kanade/tachiyomi/ui/discovery/DiscoveryScreenModelTest.kt`
 - `app/src/main/java/eu/kanade/presentation/schedule/ScheduleComponents.kt`
+- `app/src/test/java/eu/kanade/tachiyomi/ui/home/HomeScreenModelTest.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/ui/player/controls/components/dialogs/PlayerEpisodeDrawer.kt`
 - `app/src/test/java/eu/kanade/tachiyomi/ui/search/SearchScreenModelTest.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/ui/search/SearchTab.kt`
 - `app/src/test/java/eu/kanade/tachiyomi/ui/search/FranchiseGroupingReliabilityTest.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/ui/discovery/DiscoveryTab.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/ui/home/HomeScreenModel.kt`
-- `app/src/test/java/eu/kanade/tachiyomi/ui/library/LibraryProgressPreservationTest.kt`
-- `app/src/test/java/eu/kanade/presentation/more/settings/screen/account/SettingsNavigationTest.kt`
 - `app/src/main/java/eu/kanade/presentation/more/settings/screen/SettingsMainScreen.kt`
+- `app/src/test/java/eu/kanade/presentation/more/settings/screen/account/SettingsNavigationTest.kt`
+- `app/src/test/java/eu/kanade/tachiyomi/ui/library/LibraryProgressPreservationTest.kt`
 
 ## Open questions
 - None logged yet.
