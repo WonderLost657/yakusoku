@@ -141,7 +141,7 @@ private fun OverviewSection(
             )
             MetricCell(
                 value = watchDuration,
-                label = stringResource(AYMR.strings.label_watched_duration),
+                label = "Library progress estimate",
                 modifier = Modifier.weight(1f),
             )
             MetricCell(

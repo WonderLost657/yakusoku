@@ -18,6 +18,8 @@ Status: started; Viewing Intelligence is not implemented. Base: `8b190443d`.
 
 `EpisodeTimeline` is keyed by episode and edition; preserve this separation. Existing session deletion rebuilds the corresponding timeline and aggregate. Avoid a detached cache until deletion and recording invalidation are proven.
 
-Next: inspect SQLDelight session schema and interval timestamps, then define a metric registry with source, denominator, coverage, filters and missing-data treatment. Add indexed queries before wiring the UI. Existing statistics are still unchanged. No instrumentation, export, benchmarks, APK, or visual verification has been performed in Phase 3.
+Next: inspect SQLDelight session schema and interval timestamps, then define a metric registry with source, denominator, coverage, filters and missing-data treatment. Add indexed queries before wiring the UI. Existing anime statistics now label the library progress total as an estimate. The episode fields named totalSeconds and lastSecondSeen are stored in milliseconds by PlayerViewModel; do not convert them as seconds. The statistics screen still needs replacement. No instrumentation, export, benchmarks, APK, or visual verification has been performed in Phase 3.
 
 Focused test: `./gradlew :domain:testDebugUnitTest --tests 'tachiyomi.domain.viewingintelligence.ViewingDateRangeTest' --quiet` (passed; initial JUnit 4 import failure corrected to JUnit Jupiter). No Phase 4 or 5 work started.
+
+`subscribeStorageStats()` currently observes the event count query, not playback-session changes directly. Do not rely on it alone for session checkpoint or deletion invalidation.
