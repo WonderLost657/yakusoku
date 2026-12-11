@@ -1,6 +1,6 @@
 # Component migration inventory
 
-Stage B established the shared foundation. Stage C now applies it to Home, Explore, Search and Anime Details while keeping production routes intact.
+Stage B established the shared foundation. Stage C applied it to Home, Explore, Search and Anime Details, and Stage D applies it to Library, Schedule and the anime category screen, keeping production routes intact.
 
 | Area | Reuse | Extend | Replace only if needed |
 |---|---|---|---|
@@ -12,6 +12,8 @@ Stage B established the shared foundation. Stage C now applies it to Home, Explo
 | Home and discovery | `AnimeHeroBanner`, `ContinueWatchingRail`, `PickedForYourTasteSection`, `ExploreEditorialFeed`, existing screen models | Continue Watching card opens Details and explicit Resume starts playback; recommendation copy names current ranking context; remove repeated cards for short feeds | Keep recommendation ranking and attribution contracts unchanged |
 | Details and sources | `AnimeInfoBox`, `AnimePlayResumeHeroButton`, `AnimeSourcePicker`, existing episode list and screen model | Add compact poster/title composition; raise source row target to 56 dp | Keep source matching, episode reconciliation and playback routing in screen model |
 | Episodes and playback | `AnimeEpisodeListItem`, `CinematicEpisodeCard`, existing player panels and MPV controls | Tune visual/accessibility contracts in Stage E while retaining every MPV callback | No playback-control redesign in Stage B |
+| Library and collections | `LibraryToolbar`, `LibraryTabs`, `AnimeLibraryEmptyState`, `AnimeCategoryScreen`, existing category/filter/sort/selection state and callbacks | Screen heading typography, `selected_count` string, `CinematicEmptyState` for empty library and empty category with a create action | Keep toolbar height (64 dp bar / 88 dp top inset), categories, filters, selection and progress untouched; shared manga/anime rows and FAB stay as-is |
+| Schedule | `ScheduleHeader`, `ScheduleDayTabs`, `ScheduleSectionHeader`, `ScheduleEpisodeContent`, `ScheduleScreenModel` | `CinematicFilterChip` filters (same English labels), tokenized date/episode headings, localized week navigation and empty-day copy | No change to per-date cache, 7-day window, timezone math, countdowns or YTIE instrumentation |
 | Adaptive layout | `isMediumWidthWindow`, `isExpandedWidthWindow`, new `recommendedContentMaxWidth` | Apply content bounds and rail behavior in Stage G | Keep five primary destinations and saved navigation stacks |
 | Analytics | Existing statistics charts and calculations | Add reusable chart primitives only where current chart code benefits | Never change metric definitions or denominators |
 

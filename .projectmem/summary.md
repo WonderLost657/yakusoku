@@ -1,6 +1,6 @@
 # projectmem - yakusoku-repo
 
-_Last updated: 2026-12-11_
+_Last updated: 2026-12-12_
 
 ## Project purpose
 **Yakusoku** combines high-performance native streaming, deterministic franchise graph ordering, instant season switching, an intelligent recommendation engine, and a fluid, cinematic Material3 design.
@@ -54,6 +54,7 @@ _Last updated: 2026-12-11_
 - Stage A defines Cinematic Noir v2 as restrained Obsidian/Graphite/Champagne with semantic contrast roles, 4 dp spacing, bounded artwork treatment and separate inspectable screen anchors; production implementation waits for user approval. [docs/design/cinematic-noir-evolution/DESIGN_SYSTEM_V2.md]
 - Stage B maps Cinematic Noir v2 through explicit semantic roles and additive shape tokens; preserve legacy surface aliases to limit broad screen changes.
 - Continue Watching card opens Anime Details; visible Resume episode button starts playback. Explore labels recommendations by their real ranking context.
+- Stage D applies Cinematic Noir v2 to Library, Schedule and the anime category screen as chrome, empty states and Schedule composition only, keeping every category, filter, selection, progress, timezone and instrumentation contract; no grid/row layout rewrite. [docs/design/cinematic-noir-evolution/STAGE_D_REPORT.md]
 
 ## Notes
 - Phase 5.1 is in progress: personalization navigation and statistics overview were refactored; full parity and native visual review remain pending. [PHASE_5_1_REPORT.md]
@@ -66,6 +67,8 @@ _Last updated: 2026-12-11_
 - New feature: feat(home): open anime details from continue watching [app/src/main/java/eu/kanade/presentation/home/HomeComponents.kt]
 - New feature: feat(discovery): label explore sections by real recommendation context [app/src/main/java/eu/kanade/tachiyomi/ui/discovery/DiscoveryComponents.kt]
 - New feature: feat(details): poster beside title and 56 dp source rows [app/src/main/java/eu/kanade/presentation/entries/anime/AnimeScreen.kt]
+- Stage D verification: `:app:compileDebugKotlin` passes; DestinationHeader, HeaderOwnershipWiring, CompactSchedule, AnimeLibrarySettingsRedesign, LibraryProgressPreservation and ScheduleScreenModel tests pass; ARM64 debug APK signed with SHA-256 `02592e4b5b09bb1760e6b0cdebd882354106599c6d92b3f5ed7fd20e3434b9c1`. `SavedLibraryUiTest.continueWatchingKeepsResumeActionAndProgressWithoutHistoryLink` fails on a clean tree too, so it is a pre-existing fixture issue. Native Library and Schedule captures were taken on the API 37 emulator; a full interaction matrix is still manual. [docs/design/cinematic-noir-evolution/STAGE_D_REPORT.md]
+- gotcha: the emulator launcher and System UI raised ANR dialogs during Stage D captures; traces point at `nexuslauncher`/`systemui`, not Yakusoku. Do not treat emulator startup instability as an app ANR without an app trace.
 
 ## Key files
 - `app/src/main/java/eu/kanade/tachiyomi/ui/entries/anime/AnimeScreenModel.kt`
@@ -80,6 +83,10 @@ _Last updated: 2026-12-11_
 - `app/src/main/java/eu/kanade/tachiyomi/ui/player/PlayerViewModel.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/data/tastefusion/TasteFusionPipeline.kt`
 - `app/src/main/java/eu/kanade/presentation/theme/CinematicTokens.kt`
+- `app/src/main/java/eu/kanade/presentation/library/components/LibraryToolbar.kt`
+- `app/src/main/java/eu/kanade/tachiyomi/ui/schedule/ScheduleTab.kt`
+- `app/src/main/java/eu/kanade/presentation/schedule/ScheduleComponents.kt`
+- `app/src/main/java/eu/kanade/presentation/category/AnimeCategoryScreen.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/data/viewing/ViewingIntelligence.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/ui/home/HomeScreen.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/ui/search/SearchScreenModel.kt`
