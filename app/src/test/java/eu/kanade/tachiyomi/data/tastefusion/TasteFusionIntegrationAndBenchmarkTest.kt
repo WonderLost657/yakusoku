@@ -15,6 +15,8 @@ import eu.kanade.tachiyomi.data.ytie.YtieBehaviouralEngine
 import eu.kanade.tachiyomi.data.ytie.YtiePreferences
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
+import tachiyomi.domain.behavioursense.model.PreferenceCorrectionKind
+import tachiyomi.domain.behavioursense.model.PreferenceCorrectionRecord
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -265,6 +267,29 @@ class TasteFusionIntegrationAndBenchmarkTest {
         ytieEngine.clearAllData()
         assertNull(tfRepo.getProfile())
         assertTrue("genre.horror" in tfRepo.getExplicitPreferences().hardExcludedFeatureIds)
+    }
+
+    @Test
+    fun `inferred corrections can be cleared without removing title-specific feedback`() = runBlocking {
+        val feature = "genre.horror"
+        bsRepo.saveCorrection(
+            PreferenceCorrectionRecord("title-feedback", PreferenceCorrectionKind.ENJOYED_ANIME, "anilist:99", createdAtUtcMs = fakeUtc.get()),
+        )
+        tfPipeline.rejectInferredFeature(feature)
+        assertTrue(feature in tfRepo.getExplicitPreferences().rejectedInferredFeatures)
+        assertEquals(2, bsRepo.getAllActiveCorrections().size)
+
+        tfPipeline.clearInferredFeatureCorrection(feature)
+        assertFalse(feature in tfRepo.getExplicitPreferences().rejectedInferredFeatures)
+        assertEquals(listOf("title-feedback"), bsRepo.getAllActiveCorrections().map { it.correctionId })
+
+        tfPipeline.confirmInferredFeature(feature)
+        assertTrue(feature in tfRepo.getExplicitPreferences().confirmedInferredFeatureIds)
+        tfPipeline.clearInferredFeatureCorrection(feature)
+        assertFalse(feature in tfRepo.getExplicitPreferences().confirmedInferredFeatureIds)
+        tfPipeline.setExplicitFeaturePolarity(feature, ExplicitPreferencePolarity.PREFERRED)
+        tfPipeline.clearInferredFeatureCorrection(feature)
+        assertFalse(feature in tfRepo.getExplicitPreferences().preferredFeatureIds)
     }
 
     @Test

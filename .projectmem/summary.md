@@ -6,8 +6,8 @@ _Last updated: 2026-12-11_
 **Yakusoku** combines high-performance native streaming, deterministic franchise graph ordering, instant season switching, an intelligent recommendation engine, and a fluid, cinematic Material3 design.
 
 ## Recent issues
-- [OPEN] #0034 Phase 5.1 x86_64 emulator app launch reports ANR after cold boot; native visual verification blocked pending retry [PHASE_5_1_REPORT.md] (open)
-  - Failed attempt: Retried app launch after emulator cold boot and Gradle completion; UI automation still returned a null root. [PHASE_5_1_REPORT.md]
+- [OPEN] #0036 Inferred preference rows expose spoiler-sensitive feature names before the reveal action [app/src/main/java/eu/kanade/presentation/more/PersonalizationSettingsScreen.kt:879] (open)
+  - Partial attempt: Replaced spoiler-sensitive inferred row names with a neutral label until explicitly revealed. [app/src/main/java/eu/kanade/presentation/more/PersonalizationSettingsScreen.kt]
 - [OPEN] #0032 TasteFusion profile save persists merged library and legacy feedback as explicit preferences, obscuring sync provenance [data/src/main/java/tachiyomi/data/tastefusion/TasteFusionRepositoryImpl.kt:108] (open)
   - Partial attempt: Deferred: merged explicit preferences come from user gestures that sync as separate personalization records, and derived taste snapshots remain disabled, so Phase 4 does not expose obscured provenance. Revisit before enabling snapshot/model transport. [data/src/main/java/tachiyomi/data/tastefusion/TasteFusionPipeline.kt]
 - [OPEN] #0027 YTIE account sync requires verified transaction-level reconstruction and separately gated timeline payloads before enablement [app/src/main/java/eu/kanade/tachiyomi/data/accountsync/YtieSessionSyncProjection.kt] (open)
@@ -21,17 +21,17 @@ _Last updated: 2026-12-11_
   - Partial attempt: Require unique exact server and title match; player success callback and settings remain unfinished.
   - Partial attempt: Added MPV file-loaded confirmation and settings; debug build exposed nullable episode ID compile errors.
   - Partial attempt: Added settings and MPV file-loaded persistence; debug build and 12 selector tests pass, device playback unverified.
+- [DONE] #0038 Advanced personalization resets inferred profile immediately without confirmation [app/src/main/java/eu/kanade/presentation/more/PersonalizationSettingsScreen.kt] (fixed)
+- [DONE] #0037 Inferred preference Clear action does not clear confirmation or rejection watermarks [app/src/main/java/eu/kanade/presentation/more/PersonalizationSettingsScreen.kt:985] (fixed)
+- [DONE] #0035 Statistics overview chart gives unequal date gaps equal spacing and calendar rows do not align to weekdays [app/src/main/java/eu/kanade/tachiyomi/ui/stats/ViewingIntelligenceContent.kt:530] (fixed)
+- [DONE] #0034 Phase 5.1 x86_64 emulator app launch reports ANR after cold boot; native visual verification blocked pending retry [PHASE_5_1_REPORT.md] (fixed)
 - [DONE] #0033 Source selection confirmation remains visible after switching sources [app/src/main/java/eu/kanade/presentation/entries/anime/AnimeScreen.kt:1419] (fixed)
 - [DONE] #0031 Account sync push performed per-mutation queries and flushes, limiting initial restore throughput [backend/app/api/v1/account_sync.py] (fixed)
 - [DONE] #0030 YTIE canonical keys can fall back to device-local row IDs and must not enter cloud journal [app/src/main/java/eu/kanade/tachiyomi/data/accountsync/YtieSessionSyncProjection.kt] (fixed)
 - [DONE] #0029 Pydantic Literal accepted boolean true as schemaVersion 1 in account sync [backend/app/api/v1/account_sync.py] (fixed)
 - [DONE] #0028 SQLDelight interface generation fails on Phase 4 queries with Array contains no element matching the predicate [data/src/main/sqldelightanime/dataanime/account_sync.sq] (fixed)
 - [DONE] #0026 Shared custom image caches keyed by row ID leak covers and backgrounds across local profile databases [app/src/main/java/eu/kanade/tachiyomi/data/cache/AnimeCoverCache.kt:50] (fixed)
-- [DONE] #0025 An upload acknowledged before its download echo can overwrite a newer local checkpoint unless the echo is skipped [app/src/main/java/eu/kanade/tachiyomi/data/accountsync/AccountSyncStore.kt] (fixed)
-- [DONE] #0024 Account sync rejects Android library scopes and omits schemaVersion in push acknowledgements [backend/app/api/v1/account_sync.py] (fixed)
-- [DONE] #0023 Journal payload schemas are unspecified; arbitrary JSON can bypass search redaction and contain sensitive data [backend/app/api/v1/account_sync.py] (fixed)
-- [DONE] #0021 Date-filtered viewing totals omit active-window intersections from sessions crossing range bounds [app/src/main/java/eu/kanade/tachiyomi/data/viewing/ViewingIntelligence.kt] (fixed)
-- ...and 22 older fixed issues not shown (`pjm search`, or `get_issue(issue_id)` via MCP)
+- ...and 26 older fixed issues not shown (`pjm search`, or `get_issue(issue_id)` via MCP)
 
 ## Decisions
 - Redesign stream selection as grouped radio rows with plain metadata, preserving stream selection and playback logic. [app/src/main/java/eu/kanade/tachiyomi/ui/player/controls/components/dialogs/StreamSelectorDialog.kt]
@@ -41,9 +41,6 @@ _Last updated: 2026-12-11_
 - Bind local profile slots to provider, issuer and subject; explicit guest adoption transfers slot ownership and rotates guest storage. [app/src/main/java/eu/kanade/tachiyomi/data/profile]
 
 ## Notes
-- gotcha: Episode totalSeconds and lastSecondSeen are stored in milliseconds by PlayerViewModel despite their names. [app/src/main/java/eu/kanade/tachiyomi/ui/player/PlayerViewModel.kt:1857]
-- New feature: feat(analytics): add native viewing intelligence [app/src/main/java/eu/kanade/presentation/more/MoreScreen.kt]
-- New feature: feat(analytics): selectable content measures and title interactions [app/src/main/java/eu/kanade/tachiyomi/data/viewing/ViewingIntelligence.kt]
 - gotcha: Firebase listener publishes identity changes independently of sign-in UI; process-bound SQLDelight and multiple activities require a global transition barrier before profile activation. [app/src/main/java/eu/kanade/domain/auth/service/AuthManager.kt:39]
 - New feature: feat(sync): add verified account-owned PostgreSQL journal [backend/alembic/versions/0003_account_sync_journal.py]
 - Issue #0032 deferred: merged explicit preferences are built from genuine user gestures (library favorites, legacy reactions, dismissals) that sync as their own personalization records, and taste snapshots remain disabled, so no Phase 4 provenance leak. Keep open until derived snapshots are enabled. [data/src/main/java/tachiyomi/data/tastefusion/TasteFusionPipeline.kt]
@@ -51,28 +48,31 @@ _Last updated: 2026-12-11_
 - New feature: feat(account): local-first account journal, profile slots and YTIE restore [app/src/main/java/eu/kanade/domain/DomainModule.kt]
 - New feature: feat(account): persist restored settings durably before acknowledging [core/common/src/main/java/tachiyomi/core/common/preference/AndroidPreferenceStore.kt]
 - Phase 5.1 is in progress: personalization navigation and statistics overview were refactored; full parity and native visual review remain pending. [PHASE_5_1_REPORT.md]
+- gotcha: TasteFusion merges active title-specific INFERRED_PREFERENCE_INCORRECT corrections into feature-wide rejection watermarks during rebuild; clearing a global rejection cannot override a separate active title-specific rejection. [domain/src/main/java/tachiyomi/domain/tastefusion/service/TasteFusionEngine.kt]
+- Phase 5.1 continuation: 43 focused tests pass and emulator screenshots cover statistics, habits, content editor, advanced settings and empty taste; populated evidence and full parity remain unverified. [PHASE_5_1_REPORT.md]
+- New feature: feat: refine statistics navigation and taste inspection [app/src/main/java/eu/kanade/presentation/more/PersonalizationSettingsScreen.kt]
 
 ## Key files
 - `app/src/main/java/eu/kanade/tachiyomi/ui/entries/anime/AnimeScreenModel.kt`
 - `backend/app/api/v1/account_sync.py`
+- `app/src/main/java/eu/kanade/presentation/more/PersonalizationSettingsScreen.kt`
+- `app/src/main/java/eu/kanade/tachiyomi/ui/stats/ViewingIntelligenceContent.kt`
 - `app/src/main/java/eu/kanade/presentation/entries/anime/AnimeScreen.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/ui/player/PlayerViewModel.kt`
+- `PHASE_5_1_REPORT.md`
 - `app/src/main/java/eu/kanade/tachiyomi/data/viewing/ViewingIntelligence.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/ui/home/HomeScreen.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/ui/search/SearchScreenModel.kt`
-- `app/src/main/java/eu/kanade/presentation/home/HomeComponents.kt`
 - `app/src/main/java/eu/kanade/presentation/entries/anime/components/AnimeInfoHeader.kt`
+- `app/src/main/java/eu/kanade/presentation/home/HomeComponents.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/ui/discovery/DiscoveryScreenModel.kt`
 - `app/src/main/java/eu/kanade/domain/auth/service/AuthManager.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/App.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/data/ytie/YtieBehaviouralEngine.kt`
-- `app/src/main/java/eu/kanade/tachiyomi/ui/stats/ViewingIntelligenceContent.kt`
+- `app/src/main/java/eu/kanade/tachiyomi/data/tastefusion/TasteFusionPipeline.kt`
 - `app/src/main/java/eu/kanade/presentation/schedule/ScheduleComponents.kt`
 - `app/src/test/java/eu/kanade/tachiyomi/ui/home/HomeScreenModelTest.kt`
 - `app/src/test/java/eu/kanade/tachiyomi/ui/discovery/DiscoveryScreenModelTest.kt`
-- `app/src/main/java/eu/kanade/tachiyomi/ui/player/controls/components/dialogs/PlayerEpisodeDrawer.kt`
-- `app/src/test/java/eu/kanade/tachiyomi/ui/search/SearchScreenModelTest.kt`
-- `app/src/main/java/eu/kanade/tachiyomi/ui/search/SearchTab.kt`
 
 ## Open questions
 - None logged yet.

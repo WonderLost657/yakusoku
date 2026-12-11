@@ -326,12 +326,35 @@ class TasteFusionPipeline(
         }
     }
 
-    suspend fun confirmInferredFeature(featureId: String): TasteFusionProfile = updateExplicitAndRebuild { cur, now ->
-        cur.copy(
-            confirmedInferredFeatureIds = cur.confirmedInferredFeatureIds + featureId,
-            rejectedInferredFeatures = cur.rejectedInferredFeatures - featureId,
-            updatedAtUtcMs = now,
-        )
+    suspend fun confirmInferredFeature(featureId: String): TasteFusionProfile = withContext(ioDispatcher) {
+        deactivateFeatureRejections(featureId)
+        updateExplicitAndRebuild { cur, now ->
+            cur.copy(
+                confirmedInferredFeatureIds = cur.confirmedInferredFeatureIds + featureId,
+                rejectedInferredFeatures = cur.rejectedInferredFeatures - featureId,
+                updatedAtUtcMs = now,
+            )
+        }
+    }
+
+    suspend fun clearInferredFeatureCorrection(featureId: String): TasteFusionProfile = withContext(ioDispatcher) {
+        deactivateFeatureRejections(featureId)
+        updateExplicitAndRebuild { cur, now ->
+            cur.copy(
+                preferredFeatureIds = cur.preferredFeatureIds - featureId,
+                dislikedFeatureIds = cur.dislikedFeatureIds - featureId,
+                hardExcludedFeatureIds = cur.hardExcludedFeatureIds - featureId,
+                confirmedInferredFeatureIds = cur.confirmedInferredFeatureIds - featureId,
+                rejectedInferredFeatures = cur.rejectedInferredFeatures - featureId,
+                updatedAtUtcMs = now,
+            )
+        }
+    }
+
+    private suspend fun deactivateFeatureRejections(featureId: String) {
+        behaviourSenseRepository.getAllActiveCorrections()
+            .filter { it.kind == PreferenceCorrectionKind.INFERRED_PREFERENCE_INCORRECT && it.canonicalAnimeKey == "*" && it.contentFeatureId == featureId }
+            .forEach { behaviourSenseRepository.deactivateCorrection(it.correctionId) }
     }
 
     suspend fun rejectInferredFeature(

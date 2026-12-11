@@ -41,11 +41,11 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -107,8 +107,10 @@ internal fun ViewingIntelligenceContent(navigator: Navigator) {
     }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val listStates = rememberSaveableStateHolder()
 
     var section by rememberSaveable { mutableStateOf(ViewingSection.OVERVIEW) }
+    var group by rememberSaveable { mutableStateOf<StatisticsGroup?>(null) }
     var period by rememberSaveable { mutableStateOf(ViewingPeriod.MONTH) }
     var customStart by rememberSaveable { mutableStateOf(today.minusDays(29).toString()) }
     var customEnd by rememberSaveable { mutableStateOf(today.toString()) }
@@ -138,10 +140,14 @@ internal fun ViewingIntelligenceContent(navigator: Navigator) {
         when {
             selectedEpisode != null -> selectedEpisode = null
             selectedAnime != null -> selectedAnime = null
-            else -> section = ViewingSection.OVERVIEW
+            section != ViewingSection.OVERVIEW -> {
+                section = ViewingSection.OVERVIEW
+                if (group?.sections?.size == 1) group = null
+            }
+            else -> group = null
         }
     }
-    BackHandler(section != ViewingSection.OVERVIEW, ::goBack)
+    BackHandler(section != ViewingSection.OVERVIEW || group != null, ::goBack)
 
     var revision by remember { mutableStateOf<Long?>(null) }
     LaunchedEffect(intelligence) {
@@ -240,7 +246,7 @@ internal fun ViewingIntelligenceContent(navigator: Navigator) {
             modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 4.dp),
             verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
         ) {
-            IconButton(onClick = { if (section == ViewingSection.OVERVIEW) navigator.pop() else goBack() }) {
+            IconButton(onClick = { if (section == ViewingSection.OVERVIEW && group == null) navigator.pop() else goBack() }) {
                 Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back", tint = CinematicTokens.TextPrimary)
             }
             Text(
@@ -250,7 +256,8 @@ internal fun ViewingIntelligenceContent(navigator: Navigator) {
                 modifier = Modifier.padding(start = 4.dp),
             )
         }
-        key(section, anime?.anime_key, episode?.episode_key, episode?.edition_key) {
+        val listKey = listOf(group?.name, section.name, anime?.anime_key, episode?.episode_key, episode?.edition_key).joinToString("|")
+        listStates.SaveableStateProvider(listKey) {
             LazyColumn(
                 modifier = Modifier.fillMaxWidth(),
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
@@ -290,14 +297,21 @@ internal fun ViewingIntelligenceContent(navigator: Navigator) {
                     exportStatus?.let { Quiet(it) }
                     if (section != ViewingSection.OVERVIEW) {
                         PanelTitle(episode?.title ?: anime?.title ?: section.title)
+                    } else if (group != null) {
+                        PanelTitle(requireNotNull(group).title)
                     }
                 }
-                if (failed) {
+                if (failed && (group == null || section != ViewingSection.OVERVIEW)) {
                     item("error") { TextButton(onClick = { retry++ }) { Accent("Unable to load analytics. Retry") } }
                     return@LazyColumn
                 }
 
                 when {
+                    section == ViewingSection.OVERVIEW && group != null -> {
+                        items(requireNotNull(group).sections, key = { it.name }) { destination ->
+                            LinkRow(destination.title, destination.description) { section = destination }
+                        }
+                    }
                     anime != null && episode != null -> {
                         val current = edition
                         if (current == null) item("loading") { LoadingScreen() } else {
@@ -361,7 +375,7 @@ internal fun ViewingIntelligenceContent(navigator: Navigator) {
                                 }
                             }
                             overviewActivity?.let { activity ->
-                                item("overviewActivity") { OverviewActivity(activity) { section = ViewingSection.ACTIVITY } }
+                                item("overviewActivity") { OverviewActivity(activity) { group = StatisticsGroup.HABITS; section = ViewingSection.ACTIVITY } }
                             }
                             overviewGenres?.let { genres ->
                                 item("overviewGenres") {
@@ -369,19 +383,16 @@ internal fun ViewingIntelligenceContent(navigator: Navigator) {
                                         PanelTitle("Most watched genres")
                                         genres.note?.let { Quiet(it) }
                                         genres.rows.take(3).forEach { DataRow(it) }
-                                        TextButton(onClick = { section = ViewingSection.CONTENT }) { Accent("Explore content breakdown") }
+                                        TextButton(onClick = { group = StatisticsGroup.CONTENT; section = ViewingSection.CONTENT }) { Accent("Explore content breakdown") }
                                     }
                                 }
                             }
                             item("detailHeading") { PanelTitle("Explore your statistics") }
-                            val destinations = listOf(
-                                ViewingSection.ACTIVITY, ViewingSection.BEHAVIOUR,
-                                ViewingSection.ANIME, ViewingSection.CONTENT, ViewingSection.TASTE,
-                                ViewingSection.PREFERENCES, ViewingSection.RELIABILITY,
-                                ViewingSection.RECOMMENDATIONS, ViewingSection.HEALTH,
-                            )
-                            items(destinations, key = { it.name }) {
-                                LinkRow(it.title, it.description) { section = it }
+                            items(StatisticsGroup.entries, key = { it.name }) { destination ->
+                                LinkRow(destination.title, destination.description) {
+                                    group = destination
+                                    if (destination.sections.size == 1) section = destination.sections.single()
+                                }
                             }
                         } else if (current == null) {
                             item("loading") { LoadingScreen() }
@@ -466,6 +477,16 @@ internal fun ViewingIntelligenceContent(navigator: Navigator) {
     }
 }
 
+internal enum class StatisticsGroup(val title: String, val description: String, val sections: List<ViewingSection>) {
+    HABITS("Viewing habits", "Activity, sessions and recorded actions", listOf(ViewingSection.ACTIVITY, ViewingSection.BEHAVIOUR)),
+    ANIME("Anime and episodes", "Titles, interactions and episode timelines", listOf(ViewingSection.ANIME)),
+    CONTENT("Content breakdown", "Genres and other watched characteristics", listOf(ViewingSection.CONTENT)),
+    TASTE("Your taste", "Interests, evidence and changes", listOf(ViewingSection.TASTE)),
+    PLAYBACK("Playback experience", "Stream choices and reliability", listOf(ViewingSection.PREFERENCES, ViewingSection.RELIABILITY)),
+    RECOMMENDATIONS("Recommendations", "Selections, feedback and viewing outcomes", listOf(ViewingSection.RECOMMENDATIONS)),
+    ADVANCED("Advanced diagnostics", "Recording, data health and model readiness", listOf(ViewingSection.HEALTH)),
+}
+
 private enum class AnimeSort(val label: String) {
     ACTIVE("Active time"), SESSIONS("Sessions"), EPISODES("Episodes"), RECENT("Most recent"),
 }
@@ -526,44 +547,58 @@ private fun OverviewPanel(panel: ViewingPanel) {
     }
 }
 
+internal fun activityPreviewDates(recordedDates: Set<LocalDate>): List<LocalDate> {
+    val last = recordedDates.maxOrNull() ?: return emptyList()
+    val first = maxOf(recordedDates.minOrNull() ?: last, last.minusDays(27))
+    return (0..java.time.temporal.ChronoUnit.DAYS.between(first, last).toInt()).map { first.plusDays(it.toLong()) }
+}
+
 @Composable
 private fun OverviewActivity(activity: ViewingActivity, onOpen: () -> Unit) {
-    val points = activity.days.entries.toList().takeLast(28)
+    val dates = activityPreviewDates(activity.days.keys)
+    val points = dates.map { it to (activity.days[it] ?: 0L) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         PanelTitle("Viewing activity")
         if (points.isEmpty()) {
             Quiet("No viewing sessions recorded in this range.")
         } else {
-            val max = points.maxOf { it.value }.coerceAtLeast(1)
+            val max = points.maxOf { it.second }.coerceAtLeast(1)
             Canvas(
                 Modifier.fillMaxWidth().height(64.dp).semantics {
-                    contentDescription = "Session starts from ${points.first().key} to ${points.last().key}. Open viewing patterns for daily totals."
+                    contentDescription = "Session starts from ${points.first().first} to ${points.last().first}. Open viewing patterns for daily totals."
                 },
             ) {
                 val step = size.width / points.size
                 points.forEachIndexed { index, point ->
-                    val height = size.height * point.value.toFloat() / max
+                    val height = size.height * point.second.toFloat() / max
                     drawRect(CinematicTokens.AccentGold, Offset(index * step, size.height - height), Size(step * 0.7f, height))
                 }
             }
-            Quiet("Session starts · ${points.first().key} to ${points.last().key} · days with recorded activity")
-            val lastDay = points.last().key
-            val firstDay = maxOf(points.first().key, lastDay.minusDays(27))
-            val days = (0..java.time.temporal.ChronoUnit.DAYS.between(firstDay, lastDay).toInt()).map { firstDay.plusDays(it.toLong()) }
-            days.chunked(7).forEach { week ->
+            Quiet("Session starts · ${points.first().first} to ${points.last().first} · daily totals")
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                listOf("M", "T", "W", "T", "F", "S", "S").forEach { day ->
+                    Text(day, Modifier.weight(1f), color = CinematicTokens.TextSecondary, style = MaterialTheme.typography.labelSmall)
+                }
+            }
+            val cells = List(dates.first().dayOfWeek.ordinal) { null } + dates
+            cells.chunked(7).forEach { week ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     week.forEach { day ->
-                        val starts = activity.days[day] ?: 0L
-                        Box(
-                            Modifier.weight(1f).height(24.dp)
-                                .background(CinematicTokens.AccentGold.copy(alpha = 0.08f + 0.65f * starts.toFloat() / max))
-                                .semantics { contentDescription = "$day, $starts session starts" },
-                        )
+                        if (day == null) {
+                            Box(Modifier.weight(1f).height(24.dp))
+                        } else {
+                            val starts = activity.days[day] ?: 0L
+                            Box(
+                                Modifier.weight(1f).height(24.dp)
+                                    .background(CinematicTokens.AccentGold.copy(alpha = 0.08f + 0.65f * starts.toFloat() / max))
+                                    .semantics { contentDescription = "$day, $starts session starts" },
+                            )
+                        }
                     }
                     repeat(7 - week.size) { Box(Modifier.weight(1f).height(24.dp)) }
                 }
             }
-            Quiet("Calendar · session starts, $firstDay to $lastDay")
+            Quiet("Calendar · session starts, ${dates.first()} to ${dates.last()}")
         }
         TextButton(onClick = onOpen) { Accent("View calendar and patterns") }
     }

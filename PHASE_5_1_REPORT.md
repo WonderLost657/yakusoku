@@ -1,20 +1,20 @@
-# Phase 5.1 — work in progress
+# Phase 5.1 — progress and verification
 
-## Capability inventory and intended destinations
+## Capability inventory and destinations
 
 | Existing capability | Destination |
 | --- | --- |
-| Stream language, quality, selector, remembered stream, audio/subtitle languages, taste language override | Personalization: watching preferences |
-| Discovery explanations, language filtering, diversity, dismissed-title restoration | Personalization: discovery |
-| Eight taxonomy dimensions, search, selected-only, like/dislike/exclude/clear | Personalization: content preferences |
-| Engine selection, recording, explicit clear and inferred reset | Personalization: advanced settings |
-| Inferred interests, shifts, negatives, uncertainty, conflicts, character and conditional preferences, playback signals, snapshots, evidence and corrections | Personalization: inferred taste |
-| History export and deletion | Watch history, linked from statistics and You |
+| Stream language and resolution | Personalization overview and watching preferences |
+| Stream selector, remembered stream, audio/subtitle languages and taste language override | Watching preferences |
+| Discovery explanations, language filtering, diversity and dismissed-title restoration | Discovery and recommendations |
+| Eight taxonomy dimensions, search, selected-only, like/dislike/exclude/clear | Content preferences |
+| Engine selection, recording, explicit clear and inferred reset | Advanced settings and privacy |
+| Inferred interests, shifts, negatives, uncertainty, conflicts, characters, conditional preferences, playback signals, snapshots, evidence and corrections | Your Anime Taste |
+| History export and deletion | Watch history; linked from advanced settings |
 | Date range, overview metrics and JSON/CSV export | Statistics overview |
-| Activity, time buckets, calendar and hourly charts | Viewing habits |
+| Activity, time buckets, calendar, hourly charts and behavioural observations | Viewing habits |
 | Title search, filters, interactions, episodes and edition timelines | Anime and episodes |
 | Content dimensions, title/episode/time weights and coverage | Content breakdown |
-| Behavioural observations | Viewing habits and recorded activity |
 | Playback choices and reliability | Playback experience |
 | Taste, snapshots and personalization link | Your taste |
 | Recommendation evaluation | Recommendations |
@@ -22,17 +22,22 @@
 
 Existing analytics and preference stores remain authoritative. Phase 3 documents missing data and metric limitations.
 
-## Implemented so far
+## Changes
 
-- Personalization opens with an evidence-filtered, spoiler-safe taste summary and real language and resolution controls. Separate pages retain playback, discovery, content and advanced controls. Search opens matching content categories; page and filter state use Compose saved state.
-- Statistics uses the consumer-facing title. Its summary prioritizes recorded active time, distinct anime and episodes, and edition-aware rewatch sessions. It adds a session-start chart, a compact activity calendar and genre rows with the existing coverage and denominator information. Detailed screens and exports continue using the existing queries and contracts.
-- Existing statistics sections were renamed and reordered for clearer discovery. This is not yet the requested seven-group navigation.
+Personalization opens with a spoiler-safe, evidence-filtered taste summary and real language and resolution controls. Separate pages retain playback, discovery, content and advanced controls. Explicit likes appear separately from inferred interests. Search opens matching content categories. Page and filter state use Compose saved state. Advanced settings links to history and data settings; inferred-profile reset asks for confirmation.
 
-## Verification and outstanding work
+The inferred profile offers category browsing across all stored feature preferences. Individual preference inspection separates affinity, recent and long-term values, and confidence from optional diagnostic evidence. Spoiler-sensitive feature, pattern and character labels are hidden until revealed. Clearing a global inferred correction removes its explicit polarity, confirmation and rejection watermark, and deactivates the corresponding global rejection records. Other title-specific feedback remains active. A separate active title-specific rejection for the same feature can recreate a feature-wide watermark during the existing TasteFusion merge; clearing the global correction does not erase that separate feedback.
 
-- `:app:assembleDebug` and focused Viewing Intelligence export, content-weight, date-range and metric tests passed (14 tests). These do not establish full functional parity.
-- Signed ARM64 debug APK: `app/build/outputs/apk/debug/app-arm64-v8a-debug.apk`. SHA-256: `f5279fbf2d315297d1b8c1ef3efec9757ec0e4983b63f77950aa2f524446deea`. `apksigner` verifies Android Debug signature; native libraries are ARM64 only.
-- Complete the seven-group navigation, detailed inferred-profile and evidence presentation, privacy links, and comprehensive parity and reactive behavior tests. Review content selection on small screens and ensure explicit and inferred preferences remain distinguishable.
-- Native verification remains pending. Check both overviews, all detailed destinations, evidence and corrections, privacy and export, empty/loading/error states, screen rotation, back navigation, small screens, large text, and chart accessibility with real data.
-- No backend migrations or scoring changes were made.
-- Native attempt: the x86_64 APK installed on `Medium_Phone_API_37.0`, but cold launch reported an app ANR. A retry after Gradle finished still returned a null UI automation root. No after screenshots or visual acceptance are claimed.
+Statistics uses a consumer-facing title and seven groups. Its summary prioritizes recorded active time, distinct anime and episodes, and edition-aware rewatch sessions. The activity chart includes zero-activity dates; its calendar aligns cells to weekdays. Genre rows retain their existing coverage and denominator. Date filters, detailed reports, exports and analytics contracts are unchanged. Scroll state is retained per statistics destination.
+
+## Verification
+
+- `:app:assembleDebug` passed.
+- Focused app and domain regression run: 43 tests passed, covering the statistics group mapping, activity date gaps, date filters, analytics units and exports, content measures, history grouping, YTIE storage/deletion, recommendation integration and correction persistence. This is not a complete functional parity audit.
+- Signed ARM64 debug APK: `app/build/outputs/apk/debug/app-arm64-v8a-debug.apk`; SHA-256 `2b03439d54a77b6d7eacafc426818e28f9d9e15b97449bd9163d221822757e9e`. Android Debug certificate verified by `apksigner`.
+- Native x86_64 emulator review used the existing synthetic fixture. Captures in `docs/ytie/phase-5-1/` cover the earlier Phase 5.1 iteration and final Statistics overview, habits group, Personalization overview, content editor, advanced settings and empty taste state. The overview showed 3 h 10 min, 3 anime, 12 episodes and 0 rewatch sessions, matching the previous fixture report. The habits group and reset confirmation were opened; reset was cancelled.
+- Initial cold launch reported an ANR. A fresh boot and settled retry rendered the app and allowed UI automation. The final launch also needed time to settle after installation.
+
+## Remaining acceptance work
+
+Review every final detail screen and visualization, including populated inferred preferences and spoiler reveal, exports and deletion without changing real user data, recommendation updates after corrections, empty/loading/error states, navigation restoration, small screens, large fonts, contrast and touch targets. End-to-end functional parity and full native visual acceptance are not yet complete. No backend migrations or recommendation scoring changes were made.

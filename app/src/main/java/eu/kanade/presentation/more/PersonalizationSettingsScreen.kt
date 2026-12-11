@@ -84,6 +84,7 @@ import cafe.adriel.voyager.core.screen.Screen
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import eu.kanade.domain.recommendation.service.RecommendationPreferences
+import eu.kanade.presentation.more.settings.screen.SettingsDataScreen
 import eu.kanade.presentation.theme.CinematicTokens
 import eu.kanade.tachiyomi.data.tastefusion.TasteFusionPipeline
 import eu.kanade.tachiyomi.ui.player.StreamLanguage
@@ -199,6 +200,7 @@ private fun PersonalizationLink(title: String, description: String, onClick: () 
 
 @Composable
 private fun ExplicitPreferencesTab(page: String, onNavigate: (String) -> Unit) {
+    val navigator = LocalNavigator.currentOrThrow
     val scope = rememberCoroutineScope()
     val pipeline = remember { Injekt.get<TasteFusionPipeline>() }
     val playerPreferences = remember { Injekt.get<PlayerPreferences>() }
@@ -214,6 +216,7 @@ private fun ExplicitPreferencesTab(page: String, onNavigate: (String) -> Unit) {
     var selectedOnly by rememberSaveable { mutableStateOf(false) }
     var expandedDimensions by rememberSaveable { mutableStateOf(emptyList<String>()) }
     var confirmClearExplicit by remember { mutableStateOf(false) }
+    var confirmReset by remember { mutableStateOf(false) }
 
     val streamLanguage by playerPreferences.preferredStreamLanguage().collectPrefAsState()
     val streamQuality by playerPreferences.preferredStreamQuality().collectPrefAsState()
@@ -367,7 +370,11 @@ private fun ExplicitPreferencesTab(page: String, onNavigate: (String) -> Unit) {
             if (page == "overview") {
                 item("links") {
                     PersonalizationLink("More watching preferences", "Audio, subtitles and stream selection") { onNavigate("playback") }
-                    PersonalizationLink("Content preferences", "${selectedFeatures.size} selected characteristics · likes, dislikes and exclusions") { onNavigate("content") }
+                    val likes = selectedFeatures.filter {
+                        explicit?.polarityForFeature(it.id) == ExplicitPreferencePolarity.PREFERRED && !it.isSpoilerSensitive
+                    }.take(3)
+                    val summary = if (likes.isEmpty()) "Likes, dislikes and exclusions" else "Liked: ${likes.joinToString(", ") { it.displayName }}"
+                    PersonalizationLink("Content preferences", "$summary · ${selectedFeatures.size} selected") { onNavigate("content") }
                     PersonalizationLink("Discovery and recommendations", "Language, variety and dismissed titles") { onNavigate("discovery") }
                     PersonalizationLink("Advanced settings and privacy", "Recording, engine and profile controls") { onNavigate("advanced") }
                 }
@@ -537,6 +544,11 @@ private fun ExplicitPreferencesTab(page: String, onNavigate: (String) -> Unit) {
 
         }
         if (page == "advanced") {
+            item("privacy_links") {
+                SectionHeader("Your data", "Review and manage saved data.")
+                PersonalizationLink("Watch history", "Export or delete recorded viewing") { navigator.push(WatchHistoryScreen) }
+                PersonalizationLink("Data settings", "Manage stored application data") { navigator.push(SettingsDataScreen) }
+            }
             // ---------------- Recommendation engine ----------------
             item(key = "engine_header") {
                 SectionHeader(
@@ -582,7 +594,7 @@ private fun ExplicitPreferencesTab(page: String, onNavigate: (String) -> Unit) {
                     val recording by ytiePreferences.enabled().collectPrefAsState()
                     SettingSwitch(
                         title = "Record behavioural events",
-                        subtitle = "Local playback, search and preference signals. Never uploaded automatically.",
+                        subtitle = "Controls recording of playback, search and preference signals.",
                         checked = recording,
                         onCheckedChange = { ytiePreferences.enabled().set(it) },
                     )
@@ -596,7 +608,7 @@ private fun ExplicitPreferencesTab(page: String, onNavigate: (String) -> Unit) {
                             text = "Reset inferred profile",
                             style = MaterialTheme.typography.labelLarge.copy(color = CinematicTokens.AccentGoldText),
                             modifier = Modifier
-                                .clickable { scope.launch { pipeline.resetInferredProfile() } }
+                                .clickable { confirmReset = true }
                                 .padding(vertical = 8.dp),
                         )
                         Text(
@@ -615,6 +627,22 @@ private fun ExplicitPreferencesTab(page: String, onNavigate: (String) -> Unit) {
                 }
             }
         }
+    }
+
+    if (confirmReset) {
+        AlertDialog(
+            onDismissRequest = { confirmReset = false },
+            title = { Text("Reset inferred profile?") },
+            text = { Text("Clears learned preferences. Explicit preferences and watch history are kept.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmReset = false
+                    scope.launch { pipeline.resetInferredProfile() }
+                }) { Text("Reset") }
+            },
+            dismissButton = { TextButton(onClick = { confirmReset = false }) { Text("Cancel") } },
+            containerColor = CinematicTokens.Surface,
+        )
     }
 
     if (confirmClearExplicit) {
@@ -659,7 +687,7 @@ private fun InferredTasteTab() {
             onReject = { scope.launch { pipeline.rejectInferredFeature(it) } },
             onLike = { scope.launch { pipeline.setExplicitFeaturePolarity(it, ExplicitPreferencePolarity.PREFERRED) } },
             onDislike = { scope.launch { pipeline.setExplicitFeaturePolarity(it, ExplicitPreferencePolarity.DISLIKED) } },
-            onClearCorrection = { scope.launch { pipeline.setExplicitFeaturePolarity(it, null) } },
+            onClearCorrection = { scope.launch { pipeline.clearInferredFeatureCorrection(it) } },
             onReset = { confirmReset = true },
         )
     }
@@ -695,6 +723,8 @@ private fun InferredProfileContent(
 ) {
     val registry = ContentTaxonomyRegistry
     val features = profile.featurePreferences.values
+    var showAll by rememberSaveable { mutableStateOf(false) }
+    var expandedCategories by rememberSaveable { mutableStateOf(emptyList<String>()) }
 
     val strongest = remember(features) {
         features
@@ -742,6 +772,32 @@ private fun InferredProfileContent(
             item(key = "hdr_strong") { SectionHeader("What you seem to like", "Ranked by long-term affinity.") }
             items(strongest, key = { "strong-${it.featureId}" }) { pref ->
                 InferredPreferenceRow(pref, profile, registry, onConfirm, onReject, onLike, onDislike, onClearCorrection)
+            }
+        }
+        item("all_inferred") {
+            PersonalizationLink(
+                "All inferred characteristics",
+                if (showAll) "Hide categories" else "Browse all ${features.size} recorded characteristics by category",
+            ) { showAll = !showAll }
+        }
+        if (showAll) {
+            val grouped = features.groupBy { registry.getById(it.featureId)?.dimension }
+            (TaxonomyDimension.entries.map { it as TaxonomyDimension? } + listOf(null)).forEach { dimension ->
+                val entries = grouped[dimension].orEmpty().sortedByDescending { abs(it.affinity) }
+                if (entries.isNotEmpty()) {
+                    val category = dimension?.name ?: "OTHER"
+                    val expanded = category in expandedCategories
+                    item("category-$category") {
+                        PersonalizationLink(dimension?.display() ?: "Other characteristics", "${entries.size} characteristics · ${if (expanded) "Hide" else "Show"}") {
+                            expandedCategories = if (expanded) expandedCategories - category else expandedCategories + category
+                        }
+                    }
+                    if (expanded) {
+                        items(entries, key = { "all-${it.featureId}" }) { pref ->
+                            InferredPreferenceRow(pref, profile, registry, onConfirm, onReject, onLike, onDislike, onClearCorrection)
+                        }
+                    }
+                }
             }
         }
         if (recentShifts.isNotEmpty()) {
@@ -862,8 +918,9 @@ private fun InferredPreferenceRow(
     onDislike: (String) -> Unit,
     onClearCorrection: (String) -> Unit,
 ) {
-    var expanded by remember(pref.featureId) { mutableStateOf(false) }
-    var spoilerRevealed by remember(pref.featureId) { mutableStateOf(false) }
+    var expanded by rememberSaveable(pref.featureId) { mutableStateOf(false) }
+    var spoilerRevealed by rememberSaveable(pref.featureId) { mutableStateOf(false) }
+    var evidenceExpanded by rememberSaveable(pref.featureId) { mutableStateOf(false) }
     val feature = registry.getById(pref.featureId)
     val explicit = profile.explicitPreferences
     val confirmed = pref.featureId in explicit.confirmedInferredFeatureIds
@@ -881,7 +938,7 @@ private fun InferredPreferenceRow(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = pref.displayName,
+                    text = if (spoilerHidden) "Spoiler-sensitive preference" else pref.displayName,
                     style = MaterialTheme.typography.bodyLarge.copy(color = CinematicTokens.TextPrimary),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -949,22 +1006,33 @@ private fun InferredPreferenceRow(
                     )
                 }
 
+                Text("Your preference", style = MaterialTheme.typography.titleSmall, color = CinematicTokens.TextPrimary)
                 EvidenceGrid(
                     rows = listOf(
-                        "Overall affinity" to signed(pref.affinity),
+                        "Affinity" to signed(pref.affinity),
                         "Long-term" to signed(pref.longTermAffinity),
                         "Recent" to signed(pref.recentAffinity),
-                        "Confidence" to "${pref.confidenceCategory.display()} (${percent(pref.confidence)})",
-                        "Positive evidence" to decimal(pref.positiveEvidenceMass),
-                        "Negative evidence" to decimal(pref.negativeEvidenceMass),
-                        "Independent evidence" to decimal(pref.effectiveIndependentEvidenceCount),
-                        "Distinct anime" to pref.distinctAnimeCount.toString(),
-                        "Episodes / scenes" to pref.distinctEpisodeOrSceneCount.toString(),
-                        "Contradiction" to percent(pref.contradictionLevel),
-                        "Source" to pref.originKind.name.lowercase(Locale.ROOT).replaceFirstChar(Char::titlecase),
-                        "Last observation" to formatTimestamp(pref.latestObservedUtcMs),
+                        "Confidence" to pref.confidenceCategory.display(),
                     ),
                 )
+                TextButton(onClick = { evidenceExpanded = !evidenceExpanded }) {
+                    Text(if (evidenceExpanded) "Hide evidence details" else "Evidence details", color = CinematicTokens.AccentGoldText)
+                }
+                if (evidenceExpanded) {
+                    EvidenceGrid(
+                        rows = listOf(
+                            "Confidence score" to percent(pref.confidence),
+                            "Positive evidence" to decimal(pref.positiveEvidenceMass),
+                            "Negative evidence" to decimal(pref.negativeEvidenceMass),
+                            "Independent evidence" to decimal(pref.effectiveIndependentEvidenceCount),
+                            "Distinct anime" to pref.distinctAnimeCount.toString(),
+                            "Episodes / scenes" to pref.distinctEpisodeOrSceneCount.toString(),
+                            "Contradiction" to percent(pref.contradictionLevel),
+                            "Source" to pref.originKind.name.lowercase(Locale.ROOT).replaceFirstChar(Char::titlecase),
+                            "Last observation" to formatTimestamp(pref.latestObservedUtcMs),
+                        ),
+                    )
+                }
 
                 if (!spoilerHidden && pref.explanation.distinctSupportingAnime.isNotEmpty()) {
                     LabeledLine("Supporting anime", pref.explanation.distinctSupportingAnime.joinToString(", "))
@@ -979,12 +1047,11 @@ private fun InferredPreferenceRow(
                     LabeledLine("Metadata", "No taxonomy metadata for this trait.")
                 }
 
-                Row(
-                    modifier = Modifier.padding(top = 6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
-                ) {
+                Row(modifier = Modifier.padding(top = 6.dp)) {
                     CorrectionAction("Confirm", enabled = !confirmed) { onConfirm(pref.featureId) }
                     CorrectionAction("Reject", enabled = !rejected) { onReject(pref.featureId) }
+                }
+                Row {
                     CorrectionAction("Like", enabled = explicitPolarity != ExplicitPreferencePolarity.PREFERRED) {
                         onLike(pref.featureId)
                     }
@@ -1004,6 +1071,8 @@ private fun InferredPreferenceRow(
 @Composable
 private fun ConditionalRow(cond: ConditionalPreference, registry: ContentTaxonomyRegistry) {
     var expanded by remember(cond.conditionId) { mutableStateOf(false) }
+    var spoilerRevealed by rememberSaveable(cond.conditionId) { mutableStateOf(false) }
+    val spoilerHidden = (cond.explanation.containsSpoilers || cond.featureIds.any { registry.getById(it)?.isSpoilerSensitive == true }) && !spoilerRevealed
     val strong = cond.confidenceCategory == ConfidenceCategory.MODERATE ||
         cond.confidenceCategory == ConfidenceCategory.HIGH
     Column(
@@ -1015,7 +1084,7 @@ private fun ConditionalRow(cond: ConditionalPreference, registry: ContentTaxonom
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = cond.displayName,
+                    text = if (spoilerHidden) "Spoiler-sensitive pattern" else cond.displayName,
                     style = MaterialTheme.typography.bodyLarge.copy(color = CinematicTokens.TextPrimary),
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
@@ -1036,7 +1105,9 @@ private fun ConditionalRow(cond: ConditionalPreference, registry: ContentTaxonom
                 modifier = Modifier.size(20.dp),
             )
         }
-        if (expanded) {
+        if (expanded && spoilerHidden) {
+            TextButton(onClick = { spoilerRevealed = true }) { Text("Reveal spoiler-sensitive pattern") }
+        } else if (expanded) {
             Column(
                 modifier = Modifier.padding(top = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -1069,6 +1140,8 @@ private fun ConditionalRow(cond: ConditionalPreference, registry: ContentTaxonom
 @Composable
 private fun CharacterRow(char: CharacterPreference) {
     var expanded by remember(char.characterId) { mutableStateOf(false) }
+    var spoilerRevealed by rememberSaveable(char.characterId) { mutableStateOf(false) }
+    val spoilerHidden = char.explanation.containsSpoilers && !spoilerRevealed
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -1078,7 +1151,7 @@ private fun CharacterRow(char: CharacterPreference) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = char.characterName,
+                    text = if (spoilerHidden) "Spoiler-sensitive character" else char.characterName,
                     style = MaterialTheme.typography.bodyLarge.copy(color = CinematicTokens.TextPrimary),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -1097,7 +1170,9 @@ private fun CharacterRow(char: CharacterPreference) {
                 modifier = Modifier.size(20.dp),
             )
         }
-        if (expanded) {
+        if (expanded && spoilerHidden) {
+            TextButton(onClick = { spoilerRevealed = true }) { Text("Reveal spoiler-sensitive character") }
+        } else if (expanded) {
             Column(modifier = Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (char.archetypes.isNotEmpty()) {
                     LabeledLine("Archetypes", char.archetypes.joinToString(", "))
@@ -1640,15 +1715,9 @@ private fun AffinityBar(affinity: Float) {
 
 @Composable
 private fun CorrectionAction(label: String, enabled: Boolean, onClick: () -> Unit) {
-    Text(
-        text = label,
-        style = MaterialTheme.typography.labelMedium.copy(
-            color = if (enabled) CinematicTokens.AccentGoldText else CinematicTokens.Divider,
-        ),
-        modifier = Modifier
-            .clickable(enabled = enabled, onClick = onClick)
-            .padding(vertical = 4.dp),
-    )
+    TextButton(onClick = onClick, enabled = enabled) {
+        Text(label, color = if (enabled) CinematicTokens.AccentGoldText else CinematicTokens.TextSecondary)
+    }
 }
 
 @Composable
