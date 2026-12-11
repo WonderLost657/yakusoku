@@ -6,6 +6,8 @@ _Last updated: 2026-12-11_
 **Yakusoku** combines high-performance native streaming, deterministic franchise graph ordering, instant season switching, an intelligent recommendation engine, and a fluid, cinematic Material3 design.
 
 ## Recent issues
+- [OPEN] #0034 Phase 5.1 x86_64 emulator app launch reports ANR after cold boot; native visual verification blocked pending retry [PHASE_5_1_REPORT.md] (open)
+  - Failed attempt: Retried app launch after emulator cold boot and Gradle completion; UI automation still returned a null root. [PHASE_5_1_REPORT.md]
 - [OPEN] #0032 TasteFusion profile save persists merged library and legacy feedback as explicit preferences, obscuring sync provenance [data/src/main/java/tachiyomi/data/tastefusion/TasteFusionRepositoryImpl.kt:108] (open)
   - Partial attempt: Deferred: merged explicit preferences come from user gestures that sync as separate personalization records, and derived taste snapshots remain disabled, so Phase 4 does not expose obscured provenance. Revisit before enabling snapshot/model transport. [data/src/main/java/tachiyomi/data/tastefusion/TasteFusionPipeline.kt]
 - [OPEN] #0027 YTIE account sync requires verified transaction-level reconstruction and separately gated timeline payloads before enablement [app/src/main/java/eu/kanade/tachiyomi/data/accountsync/YtieSessionSyncProjection.kt] (open)
@@ -39,7 +41,6 @@ _Last updated: 2026-12-11_
 - Bind local profile slots to provider, issuer and subject; explicit guest adoption transfers slot ownership and rotates guest storage. [app/src/main/java/eu/kanade/tachiyomi/data/profile]
 
 ## Notes
-- New feature: feat(history): session-based watch history grouped by anime [app/src/main/java/eu/kanade/presentation/more/WatchHistoryScreen.kt]
 - gotcha: Episode totalSeconds and lastSecondSeen are stored in milliseconds by PlayerViewModel despite their names. [app/src/main/java/eu/kanade/tachiyomi/ui/player/PlayerViewModel.kt:1857]
 - New feature: feat(analytics): add native viewing intelligence [app/src/main/java/eu/kanade/presentation/more/MoreScreen.kt]
 - New feature: feat(analytics): selectable content measures and title interactions [app/src/main/java/eu/kanade/tachiyomi/data/viewing/ViewingIntelligence.kt]
@@ -49,6 +50,7 @@ _Last updated: 2026-12-11_
 - New feature: feat(sync): type journal payloads, cascade erasure and batch push writes [backend/app/api/v1/account_sync.py]
 - New feature: feat(account): local-first account journal, profile slots and YTIE restore [app/src/main/java/eu/kanade/domain/DomainModule.kt]
 - New feature: feat(account): persist restored settings durably before acknowledging [core/common/src/main/java/tachiyomi/core/common/preference/AndroidPreferenceStore.kt]
+- Phase 5.1 is in progress: personalization navigation and statistics overview were refactored; full parity and native visual review remain pending. [PHASE_5_1_REPORT.md]
 
 ## Key files
 - `app/src/main/java/eu/kanade/tachiyomi/ui/entries/anime/AnimeScreenModel.kt`
@@ -61,16 +63,16 @@ _Last updated: 2026-12-11_
 - `app/src/main/java/eu/kanade/presentation/home/HomeComponents.kt`
 - `app/src/main/java/eu/kanade/presentation/entries/anime/components/AnimeInfoHeader.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/ui/discovery/DiscoveryScreenModel.kt`
-- `app/src/main/java/eu/kanade/tachiyomi/App.kt`
 - `app/src/main/java/eu/kanade/domain/auth/service/AuthManager.kt`
+- `app/src/main/java/eu/kanade/tachiyomi/App.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/data/ytie/YtieBehaviouralEngine.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/ui/stats/ViewingIntelligenceContent.kt`
-- `app/src/test/java/eu/kanade/tachiyomi/ui/home/HomeScreenModelTest.kt`
 - `app/src/main/java/eu/kanade/presentation/schedule/ScheduleComponents.kt`
+- `app/src/test/java/eu/kanade/tachiyomi/ui/home/HomeScreenModelTest.kt`
 - `app/src/test/java/eu/kanade/tachiyomi/ui/discovery/DiscoveryScreenModelTest.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/ui/player/controls/components/dialogs/PlayerEpisodeDrawer.kt`
-- `app/src/test/java/eu/kanade/tachiyomi/ui/search/FranchiseGroupingReliabilityTest.kt`
 - `app/src/test/java/eu/kanade/tachiyomi/ui/search/SearchScreenModelTest.kt`
+- `app/src/main/java/eu/kanade/tachiyomi/ui/search/SearchTab.kt`
 
 ## Open questions
 - None logged yet.

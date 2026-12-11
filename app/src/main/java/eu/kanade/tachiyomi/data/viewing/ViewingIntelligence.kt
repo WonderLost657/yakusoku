@@ -42,15 +42,15 @@ import java.util.Locale
 
 internal enum class ViewingSection(val title: String, val description: String) {
     OVERVIEW("Overview", "Recorded viewing and current library"),
-    ACTIVITY("Viewing patterns", "Session starts by local time"),
+    ACTIVITY("Viewing habits", "Activity, calendar and viewing patterns"),
     ANIME("Anime & episodes", "Search titles and inspect edition timelines"),
     CONTENT("Content breakdown", "Metadata across watched titles"),
-    BEHAVIOUR("Behavioural intelligence", "Recorded actions and transitions"),
-    PREFERENCES("Playback preferences", "Observed stream choices"),
+    BEHAVIOUR("Recorded activity", "Visits, searches and other actions"),
+    PREFERENCES("Playback experience", "Observed stream choices and speed"),
     RELIABILITY("Playback reliability", "Outcomes, errors and buffering"),
-    TASTE("Taste evolution", "Current inferences and saved snapshots"),
-    RECOMMENDATIONS("Recommendation performance", "Exposure, selection and follow-up viewing"),
-    HEALTH("Data health & ML", "Recording, coverage and model readiness"),
+    TASTE("Your taste", "Current interests and how they change"),
+    RECOMMENDATIONS("Recommendations", "Selections, feedback and viewing outcomes"),
+    HEALTH("Advanced diagnostics", "Recording, data health and learned recommendation readiness"),
 }
 
 internal enum class ContentWeight(val label: String) {

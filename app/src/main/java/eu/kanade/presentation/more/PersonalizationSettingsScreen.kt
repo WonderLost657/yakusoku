@@ -16,6 +16,7 @@
 
 package eu.kanade.presentation.more
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -24,13 +25,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -68,6 +69,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -122,13 +125,13 @@ import kotlin.math.roundToInt
  */
 object PersonalizationSettingsScreen : Screen {
 
-    private const val TAB_EXPLICIT = 0
-    private const val TAB_INFERRED = 1
 
     @Composable
     override fun Content() {
         val navigator = LocalNavigator.currentOrThrow
-        var tab by remember { mutableStateOf(TAB_EXPLICIT) }
+        var page by rememberSaveable { mutableStateOf("overview") }
+        BackHandler(page != "overview") { page = "overview" }
+        val pageState = rememberSaveableStateHolder()
 
         Column(
             modifier = Modifier
@@ -141,11 +144,11 @@ object PersonalizationSettingsScreen : Screen {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(56.dp)
+                    .heightIn(min = 56.dp)
                     .padding(horizontal = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                IconButton(onClick = navigator::pop) {
+                IconButton(onClick = { if (page == "overview") navigator.pop() else page = "overview" }) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
                         contentDescription = "Back",
@@ -153,7 +156,14 @@ object PersonalizationSettingsScreen : Screen {
                     )
                 }
                 Text(
-                    text = "Personalization",
+                    text = when (page) {
+                        "taste" -> "Your Anime Taste"
+                        "playback" -> "Watching preferences"
+                        "content" -> "Content preferences"
+                        "discovery" -> "Discovery"
+                        "advanced" -> "Advanced and privacy"
+                        else -> "Personalization"
+                    },
                     style = MaterialTheme.typography.headlineSmall.copy(
                         color = CinematicTokens.TextPrimary,
                         fontWeight = FontWeight.SemiBold,
@@ -163,19 +173,24 @@ object PersonalizationSettingsScreen : Screen {
             }
             HorizontalDivider(color = CinematicTokens.Divider)
 
-            TabStrip(
-                labels = listOf("Your preferences", "Inferred taste"),
-                selectedIndex = tab,
-                onSelect = { tab = it },
-            )
-            HorizontalDivider(color = CinematicTokens.Divider)
-
-            when (tab) {
-                TAB_EXPLICIT -> ExplicitPreferencesTab()
-                else -> InferredTasteTab()
+            pageState.SaveableStateProvider(page) {
+                if (page == "taste") {
+                    InferredTasteTab()
+                } else {
+                    ExplicitPreferencesTab(page = page, onNavigate = { page = it })
+                }
             }
         }
     }
+}
+
+@Composable
+private fun PersonalizationLink(title: String, description: String, onClick: () -> Unit) {
+    Column(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 16.dp)) {
+        Text(title, style = MaterialTheme.typography.titleMedium, color = CinematicTokens.TextPrimary)
+        Text(description, style = MaterialTheme.typography.bodySmall, color = CinematicTokens.TextSecondary)
+    }
+    HorizontalDivider(color = CinematicTokens.Divider, modifier = Modifier.padding(horizontal = 20.dp))
 }
 
 // ============================================================================
@@ -183,7 +198,7 @@ object PersonalizationSettingsScreen : Screen {
 // ============================================================================
 
 @Composable
-private fun ExplicitPreferencesTab() {
+private fun ExplicitPreferencesTab(page: String, onNavigate: (String) -> Unit) {
     val scope = rememberCoroutineScope()
     val pipeline = remember { Injekt.get<TasteFusionPipeline>() }
     val playerPreferences = remember { Injekt.get<PlayerPreferences>() }
@@ -195,9 +210,9 @@ private fun ExplicitPreferencesTab() {
     val profile by profileFlow.collectAsState(initial = null)
     val explicit = profile?.explicitPreferences
 
-    var query by remember { mutableStateOf("") }
-    var selectedOnly by remember { mutableStateOf(false) }
-    var expandedDimensions by remember { mutableStateOf(setOf(TaxonomyDimension.GENRE)) }
+    var query by rememberSaveable { mutableStateOf("") }
+    var selectedOnly by rememberSaveable { mutableStateOf(false) }
+    var expandedDimensions by rememberSaveable { mutableStateOf(emptyList<String>()) }
     var confirmClearExplicit by remember { mutableStateOf(false) }
 
     val streamLanguage by playerPreferences.preferredStreamLanguage().collectPrefAsState()
@@ -231,246 +246,255 @@ private fun ExplicitPreferencesTab() {
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(bottom = 32.dp),
     ) {
-        // ---------------- Playback ----------------
-        item(key = "playback_header") {
-            SectionHeader(
-                title = "Playback",
-                subtitle = "Used by the stream selector and player. Language preferences never " +
-                    "exclude titles whose language is unknown.",
-            )
-        }
-        item(key = "playback_language") {
-            SettingLabel("Preferred stream language")
-            SegmentedChoice(
-                options = listOf(
-                    StreamLanguage.EnglishDub to "Dub",
-                    StreamLanguage.JapaneseSub to "Sub",
-                    StreamLanguage.OtherLanguage to "Other",
-                ),
-                selected = streamLanguage,
-                onSelect = { playerPreferences.preferredStreamLanguage().set(it) },
-            )
-        }
-        item(key = "playback_quality") {
-            SettingLabel("Preferred resolution")
-            SegmentedChoice(
-                options = listOf(
-                    StreamQuality.P1080 to "1080p",
-                    StreamQuality.P720 to "720p",
-                    StreamQuality.P480 to "480p",
-                    StreamQuality.Any to "Auto",
-                ),
-                selected = streamQuality,
-                onSelect = { playerPreferences.preferredStreamQuality().set(it) },
-            )
-        }
-        item(key = "playback_switches") {
-            Column {
-                SettingSwitch(
-                    title = "Show stream selector",
-                    subtitle = "Pick a stream manually before playback starts.",
-                    checked = showStreamSelector,
-                    onCheckedChange = { playerPreferences.showStreamSelector().set(it) },
-                )
-                SettingSwitch(
-                    title = "Remember stream selection",
-                    subtitle = "Keeps the stream you chose for a specific episode.",
-                    checked = rememberStreamSelection,
-                    onCheckedChange = { playerPreferences.rememberStreamSelection().set(it) },
-                )
+        if (page == "overview") {
+            item(key = "taste_summary") {
+                val interests = profile?.featurePreferences?.values.orEmpty()
+                    .filter { it.longTermAffinity > 0f &&
+                        (it.status == PreferenceStatus.WEAK_POSITIVE || it.status == PreferenceStatus.STRONG_POSITIVE) &&
+                        it.confidenceCategory != ConfidenceCategory.INSUFFICIENT &&
+                        !it.isSpoilerSensitive && !it.explanation.containsSpoilers }
+                    .sortedByDescending { it.longTermAffinity }.take(3)
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp)
+                        .clip(CinematicTokens.ShapeSmall).background(CinematicTokens.Surface)
+                        .clickable { onNavigate("taste") }.padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text("Your Anime Taste", style = MaterialTheme.typography.titleLarge, color = CinematicTokens.TextPrimary)
+                    Text(
+                        if (interests.isEmpty()) "Your taste profile will grow as you watch and share preferences."
+                        else interests.joinToString(" · ") { it.displayName },
+                        style = MaterialTheme.typography.bodyMedium, color = CinematicTokens.TextSecondary,
+                    )
+                    Text("Explore your taste", color = CinematicTokens.AccentGoldText)
+                }
             }
         }
-        item(key = "playback_lang_csv") {
-            Column {
-                PreferenceTextField(
-                    title = "Preferred audio languages",
-                    subtitle = "Comma-separated language tags, in priority order.",
-                    preference = audioPreferences.preferredAudioLanguages(),
-                    placeholder = "e.g. jpn, eng",
-                )
-                PreferenceTextField(
-                    title = "Preferred subtitle languages",
-                    subtitle = "Comma-separated language tags, in priority order.",
-                    preference = subtitlePreferences.preferredSubLanguages(),
-                    placeholder = "e.g. eng, spa",
+        if (page == "overview" || page == "playback") {
+            // ---------------- Playback ----------------
+            item(key = "playback_header") {
+                SectionHeader(
+                    title = "Watching preferences",
+                    subtitle = "Used by the stream selector and player. Language preferences never " +
+                        "exclude titles whose language is unknown.",
                 )
             }
-        }
-        item(key = "playback_taste_language") {
-            val current = profile?.explicitPreferences?.playbackLanguageOverride
-            SettingLabel("Taste model language bias")
-            Text(
-                text = "Optional explicit SUB/DUB signal for the taste profile. Leave on " +
-                    "\"No preference\" to let observed playback decide.",
-                style = MaterialTheme.typography.bodySmall.copy(color = CinematicTokens.TextSecondary),
-                modifier = Modifier.padding(horizontal = 20.dp, vertical = 2.dp),
-            )
-            SegmentedChoice(
-                options = listOf(
-                    PlaybackLanguagePreference.SUB to "Sub",
-                    PlaybackLanguagePreference.DUB to "Dub",
-                    PlaybackLanguagePreference.NO_PREFERENCE to "None",
-                ),
-                selected = current ?: PlaybackLanguagePreference.NO_PREFERENCE,
-                onSelect = { mode ->
-                    scope.launch {
-                        pipeline.setPlaybackLanguagePreference(
-                            mode.takeUnless { it == PlaybackLanguagePreference.NO_PREFERENCE },
-                        )
-                    }
-                },
-            )
-        }
-
-        // ---------------- Discovery ----------------
-        item(key = "discovery_header") {
-            SectionHeader(
-                title = "Discovery",
-                subtitle = "Controls that genuinely change how TasteRank orders recommendations.",
-            )
-        }
-        item(key = "discovery_controls") {
-            Column {
-                SettingSwitch(
-                    title = "Show personalized reasons",
-                    subtitle = "Explains why a title was recommended on Home.",
-                    checked = showReasons,
-                    onCheckedChange = { recommendationPreferences.showPersonalizedReasons().set(it) },
-                )
-                SettingLabel("Unknown language handling")
-                Text(
-                    text = "Titles with an unrecognised language are always kept when allowed; " +
-                        "a soft preference never silently drops them.",
-                    style = MaterialTheme.typography.bodySmall.copy(color = CinematicTokens.TextSecondary),
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 2.dp),
-                )
+            item(key = "playback_language") {
+                SettingLabel("Preferred stream language")
                 SegmentedChoice(
                     options = listOf(
-                        UnknownLanguagePolicy.ALLOW_WITH_NEUTRAL_SCORE to "Keep",
-                        UnknownLanguagePolicy.ALLOW_UNKNOWN_EXCLUDE_CONFIRMED_MISMATCH to "Smart",
-                        UnknownLanguagePolicy.REQUIRE_CONFIRMED_MATCH to "Strict",
+                        StreamLanguage.EnglishDub to "Dub",
+                        StreamLanguage.JapaneseSub to "Sub",
+                        StreamLanguage.OtherLanguage to "Other",
                     ),
-                    selected = unknownLanguagePolicy,
-                    onSelect = { recommendationPreferences.unknownLanguagePolicy().set(it) },
+                    selected = streamLanguage,
+                    onSelect = { playerPreferences.preferredStreamLanguage().set(it) },
                 )
-                SettingLabel("Result variety")
-                Text(
-                    text = "How much TasteRank spreads results across different titles " +
-                        "(${(diversityLambda * 100).roundToInt()}% diversity weight).",
-                    style = MaterialTheme.typography.bodySmall.copy(color = CinematicTokens.TextSecondary),
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 2.dp),
-                )
-                Slider(
-                    value = diversityLambda,
-                    onValueChange = { recommendationPreferences.diversityLambda().set(it) },
-                    valueRange = RecommendationPreferences.MIN_DIVERSITY_LAMBDA..RecommendationPreferences.MAX_DIVERSITY_LAMBDA,
-                    colors = SliderDefaults.colors(
-                        thumbColor = CinematicTokens.AccentGold,
-                        activeTrackColor = CinematicTokens.AccentGold,
-                        inactiveTrackColor = CinematicTokens.Divider,
+            }
+            item(key = "playback_quality") {
+                SettingLabel("Preferred resolution")
+                SegmentedChoice(
+                    options = listOf(
+                        StreamQuality.P1080 to "1080p",
+                        StreamQuality.P720 to "720p",
+                        StreamQuality.P480 to "480p",
+                        StreamQuality.Any to "Auto",
                     ),
-                    modifier = Modifier.padding(horizontal = 20.dp),
+                    selected = streamQuality,
+                    onSelect = { playerPreferences.preferredStreamQuality().set(it) },
                 )
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 20.dp, vertical = 6.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = "${dismissedCount.size} dismissed title(s)",
-                        style = MaterialTheme.typography.bodyMedium.copy(color = CinematicTokens.TextPrimary),
-                    )
-                    TextButton(
-                        enabled = dismissedCount.isNotEmpty(),
-                        onClick = { recommendationPreferences.clearDismissedAnime() },
-                    ) {
-                        Text(
-                            text = "Restore all",
-                            color = if (dismissedCount.isNotEmpty()) {
-                                CinematicTokens.AccentGoldText
-                            } else {
-                                CinematicTokens.TextSecondary
-                            },
+            }
+            if (page == "playback") {
+                item(key = "playback_switches") {
+                    Column {
+                        SettingSwitch(
+                            title = "Show stream selector",
+                            subtitle = "Pick a stream manually before playback starts.",
+                            checked = showStreamSelector,
+                            onCheckedChange = { playerPreferences.showStreamSelector().set(it) },
+                        )
+                        SettingSwitch(
+                            title = "Remember stream selection",
+                            subtitle = "Keeps the stream you chose for a specific episode.",
+                            checked = rememberStreamSelection,
+                            onCheckedChange = { playerPreferences.rememberStreamSelection().set(it) },
                         )
                     }
                 }
-            }
-        }
-
-        // ---------------- Content preferences ----------------
-        item(key = "content_header") {
-            SectionHeader(
-                title = "Content preferences",
-                subtitle = "Like boosts a trait, Dislike down-ranks it, Exclude removes it " +
-                    "entirely. Unmarked traits stay unknown, never disliked.",
-            )
-        }
-        item(key = "content_search") {
-            SearchField(
-                query = query,
-                onQueryChange = { query = it },
-                placeholder = "Search genres, themes, characters...",
-            )
-        }
-        item(key = "content_selected_toggle") {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Text(
-                    text = "Show selected only (${selectedFeatures.size})",
-                    style = MaterialTheme.typography.bodyMedium.copy(color = CinematicTokens.TextPrimary),
-                )
-                Switch(
-                    checked = selectedOnly,
-                    onCheckedChange = { selectedOnly = it },
-                    colors = cinematicSwitchColors(),
-                )
-            }
-        }
-
-        if (selectedOnly) {
-            if (selectedFeatures.isEmpty()) {
-                item(key = "selected_empty") {
-                    InlineEmptyState("No explicit preferences yet. Mark traits below to see them here.")
+                item(key = "playback_lang_csv") {
+                    Column {
+                        PreferenceTextField(
+                            title = "Preferred audio languages",
+                            subtitle = "Comma-separated language tags, in priority order.",
+                            preference = audioPreferences.preferredAudioLanguages(),
+                            placeholder = "e.g. jpn, eng",
+                        )
+                        PreferenceTextField(
+                            title = "Preferred subtitle languages",
+                            subtitle = "Comma-separated language tags, in priority order.",
+                            preference = subtitlePreferences.preferredSubLanguages(),
+                            placeholder = "e.g. eng, spa",
+                        )
+                    }
                 }
-            } else {
-                items(selectedFeatures, key = { "sel-${it.id}" }) { feature ->
-                    FeaturePreferenceRow(
-                        feature = feature,
-                        polarity = explicit?.polarityForFeature(feature.id),
-                        onPolarity = { p -> scope.launch { pipeline.setExplicitFeaturePolarity(feature.id, p) } },
+                item(key = "playback_taste_language") {
+                    val current = profile?.explicitPreferences?.playbackLanguageOverride
+                    SettingLabel("Taste model language bias")
+                    Text(
+                        text = "Optional explicit SUB/DUB signal for the taste profile. Leave on " +
+                            "\"No preference\" to let observed playback decide.",
+                        style = MaterialTheme.typography.bodySmall.copy(color = CinematicTokens.TextSecondary),
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 2.dp),
                     )
-                }
-            }
-        } else if (filteredByDimension.isEmpty()) {
-            item(key = "search_empty") {
-                InlineEmptyState("No traits match \"$query\".")
-            }
-        } else {
-            filteredByDimension.forEach { (dimension, features) ->
-                val expanded = dimension in expandedDimensions
-                item(key = "dim-${dimension.name}") {
-                    DimensionHeader(
-                        dimension = dimension,
-                        count = features.size,
-                        expanded = expanded,
-                        onToggle = {
-                            expandedDimensions = if (expanded) {
-                                expandedDimensions - dimension
-                            } else {
-                                expandedDimensions + dimension
+                    SegmentedChoice(
+                        options = listOf(
+                            PlaybackLanguagePreference.SUB to "Sub",
+                            PlaybackLanguagePreference.DUB to "Dub",
+                            PlaybackLanguagePreference.NO_PREFERENCE to "None",
+                        ),
+                        selected = current ?: PlaybackLanguagePreference.NO_PREFERENCE,
+                        onSelect = { mode ->
+                            scope.launch {
+                                pipeline.setPlaybackLanguagePreference(
+                                    mode.takeUnless { it == PlaybackLanguagePreference.NO_PREFERENCE },
+                                )
                             }
                         },
                     )
                 }
-                if (expanded) {
-                    items(features, key = { "feat-${it.id}" }) { feature ->
+
+            }
+            if (page == "overview") {
+                item("links") {
+                    PersonalizationLink("More watching preferences", "Audio, subtitles and stream selection") { onNavigate("playback") }
+                    PersonalizationLink("Content preferences", "${selectedFeatures.size} selected characteristics · likes, dislikes and exclusions") { onNavigate("content") }
+                    PersonalizationLink("Discovery and recommendations", "Language, variety and dismissed titles") { onNavigate("discovery") }
+                    PersonalizationLink("Advanced settings and privacy", "Recording, engine and profile controls") { onNavigate("advanced") }
+                }
+            }
+        }
+        if (page == "discovery") {
+            // ---------------- Discovery ----------------
+            item(key = "discovery_header") {
+                SectionHeader(
+                    title = "Discovery",
+                    subtitle = "Controls that genuinely change how TasteRank orders recommendations.",
+                )
+            }
+            item(key = "discovery_controls") {
+                Column {
+                    SettingSwitch(
+                        title = "Show personalized reasons",
+                        subtitle = "Explains why a title was recommended on Home.",
+                        checked = showReasons,
+                        onCheckedChange = { recommendationPreferences.showPersonalizedReasons().set(it) },
+                    )
+                    SettingLabel("Unknown language handling")
+                    Text(
+                        text = "Titles with an unrecognised language are always kept when allowed; " +
+                            "a soft preference never silently drops them.",
+                        style = MaterialTheme.typography.bodySmall.copy(color = CinematicTokens.TextSecondary),
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 2.dp),
+                    )
+                    SegmentedChoice(
+                        options = listOf(
+                            UnknownLanguagePolicy.ALLOW_WITH_NEUTRAL_SCORE to "Keep",
+                            UnknownLanguagePolicy.ALLOW_UNKNOWN_EXCLUDE_CONFIRMED_MISMATCH to "Smart",
+                            UnknownLanguagePolicy.REQUIRE_CONFIRMED_MATCH to "Strict",
+                        ),
+                        selected = unknownLanguagePolicy,
+                        onSelect = { recommendationPreferences.unknownLanguagePolicy().set(it) },
+                    )
+                    SettingLabel("Result variety")
+                    Text(
+                        text = "How much TasteRank spreads results across different titles " +
+                            "(${(diversityLambda * 100).roundToInt()}% diversity weight).",
+                        style = MaterialTheme.typography.bodySmall.copy(color = CinematicTokens.TextSecondary),
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 2.dp),
+                    )
+                    Slider(
+                        value = diversityLambda,
+                        onValueChange = { recommendationPreferences.diversityLambda().set(it) },
+                        valueRange = RecommendationPreferences.MIN_DIVERSITY_LAMBDA..RecommendationPreferences.MAX_DIVERSITY_LAMBDA,
+                        colors = SliderDefaults.colors(
+                            thumbColor = CinematicTokens.AccentGold,
+                            activeTrackColor = CinematicTokens.AccentGold,
+                            inactiveTrackColor = CinematicTokens.Divider,
+                        ),
+                        modifier = Modifier.padding(horizontal = 20.dp),
+                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "${dismissedCount.size} dismissed title(s)",
+                            style = MaterialTheme.typography.bodyMedium.copy(color = CinematicTokens.TextPrimary),
+                        )
+                        TextButton(
+                            enabled = dismissedCount.isNotEmpty(),
+                            onClick = { recommendationPreferences.clearDismissedAnime() },
+                        ) {
+                            Text(
+                                text = "Restore all",
+                                color = if (dismissedCount.isNotEmpty()) {
+                                    CinematicTokens.AccentGoldText
+                                } else {
+                                    CinematicTokens.TextSecondary
+                                },
+                            )
+                        }
+                    }
+                }
+            }
+
+        }
+        if (page == "content") {
+            // ---------------- Content preferences ----------------
+            item(key = "content_header") {
+                SectionHeader(
+                    title = "Content preferences",
+                    subtitle = "Like boosts a trait, Dislike down-ranks it, Exclude removes it " +
+                        "entirely. Unmarked traits stay unknown, never disliked.",
+                )
+            }
+            item(key = "content_search") {
+                SearchField(
+                    query = query,
+                    onQueryChange = { query = it },
+                    placeholder = "Search genres, themes, characters...",
+                )
+            }
+            item(key = "content_selected_toggle") {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        text = "Show selected only (${selectedFeatures.size})",
+                        style = MaterialTheme.typography.bodyMedium.copy(color = CinematicTokens.TextPrimary),
+                    )
+                    Switch(
+                        checked = selectedOnly,
+                        onCheckedChange = { selectedOnly = it },
+                        colors = cinematicSwitchColors(),
+                    )
+                }
+            }
+
+            if (selectedOnly) {
+                if (selectedFeatures.isEmpty()) {
+                    item(key = "selected_empty") {
+                        InlineEmptyState("No explicit preferences yet. Mark traits below to see them here.")
+                    }
+                } else {
+                    items(selectedFeatures, key = { "sel-${it.id}" }) { feature ->
                         FeaturePreferenceRow(
                             feature = feature,
                             polarity = explicit?.polarityForFeature(feature.id),
@@ -478,84 +502,117 @@ private fun ExplicitPreferencesTab() {
                         )
                     }
                 }
+            } else if (filteredByDimension.isEmpty()) {
+                item(key = "search_empty") {
+                    InlineEmptyState("No traits match \"$query\".")
+                }
+            } else {
+                filteredByDimension.forEach { (dimension, features) ->
+                    val expanded = query.isNotBlank() || dimension.name in expandedDimensions
+                    item(key = "dim-${dimension.name}") {
+                        DimensionHeader(
+                            dimension = dimension,
+                            count = features.size,
+                            expanded = expanded,
+                            onToggle = {
+                                expandedDimensions = if (expanded) {
+                                    expandedDimensions - dimension.name
+                                } else {
+                                    expandedDimensions + dimension.name
+                                }
+                            },
+                        )
+                    }
+                    if (expanded) {
+                        items(features, key = { "feat-${it.id}" }) { feature ->
+                            FeaturePreferenceRow(
+                                feature = feature,
+                                polarity = explicit?.polarityForFeature(feature.id),
+                                onPolarity = { p -> scope.launch { pipeline.setExplicitFeaturePolarity(feature.id, p) } },
+                            )
+                        }
+                    }
+                }
             }
-        }
 
-        // ---------------- Recommendation engine ----------------
-        item(key = "engine_header") {
-            SectionHeader(
-                title = "Recommendation engine",
-                subtitle = "Behavioural recording and which ranking engine produces Home and " +
-                    "Discovery results.",
-            )
         }
-        item(key = "engine_controls") {
-            Column {
-                SettingLabel("Active engine")
-                Text(
-                    text = engineModeLabel(engineMode),
-                    style = MaterialTheme.typography.bodyMedium.copy(
-                        color = CinematicTokens.AccentGoldText,
-                        fontWeight = FontWeight.SemiBold,
-                    ),
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 2.dp),
+        if (page == "advanced") {
+            // ---------------- Recommendation engine ----------------
+            item(key = "engine_header") {
+                SectionHeader(
+                    title = "Recommendation engine",
+                    subtitle = "Behavioural recording and which ranking engine produces Home and " +
+                        "Discovery results.",
                 )
-                Text(
-                    text = "The statistical engine is the default. The learned engine stays " +
-                        "disabled until at least 120 genuine labels (500 for the MLP).",
-                    style = MaterialTheme.typography.bodySmall.copy(color = CinematicTokens.TextSecondary),
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
-                )
-                SegmentedChoice(
-                    options = listOf(
-                        TasteRankEngineMode.TASTERANK_STATISTICAL to "Statistical",
-                        TasteRankEngineMode.ORIGINAL_LEGACY to "Legacy",
-                        TasteRankEngineMode.SHADOW_EVALUATION to "Shadow",
-                    ),
-                    selected = engineMode,
-                    onSelect = { recommendationPreferences.tasteRankEngineMode().set(it) },
-                )
-                if (engineMode == TasteRankEngineMode.TASTERANK_LEARNED) {
+            }
+            item(key = "engine_controls") {
+                Column {
+                    SettingLabel("Active engine")
                     Text(
-                        text = "Learned ranking selected, but it is not available yet. Falling back to statistical.",
-                        style = MaterialTheme.typography.bodySmall.copy(color = CinematicTokens.Error),
+                        text = engineModeLabel(engineMode),
+                        style = MaterialTheme.typography.bodyMedium.copy(
+                            color = CinematicTokens.AccentGoldText,
+                            fontWeight = FontWeight.SemiBold,
+                        ),
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 2.dp),
+                    )
+                    Text(
+                        text = "The statistical engine is the default. The learned engine stays " +
+                            "disabled until at least 120 genuine labels (500 for the MLP).",
+                        style = MaterialTheme.typography.bodySmall.copy(color = CinematicTokens.TextSecondary),
                         modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
                     )
-                }
-                val ytiePreferences = remember { Injekt.get<eu.kanade.tachiyomi.data.ytie.YtiePreferences>() }
-                val recording by ytiePreferences.enabled().collectPrefAsState()
-                SettingSwitch(
-                    title = "Record behavioural events",
-                    subtitle = "Local playback, search and preference signals. Never uploaded automatically.",
-                    checked = recording,
-                    onCheckedChange = { ytiePreferences.enabled().set(it) },
-                )
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 20.dp, vertical = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
-                ) {
-                    Text(
-                        text = "Reset inferred profile",
-                        style = MaterialTheme.typography.labelLarge.copy(color = CinematicTokens.AccentGoldText),
-                        modifier = Modifier
-                            .clickable { scope.launch { pipeline.resetInferredProfile() } }
-                            .padding(vertical = 8.dp),
+                    SegmentedChoice(
+                        options = listOf(
+                            TasteRankEngineMode.TASTERANK_STATISTICAL to "Statistical",
+                            TasteRankEngineMode.ORIGINAL_LEGACY to "Legacy",
+                            TasteRankEngineMode.SHADOW_EVALUATION to "Shadow",
+                        ),
+                        selected = engineMode,
+                        onSelect = { recommendationPreferences.tasteRankEngineMode().set(it) },
                     )
-                    Text(
-                        text = "Clear explicit preferences",
-                        style = MaterialTheme.typography.labelLarge.copy(color = CinematicTokens.TextSecondary),
+                    if (engineMode == TasteRankEngineMode.TASTERANK_LEARNED) {
+                        Text(
+                            text = "Learned ranking selected, but it is not available yet. Falling back to statistical.",
+                            style = MaterialTheme.typography.bodySmall.copy(color = CinematicTokens.Error),
+                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
+                        )
+                    }
+                    val ytiePreferences = remember { Injekt.get<eu.kanade.tachiyomi.data.ytie.YtiePreferences>() }
+                    val recording by ytiePreferences.enabled().collectPrefAsState()
+                    SettingSwitch(
+                        title = "Record behavioural events",
+                        subtitle = "Local playback, search and preference signals. Never uploaded automatically.",
+                        checked = recording,
+                        onCheckedChange = { ytiePreferences.enabled().set(it) },
+                    )
+                    Row(
                         modifier = Modifier
-                            .clickable { confirmClearExplicit = true }
-                            .padding(vertical = 8.dp),
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    ) {
+                        Text(
+                            text = "Reset inferred profile",
+                            style = MaterialTheme.typography.labelLarge.copy(color = CinematicTokens.AccentGoldText),
+                            modifier = Modifier
+                                .clickable { scope.launch { pipeline.resetInferredProfile() } }
+                                .padding(vertical = 8.dp),
+                        )
+                        Text(
+                            text = "Clear explicit preferences",
+                            style = MaterialTheme.typography.labelLarge.copy(color = CinematicTokens.TextSecondary),
+                            modifier = Modifier
+                                .clickable { confirmClearExplicit = true }
+                                .padding(vertical = 8.dp),
+                        )
+                    }
+                    Text(
+                        text = "Resetting the profile never deletes your watch history.",
+                        style = MaterialTheme.typography.bodySmall.copy(color = CinematicTokens.TextSecondary),
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 2.dp),
                     )
                 }
-                Text(
-                    text = "Resetting the profile never deletes your watch history.",
-                    style = MaterialTheme.typography.bodySmall.copy(color = CinematicTokens.TextSecondary),
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 2.dp),
-                )
             }
         }
     }
@@ -1180,39 +1237,6 @@ private fun LoadingState() {
 // ============================================================================
 // Shared building blocks
 // ============================================================================
-
-@Composable
-private fun TabStrip(labels: List<String>, selectedIndex: Int, onSelect: (Int) -> Unit) {
-    Row(modifier = Modifier.fillMaxWidth()) {
-        labels.forEachIndexed { index, label ->
-            val selected = index == selectedIndex
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .clickable(role = Role.Tab) { onSelect(index) }
-                    .padding(vertical = 12.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        text = label,
-                        style = MaterialTheme.typography.labelLarge.copy(
-                            color = if (selected) CinematicTokens.TextPrimary else CinematicTokens.TextSecondary,
-                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                        ),
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    Box(
-                        modifier = Modifier
-                            .width(28.dp)
-                            .height(2.dp)
-                            .background(if (selected) CinematicTokens.AccentGold else Color.Transparent),
-                    )
-                }
-            }
-        }
-    }
-}
 
 @Composable
 private fun SectionHeader(title: String, subtitle: String? = null) {

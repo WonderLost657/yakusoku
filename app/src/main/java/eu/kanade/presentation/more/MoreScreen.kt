@@ -220,7 +220,7 @@ fun MoreScreen() {
             item(key = "hub_rows") {
                 HubRow(
                     icon = Icons.Outlined.BarChart,
-                    title = "Viewing Intelligence",
+                    title = "Statistics",
                     detail = "Viewing patterns, playback, taste, and data health",
                     onClick = { navigator.push(StatsTab) },
                 )

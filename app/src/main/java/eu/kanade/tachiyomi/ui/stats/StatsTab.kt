@@ -28,7 +28,7 @@ data object StatsTab : Tab {
         @Composable
         get() = TabOptions(
             index = 8u,
-            title = "Viewing Intelligence",
+            title = "Statistics",
             icon = rememberVectorPainter(Icons.Outlined.BarChart),
         )
 
