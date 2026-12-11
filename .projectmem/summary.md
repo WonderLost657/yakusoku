@@ -6,7 +6,6 @@ _Last updated: 2026-12-11_
 **Yakusoku** combines high-performance native streaming, deterministic franchise graph ordering, instant season switching, an intelligent recommendation engine, and a fluid, cinematic Material3 design.
 
 ## Recent issues
-- [OPEN] #0039 Phase 5.1 acceptance: global correction clearing removes same-feature explicit polarity; verify intended scope and user-visible behavior [app/src/main/java/eu/kanade/tachiyomi/data/tastefusion/TasteFusionPipeline.kt:340] (open)
 - [OPEN] #0036 Inferred preference rows expose spoiler-sensitive feature names before the reveal action [app/src/main/java/eu/kanade/presentation/more/PersonalizationSettingsScreen.kt:879] (open)
   - Partial attempt: Replaced spoiler-sensitive inferred row names with a neutral label until explicitly revealed. [app/src/main/java/eu/kanade/presentation/more/PersonalizationSettingsScreen.kt]
 - [OPEN] #0032 TasteFusion profile save persists merged library and legacy feedback as explicit preferences, obscuring sync provenance [data/src/main/java/tachiyomi/data/tastefusion/TasteFusionRepositoryImpl.kt:108] (open)
@@ -22,6 +21,8 @@ _Last updated: 2026-12-11_
   - Partial attempt: Require unique exact server and title match; player success callback and settings remain unfinished.
   - Partial attempt: Added MPV file-loaded confirmation and settings; debug build exposed nullable episode ID compile errors.
   - Partial attempt: Added settings and MPV file-loaded persistence; debug build and 12 selector tests pass, device playback unverified.
+- [DONE] #0040 Your Anime Taste renders indefinite loading after an observed null profile, including after a profile reset. [app/src/main/java/eu/kanade/presentation/more/PersonalizationSettingsScreen.kt:682] (fixed)
+- [DONE] #0039 Phase 5.1 acceptance: global correction clearing removes same-feature explicit polarity; verify intended scope and user-visible behavior [app/src/main/java/eu/kanade/tachiyomi/data/tastefusion/TasteFusionPipeline.kt:340] (fixed)
 - [DONE] #0038 Advanced personalization resets inferred profile immediately without confirmation [app/src/main/java/eu/kanade/presentation/more/PersonalizationSettingsScreen.kt] (fixed)
 - [DONE] #0037 Inferred preference Clear action does not clear confirmation or rejection watermarks [app/src/main/java/eu/kanade/presentation/more/PersonalizationSettingsScreen.kt:985] (fixed)
 - [DONE] #0035 Statistics overview chart gives unequal date gaps equal spacing and calendar rows do not align to weekdays [app/src/main/java/eu/kanade/tachiyomi/ui/stats/ViewingIntelligenceContent.kt:530] (fixed)
@@ -30,9 +31,7 @@ _Last updated: 2026-12-11_
 - [DONE] #0031 Account sync push performed per-mutation queries and flushes, limiting initial restore throughput [backend/app/api/v1/account_sync.py] (fixed)
 - [DONE] #0030 YTIE canonical keys can fall back to device-local row IDs and must not enter cloud journal [app/src/main/java/eu/kanade/tachiyomi/data/accountsync/YtieSessionSyncProjection.kt] (fixed)
 - [DONE] #0029 Pydantic Literal accepted boolean true as schemaVersion 1 in account sync [backend/app/api/v1/account_sync.py] (fixed)
-- [DONE] #0028 SQLDelight interface generation fails on Phase 4 queries with Array contains no element matching the predicate [data/src/main/sqldelightanime/dataanime/account_sync.sq] (fixed)
-- [DONE] #0026 Shared custom image caches keyed by row ID leak covers and backgrounds across local profile databases [app/src/main/java/eu/kanade/tachiyomi/data/cache/AnimeCoverCache.kt:50] (fixed)
-- ...and 26 older fixed issues not shown (`pjm search`, or `get_issue(issue_id)` via MCP)
+- ...and 28 older fixed issues not shown (`pjm search`, or `get_issue(issue_id)` via MCP)
 
 ## Decisions
 - Redesign stream selection as grouped radio rows with plain metadata, preserving stream selection and playback logic. [app/src/main/java/eu/kanade/tachiyomi/ui/player/controls/components/dialogs/StreamSelectorDialog.kt]
@@ -40,9 +39,9 @@ _Last updated: 2026-12-11_
 - Viewing Intelligence reads existing YTIE tables. Date-filtered historical durations cover fully contained sessions; activity buckets count starts, since stored watched intervals lack UTC endpoints. [PHASE_3_HANDOFF.md]
 - Phase 4 extends FastAPI and managed PostgreSQL. Verify Firebase and Supabase identities independently; preserve separate provider principals. Preserve existing Supabase legacy sync and feedback stores as their current authorities. [PHASE_4_SYNC_ARCHITECTURE.md]
 - Bind local profile slots to provider, issuer and subject; explicit guest adoption transfers slot ownership and rotates guest storage. [app/src/main/java/eu/kanade/tachiyomi/data/profile]
+- Separate global inferred correction clearing from explicit feature polarity clearing. The confirmed feature reset combines those direct feature choices and preserves title feedback. Rebuild through the existing TasteRank invalidation callback. [app/src/main/java/eu/kanade/tachiyomi/data/tastefusion/TasteFusionPipeline.kt]
 
 ## Notes
-- Issue #0032 deferred: merged explicit preferences are built from genuine user gestures (library favorites, legacy reactions, dismissals) that sync as their own personalization records, and taste snapshots remain disabled, so no Phase 4 provenance leak. Keep open until derived snapshots are enabled. [data/src/main/java/tachiyomi/data/tastefusion/TasteFusionPipeline.kt]
 - New feature: feat(sync): type journal payloads, cascade erasure and batch push writes [backend/app/api/v1/account_sync.py]
 - New feature: feat(account): local-first account journal, profile slots and YTIE restore [app/src/main/java/eu/kanade/domain/DomainModule.kt]
 - New feature: feat(account): persist restored settings durably before acknowledging [core/common/src/main/java/tachiyomi/core/common/preference/AndroidPreferenceStore.kt]
@@ -52,14 +51,15 @@ _Last updated: 2026-12-11_
 - New feature: feat: refine statistics navigation and taste inspection [app/src/main/java/eu/kanade/presentation/more/PersonalizationSettingsScreen.kt]
 - Phase 5.1 acceptance remains open: offline wiped Android 37 emulator cold launches took 17.1s and 22.4s; third timed out, Google Play Services ANRs observed, app cause unconfirmed. [PHASE_5_1_REPORT.md]
 - Phase 5.1 focused SQL-backed regression passes: clearing global rejection preserves unrelated explicit preference and active same-feature title rejection watermark; restart, UI and sync remain unverified. [app/src/test/java/eu/kanade/tachiyomi/data/tastefusion/TasteFusionIntegrationAndBenchmarkTest.kt]
+- Phase 5.1 closure completes targeted engineering, SQL regression, source parity and signed APK. Retained emulator host logs lack a Yakusoku ANR trace and no device was attached. Original startup ANR remains open for physical-device trace. [PHASE_5_1_REPORT.md]
 
 ## Key files
 - `app/src/main/java/eu/kanade/tachiyomi/ui/entries/anime/AnimeScreenModel.kt`
-- `backend/app/api/v1/account_sync.py`
 - `app/src/main/java/eu/kanade/presentation/more/PersonalizationSettingsScreen.kt`
+- `backend/app/api/v1/account_sync.py`
 - `app/src/main/java/eu/kanade/tachiyomi/ui/stats/ViewingIntelligenceContent.kt`
-- `app/src/main/java/eu/kanade/presentation/entries/anime/AnimeScreen.kt`
 - `PHASE_5_1_REPORT.md`
+- `app/src/main/java/eu/kanade/presentation/entries/anime/AnimeScreen.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/ui/player/PlayerViewModel.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/data/tastefusion/TasteFusionPipeline.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/data/viewing/ViewingIntelligence.kt`
@@ -71,9 +71,9 @@ _Last updated: 2026-12-11_
 - `app/src/main/java/eu/kanade/domain/auth/service/AuthManager.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/App.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/data/ytie/YtieBehaviouralEngine.kt`
+- `app/src/test/java/eu/kanade/tachiyomi/ui/home/HomeScreenModelTest.kt`
 - `app/src/test/java/eu/kanade/tachiyomi/ui/discovery/DiscoveryScreenModelTest.kt`
 - `app/src/main/java/eu/kanade/presentation/schedule/ScheduleComponents.kt`
-- `app/src/test/java/eu/kanade/tachiyomi/ui/home/HomeScreenModelTest.kt`
 
 ## Open questions
 - None logged yet.
