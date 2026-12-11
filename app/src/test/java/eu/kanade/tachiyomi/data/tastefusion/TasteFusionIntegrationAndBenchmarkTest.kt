@@ -11,6 +11,7 @@ import dataanime.Episodes
 import eu.kanade.domain.feedback.FeedbackRepository
 import eu.kanade.domain.recommendation.service.RecommendationPreferences
 import eu.kanade.tachiyomi.data.behavioursense.BehaviourSensePipeline
+import eu.kanade.tachiyomi.data.tasterank.TasteRankRecommendationCache
 import eu.kanade.tachiyomi.data.ytie.YtieBehaviouralEngine
 import eu.kanade.tachiyomi.data.ytie.YtiePreferences
 import kotlinx.coroutines.Dispatchers
@@ -87,6 +88,7 @@ class TasteFusionIntegrationAndBenchmarkTest {
     private lateinit var ytieEngine: YtieBehaviouralEngine
     private lateinit var bsPipeline: BehaviourSensePipeline
     private lateinit var tfPipeline: TasteFusionPipeline
+    private val rankCache = TasteRankRecommendationCache()
     private val fakeUtc = AtomicLong(1_760_000_000_000L)
     private val fakeMono = AtomicLong(10_000L)
 
@@ -94,24 +96,7 @@ class TasteFusionIntegrationAndBenchmarkTest {
     fun setUp() {
         val context = ApplicationProvider.getApplicationContext<Application>()
         tempDbFile = File(context.cacheDir, "tf_test_${System.nanoTime()}.db")
-        driver = AndroidSqliteDriver(
-            schema = AnimeDatabase.Schema,
-            context = context,
-            name = tempDbFile.absolutePath,
-            factory = FrameworkSQLiteOpenHelperFactory(),
-        )
-        database = AnimeDatabase(
-            driver = driver,
-            animehistoryAdapter = Animehistory.Adapter(last_seenAdapter = DateColumnAdapter),
-            animesAdapter = Animes.Adapter(
-                genreAdapter = StringListColumnAdapter,
-                update_strategyAdapter = AnimeUpdateStrategyColumnAdapter,
-                fetch_typeAdapter = FetchTypeColumnAdapter,
-                memoAdapter = MemoColumnAdapter,
-            ),
-            episodesAdapter = Episodes.Adapter(memoAdapter = MemoColumnAdapter),
-        )
-        handler = AndroidAnimeDatabaseHandler(database, driver)
+        openDatabase(context)
         ytieRepo = YtieEventRepositoryImpl(handler, YtieFeatureExtractor { fakeUtc.get() })
         csRepo = ContentSenseRepositoryImpl(handler)
         bsRepo = BehaviourSenseRepositoryImpl(handler)
@@ -156,7 +141,29 @@ class TasteFusionIntegrationAndBenchmarkTest {
             recommendationPreferences = recPrefs,
             ytieEngine = ytieEngine,
             nowUtcMs = { fakeUtc.get() },
+            onProfileUpdated = rankCache::invalidateAll,
         )
+    }
+
+    private fun openDatabase(context: Application) {
+        driver = AndroidSqliteDriver(
+            schema = AnimeDatabase.Schema,
+            context = context,
+            name = tempDbFile.absolutePath,
+            factory = FrameworkSQLiteOpenHelperFactory(),
+        )
+        database = AnimeDatabase(
+            driver = driver,
+            animehistoryAdapter = Animehistory.Adapter(last_seenAdapter = DateColumnAdapter),
+            animesAdapter = Animes.Adapter(
+                genreAdapter = StringListColumnAdapter,
+                update_strategyAdapter = AnimeUpdateStrategyColumnAdapter,
+                fetch_typeAdapter = FetchTypeColumnAdapter,
+                memoAdapter = MemoColumnAdapter,
+            ),
+            episodesAdapter = Episodes.Adapter(memoAdapter = MemoColumnAdapter),
+        )
+        handler = AndroidAnimeDatabaseHandler(database, driver)
     }
 
     @After
@@ -287,27 +294,77 @@ class TasteFusionIntegrationAndBenchmarkTest {
         assertTrue(feature in tfRepo.getExplicitPreferences().confirmedInferredFeatureIds)
         tfPipeline.clearInferredFeatureCorrection(feature)
         assertFalse(feature in tfRepo.getExplicitPreferences().confirmedInferredFeatureIds)
+
+        tfPipeline.confirmInferredFeature(feature)
         tfPipeline.setExplicitFeaturePolarity(feature, ExplicitPreferencePolarity.PREFERRED)
-        tfPipeline.clearInferredFeatureCorrection(feature)
-        assertFalse(feature in tfRepo.getExplicitPreferences().preferredFeatureIds)
+        val explicitCleared = tfPipeline.clearExplicitPreferences().explicitPreferences
+        assertTrue(feature in explicitCleared.confirmedInferredFeatureIds)
+        assertNull(explicitCleared.polarityForFeature(feature))
     }
 
     @Test
-    fun `clearing global rejection preserves unrelated preferences and title rejection watermark`() = runBlocking {
+    fun `clearing global rejection preserves every explicit polarity and invalidates TasteRank`() = runBlocking {
         val feature = "genre.horror"
         val unrelated = "genre.action"
         tfPipeline.setExplicitFeaturePolarity(unrelated, ExplicitPreferencePolarity.PREFERRED)
+        tfPipeline.rejectInferredFeature(unrelated)
+
+        for (polarity in ExplicitPreferencePolarity.entries) {
+            tfPipeline.rejectInferredFeature(feature)
+            tfPipeline.setExplicitFeaturePolarity(feature, polarity)
+            assertEquals(setOf(feature, unrelated), tfPipeline.globalRejectedFeatureIds())
+            val revision = tfRepo.getProfile()!!.profileRevision
+            val epoch = rankCache.currentEpoch()
+
+            val profile = tfPipeline.clearInferredFeatureCorrection(feature)
+
+            assertEquals(polarity, tfRepo.getExplicitPreferences().polarityForFeature(feature))
+            assertEquals(polarity, profile.explicitPreferences.polarityForFeature(feature))
+            assertEquals(ExplicitPreferencePolarity.PREFERRED, profile.explicitPreferences.polarityForFeature(unrelated))
+            assertFalse(feature in profile.explicitPreferences.rejectedInferredFeatures)
+            assertTrue(unrelated in profile.explicitPreferences.rejectedInferredFeatures)
+            assertEquals(setOf(unrelated), tfPipeline.globalRejectedFeatureIds())
+            assertTrue(profile.profileRevision > revision)
+            assertEquals(epoch + 1, rankCache.currentEpoch())
+        }
+    }
+
+    @Test
+    fun `clearing explicit polarity and resetting feature choices preserve title rejection on reopen`() = runBlocking {
+        val feature = "genre.horror"
+        val unrelated = "genre.action"
+        val titleRejectionTime = fakeUtc.get()
+        tfPipeline.setExplicitFeaturePolarity(unrelated, ExplicitPreferencePolarity.PREFERRED)
         tfPipeline.rejectInferredFeature(feature, canonicalAnimeKey = "anilist:99")
+        fakeUtc.incrementAndGet()
         tfPipeline.rejectInferredFeature(feature)
+        tfPipeline.setExplicitFeaturePolarity(feature, ExplicitPreferencePolarity.HARD_EXCLUDED)
 
-        tfPipeline.clearInferredFeatureCorrection(feature)
+        val explicitCleared = tfPipeline.setExplicitFeaturePolarity(feature, null)
+        assertNull(explicitCleared.explicitPreferences.polarityForFeature(feature))
+        assertEquals(fakeUtc.get(), explicitCleared.explicitPreferences.rejectedInferredFeatures[feature]?.rejectedAtUtcMs)
+        assertEquals(setOf(feature), tfPipeline.globalRejectedFeatureIds())
 
-        val active = bsRepo.getAllActiveCorrections()
+        tfPipeline.setExplicitFeaturePolarity(feature, ExplicitPreferencePolarity.DISLIKED)
+        prefs.enabled().set(false)
+        val cleared = tfPipeline.clearInferredFeatureCorrection(feature)
+        assertEquals(ExplicitPreferencePolarity.DISLIKED, cleared.explicitPreferences.polarityForFeature(feature))
+        assertEquals(titleRejectionTime, cleared.explicitPreferences.rejectedInferredFeatures[feature]?.rejectedAtUtcMs)
+
+        tfPipeline.rejectInferredFeature(feature)
+        tfPipeline.resetFeatureChoices(feature)
+        assertTrue(tfPipeline.runIncrementalUpdate(forceRebuild = true).updated)
+        driver.close()
+        openDatabase(ApplicationProvider.getApplicationContext<Application>())
+
+        val reloaded = TasteFusionRepositoryImpl(handler)
+        val explicit = reloaded.getExplicitPreferences()
+        assertNull(explicit.polarityForFeature(feature))
+        assertEquals(ExplicitPreferencePolarity.PREFERRED, explicit.polarityForFeature(unrelated))
+        assertEquals(titleRejectionTime, explicit.rejectedInferredFeatures[feature]?.rejectedAtUtcMs)
+        assertEquals(explicit, reloaded.getProfile()!!.explicitPreferences)
+        val active = BehaviourSenseRepositoryImpl(handler).getAllActiveCorrections()
         assertEquals(listOf("anilist:99"), active.map { it.canonicalAnimeKey })
-        val explicit = tfRepo.getExplicitPreferences()
-        assertTrue(unrelated in explicit.preferredFeatureIds)
-        assertTrue(feature in explicit.rejectedInferredFeatures)
-        assertTrue(feature in tfPipeline.getProfile()!!.explicitPreferences.rejectedInferredFeatures)
     }
 
     @Test

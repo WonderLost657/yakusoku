@@ -92,6 +92,7 @@ import eu.kanade.tachiyomi.ui.player.StreamQuality
 import eu.kanade.tachiyomi.ui.player.settings.AudioPreferences
 import eu.kanade.tachiyomi.ui.player.settings.PlayerPreferences
 import eu.kanade.tachiyomi.ui.player.settings.SubtitlePreferences
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import tachiyomi.core.common.preference.Preference
 import tachiyomi.domain.contentsense.model.ContentTaxonomyRegistry
@@ -672,23 +673,45 @@ private fun ExplicitPreferencesTab(page: String, onNavigate: (String) -> Unit) {
 private fun InferredTasteTab() {
     val scope = rememberCoroutineScope()
     val pipeline = remember { Injekt.get<TasteFusionPipeline>() }
-    val profileFlow = remember(pipeline) { pipeline.subscribeProfile() }
-    val profile by profileFlow.collectAsState(initial = null)
+    val profileFlow = remember(pipeline) {
+        pipeline.subscribeProfile().map { it to pipeline.globalRejectedFeatureIds() }
+    }
+    val state by profileFlow.collectAsState(initial = null)
+    val profile = state?.first
     var confirmReset by remember { mutableStateOf(false) }
+    var resetFeatureId by rememberSaveable { mutableStateOf<String?>(null) }
 
     when {
-        profile == null -> LoadingState()
-        profile?.let { it.isColdStart && it.featurePreferences.isEmpty() } == true -> {
+        state == null -> LoadingState()
+        profile == null || (profile.isColdStart && profile.featurePreferences.isEmpty()) -> {
             InferredEmptyState(onReset = { confirmReset = true })
         }
         else -> InferredProfileContent(
-            profile = profile!!,
+            profile = profile,
+            globalRejections = state?.second.orEmpty(),
             onConfirm = { scope.launch { pipeline.confirmInferredFeature(it) } },
             onReject = { scope.launch { pipeline.rejectInferredFeature(it) } },
             onLike = { scope.launch { pipeline.setExplicitFeaturePolarity(it, ExplicitPreferencePolarity.PREFERRED) } },
             onDislike = { scope.launch { pipeline.setExplicitFeaturePolarity(it, ExplicitPreferencePolarity.DISLIKED) } },
             onClearCorrection = { scope.launch { pipeline.clearInferredFeatureCorrection(it) } },
+            onResetFeature = { resetFeatureId = it },
             onReset = { confirmReset = true },
+        )
+    }
+
+    resetFeatureId?.let { featureId ->
+        AlertDialog(
+            onDismissRequest = { resetFeatureId = null },
+            title = { Text("Reset feature choices?") },
+            text = { Text("Clears your explicit preference and global inference correction for this feature. Feedback for individual anime is kept.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    resetFeatureId = null
+                    scope.launch { pipeline.resetFeatureChoices(featureId) }
+                }) { Text("Reset") }
+            },
+            dismissButton = { TextButton(onClick = { resetFeatureId = null }) { Text("Cancel") } },
+            containerColor = CinematicTokens.Surface,
         )
     }
 
@@ -714,11 +737,13 @@ private fun InferredTasteTab() {
 @Composable
 private fun InferredProfileContent(
     profile: TasteFusionProfile,
+    globalRejections: Set<String>,
     onConfirm: (String) -> Unit,
     onReject: (String) -> Unit,
     onLike: (String) -> Unit,
     onDislike: (String) -> Unit,
     onClearCorrection: (String) -> Unit,
+    onResetFeature: (String) -> Unit,
     onReset: () -> Unit,
 ) {
     val registry = ContentTaxonomyRegistry
@@ -771,7 +796,7 @@ private fun InferredProfileContent(
         if (strongest.isNotEmpty()) {
             item(key = "hdr_strong") { SectionHeader("What you seem to like", "Ranked by long-term affinity.") }
             items(strongest, key = { "strong-${it.featureId}" }) { pref ->
-                InferredPreferenceRow(pref, profile, registry, onConfirm, onReject, onLike, onDislike, onClearCorrection)
+                InferredPreferenceRow(pref, profile, registry, pref.featureId in globalRejections, onConfirm, onReject, onLike, onDislike, onClearCorrection, onResetFeature)
             }
         }
         item("all_inferred") {
@@ -794,7 +819,7 @@ private fun InferredProfileContent(
                     }
                     if (expanded) {
                         items(entries, key = { "all-${it.featureId}" }) { pref ->
-                            InferredPreferenceRow(pref, profile, registry, onConfirm, onReject, onLike, onDislike, onClearCorrection)
+                            InferredPreferenceRow(pref, profile, registry, pref.featureId in globalRejections, onConfirm, onReject, onLike, onDislike, onClearCorrection, onResetFeature)
                         }
                     }
                 }
@@ -803,25 +828,25 @@ private fun InferredProfileContent(
         if (recentShifts.isNotEmpty()) {
             item(key = "hdr_recent") { SectionHeader("Recent shifts", "Where your recent viewing differs most from the long term.") }
             items(recentShifts, key = { "recent-${it.featureId}" }) { pref ->
-                InferredPreferenceRow(pref, profile, registry, onConfirm, onReject, onLike, onDislike, onClearCorrection)
+                InferredPreferenceRow(pref, profile, registry, pref.featureId in globalRejections, onConfirm, onReject, onLike, onDislike, onClearCorrection, onResetFeature)
             }
         }
         if (negatives.isNotEmpty()) {
             item(key = "hdr_neg") { SectionHeader("What you seem to avoid", "Negative affinity, never assumed from absence of data.") }
             items(negatives, key = { "neg-${it.featureId}" }) { pref ->
-                InferredPreferenceRow(pref, profile, registry, onConfirm, onReject, onLike, onDislike, onClearCorrection)
+                InferredPreferenceRow(pref, profile, registry, pref.featureId in globalRejections, onConfirm, onReject, onLike, onDislike, onClearCorrection, onResetFeature)
             }
         }
         if (conflicted.isNotEmpty()) {
             item(key = "hdr_conflict") { SectionHeader("Conflicted", "Evidence pulls in both directions.") }
             items(conflicted, key = { "conf-${it.featureId}" }) { pref ->
-                InferredPreferenceRow(pref, profile, registry, onConfirm, onReject, onLike, onDislike, onClearCorrection)
+                InferredPreferenceRow(pref, profile, registry, pref.featureId in globalRejections, onConfirm, onReject, onLike, onDislike, onClearCorrection, onResetFeature)
             }
         }
         if (uncertain.isNotEmpty()) {
             item(key = "hdr_uncertain") { SectionHeader("Uncertain", "Too little independent evidence to trust yet.") }
             items(uncertain, key = { "unc-${it.featureId}" }) { pref ->
-                InferredPreferenceRow(pref, profile, registry, onConfirm, onReject, onLike, onDislike, onClearCorrection)
+                InferredPreferenceRow(pref, profile, registry, pref.featureId in globalRejections, onConfirm, onReject, onLike, onDislike, onClearCorrection, onResetFeature)
             }
         }
 
@@ -912,11 +937,13 @@ private fun InferredPreferenceRow(
     pref: FeaturePreference,
     profile: TasteFusionProfile,
     registry: ContentTaxonomyRegistry,
+    globallyRejected: Boolean,
     onConfirm: (String) -> Unit,
     onReject: (String) -> Unit,
     onLike: (String) -> Unit,
     onDislike: (String) -> Unit,
     onClearCorrection: (String) -> Unit,
+    onResetFeature: (String) -> Unit,
 ) {
     var expanded by rememberSaveable(pref.featureId) { mutableStateOf(false) }
     var spoilerRevealed by rememberSaveable(pref.featureId) { mutableStateOf(false) }
@@ -1049,7 +1076,7 @@ private fun InferredPreferenceRow(
 
                 Row(modifier = Modifier.padding(top = 6.dp)) {
                     CorrectionAction("Confirm", enabled = !confirmed) { onConfirm(pref.featureId) }
-                    CorrectionAction("Reject", enabled = !rejected) { onReject(pref.featureId) }
+                    CorrectionAction("Reject", enabled = !globallyRejected) { onReject(pref.featureId) }
                 }
                 Row {
                     CorrectionAction("Like", enabled = explicitPolarity != ExplicitPreferencePolarity.PREFERRED) {
@@ -1058,9 +1085,12 @@ private fun InferredPreferenceRow(
                     CorrectionAction("Dislike", enabled = explicitPolarity != ExplicitPreferencePolarity.DISLIKED) {
                         onDislike(pref.featureId)
                     }
-                    if (confirmed || rejected || explicitPolarity != null) {
-                        CorrectionAction("Clear", enabled = true) { onClearCorrection(pref.featureId) }
-                    }
+                }
+                if (confirmed || globallyRejected) {
+                    CorrectionAction("Clear inference correction", enabled = true) { onClearCorrection(pref.featureId) }
+                }
+                if (explicitPolarity != null && (confirmed || globallyRejected)) {
+                    CorrectionAction("Reset feature choices", enabled = true) { onResetFeature(pref.featureId) }
                 }
             }
         }
@@ -1614,14 +1644,9 @@ private fun FeaturePreferenceRow(
                 accent = false,
                 onClick = { onPolarity(ExplicitPreferencePolarity.HARD_EXCLUDED) },
             )
-            if (polarity != null) {
-                PolarityChip(
-                    label = "Clear",
-                    selected = false,
-                    accent = false,
-                    onClick = { onPolarity(null) },
-                )
-            }
+        }
+        if (polarity != null) {
+            CorrectionAction("Clear explicit preference", enabled = true) { onPolarity(null) }
         }
     }
     HorizontalDivider(color = CinematicTokens.Divider, modifier = Modifier.padding(horizontal = 20.dp))

@@ -114,11 +114,10 @@ class TasteFusionPipeline(
                 } else {
                     emptyList()
                 }
-                val corrections = if (recordingEnabled) {
-                    runCatching { behaviourSenseRepository.getAllActiveCorrections() }.getOrDefault(emptyList())
-                } else {
-                    emptyList()
-                }
+                val corrections = runCatching { behaviourSenseRepository.getAllActiveCorrections() }
+                    .getOrDefault(emptyList())
+                    // User rejections still apply when collection is paused.
+                    .filter { recordingEnabled || it.kind == PreferenceCorrectionKind.INFERRED_PREFERENCE_INCORRECT }
                 val storedExplicit = tasteFusionRepository.getExplicitPreferences()
                 val contentTimestamps = runCatching { contentSenseRepository.getContentRefreshTimestamps() }
                     .getOrDefault(emptyMap())
@@ -296,13 +295,11 @@ class TasteFusionPipeline(
         val pref = cur.preferredFeatureIds - featureId
         val dis = cur.dislikedFeatureIds - featureId
         val excl = cur.hardExcludedFeatureIds - featureId
-        val rej = cur.rejectedInferredFeatures - featureId
         when (polarity) {
             ExplicitPreferencePolarity.PREFERRED -> cur.copy(
                 preferredFeatureIds = pref + featureId,
                 dislikedFeatureIds = dis,
                 hardExcludedFeatureIds = excl,
-                rejectedInferredFeatures = rej,
                 updatedAtUtcMs = now,
             )
             ExplicitPreferencePolarity.DISLIKED -> cur.copy(
@@ -326,34 +323,43 @@ class TasteFusionPipeline(
         }
     }
 
-    suspend fun confirmInferredFeature(featureId: String): TasteFusionProfile = withContext(ioDispatcher) {
+    suspend fun confirmInferredFeature(featureId: String): TasteFusionProfile = updateExplicitAndRebuild { cur, now ->
         deactivateFeatureRejections(featureId)
-        updateExplicitAndRebuild { cur, now ->
-            cur.copy(
-                confirmedInferredFeatureIds = cur.confirmedInferredFeatureIds + featureId,
-                rejectedInferredFeatures = cur.rejectedInferredFeatures - featureId,
-                updatedAtUtcMs = now,
-            )
-        }
+        cur.copy(
+            confirmedInferredFeatureIds = cur.confirmedInferredFeatureIds + featureId,
+            rejectedInferredFeatures = cur.rejectedInferredFeatures - featureId,
+            updatedAtUtcMs = now,
+        )
     }
 
-    suspend fun clearInferredFeatureCorrection(featureId: String): TasteFusionProfile = withContext(ioDispatcher) {
-        deactivateFeatureRejections(featureId)
+    suspend fun clearInferredFeatureCorrection(featureId: String): TasteFusionProfile =
+        clearFeatureChoices(featureId, clearExplicit = false)
+
+    suspend fun resetFeatureChoices(featureId: String): TasteFusionProfile =
+        clearFeatureChoices(featureId, clearExplicit = true)
+
+    private suspend fun clearFeatureChoices(featureId: String, clearExplicit: Boolean): TasteFusionProfile =
         updateExplicitAndRebuild { cur, now ->
+            deactivateFeatureRejections(featureId)
             cur.copy(
-                preferredFeatureIds = cur.preferredFeatureIds - featureId,
-                dislikedFeatureIds = cur.dislikedFeatureIds - featureId,
-                hardExcludedFeatureIds = cur.hardExcludedFeatureIds - featureId,
+                preferredFeatureIds = if (clearExplicit) cur.preferredFeatureIds - featureId else cur.preferredFeatureIds,
+                dislikedFeatureIds = if (clearExplicit) cur.dislikedFeatureIds - featureId else cur.dislikedFeatureIds,
+                hardExcludedFeatureIds = if (clearExplicit) cur.hardExcludedFeatureIds - featureId else cur.hardExcludedFeatureIds,
                 confirmedInferredFeatureIds = cur.confirmedInferredFeatureIds - featureId,
                 rejectedInferredFeatures = cur.rejectedInferredFeatures - featureId,
                 updatedAtUtcMs = now,
             )
         }
+
+    suspend fun globalRejectedFeatureIds(): Set<String> = withContext(ioDispatcher) {
+        activeGlobalFeatureRejections().mapNotNullTo(mutableSetOf()) { it.contentFeatureId }
     }
 
+    private suspend fun activeGlobalFeatureRejections() = behaviourSenseRepository.getCorrectionsForAnime("*")
+        .filter { it.isActive && it.kind == PreferenceCorrectionKind.INFERRED_PREFERENCE_INCORRECT }
+
     private suspend fun deactivateFeatureRejections(featureId: String) {
-        behaviourSenseRepository.getAllActiveCorrections()
-            .filter { it.kind == PreferenceCorrectionKind.INFERRED_PREFERENCE_INCORRECT && it.canonicalAnimeKey == "*" && it.contentFeatureId == featureId }
+        activeGlobalFeatureRejections().filter { it.contentFeatureId == featureId }
             .forEach { behaviourSenseRepository.deactivateCorrection(it.correctionId) }
     }
 
@@ -361,40 +367,35 @@ class TasteFusionPipeline(
         featureId: String,
         canonicalAnimeKey: String = "*",
         noteCode: String? = null,
-    ): TasteFusionProfile = withContext(ioDispatcher) {
-        val now = nowUtcMs()
+    ): TasteFusionProfile = updateExplicitAndRebuild { cur, now ->
         val evIds = runCatching { behaviourSenseRepository.getEvidencesForFeature(featureId) }
             .getOrDefault(emptyList())
             .map { it.evidenceId }
             .toSet()
 
-        runCatching {
-            behaviourSenseRepository.saveCorrection(
-                PreferenceCorrectionRecord(
-                    correctionId = "corr:${UUID.randomUUID()}",
-                    kind = PreferenceCorrectionKind.INFERRED_PREFERENCE_INCORRECT,
-                    canonicalAnimeKey = canonicalAnimeKey,
-                    contentFeatureId = featureId,
-                    noteCode = noteCode,
-                    createdAtUtcMs = now,
-                    isActive = true,
-                ),
-            )
-        }
+        behaviourSenseRepository.saveCorrection(
+            PreferenceCorrectionRecord(
+                correctionId = "corr:${UUID.randomUUID()}",
+                kind = PreferenceCorrectionKind.INFERRED_PREFERENCE_INCORRECT,
+                canonicalAnimeKey = canonicalAnimeKey,
+                contentFeatureId = featureId,
+                noteCode = noteCode,
+                createdAtUtcMs = now,
+                isActive = true,
+            ),
+        )
 
-        updateExplicitAndRebuild { cur, ts ->
-            val prevWm = cur.rejectedInferredFeatures[featureId]
-            val wm = RejectedInferenceWatermark(
-                targetId = featureId,
-                rejectedAtUtcMs = ts,
-                rejectedEvidenceIds = (prevWm?.rejectedEvidenceIds.orEmpty() + evIds),
-            )
-            cur.copy(
-                confirmedInferredFeatureIds = cur.confirmedInferredFeatureIds - featureId,
-                rejectedInferredFeatures = cur.rejectedInferredFeatures + (featureId to wm),
-                updatedAtUtcMs = ts,
-            )
-        }
+        val prevWm = cur.rejectedInferredFeatures[featureId]
+        val wm = RejectedInferenceWatermark(
+            targetId = featureId,
+            rejectedAtUtcMs = now,
+            rejectedEvidenceIds = (prevWm?.rejectedEvidenceIds.orEmpty() + evIds),
+        )
+        cur.copy(
+            confirmedInferredFeatureIds = cur.confirmedInferredFeatureIds - featureId,
+            rejectedInferredFeatures = cur.rejectedInferredFeatures + (featureId to wm),
+            updatedAtUtcMs = now,
+        )
     }
 
     suspend fun setPlaybackLanguagePreference(
@@ -408,13 +409,12 @@ class TasteFusionPipeline(
         )
     }
 
-    suspend fun clearExplicitPreferences(recompute: Boolean = true) = withContext(ioDispatcher) {
-        runMutex.withLock {
-            tasteFusionRepository.saveExplicitPreferences(ExplicitTastePreferences(updatedAtUtcMs = nowUtcMs()))
-        }
-        if (recompute) {
-            runIncrementalUpdate(forceRebuild = true)
-        }
+    suspend fun clearExplicitPreferences(): TasteFusionProfile = updateExplicitAndRebuild { current, now ->
+        ExplicitTastePreferences(
+            confirmedInferredFeatureIds = current.confirmedInferredFeatureIds,
+            rejectedInferredFeatures = current.rejectedInferredFeatures,
+            updatedAtUtcMs = now,
+        )
     }
 
     suspend fun resetInferredProfile(includeExplicit: Boolean = false) = withContext(ioDispatcher) {
@@ -435,7 +435,7 @@ class TasteFusionPipeline(
     }
 
     private suspend fun updateExplicitAndRebuild(
-        transform: (ExplicitTastePreferences, Long) -> ExplicitTastePreferences,
+        transform: suspend (ExplicitTastePreferences, Long) -> ExplicitTastePreferences,
     ): TasteFusionProfile = withContext(ioDispatcher) {
         val now = nowUtcMs()
         runMutex.withLock {
