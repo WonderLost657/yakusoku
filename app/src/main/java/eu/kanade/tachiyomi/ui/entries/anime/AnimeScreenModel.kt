@@ -75,6 +75,8 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import logcat.LogPriority
 import mihon.domain.source.interactor.UpdateAnimeFromRemote
 import tachiyomi.core.common.i18n.stringResource
@@ -360,16 +362,34 @@ class AnimeScreenModel(
     }
 
     private var episodeLoadJob: Job? = null
+    private var sourceOperation = 0L
+    private val sourceMemoMutex = Mutex()
 
-    fun selectSource(sourceId: Long?) {
+    @Synchronized
+    private fun updateSourceOperation(operation: Long, update: (State.Success) -> State.Success) {
+        if (operation == sourceOperation) updateSuccessState(update)
+    }
+
+    @Synchronized
+    private fun isCurrentSourceOperation(operation: Long) = operation == sourceOperation
+
+    fun selectSource(sourceId: Long?) = selectSource(sourceId, null)
+
+    @Synchronized
+    private fun selectSource(sourceId: Long?, candidateUrl: String?) {
         val state = successState ?: return
         if (state.selectedSourceId != sourceId) {
             ytieEngine?.markDetailsSourceChanged(detailsVisitSessionId, state.anime, state.selectedSourceId, sourceId)
         }
+        val operation = ++sourceOperation
         episodeLoadJob?.cancel()
 
         screenModelScope.launch(ioDispatcher) {
-            saveSelectedSourceId(state.anime, sourceId)
+            sourceMemoMutex.withLock {
+                if (isCurrentSourceOperation(operation)) {
+                    saveSelectedSourceId(getAnimeAndEpisodesAndSeasons.awaitAnime(state.anime.id), sourceId)
+                }
+            }
         }
 
         if (sourceId == null) {
@@ -388,10 +408,15 @@ class AnimeScreenModel(
 
         val selectedSource = state.availableExtensionSources.find { it.id == sourceId }
             ?: sourceManager.get(sourceId)
-            ?: return
+            ?: run {
+                updateSuccessState {
+                    it.copy(isEpisodesLoading = false, providerCandidates = null, matchingStatus = MatchingStatus.Failed, episodesError = "Source unavailable.")
+                }
+                return
+            }
 
         val providerUrlKey = "yakusoku.provider_url_$sourceId"
-        val mappedUrl = state.anime.memo[providerUrlKey]?.jsonPrimitive?.content
+        val mappedUrl = candidateUrl ?: state.anime.memo[providerUrlKey]?.jsonPrimitive?.content
 
         updateSuccessState {
             it.copy(
@@ -407,6 +432,16 @@ class AnimeScreenModel(
         episodeLoadJob = screenModelScope.launch(ioDispatcher) {
             try {
                 val anime = state.anime
+                if (candidateUrl != null) {
+                    try {
+                        saveProviderMapping(anime.id, providerUrlKey, candidateUrl, operation)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        logcat(LogPriority.ERROR, e) { "Failed to persist chosen candidate mapping" }
+                    }
+                    coroutineContext.ensureActive()
+                }
 
                 val resolvedAnimeUrl = if (mappedUrl != null) {
                     mappedUrl
@@ -428,9 +463,9 @@ class AnimeScreenModel(
 
                     coroutineContext.ensureActive()
 
-                    updateSuccessState { it.copy(matchingStatus = MatchingStatus.Comparing) }
+                    updateSourceOperation(operation) { it.copy(matchingStatus = MatchingStatus.Comparing) }
 
-                    updateSuccessState { it.copy(matchingStatus = MatchingStatus.Verifying) }
+                    updateSourceOperation(operation) { it.copy(matchingStatus = MatchingStatus.Verifying) }
 
                     val matched = tachiyomi.domain.entries.anime.model.franchise.FranchiseIdentity.matchProvider(
                         searchResult,
@@ -439,19 +474,19 @@ class AnimeScreenModel(
                     )
 
                     if (matched != null) {
-                        val updatedMemoMap = anime.memo.toMutableMap()
-                        updatedMemoMap[providerUrlKey] = kotlinx.serialization.json.JsonPrimitive(matched.url)
-                        val newMemo = kotlinx.serialization.json.JsonObject(updatedMemoMap)
                         try {
-                            updateAnime.await(AnimeUpdate(id = anime.id, memo = newMemo))
+                            saveProviderMapping(anime.id, providerUrlKey, matched.url, operation)
+                        } catch (e: CancellationException) {
+                            throw e
                         } catch (e: Exception) {
                             logcat(LogPriority.ERROR, e) { "Failed to persist provider URL mapping" }
                         }
-                        updateSuccessState { it.copy(matchingStatus = MatchingStatus.Matched) }
-                        updateSuccessState { it.copy(matchingStatus = MatchingStatus.LoadingEpisodes) }
+                        coroutineContext.ensureActive()
+                        updateSourceOperation(operation) { it.copy(matchingStatus = MatchingStatus.Matched) }
+                        updateSourceOperation(operation) { it.copy(matchingStatus = MatchingStatus.LoadingEpisodes) }
                         matched.url
                     } else {
-                        updateSuccessState {
+                        updateSourceOperation(operation) {
                             it.copy(
                                 isEpisodesLoading = false,
                                 episodesError = "No unambiguous provider identity found for ${anime.title}. Matching failed safely.",
@@ -462,32 +497,38 @@ class AnimeScreenModel(
                     }
                 }
 
-                val targetAnime = anime.copy(url = resolvedAnimeUrl)
-                updateAnimeFromRemote.awaitEpisodesUpdate(
-                    source = selectedSource,
-                    anime = targetAnime,
-                    fetchDetails = false,
-                    fetchEpisodes = true,
-                    manualFetch = true,
-                ).getOrThrow()
+                val freshEpisodes = sourceMemoMutex.withLock {
+                    coroutineContext.ensureActive()
+                    val targetAnime = getAnimeAndEpisodesAndSeasons.awaitAnime(anime.id).copy(url = resolvedAnimeUrl)
+                    updateAnimeFromRemote.awaitEpisodesUpdate(
+                        source = selectedSource,
+                        anime = targetAnime,
+                        fetchDetails = false,
+                        fetchEpisodes = true,
+                        manualFetch = true,
+                    ).getOrThrow()
+                    coroutineContext.ensureActive()
+                    getAnimeAndEpisodesAndSeasons.awaitEpisodes(anime.id).toEpisodeListItems(anime)
+                }
 
-                val freshEpisodes = getAnimeAndEpisodesAndSeasons.awaitEpisodes(anime.id)
-                    .toEpisodeListItems(anime)
-
-                updateSuccessState {
+                coroutineContext.ensureActive()
+                updateSourceOperation(operation) {
                     it.copy(
                         source = selectedSource,
                         episodes = freshEpisodes,
                         isEpisodesLoading = false,
                         episodesError = if (freshEpisodes.isEmpty()) "No episodes found in this source." else null,
-                        matchingStatus = if (freshEpisodes.isEmpty()) MatchingStatus.Failed else MatchingStatus.Matched,
+                        matchingStatus = if (freshEpisodes.isEmpty()) MatchingStatus.Failed else MatchingStatus.Idle,
                     )
                 }
             } catch (e: CancellationException) {
+                updateSourceOperation(operation) {
+                    it.copy(isEpisodesLoading = false, providerCandidates = null, matchingStatus = MatchingStatus.Idle)
+                }
                 throw e
             } catch (e: Exception) {
                 logcat(LogPriority.ERROR, e) { "Failed to load episodes for source $sourceId" }
-                updateSuccessState {
+                updateSourceOperation(operation) {
                     it.copy(
                         isEpisodesLoading = false,
                         episodesError = "Failed to load episodes: ${e.message}",
@@ -498,25 +539,24 @@ class AnimeScreenModel(
         }
     }
 
+    @Synchronized
     fun selectProviderCandidate(candidate: SAnime) {
-        val state = successState ?: return
-        val sourceId = state.selectedSourceId ?: return
-        screenModelScope.launch(ioDispatcher) {
-            val providerUrlKey = "yakusoku.provider_url_$sourceId"
-            val updatedMemoMap = state.anime.memo.toMutableMap()
-            updatedMemoMap[providerUrlKey] = kotlinx.serialization.json.JsonPrimitive(candidate.url)
-            val newMemo = kotlinx.serialization.json.JsonObject(updatedMemoMap)
-            try {
-                updateAnime.await(AnimeUpdate(id = state.anime.id, memo = newMemo))
-            } catch (e: Exception) {
-                logcat(LogPriority.ERROR, e) { "Failed to persist chosen candidate mapping" }
-            }
-            selectSource(sourceId)
-        }
+        val sourceId = successState?.selectedSourceId ?: return
+        selectSource(sourceId, candidate.url)
     }
 
     fun selectTab(tabIndex: Int) {
         updateSuccessState { it.copy(selectedTab = tabIndex) }
+    }
+
+    private suspend fun saveProviderMapping(animeId: Long, key: String, url: String, operation: Long) {
+        sourceMemoMutex.withLock {
+            kotlinx.coroutines.currentCoroutineContext().ensureActive()
+            if (!isCurrentSourceOperation(operation)) throw CancellationException("Source selection replaced")
+            val memo = getAnimeAndEpisodesAndSeasons.awaitAnime(animeId).memo.toMutableMap()
+            memo[key] = kotlinx.serialization.json.JsonPrimitive(url)
+            updateAnime.await(AnimeUpdate(id = animeId, memo = kotlinx.serialization.json.JsonObject(memo)))
+        }
     }
 
     private fun getSavedSelectedSourceId(anime: Anime): Long? {
@@ -534,6 +574,8 @@ class AnimeScreenModel(
         if (newMemo != anime.memo) {
             try {
                 updateAnime.await(AnimeUpdate(id = anime.id, memo = newMemo))
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 logcat(LogPriority.ERROR, e) { "Failed to persist selected source ID" }
             }
@@ -2054,6 +2096,10 @@ class AnimeScreenModel(
     }
 
     override fun onDispose() {
+        synchronized(this) {
+            sourceOperation++
+            episodeLoadJob?.cancel()
+        }
         ytieEngine?.endDetailsVisit(detailsVisitSessionId)
         detailsVisitSessionId = null
         super.onDispose()

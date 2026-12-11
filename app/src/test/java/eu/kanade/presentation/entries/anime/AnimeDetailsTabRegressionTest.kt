@@ -6,6 +6,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -246,4 +247,17 @@ class AnimeDetailsTabRegressionTest {
         compose.waitForIdle()
         compose.onAllNodesWithText("Tokyo Ghoul").onFirst().assertExists()
     }
+    @Test
+    fun matchingConfirmationOnlyAppearsForMatchedStatus() {
+        val status = mutableStateOf(AnimeScreenModel.MatchingStatus.Matched)
+        compose.setContent {
+            MaterialTheme { ProviderMatchingThinkingIndicator(status.value) }
+        }
+        compose.onNodeWithText("Correct entry selected ✓").assertIsDisplayed()
+        compose.runOnIdle { status.value = AnimeScreenModel.MatchingStatus.Idle }
+        compose.onNodeWithText("Correct entry selected ✓").assertDoesNotExist()
+        compose.runOnIdle { status.value = AnimeScreenModel.MatchingStatus.Failed }
+        compose.onNodeWithText("Correct entry selected ✓").assertDoesNotExist()
+    }
+
 }

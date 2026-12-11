@@ -1,6 +1,6 @@
 # projectmem - yakusoku-repo
 
-_Last updated: 2026-12-10_
+_Last updated: 2026-12-11_
 
 ## Project purpose
 **Yakusoku** combines high-performance native streaming, deterministic franchise graph ordering, instant season switching, an intelligent recommendation engine, and a fluid, cinematic Material3 design.
@@ -19,6 +19,7 @@ _Last updated: 2026-12-10_
   - Partial attempt: Require unique exact server and title match; player success callback and settings remain unfinished.
   - Partial attempt: Added MPV file-loaded confirmation and settings; debug build exposed nullable episode ID compile errors.
   - Partial attempt: Added settings and MPV file-loaded persistence; debug build and 12 selector tests pass, device playback unverified.
+- [DONE] #0033 Source selection confirmation remains visible after switching sources [app/src/main/java/eu/kanade/presentation/entries/anime/AnimeScreen.kt:1419] (fixed)
 - [DONE] #0031 Account sync push performed per-mutation queries and flushes, limiting initial restore throughput [backend/app/api/v1/account_sync.py] (fixed)
 - [DONE] #0030 YTIE canonical keys can fall back to device-local row IDs and must not enter cloud journal [app/src/main/java/eu/kanade/tachiyomi/data/accountsync/YtieSessionSyncProjection.kt] (fixed)
 - [DONE] #0029 Pydantic Literal accepted boolean true as schemaVersion 1 in account sync [backend/app/api/v1/account_sync.py] (fixed)
@@ -28,8 +29,7 @@ _Last updated: 2026-12-10_
 - [DONE] #0024 Account sync rejects Android library scopes and omits schemaVersion in push acknowledgements [backend/app/api/v1/account_sync.py] (fixed)
 - [DONE] #0023 Journal payload schemas are unspecified; arbitrary JSON can bypass search redaction and contain sensitive data [backend/app/api/v1/account_sync.py] (fixed)
 - [DONE] #0021 Date-filtered viewing totals omit active-window intersections from sessions crossing range bounds [app/src/main/java/eu/kanade/tachiyomi/data/viewing/ViewingIntelligence.kt] (fixed)
-- [DONE] #0020 Audit account sync authority and local ownership before adding Phase 4 cross-device restoration [PHASE_4_HANDOFF.md] (fixed)
-- ...and 21 older fixed issues not shown (`pjm search`, or `get_issue(issue_id)` via MCP)
+- ...and 22 older fixed issues not shown (`pjm search`, or `get_issue(issue_id)` via MCP)
 
 ## Decisions
 - Redesign stream selection as grouped radio rows with plain metadata, preserving stream selection and playback logic. [app/src/main/java/eu/kanade/tachiyomi/ui/player/controls/components/dialogs/StreamSelectorDialog.kt]
@@ -51,8 +51,8 @@ _Last updated: 2026-12-10_
 - New feature: feat(account): persist restored settings durably before acknowledging [core/common/src/main/java/tachiyomi/core/common/preference/AndroidPreferenceStore.kt]
 
 ## Key files
-- `backend/app/api/v1/account_sync.py`
 - `app/src/main/java/eu/kanade/tachiyomi/ui/entries/anime/AnimeScreenModel.kt`
+- `backend/app/api/v1/account_sync.py`
 - `app/src/main/java/eu/kanade/presentation/entries/anime/AnimeScreen.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/ui/player/PlayerViewModel.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/data/viewing/ViewingIntelligence.kt`
@@ -61,15 +61,15 @@ _Last updated: 2026-12-10_
 - `app/src/main/java/eu/kanade/presentation/home/HomeComponents.kt`
 - `app/src/main/java/eu/kanade/presentation/entries/anime/components/AnimeInfoHeader.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/ui/discovery/DiscoveryScreenModel.kt`
-- `app/src/main/java/eu/kanade/domain/auth/service/AuthManager.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/App.kt`
+- `app/src/main/java/eu/kanade/domain/auth/service/AuthManager.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/data/ytie/YtieBehaviouralEngine.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/ui/stats/ViewingIntelligenceContent.kt`
-- `app/src/test/java/eu/kanade/tachiyomi/ui/discovery/DiscoveryScreenModelTest.kt`
-- `app/src/main/java/eu/kanade/presentation/schedule/ScheduleComponents.kt`
 - `app/src/test/java/eu/kanade/tachiyomi/ui/home/HomeScreenModelTest.kt`
+- `app/src/main/java/eu/kanade/presentation/schedule/ScheduleComponents.kt`
+- `app/src/test/java/eu/kanade/tachiyomi/ui/discovery/DiscoveryScreenModelTest.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/ui/player/controls/components/dialogs/PlayerEpisodeDrawer.kt`
-- `app/src/main/java/eu/kanade/tachiyomi/ui/search/SearchTab.kt`
+- `app/src/test/java/eu/kanade/tachiyomi/ui/search/FranchiseGroupingReliabilityTest.kt`
 - `app/src/test/java/eu/kanade/tachiyomi/ui/search/SearchScreenModelTest.kt`
 
 ## Open questions

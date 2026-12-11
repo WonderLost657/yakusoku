@@ -47,6 +47,9 @@ import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -58,6 +61,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
@@ -815,8 +819,55 @@ class AnimeDetailsMetadataAndSourceTest {
 
         val success = model.state.value as AnimeScreenModel.State.Success
         assertEquals(7777L, success.selectedSourceId)
-        assertEquals(AnimeScreenModel.MatchingStatus.Matched, success.matchingStatus)
+        assertEquals(AnimeScreenModel.MatchingStatus.Idle, success.matchingStatus)
+        assertEquals(validSource, success.source)
+        assertFalse(success.isEpisodesLoading)
+        assertTrue(success.episodes.isNotEmpty())
         coVerify(atLeast = 1) { mockUpdateAnime.await(any()) }
+
+        val oldRequest = CompletableDeferred<Unit>()
+        var requests = 0
+        coEvery { mockUpdateAnimeFromRemote.awaitEpisodesUpdate(any<eu.kanade.tachiyomi.animesource.AnimeSource>(), any<Anime>(), any(), any(), any(), any()) } coAnswers {
+            if (++requests == 1) {
+                withContext(NonCancellable) { oldRequest.await() }
+                Result.failure(IllegalStateException("old failure"))
+            } else {
+                Result.success(mockk(relaxed = true))
+            }
+        }
+        model.selectSource(7777L)
+        runCurrent()
+        val loading = model.state.value as AnimeScreenModel.State.Success
+        assertTrue(loading.isEpisodesLoading)
+        assertEquals(AnimeScreenModel.MatchingStatus.LoadingEpisodes, loading.matchingStatus)
+
+        model.selectSource(7777L)
+        runCurrent()
+        oldRequest.complete(Unit)
+        advanceUntilIdle()
+        val latest = model.state.value as AnimeScreenModel.State.Success
+        assertEquals(7777L, latest.selectedSourceId)
+        assertEquals(validSource, latest.source)
+        assertEquals(AnimeScreenModel.MatchingStatus.Idle, latest.matchingStatus)
+        assertNull(latest.episodesError)
+        assertTrue(latest.episodes.isNotEmpty())
+
+        val cancelledRequest = CompletableDeferred<Unit>()
+        coEvery { mockUpdateAnimeFromRemote.awaitEpisodesUpdate(any<eu.kanade.tachiyomi.animesource.AnimeSource>(), any<Anime>(), any(), any(), any(), any()) } coAnswers {
+            withContext(NonCancellable) { cancelledRequest.await() }
+            Result.failure(IllegalStateException("cancelled failure"))
+        }
+        model.selectSource(7777L)
+        runCurrent()
+        model.selectSource(null)
+        cancelledRequest.complete(Unit)
+        advanceUntilIdle()
+        val cancelled = model.state.value as AnimeScreenModel.State.Success
+        assertNull(cancelled.selectedSourceId)
+        assertEquals(AnimeScreenModel.MatchingStatus.Idle, cancelled.matchingStatus)
+        assertNull(cancelled.episodesError)
+        assertFalse(cancelled.isEpisodesLoading)
+        assertTrue(cancelled.episodes.isEmpty())
     }
 
     @Test
