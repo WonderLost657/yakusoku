@@ -203,7 +203,7 @@ data object HomeTab : Tab {
                                     ContinueWatchingRail(
                                         items = state.continueWatching,
                                         onItemClick = { item ->
-                                            screenModel.resumePlayback(item, context, navigator)
+                                            screenModel.openAnimeDetails(item.animeId, navigator)
                                         },
                                         onResumeClick = { item ->
                                             screenModel.resumePlayback(item, context, navigator)

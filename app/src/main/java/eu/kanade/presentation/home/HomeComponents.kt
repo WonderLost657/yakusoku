@@ -60,8 +60,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
@@ -403,9 +401,7 @@ fun ContinueWatchingCard(
                 .fillMaxWidth()
                 .aspectRatio(16f / 9f)
                 .clip(CinematicTokens.ShapePoster)
-                .background(CinematicTokens.Surface)
-                .semantics { contentDescription = "Resume episode" }
-                .clickable(onClick = onResumeClick),
+                .background(CinematicTokens.Surface),
         ) {
             AsyncImage(
                 model = item.coverData,
@@ -456,6 +452,14 @@ fun ContinueWatchingCard(
                 )
             }
         }
+
+        CinematicPrimaryButton(
+            text = "Resume episode",
+            onClick = onResumeClick,
+            icon = Icons.Default.PlayArrow,
+            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+        )
     }
 }
 
