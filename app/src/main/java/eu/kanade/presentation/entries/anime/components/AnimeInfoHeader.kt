@@ -142,7 +142,7 @@ fun AnimeInfoBox(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(if (isTabletUi) 340.dp else 290.dp),
+                .height(if (isTabletUi) 360.dp else 340.dp),
         ) {
             AsyncImage(
                 model = ImageRequest.Builder(LocalContext.current)
@@ -604,25 +604,46 @@ private fun AnimeAndSourceTitlesSmall(
     onRefreshAnilistTracking: (() -> Unit)? = null,
     onEditAnilistTracking: (() -> Unit)? = null,
 ) {
-    Column(
+    Row(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = CinematicTokens.OuterMarginPhone)
-            .padding(top = appBarPadding + 196.dp),
+            .padding(top = appBarPadding + 196.dp, bottom = 12.dp),
+        verticalAlignment = Alignment.Bottom,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        AnimeContentInfo(
-            title = anime.title,
-            author = anime.author,
-            artist = anime.artist,
-            status = anime.status,
-            sourceName = sourceName,
-            isStubSource = isStubSource,
-            doSearch = doSearch,
-            anilistMedia = anilistMedia,
-            anilistTrackingState = anilistTrackingState,
-            onRefreshAnilistTracking = onRefreshAnilistTracking,
-            onEditAnilistTracking = onEditAnilistTracking,
-        )
+        val coverModel = if (anime.hasCustomCover(Injekt.get())) anime else anilistMedia?.coverImageUrl ?: anime
+        CinematicPosterCard(
+            width = 68.dp,
+            aspectRatio = CinematicTokens.PosterAspectRatio,
+            onClick = onCoverClick,
+        ) {
+            AsyncImage(
+                model = ImageRequest.Builder(LocalContext.current)
+                    .data(coverModel)
+                    .crossfade(true)
+                    .build(),
+                contentDescription = stringResource(MR.strings.manga_cover),
+                contentScale = ContentScale.Crop,
+                filterQuality = FilterQuality.Medium,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+        Column(modifier = Modifier.weight(1f)) {
+            AnimeContentInfo(
+                title = anime.title,
+                author = anime.author,
+                artist = anime.artist,
+                status = anime.status,
+                sourceName = sourceName,
+                isStubSource = isStubSource,
+                doSearch = doSearch,
+                anilistMedia = anilistMedia,
+                anilistTrackingState = anilistTrackingState,
+                onRefreshAnilistTracking = onRefreshAnilistTracking,
+                onEditAnilistTracking = onEditAnilistTracking,
+            )
+        }
     }
 }
 
