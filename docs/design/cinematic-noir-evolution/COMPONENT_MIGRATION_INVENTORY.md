@@ -18,3 +18,11 @@ Stage B established the shared foundation. Stage C applied it to Home, Explore, 
 | Analytics | Existing statistics charts and calculations | Add reusable chart primitives only where current chart code benefits | Never change metric definitions or denominators |
 
 `CinematicDesignSystemShowcase.kt` is preview-only and uses synthetic values. It is not registered as a navigation destination.
+
+## Stage E — in progress
+
+- Retained MPV player, transport, timeline, gesture handler, track sheets, episode drawer and stream-selection algorithm.
+- Increased lock, speed, skip and episode action minimum heights to 48 dp; native layout verification remains pending.
+- Playback settings menu now suspends the overlay auto-hide timer while open. Interaction regression and real playback verification remain pending.
+- Episode drawer now displays stored watched or elapsed state, uses champagne for the current row, and enlarges bookmark and filler actions. Native verification remains pending.
+- Stage E is not engineering-complete. See [STAGE_E_HANDOFF.md](STAGE_E_HANDOFF.md) for remaining work.

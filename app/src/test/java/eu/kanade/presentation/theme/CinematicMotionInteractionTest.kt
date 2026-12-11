@@ -26,6 +26,9 @@ import cafe.adriel.voyager.navigator.tab.TabNavigator
 import cafe.adriel.voyager.navigator.tab.TabOptions
 import eu.kanade.presentation.util.DefaultNavigatorScreenTransition
 import eu.kanade.tachiyomi.ui.player.controls.components.dialogs.PlayerEpisodeDrawer
+import eu.kanade.tachiyomi.ui.player.controls.components.dialogs.EpisodeListDialog
+import eu.kanade.tachiyomi.ui.player.controls.TopRightPlayerControls
+import eu.kanade.tachiyomi.ui.player.controls.BottomRightPlayerControls
 import eu.kanade.tachiyomi.ui.player.controls.playerControlsEnterAnimationSpec
 import eu.kanade.tachiyomi.ui.player.controls.playerControlsExitAnimationSpec
 import org.junit.Assert.*
@@ -41,6 +44,56 @@ import org.robolectric.annotation.ConscryptMode
 @Config(sdk = [28], application = Application::class)
 class CinematicMotionInteractionTest {
     @get:Rule val compose = createComposeRule()
+
+    @Test fun playbackSettingsReportsOpenAndClosesWhenSelectingOption() {
+        var expanded = false
+        var audioDelayOpened = false
+        compose.setContent { MaterialTheme {
+            TopRightPlayerControls(
+                autoPlayEnabled = false,
+                onToggleAutoPlay = {},
+                onSubtitlesClick = {}, onSubtitlesLongClick = {},
+                onAudioClick = {}, onAudioLongClick = { audioDelayOpened = true },
+                onQualityClick = {}, isEpisodeOnline = true,
+                onMoreClick = {}, onMoreLongClick = {},
+                onSettingsExpandedChange = { expanded = it },
+            )
+        } }
+        compose.onNodeWithContentDescription("Playback settings").performClick()
+        compose.runOnIdle { assertTrue(expanded) }
+        compose.onNodeWithText("Audio delay").performClick()
+        compose.runOnIdle { assertFalse(expanded); assertTrue(audioDelayOpened) }
+    }
+
+    @Test fun episodeDrawerDisplaysStoredWatchedAndPartialProgress() {
+        val watched = eu.kanade.tachiyomi.data.database.models.anime.EpisodeImpl().apply {
+            id = 1; name = "Watched episode"; seen = true
+        }
+        val partial = eu.kanade.tachiyomi.data.database.models.anime.EpisodeImpl().apply {
+            id = 2; name = "Partial episode"; last_second_seen = 65
+        }
+        compose.setContent { MaterialTheme {
+            EpisodeListDialog(
+                displayMode = null, currentEpisodeIndex = 1, episodeList = listOf(watched, partial),
+                dateRelativeTime = false, dateFormat = java.time.format.DateTimeFormatter.ISO_LOCAL_DATE,
+                onBookmarkClicked = { _, _ -> }, onFillermarkClicked = { _, _ -> },
+                onEpisodeClicked = {}, onDismissRequest = {},
+            )
+        } }
+        compose.onNodeWithText("Watched").assertExists()
+        compose.onNodeWithText("Watched ${`is`.xyz.mpv.Utils.prettyTime(65)}").assertExists()
+    }
+
+    @Test fun playerSkipAndEpisodesActionsHaveMinimumTouchHeight() {
+        compose.setContent { MaterialTheme {
+            BottomRightPlayerControls(
+                skipIntroButton = "Skip intro", onPressSkipIntroButton = {},
+                isPipAvailable = false, onAspectClick = {}, onPipClick = {}, onEpisodesClick = {},
+            )
+        } }
+        compose.onNodeWithText("Skip intro").assertHeightIsAtLeast(48.dp)
+        compose.onNodeWithText("Episodes").assertHeightIsAtLeast(48.dp)
+    }
 
     private class TestTab(private val name: String) : Tab {
         override val key = name

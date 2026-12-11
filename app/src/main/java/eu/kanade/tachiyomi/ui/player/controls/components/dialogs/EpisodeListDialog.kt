@@ -166,13 +166,13 @@ private fun EpisodeListItem(
             .clickable(onClick = { onEpisodeClicked(episode.id) }),
         shape = RoundedCornerShape(8.dp),
         color = if (isCurrentEpisode) {
-            CinematicTokens.CoralContainer.copy(alpha = 0.5f)
+            CinematicTokens.SurfaceContainerHighest
         } else {
             CinematicTokens.SurfaceContainer.copy(alpha = 0.5f)
         },
         border = BorderStroke(
             1.dp,
-            if (isCurrentEpisode) CinematicTokens.PrimaryCoral.copy(alpha = 0.8f) else CinematicTokens.SubtleBorder,
+            if (isCurrentEpisode) CinematicTokens.AccentGold else CinematicTokens.SubtleBorder,
         ),
     ) {
         Row(
@@ -187,7 +187,7 @@ private fun EpisodeListItem(
                     modifier = Modifier
                         .size(8.dp)
                         .clip(CircleShape)
-                        .background(CinematicTokens.PrimaryCoral),
+                        .background(CinematicTokens.AccentGold),
                 )
             }
 
@@ -202,8 +202,8 @@ private fun EpisodeListItem(
                     if (isCurrentEpisode) {
                         CinematicTag(
                             text = "PLAYING",
-                            backgroundColor = CinematicTokens.PrimaryCoral,
-                            textColor = androidx.compose.ui.graphics.Color.White,
+                            backgroundColor = CinematicTokens.AccentGold,
+                            textColor = CinematicTokens.OnAccent,
                         )
                     }
                     Text(
@@ -227,6 +227,20 @@ private fun EpisodeListItem(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
+                if (episode.seen || episode.last_second_seen > 0) {
+                    Text(
+                        text = if (episode.seen) {
+                            stringResource(AYMR.strings.player_episode_watched)
+                        } else {
+                            stringResource(
+                                AYMR.strings.player_episode_progress,
+                                `is`.xyz.mpv.Utils.prettyTime(episode.last_second_seen.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()),
+                            )
+                        },
+                        style = CinematicTokens.BodySmallStyle,
+                        color = CinematicTokens.TextSecondary,
+                    )
+                }
             }
 
             Row(
@@ -235,7 +249,7 @@ private fun EpisodeListItem(
             ) {
                 IconButton(
                     onClick = { clickFillermark(!isFillermarked) },
-                    modifier = Modifier.size(32.dp),
+                    modifier = Modifier.size(48.dp),
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.Label,
@@ -247,7 +261,7 @@ private fun EpisodeListItem(
 
                 IconButton(
                     onClick = { clickBookmark(!isBookmarked) },
-                    modifier = Modifier.size(32.dp),
+                    modifier = Modifier.size(48.dp),
                 ) {
                     Icon(
                         imageVector = Icons.Filled.Bookmark,

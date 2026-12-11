@@ -21,6 +21,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
@@ -64,6 +65,7 @@ fun BottomRightPlayerControls(
         if (skipIntroButton != null) {
             Surface(
                 modifier = Modifier
+                    .heightIn(min = 48.dp)
                     .clip(CinematicTokens.ShapeCard)
                     .clickable {
                         clickEvent()
@@ -122,6 +124,7 @@ fun BottomRightPlayerControls(
         if (onEpisodesClick != null) {
             Surface(
                 modifier = Modifier
+                    .heightIn(min = 48.dp)
                     .clip(CinematicTokens.ShapePill)
                     .clickable {
                         clickEvent()

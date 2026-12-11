@@ -93,6 +93,7 @@ fun TopRightPlayerControls(
 
     feedback: @Composable () -> Unit = {},
     modifier: Modifier = Modifier,
+    onSettingsExpandedChange: (Boolean) -> Unit = {},
 ) {
     val clickEvent = LocalPlayerButtonsClickEvent.current
     var expanded by remember { mutableStateOf(false) }
@@ -126,15 +127,20 @@ fun TopRightPlayerControls(
                 onClick = {
                     clickEvent()
                     expanded = true
+                    onSettingsExpandedChange(true)
                 },
                 size = CinematicTokens.CompactIconSurface,
             )
-            androidx.compose.material3.DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            androidx.compose.material3.DropdownMenu(expanded = expanded, onDismissRequest = {
+                expanded = false
+                onSettingsExpandedChange(false)
+            }) {
                 if (playbackSpeed != null && onPlaybackSpeedClick != null) {
                     androidx.compose.material3.DropdownMenuItem(
                         text = { Text("Speed · $playbackSpeed×") },
                         onClick = {
                             expanded = false
+                            onSettingsExpandedChange(false)
                             clickEvent()
                             onPlaybackSpeedClick()
                         },
@@ -145,6 +151,7 @@ fun TopRightPlayerControls(
                         text = { Text("Quality") },
                         onClick = {
                             expanded = false
+                            onSettingsExpandedChange(false)
                             clickEvent()
                             onQualityClick()
                         },
@@ -171,6 +178,7 @@ fun TopRightPlayerControls(
                         text = { Text("Aspect ratio") },
                         onClick = {
                             expanded = false
+                            onSettingsExpandedChange(false)
                             clickEvent()
                             onAspectClick()
                         },
@@ -180,6 +188,7 @@ fun TopRightPlayerControls(
                     text = { Text("Subtitle settings") },
                     onClick = {
                         expanded = false
+                        onSettingsExpandedChange(false)
                         clickEvent()
                         onSubtitlesLongClick()
                     },
@@ -188,6 +197,7 @@ fun TopRightPlayerControls(
                     text = { Text("Audio delay") },
                     onClick = {
                         expanded = false
+                        onSettingsExpandedChange(false)
                         clickEvent()
                         onAudioLongClick()
                     },
@@ -196,6 +206,7 @@ fun TopRightPlayerControls(
                     text = { Text("Video filters") },
                     onClick = {
                         expanded = false
+                        onSettingsExpandedChange(false)
                         clickEvent()
                         onMoreLongClick()
                     },
@@ -204,6 +215,7 @@ fun TopRightPlayerControls(
                     text = { Text("More settings") },
                     onClick = {
                         expanded = false
+                        onSettingsExpandedChange(false)
                         clickEvent()
                         onMoreClick()
                     },

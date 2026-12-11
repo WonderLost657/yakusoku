@@ -137,6 +137,11 @@ fun PlayerControls(
     val activeDialog by viewModel.dialogShown.collectAsState()
     val playerTimeToDisappear by playerPreferences.playerTimeToDisappear().collectAsState()
     var resetControls by remember { mutableStateOf(true) }
+    var settingsExpanded by remember { mutableStateOf(false) }
+
+    LaunchedEffect(controlsShown, areControlsLocked) {
+        if (!controlsShown || areControlsLocked) settingsExpanded = false
+    }
 
     val customButtons by viewModel.customButtons.collectAsState()
 
@@ -152,10 +157,12 @@ fun PlayerControls(
         activeSheet,
         activePanel,
         activeDialog,
+        settingsExpanded,
     ) {
         if (controlsShown &&
             !paused &&
             !isSeeking &&
+            !settingsExpanded &&
             activeSheet == Sheets.None &&
             activePanel == Panels.None &&
             activeDialog == Dialogs.None
@@ -552,6 +559,7 @@ fun PlayerControls(
                     val feedbackAnime by viewModel.currentAnime.collectAsState()
                     val feedbackEpisode by viewModel.currentEpisode.collectAsState()
                     TopRightPlayerControls(
+                        onSettingsExpandedChange = { settingsExpanded = it },
                         feedback = {
                             feedbackAnime?.id?.let {
                                 eu.kanade.presentation.feedback.LocalFeedbackMenu(it, feedbackEpisode?.id)

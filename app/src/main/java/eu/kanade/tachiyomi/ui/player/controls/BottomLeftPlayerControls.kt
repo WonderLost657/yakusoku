@@ -26,8 +26,10 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.ScreenRotation
@@ -71,6 +73,7 @@ fun BottomLeftPlayerControls(
         // Authoritative Stitch Lock Screen Pill
         Surface(
             modifier = Modifier
+                .heightIn(min = 48.dp)
                 .clip(CinematicTokens.ShapeCard)
                 .clickable {
                     clickEvent()
@@ -87,7 +90,7 @@ fun BottomLeftPlayerControls(
             ) {
                 Icon(
                     imageVector = Icons.Default.LockOpen,
-                    contentDescription = "Lock",
+                    contentDescription = null,
                     tint = CinematicTokens.AccentGold,
                     modifier = Modifier.size(16.dp),
                 )
@@ -115,6 +118,7 @@ fun BottomLeftPlayerControls(
         // Authoritative Stitch Playback Speed Chip
         Surface(
             modifier = Modifier
+                .heightIn(min = 48.dp)
                 .clip(CinematicTokens.ShapePill)
                 .combinedClickable(
                     onClick = {
@@ -136,7 +140,7 @@ fun BottomLeftPlayerControls(
                     fontWeight = FontWeight.Bold,
                     color = CinematicTokens.TextPrimary,
                 ),
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                modifier = Modifier.wrapContentHeight(Alignment.CenterVertically).padding(horizontal = 12.dp, vertical = 6.dp),
             )
         }
 

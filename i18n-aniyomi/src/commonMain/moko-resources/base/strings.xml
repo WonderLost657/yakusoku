@@ -594,6 +594,8 @@
     <string name="share_screenshot_info">%1$s: %2$s, %3$s</string>
     <string name="episode_progress">%1$s/%2$s</string>
     <string name="episode_progress_no_total">%1$s</string>
+    <string name="player_episode_watched">Watched</string>
+    <string name="player_episode_progress">Watched %1$s</string>
     <string name="recent_anime_time">Ep. %1$s - %2$s</string>
     <string name="video_list_empty_error">No video found</string>
     <string name="notification_new_episodes">New episodes found</string>

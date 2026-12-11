@@ -1,11 +1,21 @@
 # projectmem - yakusoku-repo
 
-_Last updated: 2026-12-12_
+_Last updated: 2026-12-11_
 
 ## Project purpose
 **Yakusoku** combines high-performance native streaming, deterministic franchise graph ordering, instant season switching, an intelligent recommendation engine, and a fluid, cinematic Material3 design.
 
 ## Recent issues
+- [OPEN] #0052 Stage E emulator launch showed black screen and snapshot helper returned insufficient foreground content; cause unconfirmed [docs/design/cinematic-noir-evolution/STAGE_E_REPORT.md] (open)
+- [OPEN] #0051 Player episode drawer omits watched and partial playback status and uses 32 dp bookmark controls [app/src/main/java/eu/kanade/tachiyomi/ui/player/controls/components/dialogs/EpisodeListDialog.kt:162] (open)
+  - Partial attempt: Show stored watched or elapsed state, use champagne current indicator and enlarge drawer action targets; compile and native verification pending.
+  - Partial attempt: Focused Compose regression verifies watched and partial elapsed labels; drawer controls and real playback still require native checks.
+- [OPEN] #0050 Player auto-hide can dismiss the open playback settings menu during interaction [app/src/main/java/eu/kanade/tachiyomi/ui/player/controls/TopRightPlayerControls.kt:98] (open)
+  - Partial attempt: Pause player auto-hide while playback settings menu is expanded; clear on hide or lock. Verification pending.
+  - Partial attempt: Compose test verifies menu open and selection-close callbacks; actual overlay timeout requires native playback verification.
+- [OPEN] #0049 Player lock, speed, skip and episode pills render below 48 dp touch height [app/src/main/java/eu/kanade/tachiyomi/ui/player/controls/BottomLeftPlayerControls.kt:72] (open)
+  - Partial attempt: Set 48 dp minimum height on lock, speed, skip and episode actions; compile and native verification pending.
+  - Partial attempt: Compose tests verify 48 dp skip and episodes actions; lock and speed target sizes still need native verification.
 - [OPEN] #0048 Search active-filter chips have 32 dp removal targets [app/src/main/java/eu/kanade/presentation/search/ActiveFiltersRow.kt:65] (open)
   - Partial attempt: Raised active filter chip and Clear all tap targets to 48 dp [app/src/main/java/eu/kanade/presentation/search/ActiveFiltersRow.kt]
 - [OPEN] #0047 Compact Anime Details Row modifier chain is parsed as argument [app/src/main/java/eu/kanade/presentation/entries/anime/components/AnimeInfoHeader.kt:607] (open)
@@ -54,11 +64,8 @@ _Last updated: 2026-12-12_
 - Stage A defines Cinematic Noir v2 as restrained Obsidian/Graphite/Champagne with semantic contrast roles, 4 dp spacing, bounded artwork treatment and separate inspectable screen anchors; production implementation waits for user approval. [docs/design/cinematic-noir-evolution/DESIGN_SYSTEM_V2.md]
 - Stage B maps Cinematic Noir v2 through explicit semantic roles and additive shape tokens; preserve legacy surface aliases to limit broad screen changes.
 - Continue Watching card opens Anime Details; visible Resume episode button starts playback. Explore labels recommendations by their real ranking context.
-- Stage D applies Cinematic Noir v2 to Library, Schedule and the anime category screen as chrome, empty states and Schedule composition only, keeping every category, filter, selection, progress, timezone and instrumentation contract; no grid/row layout rewrite. [docs/design/cinematic-noir-evolution/STAGE_D_REPORT.md]
 
 ## Notes
-- Phase 5.1 is in progress: personalization navigation and statistics overview were refactored; full parity and native visual review remain pending. [PHASE_5_1_REPORT.md]
-- gotcha: TasteFusion merges active title-specific INFERRED_PREFERENCE_INCORRECT corrections into feature-wide rejection watermarks during rebuild; clearing a global rejection cannot override a separate active title-specific rejection. [domain/src/main/java/tachiyomi/domain/tastefusion/service/TasteFusionEngine.kt]
 - Phase 5.1 continuation: 43 focused tests pass and emulator screenshots cover statistics, habits, content editor, advanced settings and empty taste; populated evidence and full parity remain unverified. [PHASE_5_1_REPORT.md]
 - New feature: feat: refine statistics navigation and taste inspection [app/src/main/java/eu/kanade/presentation/more/PersonalizationSettingsScreen.kt]
 - Phase 5.1 acceptance remains open: offline wiped Android 37 emulator cold launches took 17.1s and 22.4s; third timed out, Google Play Services ANRs observed, app cause unconfirmed. [PHASE_5_1_REPORT.md]
@@ -67,8 +74,8 @@ _Last updated: 2026-12-12_
 - New feature: feat(home): open anime details from continue watching [app/src/main/java/eu/kanade/presentation/home/HomeComponents.kt]
 - New feature: feat(discovery): label explore sections by real recommendation context [app/src/main/java/eu/kanade/tachiyomi/ui/discovery/DiscoveryComponents.kt]
 - New feature: feat(details): poster beside title and 56 dp source rows [app/src/main/java/eu/kanade/presentation/entries/anime/AnimeScreen.kt]
-- Stage D verification: `:app:compileDebugKotlin` passes; DestinationHeader, HeaderOwnershipWiring, CompactSchedule, AnimeLibrarySettingsRedesign, LibraryProgressPreservation and ScheduleScreenModel tests pass; ARM64 debug APK signed with SHA-256 `02592e4b5b09bb1760e6b0cdebd882354106599c6d92b3f5ed7fd20e3434b9c1`. `SavedLibraryUiTest.continueWatchingKeepsResumeActionAndProgressWithoutHistoryLink` fails on a clean tree too, so it is a pre-existing fixture issue. Native Library and Schedule captures were taken on the API 37 emulator; a full interaction matrix is still manual. [docs/design/cinematic-noir-evolution/STAGE_D_REPORT.md]
-- gotcha: the emulator launcher and System UI raised ANR dialogs during Stage D captures; traces point at `nexuslauncher`/`systemui`, not Yakusoku. Do not treat emulator startup instability as an app ANR without an app trace.
+- New feature: feat(library,schedule): apply cinematic noir stage D refinements [app/src/main/java/eu/kanade/presentation/category/AnimeCategoryScreen.kt]
+- Stage E in progress: player target sizes, settings-menu auto-hide and episode watched state changed; native playback and full acceptance remain pending. [docs/design/cinematic-noir-evolution/STAGE_E_HANDOFF.md]
 
 ## Key files
 - `app/src/main/java/eu/kanade/tachiyomi/ui/entries/anime/AnimeScreenModel.kt`
@@ -83,18 +90,14 @@ _Last updated: 2026-12-12_
 - `app/src/main/java/eu/kanade/tachiyomi/ui/player/PlayerViewModel.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/data/tastefusion/TasteFusionPipeline.kt`
 - `app/src/main/java/eu/kanade/presentation/theme/CinematicTokens.kt`
-- `app/src/main/java/eu/kanade/presentation/library/components/LibraryToolbar.kt`
-- `app/src/main/java/eu/kanade/tachiyomi/ui/schedule/ScheduleTab.kt`
-- `app/src/main/java/eu/kanade/presentation/schedule/ScheduleComponents.kt`
-- `app/src/main/java/eu/kanade/presentation/category/AnimeCategoryScreen.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/data/viewing/ViewingIntelligence.kt`
+- `app/src/main/java/eu/kanade/presentation/schedule/ScheduleComponents.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/ui/home/HomeScreen.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/ui/search/SearchScreenModel.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/ui/search/SearchTab.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/ui/discovery/DiscoveryScreenModel.kt`
 - `app/src/main/java/eu/kanade/domain/auth/service/AuthManager.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/App.kt`
-- `app/src/main/java/eu/kanade/tachiyomi/data/ytie/YtieBehaviouralEngine.kt`
 
 ## Open questions
 - None logged yet.
