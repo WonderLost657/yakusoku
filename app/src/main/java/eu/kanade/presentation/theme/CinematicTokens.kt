@@ -43,7 +43,6 @@ private val ManropeFont = FontFamily(
     Font(R.font.manrope_medium, FontWeight.Medium),
     Font(R.font.manrope_semibold, FontWeight.SemiBold),
     Font(R.font.manrope_bold, FontWeight.Bold),
-    Font(R.font.manrope_bold, FontWeight.ExtraBold),
 )
 
 object CinematicTokens {
@@ -61,6 +60,9 @@ object CinematicTokens {
     /** List containers, sheets, dialogs, search inputs: #14171D */
     val Surface = Color(0xFF14171D)
 
+    /** Approved raised surface: #1B1F26. */
+    val ElevatedGraphite = Color(0xFF1B1F26)
+
     /** Container alias matching Surface (#14171D) */
     val SurfaceContainer = Surface
 
@@ -76,8 +78,9 @@ object CinematicTokens {
     /** Champagne Gold text accent on dark surfaces: #F1CF8E */
     val AccentGoldText = Color(0xFFF1CF8E)
 
-    /** High-contrast ink on Champagne Gold CTA fills: #090B0F */
-    val OnAccent = Canvas
+    /** Approved ink on Champagne CTA fills: #19150D */
+    val Ink = Color(0xFF19150D)
+    val OnAccent = Ink
 
     /** Primary accent alias mapped to Champagne Gold (#D4B475) */
     val PrimaryCoral = AccentGold
@@ -104,21 +107,33 @@ object CinematicTokens {
     val CanvasDeepDark = Canvas
     val SurfaceContainerLowest = Canvas
     val SurfaceContainerLow = Surface
+    // Existing surface aliases stay stable. New v2 surfaces are additive.
     val SurfaceContainerHigh = ElevatedSurface
     val SurfaceContainerHighest = Color(0xFF282A2E)
     val SecondaryContainer = Color(0xFF282A2E)
+    val SurfaceContainerHighV2 = ElevatedGraphite
+    val SurfaceContainerHighestV2 = Divider
+    val SecondaryContainerV2 = ElevatedGraphite
 
     val OnPrimaryContainer = OnAccent
     val OnSecondaryContainer = TextPrimary
     val OnPrimaryCoral = OnAccent
     val WarmIvory = TextPrimary
+    val Outline = Color(0xFF777B84)
     val OutlineVariant = Divider
+    val Focus = AccentGold
+    val Selected = AccentGold
+    val Disabled = Color(0xFF777B84)
+    val Scrim = Canvas.copy(alpha = 0.72f)
+    val ArtworkScrimEnd = Canvas.copy(alpha = 0.86f)
 
     // Semantic status colors
-    val Success = AccentGold
-    val Warning = AccentGold
+    val Success = Color(0xFF9CC9A7)
+    val SuccessContainer = Color(0xFF203127)
+    val Warning = Color(0xFFE8BE75)
+    val WarningContainer = Color(0xFF342A1B)
     val Error = Color(0xFFFFB4AB)
-    val ErrorContainer = Color(0xFF93000A)
+    val ErrorContainer = Color(0xFF3A2022)
     val Info = Color(0xFFD6C4A5)
 
     // Legacy palette aliases kept for source compatibility (mapped strictly to Cinematic Noir)
@@ -215,6 +230,14 @@ object CinematicTokens {
     val ShapeSheet = RoundedCornerShape(topStart = RadiusSheetTop, topEnd = RadiusSheetTop)
     val ShapePill = RoundedCornerShape(RadiusPill)
 
+    // v2 roles; legacy shapes above stay stable for existing callers.
+    val ShapeButton = RoundedCornerShape(14.dp)
+    val ShapePosterV2 = RoundedCornerShape(10.dp)
+    val ShapeLandscapeArtwork = RoundedCornerShape(14.dp)
+    val ShapeGroupedSurface = RoundedCornerShape(16.dp)
+    val ShapeDialog = RoundedCornerShape(20.dp)
+    val ShapeSheetV2 = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
+
     // =========================================================================
     // 3. Spacing & Insets Scale
     // =========================================================================
@@ -231,6 +254,16 @@ object CinematicTokens {
     val GutterPhone: Dp = 16.dp
     val ScreenPaddingHorizontal: Dp = 20.dp
     val ScreenPaddingVertical: Dp = 12.dp
+    val ScreenInsetCompact: Dp = 16.dp
+    val ScreenInsetStandard: Dp = 20.dp
+    val ScreenInsetExpanded: Dp = 24.dp
+    val SectionSpacingCompact: Dp = 16.dp
+    val RelatedSectionSpacing: Dp = 24.dp
+    val RowHorizontalPadding: Dp = 16.dp
+    val RowVerticalPadding: Dp = 12.dp
+    val GridGutterCompact: Dp = 12.dp
+    val GridGutterExpanded: Dp = 16.dp
+    val NavigationItemGap: Dp = 8.dp
 
     val ElevationNone: Dp = 0.dp
     val ElevationLow: Dp = 0.dp
@@ -251,6 +284,8 @@ object CinematicTokens {
     val ProgressTrackHeight: Dp = 3.dp
 
     val ControlTouchTarget: Dp = 48.dp
+    val ProminentPlayerControlTarget: Dp = 56.dp
+    val SettingsRowMinHeight: Dp = 56.dp
     val CompactIconSurface: Dp = 36.dp
     val CompactIcon: Dp = 20.dp
     val CompactChipHeight: Dp = 34.dp
@@ -306,26 +341,26 @@ object CinematicTokens {
     val DisplayHeroStyle = TextStyle(
         fontFamily = ManropeFont,
         fontWeight = FontWeight.Bold,
-        fontSize = 40.sp,
-        lineHeight = 46.sp,
-        letterSpacing = (-1.0).sp,
+        fontSize = 34.sp,
+        lineHeight = 42.sp,
+        letterSpacing = (-0.5).sp,
         color = TextPrimary,
     )
 
     val DisplayHeroMobileStyle = TextStyle(
         fontFamily = ManropeFont,
         fontWeight = FontWeight.Bold,
-        fontSize = 32.sp,
-        lineHeight = 38.sp,
-        letterSpacing = (-0.8).sp,
+        fontSize = 34.sp,
+        lineHeight = 42.sp,
+        letterSpacing = (-0.5).sp,
         color = TextPrimary,
     )
 
     val ScreenHeadingStyle = TextStyle(
         fontFamily = ManropeFont,
-        fontWeight = FontWeight.SemiBold,
+        fontWeight = FontWeight.Bold,
         fontSize = 28.sp,
-        lineHeight = 34.sp,
+        lineHeight = 36.sp,
         letterSpacing = (-0.56).sp,
         color = Color.Unspecified,
     )
@@ -333,7 +368,7 @@ object CinematicTokens {
     val HeadlineMediumStyle = TextStyle(
         fontFamily = ManropeFont,
         fontWeight = FontWeight.SemiBold,
-        fontSize = 22.sp,
+        fontSize = 20.sp,
         lineHeight = 28.sp,
         letterSpacing = (-0.33).sp,
         color = Color.Unspecified,
@@ -342,17 +377,17 @@ object CinematicTokens {
     val SectionHeadingStyle = TextStyle(
         fontFamily = ManropeFont,
         fontWeight = FontWeight.SemiBold,
-        fontSize = 18.sp,
-        lineHeight = 24.sp,
+        fontSize = 20.sp,
+        lineHeight = 28.sp,
         letterSpacing = (-0.18).sp,
         color = Color.Unspecified,
     )
 
     val AnimeTitleMediumStyle = TextStyle(
         fontFamily = ManropeFont,
-        fontWeight = FontWeight.Medium,
+        fontWeight = FontWeight.SemiBold,
         fontSize = 16.sp,
-        lineHeight = 22.sp,
+        lineHeight = 24.sp,
         letterSpacing = 0.sp,
         color = Color.Unspecified,
     )
@@ -371,8 +406,8 @@ object CinematicTokens {
     val BodyLargeStyle = TextStyle(
         fontFamily = ManropeFont,
         fontWeight = FontWeight.Normal,
-        fontSize = 16.sp,
-        lineHeight = 24.sp,
+        fontSize = 15.sp,
+        lineHeight = 22.sp,
         letterSpacing = 0.sp,
         color = Color.Unspecified,
     )
@@ -383,6 +418,43 @@ object CinematicTokens {
         fontSize = 14.sp,
         lineHeight = 20.sp,
         letterSpacing = 0.sp,
+        color = Color.Unspecified,
+    )
+
+    val SupportingStyle = BodyMediumStyle.copy(fontSize = 14.sp, lineHeight = 20.sp)
+
+    val MetadataStyle = TextStyle(
+        fontFamily = ManropeFont,
+        fontWeight = FontWeight.Medium,
+        fontSize = 12.sp,
+        lineHeight = 18.sp,
+        letterSpacing = 0.sp,
+        color = Color.Unspecified,
+    )
+
+    val NumericStyle = TextStyle(
+        fontFamily = ManropeFont,
+        fontWeight = FontWeight.Bold,
+        fontSize = 30.sp,
+        lineHeight = 36.sp,
+        fontFeatureSettings = "tnum",
+        color = Color.Unspecified,
+    )
+
+    val ButtonStyle = TextStyle(
+        fontFamily = ManropeFont,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 14.sp,
+        lineHeight = 20.sp,
+        color = Color.Unspecified,
+    )
+
+    val OverlineStyle = TextStyle(
+        fontFamily = ManropeFont,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 11.sp,
+        lineHeight = 16.sp,
+        letterSpacing = 0.66.sp,
         color = Color.Unspecified,
     )
 
@@ -397,7 +469,7 @@ object CinematicTokens {
 
     val LabelLargeStyle = TextStyle(
         fontFamily = ManropeFont,
-        fontWeight = FontWeight.Medium,
+        fontWeight = FontWeight.SemiBold,
         fontSize = 14.sp,
         lineHeight = 20.sp,
         letterSpacing = 0.14.sp,
@@ -408,7 +480,7 @@ object CinematicTokens {
         fontFamily = ManropeFont,
         fontWeight = FontWeight.Medium,
         fontSize = 12.sp,
-        lineHeight = 16.sp,
+        lineHeight = 18.sp,
         letterSpacing = 0.24.sp,
         color = Color.Unspecified,
     )
@@ -417,8 +489,8 @@ object CinematicTokens {
         fontFamily = ManropeFont,
         fontWeight = FontWeight.Medium,
         fontSize = 11.sp,
-        lineHeight = 14.sp,
-        letterSpacing = 0.22.sp,
+        lineHeight = 16.sp,
+        letterSpacing = 0.66.sp,
         color = Color.Unspecified,
     )
 
@@ -474,7 +546,7 @@ object CinematicTokens {
     // 7. Restrained Noir Motion Specifications
     // =========================================================================
 
-    const val DurationPressMs = 100
+    const val DurationPressMs = 90
     const val DurationReleaseMs = 160
     const val DurationTabMs = 160
     const val DurationNavigationMs = 220
@@ -487,6 +559,16 @@ object CinematicTokens {
     const val DurationFastMs = 160
     const val DurationMediumMs = 220
     const val DurationLongMs = 280
+
+    const val DurationSelectionMs = 150
+    const val DurationTabV2Ms = 200
+    const val DurationSharedArtworkMs = 320
+    const val DurationExpandCollapseMs = 220
+    const val DurationBottomSheetMs = 260
+    const val DurationDialogMs = 180
+    const val DurationScreenMs = 240
+    const val DurationPlayerOverlayMs = 150
+    const val DurationChartAppearanceMs = 180
 
     val EasingStandard = CubicBezierEasing(0.22f, 1.0f, 0.36f, 1.0f)
     val EasingDecelerate = CubicBezierEasing(0.22f, 1.0f, 0.36f, 1.0f)
@@ -503,7 +585,7 @@ object CinematicTokens {
 
     fun <T> fastTween() = tween<T>(durationMillis = DurationFastMs, easing = EasingStandard)
     fun <T> mediumTween() = tween<T>(durationMillis = DurationMediumMs, easing = EasingEmphasized)
-    fun <T> selectionFeedbackTween() = tween<T>(durationMillis = DurationFastMs, easing = EasingDecelerate)
+    fun <T> selectionFeedbackTween() = tween<T>(durationMillis = DurationSelectionMs, easing = EasingDecelerate)
     fun <T> kineticSpring() = androidx.compose.animation.core.spring<T>(
         dampingRatio = SpringDampingRestrained,
         stiffness = SpringStiffnessResponsive,
@@ -538,9 +620,9 @@ val CinematicTypography: Typography by lazy {
         titleSmall = CinematicTokens.AnimeTitleSmallStyle,
         bodyLarge = CinematicTokens.BodyLargeStyle,
         bodyMedium = CinematicTokens.BodyMediumStyle,
-        bodySmall = CinematicTokens.BodySmallStyle,
-        labelLarge = CinematicTokens.LabelLargeStyle,
-        labelMedium = CinematicTokens.LabelMediumStyle,
-        labelSmall = CinematicTokens.LabelTagStyle,
+        bodySmall = CinematicTokens.MetadataStyle,
+        labelLarge = CinematicTokens.ButtonStyle,
+        labelMedium = CinematicTokens.MetadataStyle,
+        labelSmall = CinematicTokens.OverlineStyle,
     )
 }

@@ -71,3 +71,13 @@ Use decoded image size near rendered pixel size and reuse the existing image loa
 ## State language
 
 Selected = champagne indicator and accessible selected state. Progress = champagne fill with remaining track Slate; show time text. Disabled = secondary text at readable contrast plus disabled semantics. Loading = fixed-size placeholder and optional concise status. Empty = relevant icon/artwork fallback, direct explanation and available next action. Error = named issue plus retry or recovery action. Content availability, sync and recording use labels and icons as well as color.
+
+## Stage B implementation mapping
+
+The palette maps to `CinematicTokens`: `ElevatedGraphite` is `#1B1F26`, `Ink` is `#19150D`, success is sage, warning is amber, and error is coral. `SurfaceContainerHighV2` uses Elevated Graphite; `SurfaceContainerHighestV2` uses Slate. Legacy surface aliases remain stable; new shared components use explicit v2 roles.
+
+Manrope assets provide Regular 400, Medium 500, SemiBold 600 and Bold 700. Requested weight 650 maps to 600. No ExtraBold face is synthesized. Typography uses `sp` scaling and natural wrapping.
+
+Motion defaults: press 90 ms, selection 150 ms, tab 200 ms, expand/collapse 220 ms, bottom sheet 260 ms, dialog 180 ms, screen transition 240 ms, shared artwork 320 ms, player overlay 150 ms and chart appearance 180 ms. These values do not automatically migrate every existing transition.
+
+Review amendments live in [DESIGN_REVIEW.md](DESIGN_REVIEW.md). Stage B delivery and migration scope live in [STAGE_B_REPORT.md](STAGE_B_REPORT.md) and [COMPONENT_MIGRATION_INVENTORY.md](COMPONENT_MIGRATION_INVENTORY.md).

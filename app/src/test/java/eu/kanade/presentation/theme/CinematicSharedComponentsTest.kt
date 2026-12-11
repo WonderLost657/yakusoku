@@ -1,0 +1,52 @@
+package eu.kanade.presentation.theme
+
+import android.app.Application
+import androidx.compose.foundation.layout.Column
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.unit.dp
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.ConscryptMode
+
+@ConscryptMode(ConscryptMode.Mode.OFF)
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [28], application = Application::class)
+class CinematicSharedComponentsTest {
+    @get:Rule val compose = createComposeRule()
+
+    @Test
+    fun searchClearAndSelectionStateExposeAccessibleTargets() {
+        var query by mutableStateOf("Mushishi")
+        compose.setContent {
+            TachiyomiPreviewTheme(isDark = true) {
+                Column {
+                    CinematicSearchField(
+                        query = query,
+                        onQueryChange = { query = it },
+                        label = "Search anime",
+                        clearLabel = "Clear search",
+                    )
+                    CinematicFilterChip(selected = true, onClick = {}, label = "Selected", modifier = Modifier.testTag("selected-chip"))
+                    CinematicSettingsRow(title = "Enabled setting", selected = true, onClick = {}, modifier = Modifier.testTag("selected-setting"))
+                    CinematicSettingsRow(title = "Disabled setting", enabled = false, modifier = Modifier.testTag("disabled-setting"))
+                }
+            }
+        }
+
+        compose.onNodeWithContentDescription("Clear search").assertHeightIsAtLeast(48.dp).performClick()
+        compose.onNodeWithText("Mushishi").assertDoesNotExist()
+        compose.onNodeWithTag("selected-chip").assertIsSelected().assertHeightIsAtLeast(48.dp)
+        compose.onNodeWithTag("selected-setting").assertIsSelected()
+        compose.onNodeWithTag("disabled-setting").assertIsNotEnabled()
+        compose.onNodeWithText("Search anime").assertExists()
+    }
+}

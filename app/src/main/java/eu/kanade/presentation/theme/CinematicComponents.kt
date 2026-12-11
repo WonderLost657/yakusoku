@@ -54,6 +54,9 @@ import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.ripple.rememberRipple
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -64,6 +67,7 @@ import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.RadioButtonColors
 import androidx.compose.material3.RadioButtonDefaults
@@ -96,6 +100,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 
@@ -295,7 +300,7 @@ fun CinematicOutlinedButton(
             if (enabled) CinematicTokens.SubtleBorder else CinematicTokens.SubtleBorder.copy(alpha = 0.5f),
         ),
         contentPadding = contentPadding,
-        modifier = modifier.cinematicPressFeedback(pressSource, enabled),
+        modifier = modifier.cinematicPressFeedback(pressSource, enabled).sizeIn(minHeight = CinematicTokens.ControlTouchTarget),
     ) {
         if (icon != null) {
             Icon(
@@ -342,7 +347,7 @@ fun CinematicTextButton(
             disabledContentColor = CinematicTokens.TextMuted,
         ),
         contentPadding = contentPadding,
-        modifier = modifier.cinematicPressFeedback(pressSource, enabled),
+        modifier = modifier.cinematicPressFeedback(pressSource, enabled).sizeIn(minHeight = CinematicTokens.ControlTouchTarget),
     ) {
         if (icon != null) {
             Icon(
@@ -584,7 +589,14 @@ fun CinematicFilterChip(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                if (!selected && leadingIcon != null) {
+                if (selected) {
+                    Icon(
+                        imageVector = Icons.Outlined.Check,
+                        contentDescription = null,
+                        tint = contentColor,
+                        modifier = Modifier.size(14.dp),
+                    )
+                } else if (leadingIcon != null) {
                     Icon(
                         imageVector = leadingIcon,
                         contentDescription = null,
@@ -1230,8 +1242,6 @@ fun CinematicSectionHeader(
                     text = title,
                     style = CinematicTokens.SectionHeadingStyle,
                     color = CinematicTokens.TextPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
                 )
                 if (badgeText != null) {
                     CinematicBadge(
@@ -1246,8 +1256,6 @@ fun CinematicSectionHeader(
                     style = CinematicTokens.BodySmallStyle.copy(
                         color = CinematicTokens.TextSecondary,
                     ),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }
@@ -1553,3 +1561,148 @@ fun cinematicOutlinedTextFieldColors(): TextFieldColors = OutlinedTextFieldDefau
     unfocusedPlaceholderColor = CinematicTokens.TextSecondary,
     cursorColor = CinematicTokens.AccentGold,
 )
+
+/** Stable, cache-free placeholder for missing or failed poster and landscape artwork. */
+@Composable
+fun CinematicArtworkFallback(
+    title: String,
+    modifier: Modifier = Modifier,
+    aspectRatio: Float = CinematicTokens.PosterAspectRatio,
+    shape: Shape = CinematicTokens.ShapePosterV2,
+) {
+    Box(
+        modifier = modifier
+            .aspectRatio(aspectRatio)
+            .clip(shape)
+            .background(CinematicTokens.ElevatedGraphite)
+            .semantics { contentDescription = "$title artwork unavailable" },
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = title.trim().take(1).uppercase(),
+            style = CinematicTokens.DisplayHeroStyle.copy(color = CinematicTokens.TextSecondary),
+        )
+    }
+}
+
+/** Stable transition identity. Never derive this key from artwork URL or load order. */
+data class CinematicArtworkTransitionKey(val canonicalAnimeId: Long)
+
+/** Crossfade fallback for shared artwork when no shared-element scope is available. */
+@Composable
+fun CinematicArtworkTransition(
+    key: CinematicArtworkTransitionKey,
+    artworkLoaded: Boolean,
+    modifier: Modifier = Modifier,
+    fallbackContent: @Composable () -> Unit,
+    artworkContent: @Composable () -> Unit,
+) {
+    androidx.compose.animation.Crossfade(
+        targetState = key to artworkLoaded,
+        modifier = modifier,
+        animationSpec = if (cinematicMotionEnabled()) {
+            androidx.compose.animation.core.tween(CinematicTokens.DurationSharedArtworkMs)
+        } else {
+            androidx.compose.animation.core.snap()
+        },
+        label = "cinematicArtworkTransition",
+    ) { (_, loaded) ->
+        if (loaded) artworkContent() else fallbackContent()
+    }
+}
+
+/** Shared search field with a labeled clear action and theme-owned focus treatment. */
+@Composable
+fun CinematicSearchField(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    label: String,
+    modifier: Modifier = Modifier,
+    placeholder: String? = null,
+    clearLabel: String = "Clear search",
+    enabled: Boolean = true,
+) {
+    OutlinedTextField(
+        value = query,
+        onValueChange = onQueryChange,
+        modifier = modifier.fillMaxWidth().sizeIn(minHeight = CinematicTokens.ControlTouchTarget),
+        enabled = enabled,
+        singleLine = true,
+        shape = CinematicTokens.ShapeGroupedSurface,
+        label = { Text(label) },
+        placeholder = placeholder?.let { value -> { Text(value) } },
+        leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
+        trailingIcon = if (query.isNotEmpty()) {
+            {
+                CinematicIconButton(
+                    icon = Icons.Outlined.Close,
+                    contentDescription = clearLabel,
+                    onClick = { onQueryChange("") },
+                    enabled = enabled,
+                    containerColor = Color.Transparent,
+                    size = CinematicTokens.CompactIconSurface,
+                    iconSize = 20.dp,
+                )
+            }
+        } else {
+            null
+        },
+        colors = cinematicOutlinedTextFieldColors(),
+    )
+}
+
+/** Reusable settings row; caller owns preference state and any trailing control. */
+@Composable
+fun CinematicSettingsRow(
+    title: String,
+    modifier: Modifier = Modifier,
+    summary: String? = null,
+    enabled: Boolean = true,
+    selected: Boolean? = null,
+    onClick: (() -> Unit)? = null,
+    trailingContent: (@Composable (enabled: Boolean) -> Unit)? = null,
+) {
+    val rowModifier = modifier
+        .fillMaxWidth()
+        .sizeIn(minHeight = CinematicTokens.SettingsRowMinHeight)
+        .then(
+            if (onClick != null) {
+                Modifier.clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            } else {
+                Modifier
+            },
+        )
+        .semantics {
+            if (selected != null) this.selected = selected
+            if (!enabled) this.disabled()
+        }
+    Row(
+        modifier = rowModifier.padding(horizontal = CinematicTokens.RowHorizontalPadding, vertical = CinematicTokens.RowVerticalPadding),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(CinematicTokens.SpacingMedium),
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = CinematicTokens.AnimeTitleMediumStyle,
+                color = if (enabled) CinematicTokens.TextPrimary else CinematicTokens.Disabled,
+            )
+            if (summary != null) {
+                Text(
+                    text = summary,
+                    style = CinematicTokens.SupportingStyle,
+                    color = CinematicTokens.TextSecondary,
+                )
+            }
+        }
+        if (selected == true) {
+            Icon(
+                imageVector = Icons.Outlined.Check,
+                contentDescription = null,
+                tint = CinematicTokens.Selected,
+                modifier = Modifier.size(20.dp),
+            )
+        }
+        trailingContent?.invoke(enabled)
+    }
+}

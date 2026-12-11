@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.painter.ColorPainter
@@ -67,4 +66,4 @@ enum class ItemCover(val ratio: Float) {
     }
 }
 
-private val CoverPlaceholderColor = Color(0xFF16171E)
+private val CoverPlaceholderColor = CinematicTokens.SurfaceContainer

@@ -28,3 +28,7 @@ Search is a separate populated state in the Explore anchor: click the search fie
 - [Functional preservation inventory](FUNCTIONAL_PRESERVATION.md)
 - [Implementation roadmap](IMPLEMENTATION_ROADMAP.md)
 - [Stage A handoff](STAGE_A_HANDOFF.md)
+- [Design review amendments](DESIGN_REVIEW.md)
+- [Stage B report](STAGE_B_REPORT.md)
+- [Stage B handoff](STAGE_B_HANDOFF.md)
+- [Component migration inventory](COMPONENT_MIGRATION_INVENTORY.md)
