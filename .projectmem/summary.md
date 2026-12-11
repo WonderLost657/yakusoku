@@ -39,7 +39,6 @@ _Last updated: 2026-12-10_
 - Bind local profile slots to provider, issuer and subject; explicit guest adoption transfers slot ownership and rotates guest storage. [app/src/main/java/eu/kanade/tachiyomi/data/profile]
 
 ## Notes
-- New feature: feat(settings): dedicated personalization settings screen [app/src/main/java/eu/kanade/presentation/more/MoreScreen.kt]
 - New feature: feat(history): session-based watch history grouped by anime [app/src/main/java/eu/kanade/presentation/more/WatchHistoryScreen.kt]
 - gotcha: Episode totalSeconds and lastSecondSeen are stored in milliseconds by PlayerViewModel despite their names. [app/src/main/java/eu/kanade/tachiyomi/ui/player/PlayerViewModel.kt:1857]
 - New feature: feat(analytics): add native viewing intelligence [app/src/main/java/eu/kanade/presentation/more/MoreScreen.kt]
@@ -49,6 +48,7 @@ _Last updated: 2026-12-10_
 - Issue #0032 deferred: merged explicit preferences are built from genuine user gestures (library favorites, legacy reactions, dismissals) that sync as their own personalization records, and taste snapshots remain disabled, so no Phase 4 provenance leak. Keep open until derived snapshots are enabled. [data/src/main/java/tachiyomi/data/tastefusion/TasteFusionPipeline.kt]
 - New feature: feat(sync): type journal payloads, cascade erasure and batch push writes [backend/app/api/v1/account_sync.py]
 - New feature: feat(account): local-first account journal, profile slots and YTIE restore [app/src/main/java/eu/kanade/domain/DomainModule.kt]
+- New feature: feat(account): persist restored settings durably before acknowledging [core/common/src/main/java/tachiyomi/core/common/preference/AndroidPreferenceStore.kt]
 
 ## Key files
 - `backend/app/api/v1/account_sync.py`
@@ -58,8 +58,8 @@ _Last updated: 2026-12-10_
 - `app/src/main/java/eu/kanade/tachiyomi/data/viewing/ViewingIntelligence.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/ui/home/HomeScreen.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/ui/search/SearchScreenModel.kt`
-- `app/src/main/java/eu/kanade/presentation/entries/anime/components/AnimeInfoHeader.kt`
 - `app/src/main/java/eu/kanade/presentation/home/HomeComponents.kt`
+- `app/src/main/java/eu/kanade/presentation/entries/anime/components/AnimeInfoHeader.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/ui/discovery/DiscoveryScreenModel.kt`
 - `app/src/main/java/eu/kanade/domain/auth/service/AuthManager.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/App.kt`
@@ -69,8 +69,8 @@ _Last updated: 2026-12-10_
 - `app/src/main/java/eu/kanade/presentation/schedule/ScheduleComponents.kt`
 - `app/src/test/java/eu/kanade/tachiyomi/ui/home/HomeScreenModelTest.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/ui/player/controls/components/dialogs/PlayerEpisodeDrawer.kt`
-- `app/src/test/java/eu/kanade/tachiyomi/ui/search/SearchScreenModelTest.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/ui/search/SearchTab.kt`
+- `app/src/test/java/eu/kanade/tachiyomi/ui/search/SearchScreenModelTest.kt`
 
 ## Open questions
 - None logged yet.
