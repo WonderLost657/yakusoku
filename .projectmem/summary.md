@@ -6,6 +6,7 @@ _Last updated: 2026-12-11_
 **Yakusoku** combines high-performance native streaming, deterministic franchise graph ordering, instant season switching, an intelligent recommendation engine, and a fluid, cinematic Material3 design.
 
 ## Recent issues
+- [OPEN] #0039 Phase 5.1 acceptance: global correction clearing removes same-feature explicit polarity; verify intended scope and user-visible behavior [app/src/main/java/eu/kanade/tachiyomi/data/tastefusion/TasteFusionPipeline.kt:340] (open)
 - [OPEN] #0036 Inferred preference rows expose spoiler-sensitive feature names before the reveal action [app/src/main/java/eu/kanade/presentation/more/PersonalizationSettingsScreen.kt:879] (open)
   - Partial attempt: Replaced spoiler-sensitive inferred row names with a neutral label until explicitly revealed. [app/src/main/java/eu/kanade/presentation/more/PersonalizationSettingsScreen.kt]
 - [OPEN] #0032 TasteFusion profile save persists merged library and legacy feedback as explicit preferences, obscuring sync provenance [data/src/main/java/tachiyomi/data/tastefusion/TasteFusionRepositoryImpl.kt:108] (open)
@@ -41,8 +42,6 @@ _Last updated: 2026-12-11_
 - Bind local profile slots to provider, issuer and subject; explicit guest adoption transfers slot ownership and rotates guest storage. [app/src/main/java/eu/kanade/tachiyomi/data/profile]
 
 ## Notes
-- gotcha: Firebase listener publishes identity changes independently of sign-in UI; process-bound SQLDelight and multiple activities require a global transition barrier before profile activation. [app/src/main/java/eu/kanade/domain/auth/service/AuthManager.kt:39]
-- New feature: feat(sync): add verified account-owned PostgreSQL journal [backend/alembic/versions/0003_account_sync_journal.py]
 - Issue #0032 deferred: merged explicit preferences are built from genuine user gestures (library favorites, legacy reactions, dismissals) that sync as their own personalization records, and taste snapshots remain disabled, so no Phase 4 provenance leak. Keep open until derived snapshots are enabled. [data/src/main/java/tachiyomi/data/tastefusion/TasteFusionPipeline.kt]
 - New feature: feat(sync): type journal payloads, cascade erasure and batch push writes [backend/app/api/v1/account_sync.py]
 - New feature: feat(account): local-first account journal, profile slots and YTIE restore [app/src/main/java/eu/kanade/domain/DomainModule.kt]
@@ -51,6 +50,8 @@ _Last updated: 2026-12-11_
 - gotcha: TasteFusion merges active title-specific INFERRED_PREFERENCE_INCORRECT corrections into feature-wide rejection watermarks during rebuild; clearing a global rejection cannot override a separate active title-specific rejection. [domain/src/main/java/tachiyomi/domain/tastefusion/service/TasteFusionEngine.kt]
 - Phase 5.1 continuation: 43 focused tests pass and emulator screenshots cover statistics, habits, content editor, advanced settings and empty taste; populated evidence and full parity remain unverified. [PHASE_5_1_REPORT.md]
 - New feature: feat: refine statistics navigation and taste inspection [app/src/main/java/eu/kanade/presentation/more/PersonalizationSettingsScreen.kt]
+- Phase 5.1 acceptance remains open: offline wiped Android 37 emulator cold launches took 17.1s and 22.4s; third timed out, Google Play Services ANRs observed, app cause unconfirmed. [PHASE_5_1_REPORT.md]
+- Phase 5.1 focused SQL-backed regression passes: clearing global rejection preserves unrelated explicit preference and active same-feature title rejection watermark; restart, UI and sync remain unverified. [app/src/test/java/eu/kanade/tachiyomi/data/tastefusion/TasteFusionIntegrationAndBenchmarkTest.kt]
 
 ## Key files
 - `app/src/main/java/eu/kanade/tachiyomi/ui/entries/anime/AnimeScreenModel.kt`
@@ -58,8 +59,9 @@ _Last updated: 2026-12-11_
 - `app/src/main/java/eu/kanade/presentation/more/PersonalizationSettingsScreen.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/ui/stats/ViewingIntelligenceContent.kt`
 - `app/src/main/java/eu/kanade/presentation/entries/anime/AnimeScreen.kt`
-- `app/src/main/java/eu/kanade/tachiyomi/ui/player/PlayerViewModel.kt`
 - `PHASE_5_1_REPORT.md`
+- `app/src/main/java/eu/kanade/tachiyomi/ui/player/PlayerViewModel.kt`
+- `app/src/main/java/eu/kanade/tachiyomi/data/tastefusion/TasteFusionPipeline.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/data/viewing/ViewingIntelligence.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/ui/home/HomeScreen.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/ui/search/SearchScreenModel.kt`
@@ -69,10 +71,9 @@ _Last updated: 2026-12-11_
 - `app/src/main/java/eu/kanade/domain/auth/service/AuthManager.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/App.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/data/ytie/YtieBehaviouralEngine.kt`
-- `app/src/main/java/eu/kanade/tachiyomi/data/tastefusion/TasteFusionPipeline.kt`
+- `app/src/test/java/eu/kanade/tachiyomi/ui/discovery/DiscoveryScreenModelTest.kt`
 - `app/src/main/java/eu/kanade/presentation/schedule/ScheduleComponents.kt`
 - `app/src/test/java/eu/kanade/tachiyomi/ui/home/HomeScreenModelTest.kt`
-- `app/src/test/java/eu/kanade/tachiyomi/ui/discovery/DiscoveryScreenModelTest.kt`
 
 ## Open questions
 - None logged yet.

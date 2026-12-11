@@ -20,7 +20,7 @@
 | Recommendation evaluation | Recommendations |
 | Recording, coverage, health and ML readiness | Advanced diagnostics |
 
-Existing analytics and preference stores remain authoritative. Phase 3 documents missing data and metric limitations.
+The table is a destination inventory, not a completed parity audit. Except for the earlier native captures and 43 focused tests listed below, individual destinations and their production behavior remain unverified. Existing analytics and preference stores remain authoritative. Phase 3 documents missing data and metric limitations.
 
 ## Changes
 
@@ -41,3 +41,13 @@ Statistics uses a consumer-facing title and seven groups. Its summary prioritize
 ## Remaining acceptance work
 
 Review every final detail screen and visualization, including populated inferred preferences and spoiler reveal, exports and deletion without changing real user data, recommendation updates after corrections, empty/loading/error states, navigation restoration, small screens, large fonts, contrast and touch targets. End-to-end functional parity and full native visual acceptance are not yet complete. No backend migrations or recommendation scoring changes were made.
+
+## Acceptance continuation: 2026-12-11
+
+- A fresh, read-only, wiped Android 37 x86_64 emulator was launched headlessly with Wi-Fi and mobile data disabled. The existing x86_64 debug APK was installed into that disposable instance. No account was signed in and no synthetic records were added to an existing database.
+- Two force-stopped cold launches reported display times of 17,068 ms and 22,411 ms. A third `am start -W` exceeded a 25-second timeout. Logcat recorded ANRs for `com.google.android.gms.persistent`, not an ANR for the app during this limited run. Emulator ANR files were not readable by the shell. These results neither establish the cause of the earlier app ANR nor prove it fixed. Warm launches and a settled repeat remain necessary.
+- Existing screenshots reviewed: `docs/ytie/phase-5-1/stats-after.png` shows populated overview metrics and charts; `content-after.png` shows all eight taxonomy groups. They do not establish populated taste, detail-page parity, accessibility or large-font acceptance.
+- Correction scope requires further review: `clearInferredFeatureCorrection` removes the same feature from explicit preferred, disliked and excluded sets as well as global inference corrections. The UI labels the action “Clear”. The existing test expects that deletion; it does not establish that users intend to clear an independently set explicit preference. See project memory issue #0039. No correction semantics were changed in this continuation.
+- Focused regression `clearing global rejection preserves unrelated preferences and title rejection watermark` passed against the SQL-backed test repository. It verifies an unrelated explicit preference and same-feature title rejection survive, and the active title rejection recreates the watermark. It does not verify a process restart, UI, sync or recommendation invalidation.
+- `:app:testDebugUnitTest` with that single test and `:app:assembleDebug` passed. The rebuilt ARM64 debug APK is `app/build/outputs/apk/debug/app-arm64-v8a-debug.apk`, SHA-256 `4cf1d3380cd502956aa16bea3c4960ca48c826f2b04b13bb1a569f1e642df3be`. `apksigner verify --print-certs` verified its Android Debug certificate. The earlier hash above identifies the previous build.
+- Sparse and dense populated taste profiles, seven groups, all requested device sizes and font scales, touch targets, destructive actions, journeys A–G, recommendation invalidation after a correction, process restart and account sync compatibility remain unverified. The destination inventory above must be checked against the Phase 2 and Phase 3 interfaces before declaring functional parity.

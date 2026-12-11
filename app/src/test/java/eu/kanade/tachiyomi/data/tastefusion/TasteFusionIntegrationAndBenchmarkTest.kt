@@ -293,6 +293,24 @@ class TasteFusionIntegrationAndBenchmarkTest {
     }
 
     @Test
+    fun `clearing global rejection preserves unrelated preferences and title rejection watermark`() = runBlocking {
+        val feature = "genre.horror"
+        val unrelated = "genre.action"
+        tfPipeline.setExplicitFeaturePolarity(unrelated, ExplicitPreferencePolarity.PREFERRED)
+        tfPipeline.rejectInferredFeature(feature, canonicalAnimeKey = "anilist:99")
+        tfPipeline.rejectInferredFeature(feature)
+
+        tfPipeline.clearInferredFeatureCorrection(feature)
+
+        val active = bsRepo.getAllActiveCorrections()
+        assertEquals(listOf("anilist:99"), active.map { it.canonicalAnimeKey })
+        val explicit = tfRepo.getExplicitPreferences()
+        assertTrue(unrelated in explicit.preferredFeatureIds)
+        assertTrue(feature in explicit.rejectedInferredFeatures)
+        assertTrue(feature in tfPipeline.getProfile()!!.explicitPreferences.rejectedInferredFeatures)
+    }
+
+    @Test
     fun `scalability benchmark for 200 anime and large event history`() = runBlocking {
         val animeCount = 200
         seedAnimeRange(startIdx = 1, count = animeCount, featureId = null)
