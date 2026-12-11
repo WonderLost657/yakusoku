@@ -16,7 +16,6 @@
 
 package eu.kanade.tachiyomi.ui.schedule
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -38,7 +37,6 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -54,8 +52,6 @@ import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Today
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -74,7 +70,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import cafe.adriel.voyager.core.model.rememberScreenModel
@@ -92,11 +88,13 @@ import eu.kanade.presentation.schedule.ScheduleLoadingSkeleton
 import eu.kanade.presentation.schedule.ScheduleNotificationDialog
 import eu.kanade.presentation.schedule.ScheduleSectionHeader
 import eu.kanade.presentation.schedule.ScheduleDateHeading
+import eu.kanade.presentation.theme.CinematicFilterChip
 import eu.kanade.presentation.theme.CinematicIconButton
 import eu.kanade.presentation.theme.CinematicSecondaryButton
 import eu.kanade.presentation.theme.CinematicTokens
 import eu.kanade.presentation.util.Tab
 import eu.kanade.tachiyomi.R
+import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.presentation.core.i18n.stringResource
 
@@ -154,7 +152,7 @@ data object ScheduleTab : Tab {
                 ) {
                     CinematicIconButton(
                         icon = Icons.Outlined.ChevronLeft,
-                        contentDescription = "Previous week",
+                        contentDescription = stringResource(AYMR.strings.schedule_previous_week),
                         onClick = { screenModel.shiftWeek(-1) },
                         size = 36.dp,
                         iconSize = 20.dp,
@@ -168,7 +166,7 @@ data object ScheduleTab : Tab {
                     )
                     CinematicIconButton(
                         icon = Icons.Outlined.ChevronRight,
-                        contentDescription = "Next week",
+                        contentDescription = stringResource(AYMR.strings.schedule_next_week),
                         onClick = { screenModel.shiftWeek(1) },
                         size = 36.dp,
                         iconSize = 20.dp,
@@ -258,10 +256,10 @@ data object ScheduleTab : Tab {
                         visibleEpisodes.isEmpty() && visiblePremieres.isEmpty() -> {
                             if (state.inLibraryOnly && (state.episodes.isNotEmpty() || state.premieres.isNotEmpty())) {
                                 eu.kanade.presentation.theme.CinematicEmptyState(
-                                    title = "No library anime airing",
-                                    subtitle = "None of your saved titles broadcast on this date.",
+                                    title = stringResource(AYMR.strings.schedule_in_library_empty_title),
+                                    subtitle = stringResource(AYMR.strings.schedule_in_library_empty_subtitle),
                                     icon = Icons.Outlined.CalendarMonth,
-                                    actionText = "Show all airing",
+                                    actionText = stringResource(AYMR.strings.schedule_in_library_show_all),
                                     onActionClick = { screenModel.setInLibraryOnly(false) },
                                     modifier = Modifier.fillMaxSize(),
                                 )
@@ -353,61 +351,38 @@ internal fun ScheduleHeader(
     inLibraryOnly: Boolean,
     onSelectInLibraryOnly: (Boolean) -> Unit,
 ) {
-    Row(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+            .padding(
+                start = CinematicTokens.ScreenPaddingHorizontal,
+                end = CinematicTokens.ScreenPaddingHorizontal,
+                top = 12.dp,
+                bottom = 4.dp,
+            ),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text(
-            text = "Schedule",
-            style = MaterialTheme.typography.headlineMedium.copy(
-                fontWeight = FontWeight.Bold,
-                color = CinematicTokens.TextPrimary,
-            ),
-            modifier = Modifier.weight(1f),
-        )
-        Surface(
-            color = CinematicTokens.Surface,
-            shape = CinematicTokens.ShapeCard,
-            border = BorderStroke(1.dp, CinematicTokens.Divider),
-        ) {
-            Row(modifier = Modifier.padding(2.dp)) {
-                ScheduleFilterSegment(
-                    label = "All airing",
-                    selected = !inLibraryOnly,
-                    onClick = { onSelectInLibraryOnly(false) },
-                )
-                ScheduleFilterSegment(
-                    label = "In library",
-                    selected = inLibraryOnly,
-                    onClick = { onSelectInLibraryOnly(true) },
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun ScheduleFilterSegment(
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-) {
-    Surface(
-        onClick = onClick,
-        color = if (selected) CinematicTokens.AccentGold else androidx.compose.ui.graphics.Color.Transparent,
-        shape = RoundedCornerShape(6.dp),
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelMedium.copy(
-                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                color = if (selected) CinematicTokens.OnAccent else CinematicTokens.TextSecondary,
-            ),
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+            text = stringResource(AYMR.strings.label_schedule),
+            style = CinematicTokens.ScreenHeadingStyle,
+            color = CinematicTokens.TextPrimary,
             maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            CinematicFilterChip(
+                selected = !inLibraryOnly,
+                onClick = { onSelectInLibraryOnly(false) },
+                label = stringResource(AYMR.strings.schedule_all_airing),
+            )
+            CinematicFilterChip(
+                selected = inLibraryOnly,
+                onClick = { onSelectInLibraryOnly(true) },
+                label = stringResource(MR.strings.in_library),
+            )
+        }
     }
 }

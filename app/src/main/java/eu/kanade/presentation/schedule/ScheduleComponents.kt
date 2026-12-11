@@ -201,7 +201,7 @@ fun ScheduleDateHeading(
     trailing: (@Composable () -> Unit)? = null,
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = CinematicTokens.ScreenPaddingHorizontal, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -211,7 +211,7 @@ fun ScheduleDateHeading(
         ) {
             Text(
                 date.format(DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.FULL)),
-                style = MaterialTheme.typography.titleSmall.copy(color = CinematicTokens.TextPrimary),
+                style = CinematicTokens.AnimeTitleMediumStyle.copy(color = CinematicTokens.TextPrimary),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -306,10 +306,7 @@ internal fun ScheduleEpisodeContent(
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
                     text = item.title,
-                    style = MaterialTheme.typography.titleSmall.copy(
-                        fontWeight = FontWeight.SemiBold,
-                        color = CinematicTokens.TextPrimary,
-                    ),
+                    style = CinematicTokens.AnimeTitleMediumStyle.copy(color = CinematicTokens.TextPrimary),
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -336,7 +333,7 @@ internal fun ScheduleEpisodeContent(
                             modifier = Modifier.size(14.dp),
                         )
                         Text(
-                            text = "In library",
+                            text = stringResource(MR.strings.in_library),
                             style = MaterialTheme.typography.labelSmall.copy(color = CinematicTokens.AccentGold),
                         )
                     }
@@ -562,7 +559,7 @@ fun ScheduleEmptyState(
 ) {
     CinematicEmptyState(
         title = stringResource(AYMR.strings.schedule_empty_day),
-        subtitle = "No television broadcast episodes scheduled for this date in your local timezone.",
+        subtitle = stringResource(AYMR.strings.schedule_empty_day_subtitle),
         icon = Icons.Outlined.CalendarMonth,
         actionText = if (onReturnToToday != null) stringResource(AYMR.strings.action_return_to_today) else null,
         onActionClick = onReturnToToday,

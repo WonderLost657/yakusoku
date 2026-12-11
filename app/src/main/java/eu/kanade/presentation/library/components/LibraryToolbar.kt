@@ -9,14 +9,12 @@ import androidx.compose.material.icons.outlined.SelectAll
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.ViewList
 import androidx.compose.material3.LocalContentColor
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.components.AppBar
@@ -94,10 +92,8 @@ private fun LibraryRegularToolbar(
                     maxLines = 1,
                     modifier = Modifier.weight(1f, false),
                     overflow = TextOverflow.Ellipsis,
-                    style = MaterialTheme.typography.headlineMedium.copy(
-                        fontWeight = FontWeight.Bold,
-                        color = CinematicTokens.TextPrimary,
-                    ),
+                    style = CinematicTokens.ScreenHeadingStyle,
+                    color = CinematicTokens.TextPrimary,
                 )
             }
         },
@@ -160,8 +156,8 @@ private fun LibrarySelectionToolbar(
     AppBar(
         titleContent = {
             Text(
-                text = "$selectedCount selected",
-                style = MaterialTheme.typography.headlineSmall.copy(
+                text = stringResource(MR.strings.selected_count, selectedCount),
+                style = CinematicTokens.HeadlineMediumStyle.copy(
                     color = CinematicTokens.TextPrimary,
                     fontFeatureSettings = "tnum",
                 ),

@@ -462,6 +462,17 @@
     <string name="schedule_episodes_title">Upcoming Episodes</string>
     <string name="schedule_premieres_title">Seasonal Premieres</string>
     <string name="schedule_empty_day">No scheduled releases for this day</string>
+    <string name="schedule_empty_day_subtitle">No television broadcast episodes are scheduled for this date in your local timezone.</string>
+    <string name="schedule_all_airing">All airing</string>
+    <string name="schedule_previous_week">Previous week</string>
+    <string name="schedule_next_week">Next week</string>
+    <string name="schedule_in_library_empty_title">No library anime airing</string>
+    <string name="schedule_in_library_empty_subtitle">None of your saved titles broadcast on this date.</string>
+    <string name="schedule_in_library_show_all">Show all airing</string>
+    <string name="library_empty_subtitle">Save anime to find them here.</string>
+    <string name="library_empty_action">Explore anime</string>
+    <string name="category_empty_title">No categories yet</string>
+    <string name="category_empty_subtitle">Create a category to group saved anime in your library.</string>
     <string name="search_hint">Search anime by title, genre…</string>
     <string name="search_no_results">No anime found</string>
     <string name="label_anime">Anime</string>
