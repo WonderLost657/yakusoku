@@ -34,3 +34,4 @@ __pycache__/
 .projectmem/watch.pid
 .projectmem/watch.log
 .projectmem/structure.json
+.projectmem/.current_issue
