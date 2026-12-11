@@ -22,7 +22,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
@@ -71,7 +71,7 @@ fun ActiveFiltersRow(
                 shape = CinematicTokens.ShapeSmall,
                 color = CinematicTokens.Surface,
                 border = BorderStroke(1.dp, CinematicTokens.Divider),
-                modifier = Modifier.height(32.dp),
+                modifier = Modifier.heightIn(min = 48.dp),
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 12.dp),
@@ -95,13 +95,14 @@ private fun ActiveFilterChip(
     modifier: Modifier = Modifier,
 ) {
     Surface(
-        modifier = modifier.height(32.dp),
+        modifier = modifier.heightIn(min = 48.dp),
         shape = CinematicTokens.ShapeSmall,
         color = CinematicTokens.Surface,
         border = BorderStroke(1.dp, CinematicTokens.AccentGold),
     ) {
         Row(
             modifier = Modifier
+                .heightIn(min = 48.dp)
                 .clickable(onClick = onRemove)
                 .padding(horizontal = 10.dp),
             verticalAlignment = Alignment.CenterVertically,

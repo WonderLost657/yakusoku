@@ -34,7 +34,6 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
@@ -401,7 +400,7 @@ private fun QuickSearchFilterChip(
             1.dp,
             if (selected) CinematicTokens.AccentGold else CinematicTokens.Divider,
         ),
-        modifier = Modifier.height(32.dp),
+        modifier = Modifier.heightIn(min = 48.dp),
     ) {
         Box(
             modifier = Modifier.padding(horizontal = 12.dp),
