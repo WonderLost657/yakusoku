@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -59,6 +60,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -69,20 +71,12 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import eu.kanade.presentation.home.AnimeCatalogCard
 import eu.kanade.presentation.theme.CinematicCircularProgressIndicator
+import eu.kanade.presentation.theme.CinematicArtworkFallback
 import eu.kanade.presentation.theme.CinematicPosterPlaceholder
 import eu.kanade.presentation.theme.CinematicShimmerBox
 import eu.kanade.presentation.theme.CinematicTokens
 import eu.kanade.tachiyomi.ui.home.HomeMediaItem
 import java.util.Calendar
-
-private val featuredExploreGenres = listOf(
-    "Fantasy",
-    "Psychological",
-    "Slice of Life",
-    "Sci-Fi",
-    "Historical",
-    "Action",
-)
 
 @Composable
 fun DiscoveryCategoryChipsRow(
@@ -101,6 +95,7 @@ fun DiscoveryCategoryChipsRow(
                 Column(
                     modifier = Modifier
                         .clickable { onCategorySelected(category) }
+                        .heightIn(min = 48.dp)
                         .semantics {
                             role = Role.Tab
                             contentDescription =
@@ -219,6 +214,7 @@ private fun SubFilterChip(
         modifier = modifier
             .clip(CinematicTokens.ShapeSmall)
             .clickable(onClick = onClick)
+            .heightIn(min = 48.dp)
             .semantics {
                 role = Role.Button
                 contentDescription = "$label filter, ${if (selected) "active" else "inactive"}"
@@ -256,8 +252,9 @@ fun ExploreEditorialFeed(
     onItemDisplayed: ((HomeMediaItem, Int) -> Unit)? = null,
 ) {
     val spotlightItem = spotlight ?: items.firstOrNull()
-    val tasteMatches = items.filter { it.id != spotlightItem?.id }.take(6).ifEmpty { items.take(6) }
-    val trendingItems = items.drop(6).take(4).ifEmpty { items.take(4) }
+    val remainingItems = items.filter { it.id != spotlightItem?.id }
+    val tasteMatches = remainingItems.take(6)
+    val additionalRecommendations = remainingItems.drop(6).take(4)
     // Recommendation exposure is attributed to the item's position in the full ranked list so
     // impressions and selections share one denominator even though the editorial layout groups
     // items into separate visual sections.
@@ -294,6 +291,12 @@ fun ExploreEditorialFeed(
                             .border(1.dp, CinematicTokens.Divider, CinematicTokens.ShapePoster)
                             .background(CinematicTokens.Surface),
                     ) {
+                        CinematicArtworkFallback(
+                            title = spotlightItem.title,
+                            modifier = Modifier.fillMaxSize().clearAndSetSemantics {},
+                            aspectRatio = 16f / 9f,
+                            shape = CinematicTokens.ShapePoster,
+                        )
                         AsyncImage(
                             model = spotlightItem.bannerUrl ?: spotlightItem.coverUrl,
                             contentDescription = spotlightItem.title,
@@ -310,7 +313,7 @@ fun ExploreEditorialFeed(
                         modifier = Modifier.padding(top = 10.dp),
                     )
                     val meta = listOfNotNull(
-                        "Seasonal spotlight",
+                        "Featured",
                         spotlightItem.genres.take(2).joinToString(" · ").takeIf { it.isNotBlank() },
                     ).joinToString(", ")
                     Text(
@@ -321,6 +324,18 @@ fun ExploreEditorialFeed(
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(top = 2.dp),
                     )
+                    if (isPersonalized) {
+                        spotlightItem.explanation?.takeIf { it.isNotBlank() }?.let { explanation ->
+                            Text(
+                                text = explanation,
+                                style = CinematicTokens.BodySmallStyle,
+                                color = CinematicTokens.TextSecondary,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(top = 4.dp),
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -333,18 +348,24 @@ fun ExploreEditorialFeed(
                     style = CinematicTokens.SectionHeadingStyle,
                     color = CinematicTokens.TextPrimary,
                 )
-                featuredExploreGenres.chunked(2).forEach { rowGenres ->
+                DiscoveryDefaults.GENRES.take(6).chunked(2).forEachIndexed { rowIndex, rowGenres ->
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        rowGenres.forEach { genre ->
+                        rowGenres.forEachIndexed { genreIndex, genre ->
                             Surface(
                                 onClick = { onGenreClick(genre) },
                                 shape = CinematicTokens.ShapeSmall,
-                                color = CinematicTokens.Surface,
+                                color = if ((rowIndex + genreIndex) % 3 == 0) {
+                                    CinematicTokens.AccentGold.copy(alpha = 0.08f)
+                                } else if (rowIndex % 2 == 0) {
+                                    CinematicTokens.ElevatedSurface
+                                } else {
+                                    CinematicTokens.Surface
+                                },
                                 border = BorderStroke(1.dp, CinematicTokens.Divider),
-                                modifier = Modifier.weight(1f),
+                                modifier = Modifier.weight(1f).heightIn(min = 56.dp),
                             ) {
                                 Row(
                                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
@@ -403,6 +424,11 @@ fun ExploreEditorialFeed(
                                             .border(1.dp, CinematicTokens.Divider, CinematicTokens.ShapePoster)
                                             .background(CinematicTokens.Surface),
                                     ) {
+                                        CinematicArtworkFallback(
+                                            title = item.title,
+                                            modifier = Modifier.fillMaxSize().clearAndSetSemantics {},
+                                            aspectRatio = CinematicTokens.PosterAspectRatio,
+                                        )
                                         AsyncImage(
                                             model = item.coverUrl,
                                             contentDescription = item.title,
@@ -418,6 +444,18 @@ fun ExploreEditorialFeed(
                                         overflow = TextOverflow.Ellipsis,
                                         modifier = Modifier.padding(top = 6.dp),
                                     )
+                                    if (isPersonalized) {
+                                        item.explanation?.takeIf { it.isNotBlank() }?.let { explanation ->
+                                            Text(
+                                                text = explanation,
+                                                style = CinematicTokens.BodySmallStyle,
+                                                color = CinematicTokens.TextSecondary,
+                                                maxLines = 2,
+                                                overflow = TextOverflow.Ellipsis,
+                                                modifier = Modifier.padding(top = 2.dp),
+                                            )
+                                        }
+                                    }
                                 }
                             }
                             repeat(3 - rowItems.size) {
@@ -429,18 +467,18 @@ fun ExploreEditorialFeed(
             }
         }
 
-        // 4. Trending This Season Ranked Editorial List
-        if (trendingItems.isNotEmpty()) {
-            item(key = "explore_trending_ranked") {
+        // 4. Remaining ranked recommendations
+        if (additionalRecommendations.isNotEmpty()) {
+            item(key = "explore_more_recommendations") {
                 Column {
                     Text(
-                        text = "Trending this season",
+                        text = "More recommendations",
                         style = CinematicTokens.SectionHeadingStyle,
                         color = CinematicTokens.TextPrimary,
                         modifier = Modifier.padding(bottom = 12.dp),
                     )
                     HorizontalDivider(color = CinematicTokens.Divider, thickness = 1.dp)
-                    trendingItems.forEachIndexed { index, item ->
+                    additionalRecommendations.forEachIndexed { index, item ->
                         LaunchedEffect(item.id) {
                             onItemDisplayed?.invoke(item, positionOf(item))
                         }
@@ -453,7 +491,7 @@ fun ExploreEditorialFeed(
                             horizontalArrangement = Arrangement.spacedBy(14.dp),
                         ) {
                             Text(
-                                text = "${index + 1}",
+                                text = "${index + 8}",
                                 style = CinematicTokens.SectionHeadingStyle.copy(fontFeatureSettings = "tnum"),
                                 color = if (index == 0) CinematicTokens.AccentGoldText else CinematicTokens.TextSecondary,
                                 textAlign = TextAlign.Center,
@@ -467,6 +505,12 @@ fun ExploreEditorialFeed(
                                     .border(1.dp, CinematicTokens.Divider, CinematicTokens.ShapeXSmall)
                                     .background(CinematicTokens.Surface),
                             ) {
+                                CinematicArtworkFallback(
+                                    title = item.title,
+                                    modifier = Modifier.fillMaxSize().clearAndSetSemantics {},
+                                    aspectRatio = 3f / 4f,
+                                    shape = CinematicTokens.ShapeXSmall,
+                                )
                                 AsyncImage(
                                     model = item.coverUrl,
                                     contentDescription = item.title,
