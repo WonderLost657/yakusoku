@@ -16,7 +16,6 @@
 
 package eu.kanade.tachiyomi.ui.player.controls.components.dialogs
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -24,7 +23,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -36,19 +34,16 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.WarningAmber
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import eu.kanade.presentation.theme.CinematicCircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -60,6 +55,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import eu.kanade.presentation.theme.CinematicTokens
+import eu.kanade.tachiyomi.animesource.model.Hoster
 import eu.kanade.tachiyomi.ui.player.StreamGroup
 import eu.kanade.tachiyomi.ui.player.StreamSelector
 import eu.kanade.tachiyomi.ui.player.StreamSelectorState
@@ -82,6 +78,8 @@ fun StreamSelectorDialog(
     onRetry: () -> Unit,
     onDismissRequest: () -> Unit,
     episodeSubtitle: String? = null,
+    rememberSelection: Boolean = false,
+    sourceLabel: String? = null,
 ) {
     Dialog(
         onDismissRequest = onDismissRequest,
@@ -102,9 +100,8 @@ fun StreamSelectorDialog(
                     .widthIn(max = 460.dp)
                     .fillMaxWidth()
                     .heightIn(max = 580.dp),
-                shape = RoundedCornerShape(12.dp),
-                color = CinematicTokens.Surface,
-                border = BorderStroke(1.dp, CinematicTokens.Divider),
+                shape = CinematicTokens.ShapeDialog,
+                color = CinematicTokens.ElevatedGraphite,
                 shadowElevation = 0.dp,
             ) {
                 Column {
@@ -121,7 +118,7 @@ fun StreamSelectorDialog(
                                 Icon(
                                     imageVector = Icons.Outlined.WarningAmber,
                                     contentDescription = null,
-                                    tint = CinematicTokens.AccentGold,
+                                    tint = CinematicTokens.Error,
                                     modifier = Modifier.padding(top = 2.dp).size(22.dp),
                                 )
                                 Text(
@@ -129,7 +126,7 @@ fun StreamSelectorDialog(
                                         if (state.message.isNullOrBlank()) AYMR.strings.stream_selector_empty
                                         else AYMR.strings.player_unable_to_play,
                                     ),
-                                    style = MaterialTheme.typography.headlineSmall.copy(
+                                    style = CinematicTokens.SectionHeadingStyle.copy(
                                         color = CinematicTokens.TextPrimary,
                                         fontWeight = FontWeight.SemiBold,
                                     ),
@@ -138,7 +135,7 @@ fun StreamSelectorDialog(
                         } else {
                             Text(
                                 text = stringResource(AYMR.strings.stream_selector_title),
-                                style = MaterialTheme.typography.headlineSmall.copy(
+                                style = CinematicTokens.SectionHeadingStyle.copy(
                                     color = CinematicTokens.TextPrimary,
                                     fontWeight = FontWeight.SemiBold,
                                 ),
@@ -146,7 +143,7 @@ fun StreamSelectorDialog(
                             if (!episodeSubtitle.isNullOrBlank()) {
                                 Text(
                                     text = episodeSubtitle,
-                                    style = MaterialTheme.typography.bodySmall.copy(
+                                    style = CinematicTokens.BodySmallStyle.copy(
                                         color = CinematicTokens.TextSecondary,
                                         fontFeatureSettings = "tnum",
                                     ),
@@ -160,7 +157,7 @@ fun StreamSelectorDialog(
                     HorizontalDivider(color = CinematicTokens.Divider)
 
                     when (state) {
-                        StreamSelectorUiState.Resolving -> ResolvingContent()
+                        StreamSelectorUiState.Resolving -> ResolvingContent(onDismissRequest)
                         is StreamSelectorUiState.Failed -> FailedContent(
                             message = state.message,
                             onRetry = onRetry,
@@ -168,6 +165,8 @@ fun StreamSelectorDialog(
                         )
                         is StreamSelectorUiState.Ready -> ReadyContent(
                             state = state.state,
+                            rememberSelection = rememberSelection,
+                            sourceLabel = sourceLabel,
                             onSelect = onSelect,
                             onConfirm = onConfirm,
                             onDismissRequest = onDismissRequest,
@@ -180,7 +179,7 @@ fun StreamSelectorDialog(
 }
 
 @Composable
-private fun ResolvingContent() {
+private fun ColumnScope.ResolvingContent(onDismissRequest: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -195,8 +194,14 @@ private fun ResolvingContent() {
         )
         Text(
             text = stringResource(AYMR.strings.stream_selector_resolving),
-            style = MaterialTheme.typography.bodyMedium.copy(color = CinematicTokens.TextPrimary),
+            style = CinematicTokens.BodyMediumStyle.copy(color = CinematicTokens.TextPrimary),
         )
+    }
+    TextButton(
+        onClick = onDismissRequest,
+        modifier = Modifier.align(Alignment.End).padding(end = 16.dp).heightIn(min = 48.dp),
+    ) {
+        Text(stringResource(AYMR.strings.stream_selector_cancel), color = CinematicTokens.TextSecondary)
     }
 }
 
@@ -213,9 +218,9 @@ private fun FailedContent(
     ) {
         Text(
             text = message?.takeIf { it.isNotBlank() }
-                ?.let { stringResource(AYMR.strings.stream_selector_failed, it) }
+                ?.let { stringResource(AYMR.strings.stream_selector_failure_detail) }
                 ?: stringResource(AYMR.strings.stream_selector_empty),
-            style = MaterialTheme.typography.bodyMedium.copy(color = CinematicTokens.TextSecondary),
+            style = CinematicTokens.BodyMediumStyle.copy(color = CinematicTokens.TextSecondary),
             modifier = Modifier.padding(bottom = 20.dp),
         )
         Row(
@@ -223,7 +228,7 @@ private fun FailedContent(
             horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            TextButton(onClick = onDismissRequest) {
+            TextButton(onClick = onDismissRequest, modifier = Modifier.heightIn(min = 48.dp)) {
                 Text(
                     stringResource(AYMR.strings.stream_selector_cancel),
                     color = CinematicTokens.TextSecondary,
@@ -240,17 +245,16 @@ private fun FailedContent(
 @Composable
 private fun ColumnScope.ReadyContent(
     state: StreamSelectorState,
+    rememberSelection: Boolean,
+    sourceLabel: String?,
     onSelect: (Int) -> Unit,
     onConfirm: () -> Unit,
     onDismissRequest: () -> Unit,
 ) {
-    val indexed = state.variants.withIndex()
-        .sortedWith(
-            compareBy({ StreamSelector.groupPriority(it.value.group) }, { it.index }),
-        )
-        .groupBy { it.value.group }
-        .toList()
-        .sortedBy { (group, _) -> StreamSelector.groupPriority(group) }
+    val indexed = remember(state.variants) {
+        state.variants.withIndex().groupBy { it.value.group }
+            .entries.sortedBy { StreamSelector.groupPriority(it.key) }
+    }
 
     LazyColumn(
         modifier = Modifier
@@ -267,7 +271,7 @@ private fun ColumnScope.ReadyContent(
             item(key = "header-${group.name}") {
                 Text(
                     text = groupLabel(group),
-                    style = MaterialTheme.typography.labelSmall.copy(
+                    style = CinematicTokens.LabelMediumStyle.copy(
                         color = CinematicTokens.TextSecondary,
                         fontWeight = FontWeight.Medium,
                     ),
@@ -280,6 +284,7 @@ private fun ColumnScope.ReadyContent(
             ) { entry ->
                 VariantRow(
                     variant = entry.value,
+                    sourceLabel = sourceLabel,
                     selected = entry.index == state.selectedIndex,
                     recommended = entry.index == state.recommendedIndex,
                     onClick = { onSelect(entry.index) },
@@ -289,19 +294,22 @@ private fun ColumnScope.ReadyContent(
     }
 
     HorizontalDivider(color = CinematicTokens.Divider)
-    Text(
-        text = "Confirmed choice is remembered for this episode and source.",
-        style = MaterialTheme.typography.bodySmall.copy(color = CinematicTokens.TextSecondary),
-        modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
-    )
+    if (rememberSelection) {
+        Text(
+            text = stringResource(AYMR.strings.stream_selector_remember_on_success),
+            style = CinematicTokens.BodySmallStyle,
+            color = CinematicTokens.TextSecondary,
+            modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp),
+        )
+    }
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 20.dp, end = 20.dp, bottom = 18.dp),
+            .padding(horizontal = 20.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        TextButton(onClick = onDismissRequest) {
+        TextButton(onClick = onDismissRequest, modifier = Modifier.heightIn(min = 48.dp)) {
             Text(
                 stringResource(AYMR.strings.stream_selector_cancel),
                 color = CinematicTokens.TextSecondary,
@@ -319,6 +327,7 @@ private fun ColumnScope.ReadyContent(
 @Composable
 private fun VariantRow(
     variant: StreamVariant,
+    sourceLabel: String?,
     selected: Boolean,
     recommended: Boolean,
     onClick: () -> Unit,
@@ -326,6 +335,7 @@ private fun VariantRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .background(if (selected) CinematicTokens.Surface else Color.Transparent)
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
             .heightIn(min = 52.dp)
             .padding(horizontal = 20.dp, vertical = 10.dp),
@@ -334,8 +344,8 @@ private fun VariantRow(
     ) {
         Column(Modifier.weight(1f)) {
             Text(
-                text = variant.video.videoTitle,
-                style = MaterialTheme.typography.bodyMedium.copy(
+                text = variant.video.videoTitle.ifBlank { groupLabel(variant.group) },
+                style = CinematicTokens.BodyMediumStyle.copy(
                     color = CinematicTokens.TextPrimary,
                     fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
                     fontFeatureSettings = "tnum",
@@ -343,20 +353,23 @@ private fun VariantRow(
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
-            if (recommended || variantMeta(variant).isNotEmpty()) {
-                val metaText = listOfNotNull(
-                    stringResource(AYMR.strings.stream_selector_recommended).takeIf { recommended },
-                    variantMeta(variant).takeIf { it.isNotEmpty() },
-                ).joinToString(" · ")
+            val quality = variant.resolutionHeight?.takeIf { it > 0 }?.let { "${it}p" }
+                ?: stringResource(AYMR.strings.stream_selector_unknown_resolution)
+            val server = variant.hosterName.takeIf { it.isNotBlank() && it != Hoster.NO_HOSTER_LIST }
+                ?: sourceLabel?.takeIf(String::isNotBlank)
+                ?: stringResource(AYMR.strings.stream_selector_unknown_server)
+            Text(
+                text = "$server · $quality",
+                style = CinematicTokens.BodySmallStyle,
+                color = CinematicTokens.TextSecondary,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (recommended) {
                 Text(
-                    text = metaText,
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        color = if (recommended) CinematicTokens.AccentGold else CinematicTokens.TextSecondary,
-                        fontFeatureSettings = "tnum",
-                    ),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(top = 2.dp),
+                    text = stringResource(AYMR.strings.stream_selector_recommended),
+                    style = CinematicTokens.LabelMediumStyle,
+                    color = CinematicTokens.AccentGold,
                 )
             }
         }
@@ -389,11 +402,4 @@ private fun groupLabel(group: StreamGroup): String = when (group) {
     StreamGroup.JapaneseSub -> stringResource(AYMR.strings.stream_selector_group_japanese_sub)
     StreamGroup.OtherLanguage -> stringResource(AYMR.strings.stream_selector_group_other)
     StreamGroup.Unclassified -> stringResource(AYMR.strings.stream_selector_group_unclassified)
-}
-
-private fun variantMeta(variant: StreamVariant): String {
-    val quality = variant.resolutionHeight?.let { "${it}p" }
-    return listOfNotNull(variant.hosterName.takeIf { it.isNotBlank() }, quality)
-        .distinct()
-        .joinToString(" • ")
 }

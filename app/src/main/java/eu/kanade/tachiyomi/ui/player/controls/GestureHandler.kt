@@ -17,27 +17,25 @@
 
 package eu.kanade.tachiyomi.ui.player.controls
 
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
-import androidx.compose.foundation.indication
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.PressInteraction
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.FastForward
+import androidx.compose.material.icons.filled.FastRewind
+import androidx.compose.material3.Icon
+import androidx.compose.ui.unit.dp
+import eu.kanade.presentation.theme.CinematicTokens
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.safeGestures
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.material3.LocalRippleConfiguration
 import androidx.compose.material3.Text
-import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -46,21 +44,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.sp
-import eu.kanade.presentation.player.components.LeftSideOvalShape
-import eu.kanade.presentation.player.components.RightSideOvalShape
-import eu.kanade.presentation.theme.playerRippleConfiguration
 import eu.kanade.tachiyomi.ui.player.Panels
 import eu.kanade.tachiyomi.ui.player.PlayerUpdates
 import eu.kanade.tachiyomi.ui.player.PlayerViewModel
 import eu.kanade.tachiyomi.ui.player.Sheets
-import eu.kanade.tachiyomi.ui.player.controls.components.DoubleTapSeekTriangles
 import eu.kanade.tachiyomi.ui.player.settings.AudioPreferences
 import eu.kanade.tachiyomi.ui.player.settings.GesturePreferences
 import eu.kanade.tachiyomi.ui.player.settings.PlayerPreferences
@@ -76,7 +67,6 @@ import uy.kohesive.injekt.api.get
 @Composable
 fun GestureHandler(
     viewModel: PlayerViewModel,
-    interactionSource: MutableInteractionSource,
     modifier: Modifier = Modifier,
 ) {
     val playerPreferences = remember { Injekt.get<PlayerPreferences>() }
@@ -142,9 +132,6 @@ fun GestureHandler(
                         if (panelShown != Panels.None && !allowGesturesInPanels) {
                             viewModel.panelShown.update { Panels.None }
                         }
-                        val press = PressInteraction.Press(
-                            it.copy(x = if (it.x > size.width * 3 / 5) it.x - size.width * 0.6f else it.x),
-                        )
                         if (!areControlsLocked && isDoubleTapSeeking && seekAmount != 0) {
                             if (it.x > size.width * 3 / 5) {
                                 if (!isSeekingForwards) viewModel.updateSeekAmount(0)
@@ -158,14 +145,12 @@ fun GestureHandler(
                         } else {
                             isDoubleTapSeeking = false
                         }
-                        interactionSource.emit(press)
                         tryAwaitRelease()
                         if (isLongPressing) {
                             isLongPressing = false
                             MPVLib.setPropertyDouble("speed", originalSpeed.toDouble())
                             viewModel.playerUpdate.update { PlayerUpdates.None }
                         }
-                        interactionSource.emit(PressInteraction.Release(press))
                     },
                     onLongPress = {
                         if (areControlsLocked) return@detectTapGestures
@@ -189,6 +174,11 @@ fun GestureHandler(
                         startingX = it.x
                         wasPlayerAlreadyPause = viewModel.paused.value
                         viewModel.updateIsSeeking(true)
+                    },
+                    onDragCancel = {
+                        viewModel.updateIsSeeking(false)
+                        viewModel.gestureSeekAmount.update { null }
+                        viewModel.hideSeekBar()
                     },
                     onDragEnd = {
                         viewModel.updatePlayBackPos(viewModel.seekPosition.value)
@@ -303,44 +293,32 @@ fun GestureHandler(
 }
 
 @Composable
-fun DoubleTapToSeekOvals(
-    amount: Int,
-    text: String?,
-    interactionSource: MutableInteractionSource,
-    modifier: Modifier = Modifier,
-) {
-    val alpha by animateFloatAsState(if (amount == 0) 0f else 0.2f, label = "double_tap_animation_alpha")
+internal fun DoubleTapSeekFeedback(amount: Int, text: String?) {
+    if (amount == 0 && text == null) return
     Box(
-        modifier = modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize(),
         contentAlignment = if (amount > 0) Alignment.CenterEnd else Alignment.CenterStart,
     ) {
-        CompositionLocalProvider(
-            LocalRippleConfiguration provides playerRippleConfiguration,
+        androidx.compose.material3.Surface(
+            modifier = Modifier.padding(horizontal = 16.dp),
+            shape = CinematicTokens.ShapePill,
+            color = CinematicTokens.Canvas.copy(alpha = 0.90f),
         ) {
-            if (amount != 0 || text != null) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxHeight()
-                        .fillMaxWidth(0.4f), // 2 fifths
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .clip(if (amount > 0) RightSideOvalShape else LeftSideOvalShape)
-                            .background(Color.White.copy(alpha))
-                            .indication(interactionSource, ripple()),
-                    )
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        DoubleTapSeekTriangles(isForward = amount > 0)
-                        Text(
-                            text = text ?: pluralStringResource(AYMR.plurals.seconds, amount, amount),
-                            fontSize = 12.sp,
-                            textAlign = TextAlign.Center,
-                            color = Color.White,
-                        )
-                    }
-                }
+            Row(
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Icon(
+                    imageVector = if (amount > 0) Icons.Filled.FastForward else Icons.Filled.FastRewind,
+                    contentDescription = null,
+                    tint = CinematicTokens.TextPrimary,
+                )
+                Text(
+                    text = text ?: pluralStringResource(AYMR.plurals.seconds, kotlin.math.abs(amount), kotlin.math.abs(amount)),
+                    style = CinematicTokens.LabelMediumStyle,
+                    color = CinematicTokens.TextPrimary,
+                )
             }
         }
     }

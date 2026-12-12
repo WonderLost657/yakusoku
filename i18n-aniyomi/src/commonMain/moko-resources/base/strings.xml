@@ -350,6 +350,19 @@
     <string name="player_hoster_failed">Failed to load videos</string>
     <string name="player_sheets_qualities_title">Qualities</string>
     <!-- Stream selector -->
+    <string name="player_seeking">Seeking…</string>
+    <string name="player_quality_tab">Quality</string>
+    <string name="player_quality_and_servers">Quality and servers</string>
+    <string name="player_lock_controls">Lock controls</string>
+    <string name="player_unlock_controls">Unlock controls</string>
+    <string name="player_locked">Locked</string>
+    <string name="player_autoplay">Autoplay</string>
+    <string name="player_rotate_screen">Rotate screen</string>
+    <string name="player_aspect_ratio">Aspect ratio</string>
+    <string name="player_more_settings">More settings</string>
+    <string name="stream_selector_unknown_resolution">Unknown resolution</string>
+    <string name="stream_selector_unknown_server">Unknown server</string>
+    <string name="stream_selector_remember_on_success">Eligible choices are remembered after the stream loads.</string>
     <string name="stream_selector_title">Select a stream</string>
     <string name="stream_selector_resolving">Finding available streams…</string>
     <string name="stream_selector_group_english_dub">English Dub</string>
@@ -360,6 +373,7 @@
     <string name="stream_selector_play">Play</string>
     <string name="stream_selector_cancel">Cancel</string>
     <string name="stream_selector_empty">No streams available for this episode</string>
+    <string name="stream_selector_failure_detail">The source could not provide a playable stream. Try again or cancel to return to the episode.</string>
     <string name="stream_selector_failed">Could not load streams: %1$s</string>
     <string name="stream_selector_retry">Retry</string>
     <!-- Sheets - Decoders -->
@@ -387,6 +401,7 @@
     <string name="player_opening_episode">Opening episode…</string>
     <string name="player_buffering">Buffering…</string>
     <string name="player_unable_to_play">Playback unavailable</string>
+    <string name="player_http_error">The stream returned HTTP %1$s. Try again or choose another server if available.</string>
     <string name="player_unable_to_play_detail">This episode could not be opened. Return to the episode list and try again.</string>
     <string name="player_save_speed_preset">Save preset</string>
     <string name="player_remove_speed_preset">Remove preset</string>
@@ -594,6 +609,7 @@
     <string name="share_screenshot_info">%1$s: %2$s, %3$s</string>
     <string name="episode_progress">%1$s/%2$s</string>
     <string name="episode_progress_no_total">%1$s</string>
+    <string name="player_current_episode">Current episode</string>
     <string name="player_episode_watched">Watched</string>
     <string name="player_episode_progress">Watched %1$s</string>
     <string name="recent_anime_time">Ep. %1$s - %2$s</string>

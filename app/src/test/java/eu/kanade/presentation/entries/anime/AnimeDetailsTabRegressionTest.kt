@@ -19,12 +19,14 @@ import cafe.adriel.voyager.navigator.Navigator
 import eu.kanade.domain.base.BasePreferences
 import eu.kanade.domain.feedback.FeedbackRepository
 import eu.kanade.domain.source.service.SourcePreferences
+import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.tachiyomi.animesource.AnimeSource
 import eu.kanade.tachiyomi.data.cache.AnimeBackgroundCache
 import eu.kanade.tachiyomi.data.cache.AnimeCoverCache
 import eu.kanade.tachiyomi.data.download.anime.AnimeDownloadCache
 import eu.kanade.tachiyomi.data.download.anime.AnimeDownloadManager
 import eu.kanade.tachiyomi.ui.entries.anime.AnimeScreenModel
+import eu.kanade.tachiyomi.ui.entries.anime.EpisodeList
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -39,9 +41,11 @@ import org.robolectric.annotation.ConscryptMode
 import tachiyomi.core.common.preference.InMemoryPreferenceStore
 import tachiyomi.domain.download.service.DownloadPreferences
 import tachiyomi.domain.entries.anime.model.Anime
+import tachiyomi.domain.items.episode.model.Episode
 import tachiyomi.domain.library.model.LibraryDisplayMode
 import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.domain.source.anime.service.AnimeSourceManager
+import tachiyomi.source.local.entries.anime.LocalAnimeSource
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.addSingleton
 
@@ -60,6 +64,7 @@ class AnimeDetailsTabRegressionTest {
         Injekt.addSingleton<BasePreferences>(BasePreferences(context, store))
         Injekt.addSingleton<LibraryPreferences>(LibraryPreferences(store))
         Injekt.addSingleton<SourcePreferences>(SourcePreferences(store))
+        Injekt.addSingleton<UiPreferences>(UiPreferences(store))
         Injekt.addSingleton<DownloadPreferences>(DownloadPreferences(store))
         Injekt.addSingleton<FeedbackRepository>(FeedbackRepository(store))
         Injekt.addSingleton<AnimeSourceManager>(mockk(relaxed = true))
@@ -182,6 +187,22 @@ class AnimeDetailsTabRegressionTest {
 
         compose.onNodeWithText("Choose a source to view episodes").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Manage extensions").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun localDetailsDoesNotRequireAnExtensionToViewEpisodes() {
+        val source = mockk<LocalAnimeSource>(relaxed = true).apply {
+            every { id } returns LocalAnimeSource.ID
+            every { name } returns "Local anime source"
+        }
+        val fixture = Episode.create().copy(id = 1L, animeId = 100L, name = "Local fixture episode", episodeNumber = 1.0)
+        val state = createDummyState(episodes = listOf(EpisodeList.Item(fixture, isDownloaded = true))).let {
+            it.copy(anime = it.anime.copy(source = LocalAnimeSource.ID), source = source)
+        }
+        renderScreen(state, isTablet = true)
+
+        compose.onNodeWithText("Choose a source to view episodes").assertDoesNotExist()
+        compose.onNodeWithText("Local fixture episode").assertIsDisplayed()
     }
 
     @Test

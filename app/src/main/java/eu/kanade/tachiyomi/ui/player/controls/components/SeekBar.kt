@@ -19,16 +19,17 @@ package eu.kanade.tachiyomi.ui.player.controls.components
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -67,7 +68,6 @@ fun SeekbarWithTimers(
     playerPosition: Float,
     seekPosition: Float,
     isGestureSeeking: Boolean,
-    isSeeking: Boolean,
     duration: Float,
     readAheadValue: Float,
     onValueChange: (Float) -> Unit,
@@ -76,33 +76,33 @@ fun SeekbarWithTimers(
     durationTimerOnClick: () -> Unit,
     chapters: ImmutableList<Segment>,
     modifier: Modifier = Modifier,
+    inlineTimers: Boolean = false,
 ) {
-    var internalSeekPosition by remember { mutableFloatStateOf(0f) }
-    val position = if (isGestureSeeking) {
-        seekPosition
-    } else if (isSeeking) {
-        internalSeekPosition
-    } else {
-        playerPosition
-    }
+    var dragPosition by remember { mutableStateOf<Float?>(null) }
+    val position = if (isGestureSeeking) seekPosition else dragPosition ?: playerPosition
 
     val length = duration.takeIf { it.isFinite() && it > 0f } ?: 0f
     val elapsed = (position.takeIf { it.isFinite() } ?: 0f).coerceIn(0f, length)
     val markers = remember(chapters, length) { timelineSegments(chapters, length) }
     val clickEvent = LocalPlayerButtonsClickEvent.current
-    Column(modifier = modifier.fillMaxWidth()) {
+    val timeline: @Composable () -> Unit = {
         if (length > 0f) {
             Seeker(
                 value = elapsed,
                 range = 0f..length,
                 onValueChange = {
-                    internalSeekPosition = it
+                    dragPosition = it
                     onValueChange(it)
                 },
-                onValueChangeFinished = { onValueChangeFinished(internalSeekPosition) },
-                readAheadValue = readAheadValue,
+                onValueChangeFinished = {
+                    dragPosition?.let {
+                        dragPosition = null
+                        onValueChangeFinished(it)
+                    }
+                },
+                readAheadValue = readAheadValue.takeIf(Float::isFinite)?.coerceIn(0f, length) ?: 0f,
                 segments = markers,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                 colors = SeekerDefaults.seekerColors(
                     progressColor = CinematicTokens.AccentGold,
                     thumbColor = CinematicTokens.TextPrimary,
@@ -116,20 +116,41 @@ fun SeekbarWithTimers(
                 color = Color.White.copy(alpha = 0.26f),
             )
         }
+    }
+    val elapsedTimer: @Composable () -> Unit = {
+        VideoTimer(elapsed.takeIf { length > 0f }, timersInverted.first)
+    }
+    val totalTimer: @Composable () -> Unit = {
+        VideoTimer(
+            value = (if (timersInverted.second) elapsed - length else length).takeIf { length > 0f },
+            isInverted = timersInverted.second,
+            onClick = {
+                clickEvent()
+                durationTimerOnClick()
+            },
+        )
+    }
+    if (inlineTimers) {
         Row(
-            modifier = Modifier.fillMaxWidth().height(48.dp),
+            modifier = modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            VideoTimer(elapsed, timersInverted.first)
-            VideoTimer(
-                value = if (timersInverted.second) elapsed - length else length,
-                isInverted = timersInverted.second,
-                onClick = {
-                    clickEvent()
-                    durationTimerOnClick()
-                },
-            )
+            elapsedTimer()
+            Box(Modifier.weight(1f)) { timeline() }
+            totalTimer()
+        }
+    } else {
+        Column(modifier = modifier.fillMaxWidth()) {
+            timeline()
+            Row(
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                elapsedTimer()
+                totalTimer()
+            }
         }
     }
 }
@@ -144,13 +165,13 @@ internal fun timelineSegments(chapters: List<Segment>, duration: Float): List<Se
 }
 
 @Composable
-private fun VideoTimer(value: Float, isInverted: Boolean, onClick: (() -> Unit)? = null) {
+private fun VideoTimer(value: Float?, isInverted: Boolean, onClick: (() -> Unit)? = null) {
     val style = CinematicTokens.LabelMediumStyle.copy(
         color = CinematicTokens.TextPrimary,
         fontWeight = FontWeight.SemiBold,
         fontFeatureSettings = "tnum",
     )
-    val text = Utils.prettyTime(value.toInt(), isInverted)
+    val text = value?.let { Utils.prettyTime(it.toInt(), isInverted) } ?: "—"
     if (onClick == null) {
         Text(text, style = style)
     } else {
@@ -175,7 +196,6 @@ private fun PreviewSeekBar() {
     SeekbarWithTimers(
         5f,
         5f,
-        false,
         false,
         20f,
         4f,

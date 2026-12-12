@@ -14,6 +14,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.*
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.dp
 import cafe.adriel.voyager.core.screen.Screen
@@ -27,8 +28,16 @@ import cafe.adriel.voyager.navigator.tab.TabOptions
 import eu.kanade.presentation.util.DefaultNavigatorScreenTransition
 import eu.kanade.tachiyomi.ui.player.controls.components.dialogs.PlayerEpisodeDrawer
 import eu.kanade.tachiyomi.ui.player.controls.components.dialogs.EpisodeListDialog
+import eu.kanade.tachiyomi.ui.player.controls.components.dialogs.StreamSelectorDialog
+import eu.kanade.tachiyomi.ui.player.controls.components.SeekbarWithTimers
+import eu.kanade.tachiyomi.ui.player.HosterVariants
+import eu.kanade.tachiyomi.ui.player.StreamSelector
+import eu.kanade.tachiyomi.ui.player.StreamSelectorState
+import eu.kanade.tachiyomi.ui.player.StreamSelectorUiState
+import eu.kanade.tachiyomi.animesource.model.Video
+import kotlinx.collections.immutable.persistentListOf
 import eu.kanade.tachiyomi.ui.player.controls.TopRightPlayerControls
-import eu.kanade.tachiyomi.ui.player.controls.BottomRightPlayerControls
+import eu.kanade.tachiyomi.ui.player.controls.BottomPlayerControls
 import eu.kanade.tachiyomi.ui.player.controls.playerControlsEnterAnimationSpec
 import eu.kanade.tachiyomi.ui.player.controls.playerControlsExitAnimationSpec
 import org.junit.Assert.*
@@ -52,14 +61,18 @@ class CinematicMotionInteractionTest {
             TopRightPlayerControls(
                 autoPlayEnabled = false,
                 onToggleAutoPlay = {},
-                onSubtitlesClick = {}, onSubtitlesLongClick = {},
-                onAudioClick = {}, onAudioLongClick = { audioDelayOpened = true },
-                onQualityClick = {}, isEpisodeOnline = true,
-                onMoreClick = {}, onMoreLongClick = {},
+                onSubtitleSettings = {},
+                onAudioDelay = { audioDelayOpened = true },
+                onAspectClick = {},
+                onLock = {},
+                onRotation = {},
+                onPipClick = null,
+                onMoreClick = {},
+                onFiltersClick = {},
                 onSettingsExpandedChange = { expanded = it },
             )
         } }
-        compose.onNodeWithContentDescription("Playback settings").performClick()
+        compose.onNodeWithContentDescription("Player settings").performClick()
         compose.runOnIdle { assertTrue(expanded) }
         compose.onNodeWithText("Audio delay").performClick()
         compose.runOnIdle { assertFalse(expanded); assertTrue(audioDelayOpened) }
@@ -70,7 +83,7 @@ class CinematicMotionInteractionTest {
             id = 1; name = "Watched episode"; seen = true
         }
         val partial = eu.kanade.tachiyomi.data.database.models.anime.EpisodeImpl().apply {
-            id = 2; name = "Partial episode"; last_second_seen = 65
+            id = 2; name = "Partial episode"; last_second_seen = 65_000
         }
         compose.setContent { MaterialTheme {
             EpisodeListDialog(
@@ -86,13 +99,98 @@ class CinematicMotionInteractionTest {
 
     @Test fun playerSkipAndEpisodesActionsHaveMinimumTouchHeight() {
         compose.setContent { MaterialTheme {
-            BottomRightPlayerControls(
-                skipIntroButton = "Skip intro", onPressSkipIntroButton = {},
-                isPipAvailable = false, onAspectClick = {}, onPipClick = {}, onEpisodesClick = {},
-            )
+            Box(Modifier.width(264.dp)) {
+                BottomPlayerControls(
+                    skipLabel = "Skip intro",
+                    onSkip = {},
+                    chapter = dev.vivvvek.seeker.Segment("Opening", 0f),
+                    playbackSpeed = 1f,
+                    audioLabel = "EN",
+                    subtitleLabel = null,
+                    isEpisodeOnline = true,
+                    onEpisodes = {},
+                    onOpenSheet = {},
+                )
+            }
         } }
         compose.onNodeWithText("Skip intro").assertHeightIsAtLeast(48.dp)
-        compose.onNodeWithText("Episodes").assertHeightIsAtLeast(48.dp)
+        compose.onNodeWithContentDescription("Episodes").assertIsDisplayed().assertHeightIsAtLeast(48.dp)
+        compose.onNodeWithContentDescription("Quality and servers").assertIsDisplayed().assertWidthIsAtLeast(48.dp)
+    }
+
+    @Test fun selectorSelectionRequiresSeparateConfirmationAndDoesNotShowDisabledMemory() {
+        val variants = StreamSelector.buildVariants(
+            listOf(HosterVariants(0, "", listOf(
+                Video(videoUrl = "https://example.test/a", videoTitle = "Unknown variant"),
+                Video(videoUrl = "https://example.test/b", videoTitle = "Dub variant", resolution = 1080),
+            ))),
+        )
+        var selected by mutableIntStateOf(0)
+        var confirmed = -1
+
+        compose.setContent { MaterialTheme {
+            StreamSelectorDialog(
+                state = StreamSelectorUiState.Ready(StreamSelectorState(variants, selected, 0)),
+                onSelect = { selected = it },
+                onConfirm = { confirmed = selected },
+                onRetry = {},
+                onDismissRequest = {},
+            )
+        } }
+        compose.onNodeWithText("Dub variant").assertIsSelected()
+        compose.onNodeWithText("Unknown variant").performClick().assertIsSelected()
+        compose.onNodeWithText("Unknown server · Unknown resolution").assertExists()
+        compose.onNodeWithText("Eligible choices are remembered after the stream loads.").assertDoesNotExist()
+        compose.runOnIdle { assertEquals(-1, confirmed) }
+        compose.onNodeWithText("Play").performClick()
+        compose.runOnIdle { assertEquals(1, confirmed) }
+    }
+
+    @Test fun selectorExposesCancelWhileResolvingAndRetryAfterFailure() {
+        var state by mutableStateOf<StreamSelectorUiState>(StreamSelectorUiState.Resolving)
+        var cancellations = 0
+        var retries = 0
+        compose.setContent { MaterialTheme {
+            StreamSelectorDialog(
+                state = state,
+                onSelect = {},
+                onConfirm = {},
+                onRetry = { retries++ },
+                onDismissRequest = { cancellations++ },
+            )
+        } }
+        compose.onNodeWithText("Cancel").performClick()
+        compose.runOnIdle {
+            assertEquals(1, cancellations)
+            state = StreamSelectorUiState.Failed("https://example.test/private")
+        }
+        compose.onNodeWithText("https://example.test/private", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("Retry").performClick()
+        compose.runOnIdle { assertEquals(1, retries) }
+    }
+
+    @Test fun timelineCommitsOneIntentionalSeekAcrossPlaybackUpdates() {
+        var position by mutableFloatStateOf(4f)
+        val completed = mutableListOf<Float>()
+        compose.setContent { MaterialTheme {
+            SeekbarWithTimers(
+                playerPosition = position,
+                seekPosition = 0f,
+                isGestureSeeking = false,
+                duration = 60f,
+                readAheadValue = 20f,
+                onValueChange = {},
+                onValueChangeFinished = { completed += it },
+                timersInverted = false to false,
+                durationTimerOnClick = {},
+                chapters = persistentListOf(),
+            )
+        } }
+        compose.runOnIdle { position = 5f }
+        compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.SetProgress))
+            .performSemanticsAction(SemanticsActions.SetProgress) { setProgress -> assertTrue(setProgress(30f)) }
+        compose.runOnIdle { position = 31f }
+        compose.runOnIdle { assertEquals(listOf(30f), completed) }
     }
 
     private class TestTab(private val name: String) : Tab {

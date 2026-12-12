@@ -18,7 +18,6 @@
 package eu.kanade.tachiyomi.ui.player.controls
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -35,17 +34,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.theme.CinematicIconButton
-import eu.kanade.presentation.theme.CinematicTag
 import eu.kanade.presentation.theme.CinematicTokens
 
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.sp
 
 @Composable
 fun TopLeftPlayerControls(
     animeTitle: String,
     mediaTitle: String,
-    onTitleClick: () -> Unit,
     onBackClick: () -> Unit,
     qualityTag: String? = null,
     modifier: Modifier = Modifier,
@@ -53,7 +48,7 @@ fun TopLeftPlayerControls(
     Row(
         modifier = modifier,
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        horizontalArrangement = Arrangement.spacedBy(CinematicTokens.SpacingSmall),
     ) {
         CinematicIconButton(
             icon = Icons.AutoMirrored.Filled.ArrowBack,
@@ -67,13 +62,12 @@ fun TopLeftPlayerControls(
         Column(
             verticalArrangement = Arrangement.spacedBy(2.dp),
             modifier = Modifier
-                .weight(1f, fill = false)
-                .clickable(onClick = onTitleClick),
+                .weight(1f, fill = false),
         ) {
             Text(
                 text = animeTitle.ifBlank { "Yakusoku" },
                 style = CinematicTokens.AnimeTitleMediumStyle,
-                color = Color.White,
+                color = CinematicTokens.TextPrimary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -85,7 +79,7 @@ fun TopLeftPlayerControls(
                 Text(
                     text = episodeLine,
                     style = CinematicTokens.BodySmallStyle.copy(fontFeatureSettings = "tnum"),
-                    color = Color.White,
+                    color = CinematicTokens.TextSecondary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -100,7 +94,6 @@ fun TopLeftPlayerControlsPreview() {
     TopLeftPlayerControls(
         animeTitle = "Frieren: Beyond Journey's End",
         mediaTitle = "E14 • Privilege of the Young",
-        onTitleClick = {},
         onBackClick = {},
     )
 }

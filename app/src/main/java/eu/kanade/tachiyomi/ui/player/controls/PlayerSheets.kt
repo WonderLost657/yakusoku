@@ -20,22 +20,24 @@ package eu.kanade.tachiyomi.ui.player.controls
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -58,6 +60,8 @@ import eu.kanade.tachiyomi.ui.player.controls.components.sheets.SubtitlesSheet
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 import tachiyomi.domain.custombuttons.model.CustomButton
+import tachiyomi.i18n.aniyomi.AYMR
+import tachiyomi.presentation.core.i18n.stringResource
 import java.io.InputStream
 
 @Composable
@@ -128,28 +132,29 @@ fun PlayerSheets(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                    .horizontalScroll(rememberScrollState())
+                    .selectableGroup()
+                    .padding(horizontal = 8.dp),
             ) {
                 listOf(
-                    Sheets.QualityTracks to "Quality",
-                    Sheets.AudioTracks to "Audio",
-                    Sheets.SubtitleTracks to "Subtitles",
-                    Sheets.PlaybackSpeed to "Speed",
+                    Sheets.QualityTracks to AYMR.strings.player_quality_tab,
+                    Sheets.AudioTracks to AYMR.strings.pref_player_audio,
+                    Sheets.SubtitleTracks to AYMR.strings.pref_player_subtitle,
+                    Sheets.PlaybackSpeed to AYMR.strings.player_sheets_speed_slider_label,
                 ).forEach { (tabSheet, label) ->
                     val active = sheetShown == tabSheet
                     Column(
                         modifier = Modifier
-                            .weight(1f)
-                            .clickable { onSwitchSheet(tabSheet) },
+                            .selectable(selected = active, role = Role.Tab) { onSwitchSheet(tabSheet) },
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         Box(
-                            modifier = Modifier.height(44.dp),
+                            modifier = Modifier.heightIn(min = 48.dp).padding(horizontal = 12.dp),
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(
-                                text = label,
-                                style = MaterialTheme.typography.labelLarge.copy(
+                                text = stringResource(label),
+                                style = CinematicTokens.LabelLargeStyle.copy(
                                     fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
                                     color = if (active) CinematicTokens.AccentGold else CinematicTokens.TextSecondary,
                                 ),

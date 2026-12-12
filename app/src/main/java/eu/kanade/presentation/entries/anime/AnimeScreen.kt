@@ -141,6 +141,7 @@ import tachiyomi.domain.source.anime.model.StubAnimeSource
 import tachiyomi.i18n.MR
 import eu.kanade.tachiyomi.util.episode.getNextUnseen
 import tachiyomi.i18n.aniyomi.AYMR
+import tachiyomi.source.local.entries.anime.LocalAnimeSource
 import tachiyomi.presentation.core.components.FastScrollLazyVerticalGrid
 import tachiyomi.presentation.core.components.TwoPanelBox
 import tachiyomi.presentation.core.components.material.ExtendedFloatingActionButton
@@ -647,7 +648,7 @@ private fun AnimeScreenSmallImpl(
                                 modifier = Modifier.ignorePadding(offsetGridPaddingPx),
                             )
                         }
-                    } else if (state.selectedSourceId == null) {
+                    } else if (state.selectedSourceId == null && state.source !is LocalAnimeSource) {
                         item(
                             key = "empty_source_card",
                             contentType = "empty_source_card",
@@ -1064,7 +1065,7 @@ fun AnimeScreenLargeImpl(
                                         onChangeSource = { onSelectSource(null) },
                                     )
                                 }
-                            } else if (state.selectedSourceId == null) {
+                            } else if (state.selectedSourceId == null && state.source !is LocalAnimeSource) {
                                 item(
                                     key = "empty_source_card",
                                     contentType = "empty_source_card",

@@ -1,7 +1,5 @@
 package eu.kanade.tachiyomi.ui.player
 
-import android.widget.Toast
-import eu.kanade.tachiyomi.util.system.toast
 import `is`.xyz.mpv.MPVLib
 import logcat.LogPriority
 import tachiyomi.core.common.util.system.logcat
@@ -37,12 +35,8 @@ class PlayerObserver(val activity: PlayerActivity) :
     override fun efEvent(err: String?) {
         val status = httpError
         httpError = null
-        val errorMessage = if (status == null) "Playback failed" else "Playback failed (HTTP $status)"
         logcat(LogPriority.ERROR) { "stage=mpv_end_file outcome=${if (status == null) "player_error" else "http_$status"}" }
-        activity.runOnUiThread {
-            activity.onPlaybackError(status)
-            activity.toast(errorMessage, Toast.LENGTH_LONG)
-        }
+        activity.runOnUiThread { activity.onPlaybackError(status) }
     }
 
     private var httpError: String? = null

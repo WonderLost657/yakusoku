@@ -17,17 +17,10 @@
 
 package eu.kanade.tachiyomi.ui.player.controls.components
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
@@ -39,14 +32,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.vivvvek.seeker.Segment
 import eu.kanade.presentation.theme.CinematicTokens
 import `is`.xyz.mpv.Utils
-import tachiyomi.presentation.core.components.material.padding
+import tachiyomi.i18n.aniyomi.AYMR
+import tachiyomi.presentation.core.i18n.stringResource
 
 @Composable
 fun CurrentChapter(
@@ -56,69 +48,30 @@ fun CurrentChapter(
 ) {
     Surface(
         modifier = modifier
+            .heightIn(min = 48.dp)
             .clip(CinematicTokens.ShapePill)
             .clickable(onClick = onClick),
         shape = CinematicTokens.ShapePill,
         color = CinematicTokens.SurfaceContainerLowest.copy(alpha = 0.70f),
-        border = BorderStroke(1.dp, CinematicTokens.SubtleBorder.copy(alpha = 0.6f)),
     ) {
-        AnimatedContent(
-            targetState = chapter,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-            transitionSpec = {
-                if (targetState.start > initialState.start) {
-                    (slideInVertically { height -> height } + fadeIn())
-                        .togetherWith(slideOutVertically { height -> -height } + fadeOut())
-                } else {
-                    (slideInVertically { height -> -height } + fadeIn())
-                        .togetherWith(slideOutVertically { height -> height } + fadeOut())
-                }.using(
-                    SizeTransform(clip = false),
-                )
-            },
-            label = "Chapter",
-        ) { currentChapter ->
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Bookmarks,
-                    contentDescription = null,
-                    modifier = Modifier.size(15.dp),
-                    tint = CinematicTokens.AccentGold,
-                )
-                Text(
-                    text = Utils.prettyTime(currentChapter.start.toInt()),
-                    style = CinematicTokens.LabelMediumStyle.copy(
-                        fontWeight = FontWeight.Bold,
-                        color = CinematicTokens.PrimaryCoral,
-                    ),
-                    maxLines = 1,
-                    overflow = TextOverflow.Clip,
-                )
-                currentChapter.name.let {
-                    Text(
-                        text = "•",
-                        textAlign = TextAlign.Center,
-                        style = CinematicTokens.LabelMediumStyle.copy(
-                            color = CinematicTokens.TextSecondary.copy(alpha = 0.6f),
-                        ),
-                        maxLines = 1,
-                        overflow = TextOverflow.Clip,
-                    )
-                    Text(
-                        text = it,
-                        textAlign = TextAlign.Center,
-                        style = CinematicTokens.LabelMediumStyle.copy(
-                            fontWeight = FontWeight.Medium,
-                            color = CinematicTokens.TextPrimary,
-                        ),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Icon(
+                imageVector = Icons.Default.Bookmarks,
+                contentDescription = stringResource(AYMR.strings.player_sheets_chapters_title),
+                modifier = Modifier.size(16.dp),
+                tint = CinematicTokens.AccentGold,
+            )
+            Text(
+                text = "${Utils.prettyTime(chapter.start.toInt())} · ${chapter.name}",
+                style = CinematicTokens.BodySmallStyle,
+                color = CinematicTokens.TextPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }

@@ -94,9 +94,11 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import logcat.LogPriority
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import eu.kanade.presentation.theme.CinematicTextButton
 import eu.kanade.presentation.theme.KineticDialog
-import eu.kanade.tachiyomi.data.playback.PlaybackException
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.util.lang.launchIO
 import tachiyomi.core.common.util.lang.launchNonCancellable
@@ -197,7 +199,7 @@ class PlayerActivity : BaseActivity() {
             finish()
             return
         }
-        initialPlaybackError.value = null
+        playbackError.value = null
         NotificationReceiver.dismissNotification(
             this,
             animeId.hashCode(),
@@ -236,7 +238,7 @@ class PlayerActivity : BaseActivity() {
         setIntent(intent)
     }
 
-    private val initialPlaybackError = mutableStateOf<String?>(null)
+    private val playbackError = mutableStateOf<String?>(null)
 
     @SuppressLint("ClickableViewAccessibility")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -299,14 +301,31 @@ class PlayerActivity : BaseActivity() {
                         }
                     },
                 )
-                initialPlaybackError.value?.let { message ->
+                val activeSheet by viewModel.sheetShown.collectAsState()
+                val hosters by viewModel.hosterState.collectAsState()
+                val online by viewModel.isEpisodeOnline.collectAsState()
+                playbackError.value?.takeIf { activeSheet == Sheets.None }?.let { message ->
                     KineticDialog(
                         title = this@PlayerActivity.stringResource(AYMR.strings.player_unable_to_play),
-                        confirmText = this@PlayerActivity.stringResource(MR.strings.action_close),
-                        onConfirm = { finish() },
-                        onDismissRequest = { finish() },
-                        dismissText = null,
                         message = message,
+                        confirmText = this@PlayerActivity.stringResource(AYMR.strings.stream_selector_retry),
+                        onConfirm = {
+                            playbackError.value = null
+                            val episodeId = viewModel.currentEpisode.value?.id
+                            if (episodeId != null) changeEpisode(episodeId) else onNewIntent(intent)
+                        },
+                        dismissText = this@PlayerActivity.stringResource(MR.strings.action_close),
+                        onDismissRequest = { finish() },
+                        content = if (online == true && hosters.isNotEmpty()) {
+                            {
+                                CinematicTextButton(
+                                    text = this@PlayerActivity.stringResource(AYMR.strings.player_quality_and_servers),
+                                    onClick = { viewModel.showSheet(Sheets.QualityTracks) },
+                                )
+                            }
+                        } else {
+                            null
+                        },
                     )
                 }
             }
@@ -695,6 +714,17 @@ class PlayerActivity : BaseActivity() {
 
     internal fun onPlaybackError(httpStatus: String?) {
         viewModel.ytieOnPlaybackError(httpStatus)
+        if (isFinishing || isDestroyed) return
+        val message = if (httpStatus == null) {
+            stringResource(AYMR.strings.player_unable_to_play_detail)
+        } else {
+            stringResource(AYMR.strings.player_http_error, httpStatus)
+        }
+        if (isInPictureInPictureMode) {
+            toast(message)
+        } else {
+            playbackError.value = message
+        }
     }
 
     // A bunch of observers
@@ -710,6 +740,7 @@ class PlayerActivity : BaseActivity() {
             "volume" -> viewModel.setMPVVolume(value.toInt())
             "volume-max" -> viewModel.volumeBoostCap = value.toInt() - 100
             // "chapter" -> viewModel.updateChapter(value)
+            "video-params/h" -> viewModel.videoHeight.value = value.toInt().takeIf { it > 0 }
             "duration" -> {
                 viewModel.duration.update { value.toFloat() }
                 viewModel.ytieOnDurationKnown(value)
@@ -721,6 +752,7 @@ class PlayerActivity : BaseActivity() {
     internal fun onObserverEvent(property: String) {
         if (player.isExiting) return
         when (property) {
+            "video-params/h" -> viewModel.videoHeight.value = null
             "chapter-list" -> {
                 viewModel.loadChapters()
                 viewModel.updateChapter(0)
@@ -748,6 +780,7 @@ class PlayerActivity : BaseActivity() {
             }
 
             "paused-for-cache" -> {
+                viewModel.isBuffering.value = value
                 viewModel.isLoading.update { value }
                 viewModel.ytieOnBufferingChanged(value)
             }
@@ -1131,6 +1164,7 @@ class PlayerActivity : BaseActivity() {
     fun setVideo(video: Video?, position: Long? = null, selection: StreamSelectionIdentity? = null) {
         if (player.isExiting) return
         if (video == null) return
+        playbackError.value = null
         val generation = synchronized(streamLoadLock) {
             pendingStreamSelection = null
             ++streamLoadGeneration
@@ -1201,9 +1235,8 @@ class PlayerActivity : BaseActivity() {
 
     private fun setInitialEpisodeError(error: Throwable) {
         if (isFinishing || isDestroyed) return
-        initialPlaybackError.value = when (error) {
+        playbackError.value = when (error) {
             is PlayerViewModel.ExceptionWithStringResource -> stringResource(error.stringResource)
-            is PlaybackException -> error.message ?: stringResource(AYMR.strings.player_unable_to_play_detail)
             else -> stringResource(AYMR.strings.player_unable_to_play_detail)
         }
         logcat(LogPriority.ERROR, error)

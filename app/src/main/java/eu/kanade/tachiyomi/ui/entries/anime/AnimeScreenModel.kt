@@ -315,7 +315,14 @@ class AnimeScreenModel(
             fetchAnilistMetadata(anime)
             observeAvailableExtensionSources(anime)
 
-            // Initial loading finished
+            if (source is LocalAnimeSource && (needRefreshInfo || needRefreshEpisode || needRefreshSeason)) {
+                fetchAllFromSource(
+                    manualFetch = false,
+                    fetchDetails = needRefreshInfo,
+                    fetchEpisodes = needRefreshEpisode,
+                    fetchSeasons = needRefreshSeason,
+                )
+            }
             updateSuccessState { it.copy(isRefreshingData = false) }
         }
     }

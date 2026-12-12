@@ -1,20 +1,17 @@
-# Stage E handoff — incomplete
+# Stage E handoff
 
-Continue Stage E only. Do not start Stage F.
-
-1. Complete the capability inventory against the real player lifecycle and option panels, including source switching, background playback, errors, successful-load memory and YTIE event paths.
-2. Finish the player, selector and sheet visual and adaptive review against the approved concept and amendments. Verify controls do not overlap at compact landscape and large font sizes. Check watched progress and selection semantics with TalkBack.
-3. Run focused tests on the final tree, including stream grouping and memory, retry/cancellation, seek, track and episode transitions, configuration, progress and instrumentation. Investigate failures without weakening assertions.
-4. Install an x86_64 build on the API 37 emulator and use the local `build/extension-playback/media/fixture.mp4` where authorized. Capture the requested player, selection, loading, error, lock and orientation states. Distinguish UI-only captures from real MPV playback. Prepare physical-device checks for all unverified states.
-5. Build the signed ARM64 debug APK, verify its signature and SHA-256, update the report and memory, and make coherent local commits. Do not push.
-
-Current edits are partial and must not be treated as Stage E acceptance. Preserve source-selection lifecycle, stable remembered variant matching and all playback event contracts.
+[Stage E report](STAGE_E_REPORT.md) records the build, automated results and native verification limits. [Playback capability inventory](STAGE_E_CAPABILITY_INVENTORY.md) maps the baseline to the delivered UI.
 
 ## Physical-device checks
 
-- Play a permitted local episode; pause/resume, drag the timeline, double-tap seek, and verify saved progress after leaving and reopening.
-- Open settings longer than the auto-hide timeout; select audio, subtitles, speed and quality. Confirm active selections and external tracks.
-- Switch episodes and sources, retry a failed stream, cancel resolving, and verify a remembered variant is saved only after successful loading.
-- Lock/unlock, rotate during playback, enter/exit picture-in-picture, and test background playback according to the configured preference. Verify playback position and session continuity.
-- Check chapter and opening/ending skips where present, brightness/volume gestures, large text, TalkBack and reduced motion in portrait and landscape.
-- Compare watched intervals, pause/seek and transition observations against actual actions; verify technical failures do not create content-dislike feedback.
+Use the signed ARM64 debug build with an authorized local fixture and an authorized online source. Record Android version, device, build hash, orientation, font size and recording preferences.
+
+1. **Overlay and transport.** Exercise paused and playing states on bright and dark video. Show and hide controls rapidly, hold the timeline longer than the timeout, and leave Settings open past the timeout. With controls hidden, verify single taps and gestures reach the video. Repeat with TalkBack and animations disabled.
+2. **Timeline and persistence.** Compare elapsed and total time with the fixture. Drag the thumb while position updates, verify one completed seek, and inspect thumbnail, buffered region, chapters, and opening or ending skips when the media supports them. Leave and reopen the episode and verify the saved position.
+3. **Episodes and settings.** Open the current episode row and check order, watched mark and partial elapsed time. Switch episodes and verify previous/next boundaries and configured autoplay. Open audio, subtitles, speed and quality. Change a track and speed, add a local external track, and verify selected options and the actual video height.
+4. **Stream selection.** Check Dub, Sub, Other and Unclassified ordering, descending known resolutions, and unknown fields. Change highlights without pressing Play, cancel resolution, retry a failure, and ensure none of these creates a remembered success. Verify a successful load can be remembered when enabled. Remove or duplicate that matching variant and confirm the selector opens. In Anime Details, verify the confirmed source updates only through the existing source-selection flow.
+5. **Lock, insets and PiP.** Lock, hide and restore the overlay, check gestures are suppressed, and unlock. Rotate during playback in supported modes and check playback continuity with cutouts and large text. Enter and leave PiP. Background the activity without PiP and confirm that it pauses and persists position.
+6. **Loading and recovery.** Use a throttled authorized fixture source and a failing source to exercise buffering and failure separately. Check Retry, Quality and servers, and Close without exposing a private URL. Capture visible/hidden and paused player, Episodes, Stream Selector, tracks, speed, playback settings, buffering, recovery and lock in representative portrait, landscape and large-font configurations.
+7. **Playback observations.** With recording enabled, compare episode transitions, watched intervals, pause, buffering, seek, track, speed and quality observations to actual input. Repeat key actions with recording disabled. Confirm a technical failure does not create content-dislike evidence.
+
+Stage F is outside this handoff.

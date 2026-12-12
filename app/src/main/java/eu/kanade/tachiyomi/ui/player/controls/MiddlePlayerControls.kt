@@ -60,6 +60,7 @@ fun MiddlePlayerControls(
 
     // middle
     isLoading: Boolean,
+    isBuffering: Boolean,
     isLoadingEpisode: Boolean,
     controlsShown: Boolean,
     areControlsLocked: Boolean,
@@ -87,7 +88,6 @@ fun MiddlePlayerControls(
             modifier = modifier,
             shape = CinematicTokens.ShapeCard,
             color = CinematicTokens.Surface,
-            border = BorderStroke(1.dp, CinematicTokens.Divider),
         ) {
             Column(
                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
@@ -132,7 +132,6 @@ fun MiddlePlayerControls(
             modifier = modifier,
             shape = CinematicTokens.ShapeCard,
             color = CinematicTokens.Surface.copy(alpha = 0.94f),
-            border = BorderStroke(1.dp, CinematicTokens.Divider),
         ) {
             Row(
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
@@ -146,7 +145,11 @@ fun MiddlePlayerControls(
                 )
                 Text(
                     text = stringResource(
-                        if (isLoadingEpisode) AYMR.strings.player_opening_episode else AYMR.strings.player_buffering,
+                        when {
+                            isLoadingEpisode -> AYMR.strings.player_opening_episode
+                            isBuffering -> AYMR.strings.player_buffering
+                            else -> AYMR.strings.player_seeking
+                        },
                     ),
                     style = CinematicTokens.BodyMediumStyle,
                     color = CinematicTokens.TextPrimary,
@@ -168,10 +171,9 @@ fun MiddlePlayerControls(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            // 1. Previous Episode Button (w-12 h-12)
             CinematicIconButton(
                 icon = Icons.Filled.SkipPrevious,
-                contentDescription = "Previous episode",
+                contentDescription = stringResource(AYMR.strings.action_previous_episode),
                 onClick = onSkipPrevious,
                 enabled = hasPrevious,
                 size = 48.dp,
@@ -180,14 +182,17 @@ fun MiddlePlayerControls(
                 containerColor = CinematicTokens.SurfaceContainerLowest.copy(alpha = 0.7f),
             )
 
-            // 2. Rewind 10s Button (w-14 h-14)
             if (onRewind10 != null) {
                 CinematicIconButton(
                     icon = Icons.Filled.Replay10,
                     contentDescription = "Rewind 10s",
-                    onClick = onRewind10,
-                    size = 48.dp,
+                    onClick = {
+                        clickEvent()
+                        onRewind10()
+                    },
+                    size = 56.dp,
                     iconSize = 26.dp,
+                    shape = CircleShape,
                     tint = CinematicTokens.TextPrimary,
                     containerColor = CinematicTokens.SurfaceContainerLowest.copy(alpha = 0.7f),
                 )
@@ -195,35 +200,38 @@ fun MiddlePlayerControls(
 
             CinematicIconButton(
                 icon = if (paused) Icons.Filled.PlayArrow else Icons.Filled.Pause,
-                contentDescription = if (paused) "Play" else "Pause",
+                contentDescription = if (paused) stringResource(AYMR.strings.action_play) else stringResource(tachiyomi.i18n.MR.strings.action_pause),
                 onClick = {
                     clickEvent()
                     onPlayPauseClick()
                 },
                 size = 64.dp,
                 iconSize = 34.dp,
+                shape = CircleShape,
                 tint = CinematicTokens.TextPrimary,
                 containerColor = CinematicTokens.Canvas.copy(alpha = 0.72f),
                 border = BorderStroke(1.5.dp, CinematicTokens.AccentGold),
             )
 
-            // 4. Forward 10s Button (w-14 h-14)
             if (onForward10 != null) {
                 CinematicIconButton(
                     icon = Icons.Filled.Forward10,
                     contentDescription = "Forward 10s",
-                    onClick = onForward10,
-                    size = 48.dp,
+                    onClick = {
+                        clickEvent()
+                        onForward10()
+                    },
+                    size = 56.dp,
                     iconSize = 26.dp,
+                    shape = CircleShape,
                     tint = CinematicTokens.TextPrimary,
                     containerColor = CinematicTokens.SurfaceContainerLowest.copy(alpha = 0.7f),
                 )
             }
 
-            // 5. Next Episode Button (w-12 h-12)
             CinematicIconButton(
                 icon = Icons.Filled.SkipNext,
-                contentDescription = "Next episode",
+                contentDescription = stringResource(AYMR.strings.action_next_episode),
                 onClick = onSkipNext,
                 enabled = hasNext,
                 size = 48.dp,

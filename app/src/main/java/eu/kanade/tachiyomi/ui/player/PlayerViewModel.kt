@@ -220,6 +220,8 @@ class PlayerViewModel @JvmOverloads constructor(
     val animeTitle = MutableStateFlow("")
 
     val isLoading = MutableStateFlow(true)
+    val isBuffering = MutableStateFlow(false)
+    val videoHeight = MutableStateFlow<Int?>(null)
     val playbackSpeed = MutableStateFlow(playerPreferences.playerSpeed().get())
 
     private val _subtitleTracks = MutableStateFlow<List<VideoTrack>>(emptyList())

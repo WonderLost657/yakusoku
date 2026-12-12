@@ -19,10 +19,13 @@ Stage B established the shared foundation. Stage C applied it to Home, Explore, 
 
 `CinematicDesignSystemShowcase.kt` is preview-only and uses synthetic values. It is not registered as a navigation destination.
 
-## Stage E — in progress
+## Stage E playback migration
 
-- Retained MPV player, transport, timeline, gesture handler, track sheets, episode drawer and stream-selection algorithm.
-- Increased lock, speed, skip and episode action minimum heights to 48 dp; native layout verification remains pending.
-- Playback settings menu now suspends the overlay auto-hide timer while open. Interaction regression and real playback verification remain pending.
-- Episode drawer now displays stored watched or elapsed state, uses champagne for the current row, and enlarges bookmark and filler actions. Native verification remains pending.
-- Stage E is not engineering-complete. See [STAGE_E_HANDOFF.md](STAGE_E_HANDOFF.md) for remaining work.
+| Interface | Reused components | Stage E change |
+|---|---|---|
+| HUD and transport | CinematicIconButton, motion tokens, existing player overlay and gestures | Three regions with a dedicated bottom action strip, 56–64 dp primary transport, safe insets and opacity motion. Decorative scrim fades after controls release input. |
+| Timeline and feedback | Seeker, thumbnail preview, MPV observer | Isolated timeline updates and single completion. Compact double-tap feedback replaces the animated oval. |
+| Selection | PlayerSheet, track rows, StreamSelector, episode drawer, Cinematic buttons | Selected tabs, direct track shortcuts, explicit unknown stream metadata, ready-state radio rows and watched/partial episode labels. |
+| Recovery | Existing stream selector callbacks, Cinematic progress and dialog | Resolving Cancel, real buffering/seeking labels and retry/server actions on media failure. |
+
+See [Stage E report](STAGE_E_REPORT.md) and [capability inventory](STAGE_E_CAPABILITY_INVENTORY.md).

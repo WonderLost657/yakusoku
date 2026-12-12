@@ -32,3 +32,7 @@ Search is a separate populated state in the Explore anchor: click the search fie
 - [Stage B report](STAGE_B_REPORT.md)
 - [Stage B handoff](STAGE_B_HANDOFF.md)
 - [Component migration inventory](COMPONENT_MIGRATION_INVENTORY.md)
+
+- [Stage E report](STAGE_E_REPORT.md)
+- [Stage E handoff](STAGE_E_HANDOFF.md)
+- [Stage E playback capability inventory](STAGE_E_CAPABILITY_INVENTORY.md)

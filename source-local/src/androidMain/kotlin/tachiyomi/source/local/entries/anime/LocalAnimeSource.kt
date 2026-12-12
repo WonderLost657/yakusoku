@@ -170,6 +170,16 @@ actual class LocalAnimeSource(
 
     override suspend fun getRelatedAnimeList(anime: SAnime): List<AnimeRelation> = emptyList()
 
+    // The Details refresh interactor requests metadata and lists independently.
+    @Suppress("OVERRIDE_DEPRECATION")
+    override suspend fun getAnimeDetails(anime: SAnime): SAnime = getOldAnimeDetails(anime)
+
+    @Suppress("OVERRIDE_DEPRECATION")
+    override suspend fun getEpisodeList(anime: SAnime): List<SEpisode> = getOldEpisodeList(anime)
+
+    @Suppress("OVERRIDE_DEPRECATION")
+    override suspend fun getSeasonList(anime: SAnime): List<SAnime> = getOldSeasonList(anime)
+
     override suspend fun getAnimeEpisodeUpdate(
         anime: SAnime,
         episodes: List<SEpisode>,

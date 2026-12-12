@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.ui.player.controls.components.dialogs
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -34,6 +33,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
@@ -43,7 +44,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.entries.components.DotSeparatorText
-import eu.kanade.presentation.theme.CinematicTag
 import eu.kanade.presentation.theme.CinematicTokens
 import eu.kanade.presentation.util.formatEpisodeNumber
 import eu.kanade.tachiyomi.data.database.models.anime.Episode
@@ -94,14 +94,15 @@ fun EpisodeListDialog(
 
                     val isCurrentEpisode = episode.id == episodeList.getOrNull(currentEpisodeIndex)?.id
 
-                    val title = if (displayMode == Anime.EPISODE_DISPLAY_NUMBER) {
-                        stringResource(
-                            AYMR.strings.display_mode_episode,
-                            formatEpisodeNumber(episode.episode_number.toDouble()),
-                        )
-                    } else {
-                        episode.name
+                    val numberLabel = episode.episode_number.takeIf { it.isFinite() && it >= 0f }?.let {
+                        stringResource(AYMR.strings.display_mode_episode, formatEpisodeNumber(it.toDouble()))
                     }
+                    val episodeName = episode.name.takeIf(String::isNotBlank)
+                    val showNumberFirst = displayMode == Anime.EPISODE_DISPLAY_NUMBER
+                    val title = (if (showNumberFirst) numberLabel ?: episodeName else episodeName ?: numberLabel)
+                        ?: stringResource(AYMR.strings.episodes)
+                    val subtitle = (if (showNumberFirst) episodeName else numberLabel)
+                        ?.takeUnless { it.equals(title, ignoreCase = true) }
 
                     val date = episode.date_upload
                         .takeIf { it > 0L }
@@ -120,6 +121,7 @@ fun EpisodeListDialog(
                         episode = episode,
                         isCurrentEpisode = isCurrentEpisode,
                         title = title,
+                        subtitle = subtitle,
                         date = date,
                         onBookmarkClicked = onBookmarkClicked,
                         onFillermarkClicked = onFillermarkClicked,
@@ -136,6 +138,7 @@ private fun EpisodeListItem(
     episode: Episode,
     isCurrentEpisode: Boolean,
     title: String,
+    subtitle: String?,
     date: String?,
     onBookmarkClicked: (Long?, Boolean) -> Unit,
     onFillermarkClicked: (Long?, Boolean) -> Unit,
@@ -163,17 +166,10 @@ private fun EpisodeListItem(
         modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = 3.dp, horizontal = 2.dp)
-            .clickable(onClick = { onEpisodeClicked(episode.id) }),
+            .clickable(onClick = { onEpisodeClicked(episode.id) })
+            .semantics { selected = isCurrentEpisode },
         shape = RoundedCornerShape(8.dp),
-        color = if (isCurrentEpisode) {
-            CinematicTokens.SurfaceContainerHighest
-        } else {
-            CinematicTokens.SurfaceContainer.copy(alpha = 0.5f)
-        },
-        border = BorderStroke(
-            1.dp,
-            if (isCurrentEpisode) CinematicTokens.AccentGold else CinematicTokens.SubtleBorder,
-        ),
+        color = if (isCurrentEpisode) CinematicTokens.ElevatedGraphite else CinematicTokens.Surface,
     ) {
         Row(
             modifier = Modifier
@@ -195,25 +191,28 @@ private fun EpisodeListItem(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    if (isCurrentEpisode) {
-                        CinematicTag(
-                            text = "PLAYING",
-                            backgroundColor = CinematicTokens.AccentGold,
-                            textColor = CinematicTokens.OnAccent,
-                        )
-                    }
+                Text(
+                    text = title,
+                    style = CinematicTokens.LabelLargeStyle,
+                    color = CinematicTokens.TextPrimary,
+                    fontWeight = if (isCurrentEpisode) FontWeight.Bold else FontWeight.Medium,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (subtitle != null) {
                     Text(
-                        text = title,
-                        style = CinematicTokens.LabelLargeStyle.copy(
-                            fontWeight = if (isCurrentEpisode) FontWeight.Bold else FontWeight.Medium,
-                            color = CinematicTokens.TextPrimary,
-                        ),
-                        maxLines = 1,
+                        text = subtitle,
+                        style = CinematicTokens.BodySmallStyle,
+                        color = CinematicTokens.TextSecondary,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                if (isCurrentEpisode) {
+                    Text(
+                        text = stringResource(AYMR.strings.player_current_episode),
+                        style = CinematicTokens.LabelMediumStyle,
+                        color = CinematicTokens.AccentGold,
                     )
                 }
 
@@ -234,7 +233,7 @@ private fun EpisodeListItem(
                         } else {
                             stringResource(
                                 AYMR.strings.player_episode_progress,
-                                `is`.xyz.mpv.Utils.prettyTime(episode.last_second_seen.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()),
+                                `is`.xyz.mpv.Utils.prettyTime((episode.last_second_seen / 1000).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()),
                             )
                         },
                         style = CinematicTokens.BodySmallStyle,
@@ -249,7 +248,7 @@ private fun EpisodeListItem(
             ) {
                 IconButton(
                     onClick = { clickFillermark(!isFillermarked) },
-                    modifier = Modifier.size(48.dp),
+                    modifier = Modifier.size(48.dp).semantics { selected = isFillermarked },
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.Label,
@@ -261,7 +260,7 @@ private fun EpisodeListItem(
 
                 IconButton(
                     onClick = { clickBookmark(!isBookmarked) },
-                    modifier = Modifier.size(48.dp),
+                    modifier = Modifier.size(48.dp).semantics { selected = isBookmarked },
                 ) {
                     Icon(
                         imageVector = Icons.Filled.Bookmark,

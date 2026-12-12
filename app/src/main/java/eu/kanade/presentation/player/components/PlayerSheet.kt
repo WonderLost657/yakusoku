@@ -20,9 +20,9 @@ package eu.kanade.presentation.player.components
 import android.content.res.Configuration.ORIENTATION_LANDSCAPE
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.rememberSplineBasedDecay
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.AnchoredDraggableState
@@ -34,14 +34,12 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.sizeIn
-import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.ZeroCornerSize
@@ -54,6 +52,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -75,13 +74,12 @@ import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.theme.CinematicBottomSheetDragHandle
 import eu.kanade.presentation.theme.CinematicTokens
+import eu.kanade.presentation.theme.cinematicMotionEnabled
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
-
-private val sheetAnimationSpec = tween<Float>(160)
 
 val LocalPlayerSheetTabs = compositionLocalOf<(@Composable () -> Unit)?> { null }
 
@@ -93,9 +91,20 @@ fun PlayerSheet(
     dismissEvent: Boolean = false,
     content: @Composable () -> Unit,
 ) {
+    val motion = cinematicMotionEnabled()
+    val sheetAnimationSpec = remember(motion) {
+        if (motion) tween<Float>(CinematicTokens.DurationPlayerOverlayMs) else snap()
+    }
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
     val latestOnDismissRequest by rememberUpdatedState(onDismissRequest)
+    var dismissed by remember { mutableStateOf(false) }
+    val finishDismiss = {
+        if (!dismissed) {
+            dismissed = true
+            latestOnDismissRequest()
+        }
+    }
     val isLandscape = LocalConfiguration.current.orientation == ORIENTATION_LANDSCAPE
     val maxWidth = 420.dp
     val maxHeight = if (isLandscape) {
@@ -112,7 +121,7 @@ fun PlayerSheet(
     )
 
     val decayAnimationSpec = rememberSplineBasedDecay<Float>()
-    val anchoredDraggableState = remember {
+    val anchoredDraggableState = remember(sheetAnimationSpec) {
         AnchoredDraggableState(
             initialValue = 1,
             snapAnimationSpec = sheetAnimationSpec,
@@ -126,7 +135,7 @@ fun PlayerSheet(
         if (dismissEvent) {
             backgroundAlpha = 0f
             anchoredDraggableState.animateTo(1)
-            onDismissRequest()
+            finishDismiss()
         }
     }
 
@@ -185,16 +194,14 @@ fun PlayerSheet(
                     orientation = Orientation.Vertical,
                 )
                 .windowInsetsPadding(
-                    WindowInsets.systemBars
-                        .only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
+                    WindowInsets.safeDrawing,
                 ),
             shape = if (isLandscape) {
                 RoundedCornerShape(topStart = 16.dp, bottomStart = 16.dp)
             } else {
-                RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)
+                CinematicTokens.ShapeSheetV2
             },
-            color = CinematicTokens.Surface,
-            border = BorderStroke(1.dp, CinematicTokens.Divider),
+            color = CinematicTokens.ElevatedGraphite,
             tonalElevation = 0.dp,
             content = {
                 BackHandler(
@@ -224,7 +231,7 @@ fun PlayerSheet(
             snapshotFlow { anchoredDraggableState.currentValue }
                 .drop(1)
                 .filter { it == 1 }
-                .collectLatest { latestOnDismissRequest() }
+                .collectLatest { finishDismiss() }
         }
     }
 }
