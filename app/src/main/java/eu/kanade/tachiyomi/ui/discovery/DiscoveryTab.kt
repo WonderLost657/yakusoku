@@ -97,6 +97,7 @@ data object DiscoveryTab : Tab {
     @Composable
     override fun Content() {
         val navigator = LocalNavigator.currentOrThrow
+        val tabs = LocalTabNavigator.current
         val context = LocalContext.current
         val screenModel = rememberScreenModel { DiscoveryScreenModel() }
         val state by screenModel.state.collectAsState()
@@ -266,7 +267,9 @@ data object DiscoveryTab : Tab {
                                         screenModel.selectGenre(genre)
                                     },
                                     onItemDisplayed = { item, index ->
-                                        screenModel.onRecommendationItemDisplayed(item, index)
+                                        if (tabs.current.key == key) {
+                                            screenModel.onRecommendationItemDisplayed(item, index)
+                                        }
                                     },
                                 )
                             }

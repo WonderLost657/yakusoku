@@ -64,6 +64,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onFirstVisible
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -285,12 +286,10 @@ fun ExploreEditorialFeed(
         // 1. Compact 16:9 Inset Editorial Spotlight
         if (spotlightItem != null) {
             item(key = "explore_spotlight") {
-                LaunchedEffect(spotlightItem.id) {
-                    onItemDisplayed?.invoke(spotlightItem, positionOf(spotlightItem))
-                }
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .onFirstVisible { onItemDisplayed?.invoke(spotlightItem, positionOf(spotlightItem)) }
                         .clickable { onItemClick(spotlightItem) },
                 ) {
                     CinematicAsyncArtwork(
@@ -410,12 +409,10 @@ fun ExploreEditorialFeed(
                             horizontalArrangement = Arrangement.spacedBy(gutter),
                         ) {
                             rowItems.forEach { item ->
-                                LaunchedEffect(item.id) {
-                                    onItemDisplayed?.invoke(item, positionOf(item))
-                                }
                                 Column(
                                     modifier = Modifier
                                         .weight(1f)
+                                        .onFirstVisible { onItemDisplayed?.invoke(item, positionOf(item)) }
                                         .clickable { onItemClick(item) },
                                 ) {
                                     CinematicAsyncArtwork(
@@ -472,12 +469,10 @@ fun ExploreEditorialFeed(
                     )
                     HorizontalDivider(color = CinematicTokens.Divider, thickness = 1.dp)
                     additionalRecommendations.forEachIndexed { index, item ->
-                        LaunchedEffect(item.id) {
-                            onItemDisplayed?.invoke(item, positionOf(item))
-                        }
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .onFirstVisible { onItemDisplayed?.invoke(item, positionOf(item)) }
                                 .clickable { onItemClick(item) }
                                 .padding(vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically,

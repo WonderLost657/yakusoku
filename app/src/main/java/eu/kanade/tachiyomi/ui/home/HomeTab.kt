@@ -95,6 +95,7 @@ data object HomeTab : Tab {
     @Composable
     override fun Content() {
         val navigator = LocalNavigator.currentOrThrow
+        val tabs = LocalTabNavigator.current
         val context = LocalContext.current
         val screenModel = rememberScreenModel { HomeScreenModel() }
         val state by screenModel.state.collectAsState()
@@ -254,7 +255,9 @@ data object HomeTab : Tab {
                                                 screenModel.onRecommendationItemSelected(item, null, navigator)
                                             },
                                             onItemDisplayed = { item, index ->
-                                                screenModel.onRecommendationItemDisplayed(item, index)
+                                                if (tabs.current.key == key) {
+                                                    screenModel.onRecommendationItemDisplayed(item, index)
+                                                }
                                             },
                                             onItemClickWithIndex = { item, index ->
                                                 screenModel.onRecommendationItemSelected(item, index, navigator)

@@ -57,6 +57,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onFirstVisible
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -496,10 +497,6 @@ fun PickedForYourTasteSection(
     val spotlight = items.first()
     val sideItems = items.drop(1).take(3)
 
-    androidx.compose.runtime.LaunchedEffect(spotlight.id) {
-        onItemDisplayed?.invoke(spotlight, 0)
-    }
-
     Column(modifier = modifier.fillMaxWidth()) {
         SectionHeader(title = title)
         Row(
@@ -513,6 +510,7 @@ fun PickedForYourTasteSection(
             Column(
                 modifier = Modifier
                     .weight(5f)
+                    .onFirstVisible { onItemDisplayed?.invoke(spotlight, 0) }
                     .clickable {
                         if (onItemClickWithIndex != null) {
                             onItemClickWithIndex(spotlight, 0)
@@ -573,13 +571,11 @@ fun PickedForYourTasteSection(
                         .background(CinematicTokens.Surface),
                 ) {
                     sideItems.forEachIndexed { index, item ->
-                        androidx.compose.runtime.LaunchedEffect(item.id, index) {
-                            onItemDisplayed?.invoke(item, index + 1)
-                        }
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .weight(1f)
+                                .onFirstVisible { onItemDisplayed?.invoke(item, index + 1) }
                                 .clickable {
                                     if (onItemClickWithIndex != null) {
                                         onItemClickWithIndex(item, index + 1)
