@@ -65,7 +65,9 @@ for version in range(139, 147):
               for kind, name in objects(db) if kind == "table"}
     db.executescript((root / "migrations" / f"{version}.sqm").read_text())
     for name, rows in before.items():
-        assert [row[:len(rows[0])] for row in db.execute(f'SELECT * FROM "{name}"')] == rows, name
+        after = db.execute(f'SELECT * FROM "{name}"').fetchall()
+        assert len(after) == len(rows), name
+        assert all(old == new[:len(old)] for old, new in zip(rows, after)), name
     for table in fixtures.get(version + 1, "").split():
         fields = {
             "tf_explicit_preferences": {"explicit_json": '{"likes":["fixture"]}'},
@@ -78,6 +80,9 @@ for version in range(139, 147):
     copy = sqlite3.connect(":memory:")
     db.backup(copy)
     copy.execute("PRAGMA foreign_keys = ON")
+    for table in fixtures.get(version + 1, "").split():
+        query = f"SELECT * FROM {table}"
+        assert copy.execute(query).fetchall() == db.execute(query).fetchall(), table
     db.close()
     db = copy
     check(db)

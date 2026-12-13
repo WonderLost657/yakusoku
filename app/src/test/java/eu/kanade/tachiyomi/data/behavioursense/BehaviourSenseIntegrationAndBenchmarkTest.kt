@@ -138,7 +138,7 @@ class BehaviourSenseIntegrationAndBenchmarkTest {
     }
 
     @Test
-    fun `migration from 141 to 142 preserves existing anime, ytie, and contentsense tables and adds bs tables`() {
+    fun `migration from 142 to 143 preserves existing anime, ytie, and contentsense tables and adds bs tables`() {
         val context = ApplicationProvider.getApplicationContext<Application>()
         val migDbFile = File(context.cacheDir, "bs_mig_${System.nanoTime()}.db")
         try {
@@ -151,13 +151,12 @@ class BehaviourSenseIntegrationAndBenchmarkTest {
                     override fun onCreate(db: SupportSQLiteDatabase) {
                         db.execSQL("CREATE TABLE animes(_id INTEGER NOT NULL PRIMARY KEY, title TEXT NOT NULL)")
                         db.execSQL("INSERT INTO animes(_id, title) VALUES (1, 'Preserved Anime')")
-                        db.execSQL("CREATE TABLE cs_anime_profiles(canonical_anime_key TEXT NOT NULL PRIMARY KEY, preferred_title TEXT NOT NULL, last_refreshed_utc INTEGER NOT NULL DEFAULT 0)")
-                        db.execSQL("INSERT INTO cs_anime_profiles(canonical_anime_key, preferred_title, last_refreshed_utc) VALUES ('anilist:1', 'Preserved Profile', 1700000000000)")
                     }
                 },
             )
-            migDriver.executeQuery(null, "SELECT 1", { app.cash.sqldelight.db.QueryResult.Unit }, 0)
-            AnimeDatabase.Schema.migrate(migDriver, 142, AnimeDatabase.Schema.version)
+            AnimeDatabase.Schema.migrate(migDriver, 139, 142)
+            migDriver.execute(null, "INSERT INTO cs_anime_profiles(canonical_anime_key, preferred_title, last_refreshed_utc) VALUES ('anilist:1', 'Preserved Profile', 1700000000000)", 0)
+            AnimeDatabase.Schema.migrate(migDriver, 142, 143)
 
             val titleCur = migDriver.executeQuery(
                 null,
@@ -174,6 +173,14 @@ class BehaviourSenseIntegrationAndBenchmarkTest {
                 0,
             )
             assertEquals(6L, bsCountCur.value)
+            AnimeDatabase.Schema.migrate(migDriver, 143, AnimeDatabase.Schema.version)
+            val anime = migDriver.executeQuery(
+                null,
+                "SELECT title FROM animes WHERE _id=1",
+                { c -> app.cash.sqldelight.db.QueryResult.Value(if (c.next().value) c.getString(0) else null) },
+                0,
+            )
+            assertEquals("Preserved Anime", anime.value)
             migDriver.close()
         } finally {
             migDbFile.delete()
