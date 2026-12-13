@@ -85,7 +85,7 @@ class CacheService:
             await self._redis_client.ping()
             self._is_connected = True
             if not self._connection_logged:
-                logger.info(f"Connected to Redis cache at {self.redis_url}")
+                logger.info("Connected to Redis cache")
                 self._connection_logged = True
             return self._redis_client
         except Exception as e:
@@ -93,7 +93,7 @@ class CacheService:
             self.telemetry.errors += 1
             if not self._connection_logged:
                 logger.warning(
-                    f"Redis unavailable ({e}). Operating in resilient bypass mode."
+                    f"Redis unavailable ({type(e).__name__}). Operating in resilient bypass mode."
                 )
                 self._connection_logged = True
             return None
@@ -144,7 +144,7 @@ class CacheService:
             self.telemetry.misses += 1
             return None
         except Exception as e:
-            logger.debug(f"Redis get error for {full_key}: {e}")
+            logger.debug(f"Redis get error: {type(e).__name__}")
             self.telemetry.errors += 1
             self._is_connected = False
             return None
@@ -172,7 +172,7 @@ class CacheService:
             self.telemetry.sets += 1
             return True
         except Exception as e:
-            logger.debug(f"Redis set error for {full_key}: {e}")
+            logger.debug(f"Redis set error: {type(e).__name__}")
             self.telemetry.errors += 1
             self._is_connected = False
             return False
@@ -191,7 +191,7 @@ class CacheService:
             self.telemetry.deletes += 1
             return True
         except Exception as e:
-            logger.debug(f"Redis delete error for {full_key}: {e}")
+            logger.debug(f"Redis delete error: {type(e).__name__}")
             self.telemetry.errors += 1
             self._is_connected = False
             return False
@@ -213,7 +213,7 @@ class CacheService:
                 return deleted
             return 0
         except Exception as e:
-            logger.debug(f"Redis delete_pattern error for {full_pattern}: {e}")
+            logger.debug(f"Redis delete_pattern error: {type(e).__name__}")
             self.telemetry.errors += 1
             self._is_connected = False
             return 0

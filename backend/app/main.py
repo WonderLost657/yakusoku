@@ -73,7 +73,7 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
     """
     Map schema validation errors to HTTP 400 to match Android AuthClient contract.
     """
-    errors = exc.errors()
+    errors = [{key: error[key] for key in ("loc", "msg", "type")} for error in exc.errors()]
     message = errors[0].get("msg") if errors else "Invalid request data."
     return JSONResponse(
         status_code=status.HTTP_400_BAD_REQUEST,

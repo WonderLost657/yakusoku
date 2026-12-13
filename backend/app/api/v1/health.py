@@ -25,12 +25,12 @@ async def health_check(db: AsyncSession = Depends(get_db)):
             "database": "connected",
             "cache": cache_health,
         }
-    except Exception as e:
+    except Exception:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail={
                 "status": "unhealthy",
-                "database": f"Disconnected: {str(e)}",
+                "database": "disconnected",
                 "cache": cache_health,
             },
         )
@@ -66,11 +66,11 @@ async def readiness_probe(db: AsyncSession = Depends(get_db)):
             "status": "ready",
             "database": "connected",
         }
-    except Exception as e:
+    except Exception:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail={
                 "status": "not_ready",
-                "database": f"Disconnected: {str(e)}",
+                "database": "disconnected",
             },
         )
