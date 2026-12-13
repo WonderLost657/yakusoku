@@ -76,7 +76,6 @@ _Last updated: 2026-12-13_
 - Stage E keeps a dedicated bottom playback strip and the existing MPV callback paths. MPV reports HUD video height and buffering. Hidden interactive regions release input while the noninteractive scrim fades. [app/src/main/java/eu/kanade/tachiyomi/ui/player/controls/PlayerControls.kt]
 
 ## Notes
-- New feature: feat(library,schedule): apply cinematic noir stage D refinements [app/src/main/java/eu/kanade/presentation/category/AnimeCategoryScreen.kt]
 - Stage E in progress: player target sizes, settings-menu auto-hide and episode watched state changed; native playback and full acceptance remain pending. [docs/design/cinematic-noir-evolution/STAGE_E_HANDOFF.md]
 - New feature: feat(player): improve playback controls and episode status [app/src/main/java/eu/kanade/tachiyomi/ui/player/controls/BottomLeftPlayerControls.kt]
 - Stage E playback refinement and local source compatibility implemented. API 37 emulator still exhibits Yakusoku startup ANR under load. Native player acceptance and final focused rerun remain open. [docs/design/cinematic-noir-evolution/STAGE_E_REPORT.md]
@@ -86,28 +85,29 @@ _Last updated: 2026-12-13_
 - New feature: feat(history,account,settings): refine watch history, you hub, account sync and privacy [app/src/main/java/eu/kanade/presentation/more/MoreScreen.kt]
 - Stage F engineering complete: Statistics (7 groups), Personalization, Watch History, You, Account/Sync, Settings and Privacy refined under Cinematic Noir v2. 120/121 focused unit tests pass (1 pre-existing TasteFusion migration 143->144 fixture failure); signed ARM64 debug APK SHA-256...
 - New feature: feat(motion,nav): align Stage G motion timings, navigation bar, rail and pointer blocking [app/src/main/java/eu/kanade/presentation/theme/CinematicMotion.kt]
+- New feature: feat(ui): wire stable-ID artwork continuity, dialog consistency and adaptive widths [app/src/main/java/eu/kanade/presentation/entries/anime/AnimeScreen.kt]
 
 ## Key files
 - `app/src/main/java/eu/kanade/tachiyomi/ui/entries/anime/AnimeScreenModel.kt`
-- `app/src/main/java/eu/kanade/presentation/more/PersonalizationSettingsScreen.kt`
 - `app/src/main/java/eu/kanade/presentation/entries/anime/AnimeScreen.kt`
+- `app/src/main/java/eu/kanade/presentation/more/PersonalizationSettingsScreen.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/ui/stats/ViewingIntelligenceContent.kt`
+- `app/src/main/java/eu/kanade/presentation/entries/anime/components/AnimeInfoHeader.kt`
 - `backend/app/api/v1/account_sync.py`
 - `app/src/test/java/eu/kanade/presentation/theme/CinematicSharedComponentsTest.kt`
-- `app/src/main/java/eu/kanade/presentation/entries/anime/components/AnimeInfoHeader.kt`
-- `PHASE_5_1_REPORT.md`
 - `app/src/main/java/eu/kanade/presentation/home/HomeComponents.kt`
+- `PHASE_5_1_REPORT.md`
 - `app/src/main/java/eu/kanade/presentation/theme/CinematicTokens.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/ui/player/PlayerViewModel.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/data/tastefusion/TasteFusionPipeline.kt`
-- `app/src/main/java/eu/kanade/tachiyomi/ui/home/HomeScreen.kt`
-- `app/src/main/java/eu/kanade/tachiyomi/data/viewing/ViewingIntelligence.kt`
 - `app/src/main/java/eu/kanade/presentation/schedule/ScheduleComponents.kt`
+- `app/src/main/java/eu/kanade/tachiyomi/ui/home/HomeScreen.kt`
+- `app/src/main/java/eu/kanade/presentation/more/WatchHistoryScreen.kt`
+- `app/src/main/java/eu/kanade/tachiyomi/data/viewing/ViewingIntelligence.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/ui/search/SearchScreenModel.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/ui/search/SearchTab.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/ui/discovery/DiscoveryScreenModel.kt`
 - `app/src/main/java/eu/kanade/presentation/more/settings/screen/SettingsMainScreen.kt`
-- `app/src/main/java/eu/kanade/domain/auth/service/AuthManager.kt`
 
 ## Open questions
 - None logged yet.
