@@ -106,7 +106,9 @@ def test_taste_profiler_event_stream_and_dimension_weights():
         ),
     ]
 
-    profile = profiler.build_profile_from_events("user-dark-fantasy", events, catalog_map)
+    profile = profiler.build_profile_from_events(
+        "user-dark-fantasy", events, catalog_map, current_time=datetime(2026, 10, 26, tzinfo=timezone.utc),
+    )
 
     assert "jujutsu-kaisen-s1" in profile.completed_anime_ids
     assert "chainsaw-man" in profile.completed_anime_ids

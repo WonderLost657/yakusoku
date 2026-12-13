@@ -7,7 +7,7 @@ and refresh token entropy and hashing.
 from datetime import datetime, timedelta, timezone
 import pytest
 import jwt
-from app.core.config import settings
+from app.core.config import Settings, settings
 from app.core.security import (
     create_access_token,
     decode_access_token,
@@ -16,6 +16,12 @@ from app.core.security import (
     hash_token,
     verify_password,
 )
+
+
+def test_production_requires_private_signing_key(monkeypatch):
+    monkeypatch.delenv("JWT_SECRET_KEY", raising=False)
+    with pytest.raises(ValueError, match="private JWT signing key"):
+        Settings(_env_file=None, ENVIRONMENT="production")
 
 
 def test_argon2id_hashing():

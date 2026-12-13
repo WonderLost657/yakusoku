@@ -11,11 +11,10 @@ from httpx import AsyncClient
 from sqlalchemy import select, update
 from app.core.security import hash_token
 from app.models.session import UserSession
-from tests.conftest import TestingSessionLocal
 
 
 @pytest.mark.asyncio
-async def test_refresh_token_reuse_detection_and_family_revocation(client: AsyncClient):
+async def test_refresh_token_reuse_detection_and_family_revocation(client: AsyncClient, db_session):
     """
     Scenario: Genuine replay attack outside grace window.
     1. User logs in -> receives Refresh Token A.
@@ -49,13 +48,12 @@ async def test_refresh_token_reuse_detection_and_family_revocation(client: Async
     # 3. Simulate passage of time past grace window (e.g. 15 seconds ago)
     token_a_hash = hash_token(token_a)
     stale_time = datetime.now(timezone.utc) - timedelta(seconds=15)
-    async with TestingSessionLocal() as session:
-        await session.execute(
-            update(UserSession)
-            .where(UserSession.refresh_token_hash == token_a_hash)
-            .values(last_used_at=stale_time)
-        )
-        await session.commit()
+    await db_session.execute(
+        update(UserSession)
+        .where(UserSession.refresh_token_hash == token_a_hash)
+        .values(last_used_at=stale_time)
+    )
+    await db_session.commit()
 
     # 4. Attacker attempts to replay consumed Token A outside grace window
     replay_resp = await client.post(

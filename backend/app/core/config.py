@@ -17,6 +17,7 @@ class Settings(BaseSettings):
         env_file=(str(BACKEND_DIR / ".env"), ".env"),
         env_file_encoding="utf-8",
         case_sensitive=True,
+        hide_input_in_errors=True,
         extra="ignore",
     )
 
@@ -100,6 +101,8 @@ class Settings(BaseSettings):
     @field_validator("JWT_SECRET_KEY")
     @classmethod
     def validate_jwt_secret(cls, v: str, info) -> str:
+        if info.data.get("ENVIRONMENT", "").lower() == "production" and v.strip() == cls.model_fields["JWT_SECRET_KEY"].default:
+            raise ValueError("Set a private JWT signing key for production.")
         if len(v.strip()) < 32:
             raise ValueError("JWT_SECRET_KEY must be at least 32 characters long for security.")
         return v

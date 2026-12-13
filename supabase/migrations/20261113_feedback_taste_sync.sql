@@ -96,7 +96,11 @@ begin
         get diagnostics affected = row_count;
         changed := changed or affected>0;
     end loop;
-    insert into public.taste_profiles(user_id,algorithm_version) values(owner_id,'local-feedback-1') on conflict(user_id) do nothing;
+    -- Existing ORM-created profiles may have client-side defaults only.
+    insert into public.taste_profiles(
+        user_id, profile_version, algorithm_version, feature_scores, explicit_preferences, last_calculated_at, updated_at
+    ) values(owner_id, 1, 'local-feedback-1', '{}', '{}', now(), now())
+    on conflict(user_id) do nothing;
     select feature_scores,explicit_preferences into old_features,old_preferences from public.taste_profiles where user_id=owner_id for update;
     models := coalesce(old_features->'local_models','{}'::jsonb);
     if p_snapshot is not null and p_snapshot<>'null'::jsonb then
