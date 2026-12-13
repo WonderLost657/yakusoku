@@ -103,6 +103,15 @@ class LocalAnimeRecommendationEngine {
 
         // Reference current year for freshness calculations
         const val REFERENCE_YEAR = 2026
+
+        private val nonTitleCharacter = Regex("[^a-z0-9]")
+        private val movieSuffix = Regex("""(?i)\s+(the\s+)?(movie|film|ova|special).*""")
+        private val seasonSuffix = Regex("""(?i)\s+(season|part|cour|act)\s+\d+.*""")
+        private val romanSuffix = Regex("""(?i)\s+(ii|iii|iv|v|vi|vii|viii|ix|x)$""")
+        private val ordinalSuffix = Regex("""(?i)\s+\d+(st|nd|rd|th)\s+season.*""")
+        private val trailingDigits = Regex("""\d+$""")
+        private val scoreNumber = Regex("""\d+(\.\d+)?""")
+        private val releaseYear = Regex("""\b(19\d{2}|20\d{2})\b""")
     }
 
     /**
@@ -116,7 +125,7 @@ class LocalAnimeRecommendationEngine {
      * Normalizes an anime title for deduplication and matching against existing library items.
      */
     fun normalizeTitle(title: String): String {
-        return title.lowercase().trim().replace(Regex("[^a-z0-9]"), "")
+        return title.lowercase().trim().replace(nonTitleCharacter, "")
     }
 
     /**
@@ -127,10 +136,10 @@ class LocalAnimeRecommendationEngine {
         val lower = title.lowercase().trim()
         val withoutSubtitles = lower.split(":", " - ", " – ").first().trim()
         val withoutMovieOrSeason = withoutSubtitles
-            .replace(Regex("""(?i)\s+(the\s+)?(movie|film|ova|special).*"""), "")
-            .replace(Regex("""(?i)\s+(season|part|cour|act)\s+\d+.*"""), "")
-            .replace(Regex("""(?i)\s+(ii|iii|iv|v|vi|vii|viii|ix|x)$"""), "")
-            .replace(Regex("""(?i)\s+\d+(st|nd|rd|th)\s+season.*"""), "")
+            .replace(movieSuffix, "")
+            .replace(seasonSuffix, "")
+            .replace(romanSuffix, "")
+            .replace(ordinalSuffix, "")
             .trim()
 
         val normalized = normalizeTitle(withoutMovieOrSeason)
@@ -150,7 +159,7 @@ class LocalAnimeRecommendationEngine {
             if (dismissedTokens.contains(raw)) return true
             if (dismissedTokens.contains("anidb_$raw")) return true
         }
-        val num = Regex("""\d+$""").find(raw)?.value
+        val num = trailingDigits.find(raw)?.value
         if (num != null) {
             if (dismissedTokens.contains(num)) return true
             if (dismissedTokens.contains("anidb_$num")) return true
@@ -179,7 +188,7 @@ class LocalAnimeRecommendationEngine {
     fun parseScore(scoreString: String?): Float {
         if (scoreString.isNullOrBlank()) return 0f
         val clean = scoreString.replace("%", "").trim()
-        val numMatch = Regex("""\d+(\.\d+)?""").find(clean)?.value
+        val numMatch = scoreNumber.find(clean)?.value
         val num = numMatch?.toFloatOrNull() ?: return 0f
         return if (num in 0.0f..10.0f) {
             num * 10.0f
@@ -193,7 +202,7 @@ class LocalAnimeRecommendationEngine {
      */
     fun parseYear(yearString: String?): Int? {
         if (yearString.isNullOrBlank()) return null
-        val match = Regex("""\b(19\d{2}|20\d{2})\b""").find(yearString)
+        val match = releaseYear.find(yearString)
         return match?.groupValues?.get(1)?.toIntOrNull()
     }
 
@@ -706,10 +715,10 @@ class LocalAnimeRecommendationEngine {
 
             // Season-aware: Do not recommend Season 2+ if user has not watched Season 1
             if (!profile.isEmpty) {
-                val franchiseRoot = extractFranchiseRoot(item.title)
                 val parsedSeason = AnimeSeriesGrouper.parseTitleSeason(item.title)
                 val seasonNum = parsedSeason?.seasonNumber
                 if (seasonNum != null && (seasonNum ?: 0f) > 1f) {
+                    val franchiseRoot = extractFranchiseRoot(item.title)
                     val hasWatchedRoot = profile.libraryTitles.any { it.contains(franchiseRoot) } ||
                         profile.completedTitles.any { it.contains(franchiseRoot) } ||
                         history.any { normalizeTitle(it.title).contains(franchiseRoot) }
