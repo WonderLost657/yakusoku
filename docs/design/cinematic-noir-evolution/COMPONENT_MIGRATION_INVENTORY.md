@@ -29,3 +29,15 @@ Stage B established the shared foundation. Stage C applied it to Home, Explore, 
 | Recovery | Existing stream selector callbacks, Cinematic progress and dialog | Resolving Cancel, real buffering/seeking labels and retry/server actions on media failure. |
 
 See [Stage E report](STAGE_E_REPORT.md) and [capability inventory](STAGE_E_CAPABILITY_INVENTORY.md).
+
+## Stage F — Personal Experience (engineering complete; native acceptance open)
+
+| Surface | Reuse and current changes |
+|---|---|
+| Shared controls | Extended `CinematicFilterChip` with `enabled: Boolean = true`; reused `CinematicSearchField`, `CinematicEmptyState`, `KineticDialog` / `KineticDialogSurface` and `recommendedContentMaxWidth()`. |
+| Statistics and seven groups | Preserved existing report models, date filters and export; added `recommendedContentMaxWidth()`, sub-view `"STATISTICS"` overline headers, elevated `OverviewPanel` (`DisplayHeroStyle`, `AnimatedVisibility` formulas), 180 ms one-shot reduced-motion-safe chart reveal, axis/date bounds, actual-date calendar with 48 dp cells and `CalendarIntensityLegend`, hour `00`–`23` heatmap header, 4-swatch `EditionCoverage` legend, `CinematicSearchField` and `48.dp` expandable session rows. |
+| Personalization | Preserved TasteFusion profile, scoring, spoiler rules and separate correction/reset operations; applied `recommendedContentMaxWidth()`, 56 dp `PersonalizationLink` and `SettingSwitch` rows, qualitative `statusLabel` mapping, 48 dp `PolarityChip` radio semantics with non-color cues, `CinematicSearchField`, `CinematicEmptyState`, neutral `InferredEmptyState`, 48 dp evidence rows with `stateDescription` and `KineticDialog` confirmations. |
+| Watch History | Preserved pagination, grouping, filters, legacy records and deletion; applied `recommendedContentMaxWidth()`, `historyDateLabel` separators, `CinematicSearchField`, `CinematicEmptyState`, `AnimatedVisibility` session details, wrapping `StatRow`, `SessionTimeline` bounds/semantics and `CinematicArtworkFallback`. |
+| You, Account, Settings and Privacy | Preserved routes, auth/sync ownership, preference keys and deletion scopes; grouped `MoreScreen` into 3 sections (`VIEWING`, `ACCOUNT & DATA`, `APP`) with 56 dp rows and neutral `"Signed in"` status, added semantic sync status banner (`liveRegion`), authoritative-vs-derived note, 56 dp `JournalSwitch`, `Column` scroll layout in `FirebaseEmailAuthScreen`, destructive `KineticDialog` and 48 dp selective-deletion rows in `YtieBehaviouralDataControls`, and shared typography/inputs in preference widgets. |
+
+The full native acceptance matrix remains open pending physical-device or healthy-emulator verification. See [Stage F report](STAGE_F_REPORT.md) and [Stage F handoff](STAGE_F_HANDOFF.md).
