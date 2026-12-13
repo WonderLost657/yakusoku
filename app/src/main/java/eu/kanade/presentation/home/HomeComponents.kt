@@ -67,6 +67,8 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import eu.kanade.presentation.entries.anime.components.episodeProgressPresentation
+import eu.kanade.presentation.theme.CinematicArtworkTransitionKey
+import eu.kanade.presentation.theme.CinematicAsyncArtwork
 import eu.kanade.presentation.theme.CinematicErrorState
 import eu.kanade.presentation.theme.CinematicLinearProgressIndicator
 import eu.kanade.presentation.theme.CinematicPrimaryButton
@@ -74,7 +76,10 @@ import eu.kanade.presentation.theme.CinematicRailPlaceholder
 import eu.kanade.presentation.theme.CinematicSectionHeader
 import eu.kanade.presentation.theme.CinematicShimmerBox
 import eu.kanade.presentation.theme.CinematicTokens
+import eu.kanade.presentation.theme.canonicalAnimeTransitionKey
 import eu.kanade.presentation.theme.cinematicMotionEnabled
+import eu.kanade.presentation.theme.cinematicPressFeedback
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import eu.kanade.tachiyomi.ui.home.ContinueWatchingItem
 import eu.kanade.tachiyomi.ui.home.HomeMediaItem
 import tachiyomi.i18n.MR
@@ -382,18 +387,26 @@ fun ContinueWatchingCard(
     onLongClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
+    val pressSource = remember { MutableInteractionSource() }
     val clickModifier = if (onLongClick != null) {
         Modifier.combinedClickable(
+            interactionSource = pressSource,
+            indication = androidx.compose.foundation.LocalIndication.current,
             onClick = onClick,
             onLongClick = onLongClick,
         )
     } else {
-        Modifier.clickable(onClick = onClick)
+        Modifier.clickable(
+            interactionSource = pressSource,
+            indication = androidx.compose.foundation.LocalIndication.current,
+            onClick = onClick,
+        )
     }
 
     Column(
         modifier = modifier
             .width(CinematicTokens.ContinueWatchingWidth)
+            .cinematicPressFeedback(pressSource)
             .then(clickModifier),
     ) {
         Box(
@@ -403,11 +416,13 @@ fun ContinueWatchingCard(
                 .clip(CinematicTokens.ShapePoster)
                 .background(CinematicTokens.Surface),
         ) {
-            AsyncImage(
+            CinematicAsyncArtwork(
+                transitionKey = CinematicArtworkTransitionKey(item.animeId),
                 model = item.coverData,
+                title = item.animeTitle,
+                aspectRatio = 16f / 9f,
+                shape = CinematicTokens.ShapePoster,
                 contentDescription = null,
-                contentScale = ContentScale.Crop,
-                filterQuality = FilterQuality.Medium,
                 modifier = Modifier.fillMaxSize(),
             )
             CinematicLinearProgressIndicator(
@@ -506,20 +521,15 @@ fun PickedForYourTasteSection(
                         }
                     },
             ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .aspectRatio(3f / 4f)
-                        .clip(CinematicTokens.ShapePoster)
-                        .background(CinematicTokens.Surface),
-                ) {
-                    AsyncImage(
-                        model = spotlight.coverUrl,
-                        contentDescription = spotlight.title,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                }
+                CinematicAsyncArtwork(
+                    transitionKey = canonicalAnimeTransitionKey(spotlight.localAnimeId, spotlight.anilistId?.toLong(), spotlight.id),
+                    model = spotlight.coverUrl,
+                    title = spotlight.title,
+                    aspectRatio = 3f / 4f,
+                    shape = CinematicTokens.ShapePoster,
+                    contentDescription = spotlight.title,
+                    modifier = Modifier.fillMaxWidth(),
+                )
                 Text(
                     text = spotlight.title,
                     style = CinematicTokens.LabelLargeStyle,
@@ -581,20 +591,17 @@ fun PickedForYourTasteSection(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
-                            Box(
+                            CinematicAsyncArtwork(
+                                transitionKey = canonicalAnimeTransitionKey(item.localAnimeId, item.anilistId?.toLong(), item.id),
+                                model = item.coverUrl,
+                                title = item.title,
+                                aspectRatio = 3f / 4f,
+                                shape = CinematicTokens.ShapeXSmall,
+                                contentDescription = item.title,
                                 modifier = Modifier
                                     .width(48.dp)
-                                    .height(64.dp)
-                                    .clip(CinematicTokens.ShapeXSmall)
-                                    .background(CinematicTokens.ElevatedSurface),
-                            ) {
-                                AsyncImage(
-                                    model = item.coverUrl,
-                                    contentDescription = item.title,
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier.fillMaxSize(),
-                                )
-                            }
+                                    .height(64.dp),
+                            )
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = item.title,
@@ -724,19 +731,15 @@ fun NewEpisodesSection(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(48.dp)
-                            .clip(CinematicTokens.ShapePoster)
-                            .background(CinematicTokens.ElevatedSurface),
-                    ) {
-                        AsyncImage(
-                            model = item.coverUrl,
-                            contentDescription = item.title,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize(),
-                        )
-                    }
+                    CinematicAsyncArtwork(
+                        transitionKey = canonicalAnimeTransitionKey(item.localAnimeId, item.anilistId?.toLong(), item.id),
+                        model = item.coverUrl,
+                        title = item.title,
+                        aspectRatio = 1f,
+                        shape = CinematicTokens.ShapePoster,
+                        contentDescription = item.title,
+                        modifier = Modifier.size(48.dp),
+                    )
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = item.title,

@@ -21,9 +21,17 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.unit.Dp
+import mihon.core.designsystem.utils.recommendedContentMaxWidth
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.receiveAsFlow
+import eu.kanade.presentation.theme.cinematicMotionEnabled
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.outlined.Home
@@ -78,8 +86,10 @@ data object HomeTab : Tab {
             )
         }
 
+    private val scrollToTopEvent = Channel<Unit>(Channel.CONFLATED)
+
     override suspend fun onReselect(navigator: Navigator) {
-        // Scroll to top or refresh
+        scrollToTopEvent.trySend(Unit)
     }
 
     @Composable
@@ -113,6 +123,20 @@ data object HomeTab : Tab {
             }
         }
         val scrollState = rememberLazyListState()
+        val motionEnabled = cinematicMotionEnabled()
+        LaunchedEffect(Unit) {
+            scrollToTopEvent.receiveAsFlow().collect {
+                if (scrollState.firstVisibleItemIndex > 0 || scrollState.firstVisibleItemScrollOffset > 0) {
+                    if (motionEnabled) scrollState.animateScrollToItem(0) else scrollState.scrollToItem(0)
+                }
+            }
+        }
+        val maxWidth = recommendedContentMaxWidth()
+        val constrainedModifier = if (maxWidth != Dp.Unspecified) {
+            Modifier.widthIn(max = maxWidth).fillMaxWidth()
+        } else {
+            Modifier.fillMaxWidth()
+        }
         val hasResumeItems = state.continueWatching.isNotEmpty()
         val hasFeaturedAnime = state.heroItem != null || state.spotlight.isNotEmpty()
         var previousHasFeaturedAnime by remember { mutableStateOf(hasFeaturedAnime) }
@@ -200,38 +224,44 @@ data object HomeTab : Tab {
                             // 2. Continue Watching
                             if (hasResumeItems) {
                                 item(key = "continue_watching") {
-                                    ContinueWatchingRail(
-                                        items = state.continueWatching,
-                                        onItemClick = { item ->
-                                            screenModel.openAnimeDetails(item.animeId, navigator)
-                                        },
-                                        onResumeClick = { item ->
-                                            screenModel.resumePlayback(item, context, navigator)
-                                        },
-                                        onLongClick = { item ->
-                                            screenModel.openAnimeDetails(item.animeId, navigator)
-                                        },
-                                    )
+                                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+                                        ContinueWatchingRail(
+                                            items = state.continueWatching,
+                                            onItemClick = { item ->
+                                                screenModel.openAnimeDetails(item.animeId, navigator)
+                                            },
+                                            onResumeClick = { item ->
+                                                screenModel.resumePlayback(item, context, navigator)
+                                            },
+                                            onLongClick = { item ->
+                                                screenModel.openAnimeDetails(item.animeId, navigator)
+                                            },
+                                            modifier = constrainedModifier,
+                                        )
+                                    }
                                 }
                             }
 
                             // 3. Picked for your taste (Asymmetric editorial spotlight)
                             if (state.recommended.isNotEmpty()) {
                                 item(key = "recommended") {
-                                    PickedForYourTasteSection(
-                                        title = if (state.isPersonalizedRecommendation) "Picked for your taste" else "Recommended for you",
-                                        items = state.recommended,
-                                        showReasons = showPersonalizedReasons,
-                                        onItemClick = { item ->
-                                            screenModel.onRecommendationItemSelected(item, null, navigator)
-                                        },
-                                        onItemDisplayed = { item, index ->
-                                            screenModel.onRecommendationItemDisplayed(item, index)
-                                        },
-                                        onItemClickWithIndex = { item, index ->
-                                            screenModel.onRecommendationItemSelected(item, index, navigator)
-                                        },
-                                    )
+                                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+                                        PickedForYourTasteSection(
+                                            title = if (state.isPersonalizedRecommendation) "Picked for your taste" else "Recommended for you",
+                                            items = state.recommended,
+                                            showReasons = showPersonalizedReasons,
+                                            onItemClick = { item ->
+                                                screenModel.onRecommendationItemSelected(item, null, navigator)
+                                            },
+                                            onItemDisplayed = { item, index ->
+                                                screenModel.onRecommendationItemDisplayed(item, index)
+                                            },
+                                            onItemClickWithIndex = { item, index ->
+                                                screenModel.onRecommendationItemSelected(item, index, navigator)
+                                            },
+                                            modifier = constrainedModifier,
+                                        )
+                                    }
                                 }
                             }
 
@@ -239,26 +269,32 @@ data object HomeTab : Tab {
                             val seasonalItems = state.trending.ifEmpty { state.popular }
                             if (seasonalItems.isNotEmpty()) {
                                 item(key = "seasonal_highlights") {
-                                    AnimeContentRail(
-                                        title = "Seasonal highlights",
-                                        items = seasonalItems,
-                                        onItemClick = { item ->
-                                            screenModel.resolveAndOpenAnime(item, navigator)
-                                        },
-                                    )
+                                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+                                        AnimeContentRail(
+                                            title = "Seasonal highlights",
+                                            items = seasonalItems,
+                                            onItemClick = { item ->
+                                                screenModel.resolveAndOpenAnime(item, navigator)
+                                            },
+                                            modifier = constrainedModifier,
+                                        )
+                                    }
                                 }
                             }
 
                             // 5. New episodes (Compact #14171D rows)
                             if (state.newReleases.isNotEmpty()) {
                                 item(key = "new_episodes") {
-                                    NewEpisodesSection(
-                                        title = "New episodes",
-                                        items = state.newReleases,
-                                        onItemClick = { item ->
-                                            screenModel.resolveAndOpenAnime(item, navigator)
-                                        },
-                                    )
+                                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+                                        NewEpisodesSection(
+                                            title = "New episodes",
+                                            items = state.newReleases,
+                                            onItemClick = { item ->
+                                                screenModel.resolveAndOpenAnime(item, navigator)
+                                            },
+                                            modifier = constrainedModifier,
+                                        )
+                                    }
                                 }
                             }
                         }

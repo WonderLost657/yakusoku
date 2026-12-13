@@ -17,6 +17,8 @@
 package eu.kanade.presentation.search
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
@@ -73,12 +75,15 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import eu.kanade.presentation.home.AnimeCatalogCard
+import eu.kanade.presentation.theme.CinematicAsyncArtwork
 import eu.kanade.presentation.theme.CinematicGenreChip
 import eu.kanade.presentation.theme.CinematicPrimaryButton
 import eu.kanade.presentation.theme.CinematicSecondaryButton
 import eu.kanade.presentation.theme.CinematicShimmerBox
 import eu.kanade.presentation.theme.CinematicTextButton
 import eu.kanade.presentation.theme.CinematicTokens
+import eu.kanade.presentation.theme.canonicalAnimeTransitionKey
+import eu.kanade.presentation.theme.cinematicMotionEnabled
 import eu.kanade.tachiyomi.ui.home.HomeMediaItem
 import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.presentation.core.i18n.stringResource
@@ -173,10 +178,11 @@ fun SearchInputField(
                 )
             }
 
+            val motionEnabled = cinematicMotionEnabled()
             AnimatedVisibility(
                 visible = query.isNotEmpty(),
-                enter = fadeIn(),
-                exit = fadeOut(),
+                enter = if (motionEnabled) fadeIn(CinematicTokens.selectionFeedbackTween()) else EnterTransition.None,
+                exit = if (motionEnabled) fadeOut(CinematicTokens.selectionFeedbackTween()) else ExitTransition.None,
             ) {
                 IconButton(
                     onClick = { onQueryChange("") },
@@ -280,20 +286,15 @@ fun SearchResultRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Box(
-            modifier = Modifier
-                .width(56.dp)
-                .aspectRatio(CinematicTokens.PosterAspectRatio)
-                .clip(CinematicTokens.ShapePoster)
-                .background(CinematicTokens.Surface),
-        ) {
-            AsyncImage(
-                model = item.coverUrl,
-                contentDescription = item.title,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize(),
-            )
-        }
+        CinematicAsyncArtwork(
+            transitionKey = canonicalAnimeTransitionKey(item.localAnimeId, item.anilistId?.toLong(), item.id),
+            model = item.coverUrl,
+            title = item.title,
+            aspectRatio = CinematicTokens.PosterAspectRatio,
+            shape = CinematicTokens.ShapePoster,
+            contentDescription = item.title,
+            modifier = Modifier.width(56.dp),
+        )
 
         Column(modifier = Modifier.weight(1f)) {
             Text(

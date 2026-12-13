@@ -39,7 +39,11 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.ui.unit.Dp
+import mihon.core.designsystem.utils.recommendedContentMaxWidth
+import eu.kanade.presentation.theme.CinematicTextButton
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -127,11 +131,18 @@ data class SearchTab(
             recentPreference.set(Json.encodeToString(recentQueries))
         }
 
-        Column(
+        val maxWidth = recommendedContentMaxWidth()
+        Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(CinematicTokens.Canvas)
                 .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)),
+            contentAlignment = Alignment.TopCenter,
+        ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .then(if (maxWidth != Dp.Unspecified) Modifier.widthIn(max = maxWidth) else Modifier),
         ) {
             SearchInputField(
                 query = state.query,
@@ -223,19 +234,14 @@ data class SearchTab(
                             style = CinematicTokens.LabelMediumStyle,
                             color = CinematicTokens.TextSecondary,
                         )
-                        TextButton(
+                        CinematicTextButton(
+                            text = "Clear",
                             onClick = {
                                 recentQueries = emptyList()
                                 recentPreference.set("[]")
                             },
-                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp),
-                        ) {
-                            Text(
-                                text = "Clear",
-                                style = CinematicTokens.LabelMediumStyle,
-                                color = CinematicTokens.AccentGold,
-                            )
-                        }
+                            contentColor = CinematicTokens.AccentGold,
+                        )
                     }
                     LazyRow(
                         contentPadding = PaddingValues(horizontal = CinematicTokens.OuterMarginPhone),
@@ -247,19 +253,24 @@ data class SearchTab(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
-                                Text(
-                                    text = query,
-                                    style = CinematicTokens.BodyMediumStyle,
-                                    color = CinematicTokens.TextSecondary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
+                                Box(
                                     modifier = Modifier
+                                        .heightIn(min = 48.dp)
                                         .clickable {
                                             screenModel.updateQuery(query)
                                             screenModel.search()
                                         }
-                                        .padding(vertical = 4.dp),
-                                )
+                                        .padding(horizontal = 4.dp),
+                                    contentAlignment = Alignment.CenterStart,
+                                ) {
+                                    Text(
+                                        text = query,
+                                        style = CinematicTokens.BodyMediumStyle,
+                                        color = CinematicTokens.TextSecondary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
                                 if (index < recentQueries.lastIndex) {
                                     Text(
                                         text = "•",
@@ -326,8 +337,8 @@ data class SearchTab(
                     targetState = searchStateKey,
                     transitionSpec = {
                         if (motionEnabled) {
-                            fadeIn(animationSpec = CinematicTokens.fastTween())
-                                .togetherWith(fadeOut(animationSpec = CinematicTokens.fastTween()))
+                            fadeIn(animationSpec = CinematicTokens.tabEnterTween())
+                                .togetherWith(fadeOut(animationSpec = CinematicTokens.tabExitTween()))
                         } else {
                             EnterTransition.None.togetherWith(ExitTransition.None)
                         }
@@ -373,6 +384,7 @@ data class SearchTab(
                     }
                 }
             }
+        }
         }
 
         if (state.isFilterSheetOpen) {

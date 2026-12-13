@@ -1613,10 +1613,10 @@ fun AnimeSourcePicker(
         ModalBottomSheet(
             onDismissRequest = { sheetOpen = false },
             sheetState = sheetState,
-            shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
+            shape = eu.kanade.presentation.theme.CinematicTokens.ShapeSheetV2,
             containerColor = eu.kanade.presentation.theme.CinematicTokens.Surface,
             contentColor = eu.kanade.presentation.theme.CinematicTokens.TextPrimary,
-            scrimColor = eu.kanade.presentation.theme.CinematicTokens.Canvas.copy(alpha = 0.75f),
+            scrimColor = eu.kanade.presentation.theme.CinematicTokens.Scrim,
             dragHandle = { eu.kanade.presentation.theme.CinematicBottomSheetDragHandle() },
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {

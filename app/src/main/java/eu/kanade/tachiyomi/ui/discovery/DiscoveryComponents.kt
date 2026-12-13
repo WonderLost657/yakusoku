@@ -16,10 +16,15 @@
 
 package eu.kanade.tachiyomi.ui.discovery
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -63,6 +68,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -70,12 +76,17 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import eu.kanade.presentation.home.AnimeCatalogCard
+import eu.kanade.presentation.theme.CinematicAsyncArtwork
 import eu.kanade.presentation.theme.CinematicCircularProgressIndicator
 import eu.kanade.presentation.theme.CinematicArtworkFallback
+import eu.kanade.presentation.theme.CinematicFilterChip
 import eu.kanade.presentation.theme.CinematicPosterPlaceholder
 import eu.kanade.presentation.theme.CinematicShimmerBox
 import eu.kanade.presentation.theme.CinematicTokens
+import eu.kanade.presentation.theme.canonicalAnimeTransitionKey
+import eu.kanade.presentation.theme.cinematicMotionEnabled
 import eu.kanade.tachiyomi.ui.home.HomeMediaItem
+import mihon.core.designsystem.utils.isExpandedWidthWindow
 import java.util.Calendar
 
 @Composable
@@ -84,20 +95,35 @@ fun DiscoveryCategoryChipsRow(
     onCategorySelected: (DiscoveryCategory) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val motionEnabled = cinematicMotionEnabled()
     Column(modifier = modifier.fillMaxWidth()) {
         LazyRow(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().selectableGroup(),
             contentPadding = PaddingValues(horizontal = CinematicTokens.OuterMarginPhone),
             horizontalArrangement = Arrangement.spacedBy(24.dp),
         ) {
             items(DiscoveryCategory.values()) { category ->
                 val isSelected = category == selectedCategory
+                val labelColor by animateColorAsState(
+                    targetValue = if (isSelected) CinematicTokens.AccentGoldText else CinematicTokens.TextSecondary,
+                    animationSpec = if (motionEnabled) CinematicTokens.selectionFeedbackTween() else snap(),
+                    label = "discoveryCategoryColor",
+                )
+                val indicatorWidth by animateDpAsState(
+                    targetValue = if (isSelected) 48.dp else 0.dp,
+                    animationSpec = if (motionEnabled) CinematicTokens.selectionFeedbackTween() else snap(),
+                    label = "discoveryCategoryIndicator",
+                )
                 Column(
                     modifier = Modifier
-                        .clickable { onCategorySelected(category) }
+                        .selectable(
+                            selected = isSelected,
+                            role = Role.Tab,
+                            onClick = { onCategorySelected(category) },
+                        )
                         .heightIn(min = 48.dp)
                         .semantics {
-                            role = Role.Tab
+                            selected = isSelected
                             contentDescription =
                                 "${category.displayName} category, ${if (isSelected) "selected" else "not selected"}"
                         },
@@ -105,13 +131,15 @@ fun DiscoveryCategoryChipsRow(
                 ) {
                     Text(
                         text = category.displayName,
-                        style = CinematicTokens.LabelLargeStyle,
-                        color = if (isSelected) CinematicTokens.AccentGoldText else CinematicTokens.TextSecondary,
+                        style = CinematicTokens.LabelLargeStyle.copy(
+                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                        ),
+                        color = labelColor,
                         modifier = Modifier.padding(vertical = 12.dp),
                     )
                     Box(
                         modifier = Modifier
-                            .width(48.dp)
+                            .width(indicatorWidth)
                             .height(2.dp)
                             .background(if (isSelected) CinematicTokens.AccentGold else Color.Transparent),
                     )
@@ -210,31 +238,13 @@ private fun SubFilterChip(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Surface(
-        modifier = modifier
-            .clip(CinematicTokens.ShapeSmall)
-            .clickable(onClick = onClick)
-            .heightIn(min = 48.dp)
-            .semantics {
-                role = Role.Button
-                contentDescription = "$label filter, ${if (selected) "active" else "inactive"}"
-            },
+    CinematicFilterChip(
+        selected = selected,
+        onClick = onClick,
+        label = label,
+        modifier = modifier,
         shape = CinematicTokens.ShapeSmall,
-        color = CinematicTokens.Surface,
-        border = BorderStroke(
-            1.dp,
-            if (selected) CinematicTokens.AccentGold else CinematicTokens.Divider,
-        ),
-    ) {
-        Text(
-            text = label,
-            style = CinematicTokens.LabelMediumStyle.copy(
-                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                color = if (selected) CinematicTokens.AccentGoldText else CinematicTokens.TextSecondary,
-            ),
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-        )
-    }
+    )
 }
 
 /**
@@ -283,27 +293,17 @@ fun ExploreEditorialFeed(
                         .fillMaxWidth()
                         .clickable { onItemClick(spotlightItem) },
                 ) {
-                    Box(
+                    CinematicAsyncArtwork(
+                        transitionKey = canonicalAnimeTransitionKey(spotlightItem.localAnimeId, spotlightItem.anilistId?.toLong(), spotlightItem.id),
+                        model = spotlightItem.bannerUrl ?: spotlightItem.coverUrl,
+                        title = spotlightItem.title,
+                        aspectRatio = 16f / 9f,
+                        shape = CinematicTokens.ShapePoster,
+                        contentDescription = spotlightItem.title,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .aspectRatio(16f / 9f)
-                            .clip(CinematicTokens.ShapePoster)
-                            .border(1.dp, CinematicTokens.Divider, CinematicTokens.ShapePoster)
-                            .background(CinematicTokens.Surface),
-                    ) {
-                        CinematicArtworkFallback(
-                            title = spotlightItem.title,
-                            modifier = Modifier.fillMaxSize().clearAndSetSemantics {},
-                            aspectRatio = 16f / 9f,
-                            shape = CinematicTokens.ShapePoster,
-                        )
-                        AsyncImage(
-                            model = spotlightItem.bannerUrl ?: spotlightItem.coverUrl,
-                            contentDescription = spotlightItem.title,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize(),
-                        )
-                    }
+                            .border(1.dp, CinematicTokens.Divider, CinematicTokens.ShapePoster),
+                    )
                     Text(
                         text = spotlightItem.title,
                         style = CinematicTokens.SectionHeadingStyle,
@@ -393,19 +393,21 @@ fun ExploreEditorialFeed(
             }
         }
 
-        // 3. Taste-Matched 3-Column 2:3 Poster Grid
+        // 3. Taste-Matched 2:3 Poster Grid (3 columns compact, 6 columns expanded)
         if (tasteMatches.isNotEmpty()) {
             item(key = "explore_taste_grid") {
+                val columns = if (isExpandedWidthWindow()) 6 else 3
+                val gutter = if (isExpandedWidthWindow()) CinematicTokens.GridGutterExpanded else CinematicTokens.GridGutterCompact
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(
                         text = if (isPersonalized) "Matches your taste" else "Curated picks",
                         style = CinematicTokens.SectionHeadingStyle,
                         color = CinematicTokens.TextPrimary,
                     )
-                    tasteMatches.chunked(3).forEach { rowItems ->
+                    tasteMatches.chunked(columns).forEach { rowItems ->
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(gutter),
                         ) {
                             rowItems.forEach { item ->
                                 LaunchedEffect(item.id) {
@@ -416,26 +418,17 @@ fun ExploreEditorialFeed(
                                         .weight(1f)
                                         .clickable { onItemClick(item) },
                                 ) {
-                                    Box(
+                                    CinematicAsyncArtwork(
+                                        transitionKey = canonicalAnimeTransitionKey(item.localAnimeId, item.anilistId?.toLong(), item.id),
+                                        model = item.coverUrl,
+                                        title = item.title,
+                                        aspectRatio = CinematicTokens.PosterAspectRatio,
+                                        shape = CinematicTokens.ShapePoster,
+                                        contentDescription = item.title,
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .aspectRatio(CinematicTokens.PosterAspectRatio)
-                                            .clip(CinematicTokens.ShapePoster)
-                                            .border(1.dp, CinematicTokens.Divider, CinematicTokens.ShapePoster)
-                                            .background(CinematicTokens.Surface),
-                                    ) {
-                                        CinematicArtworkFallback(
-                                            title = item.title,
-                                            modifier = Modifier.fillMaxSize().clearAndSetSemantics {},
-                                            aspectRatio = CinematicTokens.PosterAspectRatio,
-                                        )
-                                        AsyncImage(
-                                            model = item.coverUrl,
-                                            contentDescription = item.title,
-                                            contentScale = ContentScale.Crop,
-                                            modifier = Modifier.fillMaxSize(),
-                                        )
-                                    }
+                                            .border(1.dp, CinematicTokens.Divider, CinematicTokens.ShapePoster),
+                                    )
                                     Text(
                                         text = item.title,
                                         style = CinematicTokens.LabelMediumStyle,
@@ -458,7 +451,7 @@ fun ExploreEditorialFeed(
                                     }
                                 }
                             }
-                            repeat(3 - rowItems.size) {
+                            repeat(columns - rowItems.size) {
                                 Spacer(modifier = Modifier.weight(1f))
                             }
                         }
@@ -497,27 +490,17 @@ fun ExploreEditorialFeed(
                                 textAlign = TextAlign.Center,
                                 modifier = Modifier.width(20.dp),
                             )
-                            Box(
+                            CinematicAsyncArtwork(
+                                transitionKey = canonicalAnimeTransitionKey(item.localAnimeId, item.anilistId?.toLong(), item.id),
+                                model = item.coverUrl,
+                                title = item.title,
+                                aspectRatio = 3f / 4f,
+                                shape = CinematicTokens.ShapeXSmall,
+                                contentDescription = item.title,
                                 modifier = Modifier
                                     .width(48.dp)
-                                    .aspectRatio(3f / 4f)
-                                    .clip(CinematicTokens.ShapeXSmall)
-                                    .border(1.dp, CinematicTokens.Divider, CinematicTokens.ShapeXSmall)
-                                    .background(CinematicTokens.Surface),
-                            ) {
-                                CinematicArtworkFallback(
-                                    title = item.title,
-                                    modifier = Modifier.fillMaxSize().clearAndSetSemantics {},
-                                    aspectRatio = 3f / 4f,
-                                    shape = CinematicTokens.ShapeXSmall,
-                                )
-                                AsyncImage(
-                                    model = item.coverUrl,
-                                    contentDescription = item.title,
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier.fillMaxSize(),
-                                )
-                            }
+                                    .border(1.dp, CinematicTokens.Divider, CinematicTokens.ShapeXSmall),
+                            )
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = item.title,
@@ -581,11 +564,12 @@ fun DiscoveryAdaptiveGrid(
         }
     }
 
+    val gutter = if (isExpandedWidthWindow()) CinematicTokens.GridGutterExpanded else CinematicTokens.GridGutterCompact
     LazyVerticalGrid(
         columns = GridCells.Adaptive(minSize = 112.dp),
         state = gridState,
         contentPadding = contentPadding,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(gutter),
         verticalArrangement = Arrangement.spacedBy(16.dp),
         modifier = modifier.fillMaxSize(),
     ) {

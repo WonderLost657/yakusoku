@@ -447,4 +447,95 @@ class CinematicMotionInteractionTest {
         compose.mainClock.autoAdvance = true
     }
 
+    @Test fun exitingDestinationDoesNotInterceptPointerInput() {
+        var outgoingClicks = 0
+        val tabA = object : Tab {
+            override val key = "outgoing"
+            override val options: TabOptions @Composable get() = remember { TabOptions(0u, "Outgoing", null) }
+            @Composable override fun Content() {
+                val tabs = LocalTabNavigator.current
+                Box(Modifier.fillMaxSize()) {
+                    Button(
+                        onClick = { outgoingClicks++ },
+                        modifier = Modifier.size(160.dp).testTag("outgoing-button"),
+                    ) { Text("Outgoing action") }
+                    Button(
+                        onClick = {
+                            tabs.current = object : Tab {
+                                override val key = "incoming"
+                                override val options: TabOptions @Composable get() = remember { TabOptions(1u, "Incoming", null) }
+                                @Composable override fun Content() {
+                                    // Transparent non-clickable overlay covering the same region
+                                    Box(Modifier.fillMaxSize().testTag("incoming-surface"))
+                                }
+                            }
+                        },
+                        modifier = Modifier.offset(y = 200.dp),
+                    ) { Text("Switch to incoming") }
+                }
+            }
+        }
+        compose.setContent {
+            MaterialTheme {
+                TabNavigator(tabA) { tabs -> CinematicTabContent(tabs) }
+            }
+        }
+        compose.mainClock.autoAdvance = false
+        compose.onNodeWithText("Switch to incoming").performClick()
+        compose.mainClock.advanceTimeBy(40)
+        // Tap where the outgoing button sat while the transition is still mid-flight.
+        compose.onNodeWithTag("incoming-surface").performTouchInput {
+            click(androidx.compose.ui.geometry.Offset(80f, 80f))
+        }
+        compose.mainClock.advanceTimeBy(400)
+        compose.runOnIdle { assertEquals(0, outgoingClicks) }
+        compose.mainClock.autoAdvance = true
+    }
+
+    @Test fun ordinaryCardActionDoesNotVibrateWhileLongPressMay() {
+        var hapticCalls = 0
+        var clicks = 0
+        val spyHaptic = object : androidx.compose.ui.hapticfeedback.HapticFeedback {
+            override fun performHapticFeedback(hapticFeedbackType: androidx.compose.ui.hapticfeedback.HapticFeedbackType) {
+                hapticCalls++
+            }
+        }
+        compose.setContent {
+            MaterialTheme {
+                CompositionLocalProvider(androidx.compose.ui.platform.LocalHapticFeedback provides spyHaptic) {
+                    Box(
+                        Modifier
+                            .size(120.dp)
+                            .cinematicCardAction("Anime card", onClick = { clicks++ }),
+                    )
+                }
+            }
+        }
+        compose.onNodeWithContentDescription("Anime card").performClick()
+        compose.runOnIdle {
+            assertEquals(1, clicks)
+            assertEquals(0, hapticCalls)
+        }
+    }
+
+    @Test fun kineticDialogDestructiveConfirmMeetsTouchTargetUnderReducedMotion() {
+        var confirmed = 0
+        compose.setContent {
+            TachiyomiPreviewTheme(isDark = true) {
+                CompositionLocalProvider(LocalCinematicReducedMotion provides true) {
+                    KineticDialog(
+                        onDismissRequest = {},
+                        title = "Delete history?",
+                        message = "This cannot be undone.",
+                        confirmText = "Delete",
+                        onConfirm = { confirmed++ },
+                        isDestructive = true,
+                    )
+                }
+            }
+        }
+        compose.onNodeWithText("Delete").assertHeightIsAtLeast(48.dp).performClick()
+        compose.runOnIdle { assertEquals(1, confirmed) }
+    }
+
 }

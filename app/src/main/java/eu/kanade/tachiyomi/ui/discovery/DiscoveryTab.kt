@@ -38,7 +38,10 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.ui.unit.Dp
+import mihon.core.designsystem.utils.recommendedContentMaxWidth
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.outlined.Explore
@@ -108,10 +111,17 @@ data object DiscoveryTab : Tab {
                 enabled = !state.isLoading,
                 onRefresh = { screenModel.refresh() },
             ) {
-                Column(
+                val maxWidth = recommendedContentMaxWidth()
+                Box(
                     modifier = Modifier
                         .fillMaxSize()
                         .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)),
+                    contentAlignment = Alignment.TopCenter,
+                ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .then(if (maxWidth != Dp.Unspecified) Modifier.widthIn(max = maxWidth) else Modifier),
                 ) {
                     Row(
                         modifier = Modifier
@@ -141,7 +151,7 @@ data object DiscoveryTab : Tab {
                             .fillMaxWidth()
                             .padding(horizontal = CinematicTokens.OuterMarginPhone)
                             .padding(bottom = 8.dp)
-                            .heightIn(min = 44.dp),
+                            .heightIn(min = 48.dp),
                     ) {
                         Row(
                             modifier = Modifier.padding(start = 14.dp, end = 4.dp),
@@ -162,7 +172,7 @@ data object DiscoveryTab : Tab {
                             )
                             IconButton(
                                 onClick = { navigator.push(SearchTab()) },
-                                modifier = Modifier.size(44.dp),
+                                modifier = Modifier.size(48.dp),
                             ) {
                                 Icon(
                                     imageVector = Icons.Outlined.Tune,
@@ -199,8 +209,8 @@ data object DiscoveryTab : Tab {
                         targetState = state.selectedCategory,
                         transitionSpec = {
                             if (motionEnabled) {
-                                fadeIn(animationSpec = CinematicTokens.fastTween())
-                                    .togetherWith(fadeOut(animationSpec = CinematicTokens.fastTween()))
+                                fadeIn(animationSpec = CinematicTokens.tabEnterTween())
+                                    .togetherWith(fadeOut(animationSpec = CinematicTokens.tabExitTween()))
                             } else {
                                 EnterTransition.None.togetherWith(ExitTransition.None)
                             }
@@ -279,6 +289,7 @@ data object DiscoveryTab : Tab {
                             }
                         }
                     }
+                }
                 }
             }
         }

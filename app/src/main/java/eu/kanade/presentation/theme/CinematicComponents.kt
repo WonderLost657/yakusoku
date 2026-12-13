@@ -16,8 +16,12 @@
 
 package eu.kanade.presentation.theme
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -35,6 +39,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
@@ -79,17 +84,23 @@ import androidx.compose.material3.TextFieldColors
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -99,10 +110,15 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import coil3.compose.rememberAsyncImagePainter
+import coil3.decode.DataSource
+import coil3.request.ImageRequest
+import coil3.request.crossfade
 
 // =============================================================================
 // 1. Primary & Secondary Buttons
@@ -832,11 +848,25 @@ fun CinematicDialogContainer(
 @Composable
 fun KineticDialogSurface(
     modifier: Modifier = Modifier,
-    shape: Shape = RoundedCornerShape(16.dp),
+    shape: Shape = CinematicTokens.ShapeDialog,
     content: @Composable () -> Unit,
 ) {
+    val motionEnabled = cinematicMotionEnabled()
+    val progress = remember { Animatable(if (motionEnabled) 0f else 1f) }
+    LaunchedEffect(motionEnabled) {
+        if (motionEnabled && progress.value < 1f) {
+            progress.animateTo(1f, CinematicTokens.dialogTween())
+        } else if (!motionEnabled) {
+            progress.snapTo(1f)
+        }
+    }
+    val scale = 0.98f + (0.02f * progress.value)
     Surface(
-        modifier = modifier,
+        modifier = modifier.graphicsLayer {
+            alpha = progress.value
+            scaleX = scale
+            scaleY = scale
+        },
         shape = shape,
         color = CinematicTokens.Surface,
         border = BorderStroke(1.dp, CinematicTokens.Divider),
@@ -952,15 +982,25 @@ fun KineticDialog(
                     }
                     if (confirmText != null && onConfirm != null) {
                         if (isDestructive) {
+                            val destructiveSource = remember { MutableInteractionSource() }
                             OutlinedButton(
+                                interactionSource = destructiveSource,
                                 onClick = onConfirm,
                                 enabled = confirmEnabled,
                                 shape = CinematicTokens.ShapeMedium,
-                                border = BorderStroke(1.dp, CinematicTokens.Divider),
-                                colors = ButtonDefaults.outlinedButtonColors(
-                                    containerColor = CinematicTokens.ElevatedSurface,
-                                    contentColor = CinematicTokens.Error,
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (confirmEnabled) CinematicTokens.Error.copy(alpha = 0.45f) else CinematicTokens.Divider,
                                 ),
+                                colors = ButtonDefaults.outlinedButtonColors(
+                                    containerColor = CinematicTokens.ErrorContainer,
+                                    contentColor = CinematicTokens.Error,
+                                    disabledContainerColor = CinematicTokens.Surface,
+                                    disabledContentColor = CinematicTokens.TextSecondary.copy(alpha = 0.5f),
+                                ),
+                                modifier = Modifier
+                                    .cinematicPressFeedback(destructiveSource, confirmEnabled)
+                                    .sizeIn(minHeight = CinematicTokens.ControlTouchTarget),
                             ) {
                                 Text(
                                     text = confirmText,
@@ -987,7 +1027,7 @@ fun KineticDialog(
 @Composable
 fun CinematicModalSheetSurface(
     modifier: Modifier = Modifier,
-    shape: Shape = CinematicTokens.ShapeSheet,
+    shape: Shape = CinematicTokens.ShapeSheetV2,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Surface(
@@ -1199,12 +1239,13 @@ fun CinematicGenreChip(
     val textColor = if (selected) CinematicTokens.AccentGoldText else CinematicTokens.TextSecondary
 
     val baseModifier = modifier
+        .then(if (onClick != null) Modifier.heightIn(min = CinematicTokens.ControlTouchTarget) else Modifier)
         .clip(CinematicTokens.ShapePill)
         .background(containerColor)
         .border(BorderStroke(1.dp, borderColor), CinematicTokens.ShapePill)
 
     val finalModifier = if (onClick != null) {
-        baseModifier.clickable(onClick = onClick)
+        baseModifier.clickable(role = Role.Button, onClick = onClick)
     } else {
         baseModifier
     }
@@ -1598,26 +1639,128 @@ fun CinematicArtworkFallback(
 /** Stable transition identity. Never derive this key from artwork URL or load order. */
 data class CinematicArtworkTransitionKey(val canonicalAnimeId: Long)
 
+fun canonicalAnimeTransitionKey(
+    localAnimeId: Long?,
+    mediaId: Long? = null,
+    fallbackKey: String? = null,
+): CinematicArtworkTransitionKey {
+    val id = when {
+        localAnimeId != null && localAnimeId > 0L -> localAnimeId
+        mediaId != null && mediaId > 0L -> -mediaId
+        !fallbackKey.isNullOrBlank() -> fallbackKey.hashCode().toLong()
+        else -> 0L
+    }
+    return CinematicArtworkTransitionKey(id)
+}
+
 /** Crossfade fallback for shared artwork when no shared-element scope is available. */
 @Composable
 fun CinematicArtworkTransition(
     key: CinematicArtworkTransitionKey,
     artworkLoaded: Boolean,
     modifier: Modifier = Modifier,
+    snap: Boolean = false,
     fallbackContent: @Composable () -> Unit,
     artworkContent: @Composable () -> Unit,
 ) {
     androidx.compose.animation.Crossfade(
         targetState = key to artworkLoaded,
         modifier = modifier,
-        animationSpec = if (cinematicMotionEnabled()) {
-            androidx.compose.animation.core.tween(CinematicTokens.DurationSharedArtworkMs)
+        animationSpec = if (!snap && cinematicMotionEnabled()) {
+            tween(CinematicTokens.DurationSharedArtworkMs, easing = CinematicTokens.EasingDecelerate)
         } else {
-            androidx.compose.animation.core.snap()
+            snap()
         },
         label = "cinematicArtworkTransition",
     ) { (_, loaded) ->
         if (loaded) artworkContent() else fallbackContent()
+    }
+}
+
+/**
+ * Single-request Coil artwork with canonical-ID crossfade and [CinematicArtworkFallback].
+ * Memory-cached images and reduced-motion states resolve immediately without blank flashes.
+ */
+@Composable
+fun CinematicAsyncArtwork(
+    transitionKey: CinematicArtworkTransitionKey,
+    model: Any?,
+    title: String,
+    modifier: Modifier = Modifier,
+    aspectRatio: Float? = CinematicTokens.PosterAspectRatio,
+    shape: Shape = CinematicTokens.ShapePoster,
+    contentDescription: String? = title,
+    contentScale: ContentScale = ContentScale.Crop,
+    filterQuality: FilterQuality = FilterQuality.Medium,
+) {
+    val context = LocalContext.current
+    val hasModel = model != null && (model !is String || model.isNotBlank())
+    val aspectModifier = if (aspectRatio != null && aspectRatio > 0f) {
+        Modifier.aspectRatio(aspectRatio)
+    } else {
+        Modifier
+    }
+    val fallbackAspect = aspectRatio?.takeIf { it > 0f } ?: CinematicTokens.PosterAspectRatio
+    val fallbackSemantics = if (contentDescription == null) Modifier.clearAndSetSemantics {} else Modifier
+
+    Box(
+        modifier = modifier
+            .then(aspectModifier)
+            .clip(shape)
+            .background(CinematicTokens.Surface),
+    ) {
+        if (!hasModel) {
+            CinematicArtworkFallback(
+                title = title,
+                modifier = Modifier.fillMaxSize().then(fallbackSemantics),
+                aspectRatio = fallbackAspect,
+                shape = shape,
+            )
+        } else {
+            val request = remember(model, context) {
+                (if (model is ImageRequest) model.newBuilder() else ImageRequest.Builder(context).data(model))
+                    .crossfade(false)
+                    .build()
+            }
+            var loaded by remember(transitionKey, request) { mutableStateOf(false) }
+            var fromMemory by remember(transitionKey, request) { mutableStateOf(false) }
+            var failed by remember(transitionKey, request) { mutableStateOf(false) }
+            val painter = rememberAsyncImagePainter(
+                model = request,
+                filterQuality = filterQuality,
+                onSuccess = {
+                    loaded = true
+                    failed = false
+                    fromMemory = it.result.dataSource == DataSource.MEMORY_CACHE
+                },
+                onError = {
+                    loaded = false
+                    failed = true
+                },
+            )
+            CinematicArtworkTransition(
+                key = transitionKey,
+                artworkLoaded = loaded && !failed,
+                snap = fromMemory,
+                modifier = Modifier.fillMaxSize(),
+                fallbackContent = {
+                    CinematicArtworkFallback(
+                        title = title,
+                        modifier = Modifier.fillMaxSize().then(fallbackSemantics),
+                        aspectRatio = fallbackAspect,
+                        shape = shape,
+                    )
+                },
+                artworkContent = {
+                    Image(
+                        painter = painter,
+                        contentDescription = contentDescription,
+                        contentScale = contentScale,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                },
+            )
+        }
     }
 }
 

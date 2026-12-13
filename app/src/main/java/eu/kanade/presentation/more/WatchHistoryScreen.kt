@@ -1240,30 +1240,18 @@ private fun TimelineLegend(color: Color, label: String) {
 
 @Composable
 private fun CoverThumbnail(cover: AnimeCover?, title: String, modifier: Modifier = Modifier) {
-    var loadFailed by remember(cover) { mutableStateOf(false) }
-    if (cover != null && !loadFailed) {
-        Box(
-            modifier = modifier
-                .clip(CinematicTokens.ShapePosterV2)
-                .background(CinematicTokens.ElevatedGraphite),
-            contentAlignment = Alignment.Center,
-        ) {
-            AsyncImage(
-                model = cover,
-                contentDescription = title,
-                contentScale = ContentScale.Crop,
-                onError = { loadFailed = true },
-                modifier = Modifier.fillMaxSize(),
-            )
-        }
-    } else {
-        CinematicArtworkFallback(
-            title = title,
-            modifier = modifier,
-            aspectRatio = 16f / 9f,
-            shape = CinematicTokens.ShapePosterV2,
-        )
-    }
+    eu.kanade.presentation.theme.CinematicAsyncArtwork(
+        transitionKey = eu.kanade.presentation.theme.canonicalAnimeTransitionKey(
+            localAnimeId = cover?.animeId,
+            fallbackKey = title,
+        ),
+        model = cover,
+        title = title,
+        aspectRatio = 16f / 9f,
+        shape = CinematicTokens.ShapePosterV2,
+        contentDescription = title,
+        modifier = modifier,
+    )
 }
 
 @Composable

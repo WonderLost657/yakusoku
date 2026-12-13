@@ -75,13 +75,17 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.core.app.NotificationManagerCompat
 import coil3.compose.AsyncImage
-import eu.kanade.presentation.theme.CinematicDialogContainer
+import eu.kanade.presentation.theme.CinematicAsyncArtwork
 import eu.kanade.presentation.theme.CinematicEmptyState
 import eu.kanade.presentation.theme.CinematicPrimaryButton
 import eu.kanade.presentation.theme.CinematicSecondaryButton
 import eu.kanade.presentation.theme.CinematicSectionHeader
 import eu.kanade.presentation.theme.CinematicShimmerBox
+import eu.kanade.presentation.theme.CinematicTextButton
 import eu.kanade.presentation.theme.CinematicTokens
+import eu.kanade.presentation.theme.KineticDialogSurface
+import eu.kanade.presentation.theme.canonicalAnimeTransitionKey
+import eu.kanade.presentation.theme.cinematicSwitchColors
 import eu.kanade.tachiyomi.ui.schedule.ScheduleDay
 import eu.kanade.tachiyomi.ui.schedule.ScheduleEpisodeItem
 import tachiyomi.i18n.MR
@@ -296,12 +300,14 @@ internal fun ScheduleEpisodeContent(
                     color = CinematicTokens.TextSecondary,
                 )
             }
-            AsyncImage(
+            CinematicAsyncArtwork(
+                transitionKey = canonicalAnimeTransitionKey(localAnimeId = null, mediaId = item.mediaId.toLong(), fallbackKey = item.id.toString()),
                 model = item.coverUrl,
+                title = item.title,
+                aspectRatio = 56f / 84f,
+                shape = CinematicTokens.ShapeSmall,
                 contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.size(56.dp, 84.dp)
-                    .clip(CinematicTokens.ShapeSmall).background(CinematicTokens.Surface),
+                modifier = Modifier.size(56.dp, 84.dp),
             )
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
@@ -364,13 +370,14 @@ fun ScheduleDatePickerDialog(
     )
 
     Dialog(onDismissRequest = onDismissRequest) {
-        CinematicDialogContainer(
+        KineticDialogSurface(
             modifier = Modifier.windowInsetsPadding(WindowInsets.systemBars),
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
                 Text(
                     text = stringResource(AYMR.strings.action_select_date),
-                    style = CinematicTokens.ScreenHeadingStyle.copy(fontSize = 20.sp),
+                    style = CinematicTokens.HeadlineMediumStyle.copy(fontWeight = FontWeight.Bold, fontSize = 18.sp),
+                    color = CinematicTokens.TextPrimary,
                     modifier = Modifier.padding(bottom = 12.dp),
                 )
 
@@ -387,9 +394,10 @@ fun ScheduleDatePickerDialog(
                         .padding(top = 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
                 ) {
-                    CinematicSecondaryButton(
+                    CinematicTextButton(
                         text = stringResource(MR.strings.action_cancel),
                         onClick = onDismissRequest,
+                        contentColor = CinematicTokens.TextSecondary,
                     )
 
                     CinematicPrimaryButton(
@@ -422,27 +430,31 @@ fun ScheduleNotificationDialog(
     }
 
     Dialog(onDismissRequest = onDismissRequest) {
-        CinematicDialogContainer {
+        KineticDialogSurface {
             Column(
-                modifier = Modifier.padding(20.dp),
+                modifier = Modifier.padding(24.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 Text(
                     text = stringResource(AYMR.strings.schedule_notifications_dialog_title),
-                    style = CinematicTokens.ScreenHeadingStyle.copy(fontSize = 20.sp),
+                    style = CinematicTokens.HeadlineMediumStyle.copy(fontWeight = FontWeight.Bold, fontSize = 18.sp),
+                    color = CinematicTokens.TextPrimary,
                 )
 
                 Text(
                     text = stringResource(AYMR.strings.schedule_notifications_dialog_desc),
                     style = CinematicTokens.BodyMediumStyle,
+                    color = CinematicTokens.TextSecondary,
                 )
 
                 // Master toggle switch
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .heightIn(min = CinematicTokens.SettingsRowMinHeight)
                         .clip(CinematicTokens.ShapeMedium)
-                        .background(CinematicTokens.SurfaceContainerHighest)
+                        .background(CinematicTokens.ElevatedGraphite)
+                        .clickable { onToggleNotifications(!notificationsEnabled) }
                         .padding(horizontal = 14.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -450,16 +462,12 @@ fun ScheduleNotificationDialog(
                     Text(
                         text = stringResource(AYMR.strings.pref_airing_notifications),
                         style = CinematicTokens.LabelLargeStyle.copy(fontWeight = FontWeight.SemiBold),
+                        color = CinematicTokens.TextPrimary,
                     )
                     Switch(
                         checked = notificationsEnabled,
                         onCheckedChange = { onToggleNotifications(it) },
-                        colors = SwitchDefaults.colors(
-                            checkedThumbColor = Color.White,
-                            checkedTrackColor = CinematicTokens.PrimaryCoral,
-                            uncheckedThumbColor = CinematicTokens.TextSecondary,
-                            uncheckedTrackColor = CinematicTokens.SurfaceContainer,
-                        ),
+                        colors = cinematicSwitchColors(),
                     )
                 }
 

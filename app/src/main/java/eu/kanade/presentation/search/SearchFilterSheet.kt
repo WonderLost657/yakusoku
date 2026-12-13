@@ -57,6 +57,7 @@ import eu.kanade.presentation.theme.CinematicFilterChip
 import eu.kanade.presentation.theme.CinematicIconButton
 import eu.kanade.presentation.theme.CinematicPrimaryButton
 import eu.kanade.presentation.theme.CinematicSecondaryButton
+import eu.kanade.presentation.theme.CinematicTextButton
 import eu.kanade.presentation.theme.CinematicTokens
 import eu.kanade.tachiyomi.ui.search.AnimeSearchFilters
 import eu.kanade.tachiyomi.ui.search.FilterCategory
@@ -80,11 +81,11 @@ fun SearchFilterSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(CinematicTokens.ShapeSheet)
+                .clip(CinematicTokens.ShapeSheetV2)
                 .border(
                     width = 1.dp,
                     color = CinematicTokens.Divider,
-                    shape = CinematicTokens.ShapeSheet,
+                    shape = CinematicTokens.ShapeSheetV2,
                 )
                 .background(CinematicTokens.Surface)
                 .navigationBarsPadding(),
@@ -129,15 +130,11 @@ fun SearchFilterSheet(
                 }
 
                 if (draftFilters.activeFilterCount > 0) {
-                    TextButton(
+                    CinematicTextButton(
+                        text = "Reset",
                         onClick = { draftFilters = SearchFilterState() },
-                    ) {
-                        Text(
-                            text = "Reset",
-                            color = CinematicTokens.PrimaryCoral,
-                            style = CinematicTokens.LabelMediumStyle,
-                        )
-                    }
+                        contentColor = CinematicTokens.PrimaryCoral,
+                    )
                 }
 
                 CinematicIconButton(

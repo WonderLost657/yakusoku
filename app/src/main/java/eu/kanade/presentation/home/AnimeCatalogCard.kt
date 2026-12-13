@@ -1,21 +1,16 @@
 package eu.kanade.presentation.home
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import coil3.compose.AsyncImage
+import eu.kanade.presentation.theme.CinematicAsyncArtwork
 import eu.kanade.presentation.theme.CinematicTokens
+import eu.kanade.presentation.theme.canonicalAnimeTransitionKey
 import eu.kanade.presentation.theme.cinematicCardAction
 import eu.kanade.tachiyomi.ui.home.HomeMediaItem
 
@@ -32,20 +27,15 @@ fun AnimeCatalogCard(
             .fillMaxWidth()
             .cinematicCardAction(item.title, onClick),
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .aspectRatio(CinematicTokens.PosterAspectRatio)
-                .clip(CinematicTokens.ShapePoster)
-                .background(CinematicTokens.Surface),
-        ) {
-            AsyncImage(
-                model = item.coverUrl,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize(),
-            )
-        }
+        CinematicAsyncArtwork(
+            transitionKey = canonicalAnimeTransitionKey(item.localAnimeId, item.anilistId?.toLong(), item.id),
+            model = item.coverUrl,
+            title = item.title,
+            aspectRatio = CinematicTokens.PosterAspectRatio,
+            shape = CinematicTokens.ShapePoster,
+            contentDescription = null,
+            modifier = Modifier.fillMaxWidth(),
+        )
         Text(
             text = item.title,
             style = CinematicTokens.LabelLargeStyle,

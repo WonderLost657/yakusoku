@@ -49,4 +49,20 @@ class CinematicSharedComponentsTest {
         compose.onNodeWithTag("disabled-setting").assertIsNotEnabled()
         compose.onNodeWithText("Search anime").assertExists()
     }
+
+    @Test
+    fun artworkTransitionRendersAccessibleFallbackWhenModelMissing() {
+        compose.setContent {
+            TachiyomiPreviewTheme(isDark = true) {
+                CinematicAsyncArtwork(
+                    transitionKey = canonicalAnimeTransitionKey(localAnimeId = 42L),
+                    model = null,
+                    title = "Mushishi",
+                    contentDescription = "Mushishi",
+                )
+            }
+        }
+        compose.onNodeWithContentDescription("Mushishi artwork unavailable").assertExists()
+        compose.onNodeWithText("M").assertExists()
+    }
 }

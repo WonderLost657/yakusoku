@@ -89,6 +89,8 @@ import eu.kanade.domain.entries.anime.model.hasCustomBackground
 import eu.kanade.domain.entries.anime.model.hasCustomCover
 import eu.kanade.presentation.components.DropdownMenu
 import eu.kanade.presentation.entries.components.DotSeparatorText
+import eu.kanade.presentation.theme.CinematicArtworkTransitionKey
+import eu.kanade.presentation.theme.CinematicAsyncArtwork
 import eu.kanade.presentation.theme.CinematicBadge
 import eu.kanade.presentation.theme.CinematicBadgeVariant
 import eu.kanade.presentation.theme.CinematicCircularProgressIndicator
@@ -98,6 +100,9 @@ import eu.kanade.presentation.theme.CinematicPrimaryButton
 import eu.kanade.presentation.theme.CinematicTag
 import eu.kanade.presentation.theme.CinematicTokens
 import eu.kanade.presentation.theme.RatingBadge
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.graphics.RectangleShape
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.animesource.model.SAnime
 import eu.kanade.tachiyomi.data.coil.useBackground
@@ -137,29 +142,36 @@ fun AnimeInfoBox(
     onEditAnilistTracking: (() -> Unit)? = null,
 ) {
     Box(modifier = modifier) {
-        val backdropImageModel = if (anime.hasCustomBackground()) anime else anilistMedia?.bannerImageUrl ?: anime
+        val context = LocalContext.current
+        val backdropImageModel = remember(anime, anilistMedia?.bannerImageUrl, context) {
+            val data = if (anime.hasCustomBackground()) anime else anilistMedia?.bannerImageUrl ?: anime
+            ImageRequest.Builder(context)
+                .data(data)
+                .useBackground(true)
+                .crossfade(false)
+                .build()
+        }
         val scrimColor = CinematicTokens.Canvas
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(if (isTabletUi) 360.dp else 340.dp),
         ) {
-            AsyncImage(
-                model = ImageRequest.Builder(LocalContext.current)
-                    .data(backdropImageModel)
-                    .useBackground(true)
-                    .crossfade(true)
-                    .build(),
+            CinematicAsyncArtwork(
+                transitionKey = CinematicArtworkTransitionKey(anime.id),
+                model = backdropImageModel,
+                title = anime.title,
+                aspectRatio = null,
+                shape = RectangleShape,
                 contentDescription = null,
-                contentScale = ContentScale.Crop,
-                filterQuality = FilterQuality.Medium,
                 modifier = Modifier
                     .matchParentSize()
-                    .clickable(onClick = onCoverClick)
-                    .drawWithContent {
-                        drawContent()
-                        drawRect(brush = CinematicTokens.heroScrim(scrimColor))
-                    },
+                    .clickable(onClick = onCoverClick),
+            )
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .background(CinematicTokens.heroScrim(scrimColor)),
             )
         }
 
@@ -376,6 +388,9 @@ fun ExpandableAnimeDescription(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = CinematicTokens.OuterMarginPhone, vertical = 4.dp)
+                .semantics {
+                    stateDescription = if (expanded) "Expanded" else "Collapsed"
+                }
                 .clickable(
                     role = Role.Button,
                     onClick = {
@@ -384,7 +399,16 @@ fun ExpandableAnimeDescription(
                         onSynopsisToggled?.invoke(next)
                     },
                 )
-                .animateContentSize(if (cinematicMotionEnabled()) CinematicTokens.mediumTween() else androidx.compose.animation.core.snap()),
+                .animateContentSize(
+                    if (cinematicMotionEnabled()) {
+                        androidx.compose.animation.core.tween(
+                            CinematicTokens.DurationExpandCollapseMs,
+                            easing = CinematicTokens.EasingEmphasized,
+                        )
+                    } else {
+                        androidx.compose.animation.core.snap()
+                    },
+                ),
         ) {
             Text(
                 text = if (expanded) desc else trimmedDescription,
@@ -562,14 +586,13 @@ private fun AnimeAndSourceTitlesLarge(
                 }
             },
         ) {
-            AsyncImage(
-                model = ImageRequest.Builder(LocalContext.current)
-                    .data(coverModel)
-                    .crossfade(true)
-                    .build(),
+            CinematicAsyncArtwork(
+                transitionKey = CinematicArtworkTransitionKey(anime.id),
+                model = coverModel,
+                title = anime.title,
+                aspectRatio = CinematicTokens.PosterAspectRatio,
+                shape = CinematicTokens.ShapePoster,
                 contentDescription = stringResource(MR.strings.manga_cover),
-                contentScale = ContentScale.Crop,
-                filterQuality = FilterQuality.Medium,
                 modifier = Modifier.fillMaxSize(),
             )
         }
@@ -618,14 +641,13 @@ private fun AnimeAndSourceTitlesSmall(
             aspectRatio = CinematicTokens.PosterAspectRatio,
             onClick = onCoverClick,
         ) {
-            AsyncImage(
-                model = ImageRequest.Builder(LocalContext.current)
-                    .data(coverModel)
-                    .crossfade(true)
-                    .build(),
+            CinematicAsyncArtwork(
+                transitionKey = CinematicArtworkTransitionKey(anime.id),
+                model = coverModel,
+                title = anime.title,
+                aspectRatio = CinematicTokens.PosterAspectRatio,
+                shape = CinematicTokens.ShapePoster,
                 contentDescription = stringResource(MR.strings.manga_cover),
-                contentScale = ContentScale.Crop,
-                filterQuality = FilterQuality.Medium,
                 modifier = Modifier.fillMaxSize(),
             )
         }

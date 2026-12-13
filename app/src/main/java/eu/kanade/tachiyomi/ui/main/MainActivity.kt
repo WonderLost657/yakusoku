@@ -187,11 +187,14 @@ class MainActivity : BaseActivity() {
                         onCancel = { lifecycleScope.launch { auth.logout() } },
                     )
                 } else if (profileStore.active.ownerKey == null && (authState is eu.kanade.domain.auth.model.AuthState.FirebaseAuthenticated || authState is eu.kanade.domain.auth.model.AuthState.Authenticated)) {
-                    androidx.compose.material3.AlertDialog(
+                    eu.kanade.presentation.theme.KineticDialog(
                         onDismissRequest = {},
-                        title = { Text("Account unavailable") },
-                        text = { Text("The account could not be verified on this device. Sign out to continue with guest data.") },
-                        confirmButton = { androidx.compose.material3.TextButton(onClick = { lifecycleScope.launch { auth.logout() } }) { Text("Sign out") } },
+                        title = "Account unavailable",
+                        message = "The account could not be verified on this device. Sign out to continue with guest data.",
+                        confirmText = "Sign out",
+                        onConfirm = { lifecycleScope.launch { auth.logout() } },
+                        dismissText = null,
+                        onDismiss = null,
                     )
                 } else {
                     tachiyomi.presentation.core.screens.LoadingScreen()

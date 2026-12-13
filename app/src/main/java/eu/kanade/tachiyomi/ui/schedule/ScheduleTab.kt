@@ -35,13 +35,22 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.ui.unit.Dp
+import mihon.core.designsystem.utils.recommendedContentMaxWidth
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.receiveAsFlow
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.NotificationsActive
@@ -112,8 +121,10 @@ data object ScheduleTab : Tab {
             )
         }
 
+    private val scrollToTopEvent = Channel<Unit>(Channel.CONFLATED)
+
     override suspend fun onReselect(navigator: Navigator) {
-        // Refresh or scroll up
+        scrollToTopEvent.trySend(Unit)
     }
 
     @Composable
@@ -130,12 +141,28 @@ data object ScheduleTab : Tab {
 
         var showDatePicker by remember { mutableStateOf(false) }
         var showNotificationDialog by remember { mutableStateOf(false) }
+        val maxWidth = recommendedContentMaxWidth()
+        val listState = rememberLazyListState()
+        val motionEnabled = eu.kanade.presentation.theme.cinematicMotionEnabled()
+        LaunchedEffect(Unit) {
+            scrollToTopEvent.receiveAsFlow().collect {
+                if (listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0) {
+                    if (motionEnabled) listState.animateScrollToItem(0) else listState.scrollToItem(0)
+                }
+            }
+        }
 
-        Column(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(CinematicTokens.Canvas)
                 .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)),
+            contentAlignment = Alignment.TopCenter,
+        ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .then(if (maxWidth != Dp.Unspecified) Modifier.widthIn(max = maxWidth) else Modifier),
         ) {
             ScheduleHeader(
                 inLibraryOnly = state.inLibraryOnly,
@@ -214,24 +241,20 @@ data object ScheduleTab : Tab {
 
             // Main Content Area
             Box(modifier = Modifier.fillMaxSize()) {
-                val motionEnabled = eu.kanade.presentation.theme.cinematicMotionEnabled()
                 AnimatedContent(
                     targetState = state.selectedDate,
                     transitionSpec = {
                         if (motionEnabled) {
-                            (fadeIn(animationSpec = androidx.compose.animation.core.tween(220)) +
+                            val direction = if (targetState >= initialState) 1 else -1
+                            (fadeIn(animationSpec = CinematicTokens.tabEnterTween()) +
                                 slideInHorizontally(
-                                    animationSpec = androidx.compose.animation.core.spring(
-                                        dampingRatio = 0.82f,
-                                        stiffness = 380f,
-                                    ),
-                                    initialOffsetX = { 50 },
+                                    animationSpec = CinematicTokens.tabEnterTween(),
+                                    initialOffsetX = { direction * 40 },
                                 )).togetherWith(
-                                fadeOut(animationSpec = androidx.compose.animation.core.tween(150)),
+                                fadeOut(animationSpec = CinematicTokens.tabExitTween()),
                             )
                         } else {
-                            androidx.compose.animation.EnterTransition.None
-                                .togetherWith(androidx.compose.animation.ExitTransition.None)
+                            EnterTransition.None.togetherWith(ExitTransition.None)
                         }
                     },
                     label = "schedule_date_transition",
@@ -275,6 +298,7 @@ data object ScheduleTab : Tab {
                         }
                         else -> {
                             LazyColumn(
+                                state = listState,
                                 modifier = Modifier.fillMaxSize(),
                             ) {
                                 // Premieres section
@@ -323,6 +347,7 @@ data object ScheduleTab : Tab {
                     }
                 }
             }
+        }
         }
 
         // Calendar date picker dialog
