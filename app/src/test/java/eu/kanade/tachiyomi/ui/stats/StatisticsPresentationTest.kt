@@ -21,4 +21,11 @@ class StatisticsPresentationTest {
         assertEquals(listOf(last.minusDays(2), last.minusDays(1), last), activityPreviewDates(setOf(last.minusDays(2), last)))
         assertEquals(28, activityPreviewDates(setOf(last.minusDays(100), last)).size)
     }
+
+    @Test
+    fun `activity scale remains finite for zero and missing values`() {
+        assertEquals(1L, activityChartMaximum(emptyList()))
+        assertEquals(1L, activityChartMaximum(listOf(0L, 0L)))
+        assertEquals(9L, activityChartMaximum(listOf(0L, 9L, 3L)))
+    }
 }

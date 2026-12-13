@@ -555,31 +555,41 @@ fun CinematicFilterChip(
     label: String,
     modifier: Modifier = Modifier,
     leadingIcon: ImageVector? = null,
+    enabled: Boolean = true,
     shape: Shape = CinematicTokens.ShapePill,
 ) {
     val pressSource = remember { MutableInteractionSource() }
     val containerColor = CinematicTokens.Surface
-    val contentColor = if (selected) {
-        CinematicTokens.AccentGoldText
-    } else {
-        CinematicTokens.TextSecondary
+    val contentColor = when {
+        !enabled -> CinematicTokens.Disabled
+        selected -> CinematicTokens.AccentGoldText
+        else -> CinematicTokens.TextSecondary
     }
-    val borderStroke = if (selected) {
-        BorderStroke(1.dp, CinematicTokens.AccentGold)
-    } else {
-        BorderStroke(1.dp, CinematicTokens.Divider)
+    val borderStroke = when {
+        !enabled -> BorderStroke(1.dp, CinematicTokens.Divider.copy(alpha = 0.5f))
+        selected -> BorderStroke(1.dp, CinematicTokens.AccentGold)
+        else -> BorderStroke(1.dp, CinematicTokens.Divider)
     }
 
     Box(
         modifier = modifier
             .sizeIn(minHeight = CinematicTokens.ControlTouchTarget, minWidth = CinematicTokens.ControlTouchTarget)
             .clip(shape)
-            .clickable(interactionSource = pressSource, indication = androidx.compose.foundation.LocalIndication.current, role = Role.Button, onClick = onClick)
-            .semantics { this.selected = selected },
+            .clickable(
+                interactionSource = pressSource,
+                indication = androidx.compose.foundation.LocalIndication.current,
+                enabled = enabled,
+                role = Role.Button,
+                onClick = onClick,
+            )
+            .semantics {
+                this.selected = selected
+                if (!enabled) this.disabled()
+            },
         contentAlignment = Alignment.Center,
     ) {
         Surface(
-            modifier = Modifier.cinematicPressFeedback(pressSource),
+            modifier = Modifier.cinematicPressFeedback(pressSource, enabled),
             shape = shape,
             color = containerColor,
             border = borderStroke,

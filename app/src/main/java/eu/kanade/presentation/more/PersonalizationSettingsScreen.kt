@@ -17,14 +17,24 @@
 package eu.kanade.presentation.more
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -32,29 +42,33 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Tune
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
@@ -75,11 +89,23 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import eu.kanade.presentation.theme.CinematicEmptyState
+import eu.kanade.presentation.theme.CinematicOutlinedButton
+import eu.kanade.presentation.theme.CinematicTextButton
+import eu.kanade.presentation.theme.KineticDialog
+import eu.kanade.presentation.theme.cinematicMotionEnabled
+import eu.kanade.presentation.theme.cinematicOutlinedTextFieldColors
+import mihon.core.designsystem.utils.recommendedContentMaxWidth
 import cafe.adriel.voyager.core.screen.Screen
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
@@ -135,51 +161,71 @@ object PersonalizationSettingsScreen : Screen {
         BackHandler(page != "overview") { page = "overview" }
         val pageState = rememberSaveableStateHolder()
 
-        Column(
+        val maxWidth = recommendedContentMaxWidth()
+        Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(CinematicTokens.Canvas)
                 .windowInsetsPadding(
                     WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
                 ),
+            contentAlignment = Alignment.TopCenter,
         ) {
-            Row(
+            Column(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 56.dp)
-                    .padding(horizontal = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
+                    .fillMaxSize()
+                    .then(if (maxWidth != Dp.Unspecified) Modifier.widthIn(max = maxWidth) else Modifier),
             ) {
-                IconButton(onClick = { if (page == "overview") navigator.pop() else page = "overview" }) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                        contentDescription = "Back",
-                        tint = CinematicTokens.TextPrimary,
-                    )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 56.dp)
+                        .padding(horizontal = 4.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    IconButton(onClick = { if (page == "overview") navigator.pop() else page = "overview" }) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
+                            contentDescription = "Back",
+                            tint = CinematicTokens.TextPrimary,
+                        )
+                    }
+                    Column(modifier = Modifier.weight(1f).padding(start = 4.dp)) {
+                        if (page != "overview") {
+                            Text(
+                                text = "PERSONALIZATION",
+                                style = CinematicTokens.OverlineStyle,
+                                color = CinematicTokens.AccentGold,
+                            )
+                        }
+                        Text(
+                            text = when (page) {
+                                "taste" -> "Your Anime Taste"
+                                "playback" -> "Watching preferences"
+                                "content" -> "Content preferences"
+                                "discovery" -> "Discovery"
+                                "advanced" -> "Advanced and privacy"
+                                else -> "Personalization"
+                            },
+                            style = if (page == "overview") {
+                                CinematicTokens.ScreenHeadingStyle
+                            } else {
+                                CinematicTokens.HeadlineMediumStyle
+                            },
+                            color = CinematicTokens.TextPrimary,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
-                Text(
-                    text = when (page) {
-                        "taste" -> "Your Anime Taste"
-                        "playback" -> "Watching preferences"
-                        "content" -> "Content preferences"
-                        "discovery" -> "Discovery"
-                        "advanced" -> "Advanced and privacy"
-                        else -> "Personalization"
-                    },
-                    style = MaterialTheme.typography.headlineSmall.copy(
-                        color = CinematicTokens.TextPrimary,
-                        fontWeight = FontWeight.SemiBold,
-                    ),
-                    modifier = Modifier.padding(start = 4.dp),
-                )
-            }
-            HorizontalDivider(color = CinematicTokens.Divider)
+                HorizontalDivider(color = CinematicTokens.Divider)
 
-            pageState.SaveableStateProvider(page) {
-                if (page == "taste") {
-                    InferredTasteTab()
-                } else {
-                    ExplicitPreferencesTab(page = page, onNavigate = { page = it })
+                pageState.SaveableStateProvider(page) {
+                    if (page == "taste") {
+                        InferredTasteTab()
+                    } else {
+                        ExplicitPreferencesTab(page = page, onNavigate = { page = it })
+                    }
                 }
             }
         }
@@ -188,9 +234,20 @@ object PersonalizationSettingsScreen : Screen {
 
 @Composable
 private fun PersonalizationLink(title: String, description: String, onClick: () -> Unit) {
-    Column(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 16.dp)) {
-        Text(title, style = MaterialTheme.typography.titleMedium, color = CinematicTokens.TextPrimary)
-        Text(description, style = MaterialTheme.typography.bodySmall, color = CinematicTokens.TextSecondary)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 20.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(title, style = CinematicTokens.AnimeTitleMediumStyle, color = CinematicTokens.TextPrimary)
+            Text(description, style = CinematicTokens.BodySmallStyle, color = CinematicTokens.TextSecondary)
+        }
+        Icon(Icons.Outlined.ChevronRight, contentDescription = null, tint = CinematicTokens.TextSecondary)
     }
     HorizontalDivider(color = CinematicTokens.Divider, modifier = Modifier.padding(horizontal = 20.dp))
 }
@@ -253,24 +310,63 @@ private fun ExplicitPreferencesTab(page: String, onNavigate: (String) -> Unit) {
         if (page == "overview") {
             item(key = "taste_summary") {
                 val interests = profile?.featurePreferences?.values.orEmpty()
-                    .filter { it.longTermAffinity > 0f &&
-                        (it.status == PreferenceStatus.WEAK_POSITIVE || it.status == PreferenceStatus.STRONG_POSITIVE) &&
-                        it.confidenceCategory != ConfidenceCategory.INSUFFICIENT &&
-                        !it.isSpoilerSensitive && !it.explanation.containsSpoilers }
+                    .filter {
+                        it.longTermAffinity > 0f &&
+                            (it.status == PreferenceStatus.WEAK_POSITIVE || it.status == PreferenceStatus.STRONG_POSITIVE) &&
+                            it.confidenceCategory != ConfidenceCategory.INSUFFICIENT &&
+                            !it.isSpoilerSensitive && !it.explanation.containsSpoilers
+                    }
                     .sortedByDescending { it.longTermAffinity }.take(3)
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp)
-                        .clip(CinematicTokens.ShapeSmall).background(CinematicTokens.Surface)
-                        .clickable { onNavigate("taste") }.padding(18.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 16.dp)
+                        .clip(CinematicTokens.ShapeGroupedSurface)
+                        .clickable { onNavigate("taste") },
+                    shape = CinematicTokens.ShapeGroupedSurface,
+                    color = CinematicTokens.Surface,
+                    border = BorderStroke(1.dp, CinematicTokens.Divider),
                 ) {
-                    Text("Your Anime Taste", style = MaterialTheme.typography.titleLarge, color = CinematicTokens.TextPrimary)
-                    Text(
-                        if (interests.isEmpty()) "Your taste profile will grow as you watch and share preferences."
-                        else interests.joinToString(" · ") { it.displayName },
-                        style = MaterialTheme.typography.bodyMedium, color = CinematicTokens.TextSecondary,
-                    )
-                    Text("Explore your taste", color = CinematicTokens.AccentGoldText)
+                    Column(
+                        modifier = Modifier.padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(
+                            text = "INFERRED FROM VIEWING",
+                            style = CinematicTokens.OverlineStyle,
+                            color = CinematicTokens.AccentGold,
+                        )
+                        Text(
+                            text = if (interests.isEmpty()) "Your Anime Taste" else "A profile taking shape",
+                            style = CinematicTokens.SectionHeadingStyle,
+                            color = CinematicTokens.TextPrimary,
+                        )
+                        Text(
+                            text = if (interests.isEmpty()) {
+                                "There is not enough recorded activity to identify reliable patterns yet. Your explicit preferences are still applied to recommendations."
+                            } else {
+                                interests.joinToString(" · ") { "${it.displayName} (${statusLabel(it.status)})" }
+                            },
+                            style = CinematicTokens.BodyMediumStyle,
+                            color = CinematicTokens.TextSecondary,
+                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Text(
+                                text = "Explore your taste and evidence",
+                                style = CinematicTokens.LabelLargeStyle,
+                                color = CinematicTokens.AccentGoldText,
+                            )
+                            Icon(
+                                imageVector = Icons.Outlined.ChevronRight,
+                                contentDescription = null,
+                                tint = CinematicTokens.AccentGoldText,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -470,27 +566,36 @@ private fun ExplicitPreferencesTab(page: String, onNavigate: (String) -> Unit) {
                 )
             }
             item(key = "content_search") {
-                SearchField(
+                eu.kanade.presentation.theme.CinematicSearchField(
                     query = query,
                     onQueryChange = { query = it },
-                    placeholder = "Search genres, themes, characters...",
+                    label = "Search content preferences",
+                    placeholder = "Genres, themes, characters",
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
                 )
             }
             item(key = "content_selected_toggle") {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .toggleable(
+                            value = selectedOnly,
+                            role = Role.Switch,
+                            onValueChange = { selectedOnly = it },
+                        )
                         .padding(horizontal = 20.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     Text(
                         text = "Show selected only (${selectedFeatures.size})",
-                        style = MaterialTheme.typography.bodyMedium.copy(color = CinematicTokens.TextPrimary),
+                        style = CinematicTokens.BodyLargeStyle.copy(color = CinematicTokens.TextPrimary),
+                        modifier = Modifier.weight(1f).padding(end = 12.dp),
                     )
                     Switch(
                         checked = selectedOnly,
-                        onCheckedChange = { selectedOnly = it },
+                        onCheckedChange = null,
                         colors = cinematicSwitchColors(),
                     )
                 }
@@ -499,7 +604,14 @@ private fun ExplicitPreferencesTab(page: String, onNavigate: (String) -> Unit) {
             if (selectedOnly) {
                 if (selectedFeatures.isEmpty()) {
                     item(key = "selected_empty") {
-                        InlineEmptyState("No explicit preferences yet. Mark traits below to see them here.")
+                        CinematicEmptyState(
+                            title = "No explicit preferences yet",
+                            subtitle = "Mark traits with Like, Dislike, or Exclude to manage them here. Unmarked traits stay unknown.",
+                            actionText = "Browse all traits",
+                            onActionClick = { selectedOnly = false },
+                            icon = Icons.Outlined.Tune,
+                            modifier = Modifier.fillMaxWidth().padding(top = 24.dp),
+                        )
                     }
                 } else {
                     items(selectedFeatures, key = { "sel-${it.id}" }) { feature ->
@@ -512,15 +624,24 @@ private fun ExplicitPreferencesTab(page: String, onNavigate: (String) -> Unit) {
                 }
             } else if (filteredByDimension.isEmpty()) {
                 item(key = "search_empty") {
-                    InlineEmptyState("No traits match \"$query\".")
+                    CinematicEmptyState(
+                        title = "No matching traits",
+                        subtitle = "No traits match \"$query\".",
+                        actionText = "Clear search",
+                        onActionClick = { query = "" },
+                        icon = Icons.Outlined.Search,
+                        modifier = Modifier.fillMaxWidth().padding(top = 24.dp),
+                    )
                 }
             } else {
                 filteredByDimension.forEach { (dimension, features) ->
                     val expanded = query.isNotBlank() || dimension.name in expandedDimensions
+                    val selectedInDim = features.count { explicit?.polarityForFeature(it.id) != null }
                     item(key = "dim-${dimension.name}") {
                         DimensionHeader(
                             dimension = dimension,
                             count = features.size,
+                            selectedCount = selectedInDim,
                             expanded = expanded,
                             onToggle = {
                                 expandedDimensions = if (expanded) {
@@ -603,26 +724,22 @@ private fun ExplicitPreferencesTab(page: String, onNavigate: (String) -> Unit) {
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 20.dp, vertical = 4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        Text(
+                        CinematicTextButton(
                             text = "Reset inferred profile",
-                            style = MaterialTheme.typography.labelLarge.copy(color = CinematicTokens.AccentGoldText),
-                            modifier = Modifier
-                                .clickable { confirmReset = true }
-                                .padding(vertical = 8.dp),
+                            onClick = { confirmReset = true },
+                            contentColor = CinematicTokens.AccentGoldText,
                         )
-                        Text(
+                        CinematicTextButton(
                             text = "Clear explicit preferences",
-                            style = MaterialTheme.typography.labelLarge.copy(color = CinematicTokens.TextSecondary),
-                            modifier = Modifier
-                                .clickable { confirmClearExplicit = true }
-                                .padding(vertical = 8.dp),
+                            onClick = { confirmClearExplicit = true },
+                            contentColor = CinematicTokens.Error,
                         )
                     }
                     Text(
                         text = "Resetting the profile never deletes your watch history.",
-                        style = MaterialTheme.typography.bodySmall.copy(color = CinematicTokens.TextSecondary),
+                        style = CinematicTokens.BodySmallStyle.copy(color = CinematicTokens.TextSecondary),
                         modifier = Modifier.padding(horizontal = 20.dp, vertical = 2.dp),
                     )
                 }
@@ -631,36 +748,32 @@ private fun ExplicitPreferencesTab(page: String, onNavigate: (String) -> Unit) {
     }
 
     if (confirmReset) {
-        AlertDialog(
+        KineticDialog(
             onDismissRequest = { confirmReset = false },
-            title = { Text("Reset inferred profile?") },
-            text = { Text("Clears learned preferences. Explicit preferences and watch history are kept.") },
-            confirmButton = {
-                TextButton(onClick = {
-                    confirmReset = false
-                    scope.launch { pipeline.resetInferredProfile() }
-                }) { Text("Reset") }
+            title = "Reset inferred profile?",
+            icon = Icons.Outlined.DeleteOutline,
+            message = "Clears learned preferences. Explicit preferences and watch history are kept.",
+            confirmText = "Reset",
+            onConfirm = {
+                confirmReset = false
+                scope.launch { pipeline.resetInferredProfile() }
             },
-            dismissButton = { TextButton(onClick = { confirmReset = false }) { Text("Cancel") } },
-            containerColor = CinematicTokens.Surface,
+            isDestructive = true,
         )
     }
 
     if (confirmClearExplicit) {
-        AlertDialog(
+        KineticDialog(
             onDismissRequest = { confirmClearExplicit = false },
-            title = { Text("Clear explicit preferences?") },
-            text = { Text("Removes every like, dislike, exclusion and language override you set. Watch history is kept.") },
-            confirmButton = {
-                TextButton(onClick = {
-                    confirmClearExplicit = false
-                    scope.launch { pipeline.clearExplicitPreferences() }
-                }) { Text("Clear") }
+            title = "Clear explicit preferences?",
+            icon = Icons.Outlined.DeleteOutline,
+            message = "Removes every like, dislike, exclusion and language override you set. Watch history is kept.",
+            confirmText = "Clear",
+            onConfirm = {
+                confirmClearExplicit = false
+                scope.launch { pipeline.clearExplicitPreferences() }
             },
-            dismissButton = {
-                TextButton(onClick = { confirmClearExplicit = false }) { Text("Cancel") }
-            },
-            containerColor = CinematicTokens.Surface,
+            isDestructive = true,
         )
     }
 }
@@ -700,36 +813,32 @@ private fun InferredTasteTab() {
     }
 
     resetFeatureId?.let { featureId ->
-        AlertDialog(
+        KineticDialog(
             onDismissRequest = { resetFeatureId = null },
-            title = { Text("Reset feature choices?") },
-            text = { Text("Clears your explicit preference and global inference correction for this feature. Feedback for individual anime is kept.") },
-            confirmButton = {
-                TextButton(onClick = {
-                    resetFeatureId = null
-                    scope.launch { pipeline.resetFeatureChoices(featureId) }
-                }) { Text("Reset") }
+            title = "Reset feature choices?",
+            icon = Icons.Outlined.DeleteOutline,
+            message = "Clears your explicit preference and global inference correction for this feature. Feedback for individual anime is kept.",
+            confirmText = "Reset",
+            onConfirm = {
+                resetFeatureId = null
+                scope.launch { pipeline.resetFeatureChoices(featureId) }
             },
-            dismissButton = { TextButton(onClick = { resetFeatureId = null }) { Text("Cancel") } },
-            containerColor = CinematicTokens.Surface,
+            isDestructive = true,
         )
     }
 
     if (confirmReset) {
-        AlertDialog(
+        KineticDialog(
             onDismissRequest = { confirmReset = false },
-            title = { Text("Reset inferred profile?") },
-            text = { Text("Clears everything learned from behaviour. Explicit preferences and watch history are kept.") },
-            confirmButton = {
-                TextButton(onClick = {
-                    confirmReset = false
-                    scope.launch { pipeline.resetInferredProfile() }
-                }) { Text("Reset") }
+            title = "Reset inferred profile?",
+            icon = Icons.Outlined.DeleteOutline,
+            message = "Clears everything learned from behaviour. Explicit preferences and watch history are kept.",
+            confirmText = "Reset",
+            onConfirm = {
+                confirmReset = false
+                scope.launch { pipeline.resetInferredProfile() }
             },
-            dismissButton = {
-                TextButton(onClick = { confirmReset = false }) { Text("Cancel") }
-            },
-            containerColor = CinematicTokens.Surface,
+            isDestructive = true,
         )
     }
 }
@@ -884,16 +993,15 @@ private fun InferredProfileContent(
         item(key = "profile_actions") {
             Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp)) {
                 HorizontalDivider(color = CinematicTokens.Divider)
-                Text(
+                Spacer(Modifier.height(8.dp))
+                CinematicTextButton(
                     text = "Reset inferred profile",
-                    style = MaterialTheme.typography.labelLarge.copy(color = CinematicTokens.AccentGoldText),
-                    modifier = Modifier
-                        .clickable(onClick = onReset)
-                        .padding(vertical = 12.dp),
+                    onClick = onReset,
+                    contentColor = CinematicTokens.Error,
                 )
                 Text(
                     text = "Explicit preferences and watch history are not deleted.",
-                    style = MaterialTheme.typography.bodySmall.copy(color = CinematicTokens.TextSecondary),
+                    style = CinematicTokens.BodySmallStyle.copy(color = CinematicTokens.TextSecondary),
                 )
             }
         }
@@ -903,31 +1011,46 @@ private fun InferredProfileContent(
 @Composable
 private fun ProfileStatsCard(profile: TasteFusionProfile) {
     val stats = profile.stats
-    Column(
+    Surface(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 20.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        shape = CinematicTokens.ShapeGroupedSurface,
+        color = CinematicTokens.Surface,
+        border = BorderStroke(1.dp, CinematicTokens.Divider),
     ) {
-        Text(
-            text = if (profile.isColdStart) {
-                "Starting from your library"
-            } else {
-                "Learned from ${stats.supportingAnimeCount} anime"
-            },
-            style = MaterialTheme.typography.titleMedium.copy(color = CinematicTokens.TextPrimary, fontWeight = FontWeight.SemiBold),
-        )
-        Text(
-            text = "${stats.totalActiveEvidenceCount} active observations · " +
-                "${stats.positiveFeatureCount} positive · ${stats.negativeFeatureCount} negative · " +
-                "${stats.conflictedFeatureCount} conflicted · ${stats.unknownFeatureCount} unknown",
-            style = MaterialTheme.typography.bodySmall.copy(color = CinematicTokens.TextSecondary),
-        )
-        if (profile.coldStartLegacyUsed) {
+        Column(
+            modifier = Modifier.padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
             Text(
-                text = "Includes library and legacy signals until enough playback is recorded.",
-                style = MaterialTheme.typography.bodySmall.copy(color = CinematicTokens.TextSecondary),
+                text = "PROFILE SUMMARY",
+                style = CinematicTokens.OverlineStyle,
+                color = CinematicTokens.AccentGold,
             )
+            Text(
+                text = if (profile.isColdStart) {
+                    "Starting from your library"
+                } else {
+                    "Learned from ${stats.supportingAnimeCount} anime"
+                },
+                style = CinematicTokens.SectionHeadingStyle.copy(color = CinematicTokens.TextPrimary),
+            )
+            Text(
+                text = "${stats.totalActiveEvidenceCount} active observations · " +
+                    "${stats.positiveFeatureCount} positive · ${stats.negativeFeatureCount} negative · " +
+                    "${stats.conflictedFeatureCount} conflicted · ${stats.unknownFeatureCount} unknown",
+                style = CinematicTokens.BodySmallStyle.copy(
+                    color = CinematicTokens.TextSecondary,
+                    fontFeatureSettings = "tnum",
+                ),
+            )
+            if (profile.coldStartLegacyUsed) {
+                Text(
+                    text = "Includes library and legacy signals until enough playback is recorded.",
+                    style = CinematicTokens.BodySmallStyle.copy(color = CinematicTokens.TextSecondary),
+                )
+            }
         }
     }
 }
@@ -948,6 +1071,7 @@ private fun InferredPreferenceRow(
     var expanded by rememberSaveable(pref.featureId) { mutableStateOf(false) }
     var spoilerRevealed by rememberSaveable(pref.featureId) { mutableStateOf(false) }
     var evidenceExpanded by rememberSaveable(pref.featureId) { mutableStateOf(false) }
+    val motion = cinematicMotionEnabled()
     val feature = registry.getById(pref.featureId)
     val explicit = profile.explicitPreferences
     val confirmed = pref.featureId in explicit.confirmedInferredFeatureIds
@@ -959,7 +1083,9 @@ private fun InferredPreferenceRow(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 20.dp)
+            .semantics { stateDescription = if (expanded) "Expanded" else "Collapsed" }
             .clickable { expanded = !expanded }
+            .heightIn(min = 48.dp)
             .padding(vertical = 10.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1001,7 +1127,11 @@ private fun InferredPreferenceRow(
             )
         }
 
-        if (expanded) {
+        AnimatedVisibility(
+            visible = expanded,
+            enter = if (motion) fadeIn(tween(CinematicTokens.DurationExpandCollapseMs)) + expandVertically(tween(CinematicTokens.DurationExpandCollapseMs)) else EnterTransition.None,
+            exit = if (motion) fadeOut(tween(CinematicTokens.DurationFastMs)) + shrinkVertically(tween(CinematicTokens.DurationExpandCollapseMs)) else ExitTransition.None,
+        ) {
             Column(
                 modifier = Modifier.padding(top = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -1010,6 +1140,7 @@ private fun InferredPreferenceRow(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .heightIn(min = 48.dp)
                             .clip(CinematicTokens.ShapeSmall)
                             .background(CinematicTokens.Surface)
                             .clickable { spoilerRevealed = true }
@@ -1018,22 +1149,22 @@ private fun InferredPreferenceRow(
                     ) {
                         Text(
                             text = "Contains spoilers. Tap to reveal.",
-                            style = MaterialTheme.typography.bodySmall.copy(color = CinematicTokens.TextSecondary),
+                            style = CinematicTokens.BodySmallStyle.copy(color = CinematicTokens.TextSecondary),
                             modifier = Modifier.weight(1f),
                         )
                         Text(
                             text = "Reveal",
-                            style = MaterialTheme.typography.labelMedium.copy(color = CinematicTokens.AccentGoldText),
+                            style = CinematicTokens.LabelMediumStyle.copy(color = CinematicTokens.AccentGoldText),
                         )
                     }
                 } else {
                     Text(
                         text = pref.explanation.summary,
-                        style = MaterialTheme.typography.bodyMedium.copy(color = CinematicTokens.TextPrimary),
+                        style = CinematicTokens.BodyMediumStyle.copy(color = CinematicTokens.TextPrimary),
                     )
                 }
 
-                Text("Your preference", style = MaterialTheme.typography.titleSmall, color = CinematicTokens.TextPrimary)
+                Text("Your preference", style = CinematicTokens.AnimeTitleSmallStyle, color = CinematicTokens.TextPrimary)
                 EvidenceGrid(
                     rows = listOf(
                         "Affinity" to signed(pref.affinity),
@@ -1042,10 +1173,16 @@ private fun InferredPreferenceRow(
                         "Confidence" to pref.confidenceCategory.display(),
                     ),
                 )
-                TextButton(onClick = { evidenceExpanded = !evidenceExpanded }) {
-                    Text(if (evidenceExpanded) "Hide evidence details" else "Evidence details", color = CinematicTokens.AccentGoldText)
-                }
-                if (evidenceExpanded) {
+                CinematicTextButton(
+                    text = if (evidenceExpanded) "Hide evidence details" else "Evidence details",
+                    onClick = { evidenceExpanded = !evidenceExpanded },
+                    contentColor = CinematicTokens.AccentGoldText,
+                )
+                AnimatedVisibility(
+                    visible = evidenceExpanded,
+                    enter = if (motion) fadeIn(tween(CinematicTokens.DurationExpandCollapseMs)) + expandVertically(tween(CinematicTokens.DurationExpandCollapseMs)) else EnterTransition.None,
+                    exit = if (motion) fadeOut(tween(CinematicTokens.DurationFastMs)) + shrinkVertically(tween(CinematicTokens.DurationExpandCollapseMs)) else ExitTransition.None,
+                ) {
                     EvidenceGrid(
                         rows = listOf(
                             "Confidence score" to percent(pref.confidence),
@@ -1074,11 +1211,11 @@ private fun InferredPreferenceRow(
                     LabeledLine("Metadata", "No taxonomy metadata for this trait.")
                 }
 
-                Row(modifier = Modifier.padding(top = 6.dp)) {
+                Row(modifier = Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     CorrectionAction("Confirm", enabled = !confirmed) { onConfirm(pref.featureId) }
                     CorrectionAction("Reject", enabled = !globallyRejected) { onReject(pref.featureId) }
                 }
-                Row {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     CorrectionAction("Like", enabled = explicitPolarity != ExplicitPreferencePolarity.PREFERRED) {
                         onLike(pref.featureId)
                     }
@@ -1100,14 +1237,17 @@ private fun InferredPreferenceRow(
 
 @Composable
 private fun ConditionalRow(cond: ConditionalPreference, registry: ContentTaxonomyRegistry) {
-    var expanded by remember(cond.conditionId) { mutableStateOf(false) }
+    var expanded by rememberSaveable(cond.conditionId) { mutableStateOf(false) }
     var spoilerRevealed by rememberSaveable(cond.conditionId) { mutableStateOf(false) }
+    val motion = cinematicMotionEnabled()
     val spoilerHidden = (cond.explanation.containsSpoilers || cond.featureIds.any { registry.getById(it)?.isSpoilerSensitive == true }) && !spoilerRevealed
     val strong = cond.confidenceCategory == ConfidenceCategory.MODERATE ||
         cond.confidenceCategory == ConfidenceCategory.HIGH
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .semantics { stateDescription = if (expanded) "Expanded" else "Collapsed" }
             .clickable { expanded = !expanded }
             .padding(horizontal = 20.dp, vertical = 10.dp),
     ) {
@@ -1115,14 +1255,14 @@ private fun ConditionalRow(cond: ConditionalPreference, registry: ContentTaxonom
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = if (spoilerHidden) "Spoiler-sensitive pattern" else cond.displayName,
-                    style = MaterialTheme.typography.bodyLarge.copy(color = CinematicTokens.TextPrimary),
+                    style = CinematicTokens.BodyLargeStyle.copy(color = CinematicTokens.TextPrimary),
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
                     text = (if (strong) "Supported pattern" else "Candidate hypothesis") +
                         " · ${percent(cond.confidence)} confidence · ${cond.distinctAnimeCount} anime",
-                    style = MaterialTheme.typography.bodySmall.copy(
+                    style = CinematicTokens.BodySmallStyle.copy(
                         color = if (strong) CinematicTokens.AccentGoldText else CinematicTokens.TextSecondary,
                     ),
                 )
@@ -1135,32 +1275,42 @@ private fun ConditionalRow(cond: ConditionalPreference, registry: ContentTaxonom
                 modifier = Modifier.size(20.dp),
             )
         }
-        if (expanded && spoilerHidden) {
-            TextButton(onClick = { spoilerRevealed = true }) { Text("Reveal spoiler-sensitive pattern") }
-        } else if (expanded) {
-            Column(
-                modifier = Modifier.padding(top = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                LabeledLine(
-                    "Constituents",
-                    cond.featureIds.map { registry.getById(it)?.displayName ?: it }.joinToString(" + "),
+        AnimatedVisibility(
+            visible = expanded,
+            enter = if (motion) fadeIn(tween(CinematicTokens.DurationExpandCollapseMs)) + expandVertically(tween(CinematicTokens.DurationExpandCollapseMs)) else EnterTransition.None,
+            exit = if (motion) fadeOut(tween(CinematicTokens.DurationFastMs)) + shrinkVertically(tween(CinematicTokens.DurationExpandCollapseMs)) else ExitTransition.None,
+        ) {
+            if (spoilerHidden) {
+                CinematicTextButton(
+                    text = "Reveal spoiler-sensitive pattern",
+                    onClick = { spoilerRevealed = true },
+                    contentColor = CinematicTokens.AccentGoldText,
                 )
-                EvidenceGrid(
-                    rows = listOf(
-                        "Affinity" to signed(cond.affinity),
-                        "Interaction lift" to decimal(cond.interactionLift),
-                        "Confidence" to "${cond.confidenceCategory.display()} (${percent(cond.confidence)})",
-                        "Independent anime" to cond.distinctAnimeCount.toString(),
-                        "Independent evidence" to decimal(cond.effectiveIndependentEvidenceCount),
-                        "Contradiction" to percent(cond.contradictionLevel),
-                        "Last observation" to formatTimestamp(cond.latestObservedUtcMs),
-                    ),
-                )
-                if (cond.explanation.limitations.isNotEmpty()) {
-                    LabeledLine("Limits", cond.explanation.limitations.joinToString("; "))
+            } else {
+                Column(
+                    modifier = Modifier.padding(top = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    LabeledLine(
+                        "Constituents",
+                        cond.featureIds.map { registry.getById(it)?.displayName ?: it }.joinToString(" + "),
+                    )
+                    EvidenceGrid(
+                        rows = listOf(
+                            "Affinity" to signed(cond.affinity),
+                            "Interaction lift" to decimal(cond.interactionLift),
+                            "Confidence" to "${cond.confidenceCategory.display()} (${percent(cond.confidence)})",
+                            "Independent anime" to cond.distinctAnimeCount.toString(),
+                            "Independent evidence" to decimal(cond.effectiveIndependentEvidenceCount),
+                            "Contradiction" to percent(cond.contradictionLevel),
+                            "Last observation" to formatTimestamp(cond.latestObservedUtcMs),
+                        ),
+                    )
+                    if (cond.explanation.limitations.isNotEmpty()) {
+                        LabeledLine("Limits", cond.explanation.limitations.joinToString("; "))
+                    }
+                    LabeledLine("Note", "Observed together in your history; this is not proof that one causes the other.")
                 }
-                LabeledLine("Note", "Observed together in your history; this is not proof that one causes the other.")
             }
         }
     }
@@ -1169,12 +1319,15 @@ private fun ConditionalRow(cond: ConditionalPreference, registry: ContentTaxonom
 
 @Composable
 private fun CharacterRow(char: CharacterPreference) {
-    var expanded by remember(char.characterId) { mutableStateOf(false) }
+    var expanded by rememberSaveable(char.characterId) { mutableStateOf(false) }
     var spoilerRevealed by rememberSaveable(char.characterId) { mutableStateOf(false) }
+    val motion = cinematicMotionEnabled()
     val spoilerHidden = char.explanation.containsSpoilers && !spoilerRevealed
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .semantics { stateDescription = if (expanded) "Expanded" else "Collapsed" }
             .clickable { expanded = !expanded }
             .padding(horizontal = 20.dp, vertical = 10.dp),
     ) {
@@ -1182,14 +1335,14 @@ private fun CharacterRow(char: CharacterPreference) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = if (spoilerHidden) "Spoiler-sensitive character" else char.characterName,
-                    style = MaterialTheme.typography.bodyLarge.copy(color = CinematicTokens.TextPrimary),
+                    style = CinematicTokens.BodyLargeStyle.copy(color = CinematicTokens.TextPrimary),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
                     text = "${char.role.name.lowercase(Locale.ROOT).replaceFirstChar(Char::titlecase)} · " +
                         "${char.confidenceCategory.display()} confidence",
-                    style = MaterialTheme.typography.bodySmall.copy(color = CinematicTokens.TextSecondary),
+                    style = CinematicTokens.BodySmallStyle.copy(color = CinematicTokens.TextSecondary),
                 )
             }
             AffinityBar(char.affinity)
@@ -1200,27 +1353,37 @@ private fun CharacterRow(char: CharacterPreference) {
                 modifier = Modifier.size(20.dp),
             )
         }
-        if (expanded && spoilerHidden) {
-            TextButton(onClick = { spoilerRevealed = true }) { Text("Reveal spoiler-sensitive character") }
-        } else if (expanded) {
-            Column(modifier = Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (char.archetypes.isNotEmpty()) {
-                    LabeledLine("Archetypes", char.archetypes.joinToString(", "))
+        AnimatedVisibility(
+            visible = expanded,
+            enter = if (motion) fadeIn(tween(CinematicTokens.DurationExpandCollapseMs)) + expandVertically(tween(CinematicTokens.DurationExpandCollapseMs)) else EnterTransition.None,
+            exit = if (motion) fadeOut(tween(CinematicTokens.DurationFastMs)) + shrinkVertically(tween(CinematicTokens.DurationExpandCollapseMs)) else ExitTransition.None,
+        ) {
+            if (spoilerHidden) {
+                CinematicTextButton(
+                    text = "Reveal spoiler-sensitive character",
+                    onClick = { spoilerRevealed = true },
+                    contentColor = CinematicTokens.AccentGoldText,
+                )
+            } else {
+                Column(modifier = Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (char.archetypes.isNotEmpty()) {
+                        LabeledLine("Archetypes", char.archetypes.joinToString(", "))
+                    }
+                    EvidenceGrid(
+                        rows = listOf(
+                            "Affinity" to signed(char.affinity),
+                            "Confidence" to "${char.confidenceCategory.display()} (${percent(char.confidence)})",
+                            "Positive evidence" to decimal(char.positiveEvidenceMass),
+                            "Negative evidence" to decimal(char.negativeEvidenceMass),
+                            "Contradiction" to percent(char.contradictionLevel),
+                            "Last observation" to formatTimestamp(char.latestObservedUtcMs),
+                        ),
+                    )
+                    Text(
+                        text = char.explanation.summary,
+                        style = CinematicTokens.BodySmallStyle.copy(color = CinematicTokens.TextSecondary),
+                    )
                 }
-                EvidenceGrid(
-                    rows = listOf(
-                        "Affinity" to signed(char.affinity),
-                        "Confidence" to "${char.confidenceCategory.display()} (${percent(char.confidence)})",
-                        "Positive evidence" to decimal(char.positiveEvidenceMass),
-                        "Negative evidence" to decimal(char.negativeEvidenceMass),
-                        "Contradiction" to percent(char.contradictionLevel),
-                        "Last observation" to formatTimestamp(char.latestObservedUtcMs),
-                    ),
-                )
-                Text(
-                    text = char.explanation.summary,
-                    style = MaterialTheme.typography.bodySmall.copy(color = CinematicTokens.TextSecondary),
-                )
             }
         }
     }
@@ -1294,7 +1457,7 @@ private fun EvolutionRow(snapshot: TemporalProfileSnapshot, registry: ContentTax
 }
 
 @Composable
-private fun InferredEmptyState(onReset: () -> Unit) {
+internal fun InferredEmptyState(onReset: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -1309,22 +1472,23 @@ private fun InferredEmptyState(onReset: () -> Unit) {
             modifier = Modifier.size(40.dp),
         )
         Text(
-            text = "Nothing inferred yet",
-            style = MaterialTheme.typography.titleMedium.copy(color = CinematicTokens.TextPrimary),
+            text = "Not enough evidence yet",
+            style = CinematicTokens.SectionHeadingStyle.copy(color = CinematicTokens.TextPrimary),
             modifier = Modifier.padding(top = 12.dp),
+            textAlign = TextAlign.Center,
         )
         Text(
-            text = "Watch a few episodes and your taste profile will build here from real observations. " +
-                "Unknown traits stay unknown, never disliked.",
-            style = MaterialTheme.typography.bodyMedium.copy(color = CinematicTokens.TextSecondary),
-            modifier = Modifier.padding(top = 6.dp),
+            text = "There is not enough recorded activity to identify reliable patterns yet. " +
+                "Your explicit preferences are still applied to recommendations. Unknown traits stay unknown, never disliked.",
+            style = CinematicTokens.BodyMediumStyle.copy(color = CinematicTokens.TextSecondary),
+            modifier = Modifier.padding(top = 8.dp),
+            textAlign = TextAlign.Center,
         )
-        Text(
+        Spacer(Modifier.height(12.dp))
+        CinematicTextButton(
             text = "Reset inferred profile",
-            style = MaterialTheme.typography.labelLarge.copy(color = CinematicTokens.AccentGoldText),
-            modifier = Modifier
-                .clickable(onClick = onReset)
-                .padding(top = 16.dp, bottom = 8.dp),
+            onClick = onReset,
+            contentColor = CinematicTokens.AccentGoldText,
         )
     }
 }
@@ -1348,7 +1512,7 @@ private fun SectionHeader(title: String, subtitle: String? = null) {
     Column(modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 8.dp)) {
         Text(
             text = title,
-            style = MaterialTheme.typography.titleMedium.copy(
+            style = CinematicTokens.SectionHeadingStyle.copy(
                 color = CinematicTokens.TextPrimary,
                 fontWeight = FontWeight.SemiBold,
             ),
@@ -1356,7 +1520,7 @@ private fun SectionHeader(title: String, subtitle: String? = null) {
         if (!subtitle.isNullOrBlank()) {
             Text(
                 text = subtitle,
-                style = MaterialTheme.typography.bodySmall.copy(color = CinematicTokens.TextSecondary),
+                style = CinematicTokens.BodySmallStyle.copy(color = CinematicTokens.TextSecondary),
                 modifier = Modifier.padding(top = 3.dp),
             )
         }
@@ -1373,7 +1537,7 @@ private fun SettingLabel(text: String) {
 }
 
 @Composable
-private fun <T> SegmentedChoice(
+internal fun <T> SegmentedChoice(
     options: List<Pair<T, String>>,
     selected: T,
     onSelect: (T) -> Unit,
@@ -1386,7 +1550,7 @@ private fun <T> SegmentedChoice(
         shape = CinematicTokens.ShapeCard,
         border = BorderStroke(1.dp, CinematicTokens.Divider),
     ) {
-        Row(modifier = Modifier.fillMaxWidth()) {
+        Row(modifier = Modifier.fillMaxWidth().selectableGroup()) {
             options.forEachIndexed { idx, (value, label) ->
                 val isSelected = value == selected
                 if (idx > 0) {
@@ -1401,7 +1565,8 @@ private fun <T> SegmentedChoice(
                     modifier = Modifier
                         .weight(1f)
                         .background(if (isSelected) CinematicTokens.AccentGold else Color.Transparent)
-                        .clickable(role = Role.RadioButton) { onSelect(value) }
+                        .selectable(selected = isSelected, role = Role.RadioButton) { onSelect(value) }
+                        .heightIn(min = 48.dp)
                         .padding(vertical = 10.dp, horizontal = 4.dp),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -1411,8 +1576,6 @@ private fun <T> SegmentedChoice(
                             fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
                             color = if (isSelected) CinematicTokens.OnAccent else CinematicTokens.TextSecondary,
                         ),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
@@ -1430,23 +1593,29 @@ private fun SettingSwitch(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 8.dp),
+            .heightIn(min = 56.dp)
+            .toggleable(
+                value = checked,
+                role = Role.Switch,
+                onValueChange = onCheckedChange,
+            )
+            .padding(horizontal = 20.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(modifier = Modifier.weight(1f)) {
+        Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.bodyLarge.copy(color = CinematicTokens.TextPrimary),
+                style = CinematicTokens.BodyLargeStyle.copy(color = CinematicTokens.TextPrimary),
             )
             Text(
                 text = subtitle,
-                style = MaterialTheme.typography.bodySmall.copy(color = CinematicTokens.TextSecondary),
+                style = CinematicTokens.BodySmallStyle.copy(color = CinematicTokens.TextSecondary),
                 modifier = Modifier.padding(top = 2.dp),
             )
         }
         Switch(
             checked = checked,
-            onCheckedChange = onCheckedChange,
+            onCheckedChange = null,
             colors = cinematicSwitchColors(),
         )
     }
@@ -1472,97 +1641,27 @@ private fun PreferenceTextField(
     Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
         Text(
             text = title,
-            style = MaterialTheme.typography.bodyLarge.copy(color = CinematicTokens.TextPrimary),
+            style = CinematicTokens.BodyLargeStyle.copy(color = CinematicTokens.TextPrimary),
         )
         Text(
             text = subtitle,
-            style = MaterialTheme.typography.bodySmall.copy(color = CinematicTokens.TextSecondary),
+            style = CinematicTokens.BodySmallStyle.copy(color = CinematicTokens.TextSecondary),
             modifier = Modifier.padding(top = 2.dp),
         )
-        Surface(
+        OutlinedTextField(
+            value = value,
+            onValueChange = {
+                value = it
+                preference.set(it)
+            },
+            singleLine = true,
+            placeholder = { Text(placeholder) },
+            shape = CinematicTokens.ShapeGroupedSurface,
+            colors = cinematicOutlinedTextFieldColors(),
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(top = 8.dp),
-            color = CinematicTokens.Surface,
-            shape = CinematicTokens.ShapeCard,
-            border = BorderStroke(1.dp, CinematicTokens.Divider),
-        ) {
-            BasicTextField(
-                value = value,
-                onValueChange = {
-                    value = it
-                    preference.set(it)
-                },
-                singleLine = true,
-                cursorBrush = SolidColor(CinematicTokens.AccentGold),
-                textStyle = MaterialTheme.typography.bodyMedium.copy(color = CinematicTokens.TextPrimary),
-                decorationBox = { inner ->
-                    Box(modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp)) {
-                        if (value.isEmpty()) {
-                            Text(
-                                text = placeholder,
-                                style = MaterialTheme.typography.bodyMedium.copy(color = CinematicTokens.TextSecondary),
-                            )
-                        }
-                        inner()
-                    }
-                },
-            )
-        }
-    }
-}
-
-@Composable
-private fun SearchField(query: String, onQueryChange: (String) -> Unit, placeholder: String) {
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 8.dp),
-        color = CinematicTokens.Surface,
-        shape = CinematicTokens.ShapeCard,
-        border = BorderStroke(1.dp, CinematicTokens.Divider),
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Icon(
-                imageVector = Icons.Outlined.Search,
-                contentDescription = null,
-                tint = CinematicTokens.TextSecondary,
-                modifier = Modifier.size(18.dp),
-            )
-            BasicTextField(
-                value = query,
-                onValueChange = onQueryChange,
-                singleLine = true,
-                cursorBrush = SolidColor(CinematicTokens.AccentGold),
-                textStyle = MaterialTheme.typography.bodyMedium.copy(color = CinematicTokens.TextPrimary),
-                decorationBox = { inner ->
-                    if (query.isEmpty()) {
-                        Text(
-                            text = placeholder,
-                            style = MaterialTheme.typography.bodyMedium.copy(color = CinematicTokens.TextSecondary),
-                        )
-                    }
-                    inner()
-                },
-                modifier = Modifier.weight(1f),
-            )
-            if (query.isNotEmpty()) {
-                Icon(
-                    imageVector = Icons.Outlined.Close,
-                    contentDescription = "Clear",
-                    tint = CinematicTokens.TextSecondary,
-                    modifier = Modifier
-                        .size(18.dp)
-                        .clickable { onQueryChange("") },
-                )
-            }
-        }
+        )
     }
 }
 
@@ -1570,24 +1669,30 @@ private fun SearchField(query: String, onQueryChange: (String) -> Unit, placehol
 private fun DimensionHeader(
     dimension: TaxonomyDimension,
     count: Int,
+    selectedCount: Int,
     expanded: Boolean,
     onToggle: () -> Unit,
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .semantics { stateDescription = if (expanded) "Expanded" else "Collapsed" }
             .clickable(onClick = onToggle)
+            .heightIn(min = 48.dp)
             .padding(horizontal = 20.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             text = dimension.display(),
-            style = MaterialTheme.typography.titleSmall.copy(color = CinematicTokens.TextPrimary),
+            style = CinematicTokens.AnimeTitleMediumStyle.copy(color = CinematicTokens.TextPrimary),
             modifier = Modifier.weight(1f),
         )
         Text(
-            text = count.toString(),
-            style = MaterialTheme.typography.labelMedium.copy(color = CinematicTokens.TextSecondary),
+            text = if (selectedCount > 0) "$selectedCount selected · $count" else count.toString(),
+            style = CinematicTokens.MetadataStyle.copy(
+                color = if (selectedCount > 0) CinematicTokens.AccentGoldText else CinematicTokens.TextSecondary,
+                fontFeatureSettings = "tnum",
+            ),
             modifier = Modifier.padding(end = 8.dp),
         )
         Icon(
@@ -1601,47 +1706,50 @@ private fun DimensionHeader(
 }
 
 @Composable
-private fun FeaturePreferenceRow(
+internal fun FeaturePreferenceRow(
     feature: tachiyomi.domain.contentsense.model.TaxonomyFeature,
     polarity: ExplicitPreferencePolarity?,
     onPolarity: (ExplicitPreferencePolarity?) -> Unit,
 ) {
-    Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+    Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
                 text = feature.displayName,
-                style = MaterialTheme.typography.bodyMedium.copy(color = CinematicTokens.TextPrimary),
+                style = CinematicTokens.BodyLargeStyle.copy(color = CinematicTokens.TextPrimary),
                 modifier = Modifier.weight(1f),
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
             if (feature.isSpoilerSensitive) {
                 Text(
-                    text = "spoiler-prone",
-                    style = MaterialTheme.typography.labelSmall.copy(color = CinematicTokens.TextSecondary),
+                    text = "Spoiler-prone",
+                    style = CinematicTokens.MetadataStyle.copy(color = CinematicTokens.TextSecondary),
                 )
             }
         }
         Row(
-            modifier = Modifier.padding(top = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier.padding(top = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             PolarityChip(
                 label = "Like",
+                symbol = "♥",
                 selected = polarity == ExplicitPreferencePolarity.PREFERRED,
-                accent = true,
+                tone = PolarityTone.POSITIVE,
                 onClick = { onPolarity(ExplicitPreferencePolarity.PREFERRED) },
             )
             PolarityChip(
                 label = "Dislike",
+                symbol = "−",
                 selected = polarity == ExplicitPreferencePolarity.DISLIKED,
-                accent = false,
+                tone = PolarityTone.NEGATIVE,
                 onClick = { onPolarity(ExplicitPreferencePolarity.DISLIKED) },
             )
             PolarityChip(
                 label = "Exclude",
+                symbol = "⊘",
                 selected = polarity == ExplicitPreferencePolarity.HARD_EXCLUDED,
-                accent = false,
+                tone = PolarityTone.EXCLUDED,
                 onClick = { onPolarity(ExplicitPreferencePolarity.HARD_EXCLUDED) },
             )
         }
@@ -1652,34 +1760,55 @@ private fun FeaturePreferenceRow(
     HorizontalDivider(color = CinematicTokens.Divider, modifier = Modifier.padding(horizontal = 20.dp))
 }
 
+private enum class PolarityTone { POSITIVE, NEGATIVE, EXCLUDED }
+
 @Composable
 private fun PolarityChip(
     label: String,
+    symbol: String,
     selected: Boolean,
-    accent: Boolean,
+    tone: PolarityTone,
     onClick: () -> Unit,
 ) {
     val bg = when {
-        selected && accent -> CinematicTokens.AccentGold
-        selected -> CinematicTokens.ElevatedSurface
+        selected && tone == PolarityTone.POSITIVE -> CinematicTokens.AccentGold
+        selected && tone == PolarityTone.EXCLUDED -> CinematicTokens.ErrorContainer
+        selected -> CinematicTokens.ElevatedGraphite
         else -> Color.Transparent
     }
     val fg = when {
-        selected && accent -> CinematicTokens.OnAccent
+        selected && tone == PolarityTone.POSITIVE -> CinematicTokens.OnAccent
+        selected && tone == PolarityTone.EXCLUDED -> CinematicTokens.Error
         selected -> CinematicTokens.TextPrimary
         else -> CinematicTokens.TextSecondary
     }
+    val borderColor = when {
+        selected && tone == PolarityTone.POSITIVE -> CinematicTokens.AccentGold
+        selected && tone == PolarityTone.EXCLUDED -> CinematicTokens.Error
+        selected -> CinematicTokens.Warning
+        else -> CinematicTokens.Divider
+    }
     Surface(
         color = bg,
-        shape = CinematicTokens.ShapePill,
-        border = BorderStroke(1.dp, if (selected) CinematicTokens.AccentGold else CinematicTokens.Divider),
-        modifier = Modifier.clickable(onClick = onClick),
+        shape = RoundedCornerShape(12.dp),
+        border = BorderStroke(1.dp, borderColor),
+        modifier = Modifier
+            .heightIn(min = CinematicTokens.ControlTouchTarget)
+            .clip(RoundedCornerShape(12.dp))
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick),
     ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall.copy(color = fg, fontWeight = FontWeight.Medium),
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-        )
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+        ) {
+            Text(
+                text = if (selected) "$symbol $label ✓" else "$symbol $label",
+                style = CinematicTokens.LabelMediumStyle.copy(
+                    color = fg,
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                ),
+            )
+        }
     }
 }
 
@@ -1722,27 +1851,46 @@ private fun LabeledLine(label: String, value: String) {
 @Composable
 private fun AffinityBar(affinity: Float) {
     val clamped = affinity.coerceIn(-1f, 1f)
-    Box(
+    val polarityLabel = if (clamped >= 0f) "Positive" else "Negative"
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
         modifier = Modifier
-            .width(44.dp)
-            .height(6.dp)
-            .clip(RoundedCornerShape(100))
-            .background(CinematicTokens.Divider),
+            .padding(end = 8.dp)
+            .semantics { contentDescription = "$polarityLabel affinity ${signed(affinity)}" },
     ) {
+        Text(
+            text = signed(affinity),
+            style = CinematicTokens.MetadataStyle.copy(
+                color = if (clamped >= 0f) CinematicTokens.AccentGoldText else CinematicTokens.Error,
+                fontFeatureSettings = "tnum",
+            ),
+        )
         Box(
             modifier = Modifier
-                .fillMaxHeight()
-                .fillMaxWidth(kotlin.math.abs(clamped))
-                .background(if (clamped >= 0f) CinematicTokens.AccentGold else CinematicTokens.Error),
-        )
+                .width(44.dp)
+                .height(6.dp)
+                .clip(RoundedCornerShape(100))
+                .background(CinematicTokens.Divider),
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .fillMaxWidth(kotlin.math.abs(clamped))
+                    .background(if (clamped >= 0f) CinematicTokens.AccentGold else CinematicTokens.Error),
+            )
+        }
     }
 }
 
 @Composable
 private fun CorrectionAction(label: String, enabled: Boolean, onClick: () -> Unit) {
-    TextButton(onClick = onClick, enabled = enabled) {
-        Text(label, color = if (enabled) CinematicTokens.AccentGoldText else CinematicTokens.TextSecondary)
-    }
+    CinematicTextButton(
+        text = label,
+        onClick = onClick,
+        enabled = enabled,
+        contentColor = if (enabled) CinematicTokens.AccentGoldText else CinematicTokens.TextSecondary,
+    )
 }
 
 @Composable
@@ -1788,10 +1936,10 @@ private fun ConfidenceCategory.display(): String = when (this) {
     ConfidenceCategory.EXPLICIT_CONFIRMED -> "Explicit"
 }
 
-private fun statusLabel(status: PreferenceStatus): String = when (status) {
+internal fun statusLabel(status: PreferenceStatus): String = when (status) {
     PreferenceStatus.UNKNOWN -> "Unknown"
-    PreferenceStatus.WEAK_POSITIVE -> "Mildly positive"
-    PreferenceStatus.STRONG_POSITIVE -> "Strongly positive"
+    PreferenceStatus.WEAK_POSITIVE -> "Mild interest"
+    PreferenceStatus.STRONG_POSITIVE -> "Strong interest"
     PreferenceStatus.WEAK_NEGATIVE -> "Mildly negative"
     PreferenceStatus.STRONG_NEGATIVE -> "Strongly negative"
     PreferenceStatus.CONFLICTED -> "Conflicted"
@@ -1819,4 +1967,22 @@ private fun formatTimestamp(utcMs: Long): String {
     return Instant.ofEpochMilli(utcMs)
         .atZone(ZoneId.systemDefault())
         .format(DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.getDefault()))
+}
+
+@androidx.compose.ui.tooling.preview.Preview(name = "Watching preferences", widthDp = 360, heightDp = 420)
+@androidx.compose.ui.tooling.preview.Preview(name = "Watching preferences large text", widthDp = 360, heightDp = 420, fontScale = 1.6f)
+@Composable
+private fun WatchingPreferencesPreview() {
+    MaterialTheme {
+        Column(Modifier.fillMaxSize().background(CinematicTokens.Canvas)) {
+            SectionHeader("Watching preferences", "Sample preferences for preview")
+            SettingLabel("Preferred stream language")
+            SegmentedChoice(
+                options = listOf("Dub" to "Dub", "Sub" to "Sub", "Other" to "Other"),
+                selected = "Sub",
+                onSelect = {},
+            )
+            PersonalizationLink("Content preferences", "Explicit likes, dislikes and exclusions") {}
+        }
+    }
 }
