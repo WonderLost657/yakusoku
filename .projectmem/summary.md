@@ -6,21 +6,6 @@ _Last updated: 2026-12-13_
 **Yakusoku** combines high-performance native streaming, deterministic franchise graph ordering, instant season switching, an intelligent recommendation engine, and a fluid, cinematic Material3 design.
 
 ## Recent issues
-- [OPEN] #0068 Content preference search has an 18 dp clear target and no explicit field label [app/src/main/java/eu/kanade/presentation/more/PersonalizationSettingsScreen.kt:1521] (open)
-  - Partial attempt: Replaced the custom preference search with CinematicSearchField and its labeled 48 dp clear control; compile pending.
-- [OPEN] #0067 Stage F Gradle build terminated with exit 143 during app Kotlin compilation [docs/design/cinematic-noir-evolution/STAGE_F_REPORT.md] (open)
-  - Partial attempt: Restarted a single Gradle run with two workers and focused presentation, SQL and sync regressions; build is still running.
-  - Failed attempt: Second Gradle build also terminated with exit 143 during :app:compileDebugKotlin. Retrying the compile separately.
-- [OPEN] #0066 Statistics expandable metric rows lack 48 dp targets and expanded-state semantics [app/src/main/java/eu/kanade/tachiyomi/ui/stats/ViewingIntelligenceContent.kt:843] (open)
-  - Partial attempt: Expandable metric rows now expose expanded state and a 48 dp minimum target. Verification pending.
-- [OPEN] #0065 Personalization segmented preferences lack selected accessibility semantics and can fall below 48 dp [app/src/main/java/eu/kanade/presentation/more/PersonalizationSettingsScreen.kt:1383] (open)
-  - Partial attempt: Preference segments now expose selected radio semantics and have 48 dp minimum height; verification pending.
-- [OPEN] #0064 Watch History search clear action has an 18 dp touch target [app/src/main/java/eu/kanade/presentation/more/WatchHistoryScreen.kt:545] (open)
-  - Partial attempt: Replaced history search clear icon target with IconButton.
-- [OPEN] #0063 Statistics calendar uses 40 dp interactive cells and activity chart divides by zero for all-zero values [app/src/main/java/eu/kanade/tachiyomi/ui/stats/ViewingIntelligenceContent.kt:680] (open)
-  - Partial attempt: Clamp chart scale to at least one and give interactive calendar cells 48 dp with weekday headings and horizontal scrolling.
-- [OPEN] #0062 You screen reports Sync enabled for every signed-in account without consulting sync preference or state [app/src/main/java/eu/kanade/presentation/more/MoreScreen.kt:97] (open)
-  - Partial attempt: Changed authenticated hub subtitle to Signed in without assuming sync state.
 - [OPEN] #0061 YTIE application session recovery regression failed on repeated Stage E run after earlier passes [app/src/test/java/eu/kanade/tachiyomi/data/ytie/YtieEngineAndStorageTest.kt] (open)
   - Partial attempt: The YTIE recovery test passed on the final rerun after one earlier timing failure. No YTIE code was changed.
 - [OPEN] #0060 Local Anime Source refresh reaches UnsupportedOperationException during native Details playback fixture [app/src/main/java/eu/kanade/tachiyomi/ui/entries/anime/AnimeScreenModel.kt] (open)
@@ -51,18 +36,32 @@ _Last updated: 2026-12-13_
 - [OPEN] #0044 Continue Watching hides Anime Details behind long press [app/src/main/java/eu/kanade/presentation/home/HomeComponents.kt:379] (open)
   - Partial attempt: Changed Continue Watching card tap to open details and added visible Resume episode button [app/src/main/java/eu/kanade/presentation/home/HomeComponents.kt]
   - Partial attempt: Added poster beside compact Anime Details title and extended backdrop height to contain its composition [app/src/main/java/eu/kanade/presentation/entries/anime/components/AnimeInfoHeader.kt]
-- [OPEN] 5 older open issues, by id: #0036, #0032, #0027, #0022, #0001 (`get_issue(issue_id)` for details)
+- [OPEN] #0036 Inferred preference rows expose spoiler-sensitive feature names before the reveal action [app/src/main/java/eu/kanade/presentation/more/PersonalizationSettingsScreen.kt:879] (open)
+  - Partial attempt: Replaced spoiler-sensitive inferred row names with a neutral label until explicitly revealed. [app/src/main/java/eu/kanade/presentation/more/PersonalizationSettingsScreen.kt]
+- [OPEN] #0032 TasteFusion profile save persists merged library and legacy feedback as explicit preferences, obscuring sync provenance [data/src/main/java/tachiyomi/data/tastefusion/TasteFusionRepositoryImpl.kt:108] (open)
+  - Partial attempt: Deferred: merged explicit preferences come from user gestures that sync as separate personalization records, and derived taste snapshots remain disabled, so Phase 4 does not expose obscured provenance. Revisit before enabling snapshot/model transport. [data/src/main/java/tachiyomi/data/tastefusion/TasteFusionPipeline.kt]
+- [OPEN] #0027 YTIE account sync requires verified transaction-level reconstruction and separately gated timeline payloads before enablement [app/src/main/java/eu/kanade/tachiyomi/data/accountsync/YtieSessionSyncProjection.kt] (open)
+  - Partial attempt: Drafted bounded session and timeline projections, transaction reconstruction, and fixtures; both entities remain disabled pending Android verification.
+  - Partial attempt: Typed portable session/timeline wire models, history+timeline gating and transaction reconstruction verified by focused unit test; two-device restore on Android still outstanding. [app/src/test/java/eu/kanade/tachiyomi/data/accountsync/YtieSessionSyncProjectionTest.kt]
+- [OPEN] #0022 Installation-wide databases and preferences expose prior account data after account switches [app/src/main/java/eu/kanade/tachiyomi/di/AppModule.kt:88] (open)
+  - Partial attempt: Added durable profile-slot registry and synthetic transition tests; integration and verification remain.
+  - Partial attempt: Bound SQLDelight and profile preferences to frozen local slot; auth metadata and encrypted token store remain device-scoped. UI/auth transitions are not wired.
+  - Partial attempt: Added process-frozen scoped storage, auth transition barrier, profile choice, and feedback scope gates; Android compilation and full lifecycle verification remain.
+- [OPEN] #0001 Partial stream selection memory saves before player initialization and lacks settings [app/src/main/java/eu/kanade/tachiyomi/ui/player/PlayerViewModel.kt] (open)
+  - Partial attempt: Require unique exact server and title match; player success callback and settings remain unfinished.
+  - Partial attempt: Added MPV file-loaded confirmation and settings; debug build exposed nullable episode ID compile errors.
+  - Partial attempt: Added settings and MPV file-loaded persistence; debug build and 12 selector tests pass, device playback unverified.
+- [DONE] #0068 Content preference search has an 18 dp clear target and no explicit field label [app/src/main/java/eu/kanade/presentation/more/PersonalizationSettingsScreen.kt:1521] (fixed)
+- [DONE] #0067 Stage F Gradle build terminated with exit 143 during app Kotlin compilation [docs/design/cinematic-noir-evolution/STAGE_F_REPORT.md] (fixed)
+- [DONE] #0066 Statistics expandable metric rows lack 48 dp targets and expanded-state semantics [app/src/main/java/eu/kanade/tachiyomi/ui/stats/ViewingIntelligenceContent.kt:843] (fixed)
+- [DONE] #0065 Personalization segmented preferences lack selected accessibility semantics and can fall below 48 dp [app/src/main/java/eu/kanade/presentation/more/PersonalizationSettingsScreen.kt:1383] (fixed)
+- [DONE] #0064 Watch History search clear action has an 18 dp touch target [app/src/main/java/eu/kanade/presentation/more/WatchHistoryScreen.kt:545] (fixed)
+- [DONE] #0063 Statistics calendar uses 40 dp interactive cells and activity chart divides by zero for all-zero values [app/src/main/java/eu/kanade/tachiyomi/ui/stats/ViewingIntelligenceContent.kt:680] (fixed)
+- [DONE] #0062 You screen reports Sync enabled for every signed-in account without consulting sync preference or state [app/src/main/java/eu/kanade/presentation/more/MoreScreen.kt:97] (fixed)
 - [DONE] #0059 Local episode gate regression test passes the gate assertion but expects source text outside the composed lazy viewport [app/src/test/java/eu/kanade/presentation/entries/anime/AnimeDetailsTabRegressionTest.kt:200] (fixed)
 - [DONE] #0057 Stage E compile exposed a stale DoubleTapSeekTriangles import after replacing animated gesture feedback [app/src/main/java/eu/kanade/tachiyomi/ui/player/controls/GestureHandler.kt] (fixed)
 - [DONE] #0055 Stream selector promises remembered playback even when remembrance is disabled or loading fails [app/src/main/java/eu/kanade/tachiyomi/ui/player/controls/components/dialogs/StreamSelectorDialog.kt] (fixed)
-- [DONE] #0054 Player bottom actions compete for width and hide controls on compact screens with skip available [app/src/main/java/eu/kanade/tachiyomi/ui/player/controls/PlayerControls.kt] (fixed)
-- [DONE] #0053 Episode drawer displays stored milliseconds as seconds in partial progress [app/src/main/java/eu/kanade/tachiyomi/ui/player/controls/components/dialogs/EpisodeListDialog.kt] (fixed)
-- [DONE] #0043 Shared component tests import unavailable Compose assertion helpers [app/src/test/java/eu/kanade/presentation/theme/CinematicSharedComponentsTest.kt:9] (fixed)
-- [DONE] #0042 Token contrast unit test calls Android Color methods unavailable in local JVM [app/src/test/java/eu/kanade/presentation/theme/CinematicTokenContractTest.kt:53] (fixed)
-- [DONE] #0041 Cinematic tokens mismatch approved v2 status colors, typography scale, spacing and shape roles [app/src/main/java/eu/kanade/presentation/theme/CinematicTokens.kt] (fixed)
-- [DONE] #0040 Your Anime Taste renders indefinite loading after an observed null profile, including after a profile reset. [app/src/main/java/eu/kanade/presentation/more/PersonalizationSettingsScreen.kt:682] (fixed)
-- [DONE] #0039 Phase 5.1 acceptance: global correction clearing removes same-feature explicit polarity; verify intended scope and user-visible behavior [app/src/main/java/eu/kanade/tachiyomi/data/tastefusion/TasteFusionPipeline.kt:340] (fixed)
-- ...and 36 older fixed issues not shown (`pjm search`, or `get_issue(issue_id)` via MCP)
+- ...and 43 older fixed issues not shown (`pjm search`, or `get_issue(issue_id)` via MCP)
 
 ## Decisions
 - Redesign stream selection as grouped radio rows with plain metadata, preserving stream selection and playback logic. [app/src/main/java/eu/kanade/tachiyomi/ui/player/controls/components/dialogs/StreamSelectorDialog.kt]
@@ -77,8 +76,6 @@ _Last updated: 2026-12-13_
 - Stage E keeps a dedicated bottom playback strip and the existing MPV callback paths. MPV reports HUD video height and buffering. Hidden interactive regions release input while the noninteractive scrim fades. [app/src/main/java/eu/kanade/tachiyomi/ui/player/controls/PlayerControls.kt]
 
 ## Notes
-- New feature: feat(home): open anime details from continue watching [app/src/main/java/eu/kanade/presentation/home/HomeComponents.kt]
-- New feature: feat(discovery): label explore sections by real recommendation context [app/src/main/java/eu/kanade/tachiyomi/ui/discovery/DiscoveryComponents.kt]
 - New feature: feat(details): poster beside title and 56 dp source rows [app/src/main/java/eu/kanade/presentation/entries/anime/AnimeScreen.kt]
 - New feature: feat(library,schedule): apply cinematic noir stage D refinements [app/src/main/java/eu/kanade/presentation/category/AnimeCategoryScreen.kt]
 - Stage E in progress: player target sizes, settings-menu auto-hide and episode watched state changed; native playback and full acceptance remain pending. [docs/design/cinematic-noir-evolution/STAGE_E_HANDOFF.md]
@@ -87,6 +84,8 @@ _Last updated: 2026-12-13_
 - Stage E HUD, selector, panels and local source compatibility implemented. Final 54 focused tests pass; an earlier 92-test broad run passed, with a later intermittent YTIE recovery failure. Native playback remains blocked by emulator startup ANR. [docs/design/cinematic-noir-evolution/STAGE_E_REPORT.md]
 - Stage F in progress: semantic typography, calendar and preference accessibility, shared search, and accurate account status. Native review is unverified; Stage E ANR and intermittent YTIE recovery remain open. [docs/design/cinematic-noir-evolution/STAGE_F_REPORT.md]
 - New feature: feat(stats,personalization): refine statistics, analytics charts and taste UI [app/src/main/java/eu/kanade/presentation/more/PersonalizationSettingsScreen.kt]
+- New feature: feat(history,account,settings): refine watch history, you hub, account sync and privacy [app/src/main/java/eu/kanade/presentation/more/MoreScreen.kt]
+- Stage F engineering complete: Statistics (7 groups), Personalization, Watch History, You, Account/Sync, Settings and Privacy refined under Cinematic Noir v2. 120/121 focused unit tests pass (1 pre-existing TasteFusion migration 143->144 fixture failure); signed ARM64 debug APK SHA-256...
 
 ## Key files
 - `app/src/main/java/eu/kanade/tachiyomi/ui/entries/anime/AnimeScreenModel.kt`
@@ -107,8 +106,8 @@ _Last updated: 2026-12-13_
 - `app/src/main/java/eu/kanade/tachiyomi/ui/search/SearchScreenModel.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/ui/search/SearchTab.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/ui/discovery/DiscoveryScreenModel.kt`
+- `app/src/main/java/eu/kanade/presentation/more/settings/screen/SettingsMainScreen.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/App.kt`
-- `app/src/main/java/eu/kanade/domain/auth/service/AuthManager.kt`
 
 ## Open questions
 - None logged yet.
