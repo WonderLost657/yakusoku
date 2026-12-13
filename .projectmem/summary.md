@@ -6,8 +6,10 @@ _Last updated: 2026-12-13_
 **Yakusoku** combines high-performance native streaming, deterministic franchise graph ordering, instant season switching, an intelligent recommendation engine, and a fluid, cinematic Material3 design.
 
 ## Recent issues
-- [OPEN] #0061 YTIE application session recovery regression failed on repeated Stage E run after earlier passes [app/src/test/java/eu/kanade/tachiyomi/data/ytie/YtieEngineAndStorageTest.kt] (open)
-  - Partial attempt: The YTIE recovery test passed on the final rerun after one earlier timing failure. No YTIE code was changed.
+- [OPEN] #0084 Stage H D8 8.9.32 warns during Kotlin metadata rewriting in dexBuilderDebug. Check APK and require device smoke testing. (open)
+- [OPEN] #0083 RecommendationCatalogScaleTest latency assertion line 564 failed under loaded full Android suite (open)
+  - Partial attempt: Shared eight regexes and deferred root parsing. Same thresholds. Targeted run still failed at 200 candidates, p95 555.642 ms vs 500 ms.
+  - Partial attempt: Standalone unchanged latency method after packaging passed at N=500 median 111.082 ms and p95 325.905 ms. Gradle variability remains open.
 - [OPEN] #0060 Local Anime Source refresh reaches UnsupportedOperationException during native Details playback fixture [app/src/main/java/eu/kanade/tachiyomi/ui/entries/anime/AnimeScreenModel.kt] (open)
   - Partial attempt: Connected the separate details, episode and season API methods to LocalAnimeSource's existing file readers. The native failure originated in the interface defaults.
 - [OPEN] #0058 Local fixture browses successfully but Anime Details hides its episodes behind the extension-source gate [app/src/main/java/eu/kanade/presentation/entries/anime/AnimeScreen.kt] (open)
@@ -51,17 +53,17 @@ _Last updated: 2026-12-13_
   - Partial attempt: Require unique exact server and title match; player success callback and settings remain unfinished.
   - Partial attempt: Added MPV file-loaded confirmation and settings; debug build exposed nullable episode ID compile errors.
   - Partial attempt: Added settings and MPV file-loaded persistence; debug build and 12 selector tests pass, device playback unverified.
-- [DONE] #0068 Content preference search has an 18 dp clear target and no explicit field label [app/src/main/java/eu/kanade/presentation/more/PersonalizationSettingsScreen.kt:1521] (fixed)
-- [DONE] #0067 Stage F Gradle build terminated with exit 143 during app Kotlin compilation [docs/design/cinematic-noir-evolution/STAGE_F_REPORT.md] (fixed)
-- [DONE] #0066 Statistics expandable metric rows lack 48 dp targets and expanded-state semantics [app/src/main/java/eu/kanade/tachiyomi/ui/stats/ViewingIntelligenceContent.kt:843] (fixed)
-- [DONE] #0065 Personalization segmented preferences lack selected accessibility semantics and can fall below 48 dp [app/src/main/java/eu/kanade/presentation/more/PersonalizationSettingsScreen.kt:1383] (fixed)
-- [DONE] #0064 Watch History search clear action has an 18 dp touch target [app/src/main/java/eu/kanade/presentation/more/WatchHistoryScreen.kt:545] (fixed)
-- [DONE] #0063 Statistics calendar uses 40 dp interactive cells and activity chart divides by zero for all-zero values [app/src/main/java/eu/kanade/tachiyomi/ui/stats/ViewingIntelligenceContent.kt:680] (fixed)
-- [DONE] #0062 You screen reports Sync enabled for every signed-in account without consulting sync preference or state [app/src/main/java/eu/kanade/presentation/more/MoreScreen.kt:97] (fixed)
-- [DONE] #0059 Local episode gate regression test passes the gate assertion but expects source text outside the composed lazy viewport [app/src/test/java/eu/kanade/presentation/entries/anime/AnimeDetailsTabRegressionTest.kt:200] (fixed)
-- [DONE] #0057 Stage E compile exposed a stale DoubleTapSeekTriangles import after replacing animated gesture feedback [app/src/main/java/eu/kanade/tachiyomi/ui/player/controls/GestureHandler.kt] (fixed)
-- [DONE] #0055 Stream selector promises remembered playback even when remembrance is disabled or loading fails [app/src/main/java/eu/kanade/tachiyomi/ui/player/controls/components/dialogs/StreamSelectorDialog.kt] (fixed)
-- ...and 43 older fixed issues not shown (`pjm search`, or `get_issue(issue_id)` via MCP)
+- [DONE] #0082 AuthManager logs Firebase user IDs and restoration error messages. Remove identity details from diagnostics. (fixed)
+- [DONE] #0081 AccountManagerTest late profile response cannot resurrect signed out account failed during full suite (fixed)
+- [DONE] #0080 Full Android suite failed BehaviourSenseIntegrationAndBenchmarkTest historical migration fixture (fixed)
+- [DONE] #0079 FastAPI validation handler echoes rejected input and raw validator context, including private fields. (fixed)
+- [DONE] #0078 CacheService logs the full Redis connection URL, which can include credentials. (fixed)
+- [DONE] #0077 Public FastAPI health probe returns raw database exception strings to unauthenticated clients. (fixed)
+- [DONE] #0076 Production Settings accepts development JWT signing default when JWT_SECRET_KEY is omitted (fixed)
+- [DONE] #0075 Second PostgreSQL suite failed feedback RPC after public metadata creation by legacy sync tests. Isolate databases. (fixed)
+- [DONE] #0074 Baseline coalesced checkpoints and selective delete failed in YtieEngineAndStorageTest (fixed)
+- [DONE] #0073 Explore editorial impressions use composition effects. Check viewport and inactive navigation before attribution. (fixed)
+- ...and 58 older fixed issues not shown (`pjm search`, or `get_issue(issue_id)` via MCP)
 
 ## Decisions
 - Redesign stream selection as grouped radio rows with plain metadata, preserving stream selection and playback logic. [app/src/main/java/eu/kanade/tachiyomi/ui/player/controls/components/dialogs/StreamSelectorDialog.kt]
@@ -76,7 +78,6 @@ _Last updated: 2026-12-13_
 - Stage E keeps a dedicated bottom playback strip and the existing MPV callback paths. MPV reports HUD video height and buffering. Hidden interactive regions release input while the noninteractive scrim fades. [app/src/main/java/eu/kanade/tachiyomi/ui/player/controls/PlayerControls.kt]
 
 ## Notes
-- Stage E in progress: player target sizes, settings-menu auto-hide and episode watched state changed; native playback and full acceptance remain pending. [docs/design/cinematic-noir-evolution/STAGE_E_HANDOFF.md]
 - New feature: feat(player): improve playback controls and episode status [app/src/main/java/eu/kanade/tachiyomi/ui/player/controls/BottomLeftPlayerControls.kt]
 - Stage E playback refinement and local source compatibility implemented. API 37 emulator still exhibits Yakusoku startup ANR under load. Native player acceptance and final focused rerun remain open. [docs/design/cinematic-noir-evolution/STAGE_E_REPORT.md]
 - Stage E HUD, selector, panels and local source compatibility implemented. Final 54 focused tests pass; an earlier 92-test broad run passed, with a later intermittent YTIE recovery failure. Native playback remains blocked by emulator startup ANR. [docs/design/cinematic-noir-evolution/STAGE_E_REPORT.md]
@@ -86,6 +87,7 @@ _Last updated: 2026-12-13_
 - Stage F engineering complete: Statistics (7 groups), Personalization, Watch History, You, Account/Sync, Settings and Privacy refined under Cinematic Noir v2. 120/121 focused unit tests pass (1 pre-existing TasteFusion migration 143->144 fixture failure); signed ARM64 debug APK SHA-256...
 - New feature: feat(motion,nav): align Stage G motion timings, navigation bar, rail and pointer blocking [app/src/main/java/eu/kanade/presentation/theme/CinematicMotion.kt]
 - New feature: feat(ui): wire stable-ID artwork continuity, dialog consistency and adaptive widths [app/src/main/java/eu/kanade/presentation/entries/anime/AnimeScreen.kt]
+- Stage H debug APK 1cb72b0f9 verified. Domain 272/272, source API 57/57, backend 140/140. App 1126/1131, 2 live skips, 2 fixes verified, timing #0083 unresolved. See STAGE_H_HANDOFF.md. ANR, D8, native MPV, visuals and hosted two-device replay remain open.
 
 ## Key files
 - `app/src/main/java/eu/kanade/tachiyomi/ui/entries/anime/AnimeScreenModel.kt`
@@ -102,12 +104,12 @@ _Last updated: 2026-12-13_
 - `app/src/main/java/eu/kanade/tachiyomi/data/tastefusion/TasteFusionPipeline.kt`
 - `app/src/main/java/eu/kanade/presentation/schedule/ScheduleComponents.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/ui/home/HomeScreen.kt`
+- `app/src/main/java/eu/kanade/tachiyomi/data/ytie/YtieBehaviouralEngine.kt`
 - `app/src/main/java/eu/kanade/presentation/more/WatchHistoryScreen.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/data/viewing/ViewingIntelligence.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/ui/search/SearchScreenModel.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/ui/search/SearchTab.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/ui/discovery/DiscoveryScreenModel.kt`
-- `app/src/main/java/eu/kanade/presentation/more/settings/screen/SettingsMainScreen.kt`
 
 ## Open questions
 - None logged yet.

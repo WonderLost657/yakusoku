@@ -52,3 +52,7 @@ The full native acceptance matrix remains open pending physical-device or health
 | Dialogs, sheets & adaptive layouts | Updated `KineticDialogSurface` (`ShapeDialog` 20 dp + 180 ms entrance), `CinematicModalSheetSurface` (`ShapeSheetV2` 24 dp), `KineticDialog` destructive button (48 dp target + `ErrorContainer`), `CinematicGenreChip` (48 dp clickable target), `ScheduleComponents` dialogs, `MultiSelectListPreferenceWidget`, `TriStateListDialog`, `MainActivity` auth fallback, `SearchFilterSheet`, `AnimeScreen` source sheet, and `recommendedContentMaxWidth()` centering on `HomeTab`, `DiscoveryTab`, `SearchTab`, `ScheduleTab` and `AnimeLibraryContent`. |
 
 See [Stage G report](STAGE_G_REPORT.md) and [Stage G handoff](STAGE_G_HANDOFF.md).
+
+## Stage H acceptance
+
+Home spotlight, side rows and Explore spotlight, grid and ranked rows now use Compose onFirstVisible with active-tab checks. The existing card body and Resume button keep separate actions. No theme, navigation framework, playback UI or layout was replaced. [Historical comparisons and outstanding captures](VISUAL_ACCEPTANCE_REPORT.md) supersede earlier stage status notes. Use the [device workflow](PHYSICAL_DEVICE_ACCEPTANCE.md) for retained C/D layouts and B–G controls.

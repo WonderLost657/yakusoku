@@ -1,0 +1,174 @@
+Run,Class,Total,Passed,Failed,Skipped
+Domain,mihon.domain.items.chapter.interactor.FilterChaptersForDownloadTest,8,8,0,0
+Domain,tachiyomi.domain.behavioursense.BehaviourSenseDomainTest,10,10,0,0
+Domain,tachiyomi.domain.contentsense.ContentSenseDomainTest,8,8,0,0
+Domain,tachiyomi.domain.entries.anime.interactor.AnimeFetchIntervalTest,10,10,0,0
+Domain,tachiyomi.domain.entries.anime.interactor.NetworkToLocalAnimeTest,4,4,0,0
+Domain,tachiyomi.domain.entries.anime.model.AnimeAnilistExtensionsTest,2,2,0,0
+Domain,tachiyomi.domain.entries.anime.model.franchise.EpisodeResolutionCacheExtensionsTest,2,2,0,0
+Domain,tachiyomi.domain.entries.anime.model.franchise.EpisodeResolutionEngineTest,21,21,0,0
+Domain,tachiyomi.domain.entries.anime.model.franchise.FranchiseCandidateProvenanceTest,8,8,0,0
+Domain,tachiyomi.domain.entries.anime.model.franchise.FranchiseGraphOrderingTest,17,17,0,0
+Domain,tachiyomi.domain.entries.anime.model.franchise.FranchiseGraphPersistenceTest,11,11,0,0
+Domain,tachiyomi.domain.entries.anime.model.franchise.FranchiseGraphTraverserTest,12,12,0,0
+Domain,tachiyomi.domain.entries.anime.model.franchise.FranchiseOffsetCalculatorTest,22,22,0,0
+Domain,tachiyomi.domain.entries.anime.model.franchise.Milestone27FranchiseIntegrityTest,4,4,0,0
+Domain,tachiyomi.domain.entries.anime.model.franchise.ProviderCatalogLayoutResolverTest,10,10,0,0
+Domain,tachiyomi.domain.entries.manga.interactor.MangaFetchIntervalTest,10,10,0,0
+Domain,tachiyomi.domain.items.chapter.service.ChapterRecognitionTest,34,34,0,0
+Domain,tachiyomi.domain.items.service.MissingItemsTest,8,8,0,0
+Domain,tachiyomi.domain.library.model.LibraryFlagsTest,5,5,0,0
+Domain,tachiyomi.domain.release.interactor.GetApplicationReleaseTest,4,4,0,0
+Domain,tachiyomi.domain.tastefusion.TasteFusionDomainTest,15,15,0,0
+Domain,tachiyomi.domain.tasterank.RecommendationQualityEvaluatorTest,9,9,0,0
+Domain,tachiyomi.domain.tasterank.TasteRankDomainTest,22,22,0,0
+Domain,tachiyomi.domain.viewingintelligence.ViewingDateRangeTest,2,2,0,0
+Domain,tachiyomi.domain.viewingintelligence.ViewingMetricsTest,7,7,0,0
+Domain,tachiyomi.domain.ytie.YtieTimelineAndFeatureTest,7,7,0,0
+App comprehensive,eu.kanade.domain.feedback.FeedbackIdentityEncodingTest,1,1,0,0
+App comprehensive,eu.kanade.domain.feedback.FeedbackObservationTest,3,3,0,0
+App comprehensive,eu.kanade.domain.feedback.FeedbackTest,21,21,0,0
+App comprehensive,eu.kanade.domain.feedback.SupabaseFeedbackClientTest,4,4,0,0
+App comprehensive,eu.kanade.domain.items.episode.interactor.EpisodeReconcilerTest,14,14,0,0
+App comprehensive,eu.kanade.domain.items.episode.interactor.KitsuSyncReconciliationTest,14,14,0,0
+App comprehensive,eu.kanade.domain.items.episode.interactor.SoloLevelingSeasonMetadataTest,10,10,0,0
+App comprehensive,eu.kanade.domain.recommendation.service.RecommendationPreferencesTest,7,7,0,0
+App comprehensive,eu.kanade.domain.track.anime.interactor.TrackEpisodeOffsetTest,9,9,0,0
+App comprehensive,eu.kanade.performance.FeedbackIdentityBenchmarkTest,1,1,0,0
+App comprehensive,eu.kanade.presentation.entries.anime.AnimeActionDisclosureTest,16,16,0,0
+App comprehensive,eu.kanade.presentation.entries.anime.AnimeDetailsTabRegressionTest,7,7,0,0
+App comprehensive,eu.kanade.presentation.entries.anime.components.AnimeEpisodeListItemTest,6,6,0,0
+App comprehensive,eu.kanade.presentation.entries.anime.components.EpisodeProgressPresentationTest,16,16,0,0
+App comprehensive,eu.kanade.presentation.entries.anime.components.EpisodeProgressSyncRestorationTest,1,1,0,0
+App comprehensive,eu.kanade.presentation.home.BrandResourcesTest,6,6,0,0
+App comprehensive,eu.kanade.presentation.home.ContinueWatchingCardTest,2,2,0,0
+App comprehensive,eu.kanade.presentation.home.HeroArtworkLayoutTest,9,9,0,0
+App comprehensive,eu.kanade.presentation.home.HeroArtworkTest,13,13,0,0
+App comprehensive,eu.kanade.presentation.home.HeroCompositionTest,8,8,0,0
+App comprehensive,eu.kanade.presentation.home.HomeHeaderTest,3,3,0,0
+App comprehensive,eu.kanade.presentation.home.StitchHeroInteractionTest,3,3,0,0
+App comprehensive,eu.kanade.presentation.library.SavedLibraryUiTest,5,5,0,0
+App comprehensive,eu.kanade.presentation.more.PersonalizationSegmentsTest,4,4,0,0
+App comprehensive,eu.kanade.presentation.more.WatchHistoryGroupingTest,11,11,0,0
+App comprehensive,eu.kanade.presentation.more.settings.screen.account.AccountUiTest,10,10,0,0
+App comprehensive,eu.kanade.presentation.more.settings.screen.account.AvatarImageTest,4,4,0,0
+App comprehensive,eu.kanade.presentation.more.settings.screen.account.Milestone35A1Test,4,4,0,0
+App comprehensive,eu.kanade.presentation.more.settings.screen.account.Milestone35A2Test,4,4,0,0
+App comprehensive,eu.kanade.presentation.more.settings.screen.account.Milestone35A6Test,2,2,0,0
+App comprehensive,eu.kanade.presentation.more.settings.screen.account.PremiumAccountUiTest,9,9,0,0
+App comprehensive,eu.kanade.presentation.more.settings.screen.account.SettingsNavigationTest,9,9,0,0
+App comprehensive,eu.kanade.presentation.navigation.AdaptiveNavigationAndLayoutTest,4,4,0,0
+App comprehensive,eu.kanade.presentation.navigation.DestinationHeaderTest,13,13,0,0
+App comprehensive,eu.kanade.presentation.navigation.HeaderOwnershipWiringTest,2,2,0,0
+App comprehensive,eu.kanade.presentation.schedule.CompactScheduleTest,9,9,0,0
+App comprehensive,eu.kanade.presentation.startup.FastScrollerGestureTest,1,1,0,0
+App comprehensive,eu.kanade.presentation.startup.StartupMigrationStateTest,1,1,0,0
+App comprehensive,eu.kanade.presentation.startup.WheelPickerCompositionTest,1,1,0,0
+App comprehensive,eu.kanade.presentation.theme.CinematicMotionInteractionTest,23,23,0,0
+App comprehensive,eu.kanade.presentation.theme.CinematicSharedComponentsTest,2,2,0,0
+App comprehensive,eu.kanade.presentation.theme.CinematicTokenContractTest,2,2,0,0
+App comprehensive,eu.kanade.presentation.theme.ColdComposeStartupTest,1,1,0,0
+App comprehensive,eu.kanade.presentation.theme.StartupThemeInitializationTest,2,2,0,0
+App comprehensive,eu.kanade.presentation.theme.StartupThemeRenderTest,3,3,0,0
+App comprehensive,eu.kanade.tachiyomi.data.accountsync.AccountSyncStoreTest,4,4,0,0
+App comprehensive,eu.kanade.tachiyomi.data.accountsync.YtieSessionSyncProjectionTest,1,1,0,0
+App comprehensive,eu.kanade.tachiyomi.data.auth.AccountApiTest,16,16,0,0
+App comprehensive,eu.kanade.tachiyomi.data.auth.AccountManagerTest,10,9,1,0
+App comprehensive,eu.kanade.tachiyomi.data.auth.AuthClientTest,5,5,0,0
+App comprehensive,eu.kanade.tachiyomi.data.auth.AuthInterceptorTest,13,13,0,0
+App comprehensive,eu.kanade.tachiyomi.data.auth.AuthManagerTest,20,20,0,0
+App comprehensive,eu.kanade.tachiyomi.data.auth.LiveAccountPersistenceTest,2,0,0,2
+App comprehensive,eu.kanade.tachiyomi.data.auth.SupabaseAuthClientTest,11,11,0,0
+App comprehensive,eu.kanade.tachiyomi.data.backup.restore.BackupSourceMappingTest,1,1,0,0
+App comprehensive,eu.kanade.tachiyomi.data.behavioursense.BehaviourSenseIntegrationAndBenchmarkTest,3,2,1,0
+App comprehensive,eu.kanade.tachiyomi.data.bff.MobileBffRepositoryIntegrationTest,6,6,0,0
+App comprehensive,eu.kanade.tachiyomi.data.coil.AnimeImageKeyTest,4,4,0,0
+App comprehensive,eu.kanade.tachiyomi.data.coil.BoundedImageResponseTest,3,3,0,0
+App comprehensive,eu.kanade.tachiyomi.data.contentsense.ContentSenseBenchmarkTest,1,1,0,0
+App comprehensive,eu.kanade.tachiyomi.data.contentsense.ContentSenseIntegrationTest,5,5,0,0
+App comprehensive,eu.kanade.tachiyomi.data.download.anime.AnimeLegacyStorageTest,2,2,0,0
+App comprehensive,eu.kanade.tachiyomi.data.download.manga.DownloadWorkerLifetimeTest,3,3,0,0
+App comprehensive,eu.kanade.tachiyomi.data.download.manga.MangaDownloadNotifierTest,3,3,0,0
+App comprehensive,eu.kanade.tachiyomi.data.download.manga.MangaDownloadRegressionTest,6,6,0,0
+App comprehensive,eu.kanade.tachiyomi.data.notification.airing.EpisodeAiringNotificationJobTest,9,9,0,0
+App comprehensive,eu.kanade.tachiyomi.data.playback.ExtensionResponseFailureTest,4,4,0,0
+App comprehensive,eu.kanade.tachiyomi.data.playback.OnlinePlaybackProviderTest,7,7,0,0
+App comprehensive,eu.kanade.tachiyomi.data.playback.PlaybackRoutingRegressionTest,14,14,0,0
+App comprehensive,eu.kanade.tachiyomi.data.playback.jellyfin.JellyfinPlaybackTest,15,15,0,0
+App comprehensive,eu.kanade.tachiyomi.data.prefetch.PrefetchManagerTest,5,5,0,0
+App comprehensive,eu.kanade.tachiyomi.data.profile.LocalPrincipalResolverTest,1,1,0,0
+App comprehensive,eu.kanade.tachiyomi.data.profile.LocalProfileStoreTest,4,4,0,0
+App comprehensive,eu.kanade.tachiyomi.data.profile.ProfileImageCacheTest,1,1,0,0
+App comprehensive,eu.kanade.tachiyomi.data.sync.SyncManagerTest,7,7,0,0
+App comprehensive,eu.kanade.tachiyomi.data.sync.SyncTimestampTest,2,2,0,0
+App comprehensive,eu.kanade.tachiyomi.data.tastefusion.TasteFusionIntegrationAndBenchmarkTest,6,6,0,0
+App comprehensive,eu.kanade.tachiyomi.data.tasterank.TasteRankIntegrationAndBenchmarkTest,5,5,0,0
+App comprehensive,eu.kanade.tachiyomi.data.track.anilist.AnilistBindingTest,13,13,0,0
+App comprehensive,eu.kanade.tachiyomi.data.track.anilist.AnilistMutationTest,22,22,0,0
+App comprehensive,eu.kanade.tachiyomi.data.track.anilist.AnilistPlaybackTrackingTest,23,23,0,0
+App comprehensive,eu.kanade.tachiyomi.data.track.anilist.AnilistQueueTest,26,26,0,0
+App comprehensive,eu.kanade.tachiyomi.data.track.anilist.AnilistRefreshTest,16,16,0,0
+App comprehensive,eu.kanade.tachiyomi.data.viewing.ViewingContentWeightTest,3,3,0,0
+App comprehensive,eu.kanade.tachiyomi.data.ytie.YtieEngineAndStorageTest,15,15,0,0
+App comprehensive,eu.kanade.tachiyomi.data.ytie.YtiePerformanceBenchmarkTest,1,1,0,0
+App comprehensive,eu.kanade.tachiyomi.extension.anime.AnimeExtensionManagerTest,3,3,0,0
+App comprehensive,eu.kanade.tachiyomi.extension.anime.util.AnimeExtensionLoaderTest,1,1,0,0
+App comprehensive,eu.kanade.tachiyomi.network.MetadataCacheInterceptorVerificationTest,10,10,0,0
+App comprehensive,eu.kanade.tachiyomi.source.anime.AndroidAnimeSourceManagerTest,4,4,0,0
+App comprehensive,eu.kanade.tachiyomi.ui.browse.PagingConfigVerificationTest,2,2,0,0
+App comprehensive,eu.kanade.tachiyomi.ui.browse.anime.extension.ExtensionHubScreenModelTest,10,10,0,0
+App comprehensive,eu.kanade.tachiyomi.ui.discovery.DiscoveryScreenModelTest,14,14,0,0
+App comprehensive,eu.kanade.tachiyomi.ui.entries.anime.AnilistDetailsIntegrationTest,15,15,0,0
+App comprehensive,eu.kanade.tachiyomi.ui.entries.anime.AnimeDetailsMetadataAndSourceTest,9,9,0,0
+App comprehensive,eu.kanade.tachiyomi.ui.entries.anime.AnimeDetailsSeasonTest,10,10,0,0
+App comprehensive,eu.kanade.tachiyomi.ui.entries.anime.AnimeMetadataPersistenceVerificationTest,7,7,0,0
+App comprehensive,eu.kanade.tachiyomi.ui.entries.anime.FranchiseIdentityRegressionTest,27,27,0,0
+App comprehensive,eu.kanade.tachiyomi.ui.entries.anime.Milestone27AnimeMetadataIdentityTest,11,11,0,0
+App comprehensive,eu.kanade.tachiyomi.ui.entries.anime.OnDemandFranchiseDiscoveryTest,15,15,0,0
+App comprehensive,eu.kanade.tachiyomi.ui.history.HistoryRemovalNavigationTest,6,6,0,0
+App comprehensive,eu.kanade.tachiyomi.ui.home.BottomNavVisibilityTest,1,1,0,0
+App comprehensive,eu.kanade.tachiyomi.ui.home.HomeScreenModelRuntimeIntegrationTest,7,7,0,0
+App comprehensive,eu.kanade.tachiyomi.ui.home.HomeScreenModelTest,25,25,0,0
+App comprehensive,eu.kanade.tachiyomi.ui.home.LocalAnimeRecommendationEngineTest,37,37,0,0
+App comprehensive,eu.kanade.tachiyomi.ui.home.Milestone31D24PolishTest,12,12,0,0
+App comprehensive,eu.kanade.tachiyomi.ui.home.RecommendationCatalogScaleTest,4,3,1,0
+App comprehensive,eu.kanade.tachiyomi.ui.home.RecommendationIntegrityRegressionTest,7,7,0,0
+App comprehensive,eu.kanade.tachiyomi.ui.home.RecommendationQualityEvaluationTest,14,14,0,0
+App comprehensive,eu.kanade.tachiyomi.ui.home.RecommendationRealWorldPersonalizationTest,17,17,0,0
+App comprehensive,eu.kanade.tachiyomi.ui.home.RecommendationSystemVerificationTest,10,10,0,0
+App comprehensive,eu.kanade.tachiyomi.ui.home.RecommendationTestProfilesTest,6,6,0,0
+App comprehensive,eu.kanade.tachiyomi.ui.library.AnimeLibrarySettingsRedesignTest,3,3,0,0
+App comprehensive,eu.kanade.tachiyomi.ui.library.LibraryProgressPreservationTest,4,4,0,0
+App comprehensive,eu.kanade.tachiyomi.ui.library.WatchDataPreservationTest,3,3,0,0
+App comprehensive,eu.kanade.tachiyomi.ui.more.Milestone34DTest,4,4,0,0
+App comprehensive,eu.kanade.tachiyomi.ui.more.YakusokuOnboardingGateTest,11,11,0,0
+App comprehensive,eu.kanade.tachiyomi.ui.player.CinemaMpvPlayerTest,5,5,0,0
+App comprehensive,eu.kanade.tachiyomi.ui.player.PipAspectRegressionTest,1,1,0,0
+App comprehensive,eu.kanade.tachiyomi.ui.player.PlaybackEngineCapabilityTest,5,5,0,0
+App comprehensive,eu.kanade.tachiyomi.ui.player.StreamSelectorTest,12,12,0,0
+App comprehensive,eu.kanade.tachiyomi.ui.player.TimelineSegmentsTest,2,2,0,0
+App comprehensive,eu.kanade.tachiyomi.ui.player.loader.EpisodeLoaderResolutionTest,10,10,0,0
+App comprehensive,eu.kanade.tachiyomi.ui.schedule.ScheduleScreenModelTest,10,10,0,0
+App comprehensive,eu.kanade.tachiyomi.ui.search.AnimeSearchRankerTest,14,14,0,0
+App comprehensive,eu.kanade.tachiyomi.ui.search.AnimeSeriesGrouperTest,48,48,0,0
+App comprehensive,eu.kanade.tachiyomi.ui.search.FranchiseGroupingReliabilityTest,35,35,0,0
+App comprehensive,eu.kanade.tachiyomi.ui.search.SearchConcurrencyRegressionTest,4,4,0,0
+App comprehensive,eu.kanade.tachiyomi.ui.search.SearchFilterSerializationTest,5,5,0,0
+App comprehensive,eu.kanade.tachiyomi.ui.search.SearchScreenModelTest,16,16,0,0
+App comprehensive,eu.kanade.tachiyomi.ui.search.TitleBasedFranchiseRegressionTest,13,13,0,0
+App comprehensive,eu.kanade.tachiyomi.ui.setting.track.TrackerLoginSessionTest,2,2,0,0
+App comprehensive,eu.kanade.tachiyomi.ui.stats.StatisticsMetricAccessibilityTest,1,1,0,0
+App comprehensive,eu.kanade.tachiyomi.ui.stats.StatisticsPresentationTest,3,3,0,0
+App comprehensive,eu.kanade.tachiyomi.ui.stats.ViewingIntelligenceExportTest,2,2,0,0
+App comprehensive,mihon.core.migration.MigratorTest,6,6,0,0
+App comprehensive,mihon.data.extension.anime.service.AnimeExtensionStoreServiceTest,2,2,0,0
+App comprehensive,mihon.domain.source.interactor.EpisodeDiscoveryIndependenceTest,8,8,0,0
+App rerun,eu.kanade.tachiyomi.data.auth.AccountManagerTest,10,10,0,0
+App rerun,eu.kanade.tachiyomi.data.auth.AuthManagerTest,20,20,0,0
+App rerun,eu.kanade.tachiyomi.data.behavioursense.BehaviourSenseIntegrationAndBenchmarkTest,3,3,0,0
+App rerun,eu.kanade.tachiyomi.ui.home.LocalAnimeRecommendationEngineTest,37,37,0,0
+App rerun,eu.kanade.tachiyomi.ui.home.RecommendationCatalogScaleTest,4,3,1,0
+Source API,eu.kanade.tachiyomi.metadata.anilist.AnilistMetadataTest,33,33,0,0
+Source API,eu.kanade.tachiyomi.metadata.anilist.MatchingRegexRegressionTest,1,1,0,0
+Source API,eu.kanade.tachiyomi.metadata.anizip.AniZipEpisodeServiceTest,7,7,0,0
+Source API,eu.kanade.tachiyomi.metadata.kitsu.KitsuEpisodeServiceTest,16,16,0,0
