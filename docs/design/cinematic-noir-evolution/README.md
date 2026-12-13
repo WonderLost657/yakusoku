@@ -39,4 +39,6 @@ Search is a separate populated state in the Explore anchor: click the search fie
 - [Stage F report](STAGE_F_REPORT.md)
 - [Stage F handoff](STAGE_F_HANDOFF.md)
 - [Stage F preservation inventory](STAGE_F_PRESERVATION.md)
+- [Stage G report](STAGE_G_REPORT.md)
+- [Stage G handoff](STAGE_G_HANDOFF.md)
 - [Release issue register](RELEASE_ISSUES.md)

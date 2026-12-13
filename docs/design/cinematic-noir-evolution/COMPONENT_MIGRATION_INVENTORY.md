@@ -41,3 +41,14 @@ See [Stage E report](STAGE_E_REPORT.md) and [capability inventory](STAGE_E_CAPAB
 | You, Account, Settings and Privacy | Preserved routes, auth/sync ownership, preference keys and deletion scopes; grouped `MoreScreen` into 3 sections (`VIEWING`, `ACCOUNT & DATA`, `APP`) with 56 dp rows and neutral `"Signed in"` status, added semantic sync status banner (`liveRegion`), authoritative-vs-derived note, 56 dp `JournalSwitch`, `Column` scroll layout in `FirebaseEmailAuthScreen`, destructive `KineticDialog` and 48 dp selective-deletion rows in `YtieBehaviouralDataControls`, and shared typography/inputs in preference widgets. |
 
 The full native acceptance matrix remains open pending physical-device or healthy-emulator verification. See [Stage F report](STAGE_F_REPORT.md) and [Stage F handoff](STAGE_F_HANDOFF.md).
+
+## Stage G — Kinetic Cohesion (engineering complete; native acceptance open)
+
+| Surface | Reuse and current changes |
+|---|---|
+| Motion & transitions | Aligned `CinematicTokens` durations (`DurationTabMs = 200`, `DurationNavigationMs = 240`, `EasingAccelerate`, tween helpers); removed ordinary-tap haptics in `CinematicMotion.kt`; updated `CinematicTabContent` (200 ms fade + 4 dp slide, 150 ms exit) and `DefaultNavigatorScreenTransition` (240 ms / 150 ms) with `PointerEventPass.Initial` input blocking on inactive/exiting destinations; updated `AdaptiveSheet` to 260 ms and system animator scale awareness. |
+| Global navigation & rail | Extended `HomeScreen` rail threshold to `isTabletUi() || isExpandedWidthWindow()`, sharing `TabNavigator` across width changes; refined `YakusokuNavigationBar` (64 dp slots, 4 dp icon-label gap, 24 dp icons, `MetadataStyle` 12 sp labels with `SemiBold`/`Medium` weight, 150 ms indicator/color transitions, `selected`/`stateDescription` semantics); flattened `NavigationRail` with 1 dp `VerticalDivider` and `tonalElevation = 0.dp`. |
+| Artwork continuity | Retained `CinematicArtworkTransition` stable-ID crossfade (320 ms, memory-cache/reduced-motion snap) via new `CinematicAsyncArtwork` and `canonicalAnimeTransitionKey` across `AnimeCatalogCard`, `HomeComponents`, `DiscoveryComponents`, `SearchComponents`, `ScheduleComponents`, `WatchHistoryScreen`, `ItemCover` (`AnimeCover`/`Anime`) and `AnimeInfoHeader`. |
+| Dialogs, sheets & adaptive layouts | Updated `KineticDialogSurface` (`ShapeDialog` 20 dp + 180 ms entrance), `CinematicModalSheetSurface` (`ShapeSheetV2` 24 dp), `KineticDialog` destructive button (48 dp target + `ErrorContainer`), `CinematicGenreChip` (48 dp clickable target), `ScheduleComponents` dialogs, `MultiSelectListPreferenceWidget`, `TriStateListDialog`, `MainActivity` auth fallback, `SearchFilterSheet`, `AnimeScreen` source sheet, and `recommendedContentMaxWidth()` centering on `HomeTab`, `DiscoveryTab`, `SearchTab`, `ScheduleTab` and `AnimeLibraryContent`. |
+
+See [Stage G report](STAGE_G_REPORT.md) and [Stage G handoff](STAGE_G_HANDOFF.md).
