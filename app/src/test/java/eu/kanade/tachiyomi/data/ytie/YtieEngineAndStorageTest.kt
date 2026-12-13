@@ -287,9 +287,8 @@ class YtieEngineAndStorageTest {
 
     @Test
     fun `application session foreground, background, PiP, and unclean process death recovery`() = runBlocking {
-        engine.onAppStartOrForeground(YtieScreenContext.HOME)
+        engine.onAppStartOrForeground(YtieScreenContext.HOME).join()
         val firstSessionId = engine.currentAppSessionId()
-        kotlinx.coroutines.delay(50)
         fakeMono.addAndGet(30_000L)
         fakeUtc.addAndGet(30_000L)
         engine.onScreenTransition(YtieScreenContext.SEARCH, "tab_navigation")
@@ -299,8 +298,7 @@ class YtieEngineAndStorageTest {
         val restartedEngine = createEngine()
         fakeUtc.addAndGet(5_000L)
         fakeMono.addAndGet(5_000L)
-        restartedEngine.onAppStartOrForeground(YtieScreenContext.HOME)
-        kotlinx.coroutines.delay(150)
+        restartedEngine.onAppStartOrForeground(YtieScreenContext.HOME).join()
         restartedEngine.flush()
 
         val oldSession = repository.getAppSession(firstSessionId)!!
@@ -589,7 +587,7 @@ class YtieEngineAndStorageTest {
 
     @Test
     fun `unclean process death during playback marks session and timeline incomplete without inventing intervals`() = runBlocking {
-        engine.onAppStartOrForeground(YtieScreenContext.HOME)
+        engine.onAppStartOrForeground(YtieScreenContext.HOME).join()
         val anime = sampleAnime(id = 77L, anilistId = 7701)
         val ep = sampleEpisode(id = 770L, animeId = 77L)
         val pbId = engine.startPlaybackSession(anime, ep, sourceId = 17L)
@@ -609,8 +607,7 @@ class YtieEngineAndStorageTest {
         fakeUtc.addAndGet(60_000L)
         fakeMono.addAndGet(60_000L)
         val restarted = createEngine()
-        restarted.onAppStartOrForeground(YtieScreenContext.HOME)
-        kotlinx.coroutines.delay(150)
+        restarted.onAppStartOrForeground(YtieScreenContext.HOME).join()
         restarted.flush()
 
         val afterRestart = repository.getPlaybackSessionsForEpisode(epKey).single()

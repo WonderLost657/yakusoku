@@ -5,6 +5,7 @@ import eu.kanade.tachiyomi.ui.home.HomeMediaItem
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
@@ -179,7 +180,7 @@ class YtieBehaviouralEngine(
     // Application & Navigation Session Lifecycle
     // =========================================================================
 
-    fun onAppStartOrForeground(initialScreen: YtieScreenContext = YtieScreenContext.HOME) {
+    fun onAppStartOrForeground(initialScreen: YtieScreenContext = YtieScreenContext.HOME): Job {
         val now = nowUtcMs()
         val mono = elapsedMonoMs()
         var shouldRecoverPrior = false
@@ -253,7 +254,7 @@ class YtieBehaviouralEngine(
             }
         }
 
-        scope.launch {
+        val startup = scope.launch {
             val epoch = deletionEpoch.get()
             if (shouldRecoverPrior) {
                 recoverPriorUncleanSession(now)
@@ -269,6 +270,7 @@ class YtieBehaviouralEngine(
             }
         }
         startEvent?.let { enqueue(it) }
+        return startup
     }
 
     fun onAppBackground() {
@@ -1791,7 +1793,6 @@ class YtieBehaviouralEngine(
     }
 
     private suspend fun persistPendingCheckpoints() {
-        if (pendingCheckpoints.isEmpty()) return
         playbackPersistMutex.withLock {
             val epoch = deletionEpoch.get()
             if (!isRecordingActive()) {

@@ -183,16 +183,14 @@ class TasteFusionIntegrationAndBenchmarkTest {
                 name = migDbFile.absolutePath,
                 factory = FrameworkSQLiteOpenHelperFactory(),
                 callback = object : AndroidSqliteDriver.Callback(AnimeDatabase.Schema) {
-                    override fun onCreate(db: SupportSQLiteDatabase) {
-                        db.execSQL("CREATE TABLE cs_anime_profiles(canonical_anime_key TEXT NOT NULL PRIMARY KEY, preferred_title TEXT NOT NULL, last_refreshed_utc INTEGER NOT NULL DEFAULT 0)")
-                        db.execSQL("INSERT INTO cs_anime_profiles(canonical_anime_key, preferred_title, last_refreshed_utc) VALUES ('anilist:1', 'Preserved Show', 1700000000000)")
-                        db.execSQL("CREATE TABLE bs_personal_baselines(baseline_id TEXT NOT NULL PRIMARY KEY, version INTEGER NOT NULL DEFAULT 1, updated_at_utc INTEGER NOT NULL, baseline_json TEXT NOT NULL)")
-                        db.execSQL("INSERT INTO bs_personal_baselines(baseline_id, version, updated_at_utc, baseline_json) VALUES ('default', 1, 1700000000000, '{}')")
-                    }
+                    override fun onCreate(db: SupportSQLiteDatabase) = Unit
                 },
             )
-            migDriver.executeQuery(null, "SELECT 1", { app.cash.sqldelight.db.QueryResult.Unit }, 0)
-            AnimeDatabase.Schema.migrate(migDriver, 143, AnimeDatabase.Schema.version)
+            // Build the YTIE, ContentSense and BehaviourSense tables from their own migrations.
+            AnimeDatabase.Schema.migrate(migDriver, 139, 143)
+            migDriver.execute(null, "INSERT INTO cs_anime_profiles(canonical_anime_key, preferred_title, last_refreshed_utc) VALUES ('anilist:1', 'Preserved Show', 1700000000000)", 0)
+            migDriver.execute(null, "INSERT INTO bs_personal_baselines VALUES ('default', 1, 1700000000000, '{}')", 0)
+            AnimeDatabase.Schema.migrate(migDriver, 143, 144)
 
             val titleCur = migDriver.executeQuery(
                 null,
@@ -209,6 +207,14 @@ class TasteFusionIntegrationAndBenchmarkTest {
                 0,
             )
             assertEquals(8L, tfCountCur.value)
+            val baseline = migDriver.executeQuery(
+                null,
+                "SELECT baseline_json FROM bs_personal_baselines WHERE baseline_id='default'",
+                { c -> app.cash.sqldelight.db.QueryResult.Value(if (c.next().value) c.getString(0) else null) },
+                0,
+            )
+            assertEquals("{}", baseline.value)
+            AnimeDatabase.Schema.migrate(migDriver, 144, AnimeDatabase.Schema.version)
             migDriver.close()
         } finally {
             migDbFile.delete()

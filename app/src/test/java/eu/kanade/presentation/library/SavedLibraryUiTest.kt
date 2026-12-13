@@ -59,10 +59,14 @@ class SavedLibraryUiTest {
     }
     @Test fun continueWatchingKeepsResumeActionAndProgressWithoutHistoryLink() {
         val item = ContinueWatchingItem(7, 42, "Cowboy Bebop", 3.0, null, 0.25f, 360, 1440)
+        var opened: ContinueWatchingItem? = null
         var resumed: ContinueWatchingItem? = null
-        compose.setContent { MaterialTheme { ContinueWatchingRail(listOf(item), {}, { resumed = it }) } }
+        compose.setContent { MaterialTheme { ContinueWatchingRail(listOf(item), { opened = it }, { resumed = it }) } }
         compose.onNodeWithText("History", ignoreCase = true).assertDoesNotExist()
-        compose.onNodeWithContentDescription("Resume episode").performClick()
+        compose.onNodeWithText(item.animeTitle).performClick()
+        assertEquals(item, opened)
+        assertEquals(null, resumed)
+        compose.onNodeWithText("Resume episode").performClick()
         assertEquals(item, resumed)
         assertEquals(360L, resumed?.lastSecond)
         assertEquals(0.25f, resumed?.progressPercent)
