@@ -14,7 +14,10 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -35,9 +38,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import eu.kanade.presentation.more.settings.Preference
-import eu.kanade.presentation.theme.CinematicPrimaryButton
 import eu.kanade.presentation.theme.CinematicTextButton
 import eu.kanade.presentation.theme.CinematicTokens
+import eu.kanade.presentation.theme.KineticDialog
 import eu.kanade.presentation.theme.KineticDialogSurface
 import eu.kanade.tachiyomi.data.ytie.YtieBehaviouralEngine
 import eu.kanade.tachiyomi.data.ytie.YtiePreferences
@@ -119,56 +122,24 @@ fun getYtieBehaviouralGroup(): Preference.PreferenceGroup {
     }
 
     if (showClearAllDialog) {
-        Dialog(
+        KineticDialog(
             onDismissRequest = { showClearAllDialog = false },
-            properties = DialogProperties(usePlatformDefaultWidth = false),
-        ) {
-            KineticDialogSurface(
-                modifier = Modifier
-                    .fillMaxWidth(0.92f)
-                    .padding(vertical = 16.dp),
-            ) {
-                Column(modifier = Modifier.padding(24.dp)) {
-                    Text(
-                        text = "Clear behavioural history?",
-                        style = CinematicTokens.HeadlineMediumStyle.copy(
-                            fontWeight = FontWeight.Bold,
-                            color = CinematicTokens.TextPrimary,
-                        ),
-                    )
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Text(
-                        text = "Deletes all locally recorded behavioural events, playback timelines, sessions, and aggregates. Your anime library, watch progress, and backups remain untouched.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = CinematicTokens.TextSecondary,
-                    )
-                    Spacer(modifier = Modifier.height(20.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
-                    ) {
-                        CinematicTextButton(
-                            text = "Cancel",
-                            onClick = { showClearAllDialog = false },
-                            contentColor = CinematicTokens.TextSecondary,
-                        )
-                        CinematicPrimaryButton(
-                            text = "Clear data",
-                            onClick = {
-                                showClearAllDialog = false
-                                scope.launch(Dispatchers.IO) {
-                                    ytieEngine.clearAllData()
-                                    withContext(Dispatchers.Main) {
-                                        refreshSema++
-                                        context.toast("Behavioural history cleared")
-                                    }
-                                }
-                            },
-                        )
+            title = "Clear behavioural history?",
+            icon = Icons.Outlined.DeleteOutline,
+            message = "Deletes all locally recorded behavioural events, playback timelines, sessions, and aggregates. Your anime library, watch progress, and backups remain untouched.",
+            confirmText = "Clear data",
+            onConfirm = {
+                showClearAllDialog = false
+                scope.launch(Dispatchers.IO) {
+                    ytieEngine.clearAllData()
+                    withContext(Dispatchers.Main) {
+                        refreshSema++
+                        context.toast("Behavioural history cleared")
                     }
                 }
-            }
-        }
+            },
+            isDestructive = true,
+        )
     }
 
     if (showSelectiveDeleteDialog) {
@@ -177,6 +148,7 @@ fun getYtieBehaviouralGroup(): Preference.PreferenceGroup {
             properties = DialogProperties(usePlatformDefaultWidth = false),
         ) {
             KineticDialogSurface(
+                shape = CinematicTokens.ShapeDialog,
                 modifier = Modifier
                     .fillMaxWidth(0.92f)
                     .padding(vertical = 16.dp),
@@ -193,15 +165,16 @@ fun getYtieBehaviouralGroup(): Preference.PreferenceGroup {
                     if (animeTargets.isEmpty()) {
                         Text(
                             text = "No anime behavioural records stored.",
-                            style = MaterialTheme.typography.bodyMedium,
+                            style = CinematicTokens.BodyMediumStyle,
                             color = CinematicTokens.TextSecondary,
                         )
                     } else {
                         LazyColumn(modifier = Modifier.heightIn(max = 320.dp)) {
                             items(animeTargets, key = { it.aggregate.canonicalAnimeKey }) { item ->
-                                Column(
+                                Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
+                                        .heightIn(min = 48.dp)
                                         .clickable {
                                             scope.launch(Dispatchers.IO) {
                                                 ytieEngine.deleteAnimeData(
@@ -218,18 +191,27 @@ fun getYtieBehaviouralGroup(): Preference.PreferenceGroup {
                                             }
                                         }
                                         .padding(vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                                 ) {
-                                    Text(
-                                        text = item.displayTitle,
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = CinematicTokens.TextPrimary,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                    Text(
-                                        text = "${item.aggregate.playbackSessionCount} playback · ${item.aggregate.detailsVisitCount} visits",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = CinematicTokens.TextSecondary,
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = item.displayTitle,
+                                            style = CinematicTokens.BodyMediumStyle,
+                                            color = CinematicTokens.TextPrimary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                        Text(
+                                            text = "${item.aggregate.playbackSessionCount} playback · ${item.aggregate.detailsVisitCount} visits",
+                                            style = CinematicTokens.BodySmallStyle,
+                                            color = CinematicTokens.TextSecondary,
+                                        )
+                                    }
+                                    Icon(
+                                        imageVector = Icons.Outlined.DeleteOutline,
+                                        contentDescription = "Delete records for ${item.displayTitle}",
+                                        tint = CinematicTokens.Error,
                                     )
                                 }
                                 HorizontalDivider(color = CinematicTokens.Divider)
@@ -319,6 +301,9 @@ fun getYtieBehaviouralGroup(): Preference.PreferenceGroup {
                 title = "Clear all behavioural history",
                 subtitle = "Erase all YTIE events, sessions, timelines, and aggregates",
                 onClick = { showClearAllDialog = true },
+            ),
+            Preference.PreferenceItem.InfoPreference(
+                "Behavioural recording stays local-first on this device. Clearing history or behavioural data never deletes your anime library, watch progress, or backups.",
             ),
         ),
     )

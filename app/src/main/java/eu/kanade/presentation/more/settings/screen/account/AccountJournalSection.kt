@@ -4,10 +4,18 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.CloudOff
+import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Sync
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -19,15 +27,19 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.more.settings.widget.PreferenceGroupHeader
 import eu.kanade.presentation.theme.CinematicPrimaryButton
 import eu.kanade.presentation.theme.CinematicTextButton
 import eu.kanade.presentation.theme.CinematicTokens
+import eu.kanade.presentation.theme.KineticDialog
 import eu.kanade.presentation.theme.cinematicSwitchColors
 import eu.kanade.tachiyomi.data.accountsync.AccountSyncCoordinator
 import eu.kanade.tachiyomi.data.accountsync.AccountSyncFailure
@@ -73,9 +85,37 @@ internal fun AccountJournalSection() {
         download != 0L -> "Synchronization ready"
         else -> "Waiting for first synchronization"
     }
+    val (statusIcon, statusTint) = when {
+        !available -> Icons.Outlined.CloudOff to CinematicTokens.TextSecondary
+        status.failedErases > 0 ||
+            status.failure == AccountSyncFailure.AUTHENTICATION ||
+            status.failure == AccountSyncFailure.PERMISSION ||
+            status.failure == AccountSyncFailure.INCOMPATIBLE -> Icons.Outlined.ErrorOutline to CinematicTokens.Error
+        status.failure == AccountSyncFailure.RETRYABLE ||
+            status.conflicts != 0 ||
+            status.isRestoring ||
+            status.active != null ||
+            status.deleting ||
+            status.pendingErases > 0 -> Icons.Outlined.Schedule to CinematicTokens.Warning
+        !enabled -> Icons.Outlined.CloudOff to CinematicTokens.TextSecondary
+        download != 0L -> Icons.Outlined.CheckCircle to CinematicTokens.Success
+        else -> Icons.Outlined.Schedule to CinematicTokens.TextSecondary
+    }
     PreferenceGroupHeader("Account synchronization")
     SettingsGroup(Modifier.padding(horizontal = 16.dp)) {
-        JournalSwitch("Sync library, progress and settings", summary, enabled, available && !deleting && status.failedErases == 0L) { checked ->
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 14.dp)
+                .semantics { liveRegion = LiveRegionMode.Polite },
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Icon(statusIcon, contentDescription = null, tint = statusTint, modifier = Modifier.size(20.dp))
+            Text(summary, color = CinematicTokens.TextPrimary, style = CinematicTokens.BodyMediumStyle, modifier = Modifier.weight(1f))
+        }
+        SettingsRowDivider()
+        JournalSwitch("Sync library, progress and settings", "Portable library entries, categories, progress and settings.", enabled, available && !deleting && status.failedErases == 0L) { checked ->
             if (checked) {
                 confirmation = "basic"
             } else {
@@ -115,6 +155,12 @@ internal fun AccountJournalSection() {
             JournalDetail("Last download", formatSyncTime(download))
             JournalDetail("Queued changes", status.pending.toString())
             JournalDetail("Cloud storage", "Usage information unavailable")
+            Text(
+                text = "Synchronized records stay separate from locally reconstructed statistics and taste profiles.",
+                color = CinematicTokens.TextSecondary,
+                style = CinematicTokens.BodySmallStyle,
+                modifier = Modifier.padding(top = 2.dp),
+            )
             CinematicPrimaryButton(
                 text = "Sync now",
                 icon = Icons.Outlined.Sync,
@@ -134,50 +180,41 @@ internal fun AccountJournalSection() {
         val isHistory = request == "history"
         val isTimeline = request == "timeline"
         val isErase = request == "erase"
-        AlertDialog(
+        KineticDialog(
             onDismissRequest = { confirmation = null },
-            title = {
-                Text(
-                    when {
-                        isErase -> "Delete synchronized cloud copies?"
-                        isHistory -> "Share recorded watch history?"
-                        isTimeline -> "Share detailed playback timelines?"
-                        else -> "Enable account synchronization?"
-                    },
-                )
+            title = when {
+                isErase -> "Delete synchronized cloud copies?"
+                isHistory -> "Share recorded watch history?"
+                isTimeline -> "Share detailed playback timelines?"
+                else -> "Enable account synchronization?"
             },
-            text = {
-                Text(
-                    when {
-                        isErase -> "Pause sync and delete this account’s synchronized copies. Local data on this device stays available. Other devices may remove their synchronized copies when they reconnect."
-                        isHistory -> "Upload existing and future watch-history entries, playback session times and measured viewing durations to this account."
-                        isTimeline -> "Upload existing and future watched intervals, pause positions and seek observations for each playback edition."
-                        else -> "Merge library, categories, episode progress and portable settings on this device with this account."
-                    },
-                )
+            icon = if (isErase) Icons.Outlined.DeleteOutline else Icons.Outlined.Sync,
+            message = when {
+                isErase -> "Pause sync and delete this account’s synchronized copies. Local data on this device stays available. Other devices may remove their synchronized copies when they reconnect."
+                isHistory -> "Upload existing and future watch-history entries, playback session times and measured viewing durations to this account."
+                isTimeline -> "Upload existing and future watched intervals, pause positions and seek observations for each playback edition."
+                else -> "Merge library, categories, episode progress and portable settings on this device with this account."
             },
-            confirmButton = {
-                CinematicTextButton(text = if (isErase) "Delete cloud copies" else "Enable", onClick = {
-                    confirmation = null
-                    if (isErase) {
-                        preferences.enabled.set(false)
-                        scope.launch {
-                            journal.requestCloudDeletion()
-                            AccountSyncWorker.configure(context)
-                        }
-                    } else {
-                        when {
-                            isHistory -> preferences.history.set(true)
-                            isTimeline -> preferences.timeline.set(true)
-                            else -> preferences.enabled.set(true)
-                        }
+            confirmText = if (isErase) "Delete cloud copies" else "Enable",
+            onConfirm = {
+                confirmation = null
+                if (isErase) {
+                    preferences.enabled.set(false)
+                    scope.launch {
+                        journal.requestCloudDeletion()
                         AccountSyncWorker.configure(context)
-                        AccountSyncWorker.enqueue(context)
                     }
-                })
+                } else {
+                    when {
+                        isHistory -> preferences.history.set(true)
+                        isTimeline -> preferences.timeline.set(true)
+                        else -> preferences.enabled.set(true)
+                    }
+                    AccountSyncWorker.configure(context)
+                    AccountSyncWorker.enqueue(context)
+                }
             },
-            dismissButton = { CinematicTextButton(text = "Cancel", onClick = { confirmation = null }) },
-            containerColor = CinematicTokens.Surface,
+            isDestructive = isErase,
         )
     }
 }
@@ -185,20 +222,39 @@ internal fun AccountJournalSection() {
 @Composable
 private fun JournalSwitch(label: String, description: String, checked: Boolean, enabled: Boolean, change: (Boolean) -> Unit) {
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .alpha(if (enabled) 1f else 0.55f)
+            .toggleable(
+                value = checked,
+                enabled = enabled,
+                role = Role.Switch,
+                onValueChange = change,
+            )
+            .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f).padding(end = 12.dp)) {
             Text(label, color = CinematicTokens.TextPrimary, style = CinematicTokens.BodyLargeStyle)
             Text(description, color = CinematicTokens.TextSecondary, style = CinematicTokens.BodySmallStyle)
         }
-        Switch(checked, change, enabled = enabled, colors = cinematicSwitchColors())
+        Switch(checked, onCheckedChange = null, enabled = enabled, colors = cinematicSwitchColors())
     }
 }
 
 @Composable
 private fun JournalDetail(label: String, value: String) {
-    Text("$label · $value", color = CinematicTokens.TextSecondary, style = CinematicTokens.BodySmallStyle)
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(label, color = CinematicTokens.TextSecondary, style = CinematicTokens.BodySmallStyle, modifier = Modifier.weight(1f))
+        Text(
+            value,
+            color = CinematicTokens.TextPrimary,
+            style = CinematicTokens.BodySmallStyle.copy(fontFeatureSettings = "tnum"),
+            textAlign = TextAlign.End,
+            modifier = Modifier.weight(1f),
+        )
+    }
 }
 
 private fun formatSyncTime(time: Long): String =

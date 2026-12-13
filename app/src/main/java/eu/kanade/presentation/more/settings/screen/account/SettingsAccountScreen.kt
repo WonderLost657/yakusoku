@@ -56,7 +56,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import mihon.core.designsystem.utils.recommendedContentMaxWidth
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import eu.kanade.domain.auth.model.AuthErrorType
@@ -152,12 +154,41 @@ object SettingsAccountScreen : Screen() {
                         contentPadding = padding,
                         modifier = Modifier.fillMaxSize().background(CinematicTokens.Canvas),
                     ) {
-                        item { Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            ProfileHeading(account.user, null, "Account offline")
-                            Text("Reconnect to edit your profile.", color = CinematicTokens.TextSecondary)
-                            CinematicPrimaryButton(text = "Retry", onClick = { scope.launch { manager.getCurrentUser() } })
-                            CinematicTextButton(text = "Sign out", onClick = { scope.launch { manager.logout() } }, contentColor = CinematicTokens.AccentGold)
-                        } }
+                        item {
+                            val maxWidth = recommendedContentMaxWidth()
+                            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+                                Column(
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .then(if (maxWidth != Dp.Unspecified) Modifier.widthIn(max = maxWidth) else Modifier)
+                                        .padding(24.dp),
+                                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                                ) {
+                                    ProfileHeading(account.user, null, "Account offline")
+                                    Surface(
+                                        shape = CinematicTokens.ShapeGroupedSurface,
+                                        color = CinematicTokens.WarningContainer,
+                                        border = BorderStroke(1.dp, CinematicTokens.Warning.copy(alpha = 0.4f)),
+                                        modifier = Modifier.fillMaxWidth(),
+                                    ) {
+                                        Row(
+                                            Modifier.padding(14.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                        ) {
+                                            Icon(Icons.Outlined.ErrorOutline, contentDescription = null, tint = CinematicTokens.Warning)
+                                            Text(
+                                                "Offline · Reconnect to edit your profile or sync.",
+                                                style = CinematicTokens.BodyMediumStyle,
+                                                color = CinematicTokens.TextPrimary,
+                                            )
+                                        }
+                                    }
+                                    CinematicPrimaryButton(text = "Retry", onClick = { scope.launch { manager.getCurrentUser() } }, modifier = Modifier.fillMaxWidth())
+                                    CinematicTextButton(text = "Sign out", onClick = { scope.launch { manager.logout() } }, contentColor = CinematicTokens.Error)
+                                }
+                            }
+                        }
                     }
                     else -> GuestAccountPanel(
                         signIn = { navigator.push(FirebaseEmailAuthScreen(initialMode = FirebaseEmailAuthMode.SIGN_IN)) },
@@ -195,6 +226,8 @@ internal fun GuestAccountPanel(
 
     var isGoogleLoading by remember { mutableStateOf(false) }
 
+    val maxWidth = recommendedContentMaxWidth()
+
     LazyColumn(
         contentPadding = padding,
         modifier = Modifier
@@ -202,103 +235,94 @@ internal fun GuestAccountPanel(
             .background(CinematicTokens.Canvas),
     ) {
         item {
-            Column(
-                Modifier.padding(horizontal = 16.dp, vertical = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
-            ) {
-                Surface(
-                    shape = CinematicTokens.ShapeCard,
-                    color = CinematicTokens.Surface,
-                    border = BorderStroke(1.dp, CinematicTokens.Divider),
-                    shadowElevation = 0.dp,
-                    modifier = Modifier.fillMaxWidth(),
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .then(if (maxWidth != Dp.Unspecified) Modifier.widthIn(max = maxWidth) else Modifier)
+                        .padding(horizontal = 16.dp, vertical = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
-                    Column(
-                        Modifier.padding(20.dp),
-                        verticalArrangement = Arrangement.spacedBy(14.dp),
+                    Surface(
+                        shape = CinematicTokens.ShapeGroupedSurface,
+                        color = CinematicTokens.Surface,
+                        border = BorderStroke(1.dp, CinematicTokens.Divider),
+                        shadowElevation = 0.dp,
+                        modifier = Modifier.fillMaxWidth(),
                     ) {
-                        ProfileHeading(null, null, title)
-                        Text(
-                            message,
-                            style = CinematicTokens.BodyMediumStyle.copy(color = CinematicTokens.TextSecondary),
-                        )
+                        Column(
+                            Modifier.padding(20.dp),
+                            verticalArrangement = Arrangement.spacedBy(14.dp),
+                        ) {
+                            ProfileHeading(null, null, title)
+                            Text(
+                                message,
+                                style = CinematicTokens.BodyMediumStyle.copy(color = CinematicTokens.TextSecondary),
+                            )
 
-                        Button(
-                            onClick = {
-                                if (isGoogleLoading) return@Button
-                                if (googleSignIn != null) {
-                                    googleSignIn()
-                                } else if (manager != null) {
-                                    isGoogleLoading = true
-                                    scope.launch {
-                                        val result = manager.signInWithGoogle(context)
-                                        isGoogleLoading = false
-                                        result.onFailure { e ->
-                                            if (e !is AuthException || e.errorType != AuthErrorType.CANCELLED) {
-                                                context.toast(e.message ?: "Google sign-in failed")
+                            CinematicPrimaryButton(
+                                text = if (isGoogleLoading) "Signing in…" else "Sign in with Google",
+                                onClick = {
+                                    if (isGoogleLoading) return@CinematicPrimaryButton
+                                    if (googleSignIn != null) {
+                                        googleSignIn()
+                                    } else if (manager != null) {
+                                        isGoogleLoading = true
+                                        scope.launch {
+                                            val result = manager.signInWithGoogle(context)
+                                            isGoogleLoading = false
+                                            result.onFailure { e ->
+                                                if (e !is AuthException || e.errorType != AuthErrorType.CANCELLED) {
+                                                    context.toast(e.message ?: "Google sign-in failed")
+                                                }
                                             }
                                         }
                                     }
-                                }
-                            },
-                            enabled = !isGoogleLoading,
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = CinematicTokens.AccentGold,
-                                contentColor = CinematicTokens.OnAccent,
-                            ),
-                            shape = CinematicTokens.ShapeMedium,
-                            modifier = Modifier.fillMaxWidth().height(48.dp),
-                        ) {
-                            if (isGoogleLoading) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(22.dp),
-                                    color = CinematicTokens.OnAccent,
-                                    strokeWidth = 2.dp,
-                                )
-                            } else {
-                                Text("Sign in with Google", fontWeight = FontWeight.SemiBold)
-                            }
+                                },
+                                enabled = !isGoogleLoading,
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                            )
+
+                            CinematicOutlinedButton(
+                                text = "Sign in with email",
+                                onClick = signIn,
+                                enabled = !isGoogleLoading,
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                            )
+
+                            CinematicTextButton(
+                                text = "Create account",
+                                onClick = register,
+                                enabled = !isGoogleLoading,
+                                contentColor = CinematicTokens.AccentGold,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+
+                            HorizontalDivider(color = CinematicTokens.Divider)
+                            Text(
+                                text = "You can browse and stream without signing in.",
+                                style = CinematicTokens.BodySmallStyle.copy(color = CinematicTokens.TextSecondary),
+                            )
                         }
-
-                        CinematicOutlinedButton(
-                            text = "Sign in with email",
-                            onClick = signIn,
-                            enabled = !isGoogleLoading,
-                            modifier = Modifier.fillMaxWidth().height(48.dp),
-                        )
-
-                        CinematicTextButton(
-                            text = "Create account",
-                            onClick = register,
-                            enabled = !isGoogleLoading,
-                            contentColor = CinematicTokens.AccentGold,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-
-                        HorizontalDivider(color = CinematicTokens.Divider)
-                        Text(
-                            text = "You can browse and stream without signing in.",
-                            style = CinematicTokens.BodySmallStyle.copy(color = CinematicTokens.TextSecondary),
-                        )
                     }
-                }
 
-                if (onOpenBackup != null) {
-                    PreferenceGroupHeader("Backup and restore")
-                    SettingsGroup {
-                        SettingsActionRow(
-                            title = "Create local backup",
-                            description = "Library, watch progress, and categories",
-                            icon = Icons.Outlined.Backup,
-                            onClick = onOpenBackup,
-                        )
-                        SettingsRowDivider()
-                        SettingsActionRow(
-                            title = "Restore from backup",
-                            description = "Import saved library backup",
-                            icon = Icons.Outlined.Restore,
-                            onClick = onOpenBackup,
-                        )
+                    if (onOpenBackup != null) {
+                        PreferenceGroupHeader("Backup and restore")
+                        SettingsGroup {
+                            SettingsActionRow(
+                                title = "Create local backup",
+                                description = "Library, watch progress, and categories",
+                                icon = Icons.Outlined.Backup,
+                                onClick = onOpenBackup,
+                            )
+                            SettingsRowDivider()
+                            SettingsActionRow(
+                                title = "Restore from backup",
+                                description = "Import saved library backup",
+                                icon = Icons.Outlined.Restore,
+                                onClick = onOpenBackup,
+                            )
+                        }
                     }
                 }
             }
@@ -376,10 +400,17 @@ internal fun AccountEditor(
     val editAvatar = {
         if (!busy) picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
     }
-    Column(
+    val maxWidth = recommendedContentMaxWidth()
+    Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(CinematicTokens.Canvas)
+            .background(CinematicTokens.Canvas),
+        contentAlignment = Alignment.TopCenter,
+    ) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(if (maxWidth != Dp.Unspecified) Modifier.widthIn(max = maxWidth) else Modifier)
             .verticalScroll(rememberScrollState())
             .padding(padding),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -539,6 +570,7 @@ internal fun AccountEditor(
             SettingsActionRow("Sign out", "Your library stays on this device", Icons.AutoMirrored.Outlined.Logout, { editor = "logout" }, enabled = !busy, destructive = true)
         }
         Spacer(Modifier.height(16.dp))
+    }
     }
     when (editor) {
         "profile" -> ProfileEditDialog(user, busy, message, { editor = null; message = null }) { username, name ->
@@ -703,11 +735,19 @@ internal fun AccountEditor(
     var vertical by remember { mutableFloatStateOf(0.5f) }
     var horizontal by remember { mutableFloatStateOf(0.5f) }
     val crop = remember(bitmap, zoom, vertical, horizontal) { cropAvatar(bitmap, zoom, vertical, horizontal) }
+    val sliderColors = SliderDefaults.colors(
+        thumbColor = CinematicTokens.AccentGold,
+        activeTrackColor = CinematicTokens.AccentGold,
+        inactiveTrackColor = CinematicTokens.Divider,
+    )
     EditDialog("Profile picture", busy, dismiss, { save(crop) }, dirty = true) {
         Image(crop.asImageBitmap(), "Profile picture preview", Modifier.size(120.dp).clip(CircleShape).align(Alignment.CenterHorizontally))
-        Text("Zoom"); Slider(zoom, { zoom = it }, valueRange = 1f..2f, enabled = !busy)
-        Text("Vertical position"); Slider(vertical, { vertical = it }, enabled = !busy)
-        Text("Horizontal position"); Slider(horizontal, { horizontal = it }, enabled = !busy)
-        error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        Text("Zoom", style = CinematicTokens.BodyMediumStyle, color = CinematicTokens.TextPrimary)
+        Slider(zoom, { zoom = it }, valueRange = 1f..2f, enabled = !busy, colors = sliderColors)
+        Text("Vertical position", style = CinematicTokens.BodyMediumStyle, color = CinematicTokens.TextPrimary)
+        Slider(vertical, { vertical = it }, enabled = !busy, colors = sliderColors)
+        Text("Horizontal position", style = CinematicTokens.BodyMediumStyle, color = CinematicTokens.TextPrimary)
+        Slider(horizontal, { horizontal = it }, enabled = !busy, colors = sliderColors)
+        error?.let { Text(it, color = CinematicTokens.Error, style = CinematicTokens.BodySmallStyle) }
     }
 }

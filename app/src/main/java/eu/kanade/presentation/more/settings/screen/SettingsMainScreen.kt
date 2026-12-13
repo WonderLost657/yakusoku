@@ -22,7 +22,9 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import mihon.core.designsystem.utils.recommendedContentMaxWidth
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import eu.kanade.domain.auth.model.AuthState
@@ -108,16 +110,23 @@ internal fun SettingsMenu(
 ) {
     val user = (state as? AuthState.Authenticated)?.user ?: (state as? AuthState.FirebaseAuthenticated)?.user ?: (state as? AuthState.BackendUnavailable)?.user
     val avatar = rememberAccountAvatar(user, manager)
-    Column(
+    val maxWidth = recommendedContentMaxWidth()
+    Box(
         Modifier
             .fillMaxSize()
-            .background(CinematicTokens.Canvas)
+            .background(CinematicTokens.Canvas),
+        contentAlignment = Alignment.TopCenter,
+    ) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .then(if (maxWidth != Dp.Unspecified) Modifier.widthIn(max = maxWidth) else Modifier)
             .padding(padding)
             .verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Surface(
-            shape = CinematicTokens.ShapeCard,
+            shape = CinematicTokens.ShapeGroupedSurface,
             color = CinematicTokens.Surface,
             border = BorderStroke(1.dp, CinematicTokens.Divider),
             shadowElevation = 0.dp,
@@ -132,11 +141,11 @@ internal fun SettingsMenu(
                 AccountAvatar(user, avatar, 56.dp)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(user?.displayName?.takeIf { it.isNotBlank() } ?: user?.username ?: "Guest",
-                        style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
+                        style = CinematicTokens.AnimeTitleMediumStyle,
                         color = CinematicTokens.TextPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Text(user?.email ?: "Sign in or create an account", style = MaterialTheme.typography.bodySmall,
+                    Text(user?.email ?: "Sign in or create an account", style = CinematicTokens.BodySmallStyle,
                         color = CinematicTokens.TextSecondary, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    if (user != null) Text("Manage profile", style = MaterialTheme.typography.labelSmall, color = CinematicTokens.AccentGold)
+                    if (user != null) Text("Manage profile", style = CinematicTokens.LabelMediumStyle, color = CinematicTokens.AccentGold)
                 }
                 Icon(Icons.Outlined.ChevronRight, null, Modifier.size(20.dp), tint = CinematicTokens.AccentGold)
             }
@@ -172,5 +181,6 @@ internal fun SettingsMenu(
             SettingsActionRow(stringResource(MR.strings.pref_category_about), "Version, licenses and project", Icons.Outlined.Info, about)
         }
         Spacer(Modifier.height(8.dp))
+    }
     }
 }

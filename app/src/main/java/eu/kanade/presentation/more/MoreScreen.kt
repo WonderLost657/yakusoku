@@ -13,7 +13,10 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.unit.Dp
+import mihon.core.designsystem.utils.recommendedContentMaxWidth
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -94,8 +97,8 @@ fun MoreScreen() {
     }
     val profile by profileFlow.collectAsState(initial = null)
     val (displayName, accountSubtitle) = when (val state = account) {
-        is AuthState.Authenticated -> (state.user.displayName ?: state.user.username) to "Signed in · Sync enabled"
-        is AuthState.FirebaseAuthenticated -> (state.user.displayName ?: state.user.username) to "Signed in · Sync enabled"
+        is AuthState.Authenticated -> (state.user.displayName ?: state.user.username) to "Signed in"
+        is AuthState.FirebaseAuthenticated -> (state.user.displayName ?: state.user.username) to "Signed in"
         is AuthState.BackendUnavailable -> "Account" to "Sync unavailable"
         is AuthState.Error -> "Account" to "Account needs attention"
         AuthState.Loading, AuthState.RestoringSession -> "Connecting" to "Restoring account session"
@@ -103,24 +106,28 @@ fun MoreScreen() {
         AuthState.Guest -> "Guest" to "Sign in optionally to sync library and taste"
     }
     val avatarInitial = displayName.firstOrNull()?.uppercaseChar()?.toString() ?: "G"
+    val maxWidth = recommendedContentMaxWidth()
 
-    Column(
+    Box(
         modifier = Modifier
             .fillMaxSize()
             .background(CinematicTokens.Canvas)
             .windowInsetsPadding(
                 WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
             ),
+        contentAlignment = Alignment.TopCenter,
     ) {
-        Text(
-            text = "You",
-            style = MaterialTheme.typography.headlineLarge.copy(
-                fontWeight = FontWeight.Bold,
-                color = CinematicTokens.TextPrimary,
-            ),
-            modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 12.dp),
-        )
-        LazyColumn(contentPadding = PaddingValues(bottom = 24.dp)) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .then(if (maxWidth != Dp.Unspecified) Modifier.widthIn(max = maxWidth) else Modifier),
+        ) {
+            Text(
+                text = "You",
+                style = CinematicTokens.ScreenHeadingStyle.copy(color = CinematicTokens.TextPrimary),
+                modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 12.dp),
+            )
+            LazyColumn(contentPadding = PaddingValues(bottom = 24.dp)) {
             item(key = "profile_summary") {
                 Row(
                     modifier = Modifier
@@ -193,7 +200,7 @@ fun MoreScreen() {
                         )
                     }
                     VerticalDivider(
-                        modifier = Modifier.height(74.dp),
+                        modifier = Modifier.heightIn(min = 74.dp),
                         color = CinematicTokens.Divider,
                     )
                     Column(
@@ -217,7 +224,8 @@ fun MoreScreen() {
                 }
                 HorizontalDivider(color = CinematicTokens.Divider)
             }
-            item(key = "hub_rows") {
+            item(key = "hub_viewing") {
+                HubSectionLabel("VIEWING")
                 HubRow(
                     icon = Icons.Outlined.BarChart,
                     title = "Statistics",
@@ -236,6 +244,9 @@ fun MoreScreen() {
                     detail = "Grouped titles with detailed playback sessions",
                     onClick = { navigator.push(WatchHistoryScreen) },
                 )
+            }
+            item(key = "hub_account") {
+                HubSectionLabel("ACCOUNT & DATA")
                 HubRow(
                     icon = Icons.Outlined.CloudSync,
                     title = "Account and Firebase sync",
@@ -247,16 +258,19 @@ fun MoreScreen() {
                     onClick = { navigator.push(SettingsAccountScreen) },
                 )
                 HubRow(
-                    icon = Icons.Outlined.Extension,
-                    title = "Extension Hub",
-                    detail = "Installed sources and repositories",
-                    onClick = { navigator.push(ExtensionHubScreen()) },
-                )
-                HubRow(
                     icon = Icons.Outlined.Backup,
                     title = "Backup and restore",
                     detail = "Local library snapshots",
                     onClick = { navigator.push(SettingsDataScreen) },
+                )
+            }
+            item(key = "hub_app") {
+                HubSectionLabel("APP")
+                HubRow(
+                    icon = Icons.Outlined.Extension,
+                    title = "Extension Hub",
+                    detail = "Installed sources and repositories",
+                    onClick = { navigator.push(ExtensionHubScreen()) },
                 )
                 HubRow(
                     icon = Icons.Outlined.Settings,
@@ -266,7 +280,18 @@ fun MoreScreen() {
                 )
             }
         }
+        }
     }
+}
+
+@Composable
+private fun HubSectionLabel(text: String) {
+    Text(
+        text = text,
+        style = CinematicTokens.OverlineStyle,
+        color = CinematicTokens.AccentGold,
+        modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 6.dp),
+    )
 }
 
 @Composable
@@ -279,6 +304,7 @@ private fun HubRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .heightIn(min = 56.dp)
             .clickable(onClick = onClick)
             .padding(horizontal = 20.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -293,15 +319,15 @@ private fun HubRow(
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.bodyLarge.copy(color = CinematicTokens.TextPrimary),
-                maxLines = 1,
+                style = CinematicTokens.AnimeTitleMediumStyle.copy(color = CinematicTokens.TextPrimary),
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
             if (!detail.isNullOrBlank()) {
                 Text(
                     text = detail,
-                    style = MaterialTheme.typography.bodySmall.copy(color = CinematicTokens.TextSecondary),
-                    maxLines = 1,
+                    style = CinematicTokens.BodySmallStyle.copy(color = CinematicTokens.TextSecondary),
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(top = 2.dp),
                 )

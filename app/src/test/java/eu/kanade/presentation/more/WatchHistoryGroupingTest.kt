@@ -10,6 +10,8 @@ import tachiyomi.domain.entries.anime.model.AnimeCover
 import tachiyomi.domain.history.anime.model.AnimeHistoryWithRelations
 import tachiyomi.domain.items.episode.model.Episode
 import tachiyomi.domain.ytie.model.PlaybackSessionRecord
+import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 import java.util.Date
 
@@ -264,6 +266,19 @@ class WatchHistoryGroupingTest {
             .episodes
             .map { it.episodeNumber }
         assertEquals(listOf(1.0, 2.0), episodes)
+    }
+
+    @Test
+    fun `history date separators distinguish today yesterday older and unknown`() {
+        val today = LocalDate.of(2026, 12, 13)
+        val todayMs = today.atStartOfDay(zone).toInstant().toEpochMilli() + 3_600_000L
+        val yesterdayMs = today.minusDays(1).atStartOfDay(zone).toInstant().toEpochMilli() + 3_600_000L
+        val olderMs = Instant.parse("2026-12-01T10:00:00Z").toEpochMilli()
+
+        assertEquals("Today", historyDateLabel(todayMs, today, zone))
+        assertEquals("Yesterday", historyDateLabel(yesterdayMs, today, zone))
+        assertEquals("Dec 1, 2026", historyDateLabel(olderMs, today, zone))
+        assertEquals("Unknown date", historyDateLabel(0L, today, zone))
     }
 
     private fun matches(records: List<HistoryRecord>, query: String): Boolean {

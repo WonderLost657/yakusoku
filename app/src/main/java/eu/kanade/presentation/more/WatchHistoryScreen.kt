@@ -3,6 +3,13 @@ package eu.kanade.presentation.more
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -20,16 +27,23 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
+import eu.kanade.presentation.theme.CinematicArtworkFallback
+import eu.kanade.presentation.theme.cinematicMotionEnabled
+import mihon.core.designsystem.utils.recommendedContentMaxWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.filled.PlayArrow
@@ -63,7 +77,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -424,18 +439,26 @@ object WatchHistoryScreen : Screen {
             }
         }
 
-        Column(
+        val maxWidth = recommendedContentMaxWidth()
+        val motion = cinematicMotionEnabled()
+        Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(CinematicTokens.Canvas)
                 .windowInsetsPadding(
                     WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
                 ),
+            contentAlignment = Alignment.TopCenter,
         ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .then(if (maxWidth != Dp.Unspecified) Modifier.widthIn(max = maxWidth) else Modifier),
+            ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(56.dp)
+                    .heightIn(min = 56.dp)
                     .padding(horizontal = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -448,7 +471,7 @@ object WatchHistoryScreen : Screen {
                 }
                 Text(
                     text = "Watch history",
-                    style = MaterialTheme.typography.headlineSmall.copy(
+                    style = CinematicTokens.ScreenHeadingStyle.copy(
                         color = CinematicTokens.TextPrimary,
                         fontWeight = FontWeight.SemiBold,
                     ),
@@ -506,56 +529,13 @@ object WatchHistoryScreen : Screen {
 
             AnimatedVisibility(visible = searchOpen) {
                 Column {
-                    Surface(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 10.dp),
-                        color = CinematicTokens.Surface,
-                        shape = CinematicTokens.ShapeCard,
-                        border = BorderStroke(1.dp, CinematicTokens.Divider),
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 12.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Search,
-                                contentDescription = null,
-                                tint = CinematicTokens.TextSecondary,
-                                modifier = Modifier.size(18.dp),
-                            )
-                            BasicTextField(
-                                value = searchQuery,
-                                onValueChange = { searchQuery = it },
-                                singleLine = true,
-                                cursorBrush = SolidColor(CinematicTokens.AccentGold),
-                                textStyle = MaterialTheme.typography.bodyMedium.copy(color = CinematicTokens.TextPrimary),
-                                decorationBox = { inner ->
-                                    if (searchQuery.isEmpty()) {
-                                        Text(
-                                            text = "Search titles and episodes...",
-                                            style = MaterialTheme.typography.bodyMedium.copy(color = CinematicTokens.TextSecondary),
-                                        )
-                                    }
-                                    inner()
-                                },
-                                modifier = Modifier.weight(1f),
-                            )
-                            if (searchQuery.isNotEmpty()) {
-                                Icon(
-                                    imageVector = Icons.Outlined.Close,
-                                    contentDescription = "Clear",
-                                    tint = CinematicTokens.TextSecondary,
-                                    modifier = Modifier
-                                        .size(18.dp)
-                                        .clickable { searchQuery = "" },
-                                )
-                            }
-                        }
-                    }
+                    eu.kanade.presentation.theme.CinematicSearchField(
+                        query = searchQuery,
+                        onQueryChange = { searchQuery = it },
+                        label = "Search watch history",
+                        placeholder = "Titles and episodes",
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                    )
                     HorizontalDivider(color = CinematicTokens.Divider)
                 }
             }
@@ -640,12 +620,23 @@ object WatchHistoryScreen : Screen {
 
                 if (loadedOnce && groups.isEmpty() && loadError == null) {
                     item(key = "empty") {
+                        val hasFilters = searchQuery.isNotBlank() || filter != HistoryFilter.ALL || dateRange != HistoryDateRange.ALL
                         CinematicEmptyState(
-                            title = if (searchQuery.isBlank()) "No watch history" else "No matching records",
-                            subtitle = if (searchQuery.isBlank()) {
-                                "Episodes you stream will appear here, grouped by anime."
-                            } else {
+                            title = if (hasFilters || hasAnyHistory) "No matching records" else "No watch history",
+                            subtitle = if (hasFilters) {
                                 "Try another search, filter, or date range."
+                            } else {
+                                "Episodes you stream will appear here, grouped by anime."
+                            },
+                            actionText = if (hasFilters) "Clear filters" else null,
+                            onActionClick = if (hasFilters) {
+                                {
+                                    searchQuery = ""
+                                    filter = HistoryFilter.ALL
+                                    dateRange = HistoryDateRange.ALL
+                                }
+                            } else {
+                                null
                             },
                             icon = Icons.Outlined.History,
                             modifier = Modifier.fillMaxWidth().padding(top = 48.dp),
@@ -653,7 +644,25 @@ object WatchHistoryScreen : Screen {
                     }
                 }
 
+                val zoneId = ZoneId.systemDefault()
+                val today = LocalDate.now(zoneId)
+                var previousDateLabel: String? = null
                 groups.forEach { group ->
+                    val dateLabel = historyDateLabel(group.lastTimestampMs, today, zoneId)
+                    if (dateLabel != previousDateLabel) {
+                        previousDateLabel = dateLabel
+                        item(key = "date-$dateLabel-${group.key}") {
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                Text(
+                                    text = dateLabel.uppercase(Locale.getDefault()),
+                                    style = CinematicTokens.OverlineStyle,
+                                    color = CinematicTokens.AccentGold,
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                                )
+                                HorizontalDivider(color = CinematicTokens.Divider)
+                            }
+                        }
+                    }
                     item(key = "group-${group.key}") {
                         AnimeGroupRow(
                             group = group,
@@ -708,6 +717,7 @@ object WatchHistoryScreen : Screen {
                                     SessionRecordCard(
                                         record = record,
                                         expanded = record.id in expandedSessions,
+                                        motionEnabled = motion,
                                         onToggleDetails = { toggleSession(record.id) },
                                         onDelete = { pendingSessionDelete = record },
                                         onResume = resumeAction,
@@ -799,6 +809,7 @@ object WatchHistoryScreen : Screen {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .heightIn(min = 48.dp)
                             .clickable { clearLegacyToo = !clearLegacyToo }
                             .padding(vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -820,6 +831,7 @@ object WatchHistoryScreen : Screen {
                 },
             )
         }
+        }
     }
 }
 
@@ -834,6 +846,7 @@ private fun AnimeGroupRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .semantics { stateDescription = if (expanded) "Expanded" else "Collapsed" }
                 .clickable(onClick = onToggle)
                 .padding(horizontal = 16.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -847,7 +860,7 @@ private fun AnimeGroupRow(
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     text = group.title,
-                    style = MaterialTheme.typography.bodyMedium.copy(
+                    style = CinematicTokens.BodyLargeStyle.copy(
                         fontWeight = FontWeight.SemiBold,
                         color = CinematicTokens.TextPrimary,
                     ),
@@ -866,7 +879,7 @@ private fun AnimeGroupRow(
                 )
                 if (group.totalActiveMs > 0L) {
                     Text(
-                        text = "Recorded watch ${formatEpisodeTime(group.totalActiveMs)}",
+                        text = "Recorded active time ${formatEpisodeTime(group.totalActiveMs)}",
                         style = MaterialTheme.typography.bodySmall.copy(
                             color = CinematicTokens.TextSecondary,
                             fontFeatureSettings = "tnum",
@@ -906,6 +919,7 @@ private fun EpisodeGroupRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .semantics { stateDescription = if (expanded) "Expanded" else "Collapsed" }
             .clickable(onClick = onToggle)
             .padding(start = 28.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -963,6 +977,7 @@ private fun EpisodeGroupRow(
 private fun SessionRecordCard(
     record: HistoryRecord,
     expanded: Boolean,
+    motionEnabled: Boolean,
     onToggleDetails: () -> Unit,
     onDelete: () -> Unit,
     onResume: (() -> Unit)?,
@@ -972,10 +987,10 @@ private fun SessionRecordCard(
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 4.dp),
         color = CinematicTokens.Surface,
-        shape = CinematicTokens.ShapeCard,
+        shape = CinematicTokens.ShapeGroupedSurface,
         border = BorderStroke(1.dp, CinematicTokens.Divider),
     ) {
-        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
@@ -1048,9 +1063,26 @@ private fun SessionRecordCard(
                         text = if (expanded) "Hide details" else "Details",
                         onClick = onToggleDetails,
                         contentColor = CinematicTokens.TextSecondary,
+                        modifier = Modifier.semantics {
+                            stateDescription = if (expanded) "Expanded" else "Collapsed"
+                        },
                     )
                 }
-                if (expanded) {
+                AnimatedVisibility(
+                    visible = expanded,
+                    enter = if (motionEnabled) {
+                        fadeIn(tween(CinematicTokens.DurationExpandCollapseMs)) +
+                            expandVertically(tween(CinematicTokens.DurationExpandCollapseMs))
+                    } else {
+                        EnterTransition.None
+                    },
+                    exit = if (motionEnabled) {
+                        fadeOut(tween(CinematicTokens.DurationFastMs)) +
+                            shrinkVertically(tween(CinematicTokens.DurationExpandCollapseMs))
+                    } else {
+                        ExitTransition.None
+                    },
+                ) {
                     SessionDetails(record = session)
                 }
             } else {
@@ -1115,21 +1147,22 @@ private fun SessionDetails(record: PlaybackSessionRecord) {
 private fun StatRow(label: String, value: String) {
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.Top,
     ) {
         Text(
             text = label,
-            style = MaterialTheme.typography.bodySmall.copy(color = CinematicTokens.TextSecondary),
+            style = CinematicTokens.BodySmallStyle.copy(color = CinematicTokens.TextSecondary),
+            modifier = Modifier.weight(1f),
         )
         Text(
             text = value,
-            style = MaterialTheme.typography.bodySmall.copy(
+            style = CinematicTokens.BodySmallStyle.copy(
                 color = CinematicTokens.TextPrimary,
                 fontFeatureSettings = "tnum",
             ),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.End,
+            modifier = Modifier.weight(1f),
         )
     }
 }
@@ -1137,10 +1170,11 @@ private fun StatRow(label: String, value: String) {
 @Composable
 private fun SessionTimeline(record: PlaybackSessionRecord) {
     val spans = remember(record.playbackSessionId) { buildTimelineSpans(record) }
-    if (spans.isEmpty()) {
+    val duration = record.episodeDurationMs?.takeIf { it > 0 }
+    if (spans.isEmpty() || duration == null) {
         Text(
             text = "Timeline unavailable · episode duration was not recorded",
-            style = MaterialTheme.typography.bodySmall.copy(color = CinematicTokens.TextSecondary),
+            style = CinematicTokens.BodySmallStyle.copy(color = CinematicTokens.TextSecondary),
         )
         return
     }
@@ -1150,7 +1184,11 @@ private fun SessionTimeline(record: PlaybackSessionRecord) {
                 .fillMaxWidth()
                 .height(6.dp)
                 .clip(CinematicTokens.ShapePill)
-                .background(CinematicTokens.Divider),
+                .background(CinematicTokens.Divider)
+                .semantics {
+                    contentDescription = "Session timeline from 0:00 to ${formatEpisodeTime(duration)}. " +
+                        "Active ${formatEpisodeTime(record.activeWatchMs)}, media ${formatEpisodeTime(record.mediaConsumedMs)}."
+                },
         ) {
             spans.forEach { span ->
                 Box(
@@ -1161,15 +1199,29 @@ private fun SessionTimeline(record: PlaybackSessionRecord) {
                             when (span.kind) {
                                 TimelineSpanKind.GAP -> CinematicTokens.Divider
                                 TimelineSpanKind.WATCHED -> CinematicTokens.AccentGold
-                                TimelineSpanKind.REPLAY -> CinematicTokens.AccentGoldText
+                                TimelineSpanKind.REPLAY -> CinematicTokens.Success
                             },
                         ),
                 )
             }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(
+                text = "0:00",
+                style = CinematicTokens.MetadataStyle.copy(color = CinematicTokens.TextSecondary, fontFeatureSettings = "tnum"),
+            )
+            Text(
+                text = formatEpisodeTime(duration),
+                style = CinematicTokens.MetadataStyle.copy(color = CinematicTokens.TextSecondary, fontFeatureSettings = "tnum"),
+            )
+        }
+        Row(
+            modifier = Modifier.horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             TimelineLegend(color = CinematicTokens.AccentGold, label = "Watched")
-            TimelineLegend(color = CinematicTokens.AccentGoldText, label = "Replayed")
+            TimelineLegend(color = CinematicTokens.Success, label = "Replayed")
             TimelineLegend(color = CinematicTokens.Divider, label = "Not observed")
         }
     }
@@ -1188,27 +1240,29 @@ private fun TimelineLegend(color: Color, label: String) {
 
 @Composable
 private fun CoverThumbnail(cover: AnimeCover?, title: String, modifier: Modifier = Modifier) {
-    Box(
-        modifier = modifier
-            .clip(CinematicTokens.ShapeCard)
-            .background(CinematicTokens.Surface),
-        contentAlignment = Alignment.Center,
-    ) {
-        if (cover != null) {
+    var loadFailed by remember(cover) { mutableStateOf(false) }
+    if (cover != null && !loadFailed) {
+        Box(
+            modifier = modifier
+                .clip(CinematicTokens.ShapePosterV2)
+                .background(CinematicTokens.ElevatedGraphite),
+            contentAlignment = Alignment.Center,
+        ) {
             AsyncImage(
                 model = cover,
                 contentDescription = title,
                 contentScale = ContentScale.Crop,
+                onError = { loadFailed = true },
                 modifier = Modifier.fillMaxSize(),
             )
-        } else {
-            Icon(
-                imageVector = Icons.Outlined.History,
-                contentDescription = null,
-                tint = CinematicTokens.TextSecondary,
-                modifier = Modifier.size(20.dp),
-            )
         }
+    } else {
+        CinematicArtworkFallback(
+            title = title,
+            modifier = modifier,
+            aspectRatio = 16f / 9f,
+            shape = CinematicTokens.ShapePosterV2,
+        )
     }
 }
 
@@ -1468,6 +1522,17 @@ private fun completionColor(completion: HistoryCompletion): Color {
 }
 
 private val historyTimestampFormatter = DateTimeFormatter.ofPattern("MMM d, yyyy · HH:mm", Locale.getDefault())
+private val historyDateHeaderFormatter = DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.getDefault())
+
+internal fun historyDateLabel(epochMs: Long, today: LocalDate, zoneId: ZoneId): String {
+    if (epochMs <= 0L) return "Unknown date"
+    val date = Instant.ofEpochMilli(epochMs).atZone(zoneId).toLocalDate()
+    return when (date) {
+        today -> "Today"
+        today.minusDays(1) -> "Yesterday"
+        else -> date.format(historyDateHeaderFormatter)
+    }
+}
 
 private fun formatHistoryTimestamp(epochMs: Long): String {
     if (epochMs <= 0L) return "Unknown"

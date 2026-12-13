@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import eu.kanade.presentation.more.settings.LocalPreferenceHighlighted
 import eu.kanade.presentation.more.settings.LocalPreferenceMinHeight
+import eu.kanade.presentation.theme.CinematicTokens
 import kotlinx.coroutines.delay
 import kotlin.time.Duration.Companion.seconds
 
@@ -45,7 +46,7 @@ internal fun BasePreferenceWidget(
     widget: @Composable (() -> Unit)? = null,
 ) {
     val highlighted = LocalPreferenceHighlighted.current
-    val minHeight = LocalPreferenceMinHeight.current
+    val minHeight = LocalPreferenceMinHeight.current.coerceAtLeast(CinematicTokens.ControlTouchTarget)
     Row(
         modifier = modifier
             .highlightBackground(highlighted)
@@ -71,8 +72,8 @@ internal fun BasePreferenceWidget(
                     text = title,
                     overflow = TextOverflow.Ellipsis,
                     maxLines = 2,
-                    style = MaterialTheme.typography.titleLarge,
-                    fontSize = TitleFontSize,
+                    style = CinematicTokens.AnimeTitleMediumStyle,
+                    color = CinematicTokens.TextPrimary,
                 )
             }
             subcomponent?.invoke(this)

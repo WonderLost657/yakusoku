@@ -32,10 +32,12 @@ internal fun InfoWidget(text: String) {
         Icon(
             imageVector = Icons.Outlined.Info,
             contentDescription = null,
+            tint = eu.kanade.presentation.theme.CinematicTokens.TextSecondary,
         )
         Text(
             text = text,
-            style = MaterialTheme.typography.bodySmall,
+            style = eu.kanade.presentation.theme.CinematicTokens.BodySmallStyle,
+            color = eu.kanade.presentation.theme.CinematicTokens.TextSecondary,
         )
     }
 }

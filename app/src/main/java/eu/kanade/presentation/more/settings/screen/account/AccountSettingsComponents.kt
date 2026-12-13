@@ -79,7 +79,7 @@ internal fun SettingsActionRow(
     enabled: Boolean = true,
     destructive: Boolean = false,
 ) {
-    val accent = if (destructive) CinematicTokens.Error else CinematicTokens.AccentGold
+    val accent = if (destructive) CinematicTokens.Error else CinematicTokens.TextSecondary
     Row(
         modifier = Modifier.fillMaxWidth()
             .then(if (enabled) Modifier.cinematicCardAction(title, onClick) else Modifier.semantics { disabled() })
@@ -101,8 +101,6 @@ internal fun SettingsActionRow(
                 Text(
                     description,
                     style = CinematicTokens.BodySmallStyle.copy(color = CinematicTokens.TextSecondary),
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }
@@ -114,7 +112,7 @@ internal fun SettingsActionRow(
 internal fun SettingsGroup(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     Surface(
         modifier.fillMaxWidth(),
-        shape = CinematicTokens.ShapeCard,
+        shape = CinematicTokens.ShapeGroupedSurface,
         color = CinematicTokens.Surface,
         border = BorderStroke(1.dp, CinematicTokens.Divider),
         shadowElevation = 0.dp,
