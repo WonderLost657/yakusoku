@@ -1,8 +1,11 @@
 package tachiyomi.presentation.core.components
 
 import android.content.res.Configuration.ORIENTATION_LANDSCAPE
+import android.provider.Settings
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.rememberSplineBasedDecay
 import androidx.compose.foundation.clickable
@@ -39,6 +42,7 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.Velocity
@@ -49,7 +53,8 @@ import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
-private val sheetAnimationSpec = tween<Float>(durationMillis = 350)
+private const val SheetDurationMs = 260
+private val sheetAnimationSpec = tween<Float>(durationMillis = SheetDurationMs, easing = FastOutSlowInEasing)
 
 @Composable
 fun AdaptiveSheet(
@@ -60,6 +65,13 @@ fun AdaptiveSheet(
     content: @Composable () -> Unit,
 ) {
     val density = LocalDensity.current
+    val context = LocalContext.current
+    val motionEnabled = remember(context) {
+        runCatching {
+            Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f
+        }.getOrDefault(true)
+    }
+    val effectiveSpec = if (motionEnabled) sheetAnimationSpec else snap()
     val scope = rememberCoroutineScope()
     val maxWidth = if (LocalConfiguration.current.orientation == ORIENTATION_LANDSCAPE) {
         600.dp
@@ -68,10 +80,10 @@ fun AdaptiveSheet(
     }
 
     if (isTabletUi) {
-        var targetAlpha by remember { mutableFloatStateOf(0f) }
+        var targetAlpha by remember { mutableFloatStateOf(if (motionEnabled) 0f else 1f) }
         val alpha by animateFloatAsState(
             targetValue = targetAlpha,
-            animationSpec = sheetAnimationSpec,
+            animationSpec = effectiveSpec,
             label = "alpha",
         )
         val internalOnDismissRequest: () -> Unit = {
@@ -116,12 +128,12 @@ fun AdaptiveSheet(
         }
     } else {
         val decayAnimationSpec = rememberSplineBasedDecay<Float>()
-        val anchoredDraggableState = remember {
+        val anchoredDraggableState = remember(motionEnabled) {
             AnchoredDraggableState(
-                initialValue = 1,
+                initialValue = if (motionEnabled) 1 else 0,
                 positionalThreshold = { with(density) { 56.dp.toPx() } },
                 velocityThreshold = { with(density) { 125.dp.toPx() } },
-                snapAnimationSpec = sheetAnimationSpec,
+                snapAnimationSpec = effectiveSpec,
                 decayAnimationSpec = decayAnimationSpec,
             )
         }

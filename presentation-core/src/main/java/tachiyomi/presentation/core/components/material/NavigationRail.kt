@@ -18,6 +18,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /**
@@ -30,6 +31,7 @@ fun NavigationRail(
     modifier: Modifier = Modifier,
     containerColor: Color = NavigationRailDefaults.ContainerColor,
     contentColor: Color = contentColorFor(containerColor),
+    tonalElevation: Dp = 3.dp,
     header: @Composable (ColumnScope.() -> Unit)? = null,
     windowInsets: WindowInsets = NavigationRailDefaults.windowInsets,
     content: @Composable ColumnScope.() -> Unit,
@@ -38,7 +40,7 @@ fun NavigationRail(
         color = containerColor,
         contentColor = contentColor,
         modifier = modifier,
-        tonalElevation = 3.dp,
+        tonalElevation = tonalElevation,
     ) {
         Column(
             Modifier

@@ -162,6 +162,7 @@ fun Modifier.cinematicCardAction(
     label: String,
     onClick: () -> Unit,
     pressScale: Float = CinematicTokens.PressScaleElastic,
+    hapticFeedback: Boolean = false,
 ): Modifier = composed {
     val source = remember { MutableInteractionSource() }
     val haptic = LocalHapticFeedback.current
@@ -171,19 +172,22 @@ fun Modifier.cinematicCardAction(
             indication = LocalIndication.current,
             role = Role.Button,
             onClick = {
-                runCatching { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
+                if (hapticFeedback) {
+                    runCatching { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
+                }
                 onClick()
             },
         )
         .semantics { contentDescription = label }
 }
 
-/** Standard interactive action with subtle press compression and light feedback */
+/** Standard interactive action with subtle press compression and optional meaningful haptic feedback. */
 fun Modifier.cinematicAction(
     onClick: () -> Unit,
     role: Role = Role.Button,
     enabled: Boolean = true,
     pressScale: Float = CinematicTokens.PressScale,
+    hapticFeedback: Boolean = false,
 ): Modifier = composed {
     val source = remember { MutableInteractionSource() }
     val haptic = LocalHapticFeedback.current
@@ -194,7 +198,9 @@ fun Modifier.cinematicAction(
             enabled = enabled,
             role = role,
             onClick = {
-                runCatching { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
+                if (hapticFeedback) {
+                    runCatching { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
+                }
                 onClick()
             },
         )

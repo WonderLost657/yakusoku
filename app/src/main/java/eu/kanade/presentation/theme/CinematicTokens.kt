@@ -548,8 +548,8 @@ object CinematicTokens {
 
     const val DurationPressMs = 90
     const val DurationReleaseMs = 160
-    const val DurationTabMs = 160
-    const val DurationNavigationMs = 220
+    const val DurationTabMs = 200
+    const val DurationNavigationMs = 240
     const val DurationArtworkMs = 160
     const val DurationCinematicMs = 220
     const val PressScale = 0.98f
@@ -572,6 +572,7 @@ object CinematicTokens {
 
     val EasingStandard = CubicBezierEasing(0.22f, 1.0f, 0.36f, 1.0f)
     val EasingDecelerate = CubicBezierEasing(0.22f, 1.0f, 0.36f, 1.0f)
+    val EasingAccelerate = CubicBezierEasing(0.4f, 0.0f, 1.0f, 1.0f)
     val EasingEmphasized = CubicBezierEasing(0.22f, 1.0f, 0.36f, 1.0f)
 
     const val SpringDampingPlayful = 0.85f
@@ -586,6 +587,11 @@ object CinematicTokens {
     fun <T> fastTween() = tween<T>(durationMillis = DurationFastMs, easing = EasingStandard)
     fun <T> mediumTween() = tween<T>(durationMillis = DurationMediumMs, easing = EasingEmphasized)
     fun <T> selectionFeedbackTween() = tween<T>(durationMillis = DurationSelectionMs, easing = EasingDecelerate)
+    fun <T> tabEnterTween() = tween<T>(durationMillis = DurationTabV2Ms, easing = EasingDecelerate)
+    fun <T> tabExitTween() = tween<T>(durationMillis = DurationSelectionMs, easing = EasingAccelerate)
+    fun <T> dialogTween() = tween<T>(durationMillis = DurationDialogMs, easing = EasingDecelerate)
+    fun <T> screenEnterTween() = tween<T>(durationMillis = DurationScreenMs, easing = EasingDecelerate)
+    fun <T> screenExitTween() = tween<T>(durationMillis = DurationSelectionMs, easing = EasingAccelerate)
     fun <T> kineticSpring() = androidx.compose.animation.core.spring<T>(
         dampingRatio = SpringDampingRestrained,
         stiffness = SpringStiffnessResponsive,

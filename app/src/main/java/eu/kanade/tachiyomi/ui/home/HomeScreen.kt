@@ -5,9 +5,12 @@ import androidx.compose.runtime.collectAsState
 import eu.kanade.presentation.theme.cinematicPressFeedback
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -30,9 +33,12 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -65,6 +71,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -76,8 +83,10 @@ import cafe.adriel.voyager.navigator.tab.LocalTabNavigator
 import cafe.adriel.voyager.navigator.tab.TabNavigator
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.presentation.theme.CinematicTokens
+import eu.kanade.presentation.theme.cinematicMotionEnabled
 import eu.kanade.presentation.util.Screen
 import eu.kanade.presentation.util.isTabletUi
+import mihon.core.designsystem.utils.isExpandedWidthWindow
 import eu.kanade.tachiyomi.ui.discovery.DiscoveryTab
 import eu.kanade.tachiyomi.ui.entries.anime.AnimeScreen
 import eu.kanade.tachiyomi.ui.library.anime.AnimeLibraryTab
@@ -151,17 +160,26 @@ object HomeScreen : Screen() {
             tab = defaultTab,
             key = TAB_NAVIGATOR_KEY,
         ) { tabNavigator ->
+            val useNavigationRail = isTabletUi() || isExpandedWidthWindow()
+            val motionEnabled = cinematicMotionEnabled()
             CompositionLocalProvider(LocalNavigator provides navigator) {
                 Scaffold(
                     startBar = {
-                        if (isTabletUi()) {
-                            NavigationRail(
-                                containerColor = CinematicTokens.Canvas,
-                                contentColor = CinematicTokens.TextPrimary,
-                            ) {
-                                navStyle.tabs.fastForEach {
-                                    NavigationRailItem(it)
+                        if (useNavigationRail) {
+                            Row(Modifier.fillMaxHeight()) {
+                                NavigationRail(
+                                    containerColor = CinematicTokens.Canvas,
+                                    contentColor = CinematicTokens.TextPrimary,
+                                    tonalElevation = 0.dp,
+                                ) {
+                                    navStyle.tabs.fastForEach {
+                                        NavigationRailItem(it)
+                                    }
                                 }
+                                androidx.compose.material3.VerticalDivider(
+                                    color = CinematicTokens.Divider,
+                                    thickness = 1.dp,
+                                )
                             }
                         }
                     },
@@ -178,12 +196,22 @@ object HomeScreen : Screen() {
                                 eu.kanade.presentation.theme.CinematicTabContent(tabNavigator)
                             }
 
-                            if (!isTabletUi()) {
+                            if (!useNavigationRail) {
                                 val bottomNavVisible by HomeScreen.bottomNavVisible.collectAsState()
                                 AnimatedVisibility(
                                     visible = bottomNavVisible,
-                                    enter = slideInVertically(initialOffsetY = { it }) + fadeIn(),
-                                    exit = slideOutVertically(targetOffsetY = { it }) + fadeOut(),
+                                    enter = if (motionEnabled) {
+                                        slideInVertically(CinematicTokens.tabEnterTween()) { it } +
+                                            fadeIn(CinematicTokens.tabEnterTween())
+                                    } else {
+                                        EnterTransition.None
+                                    },
+                                    exit = if (motionEnabled) {
+                                        slideOutVertically(CinematicTokens.tabExitTween()) { it } +
+                                            fadeOut(CinematicTokens.tabExitTween())
+                                    } else {
+                                        ExitTransition.None
+                                    },
                                     modifier = Modifier.fillMaxWidth(),
                                 ) {
                                     YakusokuNavigationBar(
@@ -262,12 +290,13 @@ object HomeScreen : Screen() {
         tab::class == current::class || (tab == DiscoveryTab && current is SearchTab)
 
     @Composable
-    private fun YakusokuNavigationBar(
+    internal fun YakusokuNavigationBar(
         tabs: List<eu.kanade.presentation.util.Tab>,
         currentTab: cafe.adriel.voyager.navigator.tab.Tab,
         onSelectTab: (eu.kanade.presentation.util.Tab) -> Unit,
         modifier: Modifier = Modifier,
     ) {
+        val motionEnabled = cinematicMotionEnabled()
         Surface(
             modifier = modifier.fillMaxWidth(),
             color = CinematicTokens.Canvas,
@@ -279,26 +308,43 @@ object HomeScreen : Screen() {
                 ) {
                     tabs.forEach { tab ->
                         val selected = isSelectedTab(tab, currentTab)
-                        val active = if (selected) CinematicTokens.AccentGold else CinematicTokens.TextSecondary
+                        val active by animateColorAsState(
+                            targetValue = if (selected) CinematicTokens.AccentGold else CinematicTokens.TextSecondary,
+                            animationSpec = if (motionEnabled) CinematicTokens.selectionFeedbackTween() else snap(),
+                            label = "navItemColor",
+                        )
+                        val indicatorWidth by animateDpAsState(
+                            targetValue = if (selected) 48.dp else 0.dp,
+                            animationSpec = if (motionEnabled) CinematicTokens.selectionFeedbackTween() else snap(),
+                            label = "navIndicatorWidth",
+                        )
                         Column(
                             modifier = Modifier
                                 .weight(1f)
+                                .heightIn(min = 64.dp)
                                 .selectable(selected = selected, role = Role.Tab, onClick = { onSelectTab(tab) })
+                                .semantics {
+                                    this.selected = selected
+                                    stateDescription = if (selected) "Selected" else "Not selected"
+                                }
                                 .padding(bottom = 8.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(3.dp),
+                            verticalArrangement = Arrangement.spacedBy(CinematicTokens.SpacingTiny),
                         ) {
                             Box(
                                 Modifier
-                                    .width(48.dp)
+                                    .width(indicatorWidth)
                                     .height(2.dp)
+                                    .clip(CinematicTokens.ShapeXSmall)
                                     .background(if (selected) CinematicTokens.AccentGold else Color.Transparent),
                             )
-                            Spacer(Modifier.height(3.dp))
+                            Spacer(Modifier.height(2.dp))
                             CompositionLocalProvider(LocalContentColor provides active) { NavigationIconItem(tab) }
                             Text(
                                 text = tab.options.title,
-                                style = MaterialTheme.typography.labelSmall,
+                                style = CinematicTokens.MetadataStyle.copy(
+                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                ),
                                 color = active,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
@@ -329,15 +375,20 @@ object HomeScreen : Screen() {
             label = {
                 Text(
                     text = tab.options.title,
-                    style = MaterialTheme.typography.labelMedium,
+                    style = CinematicTokens.MetadataStyle.copy(
+                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                    ),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             },
             alwaysShowLabel = true,
-            modifier = Modifier.semantics {
-                this.role = Role.Tab
-            },
+            modifier = Modifier
+                .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                .semantics {
+                    this.role = Role.Tab
+                    this.selected = selected
+                },
             colors = NavigationRailItemDefaults.colors(
                 indicatorColor = CinematicTokens.AccentGold.copy(alpha = 0.14f),
                 selectedIconColor = CinematicTokens.AccentGold,
@@ -379,6 +430,7 @@ object HomeScreen : Screen() {
                 painter = tab.options.icon!!,
                 contentDescription = null,
                 tint = LocalContentColor.current,
+                modifier = Modifier.size(24.dp),
             )
         }
     }
