@@ -45,12 +45,17 @@ class AccountManagerTest {
         runCurrent()
         val logout = async { manager.logout() }
         runCurrent()
-        assertEquals(AuthState.Guest, manager.state.value)
+        // Publishing Guest triggers the profile switch and exits the process after remote logout.
+        assertEquals(AuthState.Loading, manager.state.value)
+        assertNull(storage.getTokens())
         assertNull(preferences.currentUser())
         waiting.complete(Unit)
         assertTrue(edit.await().isFailure)
-        logout.await()
+        logout.await().getOrThrow()
+        coVerify(exactly = 1) { client.logout(tokens.accessToken) }
         assertEquals(AuthState.Guest, manager.state.value)
+        assertNull(storage.getTokens())
+        assertNull(preferences.currentUser())
     }
     @Test fun `concurrent edits serialize and newest edit remains persisted`() = runTest {
         val manager = manager()

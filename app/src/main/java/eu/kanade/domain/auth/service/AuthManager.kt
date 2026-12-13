@@ -51,7 +51,7 @@ class AuthManager(
                 authPreferences.saveUser(user)
                 authPreferences.isGuestMode().set(false)
                 currentState = AuthState.FirebaseAuthenticated(user)
-                logcat(LogPriority.INFO) { "YK_AUTH: AuthStateListener received authenticated state for uid=${user.id}" }
+                logcat(LogPriority.INFO) { "YK_AUTH: AuthStateListener received authenticated state" }
             } else {
                 if (!loggingOut && _state.value is AuthState.FirebaseAuthenticated) {
                     tokenStorage.clearTokens()
@@ -72,7 +72,7 @@ class AuthManager(
                 authPreferences.saveUser(user)
                 val state = AuthState.FirebaseAuthenticated(user)
                 currentState = state
-                logcat(LogPriority.INFO) { "YK_AUTH: Session restored from active FirebaseUser uid=${user.id}" }
+                logcat(LogPriority.INFO) { "YK_AUTH: Session restored from active FirebaseUser" }
                 return state
             }
 
@@ -83,7 +83,7 @@ class AuthManager(
                 if (tokens == null || tokens.accessToken.startsWith("firebase_")) {
                     val state = AuthState.FirebaseAuthenticated(user)
                     currentState = state
-                    logcat(LogPriority.INFO) { "YK_AUTH: Session restored from preferences for Firebase user id=${user.id}" }
+                    logcat(LogPriority.INFO) { "YK_AUTH: Session restored from preferences for Firebase user" }
                     return state
                 }
 
@@ -110,7 +110,7 @@ class AuthManager(
             currentState = AuthState.Guest
             AuthState.Guest
         } catch (e: Throwable) {
-            logcat(LogPriority.ERROR) { "YK_AUTH: Error restoring session: ${e.message}" }
+            logcat(LogPriority.ERROR) { "YK_AUTH: Error restoring session: ${e.javaClass.simpleName}" }
             currentState = AuthState.Guest
             AuthState.Guest
         }

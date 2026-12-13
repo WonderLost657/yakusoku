@@ -46,7 +46,7 @@ object FirebaseAuthService {
         try {
             FirebaseAuth.getInstance().addAuthStateListener(listener)
         } catch (e: Throwable) {
-            logcat(LogPriority.ERROR) { "YK_AUTH: Error adding auth state listener: ${e.message}" }
+            logcat(LogPriority.ERROR) { "YK_AUTH: Error adding auth state listener: ${e.javaClass.simpleName}" }
         }
     }
 
@@ -54,7 +54,7 @@ object FirebaseAuthService {
         try {
             FirebaseAuth.getInstance().removeAuthStateListener(listener)
         } catch (e: Throwable) {
-            logcat(LogPriority.ERROR) { "YK_AUTH: Error removing auth state listener: ${e.message}" }
+            logcat(LogPriority.ERROR) { "YK_AUTH: Error removing auth state listener: ${e.javaClass.simpleName}" }
         }
     }
 
@@ -65,11 +65,11 @@ object FirebaseAuthService {
             "13473780593-bp0itfp91cnsg1jg201g3klt52tudv04.apps.googleusercontent.com"
         }
 
-        logcat(LogPriority.INFO) { "YK_AUTH: Google button clicked, webClientId=$webClientId" }
+        logcat(LogPriority.INFO) { "YK_AUTH: Google button clicked" }
 
         val activity = context.findActivity()
         if (activity == null) {
-            logcat(LogPriority.ERROR) { "YK_AUTH: Could not resolve Activity from Context $context" }
+            logcat(LogPriority.ERROR) { "YK_AUTH: Could not resolve Activity from Context" }
             return Result.failure(IllegalStateException("Foreground Activity required for Google Sign-In"))
         }
 
@@ -101,7 +101,7 @@ object FirebaseAuthService {
                 val firebaseCredential = GoogleAuthProvider.getCredential(idToken, null)
                 val authResult = FirebaseAuth.getInstance().signInWithCredential(firebaseCredential).await()
                 val firebaseUser = authResult.user ?: throw IllegalStateException("Firebase user is null")
-                logcat(LogPriority.INFO) { "YK_AUTH: Firebase sign-in succeeded for uid=${firebaseUser.uid}" }
+                logcat(LogPriority.INFO) { "YK_AUTH: Firebase sign-in succeeded" }
                 Result.success(firebaseUser.toAuthUser())
             } else {
                 logcat(LogPriority.ERROR) { "YK_AUTH: Unexpected credential type: ${credential.type}" }
@@ -111,10 +111,10 @@ object FirebaseAuthService {
             logcat(LogPriority.INFO) { "YK_AUTH: Google sign in cancelled by user" }
             Result.failure(AuthException(AuthErrorType.CANCELLED, "Google sign-in was cancelled."))
         } catch (e: GetCredentialException) {
-            logcat(LogPriority.ERROR) { "YK_AUTH: CredentialManager failed: ${e.message}" }
+            logcat(LogPriority.ERROR) { "YK_AUTH: CredentialManager failed: ${e.javaClass.simpleName}" }
             Result.failure(AuthException(AuthErrorType.NETWORK_ERROR, e.message ?: "Google sign-in failed."))
         } catch (e: Throwable) {
-            logcat(LogPriority.ERROR) { "YK_AUTH: Firebase sign-in failed: ${e.message}" }
+            logcat(LogPriority.ERROR) { "YK_AUTH: Firebase sign-in failed: ${e.javaClass.simpleName}" }
             Result.failure(e)
         }
     }
@@ -158,7 +158,7 @@ object FirebaseAuthService {
         try {
             FirebaseAuth.getInstance().signOut()
         } catch (e: Throwable) {
-            logcat(LogPriority.ERROR) { "Firebase signOut error: ${e.message}" }
+            logcat(LogPriority.ERROR) { "Firebase signOut error: ${e.javaClass.simpleName}" }
         }
     }
 }
