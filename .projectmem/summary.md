@@ -9,7 +9,7 @@ _Last updated: 2026-12-14_
 - [OPEN] #0089 M2 Robolectric signing fixture returned a null current signer. Four package tests failed. (open)
   - Partial attempt: Configured Robolectric ShadowSigningInfo.setSignatures, leaving production certificate validation unchanged. Added registered source lifecycle assertions.
   - Partial attempt: Six tests passed after fixing Robolectric certificate state. Discovery now sees untrusted package, but PathClassLoader registration timed out on the host JVM.
-  - Partial attempt: Inject JVM fixture classloader only in test after trust gate. Production resolves classes from installed APK with identity and type checks. Native DEX gate remains (M2-01).
+  - Partial attempt: Inject JVM fixture classloader only in test after trust gate. Production resolves classes from installed APK with identity and type checks. Native DEX gate remains.
 - [OPEN] #0084 Stage H D8 8.9.32 warns during Kotlin metadata rewriting in dexBuilderDebug. Check APK and require device smoke testing. (open)
 - [OPEN] #0083 RecommendationCatalogScaleTest latency assertion line 564 failed under loaded full Android suite (open)
   - Partial attempt: Shared eight regexes and deferred root parsing. Same thresholds. Targeted run still failed at 200 candidates, p95 555.642 ms vs 500 ms.
@@ -46,7 +46,17 @@ _Last updated: 2026-12-14_
   - Partial attempt: Replaced spoiler-sensitive inferred row names with a neutral label until explicitly revealed. [app/src/main/java/eu/kanade/presentation/more/PersonalizationSettingsScreen.kt]
 - [OPEN] #0032 TasteFusion profile save persists merged library and legacy feedback as explicit preferences, obscuring sync provenance [data/src/main/java/tachiyomi/data/tastefusion/TasteFusionRepositoryImpl.kt:108] (open)
   - Partial attempt: Deferred: merged explicit preferences come from user gestures that sync as separate personalization records, and derived taste snapshots remain disabled, so Phase 4 does not expose obscured provenance. Revisit before enabling snapshot/model transport. [data/src/main/java/tachiyomi/data/tastefusion/TasteFusionPipeline.kt]
-- [OPEN] 3 older open issues, by id: #0027, #0022, #0001 (`get_issue(issue_id)` for details)
+- [OPEN] #0027 YTIE account sync requires verified transaction-level reconstruction and separately gated timeline payloads before enablement [app/src/main/java/eu/kanade/tachiyomi/data/accountsync/YtieSessionSyncProjection.kt] (open)
+  - Partial attempt: Drafted bounded session and timeline projections, transaction reconstruction, and fixtures; both entities remain disabled pending Android verification.
+  - Partial attempt: Typed portable session/timeline wire models, history+timeline gating and transaction reconstruction verified by focused unit test; two-device restore on Android still outstanding. [app/src/test/java/eu/kanade/tachiyomi/data/accountsync/YtieSessionSyncProjectionTest.kt]
+- [OPEN] #0022 Installation-wide databases and preferences expose prior account data after account switches [app/src/main/java/eu/kanade/tachiyomi/di/AppModule.kt:88] (open)
+  - Partial attempt: Added durable profile-slot registry and synthetic transition tests; integration and verification remain.
+  - Partial attempt: Bound SQLDelight and profile preferences to frozen local slot; auth metadata and encrypted token store remain device-scoped. UI/auth transitions are not wired.
+  - Partial attempt: Added process-frozen scoped storage, auth transition barrier, profile choice, and feedback scope gates; Android compilation and full lifecycle verification remain.
+- [OPEN] #0001 Partial stream selection memory saves before player initialization and lacks settings [app/src/main/java/eu/kanade/tachiyomi/ui/player/PlayerViewModel.kt] (open)
+  - Partial attempt: Require unique exact server and title match; player success callback and settings remain unfinished.
+  - Partial attempt: Added MPV file-loaded confirmation and settings; debug build exposed nullable episode ID compile errors.
+  - Partial attempt: Added settings and MPV file-loaded persistence; debug build and 12 selector tests pass, device playback unverified.
 - [DONE] #0090 Upstream ConfigurableSource and ConfigurableAnimeSource use identical source_ID storage across profiles and media. (fixed)
 - [DONE] #0088 Backup preference importer accepts app-state keys that could restore executable manga approvals. (fixed)
 - [DONE] #0087 M2 controlled reader test cannot compile javax.imageio on Android unit test classpath. (fixed)
@@ -57,10 +67,7 @@ _Last updated: 2026-12-14_
 - [DONE] #0080 Full Android suite failed BehaviourSenseIntegrationAndBenchmarkTest historical migration fixture (fixed)
 - [DONE] #0079 FastAPI validation handler echoes rejected input and raw validator context, including private fields. (fixed)
 - [DONE] #0078 CacheService logs the full Redis connection URL, which can include credentials. (fixed)
-- [DONE] #0077 Public FastAPI health probe returns raw database exception strings to unauthenticated clients. (fixed)
-- [DONE] #0076 Production Settings accepts development JWT signing default when JWT_SECRET_KEY is omitted (fixed)
-- [DONE] #0075 Second PostgreSQL suite failed feedback RPC after public metadata creation by legacy sync tests. Isolate databases. (fixed)
-- ...and 60 older fixed issues not shown (`pjm search`, or `get_issue(issue_id)` via MCP)
+- ...and 63 older fixed issues not shown (`pjm search`, or `get_issue(issue_id)` via MCP)
 
 ## Decisions
 - Redesign stream selection as grouped radio rows with plain metadata, preserving stream selection and playback logic. [app/src/main/java/eu/kanade/tachiyomi/ui/player/controls/components/dialogs/StreamSelectorDialog.kt]
@@ -77,7 +84,6 @@ _Last updated: 2026-12-14_
 - Revised M2 restores upstream Aniyomi 97414446b (exact fork base), API 1.4/1.5, Android shared packages, consented HTTPS repositories and explicit profile trust. No fixture-only production gate or discovery redesign.
 
 ## Notes
-- Stage E HUD, selector, panels and local source compatibility implemented. Final 54 focused tests pass; an earlier 92-test broad run passed, with a later intermittent YTIE recovery failure. Native playback remains blocked by emulator startup ANR. [docs/design/cinematic-noir-evolution/STAGE_E_REPORT.md]
 - Stage F in progress: semantic typography, calendar and preference accessibility, shared search, and accurate account status. Native review is unverified; Stage E ANR and intermittent YTIE recovery remain open. [docs/design/cinematic-noir-evolution/STAGE_F_REPORT.md]
 - New feature: feat(stats,personalization): refine statistics, analytics charts and taste UI [app/src/main/java/eu/kanade/presentation/more/PersonalizationSettingsScreen.kt]
 - New feature: feat(history,account,settings): refine watch history, you hub, account sync and privacy [app/src/main/java/eu/kanade/presentation/more/MoreScreen.kt]
@@ -87,7 +93,7 @@ _Last updated: 2026-12-14_
 - Stage H debug APK 1cb72b0f9 verified. Domain 272/272, source API 57/57, backend 140/140. App 1126/1131, 2 live skips, 2 fixes verified, timing #0083 unresolved. See STAGE_H_HANDOFF.md. ANR, D8, native MPV, visuals and hosted two-device replay remain open.
 - gotcha: Projectmem regenerated #0085 for M1. Patch 01 #0085 and #0086 remain open in RELEASE_ISSUES.md and PATCH_01_REPORT.md. Keep their issue files.
 - New feature: feat(manga): restore Aniyomi 97414446b loader, repositories and versioned trust [app/src/main/java/eu/kanade/domain/extension/manga/interactor/GetMangaExtensionsByType.kt]
-- Stage M2 complete locally: Aniyomi 97414446b manga extension loader, HTTPS repository/per-build trust, Hub Anime/Manga tabs, and `getNameForMangaInfo()` language isolation verified across 471 unit tests (272 domain, 57 source-api, 142 app; 0 skipped, 0 failed) and signed ARM64 debug APK (`0.18.2.1-8383`, SHA-256 `b2398db59d687a1e6113c2d5faddd374e03bec37e015f62eb55c2a2d07681d73`). Native DEX loading, Android install confirmation, and live provider acceptance remain open (`M2-01`..`M2-03`). [docs/manga-expansion/STAGE_M2_REPORT.md]
+- Stage M2 complete locally: 471/471 unit tests pass, ARM64 debug APK 0.18.2.1-8383 verified (SHA-256 b2398db59d687a1e6113c2d5faddd374e03bec37e015f62eb55c2a2d07681d73); hardware acceptance M2-01..M2-03 open. [docs/manga-expansion/STAGE_M2_REPORT.md]
 
 ## Key files
 - `app/src/main/java/eu/kanade/tachiyomi/ui/entries/anime/AnimeScreenModel.kt`
