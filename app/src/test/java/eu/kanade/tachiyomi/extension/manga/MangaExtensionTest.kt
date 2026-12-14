@@ -15,12 +15,18 @@ import eu.kanade.tachiyomi.extension.manga.model.MangaExtension
 import eu.kanade.tachiyomi.extension.manga.model.MangaLoadResult
 import eu.kanade.tachiyomi.extension.manga.util.MangaExtensionLoader
 import eu.kanade.tachiyomi.source.MangaSourcePreferenceScope
+import eu.kanade.tachiyomi.source.manga.AndroidMangaSourceManager
+import eu.kanade.tachiyomi.source.manga.getNameForMangaInfo
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.Page
 import eu.kanade.tachiyomi.ui.reader.loader.HttpPageLoader
 import eu.kanade.tachiyomi.ui.reader.model.ReaderChapter
+import io.mockk.coEvery
+import io.mockk.coVerify
+import io.mockk.mockk
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.serialization.json.Json
 import mihon.domain.extensionrepo.model.ExtensionRepo
 import org.junit.Assert.*
@@ -32,6 +38,10 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.ConscryptMode
 import org.yakusoku.fixture.manga.Catalogue
 import tachiyomi.core.common.preference.InMemoryPreferenceStore
+import tachiyomi.domain.source.manga.model.StubMangaSource
+import tachiyomi.domain.source.manga.repository.MangaStubSourceRepository
+import uy.kohesive.injekt.Injekt
+import uy.kohesive.injekt.api.addSingleton
 import android.graphics.BitmapFactory
 import org.robolectric.annotation.GraphicsMode
 
@@ -154,6 +164,40 @@ class MangaExtensionTest {
         ToggleMangaSource(prefs).await(source.id, false)
         assertTrue(source.id.toString() in prefs.disabledMangaSources().get())
         assertFalse(source.id.toString() in prefs.disabledAnimeSources().get())
+        Injekt.addSingleton(prefs)
+        assertEquals(source.name, source.getNameForMangaInfo())
+    }
+
+    @Test fun registersMangaSourceDisablesAndFallsBackToStub() = runBlocking {
+        Injekt.addSingleton(mockk<tachiyomi.source.local.io.manga.LocalMangaSourceFileSystem>(relaxed = true))
+        Injekt.addSingleton(mockk<tachiyomi.source.local.image.manga.LocalMangaCoverManager>(relaxed = true))
+        val stubRepo = mockk<MangaStubSourceRepository>(relaxed = true)
+        val expectedStub = StubMangaSource(Catalogue().id, "en", "Controlled catalogue")
+        coEvery { stubRepo.subscribeAllManga() } returns flowOf(listOf(expectedStub))
+        coEvery { stubRepo.getStubMangaSource(expectedStub.id) } returns expectedStub
+        val sourceManager = AndroidMangaSourceManager(context, manager, stubRepo, prefs)
+
+        shadowOf(context.packageManager).installPackage(info())
+        sourceManager.isInitialized.first { it }
+        assertNull(sourceManager.get(expectedStub.id))
+        assertTrue(sourceManager.getOrStub(expectedStub.id) is StubMangaSource)
+
+        manager.trust(manager.untrustedExtensionsFlow.value.single())
+        withTimeout(5000) { sourceManager.catalogueSources.first { list -> list.any { it.id == expectedStub.id } } }
+        assertEquals(expectedStub.id, sourceManager.get(expectedStub.id)?.id)
+        coVerify { stubRepo.upsertStubMangaSource(expectedStub.id, "en", "Controlled catalogue") }
+
+        ToggleMangaSource(prefs).await(expectedStub.id, false)
+        assertNull(sourceManager.get(expectedStub.id))
+        assertTrue(sourceManager.getOrStub(expectedStub.id) is StubMangaSource)
+
+        ToggleMangaSource(prefs).await(expectedStub.id, true)
+        assertEquals(expectedStub.id, sourceManager.get(expectedStub.id)?.id)
+
+        manager.revoke(pkg)
+        withTimeout(5000) { manager.untrustedExtensionsFlow.first { it.isNotEmpty() } }
+        assertNull(sourceManager.get(expectedStub.id))
+        assertTrue(sourceManager.getOrStub(expectedStub.id) is StubMangaSource)
     }
 
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
