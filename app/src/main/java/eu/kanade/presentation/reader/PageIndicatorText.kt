@@ -24,13 +24,15 @@ fun PageIndicatorText(
     val text = "$currentPage / $totalPages"
 
     val style = TextStyle(
-        color = Color(235, 235, 235),
-        fontSize = MaterialTheme.typography.bodySmall.fontSize,
-        fontWeight = FontWeight.Bold,
-        letterSpacing = 1.sp,
+        color = eu.kanade.presentation.theme.CinematicTokens.TextPrimary,
+        fontSize = eu.kanade.presentation.theme.CinematicTokens.LabelMediumStyle.fontSize,
+        fontFamily = eu.kanade.presentation.theme.CinematicTokens.LabelMediumStyle.fontFamily,
+        fontWeight = FontWeight.SemiBold,
+        fontFeatureSettings = "tnum",
+        letterSpacing = 0.8.sp,
     )
     val strokeStyle = style.copy(
-        color = Color(45, 45, 45),
+        color = eu.kanade.presentation.theme.CinematicTokens.Canvas,
         drawStyle = Stroke(width = 4f),
     )
 

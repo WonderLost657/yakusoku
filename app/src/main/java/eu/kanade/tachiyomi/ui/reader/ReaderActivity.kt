@@ -20,18 +20,34 @@ import android.view.View.LAYER_TYPE_HARDWARE
 import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.viewModels
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material3.Text
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import eu.kanade.presentation.theme.CinematicCircularProgressIndicator
+import eu.kanade.presentation.theme.CinematicErrorState
+import eu.kanade.presentation.theme.CinematicOutlinedButton
+import eu.kanade.presentation.theme.CinematicSecondaryButton
+import eu.kanade.presentation.theme.CinematicTokens
+import eu.kanade.presentation.theme.KineticDialogSurface
 import androidx.core.content.getSystemService
-import androidx.core.graphics.ColorUtils
 import androidx.core.net.toUri
 import androidx.core.transition.doOnEnd
 import androidx.core.view.WindowCompat
@@ -39,7 +55,6 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.lifecycleScope
 import com.davemorrissey.labs.subscaleview.SubsamplingScaleImageView
-import com.google.android.material.elevation.SurfaceColors
 import com.google.android.material.transition.platform.MaterialContainerTransform
 import com.hippo.unifile.UniFile
 import dev.chrisbanes.insetter.applyInsetter
@@ -178,15 +193,7 @@ class ReaderActivity : BaseActivity() {
             )
 
             lifecycleScope.launchNonCancellable {
-                val initResult = viewModel.init(manga, chapter)
-                if (!initResult.getOrDefault(false)) {
-                    val exception = initResult.exceptionOrNull() ?: IllegalStateException(
-                        "Unknown err",
-                    )
-                    withUIContext {
-                        setInitialChapterError(exception)
-                    }
-                }
+                viewModel.init(manga, chapter)
             }
         }
 
@@ -443,22 +450,101 @@ class ReaderActivity : BaseActivity() {
                 )
             }
 
+            if (state.isLoadingInitialChapter && state.viewerChapters == null && state.chapterError == null) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(CinematicTokens.Canvas.copy(alpha = 0.88f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        CinematicCircularProgressIndicator()
+                        Text(
+                            text = stringResource(MR.strings.loading),
+                            style = CinematicTokens.BodyMediumStyle,
+                            color = CinematicTokens.TextSecondary,
+                        )
+                    }
+                }
+            }
+
+            state.chapterError?.let { chapterError ->
+                val errorTitle = when (chapterError.kind) {
+                    ReaderViewModel.ReaderChapterError.Kind.UNAVAILABLE_SOURCE -> "Source unavailable"
+                    ReaderViewModel.ReaderChapterError.Kind.MISSING_LOCAL_FILE -> "Local chapter missing"
+                    ReaderViewModel.ReaderChapterError.Kind.INVALID_OR_CORRUPT_CONTENT -> "Invalid or corrupt chapter"
+                    ReaderViewModel.ReaderChapterError.Kind.OFFLINE_OR_NETWORK -> "Unable to reach source"
+                    ReaderViewModel.ReaderChapterError.Kind.EMPTY_PAGES -> "No pages found"
+                    ReaderViewModel.ReaderChapterError.Kind.GENERIC -> "Unable to open chapter"
+                }
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(CinematicTokens.Canvas.copy(alpha = 0.94f))
+                        .padding(24.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Column(
+                        modifier = Modifier.widthIn(max = 460.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        CinematicErrorState(
+                            title = errorTitle,
+                            message = chapterError.message,
+                            onRetry = viewModel::retryLoadChapter,
+                            retryText = stringResource(MR.strings.action_retry),
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            if (isHttpSource) {
+                                CinematicSecondaryButton(
+                                    text = stringResource(MR.strings.action_open_in_web_view),
+                                    icon = Icons.Outlined.Public,
+                                    onClick = ::openChapterInWebView,
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                            CinematicOutlinedButton(
+                                text = stringResource(MR.strings.action_bar_up_description),
+                                onClick = {
+                                    if (state.viewerChapters != null) {
+                                        viewModel.dismissChapterError()
+                                    } else {
+                                        finish()
+                                    }
+                                },
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                    }
+                }
+            }
+
             val onDismissRequest = viewModel::closeDialog
             when (state.dialog) {
                 is ReaderViewModel.Dialog.Loading -> {
-                    AlertDialog(
-                        onDismissRequest = {},
-                        confirmButton = {},
-                        text = {
+                    Dialog(onDismissRequest = {}) {
+                        KineticDialogSurface {
                             Row(
+                                modifier = Modifier.padding(20.dp),
                                 horizontalArrangement = Arrangement.spacedBy(16.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                CircularProgressIndicator()
-                                Text(stringResource(MR.strings.loading))
+                                CinematicCircularProgressIndicator()
+                                Text(
+                                    text = stringResource(MR.strings.loading),
+                                    style = CinematicTokens.BodyMediumStyle,
+                                    color = CinematicTokens.TextPrimary,
+                                )
                             }
-                        },
-                    )
+                        }
+                    }
                 }
                 is ReaderViewModel.Dialog.Settings -> {
                     ReaderSettingsDialog(
@@ -502,10 +588,7 @@ class ReaderActivity : BaseActivity() {
             }
         }
 
-        val toolbarColor = ColorUtils.setAlphaComponent(
-            SurfaceColors.SURFACE_2.getColor(this),
-            if (isNightMode()) 230 else 242, // 90% dark 95% light
-        )
+        val toolbarColor = 0xEB090B0F.toInt()
         @Suppress("DEPRECATION")
         window.statusBarColor = toolbarColor
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
@@ -630,16 +713,6 @@ class ReaderActivity : BaseActivity() {
     }
 
     /**
-     * Called from the presenter if the initial load couldn't load the pages of the chapter. In
-     * this case the activity is closed and a toast is shown to the user.
-     */
-    private fun setInitialChapterError(error: Throwable) {
-        logcat(LogPriority.ERROR, error)
-        finish()
-        toast(error.message)
-    }
-
-    /**
      * Called from the presenter whenever it's loading the next or previous chapter. It shows or
      * dismisses a non-cancellable dialog to prevent user interaction according to the value of
      * [show]. This is only used when the next/previous buttons on the toolbar are clicked; the
@@ -670,8 +743,9 @@ class ReaderActivity : BaseActivity() {
      */
     private fun loadNextChapter() {
         lifecycleScope.launch {
-            viewModel.loadNextChapter()
-            moveToPageIndex(0)
+            if (viewModel.loadNextChapter()) {
+                moveToPageIndex(0)
+            }
         }
     }
 
@@ -681,8 +755,9 @@ class ReaderActivity : BaseActivity() {
      */
     private fun loadPreviousChapter() {
         lifecycleScope.launch {
-            viewModel.loadPreviousChapter()
-            moveToPageIndex(0)
+            if (viewModel.loadPreviousChapter()) {
+                moveToPageIndex(0)
+            }
         }
     }
 

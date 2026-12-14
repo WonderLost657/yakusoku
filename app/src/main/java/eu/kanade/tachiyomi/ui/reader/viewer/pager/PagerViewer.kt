@@ -285,7 +285,10 @@ abstract class PagerViewer(val activity: ReaderActivity) : Viewer {
         if (pager.isGone) {
             logcat { "Pager first layout" }
             val pages = chapters.currChapter.pages ?: return
-            moveToPage(pages[min(chapters.currChapter.requestedPage, pages.lastIndex)])
+            if (pages.isNotEmpty()) {
+                val targetIndex = chapters.currChapter.requestedPage.coerceIn(0, pages.lastIndex)
+                moveToPage(pages[targetIndex], smoothScroll = false)
+            }
             pager.isVisible = true
         }
     }
@@ -294,10 +297,14 @@ abstract class PagerViewer(val activity: ReaderActivity) : Viewer {
      * Tells this viewer to move to the given [page].
      */
     override fun moveToPage(page: ReaderPage) {
+        moveToPage(page, smoothScroll = true)
+    }
+
+    private fun moveToPage(page: ReaderPage, smoothScroll: Boolean) {
         val position = adapter.items.indexOf(page)
         if (position != -1) {
             val currentPosition = pager.currentItem
-            pager.setCurrentItem(position, true)
+            pager.setCurrentItem(position, smoothScroll)
             // manually call onPageChange since ViewPager listener is not triggered in this case
             if (currentPosition == position) {
                 onPageChange(position)

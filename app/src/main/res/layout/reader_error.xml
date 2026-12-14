@@ -4,27 +4,38 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:layout_gravity="center"
+    android:layout_margin="20dp"
+    android:padding="20dp"
+    android:background="#E614171D"
     android:gravity="center">
 
     <TextView
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_margin="8dp"
+        android:layout_marginBottom="12dp"
+        android:gravity="center"
         android:text="@string/decode_image_error"
+        android:textColor="#F4F3EF"
         android:textAppearance="?attr/textAppearanceBodyMedium" />
 
     <eu.kanade.tachiyomi.ui.reader.viewer.ReaderButton
         android:id="@+id/action_retry"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_margin="8dp"
+        android:minHeight="48dp"
+        android:layout_margin="4dp"
+        android:textColor="#19150D"
+        android:backgroundTint="#D4B475"
         android:text="@string/action_retry" />
 
     <eu.kanade.tachiyomi.ui.reader.viewer.ReaderButton
         android:id="@+id/action_open_in_web_view"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_margin="8dp"
+        android:minHeight="48dp"
+        android:layout_margin="4dp"
+        android:textColor="#F1CF8E"
+        android:backgroundTint="#1B1F26"
         android:text="@string/action_open_in_web_view"
         android:visibility="gone" />
 

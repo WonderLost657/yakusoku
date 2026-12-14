@@ -246,7 +246,10 @@ class WebtoonViewer(val activity: ReaderActivity, val isContinuous: Boolean = tr
         if (recycler.isGone) {
             logcat { "Recycler first layout" }
             val pages = chapters.currChapter.pages ?: return
-            moveToPage(pages[min(chapters.currChapter.requestedPage, pages.lastIndex)])
+            if (pages.isNotEmpty()) {
+                val targetIndex = chapters.currChapter.requestedPage.coerceIn(0, pages.lastIndex)
+                moveToPage(pages[targetIndex])
+            }
             recycler.isVisible = true
         }
     }

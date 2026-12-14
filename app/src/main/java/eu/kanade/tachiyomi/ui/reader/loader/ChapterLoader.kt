@@ -17,7 +17,8 @@ import tachiyomi.domain.source.manga.model.StubMangaSource
 import tachiyomi.i18n.MR
 import tachiyomi.source.local.entries.manga.LocalMangaSource
 import tachiyomi.source.local.io.Format
-import uy.kohesive.injekt.injectLazy
+import uy.kohesive.injekt.Injekt
+import uy.kohesive.injekt.api.get
 
 /**
  * Loader used to retrieve the [PageLoader] for a given chapter.
@@ -28,9 +29,8 @@ class ChapterLoader(
     private val downloadProvider: MangaDownloadProvider,
     private val manga: Manga,
     private val source: MangaSource,
+    private val readerPreferences: ReaderPreferences = Injekt.get(),
 ) {
-
-    private val readerPreferences: ReaderPreferences by injectLazy()
 
     /**
      * Assigns the chapter's page loader and loads the its pages. Returns immediately if the chapter
@@ -55,9 +55,11 @@ class ChapterLoader(
                 }
 
                 // If the chapter is partially read, set the starting page to the last the user read
-                // otherwise use the requested page.
+                // otherwise use the requested page, clamped safely to valid page bounds.
                 if (!chapter.chapter.read || readerPreferences.preserveReadingPosition().get()) {
-                    chapter.requestedPage = chapter.chapter.last_page_read
+                    chapter.requestedPage = chapter.chapter.last_page_read.coerceIn(0, pages.lastIndex)
+                } else {
+                    chapter.requestedPage = chapter.requestedPage.coerceIn(0, pages.lastIndex)
                 }
 
                 chapter.state = ReaderChapter.State.Loaded(pages)
