@@ -84,6 +84,11 @@ class SourcePreferences(
         false,
     )
 
+    fun autoSelectPreferredAnimeSource() = preferenceStore.getBoolean(
+        "auto_select_preferred_anime_source",
+        true,
+    )
+
     // SY -->
 
     // fun enableSourceBlacklist() = preferenceStore.getBoolean("eh_enable_source_blacklist", true)

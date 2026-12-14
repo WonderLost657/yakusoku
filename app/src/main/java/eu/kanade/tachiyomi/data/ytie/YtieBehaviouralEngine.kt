@@ -1036,7 +1036,7 @@ class YtieBehaviouralEngine(
         val mono = elapsedMonoMs()
         val sessionId = UUID.randomUUID().toString()
         val edition = PlaybackEdition(sourceId = sourceId, isExternalPlayer = isExternalPlayer)
-        val ref = contentRefForEpisode(anime, episode, edition.editionKey)
+        val ref = contentRefForEpisode(anime, episode, edition.editionKey, sourceIdOverride = sourceId)
         val session = ActivePlaybackSession(
             playbackSessionId = sessionId,
             appSessionId = currentAppSessionId(),
@@ -1587,7 +1587,7 @@ class YtieBehaviouralEngine(
     ) {
         if (!isRecordingActive()) return
         val edition = PlaybackEdition(sourceId = sourceId, isExternalPlayer = true)
-        val ref = contentRefForEpisode(anime, episode, edition.editionKey)
+        val ref = contentRefForEpisode(anime, episode, edition.editionKey, sourceIdOverride = sourceId)
         enqueue(
             buildEnvelope(
                 eventType = YtieEventType.EXTERNAL_PLAYER_HANDOFF,
@@ -2165,14 +2165,20 @@ class YtieBehaviouralEngine(
         )
     }
 
-    fun contentRefForEpisode(anime: Anime, episode: Episode, editionKey: String? = null): YtieContentRef {
+    fun contentRefForEpisode(
+        anime: Anime,
+        episode: Episode,
+        editionKey: String? = null,
+        sourceIdOverride: Long? = null,
+    ): YtieContentRef {
         val anilistId = anime.getAnilistId()
+        val effectiveSourceId = sourceIdOverride?.takeIf { it != 0L } ?: anime.source
         return YtieContentRef(
-            canonicalAnimeKey = YtieContentRef.animeKey(anilistId, anime.source, anime.url, anime.id),
+            canonicalAnimeKey = YtieContentRef.animeKey(anilistId, effectiveSourceId, anime.url, anime.id),
             localAnimeId = anime.id,
             anilistId = anilistId,
-            sourceId = anime.source,
-            episodeKey = YtieContentRef.episodeKey(anime.source, anime.url, episode.url, episode.id),
+            sourceId = effectiveSourceId,
+            episodeKey = YtieContentRef.episodeKey(effectiveSourceId, anime.url, episode.url, episode.id),
             localEpisodeId = episode.id,
             episodeNumber = episode.episodeNumber.toFloat(),
             editionKey = editionKey,

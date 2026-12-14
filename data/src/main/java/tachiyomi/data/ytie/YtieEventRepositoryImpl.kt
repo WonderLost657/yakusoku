@@ -22,6 +22,7 @@ import tachiyomi.domain.ytie.model.PlaybackSessionRecord
 import tachiyomi.domain.ytie.model.SeekObservation
 import tachiyomi.domain.ytie.model.SessionBehaviouralFeatures
 import tachiyomi.domain.ytie.model.SessionTerminationState
+import tachiyomi.domain.ytie.model.SourceUsageStat
 import tachiyomi.domain.ytie.model.TechnicalErrorCategory
 import tachiyomi.domain.ytie.model.WatchedInterval
 import tachiyomi.domain.ytie.model.YtieAnimeAggregateRecord
@@ -395,6 +396,20 @@ class YtieEventRepositoryImpl(
             ytie_behaviouralQueries.getTimelineStatsByAnime()
         }.associate { row ->
             row.canonical_anime_key to (row.timeline_count.toInt() to row.max_last_watched_utc)
+        }
+    }
+
+    override suspend fun getSuccessfulSourceUsageStats(): List<SourceUsageStat> {
+        return handler.awaitList {
+            ytie_behaviouralQueries.getSuccessfulSourceUsageStats()
+        }.mapNotNull { row ->
+            val sourceId = row.source_id
+            if (sourceId == 0L || sourceId == -1L) return@mapNotNull null
+            SourceUsageStat(
+                sourceId = sourceId,
+                sessionCount = row.session_count,
+                lastLoadedUtcMs = row.last_loaded_utc,
+            )
         }
     }
 

@@ -470,3 +470,18 @@ syncUpdatePlaybackDetails:
 UPDATE ytie_playback_sessions
 SET intervals_json = :intervalsJson, pauses_json = :pausesJson, seeks_json = :seeksJson
 WHERE playback_session_id = :playbackSessionId;
+
+getSuccessfulSourceUsageStats:
+SELECT
+    coalesce(source_id, 0) AS source_id,
+    count(DISTINCT playback_session_id) AS session_count,
+    coalesce(max(occurred_at_utc), 0) AS last_loaded_utc
+FROM ytie_events
+WHERE event_type = 'MEDIA_LOADED'
+  AND is_imported = 0
+  AND source_id IS NOT NULL
+  AND source_id != 0
+  AND source_id != -1
+  AND playback_session_id IS NOT NULL
+GROUP BY source_id
+ORDER BY session_count DESC, last_loaded_utc DESC, source_id ASC;

@@ -40,6 +40,7 @@ import eu.kanade.tachiyomi.data.download.anime.AnimeDownloadManager
 import eu.kanade.tachiyomi.data.torrent.service.TorrentServerService
 import eu.kanade.tachiyomi.data.track.EnhancedAnimeTracker
 import eu.kanade.tachiyomi.data.track.TrackerManager
+import eu.kanade.tachiyomi.extension.anime.model.AnimeExtension
 import eu.kanade.tachiyomi.source.anime.isSourceForTorrents
 import eu.kanade.tachiyomi.ui.entries.anime.track.AnimeTrackItem
 import eu.kanade.tachiyomi.ui.player.settings.GesturePreferences
@@ -58,6 +59,7 @@ import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -180,6 +182,15 @@ class AnimeScreenModel(
     val snackbarHostState: SnackbarHostState = SnackbarHostState(),
     private val ytieEngine: eu.kanade.tachiyomi.data.ytie.YtieBehaviouralEngine? = runCatching {
         Injekt.get<eu.kanade.tachiyomi.data.ytie.YtieBehaviouralEngine>()
+    }.getOrNull(),
+    private val ytieEventRepository: tachiyomi.domain.ytie.repository.YtieEventRepository? = runCatching {
+        Injekt.get<tachiyomi.domain.ytie.repository.YtieEventRepository>()
+    }.getOrNull(),
+    private val ytiePreferences: eu.kanade.tachiyomi.data.ytie.YtiePreferences? = runCatching {
+        Injekt.get<eu.kanade.tachiyomi.data.ytie.YtiePreferences>()
+    }.getOrNull(),
+    private val basePreferences: eu.kanade.domain.base.BasePreferences? = runCatching {
+        Injekt.get<eu.kanade.domain.base.BasePreferences>()
     }.getOrNull(),
 ) : StateScreenModel<AnimeScreenModel.State>(State.Loading) {
 
@@ -328,12 +339,13 @@ class AnimeScreenModel(
     }
 
     private fun observeAvailableExtensionSources(anime: Anime) {
-        screenModelScope.launch(ioDispatcher) {
+        observeSourcesJob?.cancel()
+        observeSourcesJob = screenModelScope.launch(ioDispatcher) {
             combine(
                 extensionManager.installedExtensionsFlow,
                 sourcePreferences.disabledAnimeSources().changes(),
             ) { installed, disabledSet ->
-                installed.flatMap { ext ->
+                val sources = installed.flatMap { ext ->
                     if (!AnimeExtensionLoader.supportsLibraryVersion(ext.libVersion)) {
                         emptyList()
                     } else {
@@ -342,34 +354,125 @@ class AnimeScreenModel(
                         }
                     }
                 }.distinctBy { it.id }
-            }.collectLatest { sources ->
-                val savedSourceId = getSavedSelectedSourceId(anime)
-                val validSelected = if (savedSourceId != null && sources.any { it.id == savedSourceId }) {
-                    savedSourceId
-                } else if (anime.source != LocalAnimeSource.ID && sources.any { it.id == anime.source }) {
-                    anime.source
-                } else null
-
-                updateSuccessState { success ->
-                    success.copy(
-                        availableExtensionSources = sources,
-                        selectedSourceId = validSelected,
-                    )
+                Triple(installed, disabledSet, sources)
+            }.collectLatest { (installed, disabledSet, sources) ->
+                val latestAnime = runCatching {
+                    getAnimeAndEpisodesAndSeasons.awaitAnime(anime.id)
+                }.getOrDefault(anime)
+                val savedSourceId = getSavedSelectedSourceId(latestAnime)
+                val manualOverrideId = savedSourceId?.takeIf { id -> sources.any { it.id == id } }
+                val existingFallbackId = if (
+                    latestAnime.source != LocalAnimeSource.ID &&
+                    sources.any { it.id == latestAnime.source }
+                ) {
+                    latestAnime.source
+                } else {
+                    null
                 }
 
-                val state = successState ?: return@collectLatest
-                val needsProviderSync = validSelected != null && validSelected != state.anime.source &&
-                    state.anime.memo.containsKey("yakusoku.provider_url_$validSelected") &&
-                    state.episodes.none { it.episode.playbackSourceId(state.anime.source) == validSelected }
-                if (validSelected != null && (state.episodes.isEmpty() || needsProviderSync)) {
-                    selectSource(validSelected)
+                if (manualOverrideId != null) {
+                    adaptiveSourceJob?.cancel()
+                    manualSelectionLocked = true
+                    updateSuccessState { success ->
+                        success.copy(
+                            availableExtensionSources = sources,
+                            selectedSourceId = manualOverrideId,
+                        )
+                    }
+                    val state = successState ?: return@collectLatest
+                    val needsProviderSync = manualOverrideId != state.anime.source &&
+                        state.anime.memo.containsKey("yakusoku.provider_url_$manualOverrideId") &&
+                        state.episodes.none { it.episode.playbackSourceId(state.anime.source) == manualOverrideId }
+                    if (state.episodes.isEmpty() || needsProviderSync) {
+                        applySelectedSource(
+                            sourceId = manualOverrideId,
+                            candidateUrl = null,
+                            persistManualSelection = false,
+                            emitYtieChange = false,
+                        )
+                    }
+                    return@collectLatest
+                }
+
+                val currentState = successState ?: return@collectLatest
+                val currentSelectedStillValid = currentState.selectedSourceId?.let { cur ->
+                    sources.any { it.id == cur }
+                } == true
+
+                if (manualSelectionLocked && currentSelectedStillValid) {
+                    updateSuccessState { it.copy(availableExtensionSources = sources) }
+                    return@collectLatest
+                }
+
+                val sourceIds = sources.map { it.id }.toSet()
+                val hasLocalEpisodesOnDisk = latestAnime.source == LocalAnimeSource.ID &&
+                    currentState.episodes.any { it.episode.playbackSourceId(latestAnime.source) == LocalAnimeSource.ID }
+
+                val autoSelectAllowed = !manualSelectionLocked &&
+                    !(isFromSource && existingFallbackId != null) &&
+                    !hasLocalEpisodesOnDisk &&
+                    isAdaptiveAutoSelectEnabled() &&
+                    sources.isNotEmpty()
+
+                if (autoSelectAllowed) {
+                    if (lastAdaptiveSelectionKey == sourceIds && currentSelectedStillValid) {
+                        updateSuccessState { it.copy(availableExtensionSources = sources) }
+                        return@collectLatest
+                    }
+                    lastAdaptiveSelectionKey = sourceIds
+                    updateSuccessState { success ->
+                        success.copy(
+                            availableExtensionSources = sources,
+                            selectedSourceId = if (currentSelectedStillValid) success.selectedSourceId else existingFallbackId,
+                        )
+                    }
+                    startAdaptiveSourceSelection(
+                        anime = latestAnime,
+                        installed = installed,
+                        disabledSet = disabledSet,
+                        eligibleFallbackSources = sources,
+                        fallbackSourceId = existingFallbackId,
+                    )
+                } else {
+                    updateSuccessState { success ->
+                        success.copy(
+                            availableExtensionSources = sources,
+                            selectedSourceId = existingFallbackId,
+                        )
+                    }
+                    val state = successState ?: return@collectLatest
+                    val needsProviderSync = existingFallbackId != null && existingFallbackId != state.anime.source &&
+                        state.anime.memo.containsKey("yakusoku.provider_url_$existingFallbackId") &&
+                        state.episodes.none { it.episode.playbackSourceId(state.anime.source) == existingFallbackId }
+                    if (existingFallbackId != null && (state.episodes.isEmpty() || needsProviderSync)) {
+                        applySelectedSource(
+                            sourceId = existingFallbackId,
+                            candidateUrl = null,
+                            persistManualSelection = false,
+                            emitYtieChange = false,
+                        )
+                    }
                 }
             }
         }
     }
 
+    private fun isAdaptiveAutoSelectEnabled(): Boolean {
+        val autoSelect = runCatching { sourcePreferences.autoSelectPreferredAnimeSource().get() }.getOrDefault(false)
+        if (!autoSelect) return false
+        if (runCatching { basePreferences?.incognitoMode()?.get() == true }.getOrDefault(false)) return false
+        if (runCatching { ytiePreferences?.enabled()?.get() == false }.getOrDefault(false)) return false
+        return ytieEventRepository != null
+    }
+
     private var episodeLoadJob: Job? = null
+    private var adaptiveSourceJob: Job? = null
+    private var observeSourcesJob: Job? = null
     private var sourceOperation = 0L
+    @Volatile
+    private var manualSelectionLocked = false
+    @Volatile
+    private var lastAdaptiveSelectionKey: Set<Long>? = null
     private val sourceMemoMutex = Mutex()
 
     @Synchronized
@@ -380,21 +483,37 @@ class AnimeScreenModel(
     @Synchronized
     private fun isCurrentSourceOperation(operation: Long) = operation == sourceOperation
 
-    fun selectSource(sourceId: Long?) = selectSource(sourceId, null)
+    fun selectSource(sourceId: Long?) {
+        manualSelectionLocked = true
+        adaptiveSourceJob?.cancel()
+        applySelectedSource(
+            sourceId = sourceId,
+            candidateUrl = null,
+            persistManualSelection = true,
+            emitYtieChange = true,
+        )
+    }
 
     @Synchronized
-    private fun selectSource(sourceId: Long?, candidateUrl: String?) {
+    private fun applySelectedSource(
+        sourceId: Long?,
+        candidateUrl: String?,
+        persistManualSelection: Boolean,
+        emitYtieChange: Boolean,
+    ) {
         val state = successState ?: return
-        if (state.selectedSourceId != sourceId) {
+        if (emitYtieChange && state.selectedSourceId != sourceId) {
             ytieEngine?.markDetailsSourceChanged(detailsVisitSessionId, state.anime, state.selectedSourceId, sourceId)
         }
         val operation = ++sourceOperation
         episodeLoadJob?.cancel()
 
-        screenModelScope.launch(ioDispatcher) {
-            sourceMemoMutex.withLock {
-                if (isCurrentSourceOperation(operation)) {
-                    saveSelectedSourceId(getAnimeAndEpisodesAndSeasons.awaitAnime(state.anime.id), sourceId)
+        if (persistManualSelection) {
+            screenModelScope.launch(ioDispatcher) {
+                sourceMemoMutex.withLock {
+                    if (isCurrentSourceOperation(operation)) {
+                        saveSelectedSourceId(getAnimeAndEpisodesAndSeasons.awaitAnime(state.anime.id), sourceId)
+                    }
                 }
             }
         }
@@ -546,10 +665,244 @@ class AnimeScreenModel(
         }
     }
 
+    private fun buildAliases(anime: Anime): List<String> {
+        val state = successState
+        return buildList {
+            add(anime.title)
+            state?.anilistMedia?.preferredTitle?.let { add(it) }
+            state?.anilistMedia?.englishTitle?.let { add(it) }
+            state?.anilistMedia?.romajiTitle?.let { add(it) }
+            state?.anilistMedia?.nativeTitle?.let { add(it) }
+            state?.anilistMedia?.synonyms?.let { addAll(it) }
+        }.filter { it.isNotBlank() }.distinct()
+    }
+
+    private fun startAdaptiveSourceSelection(
+        anime: Anime,
+        installed: List<AnimeExtension.Installed>,
+        disabledSet: Set<String>,
+        eligibleFallbackSources: List<AnimeSource>,
+        fallbackSourceId: Long?,
+    ) {
+        adaptiveSourceJob?.cancel()
+        val repo = ytieEventRepository ?: return
+        val operation = synchronized(this) { ++sourceOperation }
+
+        adaptiveSourceJob = screenModelScope.launch(ioDispatcher) {
+            try {
+                val usageStats = withContext(ioDispatcher) {
+                    runCatching { repo.getSuccessfulSourceUsageStats() }.getOrDefault(emptyList())
+                }
+                coroutineContext.ensureActive()
+                if (manualSelectionLocked || !isCurrentSourceOperation(operation)) return@launch
+
+                val enabledLanguages = runCatching { sourcePreferences.enabledLanguages().get() }.getOrDefault(emptySet())
+                val showNsfw = runCatching { sourcePreferences.showNsfwSource().get() }.getOrDefault(true)
+                val ranked = AdaptiveSourceSelector.rankCandidates(
+                    installedExtensions = installed,
+                    usageStats = usageStats,
+                    disabledSources = disabledSet,
+                    enabledLanguages = enabledLanguages,
+                    showNsfwSource = showNsfw,
+                )
+
+                val currentAnime = runCatching {
+                    getAnimeAndEpisodesAndSeasons.awaitAnime(anime.id)
+                }.getOrDefault(anime)
+                if (getSavedSelectedSourceId(currentAnime) != null || manualSelectionLocked || !isCurrentSourceOperation(operation)) {
+                    return@launch
+                }
+
+                if (ranked.isEmpty()) {
+                    applyFallbackSourceIfNeeded(currentAnime, fallbackSourceId, operation)
+                    return@launch
+                }
+
+                val aliases = buildAliases(currentAnime)
+                for (candidate in ranked.take(MAX_ADAPTIVE_SOURCE_ATTEMPTS)) {
+                    coroutineContext.ensureActive()
+                    if (manualSelectionLocked || !isCurrentSourceOperation(operation)) return@launch
+                    if (eligibleFallbackSources.none { it.id == candidate.source.id }) continue
+
+                    val resolvedUrl = resolveCandidateUrlForAutoSelect(
+                        anime = currentAnime,
+                        candidateSource = candidate.source,
+                        aliases = aliases,
+                        operation = operation,
+                    ) ?: continue
+
+                    coroutineContext.ensureActive()
+                    if (manualSelectionLocked || !isCurrentSourceOperation(operation)) return@launch
+
+                    val loadedEpisodes = tryLoadEpisodesForAutoSelect(
+                        anime = currentAnime,
+                        candidateSource = candidate.source,
+                        resolvedAnimeUrl = resolvedUrl,
+                    )
+                    coroutineContext.ensureActive()
+                    if (manualSelectionLocked || !isCurrentSourceOperation(operation)) return@launch
+
+                    if (!loadedEpisodes.isNullOrEmpty()) {
+                        updateSourceOperation(operation) {
+                            it.copy(
+                                selectedSourceId = candidate.source.id,
+                                source = candidate.source,
+                                episodes = loadedEpisodes,
+                                isEpisodesLoading = false,
+                                episodesError = null,
+                                providerCandidates = null,
+                                matchingStatus = MatchingStatus.Idle,
+                            )
+                        }
+                        return@launch
+                    }
+                }
+
+                if (!manualSelectionLocked && isCurrentSourceOperation(operation)) {
+                    applyFallbackSourceIfNeeded(currentAnime, fallbackSourceId, operation)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                logcat(LogPriority.WARN, e) { "Adaptive source selection failed; using fallback" }
+                if (!manualSelectionLocked && isCurrentSourceOperation(operation)) {
+                    applyFallbackSourceIfNeeded(anime, fallbackSourceId, operation)
+                }
+            }
+        }
+    }
+
+    private suspend fun resolveCandidateUrlForAutoSelect(
+        anime: Anime,
+        candidateSource: AnimeSource,
+        aliases: List<String>,
+        operation: Long,
+    ): String? {
+        val latest = runCatching { getAnimeAndEpisodesAndSeasons.awaitAnime(anime.id) }.getOrDefault(anime)
+        val providerUrlKey = "yakusoku.provider_url_${candidateSource.id}"
+        val cached = latest.memo[providerUrlKey]?.jsonPrimitive?.content?.takeIf { it.isNotBlank() }
+        if (cached != null) return cached
+        if (candidateSource !is AnimeHttpSource) return null
+
+        val searchResult = try {
+            withTimeoutOrNull(ADAPTIVE_SEARCH_TIMEOUT_MS) {
+                withContext(ioDispatcher) {
+                    candidateSource.getSearchAnime(1, latest.title, candidateSource.getFilterList()).animes
+                }
+            } ?: emptyList()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            logcat(LogPriority.WARN, e) { "Adaptive search failed for source ${candidateSource.id}" }
+            return null
+        }
+
+        if (manualSelectionLocked || !isCurrentSourceOperation(operation)) return null
+        val matched = tachiyomi.domain.entries.anime.model.franchise.FranchiseIdentity.matchProvider(
+            candidates = searchResult,
+            targetAnilistId = latest.getAnilistId(),
+            aliases = aliases,
+        ) ?: return null
+
+        if (matched.url.isBlank() || manualSelectionLocked || !isCurrentSourceOperation(operation)) return null
+        try {
+            saveProviderMapping(latest.id, providerUrlKey, matched.url, operation)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            logcat(LogPriority.WARN, e) { "Failed caching adaptive provider URL" }
+        }
+        return matched.url
+    }
+
+    private suspend fun tryLoadEpisodesForAutoSelect(
+        anime: Anime,
+        candidateSource: AnimeSource,
+        resolvedAnimeUrl: String,
+    ): List<EpisodeList.Item>? {
+        val currentEpisodes = successState?.episodes.orEmpty()
+        return try {
+            sourceMemoMutex.withLock {
+                kotlinx.coroutines.currentCoroutineContext().ensureActive()
+                val targetAnime = getAnimeAndEpisodesAndSeasons.awaitAnime(anime.id).copy(url = resolvedAnimeUrl)
+                val result = withTimeoutOrNull(ADAPTIVE_EPISODE_LOAD_TIMEOUT_MS) {
+                    updateAnimeFromRemote.awaitEpisodesUpdate(
+                        source = candidateSource,
+                        anime = targetAnime,
+                        fetchDetails = false,
+                        fetchEpisodes = true,
+                        manualFetch = true,
+                    )
+                }
+                if (result == null || result.isFailure) {
+                    val cachedForSource = currentEpisodes.filter {
+                        it.episode.playbackSourceId(anime.source) == candidateSource.id
+                    }
+                    return@withLock cachedForSource.takeIf { it.isNotEmpty() }
+                }
+                kotlinx.coroutines.currentCoroutineContext().ensureActive()
+                getAnimeAndEpisodesAndSeasons.awaitEpisodes(anime.id).toEpisodeListItems(anime)
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            logcat(LogPriority.WARN, e) { "Adaptive episode load failed for source ${candidateSource.id}" }
+            currentEpisodes.filter { it.episode.playbackSourceId(anime.source) == candidateSource.id }
+                .takeIf { it.isNotEmpty() }
+        }
+    }
+
+    private fun applyFallbackSourceIfNeeded(anime: Anime, fallbackSourceId: Long?, operation: Long) {
+        if (manualSelectionLocked || !isCurrentSourceOperation(operation)) return
+        val state = successState ?: return
+        if (fallbackSourceId == null) {
+            updateSourceOperation(operation) {
+                it.copy(
+                    selectedSourceId = null,
+                    isEpisodesLoading = false,
+                    providerCandidates = null,
+                    matchingStatus = MatchingStatus.Idle,
+                )
+            }
+            return
+        }
+        val needsSync = state.episodes.isEmpty() ||
+            (fallbackSourceId != state.anime.source &&
+                anime.memo.containsKey("yakusoku.provider_url_$fallbackSourceId") &&
+                state.episodes.none { it.episode.playbackSourceId(state.anime.source) == fallbackSourceId })
+        if (needsSync) {
+            applySelectedSource(
+                sourceId = fallbackSourceId,
+                candidateUrl = null,
+                persistManualSelection = false,
+                emitYtieChange = false,
+            )
+        } else {
+            val fallbackSource = state.availableExtensionSources.find { it.id == fallbackSourceId }
+                ?: sourceManager.get(fallbackSourceId)
+            updateSourceOperation(operation) {
+                it.copy(
+                    selectedSourceId = fallbackSourceId,
+                    source = fallbackSource ?: it.source,
+                    isEpisodesLoading = false,
+                    providerCandidates = null,
+                    matchingStatus = MatchingStatus.Idle,
+                )
+            }
+        }
+    }
+
     @Synchronized
     fun selectProviderCandidate(candidate: SAnime) {
         val sourceId = successState?.selectedSourceId ?: return
-        selectSource(sourceId, candidate.url)
+        manualSelectionLocked = true
+        adaptiveSourceJob?.cancel()
+        applySelectedSource(
+            sourceId = sourceId,
+            candidateUrl = candidate.url,
+            persistManualSelection = true,
+            emitYtieChange = true,
+        )
     }
 
     fun selectTab(tabIndex: Int) {
@@ -2105,7 +2458,9 @@ class AnimeScreenModel(
     override fun onDispose() {
         synchronized(this) {
             sourceOperation++
+            observeSourcesJob?.cancel()
             episodeLoadJob?.cancel()
+            adaptiveSourceJob?.cancel()
         }
         ytieEngine?.endDetailsVisit(detailsVisitSessionId)
         detailsVisitSessionId = null
@@ -2264,6 +2619,12 @@ class AnimeScreenModel(
                     }
             }
         }
+    }
+
+    companion object {
+        private const val MAX_ADAPTIVE_SOURCE_ATTEMPTS = 3
+        private const val ADAPTIVE_SEARCH_TIMEOUT_MS = 8_000L
+        private const val ADAPTIVE_EPISODE_LOAD_TIMEOUT_MS = 12_000L
     }
 }
 

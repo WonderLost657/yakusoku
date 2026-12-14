@@ -77,6 +77,7 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -110,16 +111,23 @@ import cafe.adriel.voyager.core.screen.Screen
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import eu.kanade.domain.recommendation.service.RecommendationPreferences
+import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.presentation.more.settings.screen.SettingsDataScreen
 import eu.kanade.presentation.theme.CinematicTokens
 import eu.kanade.tachiyomi.data.tastefusion.TasteFusionPipeline
+import eu.kanade.tachiyomi.data.ytie.YtiePreferences
+import eu.kanade.tachiyomi.extension.anime.AnimeExtensionManager
+import eu.kanade.tachiyomi.ui.entries.anime.AdaptiveSourceSelector
 import eu.kanade.tachiyomi.ui.player.StreamLanguage
 import eu.kanade.tachiyomi.ui.player.StreamQuality
 import eu.kanade.tachiyomi.ui.player.settings.AudioPreferences
 import eu.kanade.tachiyomi.ui.player.settings.PlayerPreferences
 import eu.kanade.tachiyomi.ui.player.settings.SubtitlePreferences
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import tachiyomi.domain.ytie.repository.YtieEventRepository
 import tachiyomi.core.common.preference.Preference
 import tachiyomi.domain.contentsense.model.ContentTaxonomyRegistry
 import tachiyomi.domain.contentsense.model.TaxonomyDimension
@@ -257,14 +265,21 @@ private fun PersonalizationLink(title: String, description: String, onClick: () 
 // ============================================================================
 
 @Composable
-private fun ExplicitPreferencesTab(page: String, onNavigate: (String) -> Unit) {
+internal fun ExplicitPreferencesTab(
+    page: String,
+    onNavigate: (String) -> Unit,
+    pipeline: TasteFusionPipeline = remember { Injekt.get() },
+    playerPreferences: PlayerPreferences = remember { Injekt.get() },
+    audioPreferences: AudioPreferences = remember { Injekt.get() },
+    subtitlePreferences: SubtitlePreferences = remember { Injekt.get() },
+    recommendationPreferences: RecommendationPreferences = remember { Injekt.get() },
+    sourcePreferences: SourcePreferences = remember { Injekt.get() },
+    extensionManager: AnimeExtensionManager? = remember { runCatching { Injekt.get<AnimeExtensionManager>() }.getOrNull() },
+    ytieRepository: YtieEventRepository? = remember { runCatching { Injekt.get<YtieEventRepository>() }.getOrNull() },
+    ytiePreferences: YtiePreferences? = remember { runCatching { Injekt.get<YtiePreferences>() }.getOrNull() },
+) {
     val navigator = LocalNavigator.currentOrThrow
     val scope = rememberCoroutineScope()
-    val pipeline = remember { Injekt.get<TasteFusionPipeline>() }
-    val playerPreferences = remember { Injekt.get<PlayerPreferences>() }
-    val audioPreferences = remember { Injekt.get<AudioPreferences>() }
-    val subtitlePreferences = remember { Injekt.get<SubtitlePreferences>() }
-    val recommendationPreferences = remember { Injekt.get<RecommendationPreferences>() }
 
     val profileFlow = remember(pipeline) { pipeline.subscribeProfile() }
     val profile by profileFlow.collectAsState(initial = null)
@@ -280,6 +295,20 @@ private fun ExplicitPreferencesTab(page: String, onNavigate: (String) -> Unit) {
     val streamQuality by playerPreferences.preferredStreamQuality().collectPrefAsState()
     val showStreamSelector by playerPreferences.showStreamSelector().collectPrefAsState()
     val rememberStreamSelection by playerPreferences.rememberStreamSelection().collectPrefAsState()
+    val autoSelectPreferredSource by sourcePreferences.autoSelectPreferredAnimeSource().collectPrefAsState()
+    var currentPreferredSourceLabel by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(page, autoSelectPreferredSource) {
+        if (page == "playback") {
+            currentPreferredSourceLabel = withContext(Dispatchers.IO) {
+                resolvePreferredSourceLabel(
+                    extensionManager = extensionManager,
+                    ytieRepository = ytieRepository,
+                    ytiePreferences = ytiePreferences,
+                    sourcePreferences = sourcePreferences,
+                )
+            }
+        }
+    }
     val showReasons by recommendationPreferences.showPersonalizedReasons().collectPrefAsState()
     val unknownLanguagePolicy by recommendationPreferences.unknownLanguagePolicy().collectPrefAsState()
     val diversityLambda by recommendationPreferences.diversityLambda().collectPrefAsState()
@@ -420,6 +449,19 @@ private fun ExplicitPreferencesTab(page: String, onNavigate: (String) -> Unit) {
                             onCheckedChange = { playerPreferences.rememberStreamSelection().set(it) },
                         )
                     }
+                }
+                item(key = "playback_auto_source") {
+                    val autoSourceSubtitle = if (currentPreferredSourceLabel != null) {
+                        "Prefer sources you have successfully used most often when opening an anime. Current preferred: $currentPreferredSourceLabel"
+                    } else {
+                        "Prefer sources you have successfully used most often when opening an anime."
+                    }
+                    SettingSwitch(
+                        title = "Automatically select preferred source",
+                        subtitle = autoSourceSubtitle,
+                        checked = autoSelectPreferredSource,
+                        onCheckedChange = { sourcePreferences.autoSelectPreferredAnimeSource().set(it) },
+                    )
                 }
                 item(key = "playback_lang_csv") {
                     Column {
@@ -1984,5 +2026,29 @@ private fun WatchingPreferencesPreview() {
             )
             PersonalizationLink("Content preferences", "Explicit likes, dislikes and exclusions") {}
         }
+    }
+}
+
+internal suspend fun resolvePreferredSourceLabel(
+    extensionManager: AnimeExtensionManager?,
+    ytieRepository: YtieEventRepository?,
+    ytiePreferences: YtiePreferences?,
+    sourcePreferences: SourcePreferences,
+): String? {
+    if (ytieRepository == null || extensionManager == null) return null
+    if (ytiePreferences?.enabled()?.get() == false) return null
+    val stats = runCatching { ytieRepository.getSuccessfulSourceUsageStats() }.getOrDefault(emptyList())
+    val ranked = AdaptiveSourceSelector.rankCandidates(
+        installedExtensions = extensionManager.installedExtensionsFlow.value,
+        usageStats = stats,
+        disabledSources = sourcePreferences.disabledAnimeSources().get(),
+        enabledLanguages = sourcePreferences.enabledLanguages().get(),
+        showNsfwSource = sourcePreferences.showNsfwSource().get(),
+    )
+    val top = ranked.firstOrNull() ?: return null
+    return if (top.extensionName.isNotBlank() && top.extensionName != top.source.name) {
+        "${top.extensionName} (${top.source.name})"
+    } else {
+        top.source.name
     }
 }
