@@ -243,11 +243,13 @@ class PagerPageHolder(
      * Called when the page has an error.
      */
     private fun setError() {
+        viewer.activity.decoded(this, null)
         progressIndicator?.hide()
         showErrorLayout()
     }
 
     override fun onImageLoaded() {
+        viewer.activity.decoded(this, page)
         super.onImageLoaded()
         progressIndicator?.hide()
     }

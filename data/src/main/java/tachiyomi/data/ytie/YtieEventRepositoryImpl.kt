@@ -544,6 +544,7 @@ class YtieEventRepositoryImpl(
         return handler.await(inTransaction = true) {
             val before = ytie_behaviouralQueries.countEvents().executeAsOne()
             ytie_behaviouralQueries.pruneRawEventsOlderThan(cutoffUtcMs)
+            ytie_readingQueries.expireReading(cutoffUtcMs)
             val after = ytie_behaviouralQueries.countEvents().executeAsOne()
             (before - after).coerceAtLeast(0L)
         }

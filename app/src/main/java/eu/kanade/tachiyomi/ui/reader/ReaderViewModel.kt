@@ -234,6 +234,9 @@ class ReaderViewModel @JvmOverloads constructor(
             .map(::ReaderChapter)
     }
 
+    val readingSession = tachiyomi.domain.behavioursense.model.ReadingSession()
+    fun privateReading() = incognitoMode || getIncognitoState.await(manga?.source)
+
     private val incognitoMode: Boolean by lazy { getIncognitoState.await(manga?.source) }
     private val downloadAheadAmount = downloadPreferences.autoDownloadWhileReading().get()
 

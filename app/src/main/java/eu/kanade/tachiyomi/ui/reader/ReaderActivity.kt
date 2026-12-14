@@ -54,6 +54,8 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.lifecycleScope
+import tachiyomi.domain.behavioursense.model.ReadingObservation
+import tachiyomi.domain.behavioursense.model.readingKey
 import com.davemorrissey.labs.subscaleview.SubsamplingScaleImageView
 import com.google.android.material.transition.platform.MaterialContainerTransform
 import com.hippo.unifile.UniFile
@@ -117,6 +119,45 @@ import uy.kohesive.injekt.api.get
 import java.io.ByteArrayOutputStream
 
 class ReaderActivity : BaseActivity() {
+    private val decodedPages = java.util.WeakHashMap<android.view.View, ReaderPage>()
+    private var lastInput = -1L
+    private val readingStore by lazy { Injekt.get<eu.kanade.tachiyomi.data.ytie.ReadingStore>() }
+
+    fun decoded(view: android.view.View, page: ReaderPage?) {
+        if (page == null || page is eu.kanade.tachiyomi.ui.reader.model.InsertPage) decodedPages.remove(view)
+        else decodedPages[view] = page
+    }
+
+    override fun onUserInteraction() {
+        super.onUserInteraction()
+        lastInput = android.os.SystemClock.elapsedRealtime()
+    }
+
+    private val sampleReading = object : Runnable {
+        private val rect = android.graphics.Rect()
+        override fun run() {
+            if (!readingStore.active()) return
+            binding.root.postDelayed(this, 750L)
+            val state = viewModel.state.value
+            val manga = state.manga ?: return
+            if (!hasWindowFocus() || state.menuVisible || state.chapterError != null || viewModel.privateReading()) return
+            val current = state.viewerChapters?.currChapter ?: return
+            val chapter = current.chapter.id ?: return
+            val page = decodedPages.entries.firstOrNull { (view, page) ->
+                page.chapter === current && current.pages?.getOrNull(page.index) === page &&
+                    view.isShown && view.alpha == 1f && view.getGlobalVisibleRect(rect) &&
+                    rect.contains(binding.root.width / 2, binding.root.height / 2)
+            }?.value ?: return
+            val (session, kind) = viewModel.readingSession.observe(
+                chapter, page.index, android.os.SystemClock.elapsedRealtime(), lastInput,
+            ) ?: return
+            val time = System.currentTimeMillis()
+            readingStore.record {
+                ReadingObservation(manga.readingKey(), manga.source, session, kind, time, chapter)
+            }
+        }
+    }
+
     private var profileBlocked = false
 
     companion object {
@@ -269,6 +310,7 @@ class ReaderActivity : BaseActivity() {
 
     override fun onPause() {
         if (profileBlocked) { super.onPause(); return }
+        binding.root.removeCallbacks(sampleReading)
         viewModel.flushReadTimer()
         super.onPause()
     }
@@ -280,6 +322,8 @@ class ReaderActivity : BaseActivity() {
     override fun onResume() {
         if (profileBlocked) { super.onResume(); return }
         super.onResume()
+        lastInput = -1L
+        binding.root.postDelayed(sampleReading, 750L)
         viewModel.restartReadTimer()
         setMenuVisibility(viewModel.state.value.menuVisible)
     }

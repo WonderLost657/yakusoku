@@ -89,6 +89,7 @@ class WebtoonPageHolder(
      * Binds the given [page] with this view holder, subscribing to its state.
      */
     fun bind(page: ReaderPage) {
+        viewer.activity.decoded(frame, null)
         this.page = page
         loadJob?.cancel()
         loadJob = scope.launch { loadPageAndProcessStatus() }
@@ -111,6 +112,7 @@ class WebtoonPageHolder(
      * Called when the view is recycled and added to the view pool.
      */
     override fun recycle() {
+        viewer.activity.decoded(frame, null)
         loadJob?.cancel()
         loadJob = null
 
@@ -242,6 +244,7 @@ class WebtoonPageHolder(
      * Called when the page has an error.
      */
     private fun setError() {
+        viewer.activity.decoded(frame, null)
         progressContainer.isVisible = false
         initErrorLayout()
     }
@@ -250,6 +253,7 @@ class WebtoonPageHolder(
      * Called when the image is decoded and going to be displayed.
      */
     private fun onImageDecoded() {
+        viewer.activity.decoded(frame, page)
         progressContainer.isVisible = false
         removeErrorLayout()
     }

@@ -1,0 +1,37 @@
+CREATE TABLE ytie_reading(
+    event_key TEXT PRIMARY KEY NOT NULL,
+    observed INTEGER NOT NULL,
+    work TEXT NOT NULL,
+    payload TEXT NOT NULL
+);
+CREATE INDEX ytie_reading_time ON ytie_reading(observed);
+CREATE TABLE ytie_local_choice(
+    scope TEXT NOT NULL,
+    feature TEXT NOT NULL,
+    choice TEXT NOT NULL,
+    PRIMARY KEY(scope, feature)
+);
+
+recordReading:
+INSERT OR IGNORE INTO ytie_reading VALUES (?, ?, ?, ?);
+
+readRecent:
+SELECT payload FROM ytie_reading ORDER BY observed DESC, rowid DESC LIMIT ?;
+
+deleteReading:
+DELETE FROM ytie_reading WHERE work = :target OR :target IS NULL;
+
+expireReading:
+DELETE FROM ytie_reading WHERE observed < ?;
+
+choices:
+SELECT * FROM ytie_local_choice;
+
+choose:
+INSERT OR REPLACE INTO ytie_local_choice VALUES (?, ?, ?);
+
+forgetChoice:
+DELETE FROM ytie_local_choice WHERE scope = ? AND feature = ?;
+
+resetChoices:
+DELETE FROM ytie_local_choice;

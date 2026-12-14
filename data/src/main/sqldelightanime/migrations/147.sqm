@@ -1,0 +1,13 @@
+CREATE TABLE ytie_reading(
+    event_key TEXT PRIMARY KEY NOT NULL,
+    observed INTEGER NOT NULL,
+    work TEXT NOT NULL,
+    payload TEXT NOT NULL
+);
+CREATE INDEX ytie_reading_time ON ytie_reading(observed);
+CREATE TABLE ytie_local_choice(
+    scope TEXT NOT NULL,
+    feature TEXT NOT NULL,
+    choice TEXT NOT NULL,
+    PRIMARY KEY(scope, feature)
+);

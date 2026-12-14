@@ -63,7 +63,7 @@ class YtieBehaviouralEngine(
     private val nowUtcMs: () -> Long = System::currentTimeMillis,
     private val elapsedMonoMs: () -> Long = SystemClock::elapsedRealtime,
     private val timeZoneProvider: () -> TimeZone = TimeZone::getDefault,
-    private val onDataCleared: (() -> Unit)? = null,
+    private val onDataCleared: (suspend () -> Unit)? = null,
     private val onAnimeDataDeleted: ((String) -> Unit)? = null,
     private val onPlaybackEnded: (() -> Unit)? = null,
 ) {
