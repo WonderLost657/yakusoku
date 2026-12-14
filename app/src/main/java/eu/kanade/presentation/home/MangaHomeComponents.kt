@@ -31,6 +31,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -426,6 +430,7 @@ fun MangaShowcaseRail(
     subtitle: String? = null,
     actionText: String? = null,
     onActionClick: (() -> Unit)? = null,
+    onImpression: ((MangaShowcaseItem) -> Unit)? = null,
 ) {
     if (items.isEmpty()) return
 
@@ -445,6 +450,7 @@ fun MangaShowcaseRail(
                 key = { "showcase-${it.sourceId}-${it.manga.id}-${it.manga.url}" },
             ) { item ->
                 MangaShowcasePosterCard(
+                    modifier = if (onImpression == null) Modifier else impressionModifier(item, onImpression),
                     item = item,
                     onClick = { onItemClick(item) },
                 )
@@ -489,7 +495,7 @@ fun MangaShowcasePosterCard(
             overflow = TextOverflow.Ellipsis,
         )
         Text(
-            text = item.sourceName,
+            text = item.reason?.let { "$it · ${item.sourceName}" } ?: item.sourceName,
             style = CinematicTokens.BodySmallStyle,
             color = CinematicTokens.TextSecondary,
             maxLines = 1,
@@ -719,5 +725,22 @@ fun MangaHomeLoadingPlaceholder(modifier: Modifier = Modifier) {
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         CinematicRailPlaceholder(itemCount = 4, isLandscape = false)
+    }
+}
+
+@Composable
+private fun impressionModifier(item: MangaShowcaseItem, observe: (MangaShowcaseItem) -> Unit): Modifier {
+    val visible = remember(item) { mutableStateOf(false) }
+    val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    val focused = androidx.compose.ui.platform.LocalWindowInfo.current.isWindowFocused
+    LaunchedEffect(item, visible.value, focused) {
+        if (!visible.value || !focused) return@LaunchedEffect
+        kotlinx.coroutines.delay(600)
+        if (visible.value && owner.lifecycle.currentState == androidx.lifecycle.Lifecycle.State.RESUMED) observe(item)
+    }
+    return Modifier.onGloballyPositioned {
+        val bounds = it.boundsInWindow()
+        visible.value = bounds.width * bounds.height >= it.size.width * it.size.height * 0.75f &&
+            bounds.width > 0 && bounds.height > 0
     }
 }

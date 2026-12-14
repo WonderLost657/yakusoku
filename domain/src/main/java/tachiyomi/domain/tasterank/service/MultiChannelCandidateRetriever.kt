@@ -230,6 +230,7 @@ class MultiChannelCandidateRetriever {
     }
 
     private fun installKey(candidate: TasteRankCandidateInput): String {
+        if (candidate.content.canonicalAnimeKey.startsWith("manga:")) return candidate.content.canonicalAnimeKey
         val c = candidate.content
         if (c.anilistId != null) return "anilist:${c.anilistId}"
         val normTitle = normalizeTitle(c.title)

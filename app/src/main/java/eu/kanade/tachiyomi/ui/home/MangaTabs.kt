@@ -222,6 +222,8 @@ internal data object MangaHomeTab : Tab {
                         }
                     }
 
+                    item(key = "reading_matches") { MangaMatches(screenModel, "Home", constrainedModifier) }
+
                     if (state.popular.isNotEmpty()) {
                         val primaryPopularSourceId = state.sourceCollections.firstOrNull { it.popularItems.isNotEmpty() }?.sourceId
                         item(key = "manga_popular") {

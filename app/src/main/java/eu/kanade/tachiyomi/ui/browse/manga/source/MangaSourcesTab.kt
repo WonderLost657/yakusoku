@@ -15,6 +15,9 @@ import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import eu.kanade.presentation.browse.manga.MangaSourceOptionsDialog
 import eu.kanade.presentation.browse.manga.MangaSourcesScreen
+import eu.kanade.tachiyomi.ui.home.MangaHomeTab
+import eu.kanade.tachiyomi.ui.home.MangaHomeScreenModel
+import eu.kanade.tachiyomi.ui.home.MangaMatches
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.components.TabContent
 import eu.kanade.tachiyomi.ui.browse.manga.source.browse.BrowseMangaSourceScreen
@@ -30,6 +33,7 @@ import tachiyomi.presentation.core.i18n.stringResource
 fun Screen.mangaSourcesTab(): TabContent {
     val navigator = LocalNavigator.currentOrThrow
     val screenModel = rememberScreenModel { MangaSourcesScreenModel() }
+    val home = MangaHomeTab.rememberScreenModel { MangaHomeScreenModel() }
     val state by screenModel.state.collectAsState()
 
     return TabContent(
@@ -53,6 +57,7 @@ fun Screen.mangaSourcesTab(): TabContent {
         ),
         content = { contentPadding, snackbarHostState ->
             MangaSourcesScreen(
+                recommendations = { MangaMatches(home, "Explore") },
                 state = state,
                 contentPadding = contentPadding,
                 onClickItem = { source, listing ->

@@ -38,6 +38,7 @@ class ReadingStore(
     private val mutex = Mutex()
     private val epoch = AtomicLong()
     val revision = MutableStateFlow(0L)
+    fun animeProfiles() = anime.subscribeProfile()
 
     fun active() = owner.isCurrent() && prefs.reading().get() && !base.incognitoMode().get()
 

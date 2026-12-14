@@ -70,6 +70,7 @@ fun MangaSourcesScreen(
     onClickSearch: () -> Unit = {},
     onClickFilters: () -> Unit = {},
     onClickExtensionHub: () -> Unit = {},
+    recommendations: @Composable () -> Unit = {},
 ) {
     val maxWidth = recommendedContentMaxWidth()
     Box(
@@ -123,6 +124,7 @@ fun MangaSourcesScreen(
                             )
                         }
 
+                        item(key = "reading_matches") { recommendations() }
                         items(
                             items = state.items,
                             contentType = {

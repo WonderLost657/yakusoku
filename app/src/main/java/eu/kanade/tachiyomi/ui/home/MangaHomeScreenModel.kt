@@ -73,6 +73,7 @@ data class MangaShowcaseItem(
     val sourceName: String,
     val sourceId: Long,
     val isLocal: Boolean,
+    val reason: String? = null,
 )
 
 @Immutable
@@ -100,7 +101,7 @@ class MangaHomeScreenModel(
 
     private var onlineFetchJob: Job? = null
     private var localFetchJob: Job? = null
-    private var hasFetchedOnlineOnce = false
+    private var fetchedSources = emptySet<Long>()
     private val catalogueSemaphore = Semaphore(2)
 
     init {
@@ -192,10 +193,13 @@ class MangaHomeScreenModel(
 
                     refreshLocalCatalogue()
 
-                    if (onlineSources.isNotEmpty() && !hasFetchedOnlineOnce) {
-                        hasFetchedOnlineOnce = true
+                    val ids = onlineSources.take(MAX_HOME_ONLINE_SOURCES).map { it.id }.toSet()
+                    if (ids.isNotEmpty() && ids != fetchedSources) {
+                        fetchedSources = ids
+                        mutableState.update { it.copy(sourceCollections = persistentListOf()) }
                         fetchOnlineCatalogues(onlineSources.take(MAX_HOME_ONLINE_SOURCES))
                     } else if (onlineSources.isEmpty()) {
+                        fetchedSources = emptySet()
                         onlineFetchJob?.cancel()
                         mutableState.update {
                             it.copy(
@@ -217,7 +221,7 @@ class MangaHomeScreenModel(
             val sources = getEnabledMangaSources.subscribe().first()
                 .filter { it.id != LocalMangaSource.ID }
             if (sources.isNotEmpty()) {
-                hasFetchedOnlineOnce = true
+                fetchedSources = sources.take(MAX_HOME_ONLINE_SOURCES).map { it.id }.toSet()
                 fetchOnlineCatalogues(sources.take(MAX_HOME_ONLINE_SOURCES), isRefresh = true)
             } else {
                 mutableState.update { it.copy(isRefreshing = false, isLoadingCatalogues = false) }
