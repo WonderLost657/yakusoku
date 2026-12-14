@@ -12,6 +12,7 @@ class MangaLibraryItem(
     var unreadCount: Long = -1,
     var isLocal: Boolean = false,
     var sourceLanguage: String = "",
+    var showUnreadBadge: Boolean = true,
     private val sourceManager: MangaSourceManager = Injekt.get(),
 ) {
     /**

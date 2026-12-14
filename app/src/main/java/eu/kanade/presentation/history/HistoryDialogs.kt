@@ -46,18 +46,18 @@ fun HistoryDeleteDialog(
                 verticalArrangement = Arrangement.spacedBy(MaterialTheme.padding.small),
             ) {
                 val subtitle = if (isManga) {
-                    MR.strings.dialog_with_checkbox_remove_description
+                    "Remove this entry from Reading History and Continue Reading. Your library membership, bookmarks, and chapter progress will not be changed."
                 } else {
-                    AYMR.strings.dialog_with_checkbox_remove_description_anime
+                    stringResource(AYMR.strings.dialog_with_checkbox_remove_description_anime)
                 }
                 Text(
-                    text = stringResource(subtitle),
+                    text = subtitle,
                     style = CinematicTokens.BodyMediumStyle.copy(color = CinematicTokens.TextSecondary),
                 )
 
                 LabeledCheckbox(
                     label = if (isManga) {
-                        stringResource(AYMR.strings.dialog_with_checkbox_reset)
+                        "Remove all reading history entries for this manga"
                     } else {
                         stringResource(AYMR.strings.dialog_with_checkbox_reset_anime)
                     },
@@ -73,12 +73,17 @@ fun HistoryDeleteDialog(
 fun HistoryDeleteAllDialog(
     onDismissRequest: () -> Unit,
     onDelete: () -> Unit,
+    isManga: Boolean = false,
 ) {
     KineticDialog(
         onDismissRequest = onDismissRequest,
         title = stringResource(MR.strings.action_remove_everything),
         icon = Icons.Outlined.DeleteOutline,
-        message = stringResource(MR.strings.clear_history_confirmation),
+        message = if (isManga) {
+            "Remove all reading history entries? Titles in your library, chapter read states, and bookmarks will not be deleted."
+        } else {
+            stringResource(MR.strings.clear_history_confirmation)
+        },
         confirmText = stringResource(MR.strings.action_ok),
         onConfirm = {
             onDelete()

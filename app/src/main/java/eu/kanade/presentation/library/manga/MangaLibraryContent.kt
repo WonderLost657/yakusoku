@@ -1,10 +1,13 @@
 package eu.kanade.presentation.library.manga
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -13,13 +16,16 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.Dp
 import eu.kanade.core.preference.PreferenceMutableState
 import eu.kanade.presentation.library.components.LibraryTabs
 import eu.kanade.tachiyomi.ui.library.manga.MangaLibraryItem
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import mihon.core.designsystem.utils.recommendedContentMaxWidth
 import tachiyomi.domain.category.model.Category
 import tachiyomi.domain.library.manga.LibraryManga
 import tachiyomi.domain.library.model.LibraryDisplayMode
@@ -42,78 +48,90 @@ fun MangaLibraryContent(
     onToggleRangeSelection: (LibraryManga) -> Unit,
     onRefresh: (Category?) -> Boolean,
     onGlobalSearchClicked: () -> Unit,
+    onClearFilters: (() -> Unit)? = null,
     getNumberOfMangaForCategory: (Category) -> Int?,
     getDisplayMode: (Int) -> PreferenceMutableState<LibraryDisplayMode>,
     getColumnsForOrientation: (Boolean) -> PreferenceMutableState<Int>,
     getLibraryForPage: (Int) -> List<MangaLibraryItem>,
 ) {
-    Column(
-        modifier = Modifier.padding(
-            top = contentPadding.calculateTopPadding(),
-            start = contentPadding.calculateStartPadding(LocalLayoutDirection.current),
-            end = contentPadding.calculateEndPadding(LocalLayoutDirection.current),
-        ),
+    val maxWidth = recommendedContentMaxWidth()
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(
+                top = contentPadding.calculateTopPadding(),
+                start = contentPadding.calculateStartPadding(LocalLayoutDirection.current),
+                end = contentPadding.calculateEndPadding(LocalLayoutDirection.current),
+            ),
+        contentAlignment = Alignment.TopCenter,
     ) {
-        val coercedCurrentPage = remember { currentPage().coerceAtMost(categories.lastIndex) }
-        val pagerState = rememberPagerState(coercedCurrentPage) { categories.size }
-
-        val scope = rememberCoroutineScope()
-        var isRefreshing by remember(pagerState.currentPage) { mutableStateOf(false) }
-
-        if (showPageTabs && categories.size > 1) {
-            LaunchedEffect(categories) {
-                if (categories.size <= pagerState.currentPage) {
-                    pagerState.scrollToPage(categories.size - 1)
-                }
-            }
-            LibraryTabs(
-                categories = categories,
-                pagerState = pagerState,
-                getNumberOfItemsForCategory = getNumberOfMangaForCategory,
-            ) { scope.launch { pagerState.animateScrollToPage(it) } }
-        }
-
-        val notSelectionMode = selection.isEmpty()
-        val onClickManga = { manga: LibraryManga ->
-            if (notSelectionMode) {
-                onMangaClicked(manga.manga.id)
-            } else {
-                onToggleSelection(manga)
-            }
-        }
-
-        PullRefresh(
-            refreshing = isRefreshing,
-            onRefresh = {
-                val started = onRefresh(categories[currentPage()])
-                if (!started) return@PullRefresh
-                scope.launch {
-                    // Fake refresh status but hide it after a second as it's a long running task
-                    isRefreshing = true
-                    delay(1.seconds)
-                    isRefreshing = false
-                }
-            },
-            enabled = notSelectionMode,
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .then(if (maxWidth != Dp.Unspecified) Modifier.widthIn(max = maxWidth) else Modifier),
         ) {
-            MangaLibraryPager(
-                state = pagerState,
-                contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding()),
-                hasActiveFilters = hasActiveFilters,
-                selectedManga = selection,
-                searchQuery = searchQuery,
-                onGlobalSearchClicked = onGlobalSearchClicked,
-                getDisplayMode = getDisplayMode,
-                getColumnsForOrientation = getColumnsForOrientation,
-                getLibraryForPage = getLibraryForPage,
-                onClickManga = onClickManga,
-                onLongClickManga = onToggleRangeSelection,
-                onClickContinueReading = onContinueReadingClicked,
-            )
-        }
+            val coercedCurrentPage = remember { currentPage().coerceAtMost(categories.lastIndex) }
+            val pagerState = rememberPagerState(coercedCurrentPage) { categories.size }
 
-        LaunchedEffect(pagerState.currentPage) {
-            onChangeCurrentPage(pagerState.currentPage)
+            val scope = rememberCoroutineScope()
+            var isRefreshing by remember(pagerState.currentPage) { mutableStateOf(false) }
+
+            if (showPageTabs && categories.size > 1) {
+                LaunchedEffect(categories) {
+                    if (categories.size <= pagerState.currentPage) {
+                        pagerState.scrollToPage(categories.size - 1)
+                    }
+                }
+                LibraryTabs(
+                    categories = categories,
+                    pagerState = pagerState,
+                    getNumberOfItemsForCategory = getNumberOfMangaForCategory,
+                ) { scope.launch { pagerState.animateScrollToPage(it) } }
+            }
+
+            val notSelectionMode = selection.isEmpty()
+            val onClickManga = { manga: LibraryManga ->
+                if (notSelectionMode) {
+                    onMangaClicked(manga.manga.id)
+                } else {
+                    onToggleSelection(manga)
+                }
+            }
+
+            PullRefresh(
+                refreshing = isRefreshing,
+                onRefresh = {
+                    val started = onRefresh(categories[currentPage()])
+                    if (!started) return@PullRefresh
+                    scope.launch {
+                        // Fake refresh status but hide it after a second as it's a long running task
+                        isRefreshing = true
+                        delay(1.seconds)
+                        isRefreshing = false
+                    }
+                },
+                enabled = notSelectionMode,
+            ) {
+                MangaLibraryPager(
+                    state = pagerState,
+                    contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding()),
+                    hasActiveFilters = hasActiveFilters,
+                    selectedManga = selection,
+                    searchQuery = searchQuery,
+                    onGlobalSearchClicked = onGlobalSearchClicked,
+                    onClearFilters = onClearFilters,
+                    getDisplayMode = getDisplayMode,
+                    getColumnsForOrientation = getColumnsForOrientation,
+                    getLibraryForPage = getLibraryForPage,
+                    onClickManga = onClickManga,
+                    onLongClickManga = onToggleRangeSelection,
+                    onClickContinueReading = onContinueReadingClicked,
+                )
+            }
+
+            LaunchedEffect(pagerState.currentPage) {
+                onChangeCurrentPage(pagerState.currentPage)
+            }
         }
     }
 }

@@ -372,7 +372,11 @@ internal data object MangaExploreTab : Tab {
     @Composable
     override fun Content() {
         val context = LocalContext.current
-        TabbedScreen(AYMR.strings.label_manga_sources, persistentListOf(mangaSourcesTab()))
+        TabbedScreen(
+            AYMR.strings.label_manga_sources,
+            persistentListOf(mangaSourcesTab()),
+            useScreenHeadingTitle = true,
+        )
         LaunchedEffect(Unit) { (context as? MainActivity)?.ready = true }
     }
 }
@@ -390,6 +394,7 @@ internal data object MangaUpdatesTab : Tab {
         TabbedScreen(
             MR.strings.label_recent_updates,
             persistentListOf(mangaUpdatesTab(LocalContext.current, fromMore = false)),
+            useScreenHeadingTitle = true,
         )
     }
 }

@@ -1,10 +1,14 @@
 package eu.kanade.presentation.reader.settings
 
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import eu.kanade.domain.entries.manga.model.readerOrientation
 import eu.kanade.domain.entries.manga.model.readingMode
 import eu.kanade.presentation.theme.CinematicFilterChip
@@ -26,6 +30,12 @@ import java.text.NumberFormat
 @Composable
 internal fun ColumnScope.ReadingModePage(screenModel: ReaderSettingsScreenModel) {
     HeadingItem(MR.strings.pref_category_for_this_series)
+    Text(
+        text = "Overrides your global defaults for this manga only.",
+        style = CinematicTokens.BodySmallStyle,
+        color = CinematicTokens.TextSecondary,
+        modifier = Modifier.padding(horizontal = 24.dp, vertical = 2.dp),
+    )
     val manga by screenModel.mangaFlow.collectAsState()
 
     val readingMode = remember(manga) {
@@ -71,6 +81,12 @@ internal fun ColumnScope.ReadingModePage(screenModel: ReaderSettingsScreenModel)
 @Composable
 private fun ColumnScope.PagerViewerSettings(screenModel: ReaderSettingsScreenModel) {
     HeadingItem(MR.strings.pager_viewer)
+    Text(
+        text = "Global viewer settings shared across manga.",
+        style = CinematicTokens.BodySmallStyle,
+        color = CinematicTokens.TextSecondary,
+        modifier = Modifier.padding(horizontal = 24.dp, vertical = 2.dp),
+    )
 
     val navigationModePager by screenModel.preferences.navigationModePager().collectAsState()
     val pagerNavInverted by screenModel.preferences.pagerNavInverted().collectAsState()
@@ -152,6 +168,12 @@ private fun ColumnScope.WebtoonViewerSettings(screenModel: ReaderSettingsScreenM
     val numberFormat = remember { NumberFormat.getPercentInstance() }
 
     HeadingItem(MR.strings.webtoon_viewer)
+    Text(
+        text = "Global viewer settings shared across manga.",
+        style = CinematicTokens.BodySmallStyle,
+        color = CinematicTokens.TextSecondary,
+        modifier = Modifier.padding(horizontal = 24.dp, vertical = 2.dp),
+    )
 
     val navigationModeWebtoon by screenModel.preferences.navigationModeWebtoon().collectAsState()
     val webtoonNavInverted by screenModel.preferences.webtoonNavInverted().collectAsState()

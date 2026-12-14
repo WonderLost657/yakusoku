@@ -18,6 +18,7 @@ import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.components.TabContent
+import eu.kanade.presentation.theme.CinematicTokens
 import eu.kanade.presentation.updates.UpdatesDeleteConfirmationDialog
 import eu.kanade.presentation.updates.manga.MangaUpdateScreen
 import eu.kanade.tachiyomi.ui.entries.manga.MangaScreen
@@ -77,6 +78,8 @@ fun Screen.mangaUpdatesTab(
                         ReaderActivity.newIntent(context, it.update.mangaId, it.update.chapterId)
                     context.startActivity(intent)
                 },
+                onFilterChange = screenModel::setFilter,
+                contentPadding = contentPadding,
             )
 
             val onDismissDialog = { screenModel.setDialog(null) }
@@ -134,6 +137,7 @@ fun Screen.mangaUpdatesTab(
                 AppBar.Action(
                     title = stringResource(MR.strings.action_select_all),
                     icon = Icons.Outlined.SelectAll,
+                    iconTint = CinematicTokens.AccentGold,
                     onClick = { screenModel.toggleAllSelection(true) },
                 ),
                 AppBar.Action(

@@ -8,7 +8,6 @@ import cafe.adriel.voyager.core.model.StateScreenModel
 import cafe.adriel.voyager.core.model.screenModelScope
 import eu.kanade.core.preference.asState
 import eu.kanade.core.util.addOrRemove
-import eu.kanade.core.util.insertSeparators
 import eu.kanade.domain.items.chapter.interactor.SetReadStatus
 import eu.kanade.presentation.entries.manga.components.ChapterDownloadAction
 import eu.kanade.presentation.updates.manga.MangaUpdatesUiModel
@@ -16,6 +15,7 @@ import eu.kanade.tachiyomi.data.download.manga.MangaDownloadCache
 import eu.kanade.tachiyomi.data.download.manga.MangaDownloadManager
 import eu.kanade.tachiyomi.data.download.manga.model.MangaDownload
 import eu.kanade.tachiyomi.data.library.manga.MangaLibraryUpdateJob
+import eu.kanade.tachiyomi.source.manga.getNameForMangaInfo
 import eu.kanade.tachiyomi.util.lang.toLocalDate
 import kotlinx.collections.immutable.PersistentList
 import kotlinx.collections.immutable.mutate
@@ -120,6 +120,7 @@ class MangaUpdatesScreenModel(
                     downloadStateProvider = { downloadState },
                     downloadProgressProvider = { activeDownload?.progress ?: 0 },
                     selected = update.chapterId in selectedChapterIds,
+                    sourceName = sourceManager.getOrStub(update.sourceId).getNameForMangaInfo(),
                 )
             }
             .toPersistentList()
@@ -356,6 +357,10 @@ class MangaUpdatesScreenModel(
         mutableState.update { it.copy(dialog = dialog) }
     }
 
+    fun setFilter(filter: MangaUpdatesFilter) {
+        mutableState.update { it.copy(filter = filter) }
+    }
+
     fun resetNewUpdatesCount() {
         libraryPreferences.newMangaUpdatesCount().set(0)
     }
@@ -365,22 +370,41 @@ class MangaUpdatesScreenModel(
         val isLoading: Boolean = true,
         val items: PersistentList<MangaUpdatesItem> = persistentListOf(),
         val dialog: Dialog? = null,
+        val filter: MangaUpdatesFilter = MangaUpdatesFilter.ALL,
     ) {
         val selected = items.filter { it.selected }
         val selectionMode = selected.isNotEmpty()
 
+        fun getFilteredItems(): List<MangaUpdatesItem> {
+            return when (filter) {
+                MangaUpdatesFilter.ALL -> items
+                MangaUpdatesFilter.UNREAD -> items.filter { !it.update.read }
+                MangaUpdatesFilter.BOOKMARKED -> items.filter { it.update.bookmark }
+            }
+        }
+
         fun getUiModel(): List<MangaUpdatesUiModel> {
-            return items
-                .map { MangaUpdatesUiModel.Item(it) }
-                .insertSeparators { before, after ->
-                    val beforeDate = before?.item?.update?.dateFetch?.toLocalDate()
-                    val afterDate = after?.item?.update?.dateFetch?.toLocalDate()
-                    when {
-                        beforeDate != afterDate && afterDate != null -> MangaUpdatesUiModel.Header(afterDate)
-                        // Return null to avoid adding a separator between two items.
-                        else -> null
-                    }
+            val filtered = getFilteredItems()
+            if (filtered.isEmpty()) return emptyList()
+
+            val result = mutableListOf<MangaUpdatesUiModel>()
+            val byDate = filtered.groupBy { it.update.dateFetch.toLocalDate() }
+            for ((date, dateItems) in byDate) {
+                result += MangaUpdatesUiModel.Header(date)
+                val groupedByManga = dateItems.groupBy { it.update.mangaId }
+                for ((mangaId, mangaChapters) in groupedByManga) {
+                    val first = mangaChapters.first()
+                    result += MangaUpdatesUiModel.MangaGroup(
+                        date = date,
+                        mangaId = mangaId,
+                        mangaTitle = first.update.mangaTitle,
+                        sourceName = first.sourceName,
+                        coverData = first.update.coverData,
+                        items = mangaChapters,
+                    )
                 }
+            }
+            return result
         }
     }
 
@@ -394,10 +418,17 @@ class MangaUpdatesScreenModel(
     }
 }
 
+enum class MangaUpdatesFilter {
+    ALL,
+    UNREAD,
+    BOOKMARKED,
+}
+
 @Immutable
 data class MangaUpdatesItem(
     val update: MangaUpdatesWithRelations,
     val downloadStateProvider: () -> MangaDownload.State,
     val downloadProgressProvider: () -> Int,
     val selected: Boolean = false,
+    val sourceName: String = "",
 )

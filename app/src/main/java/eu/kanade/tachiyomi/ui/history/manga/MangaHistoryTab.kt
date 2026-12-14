@@ -86,6 +86,8 @@ fun Screen.mangaHistoryTab(
                 onClickResume = screenModel::getNextChapterForManga,
                 onDialogChange = screenModel::setDialog,
                 onClickFavorite = screenModel::addFavorite,
+                onClearSearch = { screenModel.search(null) },
+                contentPadding = contentPadding,
             )
 
             val onDismissRequest = { screenModel.setDialog(null) }
@@ -107,6 +109,7 @@ fun Screen.mangaHistoryTab(
                     HistoryDeleteAllDialog(
                         onDismissRequest = onDismissRequest,
                         onDelete = screenModel::removeAllHistory,
+                        isManga = true,
                     )
                 }
                 is MangaHistoryScreenModel.Dialog.DuplicateManga -> {

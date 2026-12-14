@@ -80,9 +80,7 @@ class InMemoryPreferenceStore(
         private var data: T?,
         private val defaultValue: T,
     ) : Preference<T> {
-        private val sharedFlow = kotlinx.coroutines.flow.MutableSharedFlow<T>(replay = 1).apply {
-            tryEmit(data ?: defaultValue)
-        }
+        private val stateFlow = kotlinx.coroutines.flow.MutableStateFlow(data ?: defaultValue)
 
         override fun key(): String = key
 
@@ -92,12 +90,12 @@ class InMemoryPreferenceStore(
 
         override fun delete() {
             data = null
-            sharedFlow.tryEmit(defaultValue())
+            stateFlow.value = defaultValue()
         }
 
         override fun defaultValue(): T = defaultValue
 
-        override fun changes(): Flow<T> = sharedFlow
+        override fun changes(): Flow<T> = stateFlow
 
         override fun stateIn(scope: CoroutineScope): StateFlow<T> {
             return changes().stateIn(scope, SharingStarted.Eagerly, get())
@@ -105,7 +103,7 @@ class InMemoryPreferenceStore(
 
         override fun set(value: T) {
             data = value
-            sharedFlow.tryEmit(value)
+            stateFlow.value = value
         }
     }
 }

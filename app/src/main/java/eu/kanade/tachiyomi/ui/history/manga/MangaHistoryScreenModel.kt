@@ -8,6 +8,7 @@ import eu.kanade.core.util.insertSeparators
 import eu.kanade.domain.entries.manga.interactor.UpdateManga
 import eu.kanade.domain.track.manga.interactor.AddMangaTracks
 import eu.kanade.presentation.history.manga.MangaHistoryUiModel
+import eu.kanade.tachiyomi.source.manga.getNameForMangaInfo
 import eu.kanade.tachiyomi.util.lang.toLocalDate
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
@@ -41,6 +42,7 @@ import tachiyomi.domain.history.manga.interactor.GetMangaHistory
 import tachiyomi.domain.history.manga.interactor.GetNextChapters
 import tachiyomi.domain.history.manga.interactor.RemoveMangaHistory
 import tachiyomi.domain.history.manga.model.MangaHistoryWithRelations
+import tachiyomi.domain.items.chapter.interactor.GetChapter
 import tachiyomi.domain.items.chapter.model.Chapter
 import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.domain.source.manga.service.MangaSourceManager
@@ -60,6 +62,7 @@ class MangaHistoryScreenModel(
     private val updateManga: UpdateManga = Injekt.get(),
     val snackbarHostState: SnackbarHostState = SnackbarHostState(),
     private val sourceManager: MangaSourceManager = Injekt.get(),
+    private val getChapter: GetChapter = Injekt.get(),
 ) : StateScreenModel<MangaHistoryScreenModel.State>(State()) {
 
     private val _events: Channel<Event> = Channel(Channel.UNLIMITED)
@@ -90,8 +93,19 @@ class MangaHistoryScreenModel(
         }
     }
 
-    private fun List<MangaHistoryWithRelations>.toHistoryUiModels(): List<MangaHistoryUiModel> {
-        return map { MangaHistoryUiModel.Item(it) }
+    private suspend fun List<MangaHistoryWithRelations>.toHistoryUiModels(): List<MangaHistoryUiModel> {
+        return map { row ->
+            val chapter = getChapter.await(row.chapterId)
+            val sourceName = sourceManager.getOrStub(row.coverData.sourceId).getNameForMangaInfo()
+            MangaHistoryUiModel.Item(
+                item = row,
+                chapterName = chapter?.name,
+                scanlator = chapter?.scanlator?.takeIf { it.isNotBlank() },
+                lastPageRead = chapter?.lastPageRead?.coerceAtLeast(0L) ?: 0L,
+                isChapterRead = chapter?.read == true,
+                sourceName = sourceName,
+            )
+        }
             .insertSeparators { before, after ->
                 val beforeDate = before?.item?.readAt?.time?.toLocalDate()
                 val afterDate = after?.item?.readAt?.time?.toLocalDate()

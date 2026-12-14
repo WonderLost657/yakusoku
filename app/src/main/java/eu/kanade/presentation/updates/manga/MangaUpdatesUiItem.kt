@@ -1,67 +1,73 @@
 package eu.kanade.presentation.updates.manga
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Circle
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LocalContentColor
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.components.relativeDateText
-import eu.kanade.presentation.entries.components.DotSeparatorText
-import eu.kanade.presentation.entries.components.ItemCover
-import eu.kanade.presentation.entries.manga.components.ChapterDownloadAction
+import eu.kanade.presentation.theme.CinematicArtworkTransitionKey
+import eu.kanade.presentation.theme.CinematicAsyncArtwork
+import eu.kanade.presentation.theme.CinematicTokens
+import eu.kanade.presentation.theme.cinematicPressFeedback
 import eu.kanade.presentation.util.animateItemFastScroll
 import eu.kanade.presentation.util.relativeTimeSpanString
-import eu.kanade.tachiyomi.data.download.manga.model.MangaDownload
 import eu.kanade.tachiyomi.ui.updates.manga.MangaUpdatesItem
+import eu.kanade.tachiyomi.util.lang.toLocalDate
 import tachiyomi.domain.updates.manga.model.MangaUpdatesWithRelations
 import tachiyomi.i18n.MR
-import tachiyomi.presentation.core.components.ListGroupHeader
-import tachiyomi.presentation.core.components.material.DISABLED_ALPHA
-import tachiyomi.presentation.core.components.material.padding
 import tachiyomi.presentation.core.i18n.stringResource
-import tachiyomi.presentation.core.util.selectedBackground
 
 internal fun LazyListScope.mangaUpdatesLastUpdatedItem(
     lastUpdated: Long,
 ) {
     item(key = "mangaUpdates-lastUpdated") {
-        Box(
+        val label = if (lastUpdated > 0L) {
+            stringResource(MR.strings.updates_last_update_info, relativeTimeSpanString(lastUpdated))
+        } else {
+            "Library has not been refreshed yet"
+        }
+        Text(
+            text = label,
+            style = CinematicTokens.MetadataStyle.copy(fontFeatureSettings = "tnum"),
+            color = CinematicTokens.TextSecondary,
             modifier = Modifier
                 .animateItem(fadeInSpec = null, fadeOutSpec = null)
-                .padding(horizontal = MaterialTheme.padding.medium, vertical = MaterialTheme.padding.small),
-        ) {
-            Text(
-                text = stringResource(MR.strings.updates_last_update_info, relativeTimeSpanString(lastUpdated)),
-                fontStyle = FontStyle.Italic,
-            )
-        }
+                .padding(horizontal = CinematicTokens.RowHorizontalPadding, vertical = 6.dp),
+        )
     }
 }
 
@@ -71,64 +77,57 @@ internal fun LazyListScope.mangaUpdatesUiItems(
     onUpdateSelected: (MangaUpdatesItem, Boolean, Boolean, Boolean) -> Unit,
     onClickCover: (MangaUpdatesItem) -> Unit,
     onClickUpdate: (MangaUpdatesItem) -> Unit,
-    onDownloadChapter: (List<MangaUpdatesItem>, ChapterDownloadAction) -> Unit,
 ) {
     items(
         items = uiModels,
         contentType = {
             when (it) {
                 is MangaUpdatesUiModel.Header -> "header"
-                is MangaUpdatesUiModel.Item -> "item"
+                is MangaUpdatesUiModel.MangaGroup -> "manga_group"
             }
         },
         key = {
             when (it) {
-                is MangaUpdatesUiModel.Header -> "mangaUpdatesHeader-${it.hashCode()}"
-                is MangaUpdatesUiModel.Item -> "mangaUpdates-${it.item.update.mangaId}-${it.item.update.chapterId}"
+                is MangaUpdatesUiModel.Header -> "mangaUpdatesHeader-${it.date}"
+                is MangaUpdatesUiModel.MangaGroup -> "mangaUpdatesGroup-${it.date}-${it.mangaId}"
             }
         },
-    ) { item ->
-        when (item) {
+    ) { model ->
+        when (model) {
             is MangaUpdatesUiModel.Header -> {
-                ListGroupHeader(
-                    modifier = Modifier.animateItemFastScroll(),
-                    text = relativeDateText(item.date),
+                Text(
+                    text = "Discovered · ${relativeDateText(model.date)}",
+                    style = CinematicTokens.OverlineStyle,
+                    color = CinematicTokens.AccentGold,
+                    modifier = Modifier
+                        .animateItemFastScroll()
+                        .semantics { heading() }
+                        .padding(
+                            start = CinematicTokens.RowHorizontalPadding,
+                            end = CinematicTokens.RowHorizontalPadding,
+                            top = 14.dp,
+                            bottom = 6.dp,
+                        ),
                 )
             }
-            is MangaUpdatesUiModel.Item -> {
-                val updatesItem = item.item
-                MangaUpdatesUiItem(
-                    modifier = Modifier.animateItemFastScroll(),
-                    update = updatesItem.update,
-                    selected = updatesItem.selected,
-                    readProgress = updatesItem.update.lastPageRead
-                        .takeIf { !updatesItem.update.read && it > 0L }
-                        ?.let {
-                            stringResource(
-                                MR.strings.chapter_progress,
-                                it + 1,
-                            )
-                        },
-                    onLongClick = {
-                        onUpdateSelected(updatesItem, !updatesItem.selected, true, true)
-                    },
-                    onClick = {
-                        when {
-                            selectionMode -> onUpdateSelected(
-                                updatesItem,
-                                !updatesItem.selected,
-                                true,
-                                false,
-                            )
-                            else -> onClickUpdate(updatesItem)
+            is MangaUpdatesUiModel.MangaGroup -> {
+                MangaUpdatesGroupCard(
+                    group = model,
+                    selectionMode = selectionMode,
+                    onClickSeries = { onClickCover(model.items.first()) },
+                    onClickChapter = { updatesItem ->
+                        if (selectionMode) {
+                            onUpdateSelected(updatesItem, !updatesItem.selected, true, false)
+                        } else {
+                            onClickUpdate(updatesItem)
                         }
                     },
-                    onClickCover = { onClickCover(updatesItem) }.takeIf { !selectionMode },
-                    onDownloadChapter = { action: ChapterDownloadAction ->
-                        onDownloadChapter(listOf(updatesItem), action)
-                    }.takeIf { !selectionMode },
-                    downloadStateProvider = updatesItem.downloadStateProvider,
-                    downloadProgressProvider = updatesItem.downloadProgressProvider,
+                    onLongClickChapter = { updatesItem ->
+                        onUpdateSelected(updatesItem, !updatesItem.selected, true, true)
+                    },
+                    modifier = Modifier
+                        .animateItemFastScroll()
+                        .padding(horizontal = CinematicTokens.RowHorizontalPadding, vertical = 5.dp),
                 )
             }
         }
@@ -136,101 +135,217 @@ internal fun LazyListScope.mangaUpdatesUiItems(
 }
 
 @Composable
-private fun MangaUpdatesUiItem(
-    update: MangaUpdatesWithRelations,
-    selected: Boolean,
-    readProgress: String?,
-    onClick: () -> Unit,
-    onLongClick: () -> Unit,
-    onClickCover: (() -> Unit)?,
-    onDownloadChapter: ((ChapterDownloadAction) -> Unit)?,
-    // Download Indicator
-    downloadStateProvider: () -> MangaDownload.State,
-    downloadProgressProvider: () -> Int,
+private fun MangaUpdatesGroupCard(
+    group: MangaUpdatesUiModel.MangaGroup,
+    selectionMode: Boolean,
+    onClickSeries: () -> Unit,
+    onClickChapter: (MangaUpdatesItem) -> Unit,
+    onLongClickChapter: (MangaUpdatesItem) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = CinematicTokens.ShapeGroupedSurface,
+        color = CinematicTokens.Surface,
+        border = BorderStroke(1.dp, CinematicTokens.Divider),
+        shadowElevation = 0.dp,
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            val headerSource = remember { MutableInteractionSource() }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 56.dp)
+                    .cinematicPressFeedback(headerSource, enabled = !selectionMode)
+                    .clickable(
+                        enabled = !selectionMode,
+                        interactionSource = headerSource,
+                        indication = androidx.compose.foundation.LocalIndication.current,
+                        onClick = onClickSeries,
+                    )
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                CinematicAsyncArtwork(
+                    transitionKey = CinematicArtworkTransitionKey(-group.mangaId),
+                    model = group.coverData,
+                    title = group.mangaTitle,
+                    aspectRatio = CinematicTokens.PosterAspectRatio,
+                    shape = CinematicTokens.ShapePosterV2,
+                    contentDescription = null,
+                    modifier = Modifier.width(44.dp),
+                )
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Text(
+                        text = group.mangaTitle,
+                        style = CinematicTokens.AnimeTitleMediumStyle,
+                        color = CinematicTokens.TextPrimary,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    val seriesMeta = buildList {
+                        if (group.sourceName.isNotBlank()) add(group.sourceName)
+                        if (group.items.size > 1) add("${group.items.size} chapters")
+                    }.joinToString(" · ")
+                    if (seriesMeta.isNotBlank()) {
+                        Text(
+                            text = seriesMeta,
+                            style = CinematicTokens.MetadataStyle.copy(fontFeatureSettings = "tnum"),
+                            color = CinematicTokens.TextSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
+
+            group.items.forEach { updatesItem ->
+                HorizontalDivider(color = CinematicTokens.Divider)
+                MangaUpdatesChapterRow(
+                    update = updatesItem.update,
+                    selected = updatesItem.selected,
+                    selectionMode = selectionMode,
+                    onClick = { onClickChapter(updatesItem) },
+                    onLongClick = { onLongClickChapter(updatesItem) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun MangaUpdatesChapterRow(
+    update: MangaUpdatesWithRelations,
+    selected: Boolean,
+    selectionMode: Boolean,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+) {
     val haptic = LocalHapticFeedback.current
-    val textAlpha = if (update.read) DISABLED_ALPHA else 1f
+    val rowBg = if (selected) CinematicTokens.ElevatedGraphite else CinematicTokens.Surface
+    val titleColor = if (update.read) CinematicTokens.Disabled else CinematicTokens.TextPrimary
+    val metaColor = if (update.read) CinematicTokens.Disabled else CinematicTokens.TextSecondary
+
+    val readStatusText = when {
+        update.read -> "Read"
+        update.lastPageRead > 0L -> stringResource(MR.strings.chapter_progress, update.lastPageRead + 1)
+        else -> "Unread"
+    }
+    val timestampText = formatUpdateTimestampLabel(
+        dateUpload = update.dateUpload,
+        dateFetch = update.dateFetch,
+    )
+    val metadataLine = listOfNotNull(
+        readStatusText,
+        update.scanlator?.takeIf { it.isNotBlank() },
+        timestampText,
+    ).joinToString(" · ")
 
     Row(
-        modifier = modifier
-            .selectedBackground(selected)
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(rowBg)
+            .semantics { this.selected = selected }
             .combinedClickable(
                 onClick = onClick,
                 onLongClick = {
-                    onLongClick()
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    onLongClick()
                 },
             )
-            .height(56.dp)
-            .padding(horizontal = MaterialTheme.padding.medium),
+            .heightIn(min = 56.dp)
+            .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        ItemCover.Square(
-            modifier = Modifier
-                .padding(vertical = 6.dp)
-                .fillMaxHeight(),
-            data = update.coverData,
-            onClick = onClickCover,
-        )
         Column(
-            modifier = Modifier
-                .padding(horizontal = MaterialTheme.padding.medium)
-                .weight(1f),
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            Text(
-                text = update.mangaTitle,
-                maxLines = 1,
-                style = MaterialTheme.typography.bodyMedium,
-                color = LocalContentColor.current.copy(alpha = textAlpha),
-                overflow = TextOverflow.Ellipsis,
-            )
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                var textHeight by remember { mutableIntStateOf(0) }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
                 if (!update.read) {
                     Icon(
                         imageVector = Icons.Filled.Circle,
                         contentDescription = stringResource(MR.strings.unread),
-                        modifier = Modifier
-                            .height(8.dp)
-                            .padding(end = 4.dp),
-                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(8.dp),
+                        tint = CinematicTokens.AccentGold,
                     )
                 }
                 if (update.bookmark) {
                     Icon(
                         imageVector = Icons.Filled.Bookmark,
                         contentDescription = stringResource(MR.strings.action_filter_bookmarked),
-                        modifier = Modifier
-                            .sizeIn(
-                                maxHeight = with(LocalDensity.current) { textHeight.toDp() - 2.dp },
-                            ),
-                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(14.dp),
+                        tint = CinematicTokens.AccentGold,
                     )
-                    Spacer(modifier = Modifier.width(2.dp))
                 }
                 Text(
                     text = update.chapterName,
-                    maxLines = 1,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = LocalContentColor.current.copy(alpha = textAlpha),
+                    style = CinematicTokens.BodyMediumStyle,
+                    color = titleColor,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
-                    onTextLayout = { textHeight = it.size.height },
-                    modifier = Modifier
-                        .weight(weight = 1f, fill = false),
+                    modifier = Modifier.weight(1f, fill = false),
                 )
-                if (readProgress != null) {
-                    DotSeparatorText()
-                    Text(
-                        text = readProgress,
-                        maxLines = 1,
-                        color = LocalContentColor.current.copy(alpha = DISABLED_ALPHA),
-                        overflow = TextOverflow.Ellipsis,
+            }
+            Text(
+                text = metadataLine,
+                style = CinematicTokens.MetadataStyle.copy(fontFeatureSettings = "tnum"),
+                color = if (!update.read && update.lastPageRead > 0L) CinematicTokens.AccentGoldText else metaColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+
+        if (selectionMode) {
+            Box(
+                modifier = Modifier
+                    .size(22.dp)
+                    .clip(CircleShape)
+                    .then(
+                        if (selected) {
+                            Modifier.background(CinematicTokens.AccentGold)
+                        } else {
+                            Modifier.border(1.5.dp, CinematicTokens.TextSecondary, CircleShape)
+                        },
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (selected) {
+                    Icon(
+                        imageVector = Icons.Filled.Check,
+                        contentDescription = null,
+                        tint = CinematicTokens.OnAccent,
+                        modifier = Modifier.size(14.dp),
                     )
                 }
             }
         }
+    }
+}
 
-
+/**
+ * Distinguishes source-provided publication timestamps from Yakusoku discovery time.
+ * SyncChaptersWithSource populates dateUpload == nowMillis (~dateFetch) when the source
+ * omits publication dates, so only treat dateUpload as a source release timestamp when
+ * it materially precedes discovery time.
+ */
+@Composable
+internal fun formatUpdateTimestampLabel(
+    dateUpload: Long,
+    dateFetch: Long,
+): String? {
+    val hasDistinctPublicationTime = dateUpload > 0L && (dateFetch <= 0L || dateUpload < dateFetch - 60_000L)
+    return when {
+        hasDistinctPublicationTime -> "Published ${relativeDateText(dateUpload.toLocalDate())}"
+        dateFetch > 0L -> "Discovered ${relativeTimeSpanString(dateFetch)}"
+        else -> null
     }
 }

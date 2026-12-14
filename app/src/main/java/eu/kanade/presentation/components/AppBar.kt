@@ -172,6 +172,7 @@ fun AppBarTitle(
     modifier: Modifier = Modifier,
     subtitle: String? = null,
     count: Int = 0,
+    titleStyle: androidx.compose.ui.text.TextStyle? = null,
 ) {
     Column(modifier = modifier) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -179,7 +180,7 @@ fun AppBarTitle(
                 Text(
                     text = it,
                     modifier = Modifier.weight(1f, fill = false).semantics { heading() },
-                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                    style = titleStyle ?: MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )

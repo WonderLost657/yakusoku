@@ -156,7 +156,7 @@ internal fun SettingsMenu(
             SettingsRowDivider()
             SettingsActionRow("Extensions", "Installed providers, repositories and sources", Icons.Outlined.Extension, extensions)
             SettingsRowDivider()
-            SettingsActionRow("Statistics", "Viewing and reading activity", Icons.Outlined.BarChart, statistics)
+            SettingsActionRow("Statistics", "Anime viewing patterns and playback activity", Icons.Outlined.BarChart, statistics)
             library?.let {
                 SettingsRowDivider()
                 SettingsActionRow("Library", "Categories and library updates", Icons.Outlined.VideoLibrary, it)

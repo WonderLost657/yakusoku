@@ -71,5 +71,6 @@ class MangaUpdatesRepositoryImpl(
             url = thumbnailUrl,
             lastModified = coverLastModified,
         ),
+        dateUpload = dateUpload,
     )
 }

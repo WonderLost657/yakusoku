@@ -95,6 +95,16 @@ private fun LibraryRegularToolbar(
                     style = CinematicTokens.ScreenHeadingStyle,
                     color = CinematicTokens.TextPrimary,
                 )
+                title.numberOfEntries?.let { count ->
+                    Text(
+                        text = count.toString(),
+                        maxLines = 1,
+                        style = CinematicTokens.BodyMediumStyle.copy(
+                            color = CinematicTokens.TextSecondary,
+                            fontFeatureSettings = "tnum",
+                        ),
+                    )
+                }
             }
         },
         searchQuery = searchQuery,

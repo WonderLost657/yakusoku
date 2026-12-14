@@ -476,10 +476,16 @@ object HomeScreen : Screen() {
     private fun NavigationIconItem(tab: eu.kanade.presentation.util.Tab) {
         BadgedBox(
             badge = {
-                if (AnimeLibraryTab::class.isInstance(tab)) {
+                if (AnimeLibraryTab::class.isInstance(tab) || MangaUpdatesTab::class.isInstance(tab)) {
+                    val isMangaUpdates = MangaUpdatesTab::class.isInstance(tab)
                     val count by produceState(initialValue = 0) {
                         val pref = Injekt.get<LibraryPreferences>()
-                        pref.newAnimeUpdatesCount().changes().collectLatest {
+                        val flow = if (isMangaUpdates) {
+                            pref.newMangaUpdatesCount().changes()
+                        } else {
+                            pref.newAnimeUpdatesCount().changes()
+                        }
+                        flow.collectLatest {
                             value = if (pref.newShowUpdatesCount().get()) it else 0
                         }
                     }

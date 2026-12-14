@@ -15,6 +15,7 @@ import cafe.adriel.voyager.navigator.currentOrThrow
 import eu.kanade.presentation.more.settings.screen.SettingsAppearanceScreen
 import eu.kanade.presentation.more.settings.screen.SettingsDataScreen
 import eu.kanade.presentation.more.settings.screen.SettingsMainScreen
+import eu.kanade.presentation.more.settings.screen.SettingsReaderScreen
 import eu.kanade.presentation.more.settings.screen.SettingsTrackingScreen
 import eu.kanade.presentation.more.settings.screen.about.AboutScreen
 import eu.kanade.presentation.util.DefaultNavigatorScreenTransition
@@ -39,6 +40,7 @@ class SettingsScreen(
                     Destination.DataAndStorage.id -> SettingsDataScreen
                     Destination.Tracking.id -> SettingsTrackingScreen
                     Destination.Extensions.id -> eu.kanade.tachiyomi.ui.browse.anime.extension.ExtensionHubScreen()
+                    Destination.Reader.id -> SettingsReaderScreen
                     else -> SettingsMainScreen
                 },
                 content = {
@@ -61,6 +63,7 @@ class SettingsScreen(
                     Destination.DataAndStorage.id -> SettingsDataScreen
                     Destination.Tracking.id -> SettingsTrackingScreen
                     Destination.Extensions.id -> eu.kanade.tachiyomi.ui.browse.anime.extension.ExtensionHubScreen()
+                    Destination.Reader.id -> SettingsReaderScreen
                     else -> SettingsAppearanceScreen
                 },
             ) {
@@ -85,5 +88,6 @@ class SettingsScreen(
         data object DataAndStorage : Destination(1)
         data object Tracking : Destination(2)
         data object Extensions : Destination(3)
+        data object Reader : Destination(4)
     }
 }

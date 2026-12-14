@@ -10,8 +10,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastAny
 import eu.kanade.presentation.library.components.EntryListItem
 import eu.kanade.presentation.library.components.GlobalSearchItem
-import eu.kanade.presentation.library.components.LanguageBadge
-import eu.kanade.presentation.library.components.UnviewedBadge
 import eu.kanade.tachiyomi.ui.library.manga.MangaLibraryItem
 import tachiyomi.domain.entries.manga.model.MangaCover
 import tachiyomi.domain.library.manga.LibraryManga
@@ -47,12 +45,16 @@ internal fun MangaLibraryList(
 
         items(
             items = items,
+            key = { it.libraryManga.id },
             contentType = { "manga_library_list_item" },
         ) { libraryItem ->
             val manga = libraryItem.libraryManga.manga
+            val inSelectionMode = selection.isNotEmpty()
             EntryListItem(
                 isSelected = selection.fastAny { it.id == libraryItem.libraryManga.id },
+                inSelectionMode = inSelectionMode,
                 title = manga.title,
+                subtitle = formatMangaLibrarySubtitle(libraryItem, includeBookmarks = true),
                 coverData = MangaCover(
                     mangaId = manga.id,
                     sourceId = manga.source,
@@ -60,16 +62,10 @@ internal fun MangaLibraryList(
                     url = manga.thumbnailUrl,
                     lastModified = manga.coverLastModified,
                 ),
-                badge = {
-                    UnviewedBadge(count = libraryItem.unreadCount)
-                    LanguageBadge(
-                        isLocal = libraryItem.isLocal,
-                        sourceLanguage = libraryItem.sourceLanguage,
-                    )
-                },
+                badge = {},
                 onLongClick = { onLongClick(libraryItem.libraryManga) },
                 onClick = { onClick(libraryItem.libraryManga) },
-                onClickContinueViewing = if (onClickContinueReading != null && libraryItem.unreadCount > 0) {
+                onClickContinueViewing = if (!inSelectionMode && onClickContinueReading != null && libraryItem.libraryManga.unreadCount > 0) {
                     { onClickContinueReading(libraryItem.libraryManga) }
                 } else {
                     null

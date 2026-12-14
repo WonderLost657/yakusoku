@@ -1,19 +1,26 @@
 package eu.kanade.presentation.more.settings
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEachIndexed
 import eu.kanade.presentation.more.settings.screen.SearchableSettings
 import eu.kanade.presentation.more.settings.widget.PreferenceGroupHeader
 import kotlinx.coroutines.delay
+import mihon.core.designsystem.utils.recommendedContentMaxWidth
 import tachiyomi.presentation.core.components.ScrollbarLazyColumn
 import kotlin.time.Duration.Companion.seconds
 
@@ -41,41 +48,49 @@ fun PreferenceScreen(
         }
     }
 
-    ScrollbarLazyColumn(
-        modifier = modifier,
-        state = state,
-        contentPadding = contentPadding,
+    val maxWidth = recommendedContentMaxWidth()
+    Box(
+        modifier = modifier.fillMaxSize(),
+        contentAlignment = Alignment.TopCenter,
     ) {
-        items.fastForEachIndexed { i, preference ->
-            when (preference) {
-                // Create Preference Group
-                is Preference.PreferenceGroup -> {
-                    if (!preference.enabled) return@fastForEachIndexed
+        ScrollbarLazyColumn(
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(if (maxWidth != Dp.Unspecified) Modifier.widthIn(max = maxWidth) else Modifier),
+            state = state,
+            contentPadding = contentPadding,
+        ) {
+            items.fastForEachIndexed { i, preference ->
+                when (preference) {
+                    // Create Preference Group
+                    is Preference.PreferenceGroup -> {
+                        if (!preference.enabled) return@fastForEachIndexed
 
-                    item {
-                        Column {
-                            PreferenceGroupHeader(title = preference.title)
+                        item {
+                            Column {
+                                PreferenceGroupHeader(title = preference.title)
+                            }
+                        }
+                        items(preference.preferenceItems) { item ->
+                            PreferenceItem(
+                                item = item,
+                                highlightKey = highlightKey,
+                            )
+                        }
+                        item {
+                            if (i < items.lastIndex) {
+                                Spacer(modifier = Modifier.height(12.dp))
+                            }
                         }
                     }
-                    items(preference.preferenceItems) { item ->
+
+                    // Create Preference Item
+                    is Preference.PreferenceItem<*> -> item {
                         PreferenceItem(
-                            item = item,
+                            item = preference,
                             highlightKey = highlightKey,
                         )
                     }
-                    item {
-                        if (i < items.lastIndex) {
-                            Spacer(modifier = Modifier.height(12.dp))
-                        }
-                    }
-                }
-
-                // Create Preference Item
-                is Preference.PreferenceItem<*> -> item {
-                    PreferenceItem(
-                        item = preference,
-                        highlightKey = highlightKey,
-                    )
                 }
             }
         }

@@ -1,6 +1,7 @@
 package eu.kanade.presentation.library.manga
 
 import android.content.res.Configuration
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -11,6 +12,10 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
+import androidx.compose.material.icons.outlined.FilterAltOff
+import androidx.compose.material.icons.outlined.SearchOff
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -21,11 +26,12 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import eu.kanade.core.preference.PreferenceMutableState
 import eu.kanade.presentation.library.components.GlobalSearchItem
+import eu.kanade.presentation.theme.CinematicEmptyState
 import eu.kanade.tachiyomi.ui.library.manga.MangaLibraryItem
 import tachiyomi.domain.library.manga.LibraryManga
 import tachiyomi.domain.library.model.LibraryDisplayMode
 import tachiyomi.i18n.MR
-import tachiyomi.presentation.core.screens.EmptyScreen
+import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.util.plus
 
 @Composable
@@ -36,6 +42,7 @@ fun MangaLibraryPager(
     selectedManga: List<LibraryManga>,
     searchQuery: String?,
     onGlobalSearchClicked: () -> Unit,
+    onClearFilters: (() -> Unit)? = null,
     getDisplayMode: (Int) -> PreferenceMutableState<LibraryDisplayMode>,
     getColumnsForOrientation: (Boolean) -> PreferenceMutableState<Int>,
     getLibraryForPage: (Int) -> List<MangaLibraryItem>,
@@ -64,6 +71,7 @@ fun MangaLibraryPager(
                     hasActiveFilters = hasActiveFilters,
                     contentPadding = contentPadding,
                     onGlobalSearchClicked = onGlobalSearchClicked,
+                    onClearFilters = onClearFilters,
                 )
                 return@HorizontalPager
             }
@@ -128,11 +136,23 @@ private fun LibraryPagerEmptyScreen(
     hasActiveFilters: Boolean,
     contentPadding: PaddingValues,
     onGlobalSearchClicked: () -> Unit,
+    onClearFilters: (() -> Unit)?,
 ) {
-    val msg = when {
-        !searchQuery.isNullOrEmpty() -> MR.strings.no_results_found
+    val hasQuery = !searchQuery.isNullOrEmpty()
+    val titleRes = when {
+        hasQuery -> MR.strings.no_results_found
         hasActiveFilters -> MR.strings.error_no_match
         else -> MR.strings.information_no_manga_category
+    }
+    val subtitle = when {
+        hasQuery -> "No titles in this category matched \"$searchQuery\"."
+        hasActiveFilters -> "Active library filters hid all titles in this category."
+        else -> "Assign manga to this category from a title's details screen or bulk selection."
+    }
+    val icon = when {
+        hasQuery -> Icons.Outlined.SearchOff
+        hasActiveFilters -> Icons.Outlined.FilterAltOff
+        else -> Icons.AutoMirrored.Outlined.MenuBook
     }
 
     Column(
@@ -141,19 +161,33 @@ private fun LibraryPagerEmptyScreen(
             .fillMaxSize()
             .verticalScroll(rememberScrollState()),
     ) {
-        if (!searchQuery.isNullOrEmpty()) {
+        if (hasQuery) {
             GlobalSearchItem(
                 modifier = Modifier
                     .fillMaxWidth()
                     .align(Alignment.CenterHorizontally),
-                searchQuery = searchQuery,
+                searchQuery = searchQuery!!,
                 onClick = onGlobalSearchClicked,
             )
         }
 
-        EmptyScreen(
-            stringRes = msg,
-            modifier = Modifier.weight(1f),
-        )
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth(),
+            contentAlignment = Alignment.Center,
+        ) {
+            CinematicEmptyState(
+                title = stringResource(titleRes),
+                subtitle = subtitle,
+                icon = icon,
+                actionText = if (!hasQuery && hasActiveFilters && onClearFilters != null) {
+                    "Clear filters"
+                } else {
+                    null
+                },
+                onActionClick = onClearFilters,
+            )
+        }
     }
 }

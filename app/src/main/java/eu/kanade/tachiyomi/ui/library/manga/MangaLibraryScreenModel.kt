@@ -373,6 +373,8 @@ class MangaLibraryScreenModel(
                         } else {
                             ""
                         },
+                        showUnreadBadge = prefs.unreadBadge,
+                        sourceManager = sourceManager,
                     )
                 }
                 .groupBy { it.libraryManga.category }
@@ -663,6 +665,17 @@ class MangaLibraryScreenModel(
 
     fun search(query: String?) {
         mutableState.update { it.copy(searchQuery = query) }
+    }
+
+    fun clearFilters() {
+        libraryPreferences.filterUnread().set(TriState.DISABLED)
+        libraryPreferences.filterStartedManga().set(TriState.DISABLED)
+        libraryPreferences.filterBookmarkedManga().set(TriState.DISABLED)
+        libraryPreferences.filterCompletedManga().set(TriState.DISABLED)
+        libraryPreferences.mangaFilterIntervalCustom().set(TriState.DISABLED)
+        trackerManager.loggedInTrackers().forEach { tracker ->
+            libraryPreferences.filterTrackedManga(tracker.id.toInt()).set(TriState.DISABLED)
+        }
     }
 
     fun openChangeCategoryDialog() {

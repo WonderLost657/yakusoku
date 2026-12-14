@@ -20,6 +20,7 @@ class MangaReadingHistoryScreen : Screen() {
             tabs = persistentListOf(mangaHistoryTab(context, fromMore = true)),
             searchQuery = model.query.collectAsState().value,
             onChangeSearchQuery = model::search,
+            useScreenHeadingTitle = true,
         )
     }
 }

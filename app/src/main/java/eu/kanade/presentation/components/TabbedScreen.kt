@@ -21,9 +21,11 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import dev.icerock.moko.resources.StringResource
+import eu.kanade.presentation.theme.CinematicTokens
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.launch
@@ -40,11 +42,13 @@ fun TabbedScreen(
     scrollable: Boolean = false,
     searchQuery: String? = null,
     onChangeSearchQuery: (String?) -> Unit = {},
+    useScreenHeadingTitle: Boolean = false,
 ) {
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
 
     Scaffold(
+        containerColor = CinematicTokens.Canvas,
         topBar = {
             if (titleRes != null) {
                 val tab = tabs[state.currentPage]
@@ -57,6 +61,11 @@ fun TabbedScreen(
                             modifier = modifier,
                             null,
                             tab.numberTitle,
+                            titleStyle = if (useScreenHeadingTitle) {
+                                CinematicTokens.ScreenHeadingStyle.copy(color = CinematicTokens.TextPrimary)
+                            } else {
+                                null
+                            },
                         )
                     },
                     searchEnabled = searchEnabled,
