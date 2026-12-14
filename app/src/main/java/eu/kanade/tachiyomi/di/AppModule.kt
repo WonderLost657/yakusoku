@@ -86,7 +86,7 @@ class AppModule(val app: Application, private val profile: eu.kanade.tachiyomi.d
     override fun InjektRegistrar.registerInjectables() {
         addSingleton(app)
         addSingleton(profile)
-        addSingletonFactory { eu.kanade.tachiyomi.data.ytie.ReadingStore(get(), profile, get(), get(), get()) }
+        addSingletonFactory { eu.kanade.tachiyomi.data.ytie.ReadingStore(get(), profile, get(), get(), get(), get(), get()) }
 
         val sqlDriverManga = AndroidSqliteDriver(
             schema = Database.Schema,
@@ -485,6 +485,7 @@ class AppModule(val app: Application, private val profile: eu.kanade.tachiyomi.d
         addSingletonFactory { eu.kanade.tachiyomi.data.tasterank.TasteRankRecommendationCache() }
         addSingletonFactory {
             eu.kanade.tachiyomi.data.tasterank.TasteRankCoordinator(
+                readingStore = { get() },
                 tasteRankEngine = get(),
                 candidateNormalizer = get(),
                 tasteFusionEngine = get(),

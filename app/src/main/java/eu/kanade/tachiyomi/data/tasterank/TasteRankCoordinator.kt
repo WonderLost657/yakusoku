@@ -88,6 +88,7 @@ class TasteRankCoordinator(
     private val cache: TasteRankRecommendationCache = TasteRankRecommendationCache(),
     private val computeDispatcher: CoroutineDispatcher = Dispatchers.Default,
     private val nowUtcMs: () -> Long = System::currentTimeMillis,
+    private val readingStore: (() -> eu.kanade.tachiyomi.data.ytie.ReadingStore)? = null,
 ) {
 
     @Volatile
@@ -175,7 +176,7 @@ class TasteRankCoordinator(
             }
             val storedExplicit = runCatching { tasteFusionRepository?.getExplicitPreferences() }.getOrNull()
                 ?: ExplicitTastePreferences()
-            val effectiveProfile = buildEffectiveProfile(
+            val directProfile = buildEffectiveProfile(
                 storedProfile = storedProfile,
                 storedExplicit = storedExplicit,
                 library = library,
@@ -186,6 +187,10 @@ class TasteRankCoordinator(
                 feedback = feedback,
                 remoteModels = remoteModels,
             )
+
+            val effectiveProfile = if (ytiePreferences?.transfer()?.get() == true) {
+                readingStore?.invoke()?.project(directProfile)?.profile ?: directProfile
+            } else directProfile
 
             val langMode = resolveLanguageMode(effectiveProfile)
             val unknownLangPolicy = runCatching {
