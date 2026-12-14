@@ -68,6 +68,7 @@ sealed class MangaExtension {
         override val versionCode: Long,
         override val libVersion: Double,
         val signatureHash: String,
+        val installedAt: Long = 0,
         override val lang: String? = null,
         override val isNsfw: Boolean = false,
     ) : MangaExtension()

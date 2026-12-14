@@ -18,7 +18,7 @@ class GetEnabledMangaSources(
     fun subscribe(): Flow<List<Source>> {
         return combine(
             preferences.pinnedMangaSources().changes(),
-            preferences.enabledLanguages().changes(),
+            preferences.mangaLanguages().changes(),
             combine(
                 preferences.disabledMangaSources().changes(),
                 preferences.lastUsedMangaSource().changes(),

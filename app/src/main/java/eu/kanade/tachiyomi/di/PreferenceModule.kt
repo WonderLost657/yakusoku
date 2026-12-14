@@ -8,6 +8,7 @@ import eu.kanade.domain.track.service.TrackPreferences
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.tachiyomi.core.security.SecurityPreferences
 import eu.kanade.tachiyomi.network.NetworkPreferences
+import eu.kanade.tachiyomi.source.MangaSourcePreferenceScope
 import eu.kanade.tachiyomi.ui.player.settings.AdvancedPlayerPreferences
 import eu.kanade.tachiyomi.ui.player.settings.AudioPreferences
 import eu.kanade.tachiyomi.ui.player.settings.DecoderPreferences
@@ -30,6 +31,7 @@ import uy.kohesive.injekt.api.get
 
 class PreferenceModule(val app: Application, private val profile: eu.kanade.tachiyomi.data.profile.LocalProfileStore = eu.kanade.tachiyomi.data.profile.LocalProfileStore(app)) : InjektModule {
     override fun InjektRegistrar.registerInjectables() {
+        addSingletonFactory { MangaSourcePreferenceScope(profile.active.slot) }
         addSingletonFactory<PreferenceStore> {
             val name = profile.active.preferenceName
             if (name == null) AndroidPreferenceStore(app) else AndroidPreferenceStore(app, app.getSharedPreferences(name, android.content.Context.MODE_PRIVATE))

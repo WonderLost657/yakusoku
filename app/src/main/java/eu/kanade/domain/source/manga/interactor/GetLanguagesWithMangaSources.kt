@@ -15,7 +15,7 @@ class GetLanguagesWithMangaSources(
 
     fun subscribe(): Flow<SortedMap<String, List<Source>>> {
         return combine(
-            preferences.enabledLanguages().changes(),
+            preferences.mangaLanguages().changes(),
             preferences.disabledMangaSources().changes(),
             repository.getMangaSources(),
         ) { enabledLanguage, disabledSource, sources ->

@@ -54,19 +54,20 @@ class AndroidMangaSourceManager(
 
     override fun get(sourceKey: Long): MangaSource? {
         if (sourceKey == LocalMangaSource.ID) return local
-        return getOnlineSources().find { it.id == sourceKey }
+        return getCatalogueSources().find { it.id == sourceKey }
     }
 
     override fun getOrStub(sourceKey: Long) = get(sourceKey) ?: stubs.getOrPut(sourceKey) {
         runBlocking { sourceRepository.getStubMangaSource(sourceKey) } ?: StubMangaSource(sourceKey, "", "")
     }
 
-    override fun getOnlineSources(): List<HttpSource> {
+    override fun getOnlineSources() = getCatalogueSources().filterIsInstance<HttpSource>()
+
+    override fun getCatalogueSources(): List<CatalogueSource> {
         extensionManager.start()
-        return installed.value.flatMap { it.sources }.filterIsInstance<HttpSource>()
+        return listOf(local) + installed.value.flatMap { it.sources }.filterIsInstance<CatalogueSource>()
             .filterNot { it.id.toString() in disabled.get() }
     }
 
-    override fun getCatalogueSources() = listOf(local) + getOnlineSources()
     override fun getStubSources() = stubs.values.filter { get(it.id) == null }
 }
