@@ -376,7 +376,7 @@ class DomainModule : InjektModule {
         addFactory { ToggleMangaSource(get()) }
         addFactory { ToggleMangaSourcePin(get()) }
         addFactory { TrustAnimeExtension(get(), get()) }
-        addFactory { TrustMangaExtension(get(), get()) }
+        addFactory { TrustMangaExtension(get()) }
 
         addFactory { ExtensionRepoService(get(), get()) }
 

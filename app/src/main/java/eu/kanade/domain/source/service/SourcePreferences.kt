@@ -29,6 +29,12 @@ class SourcePreferences(
 
     fun mangaSearchFilterState() = preferenceStore.getBoolean(Preference.appStateKey("manga_has_results"), false)
 
+    fun mangaApproval() = preferenceStore.getString(Preference.appStateKey("manga_apk_approval"), "")
+
+    fun mangaExtensionEnabled() = preferenceStore.getBoolean(Preference.appStateKey("manga_apk_enabled"), true)
+
+    fun mangaLanguages() = preferenceStore.getStringSet("manga_languages", enabledLanguages().get())
+
     fun enabledLanguages() = preferenceStore.getStringSet(
         "source_languages",
         LocaleHelper.getDefaultEnabledLanguages(),
