@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Checkbox
 import androidx.compose.runtime.Composable
+import tachiyomi.source.local.entries.manga.LocalMangaSource
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import eu.kanade.presentation.browse.manga.components.BaseMangaSourceItem
@@ -63,8 +64,9 @@ private fun SourcesFilterContent(
         contentPadding = contentPadding,
     ) {
         state.items.forEach { (language, sources) ->
-            val enabled = language in state.enabledLanguages
-            item(
+            val localOnly = sources.all { it.id == LocalMangaSource.ID }
+            val enabled = localOnly || language in state.enabledLanguages
+            if (!localOnly) item(
                 key = language,
                 contentType = "source-filter-header",
             ) {

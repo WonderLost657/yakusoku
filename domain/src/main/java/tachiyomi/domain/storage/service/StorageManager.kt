@@ -18,8 +18,10 @@ import kotlinx.coroutines.flow.shareIn
 class StorageManager(
     private val context: Context,
     storagePreferences: StoragePreferences,
+    val mangaProfile: String? = null,
 ) {
 
+    private val localMangaPath = mangaProfile?.let { "local_$it" } ?: LOCAL_SOURCE_PATH
     private val scope = CoroutineScope(Dispatchers.IO)
 
     private var baseDir: UniFile? = getBaseDir(storagePreferences.baseStorageDirectory().get())
@@ -36,7 +38,7 @@ class StorageManager(
                 baseDir = getBaseDir(uri)
                 baseDir?.let { parent ->
                     parent.createDirectory(AUTOMATIC_BACKUPS_PATH)
-                    parent.createDirectory(LOCAL_SOURCE_PATH)
+                    parent.createDirectory(localMangaPath)
                     parent.createDirectory(LOCAL_ANIMESOURCE_PATH)
                     parent.createDirectory(DOWNLOADS_PATH).also {
                         DiskUtil.createNoMediaFile(it, context)
@@ -66,8 +68,12 @@ class StorageManager(
         return baseDir?.createDirectory(DOWNLOADS_PATH)
     }
 
+    // Only the original slot owns the pre-profile chapter directory.
+    fun getMangaDownloadsDirectory(): UniFile? =
+        if (mangaProfile == null) getDownloadsDirectory() else null
+
     fun getLocalMangaSourceDirectory(): UniFile? {
-        return baseDir?.createDirectory(LOCAL_SOURCE_PATH)
+        return baseDir?.createDirectory(localMangaPath)
     }
 
     fun getLocalAnimeSourceDirectory(): UniFile? {

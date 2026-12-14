@@ -276,20 +276,6 @@ class MangaLibraryUpdateNotifier(
                     Notifications.ID_NEW_CHAPTERS,
                 ),
             )
-            // Download chapters action
-            // Only add the action when chapters is within threshold
-            if (chapters.size <= MangaDownloader.CHAPTERS_PER_SOURCE_QUEUE_WARNING_THRESHOLD) {
-                addAction(
-                    android.R.drawable.stat_sys_download_done,
-                    context.stringResource(MR.strings.action_download),
-                    NotificationReceiver.downloadChaptersPendingBroadcast(
-                        context,
-                        manga,
-                        chapters,
-                        Notifications.ID_NEW_CHAPTERS,
-                    ),
-                )
-            }
         }.build()
     }
 
@@ -377,7 +363,7 @@ class MangaLibraryUpdateNotifier(
     private fun getNotificationIntent(): PendingIntent {
         val intent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
-            action = Constants.SHORTCUT_UPDATES
+            action = Constants.SHORTCUT_MANGA_UPDATES
         }
         return PendingIntent.getActivity(
             context,

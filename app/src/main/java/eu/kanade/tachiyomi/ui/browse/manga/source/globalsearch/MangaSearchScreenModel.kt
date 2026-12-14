@@ -1,6 +1,7 @@
 package eu.kanade.tachiyomi.ui.browse.manga.source.globalsearch
 
 import androidx.compose.runtime.Composable
+import tachiyomi.source.local.entries.manga.LocalMangaSource
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.produceState
 import cafe.adriel.voyager.core.model.StateScreenModel
@@ -65,7 +66,7 @@ abstract class MangaSearchScreenModel(
 
     init {
         screenModelScope.launch {
-            preferences.globalSearchFilterState().changes().collectLatest { state ->
+            preferences.mangaSearchFilterState().changes().collectLatest { state ->
                 mutableState.update { it.copy(onlyShowHasResults = state) }
             }
         }
@@ -84,7 +85,7 @@ abstract class MangaSearchScreenModel(
 
     open fun getEnabledSources(): List<CatalogueSource> {
         return sourceManager.getCatalogueSources()
-            .filter { it.lang in enabledLanguages && "${it.id}" !in disabledSources }
+            .filter { (it.id == LocalMangaSource.ID || it.lang in enabledLanguages) && "${it.id}" !in disabledSources }
             .sortedWith(
                 compareBy(
                     { "${it.id}" !in pinnedSources },
@@ -118,7 +119,7 @@ abstract class MangaSearchScreenModel(
     }
 
     fun toggleFilterResults() {
-        preferences.globalSearchFilterState().toggle()
+        preferences.mangaSearchFilterState().toggle()
     }
 
     fun search() {

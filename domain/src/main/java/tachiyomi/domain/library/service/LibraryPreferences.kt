@@ -22,6 +22,21 @@ class LibraryPreferences(
         LibraryDisplayMode.Serializer::deserialize,
     )
 
+    fun mangaDisplayMode() = preferenceStore.getObject(
+        "pref_display_mode_manga_library",
+        LibraryDisplayMode.default,
+        LibraryDisplayMode.Serializer::serialize,
+        LibraryDisplayMode.Serializer::deserialize,
+    )
+
+    fun mangaCategoryTabs() = preferenceStore.getBoolean("manga_display_category_tabs", true)
+    fun mangaCategoryNumberOfItems() = preferenceStore.getBoolean("manga_display_number_of_items", false)
+    fun mangaContinueButton() = preferenceStore.getBoolean("manga_display_continue_button", false)
+    fun mangaUnreadBadge() = preferenceStore.getBoolean("manga_display_unread_badge", true)
+    fun mangaLocalBadge() = preferenceStore.getBoolean("manga_display_local_badge", true)
+    fun mangaLanguageBadge() = preferenceStore.getBoolean("manga_display_language_badge", false)
+    fun mangaFilterIntervalCustom() = preferenceStore.getEnum("manga_filter_interval_custom", TriState.DISABLED)
+
     fun mangaSortingMode() = preferenceStore.getObject(
         "library_sorting_mode",
         MangaLibrarySort.default,
@@ -36,6 +51,7 @@ class LibraryPreferences(
         AnimeLibrarySort.Serializer::deserialize,
     )
 
+    fun mangaLastUpdatedTimestamp() = preferenceStore.getLong(Preference.appStateKey("manga_update_last_timestamp"), 0L)
     fun lastUpdatedTimestamp() = preferenceStore.getLong(Preference.appStateKey("library_update_last_timestamp"), 0L)
     fun autoUpdateInterval() = preferenceStore.getInt("pref_library_update_interval_key", 0)
 

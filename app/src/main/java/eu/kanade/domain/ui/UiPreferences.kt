@@ -14,6 +14,8 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.Locale
 
+enum class MediaMode { ANIME, MANGA }
+
 class UiPreferences(
     private val preferenceStore: PreferenceStore,
 ) {
@@ -32,6 +34,8 @@ class UiPreferences(
     fun dateFormat() = preferenceStore.getString("app_date_format", "")
 
     fun tabletUiMode() = preferenceStore.getEnum("tablet_ui_mode", TabletUiMode.AUTOMATIC)
+
+    fun mediaMode() = preferenceStore.getEnum("media_mode", MediaMode.ANIME)
 
     fun startScreen() = preferenceStore.getEnum("start_screen", StartScreen.HOME)
 

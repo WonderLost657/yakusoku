@@ -18,13 +18,14 @@ import uy.kohesive.injekt.api.get
 class MangaDownloadPendingDeleter(
     context: Context,
     private val json: Json = Injekt.get(),
+    profile: String? = null,
 ) {
 
     /**
      * Preferences used to store the list of chapters to delete.
      */
     private val preferences = context.getSharedPreferences(
-        "chapters_to_delete",
+        profile?.let { "chapters_to_delete_$it" } ?: "chapters_to_delete",
         Context.MODE_PRIVATE,
     )
 

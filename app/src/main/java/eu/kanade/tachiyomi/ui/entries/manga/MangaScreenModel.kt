@@ -141,8 +141,11 @@ class MangaScreenModel(
     private val filteredChapters: List<ChapterList.Item>?
         get() = successState?.processedChapters
 
-    val chapterSwipeStartAction = libraryPreferences.swipeChapterEndAction().get()
-    val chapterSwipeEndAction = libraryPreferences.swipeChapterStartAction().get()
+    private fun LibraryPreferences.ChapterSwipeAction.onlineOnly() =
+        if (this == LibraryPreferences.ChapterSwipeAction.Download) LibraryPreferences.ChapterSwipeAction.Disabled else this
+
+    val chapterSwipeStartAction = libraryPreferences.swipeChapterEndAction().get().onlineOnly()
+    val chapterSwipeEndAction = libraryPreferences.swipeChapterStartAction().get().onlineOnly()
     var autoTrackState = trackPreferences.autoUpdateTrackOnMarkRead().get()
 
     private val skipFiltered by readerPreferences.skipFiltered().asState(screenModelScope)

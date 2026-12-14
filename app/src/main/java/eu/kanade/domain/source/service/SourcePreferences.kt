@@ -20,6 +20,15 @@ class SourcePreferences(
         LibraryDisplayMode.Serializer::deserialize,
     )
 
+    fun mangaSourceDisplayMode() = preferenceStore.getObject(
+        "pref_display_mode_manga_catalogue",
+        LibraryDisplayMode.default,
+        LibraryDisplayMode.Serializer::serialize,
+        LibraryDisplayMode.Serializer::deserialize,
+    )
+
+    fun mangaSearchFilterState() = preferenceStore.getBoolean(Preference.appStateKey("manga_has_results"), false)
+
     fun enabledLanguages() = preferenceStore.getStringSet(
         "source_languages",
         LocaleHelper.getDefaultEnabledLanguages(),

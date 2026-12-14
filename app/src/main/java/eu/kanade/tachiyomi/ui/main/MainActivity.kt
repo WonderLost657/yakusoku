@@ -540,9 +540,10 @@ class MainActivity : BaseActivity() {
                 navigator.popUntilRoot()
                 HomeScreen.Tab.AnimeLib(idToOpen)
             }
-            Constants.SHORTCUT_UPDATES -> HomeScreen.Tab.Updates
+            Constants.SHORTCUT_UPDATES -> HomeScreen.Tab.Schedule
+            Constants.SHORTCUT_MANGA_UPDATES -> HomeScreen.Tab.Updates
             Constants.SHORTCUT_HISTORY -> HomeScreen.Tab.AnimeLib()
-            Constants.SHORTCUT_SOURCES -> null
+            Constants.SHORTCUT_SOURCES -> HomeScreen.Tab.Browse()
             Constants.SHORTCUT_ANIMEEXTENSIONS -> null
             Constants.SHORTCUT_EXTENSIONS -> null
             Intent.ACTION_SEARCH, Intent.ACTION_SEND, "com.google.android.gms.actions.SEARCH_ACTION" -> {

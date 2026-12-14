@@ -17,9 +17,9 @@ class GetLanguagesWithMangaSources(
         return combine(
             preferences.enabledLanguages().changes(),
             preferences.disabledMangaSources().changes(),
-            repository.getOnlineMangaSources(),
-        ) { enabledLanguage, disabledSource, onlineSources ->
-            val sortedSources = onlineSources.sortedWith(
+            repository.getMangaSources(),
+        ) { enabledLanguage, disabledSource, sources ->
+            val sortedSources = sources.sortedWith(
                 compareBy<Source> { it.id.toString() in disabledSource }
                     .thenBy(String.CASE_INSENSITIVE_ORDER) { it.name },
             )

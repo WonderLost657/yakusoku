@@ -87,6 +87,7 @@ class MangaDownloader(
     private val xml: XML = Injekt.get(),
     private val getCategories: GetMangaCategories = Injekt.get(),
     private val getMangaTracks: GetMangaTracks = Injekt.get(),
+    profile: String? = null,
     // SY -->
     private val sourcePreferences: SourcePreferences = Injekt.get(),
     // SY <--
@@ -95,7 +96,7 @@ class MangaDownloader(
     /**
      * Store for persisting downloads across restarts.
      */
-    private val store = MangaDownloadStore(context)
+    private val store = MangaDownloadStore(context, profile = profile)
 
     /**
      * Queue where active downloads are kept.

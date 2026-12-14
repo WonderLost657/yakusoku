@@ -8,6 +8,6 @@ class SetMangaDisplayMode(
 ) {
 
     fun await(display: LibraryDisplayMode) {
-        preferences.displayMode().set(display)
+        preferences.mangaDisplayMode().set(display)
     }
 }

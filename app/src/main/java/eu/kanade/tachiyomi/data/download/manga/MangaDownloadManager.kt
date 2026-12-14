@@ -51,7 +51,7 @@ class MangaDownloadManager(
     /**
      * Downloader whose only task is to download chapters.
      */
-    private val downloader = MangaDownloader(context, provider, cache)
+    private val downloader = MangaDownloader(context, provider, cache, profile = storageManager.mangaProfile)
 
     val isRunning: Boolean
         get() = downloader.isRunning
@@ -59,7 +59,7 @@ class MangaDownloadManager(
     /**
      * Queue to delay the deletion of a list of chapters until triggered.
      */
-    private val pendingDeleter = MangaDownloadPendingDeleter(context)
+    private val pendingDeleter = MangaDownloadPendingDeleter(context, profile = storageManager.mangaProfile)
 
     val queueState
         get() = downloader.queueState

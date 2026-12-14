@@ -203,7 +203,7 @@ class AppModule(val app: Application, private val profile: eu.kanade.tachiyomi.d
             ProtoBuf
         }
 
-        addSingletonFactory { ChapterCache(app, get()) }
+        addSingletonFactory { ChapterCache(app, get(), profile.active.slot) }
 
         addSingletonFactory { MangaCoverCache(app, profile.active.preferenceName) }
         addSingletonFactory { AnimeCoverCache(app, profile.active.preferenceName) }
@@ -246,7 +246,7 @@ class AppModule(val app: Application, private val profile: eu.kanade.tachiyomi.d
         addSingletonFactory { LocalAnimeFetchTypeManager(app, get()) }
         addSingletonFactory { LocalEpisodeThumbnailManager(app, get()) }
 
-        addSingletonFactory { StorageManager(app, get()) }
+        addSingletonFactory { StorageManager(app, get(), profile.active.preferenceName) }
 
         addSingletonFactory { ExternalIntents() }
 
@@ -506,13 +506,11 @@ class AppModule(val app: Application, private val profile: eu.kanade.tachiyomi.d
         ContextCompat.getMainExecutor(app).execute {
             get<NetworkHelper>()
 
-            get<MangaSourceManager>()
             get<AnimeSourceManager>()
 
             get<Database>()
             get<AnimeDatabase>()
 
-            get<MangaDownloadManager>()
             get<AnimeDownloadManager>()
         }
     }

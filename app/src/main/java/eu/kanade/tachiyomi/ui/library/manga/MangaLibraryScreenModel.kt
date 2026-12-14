@@ -132,9 +132,9 @@ class MangaLibraryScreenModel(
         }
 
         combine(
-            libraryPreferences.categoryTabs().changes(),
-            libraryPreferences.categoryNumberOfItems().changes(),
-            libraryPreferences.showContinueViewingButton().changes(),
+            libraryPreferences.mangaCategoryTabs().changes(),
+            libraryPreferences.mangaCategoryNumberOfItems().changes(),
+            libraryPreferences.mangaContinueButton().changes(),
         ) { a, b, c -> arrayOf(a, b, c) }
             .onEach { (showCategoryTabs, showMangaCount, showMangaContinueButton) ->
                 mutableState.update { state ->
@@ -317,9 +317,9 @@ class MangaLibraryScreenModel(
     private fun getLibraryItemPreferencesFlow(): Flow<ItemPreferences> {
         return combine(
             libraryPreferences.downloadBadge().changes(),
-            libraryPreferences.unreadBadge().changes(),
-            libraryPreferences.localBadge().changes(),
-            libraryPreferences.languageBadge().changes(),
+            libraryPreferences.mangaUnreadBadge().changes(),
+            libraryPreferences.mangaLocalBadge().changes(),
+            libraryPreferences.mangaLanguageBadge().changes(),
             libraryPreferences.autoUpdateItemRestrictions().changes(),
 
             preferences.downloadedOnly().changes(),
@@ -328,7 +328,7 @@ class MangaLibraryScreenModel(
             libraryPreferences.filterStartedManga().changes(),
             libraryPreferences.filterBookmarkedManga().changes(),
             libraryPreferences.filterCompletedManga().changes(),
-            libraryPreferences.filterIntervalCustom().changes(),
+            libraryPreferences.mangaFilterIntervalCustom().changes(),
         ) {
             ItemPreferences(
                 downloadBadge = it[0] as Boolean,
@@ -551,7 +551,7 @@ class MangaLibraryScreenModel(
     }
 
     fun getDisplayMode(): PreferenceMutableState<LibraryDisplayMode> {
-        return libraryPreferences.displayMode().asState(screenModelScope)
+        return libraryPreferences.mangaDisplayMode().asState(screenModelScope)
     }
 
     fun getColumnsPreferenceForCurrentOrientation(isLandscape: Boolean): PreferenceMutableState<Int> {

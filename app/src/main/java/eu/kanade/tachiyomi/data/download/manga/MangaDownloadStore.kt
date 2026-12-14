@@ -24,12 +24,13 @@ class MangaDownloadStore(
     private val json: Json = Injekt.get(),
     private val getManga: GetManga = Injekt.get(),
     private val getChapter: GetChapter = Injekt.get(),
+    profile: String? = null,
 ) {
 
     /**
      * Preference file where active downloads are stored.
      */
-    private val preferences = context.getSharedPreferences("active_downloads", Context.MODE_PRIVATE)
+    private val preferences = context.getSharedPreferences(profile?.let { "active_downloads_$it" } ?: "active_downloads", Context.MODE_PRIVATE)
 
     /**
      * Counter used to keep the queue order.

@@ -29,11 +29,12 @@ import java.io.IOException
 class ChapterCache(
     private val context: Context,
     private val json: Json,
+    profileSlot: String,
 ) {
 
     /** Cache class used for cache management. */
     private val diskCache = DiskLruCache.open(
-        File(context.cacheDir, "chapter_disk_cache"),
+        File(context.cacheDir, "chapter_disk_cache_$profileSlot"),
         PARAMETER_APP_VERSION,
         PARAMETER_VALUE_COUNT,
         PARAMETER_CACHE_SIZE,
@@ -195,7 +196,7 @@ class ChapterCache(
     }
 
     private fun getKey(chapter: Chapter): String {
-        return "${chapter.mangaId}${chapter.url}"
+        return "${chapter.mangaId}:${chapter.url}"
     }
 }
 

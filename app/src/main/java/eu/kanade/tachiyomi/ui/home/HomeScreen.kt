@@ -1,6 +1,14 @@
 package eu.kanade.tachiyomi.ui.home
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import cafe.adriel.voyager.navigator.tab.Tab as VoyagerTab
+import eu.kanade.domain.ui.MediaMode
+import eu.kanade.tachiyomi.ui.entries.manga.MangaScreen
+import eu.kanade.tachiyomi.ui.library.manga.MangaLibraryTab
+import tachiyomi.i18n.aniyomi.AYMR
+import tachiyomi.presentation.core.i18n.stringResource
 import androidx.compose.runtime.collectAsState
 import eu.kanade.presentation.theme.cinematicPressFeedback
 import androidx.compose.animation.AnimatedContent
@@ -120,8 +128,6 @@ object HomeScreen : Screen() {
     private const val TAB_NAVIGATOR_KEY = "HomeTabs"
 
     private val uiPreferences: UiPreferences by injectLazy()
-    private val defaultTab get() = uiPreferences.startScreen().get().tab
-    private val moreTab get() = uiPreferences.navStyle().get().moreTab
 
     @Composable
     override fun Content() {
@@ -156,10 +162,8 @@ object HomeScreen : Screen() {
                 },
             )
         }
-        TabNavigator(
-            tab = defaultTab,
-            key = TAB_NAVIGATOR_KEY,
-        ) { tabNavigator ->
+        MediaNavigator(uiPreferences) { tabNavigator, mode, defaultTab, switchTo ->
+            val tabs = if (mode == MediaMode.MANGA) mangaTabs else navStyle.tabs
             val useNavigationRail = isTabletUi() || isExpandedWidthWindow()
             val motionEnabled = cinematicMotionEnabled()
             CompositionLocalProvider(LocalNavigator provides navigator) {
@@ -172,7 +176,8 @@ object HomeScreen : Screen() {
                                     contentColor = CinematicTokens.TextPrimary,
                                     tonalElevation = 0.dp,
                                 ) {
-                                    navStyle.tabs.fastForEach {
+                                    MediaSelector(mode, switchTo, vertical = true)
+                                    tabs.fastForEach {
                                         NavigationRailItem(it)
                                     }
                                 }
@@ -214,17 +219,20 @@ object HomeScreen : Screen() {
                                     },
                                     modifier = Modifier.fillMaxWidth(),
                                 ) {
-                                    YakusokuNavigationBar(
-                                        tabs = navStyle.tabs,
-                                        currentTab = tabNavigator.current,
-                                        onSelectTab = { tab ->
-                                            if (tabNavigator.current::class != tab::class) {
-                                                tabNavigator.current = tab
-                                            } else {
-                                                scope.launch { tab.onReselect(navigator) }
-                                            }
-                                        },
-                                    )
+                                    Column {
+                                        MediaSelector(mode, switchTo)
+                                        YakusokuNavigationBar(
+                                            tabs = tabs,
+                                            currentTab = tabNavigator.current,
+                                            onSelectTab = { tab ->
+                                                if (tabNavigator.current::class != tab::class) {
+                                                    tabNavigator.current = tab
+                                                } else {
+                                                    scope.launch { tab.onReselect(navigator) }
+                                                }
+                                            },
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -235,7 +243,8 @@ object HomeScreen : Screen() {
             val goToStartScreen = {
                 tabNavigator.current = defaultTab
             }
-            LaunchedEffect(tabNavigator.current::class) {
+            LaunchedEffect(mode, tabNavigator.current::class) {
+                if (mode == MediaMode.MANGA) return@LaunchedEffect
                 val context = when (tabNavigator.current) {
                     is HomeTab -> tachiyomi.domain.ytie.model.YtieScreenContext.HOME
                     is SearchTab -> tachiyomi.domain.ytie.model.YtieScreenContext.SEARCH
@@ -243,7 +252,7 @@ object HomeScreen : Screen() {
                     is AnimeLibraryTab -> tachiyomi.domain.ytie.model.YtieScreenContext.LIBRARY
                     is ScheduleTab -> tachiyomi.domain.ytie.model.YtieScreenContext.SCHEDULE
                     is MoreTab -> tachiyomi.domain.ytie.model.YtieScreenContext.MORE
-                    else -> tachiyomi.domain.ytie.model.YtieScreenContext.HOME
+                    else -> return@LaunchedEffect
                 }
                 runCatching {
                     Injekt.get<eu.kanade.tachiyomi.data.ytie.YtieBehaviouralEngine>()
@@ -258,31 +267,95 @@ object HomeScreen : Screen() {
             LaunchedEffect(Unit) {
                 launch {
                     librarySearchEvent.receiveAsFlow().collectLatest {
+                        switchTo(MediaMode.ANIME)
                         tabNavigator.current = SearchTab(initialQuery = it)
                     }
                 }
                 launch {
                     openTabEvent.receiveAsFlow().collectLatest { requestedTab ->
                         val it = requestedTab.withoutLegacyHistory()
+                        when (it) {
+                            is Tab.Library, Tab.Updates -> switchTo(MediaMode.MANGA)
+                            is Tab.Browse -> switchTo(if (it.anime) MediaMode.ANIME else MediaMode.MANGA)
+                            Tab.More -> Unit
+                            else -> switchTo(MediaMode.ANIME)
+                        }
                         tabNavigator.current = when (it) {
                             is Tab.Home -> HomeTab
                             is Tab.Schedule -> ScheduleTab
                             is Tab.Search -> SearchTab(it.query.orEmpty())
                             is Tab.AnimeLib -> AnimeLibraryTab
-                            is Tab.Library -> AnimeLibraryTab
-                            is Tab.Updates -> ScheduleTab
+                            is Tab.Library -> MangaLibraryTab
+                            is Tab.Updates -> MangaUpdatesTab
                             is Tab.History -> AnimeLibraryTab
-                            is Tab.Browse -> DiscoveryTab
+                            is Tab.Browse -> if (it.anime) DiscoveryTab else MangaExploreTab
                             is Tab.Discovery -> DiscoveryTab
                             is Tab.More -> MoreTab
                         }
 
+                        if (it is Tab.Library && it.mangaIdToOpen != null) {
+                            navigator.push(MangaScreen(it.mangaIdToOpen))
+                        }
                         if (it is Tab.AnimeLib && it.animeIdToOpen != null) {
                             navigator.push(AnimeScreen(it.animeIdToOpen))
                         }
                     }
                 }
             }
+        }
+    }
+
+    @Composable
+    internal fun MediaNavigator(
+        preferences: UiPreferences,
+        content: @Composable (TabNavigator, MediaMode, VoyagerTab, (MediaMode) -> Unit) -> Unit,
+    ) {
+        val preference = remember { preferences.mediaMode() }
+        var mode by remember { mutableStateOf(preference.get()) }
+        val animeStart = remember { preferences.startScreen().get().tab }
+        val defaultTab = if (mode == MediaMode.MANGA) MangaHomeTab else animeStart
+        TabNavigator(
+            tab = defaultTab,
+            key = TAB_NAVIGATOR_KEY,
+        ) { tabNavigator ->
+            var anime by rememberSaveable { mutableStateOf<VoyagerTab>(animeStart) }
+            var manga by rememberSaveable { mutableStateOf<VoyagerTab>(MangaHomeTab) }
+            fun switchTo(next: MediaMode) {
+                if (mode == next) return
+                if (mode == MediaMode.ANIME) anime = tabNavigator.current else manga = tabNavigator.current
+                mode = next
+                preference.set(next)
+                tabNavigator.current = if (next == MediaMode.MANGA) manga else anime
+            }
+            content(tabNavigator, mode, defaultTab, ::switchTo)
+        }
+    }
+
+    @Composable
+    internal fun MediaSelector(mode: MediaMode, onSelect: (MediaMode) -> Unit, vertical: Boolean = false) {
+        val choices = @Composable {
+            MediaMode.entries.forEach { choice ->
+                val selected = choice == mode
+                Box(
+                    Modifier.sizeIn(minWidth = 72.dp, minHeight = 48.dp)
+                        .selectable(selected, role = Role.RadioButton, onClick = { onSelect(choice) }),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        stringResource(if (choice == MediaMode.ANIME) AYMR.strings.label_anime else AYMR.strings.label_manga),
+                        color = if (selected) CinematicTokens.AccentGold else CinematicTokens.TextSecondary,
+                        style = CinematicTokens.MetadataStyle,
+                    )
+                }
+            }
+        }
+        if (vertical) {
+            Column(Modifier.selectableGroup()) { choices() }
+        } else {
+            Row(
+                Modifier.fillMaxWidth().background(CinematicTokens.Canvas).selectableGroup(),
+                horizontalArrangement = Arrangement.Center,
+            ) { choices() }
         }
     }
 
