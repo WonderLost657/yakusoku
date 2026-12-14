@@ -6,10 +6,6 @@ _Last updated: 2026-12-14_
 **Yakusoku** combines high-performance native streaming, deterministic franchise graph ordering, instant season switching, an intelligent recommendation engine, and a fluid, cinematic Material3 design.
 
 ## Recent issues
-- [OPEN] #0086 Post-RC Patch 01: Adaptive preferred source selection and YTIE episode sourceId attribution (repaired locally in 14adb88b2; device check open)
-  - Partial attempt: Added `sourceIdOverride` to `contentRefForEpisode`, indexed `MEDIA_LOADED` `DISTINCT playback_session_id` query, `AdaptiveSourceSelector`, non-blocking `AnimeScreenModel` integration, and Personalization toggle; SQLite and unit/UI suites pass.
-- [OPEN] #0085 Post-RC Patch 01: Firebase cold-start profile barrier reset, Google Sign-In fallback, and Firebase AccountEditor actions (repaired locally in 2d695059f; device and production rollout open)
-  - Partial attempt: Fixed cached Firebase principal verification in `LocalProfileGate`, `AuthStateListener` cold-null guard, `GetSignInWithGoogleOption` fallback, Firebase profile/password editing, and `AccountEditor` gating; auth and Compose tests pass, `api.yakusoku.app` rollout still pending.
 - [OPEN] #0084 Stage H D8 8.9.32 warns during Kotlin metadata rewriting in dexBuilderDebug. Check APK and require device smoke testing. (open)
 - [OPEN] #0083 RecommendationCatalogScaleTest latency assertion line 564 failed under loaded full Android suite (open)
   - Partial attempt: Shared eight regexes and deferred root parsing. Same thresholds. Targeted run still failed at 200 candidates, p95 555.642 ms vs 500 ms.
@@ -57,6 +53,7 @@ _Last updated: 2026-12-14_
   - Partial attempt: Require unique exact server and title match; player success callback and settings remain unfinished.
   - Partial attempt: Added MPV file-loaded confirmation and settings; debug build exposed nullable episode ID compile errors.
   - Partial attempt: Added settings and MPV file-loaded persistence; debug build and 12 selector tests pass, device playback unverified.
+- [DONE] #0085 M1: HomeScreen maps retained manga routes to anime destinations. Verify profile isolation before exposing them. (fixed)
 - [DONE] #0082 AuthManager logs Firebase user IDs and restoration error messages. Remove identity details from diagnostics. (fixed)
 - [DONE] #0081 AccountManagerTest late profile response cannot resurrect signed out account failed during full suite (fixed)
 - [DONE] #0080 Full Android suite failed BehaviourSenseIntegrationAndBenchmarkTest historical migration fixture (fixed)
@@ -66,8 +63,7 @@ _Last updated: 2026-12-14_
 - [DONE] #0076 Production Settings accepts development JWT signing default when JWT_SECRET_KEY is omitted (fixed)
 - [DONE] #0075 Second PostgreSQL suite failed feedback RPC after public metadata creation by legacy sync tests. Isolate databases. (fixed)
 - [DONE] #0074 Baseline coalesced checkpoints and selective delete failed in YtieEngineAndStorageTest (fixed)
-- [DONE] #0073 Explore editorial impressions use composition effects. Check viewport and inactive navigation before attribution. (fixed)
-- ...and 58 older fixed issues not shown (`pjm search`, or `get_issue(issue_id)` via MCP)
+- ...and 59 older fixed issues not shown (`pjm search`, or `get_issue(issue_id)` via MCP)
 
 ## Decisions
 - Redesign stream selection as grouped radio rows with plain metadata, preserving stream selection and playback logic. [app/src/main/java/eu/kanade/tachiyomi/ui/player/controls/components/dialogs/StreamSelectorDialog.kt]
@@ -80,9 +76,9 @@ _Last updated: 2026-12-14_
 - Stage B maps Cinematic Noir v2 through explicit semantic roles and additive shape tokens; preserve legacy surface aliases to limit broad screen changes.
 - Continue Watching card opens Anime Details; visible Resume episode button starts playback. Explore labels recommendations by their real ranking context.
 - Stage E keeps a dedicated bottom playback strip and the existing MPV callback paths. MPV reports HUD video height and buffering. Hidden interactive regions release input while the noninteractive scrim fades. [app/src/main/java/eu/kanade/tachiyomi/ui/player/controls/PlayerControls.kt]
+- M1 uses one Voyager navigator, manga history for Home, local catalogue only. Scope local folder and chapter cache by profile. Milestone 5E loader retired.
 
 ## Notes
-- New feature: feat(player): improve playback controls and episode status [app/src/main/java/eu/kanade/tachiyomi/ui/player/controls/BottomLeftPlayerControls.kt]
 - Stage E playback refinement and local source compatibility implemented. API 37 emulator still exhibits Yakusoku startup ANR under load. Native player acceptance and final focused rerun remain open. [docs/design/cinematic-noir-evolution/STAGE_E_REPORT.md]
 - Stage E HUD, selector, panels and local source compatibility implemented. Final 54 focused tests pass; an earlier 92-test broad run passed, with a later intermittent YTIE recovery failure. Native playback remains blocked by emulator startup ANR. [docs/design/cinematic-noir-evolution/STAGE_E_REPORT.md]
 - Stage F in progress: semantic typography, calendar and preference accessibility, shared search, and accurate account status. Native review is unverified; Stage E ANR and intermittent YTIE recovery remain open. [docs/design/cinematic-noir-evolution/STAGE_F_REPORT.md]
@@ -92,7 +88,7 @@ _Last updated: 2026-12-14_
 - New feature: feat(motion,nav): align Stage G motion timings, navigation bar, rail and pointer blocking [app/src/main/java/eu/kanade/presentation/theme/CinematicMotion.kt]
 - New feature: feat(ui): wire stable-ID artwork continuity, dialog consistency and adaptive widths [app/src/main/java/eu/kanade/presentation/entries/anime/AnimeScreen.kt]
 - Stage H debug APK 1cb72b0f9 verified. Domain 272/272, source API 57/57, backend 140/140. App 1126/1131, 2 live skips, 2 fixes verified, timing #0083 unresolved. See STAGE_H_HANDOFF.md. ANR, D8, native MPV, visuals and hosted two-device replay remain open.
-- Post-RC Patch 01 APK `0.18.2.1-8372` (`14adb88b2`, SHA-256 `f8c26c9f...8fb`) verified locally: `:domain` + 15 targeted `:app` suites 387/387 pass; backend 123 passed / 17 skipped; Firebase cold-start/sign-in/editor repaired locally (`2d695059f`); Adaptive Source Selection + YTIE `sourceIdOverride` + setting implemented (`14adb88b2`). See [PATCH_01_REPORT.md](PATCH_01_REPORT.md). Device confirmation and prod rollout remain open.
+- gotcha: Projectmem regenerated #0085 for M1. Patch 01 #0085 and #0086 remain open in RELEASE_ISSUES.md and PATCH_01_REPORT.md. Keep their issue files.
 
 ## Key files
 - `app/src/main/java/eu/kanade/tachiyomi/ui/entries/anime/AnimeScreenModel.kt`
