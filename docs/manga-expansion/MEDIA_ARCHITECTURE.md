@@ -4,7 +4,7 @@ UiPreferences.mediaMode stores ANIME or MANGA in the active profile. Existing in
 
 | Position | Anime | Manga |
 |---|---|---|
-| Home | HomeTab | MangaHomeTab, reading history and resume |
+| Home | HomeTab | MangaHomeTab (`MangaHomeScreenModel`), Continue Reading, local/source collections, and 1-tap `MangaReadingHistoryScreen` |
 | Explore | DiscoveryTab | MangaExploreTab, sources and global search |
 | Library | AnimeLibraryTab | MangaLibraryTab |
 | Fourth | ScheduleTab | MangaUpdatesTab |
@@ -27,3 +27,7 @@ M6 may share normalized genre, theme, language and creator vocabulary. Preserve 
 The Hub switches between separate anime and manga managers. Manga Explore opens its Manga tab. The manga manager starts on first use. The active profile provides repository and package approvals, disabled IDs, pins and languages. Android installs packages device-wide. Source settings managed by the manga API resolve portable manga_source_ID keys within the active slot. See [extension security](MANGA_EXTENSION_SECURITY.md) for limits.
 
 CatalogueSource supplies Explore, source paging and global search. Manga Details and updates reuse the existing chapter repository. ChapterLoader selects HttpPageLoader for HTTP providers and keeps the local directory, archive and EPUB paths. Disabling or losing a package does not delete titles, chapters or progress. No new media identity, recommendation, synchronization or playback event path was added.
+
+## M3 discovery and reader boundaries
+
+`MangaHomeScreenModel` builds Continue Reading locally from `GetMangaHistory`, `GetChapter`, and `GetNextChapters` without anime recommendations or fabricated totals/percentages, and skips online catalogue fetches unless online sources are enabled (`max 3` sources, `Semaphore(2)`, `15 s` timeout). `MangaSearchScreenModel` cancels requests on `screenModelScope` and exposes per-source retry while staying separate from anime search. `ReaderViewModel` fences rapid chapter switches with `chapterLoadGeneration`, preserves current page across reading-mode/orientation switches without overriding incognito isolation, and classifies chapter failures into in-reader `ReaderChapterError` recovery states without invoking MPV or YTIE.

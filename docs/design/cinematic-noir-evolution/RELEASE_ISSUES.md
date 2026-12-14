@@ -41,3 +41,9 @@ These issues carry into Stage H release readiness. Passing a rerun does not clos
 - M2-02 open. No live provider or repository is preapproved. Review origin, signer, content rights, age restrictions, account behavior and the provider's dependencies before authorized live acceptance. Controlled fixtures cannot establish third-party compatibility.
 - M2-03 open. Validate D8 metadata warnings with device testing alongside #0084. Extension code runs in process. Verify restart after revocation and inspect provider-specific storage before release.
 - M1-02, Stage H and Patch 01 remain open as recorded. Project memory reused number 0086 for a manga investigation. Keep the Patch 01 playback attribution issue separate.
+
+## Manga expansion M3
+
+- M3-01 open. Verify M3A Manga Home, Continue Reading routing/totals, Explore filters/pagination retry, Global Search scroll/query retention, and `MangaScreen` CTA transitions on a physical Android device with `LocalMangaSource` and controlled M2 fixture APK. See [M3 handoff](../../manga-expansion/STAGE_M3_HANDOFF.md).
+- M3-02 open. Verify M3B native `ReaderActivity` overlay motion/reduced-motion toggle, 48 dp targets, hidden-overlay touch pass-through, `ReadingModePage` split/invert settings, rapid chapter switching, rotation/process-death restore, TalkBack focus order, and `reader_error` recovery on physical hardware.
+- Upstream bug resolved locally in M3B (`2df9ec37e`): `ReadingModePage` bound `pref_dual_page_split` to `dualPageInvertPaged()` and `pref_dual_page_invert` to `dualPageRotateToFitInvert()`; verified fixed by `MangaReaderStageM3Test`. Hardware verification of split-page rendering remains open under `M3-02`.

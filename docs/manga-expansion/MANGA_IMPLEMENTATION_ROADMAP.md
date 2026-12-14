@@ -1,6 +1,6 @@
-# Resumable roadmap after M2
+# Resumable roadmap after M3
 
-Start at [the handoff](STAGE_M2_HANDOFF.md). Kotlin UI paths below are relative to app/src/main/java/eu/kanade/tachiyomi/ui. Presentation paths are under eu/kanade/presentation. Each stage needs its own acceptance evidence.
+Start at [the M3 handoff](STAGE_M3_HANDOFF.md). Kotlin UI paths below are relative to app/src/main/java/eu/kanade/tachiyomi/ui. Presentation paths are under eu/kanade/presentation. Each stage needs its own acceptance evidence.
 
 ## M2 — Upstream manga extension restoration
 
@@ -8,9 +8,9 @@ The revised M2 scope covers Aniyomi compatibility, repository and package consen
 
 The broader Home, Explore, Search and Details redesign is deferred. M1 history and resume remain on Home. Keep native device and authorized-provider acceptance open. Later stages require separate authorization.
 
-## M3 — Immersive reader
+## M3 — Cinematic discovery (M3A) and immersive native reader (M3B) — Engineering complete
 
-Use reader/ReaderActivity.kt, ReaderViewModel.kt, setting/ReadingMode.kt, setting/ReaderPreferences.kt, loader/ChapterLoader.kt, loader/HttpPageLoader.kt, viewer/pager and viewer/webtoon. Keep the native engine. Verify orientation, chapter transitions, accessibility, gestures, spread handling, zoom and rendering with real images. Reopen mid-chapter after rotation, background and process death. Validate corrupt archives and bounded online preloading when an approved provider exists. Never substitute compilation for native evidence.
+M3A (`e84b27c0f`) replaces history-only Manga Home with a Cinematic Noir discovery surface, Continue Reading (`GetMangaHistory` + `GetNextChapters`), refined Explore/Search (`MangaSourcesTab`, `BrowseMangaSourceScreen`, `GlobalMangaSearchScreen`), and refined `MangaScreen` details with primary CTA progression and disabled downloads. M3B (`2df9ec37e`) retains native `ReaderActivity`/`PagerViewer`/`WebtoonViewer` while delivering Cinematic Noir overlays (`ReaderAppBars`, `BottomReaderBar`), 48 dp targets, fixed `ReadingModePage` split/invert preference bindings, clamped saved positions, generation-fenced chapter switching, incognito mode-switch page retention, and `reader_error` recovery. See [M3 report](STAGE_M3_REPORT.md) and [M3 handoff](STAGE_M3_HANDOFF.md). Device checks (`M3-01`, `M3-02`, `M2-01..M2-03`, `M1-02`) remain open; M4 is not started.
 
 ## M4 — Personal reading
 

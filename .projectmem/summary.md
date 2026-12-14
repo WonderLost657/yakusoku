@@ -82,10 +82,9 @@ _Last updated: 2026-12-14_
 - Stage E keeps a dedicated bottom playback strip and the existing MPV callback paths. MPV reports HUD video height and buffering. Hidden interactive regions release input while the noninteractive scrim fades. [app/src/main/java/eu/kanade/tachiyomi/ui/player/controls/PlayerControls.kt]
 - M1 uses one Voyager navigator, manga history for Home, local catalogue only. Scope local folder and chapter cache by profile. Milestone 5E loader retired.
 - Revised M2 restores upstream Aniyomi 97414446b (exact fork base), API 1.4/1.5, Android shared packages, consented HTTPS repositories and explicit profile trust. No fixture-only production gate or discovery redesign.
+- Stage M3 retains the native ReaderActivity/PagerViewer/WebtoonViewer engine and upstream extension stack; Continue Reading uses real history and GetNextChapters without synthetic totals, and fixed ReadingModePage dual-page split/invert bindings are backed by Compose/Robolectric tests while hardware acceptance M3-01 and M3-02 remain open.
 
 ## Notes
-- Stage F in progress: semantic typography, calendar and preference accessibility, shared search, and accurate account status. Native review is unverified; Stage E ANR and intermittent YTIE recovery remain open. [docs/design/cinematic-noir-evolution/STAGE_F_REPORT.md]
-- New feature: feat(stats,personalization): refine statistics, analytics charts and taste UI [app/src/main/java/eu/kanade/presentation/more/PersonalizationSettingsScreen.kt]
 - New feature: feat(history,account,settings): refine watch history, you hub, account sync and privacy [app/src/main/java/eu/kanade/presentation/more/MoreScreen.kt]
 - Stage F engineering complete: Statistics (7 groups), Personalization, Watch History, You, Account/Sync, Settings and Privacy refined under Cinematic Noir v2. 120/121 focused unit tests pass (1 pre-existing TasteFusion migration 143->144 fixture failure); signed ARM64 debug APK SHA-256...
 - New feature: feat(motion,nav): align Stage G motion timings, navigation bar, rail and pointer blocking [app/src/main/java/eu/kanade/presentation/theme/CinematicMotion.kt]
@@ -94,6 +93,9 @@ _Last updated: 2026-12-14_
 - gotcha: Projectmem regenerated #0085 for M1. Patch 01 #0085 and #0086 remain open in RELEASE_ISSUES.md and PATCH_01_REPORT.md. Keep their issue files.
 - New feature: feat(manga): restore Aniyomi 97414446b loader, repositories and versioned trust [app/src/main/java/eu/kanade/domain/extension/manga/interactor/GetMangaExtensionsByType.kt]
 - Stage M2 complete locally: 471/471 unit tests pass, ARM64 debug APK 0.18.2.1-8383 verified (SHA-256 b2398db59d687a1e6113c2d5faddd374e03bec37e015f62eb55c2a2d07681d73); hardware acceptance M2-01..M2-03 open. [docs/manga-expansion/STAGE_M2_REPORT.md]
+- New feature: feat(manga): implement Stage M3A Cinematic Noir discovery, search and details [app/src/main/java/eu/kanade/presentation/browse/manga/BrowseMangaSourceScreen.kt]
+- New feature: feat(reader): implement Stage M3B Cinematic Noir overlay, settings fix and recovery [app/src/main/java/eu/kanade/presentation/reader/PageIndicatorText.kt]
+- Stage M3 complete locally: 156/156 app regression unit/Robolectric tests pass on commit 68ffb24a1 (plus 272 domain and 57 source-api up-to-date = 485 total); ARM64 debug APK 0.18.2.1-8389 verified (SHA-256 317a504fc57504242d3f82473a2175a5493db44fa5599ae18ba77ae5fda49818); hardware acceptance M3-01, M3-02, and M2-01..M2-03 open. [docs/manga-expansion/STAGE_M3_REPORT.md]
 
 ## Key files
 - `app/src/main/java/eu/kanade/tachiyomi/ui/entries/anime/AnimeScreenModel.kt`
@@ -110,8 +112,8 @@ _Last updated: 2026-12-14_
 - `app/src/main/java/eu/kanade/tachiyomi/data/tastefusion/TasteFusionPipeline.kt`
 - `app/src/main/java/eu/kanade/presentation/schedule/ScheduleComponents.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/ui/home/HomeScreen.kt`
-- `app/src/main/java/eu/kanade/domain/auth/service/AuthManager.kt`
 - `app/src/main/java/eu/kanade/presentation/more/settings/screen/account/SettingsAccountScreen.kt`
+- `app/src/main/java/eu/kanade/domain/auth/service/AuthManager.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/data/ytie/YtieBehaviouralEngine.kt`
 - `app/src/main/java/eu/kanade/presentation/more/WatchHistoryScreen.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/data/viewing/ViewingIntelligence.kt`
