@@ -25,6 +25,7 @@ import eu.kanade.tachiyomi.ui.reader.ReaderActivity
 import eu.kanade.tachiyomi.ui.reader.loader.DirectoryPageLoader
 import eu.kanade.tachiyomi.ui.search.SearchTab
 import kotlinx.coroutines.runBlocking
+import mihon.data.repository.manga.MangaExtensionRepoRepositoryImpl
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
@@ -172,11 +173,16 @@ class MangaRestorationTest {
                 (_id,manga_id,url,name,read,bookmark,last_page_read,chapter_number,source_order,date_fetch,date_upload)
                 VALUES (42,7,'Series/1','One',0,0,0,1,1,2,2)""", 0)
             val db = handler(driver)
+            MangaExtensionRepoRepositoryImpl(db).insertRepo("https://fixture.invalid", "Fixture", null, "", "a".repeat(64))
             ChapterRepositoryImpl(db).updateChapter(ChapterUpdate(42, lastPageRead = 5))
             MangaHistoryRepositoryImpl(db).upsertMangaHistory(MangaHistoryUpdate(42, Date(1000), 300))
         }
         open(guest).use { driver ->
             val db = handler(driver)
+            val repos = MangaExtensionRepoRepositoryImpl(db)
+            assertEquals("Fixture", repos.getAll().single().name)
+            repos.deleteRepo("https://fixture.invalid")
+            assertTrue(repos.getAll().isEmpty())
             assertEquals(5L, ChapterRepositoryImpl(db).getChapterById(42)?.lastPageRead)
             assertEquals(300L, MangaHistoryRepositoryImpl(db).getLastMangaHistory()?.readDuration)
             assertEquals(42L, MangaUpdatesRepositoryImpl(db).awaitWithRead(false, 0, 10).single().chapterId)
