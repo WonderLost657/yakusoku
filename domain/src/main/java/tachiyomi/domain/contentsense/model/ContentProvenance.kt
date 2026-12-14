@@ -9,6 +9,7 @@ enum class ContentLevel {
     STORY_ARC,
     EPISODE,
     SCENE,
+    MANGA,
 }
 
 @Serializable

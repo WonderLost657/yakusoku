@@ -56,6 +56,7 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.lifecycleScope
 import tachiyomi.domain.behavioursense.model.ReadingObservation
 import tachiyomi.domain.behavioursense.model.readingKey
+import tachiyomi.domain.contentsense.service.workFeatures
 import com.davemorrissey.labs.subscaleview.SubsamplingScaleImageView
 import com.google.android.material.transition.platform.MaterialContainerTransform
 import com.hippo.unifile.UniFile
@@ -153,7 +154,10 @@ class ReaderActivity : BaseActivity() {
             ) ?: return
             val time = System.currentTimeMillis()
             readingStore.record {
-                ReadingObservation(manga.readingKey(), manga.source, session, kind, time, chapter)
+                ReadingObservation(
+                    manga.readingKey(), manga.source, session, kind, time, chapter,
+                    features = manga.workFeatures().map { it.featureId },
+                )
             }
         }
     }
