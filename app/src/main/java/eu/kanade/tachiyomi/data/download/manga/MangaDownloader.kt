@@ -87,10 +87,10 @@ class MangaDownloader(
     private val xml: XML = Injekt.get(),
     private val getCategories: GetMangaCategories = Injekt.get(),
     private val getMangaTracks: GetMangaTracks = Injekt.get(),
-    profile: String? = null,
     // SY -->
     private val sourcePreferences: SourcePreferences = Injekt.get(),
     // SY <--
+    profile: String? = null,
 ) {
 
     /**
