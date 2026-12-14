@@ -8,14 +8,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.LocalTextStyle
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.components.AdaptiveSheet
+import eu.kanade.presentation.theme.CinematicPrimaryButton
+import eu.kanade.presentation.theme.CinematicTextButton
+import eu.kanade.presentation.theme.CinematicTokens
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
 import tachiyomi.core.common.preference.TriState
@@ -27,7 +26,6 @@ import tachiyomi.presentation.core.components.SelectItem
 import tachiyomi.presentation.core.components.SortItem
 import tachiyomi.presentation.core.components.TextItem
 import tachiyomi.presentation.core.components.TriStateItem
-import tachiyomi.presentation.core.components.material.Button
 import tachiyomi.presentation.core.i18n.stringResource
 
 @Composable
@@ -41,32 +39,30 @@ fun SourceFilterMangaDialog(
     val updateFilters = { onUpdate(filters) }
 
     AdaptiveSheet(onDismissRequest = onDismissRequest) {
-        LazyColumn {
+        LazyColumn(modifier = Modifier.background(CinematicTokens.Surface)) {
             stickyHeader {
                 Row(
                     modifier = Modifier
-                        .background(MaterialTheme.colorScheme.background)
-                        .padding(8.dp),
+                        .background(CinematicTokens.Surface)
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
                 ) {
-                    TextButton(onClick = onReset) {
-                        Text(
-                            text = stringResource(MR.strings.action_reset),
-                            style = LocalTextStyle.current.copy(
-                                color = MaterialTheme.colorScheme.primary,
-                            ),
-                        )
-                    }
+                    CinematicTextButton(
+                        text = stringResource(MR.strings.action_reset),
+                        onClick = onReset,
+                        contentColor = CinematicTokens.AccentGoldText,
+                    )
 
                     Spacer(modifier = Modifier.weight(1f))
 
-                    Button(onClick = {
-                        onFilter()
-                        onDismissRequest()
-                    }) {
-                        Text(stringResource(MR.strings.action_filter))
-                    }
+                    CinematicPrimaryButton(
+                        text = stringResource(MR.strings.action_filter),
+                        onClick = {
+                            onFilter()
+                            onDismissRequest()
+                        },
+                    )
                 }
-                HorizontalDivider()
+                HorizontalDivider(color = CinematicTokens.Divider, thickness = 1.dp)
             }
 
             items(filters) {

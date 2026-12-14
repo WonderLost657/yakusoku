@@ -1,25 +1,33 @@
 package eu.kanade.presentation.browse.manga
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Checkbox
 import androidx.compose.runtime.Composable
-import tachiyomi.source.local.entries.manga.LocalMangaSource
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.Dp
 import eu.kanade.presentation.browse.manga.components.BaseMangaSourceItem
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.more.settings.widget.SwitchPreferenceWidget
+import eu.kanade.presentation.theme.CinematicEmptyState
+import eu.kanade.presentation.theme.CinematicTokens
 import eu.kanade.presentation.util.animateItemFastScroll
 import eu.kanade.tachiyomi.ui.browse.manga.source.MangaSourcesFilterScreenModel
 import eu.kanade.tachiyomi.util.system.LocaleHelper
+import mihon.core.designsystem.utils.recommendedContentMaxWidth
 import tachiyomi.domain.source.manga.model.Source
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.FastScrollLazyColumn
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.i18n.stringResource
-import tachiyomi.presentation.core.screens.EmptyScreen
+import tachiyomi.source.local.entries.manga.LocalMangaSource
 
 @Composable
 fun MangaSourcesFilterScreen(
@@ -28,6 +36,7 @@ fun MangaSourcesFilterScreen(
     onClickLanguage: (String) -> Unit,
     onClickSource: (Source) -> Unit,
 ) {
+    val maxWidth = recommendedContentMaxWidth()
     Scaffold(
         topBar = { scrollBehavior ->
             AppBar(
@@ -37,19 +46,32 @@ fun MangaSourcesFilterScreen(
             )
         },
     ) { contentPadding ->
-        if (state.isEmpty) {
-            EmptyScreen(
-                stringRes = MR.strings.source_filter_empty_screen,
-                modifier = Modifier.padding(contentPadding),
-            )
-            return@Scaffold
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(CinematicTokens.Canvas),
+            contentAlignment = Alignment.TopCenter,
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .then(if (maxWidth != Dp.Unspecified) Modifier.widthIn(max = maxWidth) else Modifier),
+            ) {
+                if (state.isEmpty) {
+                    CinematicEmptyState(
+                        title = stringResource(MR.strings.source_filter_empty_screen),
+                        modifier = Modifier.padding(contentPadding),
+                    )
+                    return@Box
+                }
+                SourcesFilterContent(
+                    contentPadding = contentPadding,
+                    state = state,
+                    onClickLanguage = onClickLanguage,
+                    onClickSource = onClickSource,
+                )
+            }
         }
-        SourcesFilterContent(
-            contentPadding = contentPadding,
-            state = state,
-            onClickLanguage = onClickLanguage,
-            onClickSource = onClickSource,
-        )
     }
 }
 

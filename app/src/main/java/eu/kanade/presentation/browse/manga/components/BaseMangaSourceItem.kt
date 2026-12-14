@@ -53,15 +53,16 @@ private val defaultContent: @Composable RowScope.(Source, String?) -> Unit = { s
             text = source.name,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            style = MaterialTheme.typography.bodyMedium,
+            style = eu.kanade.presentation.theme.CinematicTokens.AnimeTitleMediumStyle,
+            color = eu.kanade.presentation.theme.CinematicTokens.TextPrimary,
         )
         if (sourceLangString != null) {
             Text(
-                modifier = Modifier.secondaryItemAlpha(),
                 text = sourceLangString,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                style = MaterialTheme.typography.bodySmall,
+                style = eu.kanade.presentation.theme.CinematicTokens.BodySmallStyle,
+                color = eu.kanade.presentation.theme.CinematicTokens.TextSecondary,
             )
         }
     }

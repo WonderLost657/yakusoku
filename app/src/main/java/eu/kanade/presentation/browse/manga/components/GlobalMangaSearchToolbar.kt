@@ -7,30 +7,40 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.DoneAll
 import androidx.compose.material.icons.outlined.FilterList
 import androidx.compose.material.icons.outlined.PushPin
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarScrollBehavior
-import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import eu.kanade.presentation.components.SearchToolbar
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.dp
+import eu.kanade.presentation.theme.CinematicFilterChip
+import eu.kanade.presentation.theme.CinematicLinearProgressIndicator
+import eu.kanade.presentation.theme.CinematicSearchField
+import eu.kanade.presentation.theme.CinematicTextButton
+import eu.kanade.presentation.theme.CinematicTokens
 import eu.kanade.tachiyomi.ui.browse.manga.source.globalsearch.MangaSourceFilter
 import tachiyomi.i18n.MR
-import tachiyomi.presentation.core.components.material.padding
 import tachiyomi.presentation.core.i18n.stringResource
+import tachiyomi.presentation.core.util.clearFocusOnSoftKeyboardHide
+import tachiyomi.presentation.core.util.runOnEnterKeyPressed
 
 @Composable
 fun GlobalMangaSearchToolbar(
@@ -45,23 +55,71 @@ fun GlobalMangaSearchToolbar(
     onlyShowHasResults: Boolean,
     onToggleResults: () -> Unit,
     scrollBehavior: TopAppBarScrollBehavior,
+    onCancelSearch: (() -> Unit)? = null,
 ) {
-    Column(modifier = Modifier.background(MaterialTheme.colorScheme.surface)) {
-        Box {
-            SearchToolbar(
-                searchQuery = searchQuery,
-                onChangeSearchQuery = onChangeSearchQuery,
-                onSearch = onSearch,
-                onClickCloseSearch = navigateUp,
-                navigateUp = navigateUp,
-                scrollBehavior = scrollBehavior,
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val focusManager = LocalFocusManager.current
+    val isSearching = progress in 0..<total && total > 0
+    val submitSearch: () -> Unit = {
+        val query = searchQuery?.trim().orEmpty()
+        if (query.isNotEmpty()) {
+            onSearch(query)
+            focusManager.clearFocus()
+            keyboardController?.hide()
+        }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(CinematicTokens.Canvas),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            IconButton(
+                onClick = navigateUp,
+                modifier = Modifier.size(CinematicTokens.ControlTouchTarget),
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
+                    contentDescription = stringResource(MR.strings.action_bar_up_description),
+                    tint = CinematicTokens.TextPrimary,
+                )
+            }
+            CinematicSearchField(
+                query = searchQuery.orEmpty(),
+                onQueryChange = { onChangeSearchQuery(it) },
+                label = stringResource(MR.strings.action_global_search),
+                placeholder = "Title, author, or tag across sources",
+                clearLabel = stringResource(MR.strings.action_close),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(onSearch = { submitSearch() }),
+                modifier = Modifier
+                    .weight(1f)
+                    .runOnEnterKeyPressed(action = submitSearch)
+                    .clearFocusOnSoftKeyboardHide(),
             )
-            if (progress in 1..<total) {
-                LinearProgressIndicator(
-                    progress = progress / total.toFloat(),
+            if (isSearching && onCancelSearch != null) {
+                CinematicTextButton(
+                    text = stringResource(MR.strings.action_cancel),
+                    onClick = onCancelSearch,
+                    contentColor = CinematicTokens.AccentGoldText,
+                )
+            }
+        }
+
+        if (isSearching) {
+            Box(modifier = Modifier.fillMaxWidth()) {
+                CinematicLinearProgressIndicator(
+                    progress = progress.toFloat() / total.coerceAtLeast(1).toFloat(),
                     modifier = Modifier
-                        .align(Alignment.BottomStart)
-                        .fillMaxWidth(),
+                        .fillMaxWidth()
+                        .height(CinematicTokens.ProgressTrackHeight),
                 )
             }
         }
@@ -69,60 +127,41 @@ fun GlobalMangaSearchToolbar(
         Row(
             modifier = Modifier
                 .horizontalScroll(rememberScrollState())
-                .padding(horizontal = MaterialTheme.padding.small),
-            horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.small),
+                .padding(horizontal = CinematicTokens.OuterMarginPhone, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            // TODO: make this UX better; it only applies when triggering a new search
-            FilterChip(
+            CinematicFilterChip(
                 selected = sourceFilter == MangaSourceFilter.PinnedOnly,
                 onClick = { onChangeSearchFilter(MangaSourceFilter.PinnedOnly) },
-                leadingIcon = {
-                    Icon(
-                        imageVector = Icons.Outlined.PushPin,
-                        contentDescription = null,
-                        modifier = Modifier
-                            .size(FilterChipDefaults.IconSize),
-                    )
-                },
-                label = {
-                    Text(text = stringResource(MR.strings.pinned_sources))
-                },
+                leadingIcon = Icons.Outlined.PushPin,
+                label = stringResource(MR.strings.pinned_sources),
+                shape = CinematicTokens.ShapeSmall,
             )
-            FilterChip(
+            CinematicFilterChip(
                 selected = sourceFilter == MangaSourceFilter.All,
                 onClick = { onChangeSearchFilter(MangaSourceFilter.All) },
-                leadingIcon = {
-                    Icon(
-                        imageVector = Icons.Outlined.DoneAll,
-                        contentDescription = null,
-                        modifier = Modifier
-                            .size(FilterChipDefaults.IconSize),
-                    )
-                },
-                label = {
-                    Text(text = stringResource(MR.strings.all))
-                },
+                leadingIcon = Icons.Outlined.DoneAll,
+                label = stringResource(MR.strings.all),
+                shape = CinematicTokens.ShapeSmall,
             )
-
-            VerticalDivider()
-
-            FilterChip(
+            CinematicFilterChip(
                 selected = onlyShowHasResults,
-                onClick = { onToggleResults() },
-                leadingIcon = {
-                    Icon(
-                        imageVector = Icons.Outlined.FilterList,
-                        contentDescription = null,
-                        modifier = Modifier
-                            .size(FilterChipDefaults.IconSize),
-                    )
-                },
-                label = {
-                    Text(text = stringResource(MR.strings.has_results))
-                },
+                onClick = onToggleResults,
+                leadingIcon = Icons.Outlined.FilterList,
+                label = stringResource(MR.strings.has_results),
+                shape = CinematicTokens.ShapeSmall,
             )
+            if (isSearching) {
+                Text(
+                    text = "$progress / $total",
+                    style = CinematicTokens.BodySmallStyle.copy(fontFeatureSettings = "tnum"),
+                    color = CinematicTokens.TextSecondary,
+                    modifier = Modifier.padding(start = 4.dp),
+                )
+            }
         }
 
-        HorizontalDivider()
+        HorizontalDivider(color = CinematicTokens.Divider, thickness = 1.dp)
     }
 }

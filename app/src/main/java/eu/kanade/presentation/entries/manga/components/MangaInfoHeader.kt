@@ -1,12 +1,13 @@
 package eu.kanade.presentation.entries.manga.components
 
 import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.graphics.res.animatedVectorResource
-import androidx.compose.animation.graphics.res.rememberAnimatedVectorPainter
-import androidx.compose.animation.graphics.vector.AnimatedImageVector
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,28 +15,28 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.Brush
-import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.HourglassEmpty
 import androidx.compose.material.icons.filled.PersonOutline
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.outlined.AttachMoney
 import androidx.compose.material.icons.outlined.Block
+import androidx.compose.material.icons.outlined.BookmarkAdd
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Done
 import androidx.compose.material.icons.outlined.DoneAll
-import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Pause
 import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.outlined.Schedule
@@ -43,11 +44,8 @@ import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
-import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.LocalTextStyle
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ProvideTextStyle
-import androidx.compose.material3.SuggestionChip
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -58,43 +56,40 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.blur
-import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import eu.kanade.presentation.components.DropdownMenu
 import eu.kanade.presentation.entries.components.DotSeparatorText
-import eu.kanade.presentation.entries.components.ItemCover
-import eu.kanade.tachiyomi.R
+import eu.kanade.presentation.theme.CinematicArtworkTransitionKey
+import eu.kanade.presentation.theme.CinematicAsyncArtwork
+import eu.kanade.presentation.theme.CinematicGenreChip
+import eu.kanade.presentation.theme.CinematicPosterCard
+import eu.kanade.presentation.theme.CinematicPrimaryButton
+import eu.kanade.presentation.theme.CinematicTokens
+import eu.kanade.presentation.theme.cinematicMotionEnabled
+import eu.kanade.presentation.theme.cinematicPressFeedback
+import eu.kanade.presentation.util.formatChapterNumber
 import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.util.system.copyToClipboard
 import tachiyomi.domain.entries.manga.model.Manga
+import tachiyomi.domain.items.chapter.model.Chapter
 import tachiyomi.i18n.MR
-import tachiyomi.presentation.core.components.material.DISABLED_ALPHA
-import tachiyomi.presentation.core.components.material.TextButton
-import tachiyomi.presentation.core.components.material.padding
 import tachiyomi.presentation.core.i18n.pluralStringResource
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.util.clickableNoIndication
-import tachiyomi.presentation.core.util.secondaryItemAlpha
 import java.time.Instant
 import java.time.temporal.ChronoUnit
-import kotlin.math.roundToInt
 
 private val whitespaceLineRegex = Regex("[\\r\\n]{2,}", setOf(RegexOption.MULTILINE))
 
@@ -110,32 +105,37 @@ fun MangaInfoBox(
     modifier: Modifier = Modifier,
 ) {
     Box(modifier = modifier) {
-        // Backdrop
-        val backdropGradientColors = listOf(
-            Color.Transparent,
-            MaterialTheme.colorScheme.background,
-        )
-        AsyncImage(
-            model = ImageRequest.Builder(LocalContext.current)
+        val context = LocalContext.current
+        val backdropImageModel = remember(manga, context) {
+            ImageRequest.Builder(context)
                 .data(manga)
-                .crossfade(true)
-                .build(),
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
+                .crossfade(false)
+                .build()
+        }
+        Box(
             modifier = Modifier
-                .matchParentSize()
-                .drawWithContent {
-                    drawContent()
-                    drawRect(
-                        brush = Brush.verticalGradient(colors = backdropGradientColors),
-                    )
-                }
-                .blur(4.dp)
-                .alpha(0.2f),
-        )
+                .fillMaxWidth()
+                .height(if (isTabletUi) 320.dp else 280.dp),
+        ) {
+            CinematicAsyncArtwork(
+                transitionKey = CinematicArtworkTransitionKey(-manga.id),
+                model = backdropImageModel,
+                title = manga.title,
+                aspectRatio = null,
+                shape = RectangleShape,
+                contentDescription = null,
+                modifier = Modifier
+                    .matchParentSize()
+                    .clickable(onClick = onCoverClick),
+            )
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .background(CinematicTokens.heroScrim(CinematicTokens.Canvas)),
+            )
+        }
 
-        // Manga & source info
-        CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
+        CompositionLocalProvider(LocalContentColor provides CinematicTokens.TextPrimary) {
             if (!isTabletUi) {
                 MangaAndSourceTitlesSmall(
                     appBarPadding = appBarPadding,
@@ -173,31 +173,35 @@ fun MangaActionRow(
     onEditCategory: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
-    val defaultActionButtonColor = MaterialTheme.colorScheme.onSurface.copy(alpha = DISABLED_ALPHA)
-
-    // TODO: show something better when using custom interval
     val nextUpdateDays = remember(nextUpdate) {
-        return@remember if (nextUpdate != null) {
-            val now = Instant.now()
-            now.until(nextUpdate, ChronoUnit.DAYS).toInt().coerceAtLeast(0)
+        if (nextUpdate != null) {
+            Instant.now().until(nextUpdate, ChronoUnit.DAYS).toInt().coerceAtLeast(0)
         } else {
             null
         }
     }
 
-    Row(modifier = modifier.padding(start = 16.dp, top = 8.dp, end = 16.dp)) {
-        MangaActionButton(
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = CinematicTokens.OuterMarginPhone, vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        MangaTacticalActionButton(
             title = if (favorite) {
                 stringResource(MR.strings.in_library)
             } else {
                 stringResource(MR.strings.add_to_library)
             },
-            icon = if (favorite) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
-            color = if (favorite) MaterialTheme.colorScheme.primary else defaultActionButtonColor,
+            icon = if (favorite) Icons.Filled.Bookmark else Icons.Outlined.BookmarkAdd,
+            tint = if (favorite) CinematicTokens.AccentGold else CinematicTokens.TextSecondary,
+            selected = favorite,
             onClick = onAddToLibraryClicked,
             onLongClick = onEditCategory,
+            modifier = Modifier.weight(1f),
         )
-        MangaActionButton(
+        MangaTacticalActionButton(
             title = when (nextUpdateDays) {
                 null -> stringResource(MR.strings.not_applicable)
                 0 -> stringResource(MR.strings.manga_interval_expected_update_soon)
@@ -208,26 +212,155 @@ fun MangaActionRow(
                 )
             },
             icon = Icons.Default.HourglassEmpty,
-            color = if (isUserIntervalMode) MaterialTheme.colorScheme.primary else defaultActionButtonColor,
+            tint = if (isUserIntervalMode) CinematicTokens.AccentGold else CinematicTokens.TextSecondary,
+            selected = isUserIntervalMode,
+            enabled = onEditIntervalClicked != null,
             onClick = { onEditIntervalClicked?.invoke() },
+            modifier = Modifier.weight(1f),
         )
-        MangaActionButton(
+        MangaTacticalActionButton(
             title = if (trackingCount == 0) {
                 stringResource(MR.strings.manga_tracking_tab)
             } else {
                 pluralStringResource(MR.plurals.num_trackers, count = trackingCount, trackingCount)
             },
             icon = if (trackingCount == 0) Icons.Outlined.Sync else Icons.Outlined.Done,
-            color = if (trackingCount == 0) defaultActionButtonColor else MaterialTheme.colorScheme.primary,
+            tint = if (trackingCount == 0) CinematicTokens.TextSecondary else CinematicTokens.AccentGold,
+            selected = trackingCount > 0,
             onClick = onTrackingClicked,
+            modifier = Modifier.weight(1f),
         )
         if (onWebViewClicked != null) {
-            MangaActionButton(
+            MangaTacticalActionButton(
                 title = stringResource(MR.strings.action_web_view),
                 icon = Icons.Outlined.Public,
-                color = defaultActionButtonColor,
+                tint = CinematicTokens.TextSecondary,
+                selected = false,
                 onClick = onWebViewClicked,
                 onLongClick = onWebViewLongClicked,
+                modifier = Modifier.weight(1f),
+            )
+        }
+    }
+}
+
+@Composable
+fun MangaPrimaryReadActionRow(
+    nextUnreadChapter: Chapter?,
+    hasAnyReadProgress: Boolean,
+    totalChapters: Int,
+    onContinueReading: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    if (nextUnreadChapter == null) {
+        if (totalChapters > 0 && hasAnyReadProgress) {
+            Text(
+                text = "All $totalChapters chapters read",
+                style = CinematicTokens.BodySmallStyle.copy(fontFeatureSettings = "tnum"),
+                color = CinematicTokens.TextSecondary,
+                modifier = modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = CinematicTokens.OuterMarginPhone, vertical = 6.dp),
+            )
+        }
+        return
+    }
+
+    val isInProgress = !nextUnreadChapter.read && nextUnreadChapter.lastPageRead > 0L
+    val actionPrefix = when {
+        isInProgress -> "Continue reading"
+        hasAnyReadProgress -> "Read next chapter"
+        else -> "Start reading"
+    }
+    val chapterLabel = if (nextUnreadChapter.chapterNumber >= 0.0) {
+        "Ch. ${formatChapterNumber(nextUnreadChapter.chapterNumber)}"
+    } else {
+        nextUnreadChapter.name.take(24)
+    }
+    val progressNote = if (isInProgress) {
+        "Page ${nextUnreadChapter.lastPageRead + 1}"
+    } else {
+        null
+    }
+
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = CinematicTokens.OuterMarginPhone, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        CinematicPrimaryButton(
+            text = "$actionPrefix · $chapterLabel",
+            onClick = onContinueReading,
+            icon = Icons.Filled.PlayArrow,
+            modifier = Modifier.weight(1f),
+        )
+        if (progressNote != null) {
+            Text(
+                text = progressNote,
+                style = CinematicTokens.LabelMediumStyle.copy(fontFeatureSettings = "tnum"),
+                color = CinematicTokens.TextSecondary,
+                maxLines = 1,
+            )
+        }
+    }
+}
+
+@Composable
+private fun MangaTacticalActionButton(
+    title: String,
+    icon: ImageVector,
+    tint: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    selected: Boolean = false,
+    enabled: Boolean = true,
+    onLongClick: (() -> Unit)? = null,
+) {
+    val source = remember { MutableInteractionSource() }
+    Surface(
+        shape = CinematicTokens.ShapeCard,
+        color = CinematicTokens.Surface,
+        border = BorderStroke(
+            1.dp,
+            if (selected) CinematicTokens.AccentGold.copy(alpha = 0.5f) else CinematicTokens.Divider,
+        ),
+        modifier = modifier
+            .heightIn(min = 56.dp)
+            .cinematicPressFeedback(source, enabled = enabled)
+            .combinedClickable(
+                interactionSource = source,
+                indication = androidx.compose.foundation.LocalIndication.current,
+                enabled = enabled,
+                role = Role.Button,
+                onClick = onClick,
+                onLongClick = onLongClick,
+            ),
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = if (enabled) tint else CinematicTokens.Disabled,
+                modifier = Modifier.size(20.dp),
+            )
+            Text(
+                text = title,
+                style = CinematicTokens.LabelTagStyle.copy(
+                    color = when {
+                        !enabled -> CinematicTokens.Disabled
+                        selected -> CinematicTokens.AccentGoldText
+                        else -> CinematicTokens.TextSecondary
+                    },
+                ),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center,
             )
         }
     }
@@ -246,31 +379,65 @@ fun ExpandableMangaDescription(
         val (expanded, onExpanded) = rememberSaveable {
             mutableStateOf(defaultExpandState)
         }
-        val desc =
-            description.takeIf { !it.isNullOrBlank() } ?: stringResource(
-                MR.strings.description_placeholder,
-            )
+        val desc = description.takeIf { !it.isNullOrBlank() }
+            ?: stringResource(MR.strings.description_placeholder)
         val trimmedDescription = remember(desc) {
-            desc
-                .replace(whitespaceLineRegex, "\n")
-                .trimEnd()
+            desc.replace(whitespaceLineRegex, "\n").trimEnd()
         }
-        MangaSummary(
-            expandedDescription = desc,
-            shrunkDescription = trimmedDescription,
-            expanded = expanded,
+        val motionEnabled = cinematicMotionEnabled()
+
+        Column(
             modifier = Modifier
-                .padding(top = 8.dp)
-                .padding(horizontal = 16.dp)
-                .clickableNoIndication { onExpanded(!expanded) },
-        )
+                .fillMaxWidth()
+                .padding(horizontal = CinematicTokens.OuterMarginPhone, vertical = 6.dp)
+                .semantics {
+                    stateDescription = if (expanded) "Expanded" else "Collapsed"
+                }
+                .clickable(
+                    role = Role.Button,
+                    onClick = { onExpanded(!expanded) },
+                )
+                .animateContentSize(
+                    if (motionEnabled) {
+                        tween(
+                            durationMillis = CinematicTokens.DurationExpandCollapseMs,
+                            easing = CinematicTokens.EasingEmphasized,
+                        )
+                    } else {
+                        snap()
+                    },
+                ),
+        ) {
+            Text(
+                text = if (expanded) desc else trimmedDescription,
+                style = CinematicTokens.BodyMediumStyle,
+                color = CinematicTokens.TextSecondary,
+                maxLines = if (expanded) Int.MAX_VALUE else 3,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = stringResource(if (expanded) MR.strings.manga_info_collapse else MR.strings.manga_info_expand),
+                style = CinematicTokens.LabelMediumStyle,
+                color = CinematicTokens.AccentGoldText,
+                modifier = Modifier.padding(top = 6.dp, bottom = 4.dp),
+            )
+        }
+
         val tags = tagsProvider()
         if (!tags.isNullOrEmpty()) {
             Box(
                 modifier = Modifier
-                    .padding(top = 8.dp)
-                    .padding(vertical = 12.dp)
-                    .animateContentSize(animationSpec = spring())
+                    .padding(vertical = 8.dp)
+                    .animateContentSize(
+                        if (motionEnabled) {
+                            tween(
+                                durationMillis = CinematicTokens.DurationExpandCollapseMs,
+                                easing = CinematicTokens.EasingEmphasized,
+                            )
+                        } else {
+                            snap()
+                        },
+                    )
                     .fillMaxWidth(),
             ) {
                 var showMenu by remember { mutableStateOf(false) }
@@ -296,15 +463,15 @@ fun ExpandableMangaDescription(
                 }
                 if (expanded) {
                     FlowRow(
-                        modifier = Modifier.padding(horizontal = 16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.extraSmall),
+                        modifier = Modifier.padding(horizontal = CinematicTokens.OuterMarginPhone),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        tags.forEach {
-                            TagsChip(
-                                modifier = DefaultTagChipModifier,
-                                text = it,
+                        tags.forEach { tag ->
+                            CinematicGenreChip(
+                                text = tag,
                                 onClick = {
-                                    tagSelected = it
+                                    tagSelected = tag
                                     showMenu = true
                                 },
                             )
@@ -312,15 +479,14 @@ fun ExpandableMangaDescription(
                     }
                 } else {
                     LazyRow(
-                        contentPadding = PaddingValues(horizontal = MaterialTheme.padding.medium),
-                        horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.extraSmall),
+                        contentPadding = PaddingValues(horizontal = CinematicTokens.OuterMarginPhone),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        items(items = tags) {
-                            TagsChip(
-                                modifier = DefaultTagChipModifier,
-                                text = it,
+                        items(items = tags) { tag ->
+                            CinematicGenreChip(
+                                text = tag,
                                 onClick = {
-                                    tagSelected = it
+                                    tagSelected = tag
                                     showMenu = true
                                 },
                             )
@@ -341,21 +507,28 @@ private fun MangaAndSourceTitlesLarge(
     onCoverClick: () -> Unit,
     doSearch: (query: String, global: Boolean) -> Unit,
 ) {
+    val context = LocalContext.current
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 16.dp, top = appBarPadding + 16.dp, end = 16.dp),
+            .padding(start = 16.dp, top = appBarPadding + 16.dp, end = 16.dp, bottom = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        ItemCover.Book(
-            modifier = Modifier.fillMaxWidth(0.65f),
-            data = ImageRequest.Builder(LocalContext.current)
-                .data(manga)
-                .crossfade(true)
-                .build(),
-            contentDescription = stringResource(MR.strings.manga_cover),
+        CinematicPosterCard(
+            width = 160.dp,
+            aspectRatio = CinematicTokens.PosterAspectRatio,
             onClick = onCoverClick,
-        )
+        ) {
+            CinematicAsyncArtwork(
+                transitionKey = CinematicArtworkTransitionKey(-manga.id),
+                model = ImageRequest.Builder(context).data(manga).crossfade(false).build(),
+                title = manga.title,
+                aspectRatio = CinematicTokens.PosterAspectRatio,
+                shape = CinematicTokens.ShapePosterV2,
+                contentDescription = stringResource(MR.strings.manga_cover),
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
         Spacer(modifier = Modifier.height(16.dp))
         MangaContentInfo(
             title = manga.title,
@@ -366,6 +539,7 @@ private fun MangaAndSourceTitlesLarge(
             isStubSource = isStubSource,
             doSearch = doSearch,
             textAlign = TextAlign.Center,
+            centered = true,
         )
     }
 }
@@ -379,26 +553,33 @@ private fun MangaAndSourceTitlesSmall(
     onCoverClick: () -> Unit,
     doSearch: (query: String, global: Boolean) -> Unit,
 ) {
+    val context = LocalContext.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 16.dp, top = appBarPadding + 16.dp, end = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .padding(horizontal = CinematicTokens.OuterMarginPhone)
+            .padding(top = appBarPadding + 116.dp, bottom = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        verticalAlignment = Alignment.Bottom,
     ) {
-        ItemCover.Book(
-            modifier = Modifier
-                .sizeIn(maxWidth = 100.dp)
-                .align(Alignment.Top),
-            data = ImageRequest.Builder(LocalContext.current)
-                .data(manga)
-                .crossfade(true)
-                .build(),
-            contentDescription = stringResource(MR.strings.manga_cover),
+        CinematicPosterCard(
+            width = 96.dp,
+            aspectRatio = CinematicTokens.PosterAspectRatio,
             onClick = onCoverClick,
-        )
+        ) {
+            CinematicAsyncArtwork(
+                transitionKey = CinematicArtworkTransitionKey(-manga.id),
+                model = ImageRequest.Builder(context).data(manga).crossfade(false).build(),
+                title = manga.title,
+                aspectRatio = CinematicTokens.PosterAspectRatio,
+                shape = CinematicTokens.ShapePosterV2,
+                contentDescription = stringResource(MR.strings.manga_cover),
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
         Column(
-            verticalArrangement = Arrangement.spacedBy(2.dp),
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             MangaContentInfo(
                 title = manga.title,
@@ -423,85 +604,88 @@ private fun ColumnScope.MangaContentInfo(
     isStubSource: Boolean,
     doSearch: (query: String, global: Boolean) -> Unit,
     textAlign: TextAlign? = LocalTextStyle.current.textAlign,
+    centered: Boolean = false,
 ) {
     val context = LocalContext.current
+    val horizontalAlignment = if (centered) Alignment.CenterHorizontally else Alignment.Start
+    val rowArrangement = if (centered) Arrangement.Center else Arrangement.Start
+
     Text(
         text = title.ifBlank { stringResource(MR.strings.unknown_title) },
-        style = MaterialTheme.typography.titleLarge,
-        modifier = Modifier.clickableNoIndication(
-            onLongClick = {
-                if (title.isNotBlank()) {
-                    context.copyToClipboard(
-                        title,
-                        title,
-                    )
-                }
-            },
-            onClick = { if (title.isNotBlank()) doSearch(title, true) },
-        ),
+        style = CinematicTokens.ScreenHeadingStyle,
+        color = CinematicTokens.TextPrimary,
+        modifier = Modifier
+            .align(horizontalAlignment)
+            .clickableNoIndication(
+                onLongClick = {
+                    if (title.isNotBlank()) {
+                        context.copyToClipboard(title, title)
+                    }
+                },
+                onClick = { if (title.isNotBlank()) doSearch(title, true) },
+            ),
         textAlign = textAlign,
     )
 
-    Spacer(modifier = Modifier.height(2.dp))
-
     Row(
-        modifier = Modifier.secondaryItemAlpha(),
-        horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.extraSmall),
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = rowArrangement,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
             imageVector = Icons.Filled.PersonOutline,
             contentDescription = null,
-            modifier = Modifier.size(16.dp),
+            tint = CinematicTokens.TextSecondary,
+            modifier = Modifier
+                .padding(end = 4.dp)
+                .size(16.dp),
         )
         Text(
-            text = author?.takeIf { it.isNotBlank() }
-                ?: stringResource(MR.strings.unknown_author),
-            style = MaterialTheme.typography.titleSmall,
-            modifier = Modifier
-                .clickableNoIndication(
-                    onLongClick = {
-                        if (!author.isNullOrBlank()) {
-                            context.copyToClipboard(
-                                author,
-                                author,
-                            )
-                        }
-                    },
-                    onClick = { if (!author.isNullOrBlank()) doSearch(author, true) },
-                ),
+            text = author?.takeIf { it.isNotBlank() } ?: stringResource(MR.strings.unknown_author),
+            style = CinematicTokens.BodySmallStyle,
+            color = CinematicTokens.TextSecondary,
+            modifier = Modifier.clickableNoIndication(
+                onLongClick = {
+                    if (!author.isNullOrBlank()) {
+                        context.copyToClipboard(author, author)
+                    }
+                },
+                onClick = { if (!author.isNullOrBlank()) doSearch(author, true) },
+            ),
             textAlign = textAlign,
         )
     }
 
     if (!artist.isNullOrBlank() && author != artist) {
         Row(
-            modifier = Modifier.secondaryItemAlpha(),
-            horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.extraSmall),
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = rowArrangement,
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
                 imageVector = Icons.Filled.Brush,
                 contentDescription = null,
-                modifier = Modifier.size(16.dp),
+                tint = CinematicTokens.TextSecondary,
+                modifier = Modifier
+                    .padding(end = 4.dp)
+                    .size(16.dp),
             )
             Text(
                 text = artist,
-                style = MaterialTheme.typography.titleSmall,
-                modifier = Modifier
-                    .clickableNoIndication(
-                        onLongClick = { context.copyToClipboard(artist, artist) },
-                        onClick = { doSearch(artist, true) },
-                    ),
+                style = CinematicTokens.BodySmallStyle,
+                color = CinematicTokens.TextSecondary,
+                modifier = Modifier.clickableNoIndication(
+                    onLongClick = { context.copyToClipboard(artist, artist) },
+                    onClick = { doSearch(artist, true) },
+                ),
                 textAlign = textAlign,
             )
         }
     }
 
-    Spacer(modifier = Modifier.height(2.dp))
-
     Row(
-        modifier = Modifier.secondaryItemAlpha(),
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = rowArrangement,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
@@ -515,174 +699,46 @@ private fun ColumnScope.MangaContentInfo(
                 else -> Icons.Outlined.Block
             },
             contentDescription = null,
+            tint = CinematicTokens.TextSecondary,
             modifier = Modifier
                 .padding(end = 4.dp)
                 .size(16.dp),
         )
-        ProvideTextStyle(MaterialTheme.typography.bodyMedium) {
-            Text(
-                text = when (status) {
-                    SManga.ONGOING.toLong() -> stringResource(MR.strings.ongoing)
-                    SManga.COMPLETED.toLong() -> stringResource(MR.strings.completed)
-                    SManga.LICENSED.toLong() -> stringResource(MR.strings.licensed)
-                    SManga.PUBLISHING_FINISHED.toLong() -> stringResource(MR.strings.publishing_finished)
-                    SManga.CANCELLED.toLong() -> stringResource(MR.strings.cancelled)
-                    SManga.ON_HIATUS.toLong() -> stringResource(MR.strings.on_hiatus)
-                    else -> stringResource(MR.strings.unknown)
-                },
-                overflow = TextOverflow.Ellipsis,
-                maxLines = 1,
-            )
-            DotSeparatorText()
-            if (isStubSource) {
-                Icon(
-                    imageVector = Icons.Filled.Warning,
-                    contentDescription = null,
-                    modifier = Modifier
-                        .padding(end = 4.dp)
-                        .size(16.dp),
-                    tint = MaterialTheme.colorScheme.error,
-                )
-            }
-            Text(
-                text = sourceName,
-                modifier = Modifier.clickableNoIndication {
-                    doSearch(
-                        sourceName,
-                        false,
-                    )
-                },
-                overflow = TextOverflow.Ellipsis,
-                maxLines = 1,
-            )
-        }
-    }
-}
-
-@Composable
-private fun MangaSummary(
-    expandedDescription: String,
-    shrunkDescription: String,
-    expanded: Boolean,
-    modifier: Modifier = Modifier,
-) {
-    val animProgress by animateFloatAsState(
-        targetValue = if (expanded) 1f else 0f,
-        label = "summary",
-    )
-    Layout(
-        modifier = modifier.clipToBounds(),
-        contents = listOf(
-            {
-                Text(
-                    text = "\n\n", // Shows at least 3 lines
-                    style = MaterialTheme.typography.bodyMedium,
-                )
+        Text(
+            text = when (status) {
+                SManga.ONGOING.toLong() -> stringResource(MR.strings.ongoing)
+                SManga.COMPLETED.toLong() -> stringResource(MR.strings.completed)
+                SManga.LICENSED.toLong() -> stringResource(MR.strings.licensed)
+                SManga.PUBLISHING_FINISHED.toLong() -> stringResource(MR.strings.publishing_finished)
+                SManga.CANCELLED.toLong() -> stringResource(MR.strings.cancelled)
+                SManga.ON_HIATUS.toLong() -> stringResource(MR.strings.on_hiatus)
+                else -> stringResource(MR.strings.unknown)
             },
-            {
-                Text(
-                    text = expandedDescription,
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-            },
-            {
-                SelectionContainer {
-                    Text(
-                        text = if (expanded) expandedDescription else shrunkDescription,
-                        maxLines = Int.MAX_VALUE,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onBackground,
-                        modifier = Modifier.secondaryItemAlpha(),
-                    )
-                }
-            },
-            {
-                val colors = listOf(Color.Transparent, MaterialTheme.colorScheme.background)
-                Box(
-                    modifier = Modifier.background(Brush.verticalGradient(colors = colors)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    val image = AnimatedImageVector.animatedVectorResource(R.drawable.anim_caret_down)
-                    Icon(
-                        painter = rememberAnimatedVectorPainter(image, !expanded),
-                        contentDescription = stringResource(
-                            if (expanded) MR.strings.manga_info_collapse else MR.strings.manga_info_expand,
-                        ),
-                        tint = MaterialTheme.colorScheme.onBackground,
-                        modifier = Modifier.background(Brush.radialGradient(colors = colors.asReversed())),
-                    )
-                }
-            },
-        ),
-    ) { (shrunk, expanded, actual, scrim), constraints ->
-        val shrunkHeight = shrunk.single()
-            .measure(constraints)
-            .height
-        val expandedHeight = expanded.single()
-            .measure(constraints)
-            .height
-        val heightDelta = expandedHeight - shrunkHeight
-        val scrimHeight = 24.dp.roundToPx()
-
-        val actualPlaceable = actual.single()
-            .measure(constraints)
-        val scrimPlaceable = scrim.single()
-            .measure(Constraints.fixed(width = constraints.maxWidth, height = scrimHeight))
-
-        val currentHeight = shrunkHeight + ((heightDelta + scrimHeight) * animProgress).roundToInt()
-        layout(constraints.maxWidth, currentHeight) {
-            actualPlaceable.place(0, 0)
-
-            val scrimY = currentHeight - scrimHeight
-            scrimPlaceable.place(0, scrimY)
-        }
-    }
-}
-
-private val DefaultTagChipModifier = Modifier.padding(vertical = 4.dp)
-
-@Composable
-private fun TagsChip(
-    text: String,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit,
-) {
-    CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 0.dp) {
-        SuggestionChip(
-            modifier = modifier,
-            onClick = onClick,
-            label = { Text(text = text, style = MaterialTheme.typography.bodySmall) },
+            style = CinematicTokens.BodySmallStyle,
+            color = CinematicTokens.TextSecondary,
+            overflow = TextOverflow.Ellipsis,
+            maxLines = 1,
         )
-    }
-}
-
-@Composable
-private fun RowScope.MangaActionButton(
-    title: String,
-    icon: ImageVector,
-    color: Color,
-    onClick: () -> Unit,
-    onLongClick: (() -> Unit)? = null,
-) {
-    TextButton(
-        onClick = onClick,
-        modifier = Modifier.weight(1f),
-        onLongClick = onLongClick,
-    ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        DotSeparatorText()
+        if (isStubSource) {
             Icon(
-                imageVector = icon,
+                imageVector = Icons.Filled.Warning,
                 contentDescription = null,
-                tint = color,
-                modifier = Modifier.size(20.dp),
-            )
-            Spacer(Modifier.height(4.dp))
-            Text(
-                text = title,
-                color = color,
-                fontSize = 12.sp,
-                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .padding(end = 4.dp)
+                    .size(16.dp),
+                tint = CinematicTokens.Error,
             )
         }
+        Text(
+            text = sourceName,
+            style = CinematicTokens.BodySmallStyle,
+            color = if (isStubSource) CinematicTokens.Error else CinematicTokens.AccentGoldText,
+            modifier = Modifier.clickableNoIndication {
+                doSearch(sourceName, false)
+            },
+            overflow = TextOverflow.Ellipsis,
+            maxLines = 1,
+        )
     }
 }

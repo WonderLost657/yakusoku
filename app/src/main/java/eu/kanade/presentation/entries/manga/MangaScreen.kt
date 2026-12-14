@@ -61,7 +61,11 @@ import eu.kanade.presentation.entries.manga.components.ExpandableMangaDescriptio
 import eu.kanade.presentation.entries.manga.components.MangaActionRow
 import eu.kanade.presentation.entries.manga.components.MangaChapterListItem
 import eu.kanade.presentation.entries.manga.components.MangaInfoBox
+import eu.kanade.presentation.entries.manga.components.MangaPrimaryReadActionRow
+import eu.kanade.presentation.theme.CinematicTokens
 import eu.kanade.presentation.util.formatChapterNumber
+import eu.kanade.tachiyomi.util.chapter.getNextUnread
+import androidx.compose.foundation.background
 import eu.kanade.tachiyomi.data.download.manga.model.MangaDownload
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.manga.getNameForMangaInfo
@@ -343,9 +347,10 @@ private fun MangaScreenSmallImpl(
         },
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         floatingActionButton = {
-            val isFABVisible = remember(chapters) {
-                chapters.fastAny { !it.chapter.read } && !isAnySelected
+            val nextUnread = remember(state.chapters, state.manga) {
+                state.chapters.getNextUnread(state.manga)
             }
+            val isFABVisible = nextUnread != null && !isAnySelected
             AnimatedVisibility(
                 visible = isFABVisible,
                 enter = fadeIn(),
@@ -353,11 +358,16 @@ private fun MangaScreenSmallImpl(
             ) {
                 ExtendedFloatingActionButton(
                     text = {
-                        val isReading = remember(state.chapters) {
-                            state.chapters.fastAny { it.chapter.read }
+                        val hasReadProgress = remember(state.chapters) {
+                            state.chapters.fastAny { it.chapter.read || it.chapter.lastPageRead > 0L }
                         }
+                        val isInProgress = nextUnread != null && !nextUnread.read && nextUnread.lastPageRead > 0L
                         Text(
-                            text = stringResource(if (isReading) MR.strings.action_resume else MR.strings.action_start),
+                            text = when {
+                                isInProgress -> stringResource(MR.strings.action_resume)
+                                hasReadProgress -> "Read next"
+                                else -> stringResource(MR.strings.action_start)
+                            },
                         )
                     },
                     icon = { Icon(imageVector = Icons.Filled.PlayArrow, contentDescription = null) },
@@ -382,7 +392,9 @@ private fun MangaScreenSmallImpl(
                 endContentPadding = contentPadding.calculateEndPadding(layoutDirection),
             ) {
                 LazyColumn(
-                    modifier = Modifier.fillMaxHeight(),
+                    modifier = Modifier
+                        .fillMaxHeight()
+                        .background(CinematicTokens.Canvas),
                     state = chapterListState,
                     contentPadding = PaddingValues(
                         start = contentPadding.calculateStartPadding(layoutDirection),
@@ -420,6 +432,24 @@ private fun MangaScreenSmallImpl(
                             onTrackingClicked = onTrackingClicked,
                             onEditIntervalClicked = onEditIntervalClicked,
                             onEditCategory = onEditCategoryClicked,
+                        )
+                    }
+
+                    item(
+                        key = "manga_primary_read_action",
+                        contentType = "manga_primary_read_action",
+                    ) {
+                        val nextUnread = remember(state.chapters, state.manga) {
+                            state.chapters.getNextUnread(state.manga)
+                        }
+                        val hasAnyReadProgress = remember(state.chapters) {
+                            state.chapters.fastAny { it.chapter.read || it.chapter.lastPageRead > 0L }
+                        }
+                        MangaPrimaryReadActionRow(
+                            nextUnreadChapter = nextUnread,
+                            hasAnyReadProgress = hasAnyReadProgress,
+                            totalChapters = state.chapters.size,
+                            onContinueReading = onContinueReading,
                         )
                     }
 
@@ -627,10 +657,12 @@ fun MangaScreenLargeImpl(
             ),
         ) {
             TwoPanelBox(
-                modifier = Modifier.padding(
-                    start = contentPadding.calculateStartPadding(layoutDirection),
-                    end = contentPadding.calculateEndPadding(layoutDirection),
-                ),
+                modifier = Modifier
+                    .background(CinematicTokens.Canvas)
+                    .padding(
+                        start = contentPadding.calculateStartPadding(layoutDirection),
+                        end = contentPadding.calculateEndPadding(layoutDirection),
+                    ),
                 startContent = {
                     Column(
                         modifier = Modifier
@@ -657,6 +689,18 @@ fun MangaScreenLargeImpl(
                             onTrackingClicked = onTrackingClicked,
                             onEditIntervalClicked = onEditIntervalClicked,
                             onEditCategory = onEditCategoryClicked,
+                        )
+                        val nextUnread = remember(state.chapters, state.manga) {
+                            state.chapters.getNextUnread(state.manga)
+                        }
+                        val hasAnyReadProgress = remember(state.chapters) {
+                            state.chapters.fastAny { it.chapter.read || it.chapter.lastPageRead > 0L }
+                        }
+                        MangaPrimaryReadActionRow(
+                            nextUnreadChapter = nextUnread,
+                            hasAnyReadProgress = hasAnyReadProgress,
+                            totalChapters = state.chapters.size,
+                            onContinueReading = onContinueReading,
                         )
                         ExpandableMangaDescription(
                             defaultExpandState = true,

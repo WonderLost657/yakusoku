@@ -1,19 +1,19 @@
 package eu.kanade.tachiyomi.ui.browse.manga.source.globalsearch
 
 import androidx.compose.runtime.Composable
-import tachiyomi.source.local.entries.manga.LocalMangaSource
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.produceState
 import cafe.adriel.voyager.core.model.StateScreenModel
 import cafe.adriel.voyager.core.model.screenModelScope
 import eu.kanade.domain.entries.manga.model.toDomainManga
 import eu.kanade.domain.source.service.SourcePreferences
-import eu.kanade.presentation.util.ioCoroutineScope
 import eu.kanade.tachiyomi.extension.manga.MangaExtensionManager
 import eu.kanade.tachiyomi.source.CatalogueSource
 import kotlinx.collections.immutable.PersistentMap
 import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.collections.immutable.toPersistentMap
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -22,16 +22,17 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withTimeout
 import tachiyomi.core.common.preference.toggle
 import tachiyomi.domain.entries.manga.interactor.GetManga
 import tachiyomi.domain.entries.manga.interactor.NetworkToLocalManga
 import tachiyomi.domain.entries.manga.model.Manga
 import tachiyomi.domain.source.manga.service.MangaSourceManager
+import tachiyomi.source.local.entries.manga.LocalMangaSource
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
-import kotlinx.coroutines.sync.Semaphore
-import kotlinx.coroutines.sync.withPermit
-import kotlinx.coroutines.withTimeout
 
 abstract class MangaSearchScreenModel(
     initialState: State = State(),
@@ -121,8 +122,42 @@ abstract class MangaSearchScreenModel(
         preferences.mangaSearchFilterState().toggle()
     }
 
+    fun resetFilters() {
+        if (state.value.onlyShowHasResults) {
+            preferences.mangaSearchFilterState().set(false)
+        }
+        if (state.value.sourceFilter != MangaSourceFilter.All) {
+            setSourceFilter(MangaSourceFilter.All)
+        }
+    }
+
+    fun cancelSearch() {
+        searchJob?.cancel()
+        searchJob = null
+        val cancelled = state.value.items
+            .mapValues { (_, result) ->
+                if (result is MangaSearchItemResult.Loading) {
+                    MangaSearchItemResult.Error(CancellationException("Search cancelled"))
+                } else {
+                    result
+                }
+            }
+            .toPersistentMap()
+        updateItems(cancelled)
+    }
+
+    fun retrySource(source: CatalogueSource) {
+        val query = state.value.searchQuery?.trim()
+        if (query.isNullOrBlank()) return
+
+        updateItem(source, MangaSearchItemResult.Loading)
+        screenModelScope.launch(Dispatchers.IO) {
+            executeSourceSearch(source, query)
+        }
+    }
+
     fun search() {
-        val query = state.value.searchQuery
+        val query = state.value.searchQuery?.trim()
         val sourceFilter = state.value.sourceFilter
 
         if (query.isNullOrBlank()) return
@@ -150,32 +185,36 @@ abstract class MangaSearchScreenModel(
                     .toPersistentMap(),
             )
         }
-        searchJob = ioCoroutineScope.launch {
+        searchJob = screenModelScope.launch(Dispatchers.IO) {
             sources.map { source ->
                 async {
                     if (state.value.items[source] !is MangaSearchItemResult.Loading) {
                         return@async
                     }
-                    try {
-                        val page = requests.withPermit {
-                            withTimeout(30_000) { source.getSearchManga(1, query, source.getFilterList()) }
-                        }
-
-                        val titles = page.mangas.map {
-                            networkToLocalManga.await(it.toDomainManga(source.id))
-                        }
-
-                        if (isActive) {
-                            updateItem(source, MangaSearchItemResult.Success(titles))
-                        }
-                    } catch (e: Exception) {
-                        if (isActive) {
-                            updateItem(source, MangaSearchItemResult.Error(e))
-                        }
-                    }
+                    executeSourceSearch(source, query)
                 }
+            }.awaitAll()
+        }
+    }
+
+    private suspend fun executeSourceSearch(source: CatalogueSource, query: String) {
+        try {
+            val page = requests.withPermit {
+                withTimeout(30_000) { source.getSearchManga(1, query, source.getFilterList()) }
             }
-                .awaitAll()
+
+            val titles = page.mangas.map {
+                networkToLocalManga.await(it.toDomainManga(source.id))
+            }
+
+            if (screenModelScope.coroutineContext[Job]?.isCancelled != true) {
+                updateItem(source, MangaSearchItemResult.Success(titles))
+            }
+        } catch (e: CancellationException) {
+            updateItem(source, MangaSearchItemResult.Error(e))
+            throw e
+        } catch (e: Exception) {
+            updateItem(source, MangaSearchItemResult.Error(e))
         }
     }
 
@@ -206,6 +245,7 @@ abstract class MangaSearchScreenModel(
     ) {
         val progress: Int = items.count { it.value !is MangaSearchItemResult.Loading }
         val total: Int = items.size
+        val isSearching: Boolean = total > 0 && progress < total
         val filteredItems = items.filter { (_, result) -> result.isVisible(onlyShowHasResults) }
     }
 }

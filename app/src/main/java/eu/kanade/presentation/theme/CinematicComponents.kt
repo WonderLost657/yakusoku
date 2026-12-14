@@ -1774,6 +1774,8 @@ fun CinematicSearchField(
     placeholder: String? = null,
     clearLabel: String = "Clear search",
     enabled: Boolean = true,
+    keyboardOptions: androidx.compose.foundation.text.KeyboardOptions = androidx.compose.foundation.text.KeyboardOptions.Default,
+    keyboardActions: androidx.compose.foundation.text.KeyboardActions = androidx.compose.foundation.text.KeyboardActions.Default,
 ) {
     OutlinedTextField(
         value = query,
@@ -1781,6 +1783,8 @@ fun CinematicSearchField(
         modifier = modifier.fillMaxWidth().sizeIn(minHeight = CinematicTokens.ControlTouchTarget),
         enabled = enabled,
         singleLine = true,
+        keyboardOptions = keyboardOptions,
+        keyboardActions = keyboardActions,
         shape = CinematicTokens.ShapeGroupedSurface,
         label = { Text(label) },
         placeholder = placeholder?.let { value -> { Text(value) } },

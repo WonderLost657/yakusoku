@@ -6,22 +6,19 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.PeopleAlt
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -29,6 +26,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.components.TabbedDialog
 import eu.kanade.presentation.components.TabbedDialogPaddings
+import eu.kanade.presentation.theme.CinematicTokens
+import eu.kanade.presentation.theme.KineticDialog
 import kotlinx.collections.immutable.persistentListOf
 import tachiyomi.core.common.preference.TriState
 import tachiyomi.domain.entries.manga.model.Manga
@@ -155,6 +154,7 @@ fun ScanlatorFilterItem(
         modifier = Modifier
             .clickable(onClick = onClick)
             .fillMaxWidth()
+            .heightIn(min = CinematicTokens.ControlTouchTarget)
             .padding(horizontal = TabbedDialogPaddings.Horizontal, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(24.dp),
@@ -163,14 +163,15 @@ fun ScanlatorFilterItem(
             imageVector = Icons.Outlined.PeopleAlt,
             contentDescription = null,
             tint = if (active) {
-                MaterialTheme.colorScheme.active
+                CinematicTokens.AccentGold
             } else {
-                LocalContentColor.current
+                CinematicTokens.TextSecondary
             },
         )
         Text(
             text = stringResource(MR.strings.scanlator),
-            style = MaterialTheme.typography.bodyMedium,
+            style = CinematicTokens.BodyMediumStyle,
+            color = if (active) CinematicTokens.AccentGoldText else CinematicTokens.TextPrimary,
         )
     }
 }
@@ -218,36 +219,22 @@ private fun SetAsDefaultDialog(
     onConfirmed: (optionalChecked: Boolean) -> Unit,
 ) {
     var optionalChecked by rememberSaveable { mutableStateOf(false) }
-    AlertDialog(
+    KineticDialog(
         onDismissRequest = onDismissRequest,
-        title = { Text(text = stringResource(MR.strings.chapter_settings)) },
-        text = {
-            Column(
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Text(text = stringResource(MR.strings.confirm_set_chapter_settings))
-
-                LabeledCheckbox(
-                    label = stringResource(AYMR.strings.also_set_chapter_settings_for_library),
-                    checked = optionalChecked,
-                    onCheckedChange = { optionalChecked = it },
-                )
-            }
+        title = stringResource(MR.strings.chapter_settings),
+        message = stringResource(MR.strings.confirm_set_chapter_settings),
+        confirmText = stringResource(MR.strings.action_ok),
+        onConfirm = {
+            onConfirmed(optionalChecked)
+            onDismissRequest()
         },
-        dismissButton = {
-            TextButton(onClick = onDismissRequest) {
-                Text(text = stringResource(MR.strings.action_cancel))
-            }
-        },
-        confirmButton = {
-            TextButton(
-                onClick = {
-                    onConfirmed(optionalChecked)
-                    onDismissRequest()
-                },
-            ) {
-                Text(text = stringResource(MR.strings.action_ok))
-            }
-        },
-    )
+        dismissText = stringResource(MR.strings.action_cancel),
+        onDismiss = onDismissRequest,
+    ) {
+        LabeledCheckbox(
+            label = stringResource(AYMR.strings.also_set_chapter_settings_for_library),
+            checked = optionalChecked,
+            onCheckedChange = { optionalChecked = it },
+        )
+    }
 }

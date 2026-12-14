@@ -60,6 +60,9 @@ fun Screen.mangaSourcesTab(): TabContent {
                 },
                 onClickPin = screenModel::togglePin,
                 onLongClickItem = screenModel::showSourceDialog,
+                onClickSearch = { navigator.push(GlobalMangaSearchScreen()) },
+                onClickFilters = { navigator.push(MangaSourcesFilterScreen()) },
+                onClickExtensionHub = { navigator.push(ExtensionHubScreen(startManga = true)) },
             )
 
             state.dialog?.let { dialog ->

@@ -76,6 +76,9 @@ class GlobalMangaSearchScreen(
                 },
                 onClickItem = { navigator.push(MangaScreen(it.id, true)) },
                 onLongClickItem = { navigator.push(MangaScreen(it.id, true)) },
+                onCancelSearch = screenModel::cancelSearch,
+                onRetrySource = screenModel::retrySource,
+                onResetFilters = screenModel::resetFilters,
             )
         }
     }

@@ -62,6 +62,14 @@ fun BrowseMangaSourceList(
                     BrowseSourceLoadingItem()
                 }
             }
+            if (mangaList.loadState.append is LoadState.Error) {
+                item {
+                    eu.kanade.presentation.theme.CinematicSecondaryButton(
+                        text = tachiyomi.presentation.core.i18n.stringResource(tachiyomi.i18n.MR.strings.action_retry),
+                        onClick = mangaList::retry,
+                    )
+                }
+            }
         }
     }
 }
