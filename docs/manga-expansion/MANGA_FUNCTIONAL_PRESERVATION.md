@@ -22,3 +22,7 @@ Use synthetic guest and two synthetic accounts, never production libraries. Pres
 3. Read directory, archive and EPUB fixtures. Exercise each mode, navigation, brightness, zoom, orientation, spread options, transitions, background, process recreation and resume. Check completion, history duration and incognito suppression. No chapter download action should be exposed.
 4. Add a chapter to an eligible favorite and refresh. Check Updates, the chapter notification, Schedule and Back. Verify the selected category, search, scroll and display independently in both modes. Test tablet rail, compact bar, TalkBack, large font and disabled animations.
 5. Reopen each profile. Compare anime snapshots and verify no cross-profile titles, covers, pages, queued work or stale notification access. Check integrity and foreign keys on copies. Require zero manga-attributed anime impressions, successful playbacks, viewing sessions or seeks. Verify real anime playback still drives Adaptive Source Selection.
+
+## M2 additions
+
+Use [controlled APK and repository checks](STAGE_M2_HANDOFF.md) with separate disposable profiles. Capture source IDs, repository approvals, manga settings, category, chapter progress and history across disable, revoke, update, removal and restart. Confirm that lost providers preserve records and that reinstall requires review. Match anime and manga IDs deliberately. Confirm anime extension management, account recovery, playback attribution and YTIE totals independently. Preserve all earlier acceptance gates.

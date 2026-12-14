@@ -31,6 +31,13 @@ These issues carry into Stage H release readiness. Passing a rerun does not clos
 
 ## Manga expansion M1
 
-- M1-01 open. The manga APK loader and manager UI were removed. Only the local catalogue is registered. Require an authorized provider, signer and API compatibility tests before enabling online discovery or HTTP reading.
+- M1-01 partial. M2 restores upstream-compatible manga package discovery and the Hub. See M2-01 and M2-02 for remaining acceptance.
 - M1-02 open. Verify native reader rendering, gestures, page resume, chapter notifications, insets, TalkBack and adaptive navigation with disposable fixtures. Include profile switch, guest adoption, stale notification and revoked-storage tests. See [M1 acceptance](../../manga-expansion/MANGA_FUNCTIONAL_PRESERVATION.md).
 - Stage H and Patch 01 remain in force. No change to #0027, #0052, #0056, #0083, #0084, #0085 or #0086. The project memory writer reused numeric ID 0085 for a separate M1 issue. Use the issue title and these M1 identifiers when cross-referencing.
+
+## Manga expansion M2
+
+- M2-01 open. Require a reliable Android device to verify system install, cancellation, trust, actual DEX loading, disable, update, revoke, removal, native reader rendering, profile isolation and Hub layouts. See [M2 handoff](../../manga-expansion/STAGE_M2_HANDOFF.md).
+- M2-02 open. No live provider or repository is preapproved. Review origin, signer, content rights, age restrictions, account behavior and the provider's dependencies before authorized live acceptance. Controlled fixtures cannot establish third-party compatibility.
+- M2-03 open. Validate D8 metadata warnings with device testing alongside #0084. Extension code runs in process. Verify restart after revocation and inspect provider-specific storage before release.
+- M1-02, Stage H and Patch 01 remain open as recorded. Project memory reused number 0086 for a manga investigation. Keep the Patch 01 playback attribution issue separate.

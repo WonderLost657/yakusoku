@@ -1,16 +1,16 @@
-# M1 capability audit
+# Manga capability audit through M2
 
-Baseline `e9123faad`. Reachable means application wiring exists. Device acceptance is separate. Paths below use the Kotlin file name under the indicated module. See [verification](STAGE_M1_REPORT.md).
+Baseline `e9123faad`. Reachable means application wiring exists. Device acceptance is separate. Paths below use the Kotlin file name under the indicated module. See [M1 verification](STAGE_M1_REPORT.md) and [M2 verification](STAGE_M2_REPORT.md).
 
-History explains the gaps. `9196745d8` restricted AndroidMangaSourceManager to local content. MangaExtensionManager explicitly identifies the Milestone 5E retirement. The loader and extension UI disappeared in subsequent history (`1ca9a94b6`, `6f4906ddc`). `4b2b83014` rebuilt navigation and stripped download surfaces. The later Cinematic shell exposes anime destinations only. The manga SQL history predates those UI changes.
+History explains the gaps. `9196745d8` restricted AndroidMangaSourceManager to local content. Milestone 5E retired third-party discovery. The loader and extension UI disappeared in subsequent history (`1ca9a94b6`, `6f4906ddc`). `4b2b83014` rebuilt navigation and stripped download surfaces. M1 restored manga destinations and M2 restores package management. The manga SQL history predates those UI changes.
 
-| Capability | Baseline classification | Evidence and M1 result |
+| Capability | Baseline classification | Evidence and current result |
 |---|---|---|
 | Models and repositories | Fully implemented and reachable | Domain Manga, MangaCover, Chapter and LibraryManga. DomainModule binds MangaRepositoryImpl, ChapterRepositoryImpl, MangaCategoryRepositoryImpl and history, source, update and tracking repositories. |
-| Source API | Fully implemented and reachable | source-api MangaSource, CatalogueSource, HttpSource and ParsedHttpSource retain details, chapters, pages and search contracts. Only LocalMangaSource is registered. |
-| Extension management | Disabled | MangaExtensionManager emits empty installed, available and untrusted lists. Install and update return empty flows. Stored extension repo metadata does not load code. |
-| APK loader and manga extension hub | Removed | No current manga loader or manager UI. AnimeExtensionLoader uses a different API and is incompatible with manga source registration. |
-| Online catalogue and page delivery | Disabled | AndroidMangaSourceManager has no HTTP provider. StubMangaSource preserves missing IDs. No approved online provider or trust chain was available to restore. |
+| Source API | Fully implemented and reachable | source-api MangaSource, CatalogueSource, HttpSource and ParsedHttpSource retain details, chapters, pages and search contracts. LocalMangaSource remains available alongside explicitly trusted extensions. |
+| Extension management | Disabled | M2 restores opt-in HTTPS indexes, package and signer checks, explicit trust, disable, update and removal. Historical repository rows require approval. |
+| APK loader and manga extension hub | Removed | M2 adapts Aniyomi 97414446b for Android-installed 1.4 and 1.5 packages, with a separate Manga tab in Extension Hub. See [security](MANGA_EXTENSION_SECURITY.md). |
+| Online catalogue and page delivery | Disabled | M2 connects trusted catalogue and HTTP sources. Temporary page caching, queue and image decode have controlled coverage. Android package execution and authorized live reading remain open. |
 | Source list, pinning and filters | Implemented but hidden | BrowseTab was outside NavStyle.tabs. MangaExploreTab now hosts mangaSourcesTab. The filter previously queried only online sources. Local is now listed even without an enabled source language. |
 | Catalogue and search | Partially implemented | MainActivity retained explicit manga search intents. Explore now opens BrowseMangaSourceScreen and GlobalMangaSearchScreen. Local search uses directory names and respects source disabling. |
 | Details and chapter management | Implemented but hidden | MangaScreen, MangaScreenModel, GetMangaWithChapters and SyncChaptersWithSource retain metadata, favorite, chapter refresh, read and bookmark operations. Restored via search, library and manga shortcut. Missing providers cannot refresh. |

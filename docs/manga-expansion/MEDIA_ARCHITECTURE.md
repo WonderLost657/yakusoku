@@ -21,3 +21,9 @@ Treat a database key as (profile slot, media, table, row). Source-local identity
 M5 should match a provider only with verified source identity, work identity, language, edition, chapter number, volume and scanlator where available. Reject ambiguous numbering, specials and mismatched translations. Keep manual choice and explicit preferences authoritative. Candidate success requires a decoded visible page associated with the intended chapter and actual reading engagement. Deduplicate by reading session. Exclude search, metadata fetches, preloads, retries, failures, imported history and incognito sessions. Define thresholds and consent before collection. Keep the evidence separate from MEDIA_LOADED and playback session IDs.
 
 M6 may share normalized genre, theme, language and creator vocabulary. Preserve medium-specific identifiers, duration semantics, event streams, scores and evaluation. Do not infer animation viewing or seeking from page turns. M7 requires a separate ownership, conflict and migration design.
+
+## M2 package boundary
+
+The Hub switches between separate anime and manga managers. Manga Explore opens its Manga tab. The manga manager starts on first use. The active profile provides repository and package approvals, disabled IDs, pins and languages. Android installs packages device-wide. Source settings managed by the manga API resolve portable manga_source_ID keys within the active slot. See [extension security](MANGA_EXTENSION_SECURITY.md) for limits.
+
+CatalogueSource supplies Explore, source paging and global search. Manga Details and updates reuse the existing chapter repository. ChapterLoader selects HttpPageLoader for HTTP providers and keeps the local directory, archive and EPUB paths. Disabling or losing a package does not delete titles, chapters or progress. No new media identity, recommendation, synchronization or playback event path was added.

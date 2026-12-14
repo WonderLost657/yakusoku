@@ -1,12 +1,12 @@
-# Resumable roadmap after M1
+# Resumable roadmap after M2
 
-Start at [the handoff](STAGE_M1_HANDOFF.md). Kotlin UI paths below are relative to app/src/main/java/eu/kanade/tachiyomi/ui. Presentation paths are under eu/kanade/presentation. Each stage needs its own acceptance evidence.
+Start at [the handoff](STAGE_M2_HANDOFF.md). Kotlin UI paths below are relative to app/src/main/java/eu/kanade/tachiyomi/ui. Presentation paths are under eu/kanade/presentation. Each stage needs its own acceptance evidence.
 
-## M2 — Cinematic manga discovery
+## M2 — Upstream manga extension restoration
 
-Start in home/MangaTabs.kt, browse/manga/source/MangaSourcesTab.kt, browse/manga/source/browse/BrowseMangaSourceScreen.kt, browse/manga/source/globalsearch/GlobalMangaSearchScreen.kt and entries/manga/MangaScreen.kt. Reuse CinematicTokens, CinematicComponents, existing manga cover grids, MangaSourcesScreenModel and MangaScreenModel. Replace history-only Home with discovery and keep history reachable. Make the active local folder discoverable. Verify empty, denied, disabled, loading and retry states. Cover catalogue, filters, title metadata and chapter actions at both widths.
+The revised M2 scope covers Aniyomi compatibility, repository and package consent, the shared Hub and existing catalogue and reader paths. See [security](MANGA_EXTENSION_SECURITY.md), [results](STAGE_M2_REPORT.md) and [device checks](STAGE_M2_HANDOFF.md). No repository is bundled.
 
-Online prerequisite: identify an authorized source and supported API version. Review AndroidMangaSourceManager, MangaExtensionManager, TrustMangaExtension and source-api before enabling any provider. The loader and management UI are absent. Validate package identity, signer continuity, trust revocation, API compatibility, language, content restrictions and uninstall behavior with controlled fixtures. Do not transplant the anime loader or assume old repositories are approved.
+The broader Home, Explore, Search and Details redesign is deferred. M1 history and resume remain on Home. Keep native device and authorized-provider acceptance open. Later stages require separate authorization.
 
 ## M3 — Immersive reader
 
