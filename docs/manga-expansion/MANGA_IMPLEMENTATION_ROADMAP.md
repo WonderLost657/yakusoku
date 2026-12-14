@@ -1,6 +1,6 @@
-# Resumable roadmap after M3
+# Resumable roadmap after M4
 
-Start at [the M3 handoff](STAGE_M3_HANDOFF.md). Kotlin UI paths below are relative to app/src/main/java/eu/kanade/tachiyomi/ui. Presentation paths are under eu/kanade/presentation. Each stage needs its own acceptance evidence.
+Start at [the M4 handoff](STAGE_M4_HANDOFF.md). Kotlin UI paths below are relative to app/src/main/java/eu/kanade/tachiyomi/ui. Presentation paths are under eu/kanade/presentation. Each stage needs its own acceptance evidence.
 
 ## M2 — Upstream manga extension restoration
 
@@ -12,9 +12,9 @@ The broader Home, Explore, Search and Details redesign is deferred. M1 history a
 
 M3A (`e84b27c0f`) replaces history-only Manga Home with a Cinematic Noir discovery surface, Continue Reading (`GetMangaHistory` + `GetNextChapters`), refined Explore/Search (`MangaSourcesTab`, `BrowseMangaSourceScreen`, `GlobalMangaSearchScreen`), and refined `MangaScreen` details with primary CTA progression and disabled downloads. M3B (`2df9ec37e`) retains native `ReaderActivity`/`PagerViewer`/`WebtoonViewer` while delivering Cinematic Noir overlays (`ReaderAppBars`, `BottomReaderBar`), 48 dp targets, fixed `ReadingModePage` split/invert preference bindings, clamped saved positions, generation-fenced chapter switching, incognito mode-switch page retention, and `reader_error` recovery. See [M3 report](STAGE_M3_REPORT.md) and [M3 handoff](STAGE_M3_HANDOFF.md). Device checks (`M3-01`, `M3-02`, `M2-01..M2-03`, `M1-02`) remain open; M4 is not started.
 
-## M4 — Personal reading
+## M4 — Personal reading — Engineering complete
 
-Start in library/manga/MangaLibraryTab.kt, MangaLibraryScreenModel.kt, history/manga/MangaHistoryTab.kt and updates/manga/MangaUpdatesScreenModel.kt. Reuse GetNextChapters, MangaHistoryRepositoryImpl, MangaLibraryUpdateJob and the SQL views. Add Continue Reading and refine categories, history, updates and reading preferences. Test empty shelves, duplicate chapters, read/unread changes, skipped update restrictions and profile switches during background work. Keep local records and legacy preferences recoverable.
+M4 (`1376854`, verified in `278a0f6`) refines `MangaLibraryTab`, `MangaUpdatesTab`, `MangaReadingHistoryScreen`, `SettingsReaderScreen`, Continue Reading consistency, and media-aware `MoreScreen` (`You`) + `SettingsMainScreen` using Cinematic Noir Evolution v2 while preserving custom categories, display modes, `MangaLibraryUpdateJob`, incognito semantics, and anime destinations without fake analytics or downloads. See [M4 report](STAGE_M4_REPORT.md) and [M4 handoff](STAGE_M4_HANDOFF.md). Physical device checks (`M4-01`, `M4-02`, `M3-01`, `M3-02`, `M2-01..M2-03`, `M1-02`) remain open; M5 has not started.
 
 ## M5 — Integration, parity and release
 
