@@ -12,11 +12,9 @@ import eu.kanade.presentation.util.ioCoroutineScope
 import eu.kanade.tachiyomi.extension.manga.MangaExtensionManager
 import eu.kanade.tachiyomi.source.CatalogueSource
 import kotlinx.collections.immutable.PersistentMap
-import kotlinx.collections.immutable.mutate
 import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.collections.immutable.toPersistentMap
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.collectLatest
@@ -24,7 +22,6 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import tachiyomi.core.common.preference.toggle
 import tachiyomi.domain.entries.manga.interactor.GetManga
 import tachiyomi.domain.entries.manga.interactor.NetworkToLocalManga
@@ -32,7 +29,9 @@ import tachiyomi.domain.entries.manga.model.Manga
 import tachiyomi.domain.source.manga.service.MangaSourceManager
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
-import java.util.concurrent.Executors
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withTimeout
 
 abstract class MangaSearchScreenModel(
     initialState: State = State(),
@@ -44,10 +43,10 @@ abstract class MangaSearchScreenModel(
     private val preferences: SourcePreferences = Injekt.get(),
 ) : StateScreenModel<MangaSearchScreenModel.State>(initialState) {
 
-    private val coroutineDispatcher = Executors.newFixedThreadPool(5).asCoroutineDispatcher()
+    private val requests = Semaphore(5)
     private var searchJob: Job? = null
 
-    private val enabledLanguages = sourcePreferences.enabledLanguages().get()
+    private val enabledLanguages = sourcePreferences.mangaLanguages().get()
     private val disabledSources = sourcePreferences.disabledMangaSources().get()
     protected val pinnedSources = sourcePreferences.pinnedMangaSources().get()
 
@@ -60,7 +59,7 @@ abstract class MangaSearchScreenModel(
         compareBy<CatalogueSource>(
             { (map[it] as? MangaSearchItemResult.Success)?.isEmpty ?: true },
             { "${it.id}" !in pinnedSources },
-            { "${it.name.lowercase()} (${it.lang})" },
+            { "${it.name.lowercase()} (${it.lang}) ${it.id}" },
         )
     }
 
@@ -89,7 +88,7 @@ abstract class MangaSearchScreenModel(
             .sortedWith(
                 compareBy(
                     { "${it.id}" !in pinnedSources },
-                    { "${it.name.lowercase()} (${it.lang})" },
+                    { "${it.name.lowercase()} (${it.lang}) ${it.id}" },
                 ),
             )
     }
@@ -128,7 +127,7 @@ abstract class MangaSearchScreenModel(
 
         if (query.isNullOrBlank()) return
         val sameQuery = this.lastQuery == query
-        if (sameQuery && this.lastSourceFilter == sourceFilter) return
+        if (sameQuery && this.lastSourceFilter == sourceFilter && state.value.items.values.none { it is MangaSearchItemResult.Error }) return
 
         this.lastQuery = query
         this.lastSourceFilter = sourceFilter
@@ -141,7 +140,7 @@ abstract class MangaSearchScreenModel(
             val existingResults = state.value.items
             updateItems(
                 sources
-                    .associateWith { existingResults[it] ?: MangaSearchItemResult.Loading }
+                    .associateWith { existingResults[it]?.takeUnless { item -> item is MangaSearchItemResult.Error } ?: MangaSearchItemResult.Loading }
                     .toPersistentMap(),
             )
         } else {
@@ -158,8 +157,8 @@ abstract class MangaSearchScreenModel(
                         return@async
                     }
                     try {
-                        val page = withContext(coroutineDispatcher) {
-                            source.getSearchManga(1, query, source.getFilterList())
+                        val page = requests.withPermit {
+                            withTimeout(30_000) { source.getSearchManga(1, query, source.getFilterList()) }
                         }
 
                         val titles = page.mangas.map {
@@ -191,17 +190,17 @@ abstract class MangaSearchScreenModel(
     }
 
     private fun updateItem(source: CatalogueSource, result: MangaSearchItemResult) {
-        val newItems = state.value.items.mutate {
-            it[source] = result
+        mutableState.update { current ->
+            val items = current.items.put(source, result)
+            current.copy(items = items.toSortedMap(sortComparator(items)).toPersistentMap())
         }
-        updateItems(newItems)
     }
 
     @Immutable
     data class State(
         val fromSourceId: Long? = null,
         val searchQuery: String? = null,
-        val sourceFilter: MangaSourceFilter = MangaSourceFilter.PinnedOnly,
+        val sourceFilter: MangaSourceFilter = MangaSourceFilter.All,
         val onlyShowHasResults: Boolean = false,
         val items: PersistentMap<CatalogueSource, MangaSearchItemResult> = persistentMapOf(),
     ) {

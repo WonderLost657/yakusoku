@@ -3,7 +3,7 @@ package eu.kanade.tachiyomi.ui.browse.manga.source
 import androidx.compose.runtime.Immutable
 import cafe.adriel.voyager.core.model.StateScreenModel
 import cafe.adriel.voyager.core.model.screenModelScope
-import eu.kanade.domain.source.interactor.ToggleLanguage
+import tachiyomi.core.common.preference.getAndSet
 import eu.kanade.domain.source.manga.interactor.GetLanguagesWithMangaSources
 import eu.kanade.domain.source.manga.interactor.ToggleMangaSource
 import eu.kanade.domain.source.service.SourcePreferences
@@ -21,14 +21,13 @@ class MangaSourcesFilterScreenModel(
     private val preferences: SourcePreferences = Injekt.get(),
     private val getLanguagesWithSources: GetLanguagesWithMangaSources = Injekt.get(),
     private val toggleSource: ToggleMangaSource = Injekt.get(),
-    private val toggleLanguage: ToggleLanguage = Injekt.get(),
 ) : StateScreenModel<MangaSourcesFilterScreenModel.State>(State.Loading) {
 
     init {
         screenModelScope.launch {
             combine(
                 getLanguagesWithSources.subscribe(),
-                preferences.enabledLanguages().changes(),
+                preferences.mangaLanguages().changes(),
                 preferences.disabledMangaSources().changes(),
             ) { a, b, c -> Triple(a, b, c) }
                 .catch { throwable ->
@@ -55,7 +54,7 @@ class MangaSourcesFilterScreenModel(
     }
 
     fun toggleLanguage(language: String) {
-        toggleLanguage.await(language)
+        preferences.mangaLanguages().getAndSet { if (language in it) it - language else it + language }
     }
 
     sealed interface State {

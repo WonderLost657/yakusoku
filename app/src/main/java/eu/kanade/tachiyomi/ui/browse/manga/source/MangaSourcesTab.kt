@@ -1,6 +1,8 @@
 package eu.kanade.tachiyomi.ui.browse.manga.source
 
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Extension
+import eu.kanade.tachiyomi.ui.browse.anime.extension.ExtensionHubScreen
 import androidx.compose.material.icons.outlined.FilterList
 import androidx.compose.material.icons.outlined.TravelExplore
 import androidx.compose.runtime.Composable
@@ -33,6 +35,11 @@ fun Screen.mangaSourcesTab(): TabContent {
     return TabContent(
         titleRes = AYMR.strings.label_manga_sources,
         actions = persistentListOf(
+            AppBar.Action(
+                title = "Extension Hub",
+                icon = Icons.Outlined.Extension,
+                onClick = { navigator.push(ExtensionHubScreen(startManga = true)) },
+            ),
             AppBar.Action(
                 title = stringResource(MR.strings.action_global_search),
                 icon = Icons.Outlined.TravelExplore,

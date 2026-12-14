@@ -1,5 +1,9 @@
 package eu.kanade.tachiyomi.data.library.manga
 
+import eu.kanade.domain.auth.service.AuthManager
+import eu.kanade.tachiyomi.data.profile.canShowLocalProfile
+import kotlinx.coroutines.flow.first
+
 import android.content.Context
 import android.content.pm.ServiceInfo
 import android.net.NetworkCapabilities
@@ -92,6 +96,7 @@ class MangaLibraryUpdateJob(private val context: Context, workerParams: WorkerPa
     private var mangaToUpdate: List<LibraryManga> = mutableListOf()
 
     override suspend fun doWork(): Result {
+        if (!canShowLocalProfile(Injekt.get(), Injekt.get<AuthManager>().state.value, Injekt.get())) return Result.failure()
         if (tags.contains(WORK_NAME_AUTO)) {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) {
                 val preferences = Injekt.get<LibraryPreferences>()
@@ -117,6 +122,7 @@ class MangaLibraryUpdateJob(private val context: Context, workerParams: WorkerPa
 
         val categoryId = inputData.getLong(KEY_CATEGORY, -1L)
         addMangaToQueue(categoryId)
+        if (mangaToUpdate.isNotEmpty()) sourceManager.isInitialized.first { it }
 
         return withIOContext {
             try {

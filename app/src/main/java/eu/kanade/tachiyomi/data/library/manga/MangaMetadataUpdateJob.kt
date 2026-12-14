@@ -1,5 +1,9 @@
 package eu.kanade.tachiyomi.data.library.manga
 
+import eu.kanade.domain.auth.service.AuthManager
+import eu.kanade.tachiyomi.data.profile.canShowLocalProfile
+import kotlinx.coroutines.flow.first
+
 import android.content.Context
 import android.content.pm.ServiceInfo
 import android.os.Build
@@ -51,6 +55,7 @@ class MangaMetadataUpdateJob(private val context: Context, workerParams: WorkerP
     private var mangaToUpdate: List<LibraryManga> = mutableListOf()
 
     override suspend fun doWork(): Result {
+        if (!canShowLocalProfile(Injekt.get(), Injekt.get<AuthManager>().state.value, Injekt.get())) return Result.failure()
         try {
             setForeground(getForegroundInfo())
         } catch (e: IllegalStateException) {
@@ -58,6 +63,7 @@ class MangaMetadataUpdateJob(private val context: Context, workerParams: WorkerP
         }
 
         addMangaToQueue()
+        if (mangaToUpdate.isNotEmpty()) sourceManager.isInitialized.first { it }
 
         return withIOContext {
             try {

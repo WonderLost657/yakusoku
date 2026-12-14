@@ -17,6 +17,8 @@
 package eu.kanade.tachiyomi.ui.browse.anime.extension
 
 import android.content.Context
+import androidx.compose.runtime.saveable.rememberSaveable
+import eu.kanade.tachiyomi.ui.browse.manga.extension.MangaHub
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
@@ -97,11 +99,16 @@ import mihon.domain.extension.anime.model.AnimeExtensionStore
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.presentation.core.components.material.Scaffold
 
-class ExtensionHubScreen : Screen() {
+class ExtensionHubScreen(private val startManga: Boolean = false) : Screen() {
 
     @Composable
     override fun Content() {
         val navigator = LocalNavigator.currentOrThrow
+        var manga by rememberSaveable { mutableStateOf(startManga) }
+        if (manga) {
+            MangaHub({ navigator.pop() }) { MediaTabs(true) { manga = it } }
+            return
+        }
         val context = LocalContext.current
         val screenModel = rememberScreenModel { ExtensionHubScreenModel() }
         val state by screenModel.state.collectAsState()
@@ -153,6 +160,7 @@ class ExtensionHubScreen : Screen() {
                     .background(CinematicTokens.Canvas)
                     .padding(paddingValues),
             ) {
+                MediaTabs(false) { manga = it }
                 val updatesCount = state.installedExtensions.count { it.hasUpdate }
                 val tabTitles = listOf(
                     "Installed",
@@ -1129,5 +1137,17 @@ class ExtensionHubScreen : Screen() {
         } catch (e: Exception) {
             logcat(LogPriority.ERROR, e) { "Failed to open app settings for $pkgName" }
         }
+    }
+}
+
+@Composable
+private fun MediaTabs(manga: Boolean, select: (Boolean) -> Unit) {
+    androidx.compose.material3.TabRow(
+        selectedTabIndex = if (manga) 1 else 0,
+        containerColor = CinematicTokens.Canvas,
+        contentColor = CinematicTokens.AccentGold,
+    ) {
+        Tab(selected = !manga, onClick = { select(false) }, text = { Text("Anime") })
+        Tab(selected = manga, onClick = { select(true) }, text = { Text("Manga") })
     }
 }
