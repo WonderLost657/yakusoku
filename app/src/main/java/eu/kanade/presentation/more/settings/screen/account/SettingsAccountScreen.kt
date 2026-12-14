@@ -143,6 +143,7 @@ object SettingsAccountScreen : Screen() {
                         manager = manager,
                         padding = padding,
                         loadError = error,
+                        isFirebaseAccount = true,
                         journal = { AccountJournalSection() },
                         onOpenBackup = { navigator.push(SettingsDataScreen) },
                     ) { scope.launch { manager.logout() } }
@@ -360,6 +361,7 @@ internal fun AccountEditor(
     manager: AuthManager,
     padding: PaddingValues,
     loadError: String?,
+    isFirebaseAccount: Boolean = false,
     syncSummary: String? = null,
     syncEnabled: Boolean = true,
     syncErrorMessage: String? = null,
@@ -376,7 +378,7 @@ internal fun AccountEditor(
     var message by remember { mutableStateOf<String?>(null) }
     var editor by remember { mutableStateOf<String?>(null) }
     var selected by remember { mutableStateOf<Bitmap?>(null) }
-    val avatar = rememberAccountAvatar(user, manager)
+    val avatar = rememberAccountAvatar(user, manager, allowRemoteAvatar = !isFirebaseAccount)
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) scope.launch {
             busy = true
@@ -416,7 +418,7 @@ internal fun AccountEditor(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Column(Modifier.padding(horizontal = 24.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            ProfileHeading(user, avatar, onEditAvatar = editAvatar.takeUnless { busy })
+            ProfileHeading(user, avatar, onEditAvatar = editAvatar.takeUnless { busy || isFirebaseAccount })
             Text(
                 text = "Account is optional; local playback works without signing in",
                 style = CinematicTokens.BodySmallStyle.copy(color = CinematicTokens.TextSecondary),
@@ -435,10 +437,18 @@ internal fun AccountEditor(
 
         PreferenceGroupHeader("Optional account")
         SettingsGroup(Modifier.padding(horizontal = 16.dp)) {
-            SettingsActionRow("Edit profile", "Display name and username", Icons.Outlined.Edit, { editor = "profile" }, enabled = !busy)
+            SettingsActionRow(
+                "Edit profile",
+                if (isFirebaseAccount) "Display name" else "Display name and username",
+                Icons.Outlined.Edit,
+                { editor = "profile" },
+                enabled = !busy,
+            )
             SettingsRowDivider()
             AccountField("Display name", user.displayName.orEmpty())
-            AccountField("Username", user.username)
+            if (!isFirebaseAccount) {
+                AccountField("Username", user.username)
+            }
             AccountField("Sign-in method", if (user.passwordAuth) "Email" else "Google")
             syncSummary?.let { AccountField("Library sync", it) }
         }
@@ -521,7 +531,7 @@ internal fun AccountEditor(
                 }
             }
         }
-        if (user.avatarUrl != null) {
+        if (!isFirebaseAccount && user.avatarUrl != null) {
             CinematicTextButton(
                 text = "Remove profile picture",
                 onClick = { perform("Profile picture removed.") { manager.saveAvatar(user.id, null) } },
@@ -531,7 +541,11 @@ internal fun AccountEditor(
             )
         }
         SettingsGroup(Modifier.padding(horizontal = 16.dp)) {
-            SettingsActionRow("Change email", user.email, Icons.Outlined.Email, { editor = "email" }, enabled = !busy)
+            if (isFirebaseAccount) {
+                AccountField("Email", user.email)
+            } else {
+                SettingsActionRow("Change email", user.email, Icons.Outlined.Email, { editor = "email" }, enabled = !busy)
+            }
             SettingsRowDivider()
             if (user.passwordAuth) {
                 SettingsActionRow("Change password", "Verify your current password to update", Icons.Outlined.Lock, { editor = "password" }, enabled = !busy)
@@ -573,9 +587,9 @@ internal fun AccountEditor(
     }
     }
     when (editor) {
-        "profile" -> ProfileEditDialog(user, busy, message, { editor = null; message = null }) { username, name ->
+        "profile" -> ProfileEditDialog(user, busy, message, { editor = null; message = null }, { username, name ->
             perform("Profile saved.") { manager.updateProfile(user.id, username, name) }
-        }
+        }, isFirebaseAccount = isFirebaseAccount)
         "email" -> EmailEditDialog(user.email, busy, message, { editor = null; message = null }) { email ->
             perform("Email change requested. Check the confirmation emails, then reopen Account to refresh.") { manager.changeEmail(user.id, email) }
         }
@@ -606,17 +620,31 @@ internal fun AccountEditor(
     }
 }
 
-@Composable internal fun ProfileEditDialog(user: AuthUser, busy: Boolean, error: String?, dismiss: () -> Unit, save: (String, String) -> Unit) {
+@Composable internal fun ProfileEditDialog(
+    user: AuthUser,
+    busy: Boolean,
+    error: String?,
+    dismiss: () -> Unit,
+    save: (String, String) -> Unit,
+    isFirebaseAccount: Boolean = false,
+) {
     var username by rememberSaveable(user.id) { mutableStateOf(user.username) }
     var name by rememberSaveable(user.id) { mutableStateOf(user.displayName.orEmpty()) }
     var invalid by remember { mutableStateOf<String?>(null) }
     EditDialog("Edit profile", busy, dismiss, {
-        invalid = runCatching { ProfileValidation.names(username.trim(), name.trim()) }.exceptionOrNull()?.message
+        invalid = runCatching {
+            if (isFirebaseAccount) ProfileValidation.displayName(name.trim())
+            else ProfileValidation.names(username.trim(), name.trim())
+        }.exceptionOrNull()?.message
         if (invalid == null) save(username.trim(), name.trim())
-    }, dirty = username != user.username || name != user.displayName.orEmpty()) {
-        OutlinedTextField(username, { username = it }, label = { Text("Username") }, singleLine = true, enabled = !busy, colors = cinematicOutlinedTextFieldColors(), modifier = Modifier.fillMaxWidth(), keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next))
+    }, dirty = (if (isFirebaseAccount) false else username != user.username) || name != user.displayName.orEmpty()) {
+        if (!isFirebaseAccount) {
+            OutlinedTextField(username, { username = it }, label = { Text("Username") }, singleLine = true, enabled = !busy, colors = cinematicOutlinedTextFieldColors(), modifier = Modifier.fillMaxWidth(), keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next))
+        }
         OutlinedTextField(name, { name = it }, label = { Text("Display name") }, singleLine = true, enabled = !busy, colors = cinematicOutlinedTextFieldColors(), modifier = Modifier.fillMaxWidth(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text, imeAction = ImeAction.Done), isError = invalid != null, supportingText = { Text("Optional · up to 60 characters") })
-        Text("Username is unique; display name is optional.", style = CinematicTokens.BodySmallStyle, color = CinematicTokens.TextSecondary)
+        if (!isFirebaseAccount) {
+            Text("Username is unique; display name is optional.", style = CinematicTokens.BodySmallStyle, color = CinematicTokens.TextSecondary)
+        }
         (invalid ?: error)?.let { Text(it, color = CinematicTokens.Error) }
     }
 }

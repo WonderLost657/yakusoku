@@ -109,4 +109,33 @@ class AccountUiTest {
         compose.onNodeWithText("Bob").assertIsDisplayed()
         compose.onNodeWithText("alice@example.com").assertDoesNotExist()
     }
+    @Config(qualifiers = "w360dp-h1000dp")
+    @Test fun firebaseAccountEditorShowsReadOnlyEmailAndPasswordChangeWithoutAvatarOrEmailEdit() {
+        val fbUser = user.copy(avatarUrl = "https://example.com/avatar.png", passwordAuth = true)
+        compose.setContent {
+            MaterialTheme {
+                AccountEditor(fbUser, mockk<AuthManager>(relaxed = true), PaddingValues(), null, isFirebaseAccount = true, logout = {})
+            }
+        }
+        compose.onNodeWithText("Edit profile").assertExists()
+        compose.onAllNodesWithText("Display name").assertCountEquals(2)
+        compose.onNodeWithText("Username").assertDoesNotExist()
+        compose.onNodeWithText("Change email").assertDoesNotExist()
+        compose.onNodeWithText("Remove profile picture").assertDoesNotExist()
+        compose.onNodeWithText("Change password").performScrollTo().assertIsDisplayed()
+        compose.onAllNodesWithText("alice@example.com").assertCountEquals(2)
+    }
+    @Test fun firebaseProfileEditDialogEditsDisplayNameOnly() {
+        var saved: Pair<String, String>? = null
+        compose.setContent {
+            MaterialTheme {
+                ProfileEditDialog(user, false, null, {}, { u, n -> saved = u to n }, isFirebaseAccount = true)
+            }
+        }
+        compose.onNodeWithText("Username").assertDoesNotExist()
+        val field = compose.onNode(hasSetTextAction() and hasText("Display name"))
+        field.performTextClearance(); field.performTextInput("Alice New")
+        compose.onNodeWithText("Save").performClick()
+        assertEquals("alice" to "Alice New", saved)
+    }
 }

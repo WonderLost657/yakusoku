@@ -284,11 +284,10 @@ class AppModule(val app: Application, private val profile: eu.kanade.tachiyomi.d
                 syncPreferences = get(),
                 beforeStateChange = { state ->
                     if (profile.active.ownerKey != null) {
-                        val principal = eu.kanade.tachiyomi.data.profile.localPrincipal(state, get())
                         val changed = when (state) {
                             eu.kanade.domain.auth.model.AuthState.Guest -> true
                             is eu.kanade.domain.auth.model.AuthState.Authenticated,
-                            is eu.kanade.domain.auth.model.AuthState.FirebaseAuthenticated -> principal == null || !profile.matches(principal)
+                            is eu.kanade.domain.auth.model.AuthState.FirebaseAuthenticated,
                             is eu.kanade.domain.auth.model.AuthState.BackendUnavailable,
                             eu.kanade.domain.auth.model.AuthState.RestoringSession -> !eu.kanade.tachiyomi.data.profile.canShowLocalProfile(profile, state, get())
                             else -> false

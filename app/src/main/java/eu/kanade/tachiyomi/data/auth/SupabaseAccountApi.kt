@@ -17,6 +17,9 @@ catch (e: Exception) { Result.failure(e) }
 object ProfileValidation {
     fun names(username: String, displayName: String) {
         require(Regex("[A-Za-z0-9_]{3,30}").matches(username)) { "Username must be 3–30 letters, numbers or underscores." }
+        displayName(displayName)
+    }
+    fun displayName(displayName: String) {
         require(displayName.length <= 60 && displayName.none { it.isISOControl() }) { "Display name must be at most 60 characters." }
     }
     fun password(value: String) {

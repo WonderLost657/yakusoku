@@ -1,5 +1,7 @@
 package eu.kanade.tachiyomi.data.auth
 
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.FirebaseUser
 import eu.kanade.domain.auth.model.AuthErrorType
 import eu.kanade.domain.auth.model.AuthState
 import eu.kanade.domain.auth.model.AuthTokens
@@ -8,7 +10,15 @@ import eu.kanade.domain.auth.model.LoginCredentials
 import eu.kanade.domain.auth.model.RegisterCredentials
 import eu.kanade.domain.auth.service.AuthManager
 import eu.kanade.domain.auth.service.AuthPreferences
+import eu.kanade.domain.auth.service.FirebaseAuthService
 import eu.kanade.tachiyomi.data.auth.storage.InMemoryTokenStorage
+import io.mockk.coEvery
+import io.mockk.coVerify
+import io.mockk.every
+import io.mockk.mockk
+import io.mockk.mockkObject
+import io.mockk.slot
+import io.mockk.unmockkObject
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
@@ -364,6 +374,104 @@ class AuthManagerTest {
         assertTrue(logoutResult.isSuccess)
         assertEquals(AuthState.Guest, authManager.state.value)
         assertTrue(authManager.isGuest())
+    }
+
+    @Test
+    fun `restoreSession preserves cached Firebase user when FirebaseAuth currentUser is not yet hydrated`() = runTest(testDispatcher) {
+        val fbUser = AuthUser(id = "fb_uid_1", username = "asuna", email = "asuna@aincrad.jp", displayName = "Asuna", passwordAuth = true)
+        val listenerSlot = slot<FirebaseAuth.AuthStateListener>()
+        mockkObject(FirebaseAuthService)
+        try {
+            every { FirebaseAuthService.getCurrentFirebaseUser() } returns null
+            every { FirebaseAuthService.addAuthStateListener(capture(listenerSlot)) } returns Unit
+            authPreferences.saveUser(fbUser)
+
+            val manager = AuthManager(
+                authClient = fakeAuthClient,
+                tokenStorage = tokenStorage,
+                authPreferences = authPreferences,
+                scope = testScope,
+            )
+
+            assertEquals(AuthState.FirebaseAuthenticated(fbUser), manager.state.value)
+
+            // Cold null emission before any live Firebase user was observed must NOT wipe the restored session
+            val coldAuth = mockk<FirebaseAuth> { every { currentUser } returns null }
+            listenerSlot.captured.onAuthStateChanged(coldAuth)
+            assertEquals(AuthState.FirebaseAuthenticated(fbUser), manager.state.value)
+            assertEquals(fbUser, authPreferences.currentUser())
+
+            // Once a live user has been observed and then signed out externally, null clears the session
+            val liveUser = mockk<FirebaseUser>(relaxed = true) {
+                every { uid } returns fbUser.id
+                every { email } returns fbUser.email
+                every { displayName } returns fbUser.displayName
+            }
+            val liveAuth = mockk<FirebaseAuth> { every { currentUser } returns liveUser }
+            listenerSlot.captured.onAuthStateChanged(liveAuth)
+            listenerSlot.captured.onAuthStateChanged(coldAuth)
+            assertEquals(AuthState.Guest, manager.state.value)
+            assertNull(authPreferences.currentUser())
+        } finally {
+            unmockkObject(FirebaseAuthService)
+        }
+    }
+
+    @Test
+    fun `signInWithFirebaseEmail preserves specific AuthErrorType on failure`() = runTest(testDispatcher) {
+        mockkObject(FirebaseAuthService)
+        try {
+            every { FirebaseAuthService.getCurrentFirebaseUser() } returns null
+            every { FirebaseAuthService.addAuthStateListener(any()) } returns Unit
+            coEvery { FirebaseAuthService.signInWithEmail("asuna@aincrad.jp", "wrong") } returns Result.failure(
+                AuthException(AuthErrorType.INVALID_CREDENTIALS, "Incorrect email or password"),
+            )
+            val manager = AuthManager(
+                authClient = fakeAuthClient,
+                tokenStorage = tokenStorage,
+                authPreferences = authPreferences,
+                scope = testScope,
+            )
+
+            val result = manager.signInWithFirebaseEmail("asuna@aincrad.jp", "wrong")
+            assertTrue(result.isFailure)
+            val errorState = manager.state.value as AuthState.Error
+            assertEquals(AuthErrorType.INVALID_CREDENTIALS, errorState.errorType)
+        } finally {
+            unmockkObject(FirebaseAuthService)
+        }
+    }
+
+    @Test
+    fun `updateProfile and changePassword succeed for FirebaseAuthenticated user`() = runTest(testDispatcher) {
+        val fbUser = AuthUser(id = "fb_uid_1", username = "asuna", email = "asuna@aincrad.jp", displayName = "Asuna", passwordAuth = true)
+        val updatedUser = fbUser.copy(displayName = "Asuna Yuuki")
+        mockkObject(FirebaseAuthService)
+        try {
+            every { FirebaseAuthService.getCurrentFirebaseUser() } returns null
+            every { FirebaseAuthService.addAuthStateListener(any()) } returns Unit
+            coEvery { FirebaseAuthService.updateDisplayName("Asuna Yuuki") } returns Result.success(updatedUser)
+            coEvery { FirebaseAuthService.changePassword(fbUser.email, "currentpass12", "newpassword12") } returns Result.success(Unit)
+            authPreferences.saveUser(fbUser)
+
+            val manager = AuthManager(
+                authClient = fakeAuthClient,
+                tokenStorage = tokenStorage,
+                authPreferences = authPreferences,
+                scope = testScope,
+            )
+
+            val profileResult = manager.updateProfile(fbUser.id, fbUser.username, "Asuna Yuuki")
+            assertTrue(profileResult.isSuccess) { "updateProfile failed: ${profileResult.exceptionOrNull()}" }
+            assertEquals("Asuna Yuuki", (manager.state.value as AuthState.FirebaseAuthenticated).user.displayName)
+            assertEquals("Asuna Yuuki", authPreferences.currentUser()?.displayName)
+
+            val passwordResult = manager.changePassword(fbUser.id, "currentpass12", "newpassword12")
+            assertTrue(passwordResult.isSuccess) { "changePassword failed: ${passwordResult.exceptionOrNull()}" }
+            coVerify(exactly = 1) { FirebaseAuthService.changePassword(fbUser.email, "currentpass12", "newpassword12") }
+        } finally {
+            unmockkObject(FirebaseAuthService)
+        }
     }
 
     private class FakeAuthClient : AuthClient {

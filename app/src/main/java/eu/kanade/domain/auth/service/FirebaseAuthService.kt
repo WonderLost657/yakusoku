@@ -8,10 +8,19 @@ import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.GetCredentialCancellationException
 import androidx.credentials.exceptions.GetCredentialException
+import androidx.credentials.exceptions.GetCredentialProviderConfigurationException
+import androidx.credentials.exceptions.NoCredentialException
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
+import com.google.firebase.FirebaseNetworkException
+import com.google.firebase.auth.EmailAuthProvider
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.FirebaseAuthException
+import com.google.firebase.auth.FirebaseAuthInvalidCredentialsException
+import com.google.firebase.auth.FirebaseAuthInvalidUserException
+import com.google.firebase.auth.FirebaseAuthUserCollisionException
+import com.google.firebase.auth.FirebaseAuthWeakPasswordException
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.GoogleAuthProvider
 import com.google.firebase.auth.UserProfileChangeRequest
@@ -89,7 +98,16 @@ object FirebaseAuthService {
         val credentialManager = CredentialManager.create(activity)
 
         return try {
-            val result = credentialManager.getCredential(activity, request)
+            val result = try {
+                credentialManager.getCredential(activity, request)
+            } catch (_: NoCredentialException) {
+                logcat(LogPriority.INFO) { "YK_AUTH: Falling back to explicit Google Sign-In picker" }
+                val signInOption = GetSignInWithGoogleOption.Builder(webClientId).build()
+                val fallbackRequest = GetCredentialRequest.Builder()
+                    .addCredentialOption(signInOption)
+                    .build()
+                credentialManager.getCredential(activity, fallbackRequest)
+            }
             logcat(LogPriority.INFO) { "YK_AUTH: Credential request completed" }
             val credential = result.credential
             logcat(LogPriority.INFO) { "YK_AUTH: Credential response type received: ${credential.type}" }
@@ -105,17 +123,35 @@ object FirebaseAuthService {
                 Result.success(firebaseUser.toAuthUser())
             } else {
                 logcat(LogPriority.ERROR) { "YK_AUTH: Unexpected credential type: ${credential.type}" }
-                Result.failure(IllegalArgumentException("Unexpected credential type returned"))
+                Result.failure(AuthException(AuthErrorType.UNKNOWN, "Unexpected credential type returned."))
             }
         } catch (e: GetCredentialCancellationException) {
             logcat(LogPriority.INFO) { "YK_AUTH: Google sign in cancelled by user" }
             Result.failure(AuthException(AuthErrorType.CANCELLED, "Google sign-in was cancelled."))
+        } catch (e: NoCredentialException) {
+            logcat(LogPriority.ERROR) { "YK_AUTH: No Google credentials available" }
+            Result.failure(
+                AuthException(
+                    AuthErrorType.UNCONFIGURED,
+                    "No Google account available on this device. Add a Google account or sign in with email.",
+                    e,
+                ),
+            )
+        } catch (e: GetCredentialProviderConfigurationException) {
+            logcat(LogPriority.ERROR) { "YK_AUTH: Google Credential provider unavailable" }
+            Result.failure(
+                AuthException(
+                    AuthErrorType.UNCONFIGURED,
+                    "Google Sign-In is unavailable on this device. Update Google Play services or sign in with email.",
+                    e,
+                ),
+            )
         } catch (e: GetCredentialException) {
             logcat(LogPriority.ERROR) { "YK_AUTH: CredentialManager failed: ${e.javaClass.simpleName}" }
-            Result.failure(AuthException(AuthErrorType.NETWORK_ERROR, e.message ?: "Google sign-in failed."))
+            Result.failure(AuthException(AuthErrorType.NETWORK_ERROR, "Google sign-in failed. Check your connection and try again.", e))
         } catch (e: Throwable) {
             logcat(LogPriority.ERROR) { "YK_AUTH: Firebase sign-in failed: ${e.javaClass.simpleName}" }
-            Result.failure(e)
+            Result.failure(mapFirebaseAuthException(e, "Google sign-in failed."))
         }
     }
 
@@ -125,7 +161,8 @@ object FirebaseAuthService {
             val firebaseUser = result.user ?: throw IllegalStateException("Sign in failed")
             Result.success(firebaseUser.toAuthUser())
         } catch (e: Throwable) {
-            Result.failure(e)
+            logcat(LogPriority.ERROR) { "YK_AUTH: Firebase email sign-in failed: ${e.javaClass.simpleName}" }
+            Result.failure(mapFirebaseAuthException(e, "Sign-in failed."))
         }
     }
 
@@ -141,7 +178,8 @@ object FirebaseAuthService {
             }
             Result.success(firebaseUser.toAuthUser())
         } catch (e: Throwable) {
-            Result.failure(e)
+            logcat(LogPriority.ERROR) { "YK_AUTH: Firebase registration failed: ${e.javaClass.simpleName}" }
+            Result.failure(mapFirebaseAuthException(e, "Account creation failed."))
         }
     }
 
@@ -150,7 +188,91 @@ object FirebaseAuthService {
             FirebaseAuth.getInstance().sendPasswordResetEmail(email.trim()).await()
             Result.success(Unit)
         } catch (e: Throwable) {
-            Result.failure(e)
+            logcat(LogPriority.ERROR) { "YK_AUTH: Firebase password reset failed: ${e.javaClass.simpleName}" }
+            Result.failure(mapFirebaseAuthException(e, "Failed to send password reset email."))
+        }
+    }
+
+    suspend fun updateDisplayName(displayName: String): Result<AuthUser> {
+        return try {
+            val user = getCurrentFirebaseUser()
+                ?: return Result.failure(AuthException(AuthErrorType.SESSION_EXPIRED, "Sign in again to edit your profile."))
+            val profileUpdates = UserProfileChangeRequest.Builder()
+                .setDisplayName(displayName.trim())
+                .build()
+            user.updateProfile(profileUpdates).await()
+            Result.success(user.toAuthUser())
+        } catch (e: Throwable) {
+            logcat(LogPriority.ERROR) { "YK_AUTH: Firebase display name update failed: ${e.javaClass.simpleName}" }
+            Result.failure(mapFirebaseAuthException(e, "Could not update display name."))
+        }
+    }
+
+    suspend fun changePassword(email: String, currentPassword: String, newPassword: String): Result<Unit> {
+        return try {
+            val user = getCurrentFirebaseUser()
+                ?: return Result.failure(AuthException(AuthErrorType.SESSION_EXPIRED, "Sign in again to change your password."))
+            val targetEmail = user.email?.takeIf { it.isNotBlank() } ?: email.trim()
+            if (targetEmail.isBlank()) {
+                return Result.failure(AuthException(AuthErrorType.VALIDATION_ERROR, "Account email is unavailable."))
+            }
+            val credential = EmailAuthProvider.getCredential(targetEmail, currentPassword)
+            user.reauthenticate(credential).await()
+            user.updatePassword(newPassword).await()
+            Result.success(Unit)
+        } catch (e: Throwable) {
+            logcat(LogPriority.ERROR) { "YK_AUTH: Firebase password update failed: ${e.javaClass.simpleName}" }
+            Result.failure(mapFirebaseAuthException(e, "Could not update password."))
+        }
+    }
+
+    private fun mapFirebaseAuthException(e: Throwable, fallback: String): AuthException {
+        if (e is AuthException) return e
+        return when (e) {
+            is FirebaseNetworkException -> AuthException(
+                AuthErrorType.NETWORK_ERROR,
+                "Unable to reach authentication service. Check your internet connection.",
+                e,
+            )
+            is FirebaseAuthWeakPasswordException -> AuthException(
+                AuthErrorType.VALIDATION_ERROR,
+                "Password is too weak. Choose a stronger password.",
+                e,
+            )
+            is FirebaseAuthUserCollisionException -> AuthException(
+                AuthErrorType.USER_ALREADY_EXISTS,
+                "An account with this email address already exists.",
+                e,
+            )
+            is FirebaseAuthInvalidUserException -> AuthException(
+                AuthErrorType.INVALID_CREDENTIALS,
+                "No active account found for this email address.",
+                e,
+            )
+            is FirebaseAuthInvalidCredentialsException -> AuthException(
+                AuthErrorType.INVALID_CREDENTIALS,
+                "Incorrect email or password.",
+                e,
+            )
+            is FirebaseAuthException -> when (e.errorCode) {
+                "ERROR_TOO_MANY_REQUESTS" -> AuthException(
+                    AuthErrorType.NETWORK_ERROR,
+                    "Too many attempts. Please wait a moment and try again.",
+                    e,
+                )
+                "ERROR_REQUIRES_RECENT_LOGIN" -> AuthException(
+                    AuthErrorType.SESSION_EXPIRED,
+                    "Please sign in again before making this change.",
+                    e,
+                )
+                "ERROR_INVALID_EMAIL" -> AuthException(
+                    AuthErrorType.VALIDATION_ERROR,
+                    "Enter a valid email address.",
+                    e,
+                )
+                else -> AuthException(AuthErrorType.UNKNOWN, fallback, e)
+            }
+            else -> AuthException(AuthErrorType.UNKNOWN, e.message ?: fallback, e)
         }
     }
 

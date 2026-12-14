@@ -27,6 +27,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import eu.kanade.domain.auth.model.AuthState
 import eu.kanade.domain.auth.model.AuthUser
 import eu.kanade.domain.auth.service.AuthManager
 import eu.kanade.presentation.theme.CinematicTokens
@@ -38,11 +39,15 @@ import kotlinx.coroutines.withContext
 
 /** Private avatar loading stays on the existing authenticated account API. Never fetch on recomposition. */
 @Composable
-internal fun rememberAccountAvatar(user: AuthUser?, manager: AuthManager?): Bitmap? {
+internal fun rememberAccountAvatar(
+    user: AuthUser?,
+    manager: AuthManager?,
+    allowRemoteAvatar: Boolean = true,
+): Bitmap? {
     // A fresh state per identity prevents even a frame of another account's image.
-    val avatar = remember(user?.id, user?.avatarUrl, manager) { mutableStateOf<Bitmap?>(null) }
-    LaunchedEffect(user?.id, user?.avatarUrl, manager) {
-        if (user?.avatarUrl != null && manager != null) {
+    val avatar = remember(user?.id, user?.avatarUrl, manager, allowRemoteAvatar) { mutableStateOf<Bitmap?>(null) }
+    LaunchedEffect(user?.id, user?.avatarUrl, manager, allowRemoteAvatar) {
+        if (allowRemoteAvatar && user?.avatarUrl != null && manager != null) {
             manager.loadAvatar(user.id).onSuccess { bytes ->
                 avatar.value = withContext(Dispatchers.Default) { decodeAvatar(bytes) }
             }

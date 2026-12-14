@@ -33,6 +33,8 @@ class AuthManager(
     private val mutex = Mutex()
     @Volatile private var sessionGeneration = 0L
     @Volatile private var loggingOut = false
+    @Volatile private var firebaseAuthOpInFlight = false
+    @Volatile private var sawLiveFirebaseUser = false
     private val _state = MutableStateFlow<AuthState>(AuthState.Guest)
     val state: StateFlow<AuthState> = _state.asStateFlow()
     private var currentState: AuthState
@@ -45,15 +47,18 @@ class AuthManager(
     init {
         restoreSession()
         FirebaseAuthService.addAuthStateListener(com.google.firebase.auth.FirebaseAuth.AuthStateListener { firebaseAuth ->
+            if (firebaseAuthOpInFlight || loggingOut) return@AuthStateListener
             val firebaseUser = firebaseAuth.currentUser
             if (firebaseUser != null) {
+                sawLiveFirebaseUser = true
                 val user = firebaseUser.toAuthUser()
                 authPreferences.saveUser(user)
                 authPreferences.isGuestMode().set(false)
                 currentState = AuthState.FirebaseAuthenticated(user)
                 logcat(LogPriority.INFO) { "YK_AUTH: AuthStateListener received authenticated state" }
             } else {
-                if (!loggingOut && _state.value is AuthState.FirebaseAuthenticated) {
+                if (!loggingOut && sawLiveFirebaseUser && _state.value is AuthState.FirebaseAuthenticated) {
+                    sawLiveFirebaseUser = false
                     tokenStorage.clearTokens()
                     authPreferences.clearUser()
                     currentState = AuthState.Guest
@@ -68,6 +73,7 @@ class AuthManager(
         return try {
             val firebaseUser = FirebaseAuthService.getCurrentFirebaseUser()
             if (firebaseUser != null) {
+                sawLiveFirebaseUser = true
                 val user = firebaseUser.toAuthUser()
                 authPreferences.saveUser(user)
                 val state = AuthState.FirebaseAuthenticated(user)
@@ -119,25 +125,30 @@ class AuthManager(
     suspend fun signInWithGoogle(context: android.content.Context): Result<AuthUser> = mutex.withLock {
         val generation = ++sessionGeneration
         val previous = _state.value
-
-        val result = FirebaseAuthService.signInWithGoogle(context)
-        result.onSuccess { user ->
-            check(generation == sessionGeneration)
-            authPreferences.saveUser(user)
-            authPreferences.isGuestMode().set(false)
-            currentState = AuthState.FirebaseAuthenticated(user)
-        }.onFailure { e ->
-            if (generation == sessionGeneration) {
-                if (e is AuthException && e.errorType == AuthErrorType.CANCELLED) {
-                    currentState = previous
-                } else {
-                    val errorType = (e as? AuthException)?.errorType ?: AuthErrorType.UNKNOWN
-                    val msg = e.message ?: "Google sign-in failed."
-                    currentState = AuthState.Error(msg, errorType, previousState = previous)
+        firebaseAuthOpInFlight = true
+        try {
+            val result = FirebaseAuthService.signInWithGoogle(context)
+            result.onSuccess { user ->
+                check(generation == sessionGeneration)
+                sawLiveFirebaseUser = true
+                authPreferences.saveUser(user)
+                authPreferences.isGuestMode().set(false)
+                currentState = AuthState.FirebaseAuthenticated(user)
+            }.onFailure { e ->
+                if (generation == sessionGeneration) {
+                    if (e is AuthException && e.errorType == AuthErrorType.CANCELLED) {
+                        currentState = previous
+                    } else {
+                        val errorType = (e as? AuthException)?.errorType ?: AuthErrorType.UNKNOWN
+                        val msg = e.message ?: "Google sign-in failed."
+                        currentState = AuthState.Error(msg, errorType, previousState = previous)
+                    }
                 }
             }
+            result
+        } finally {
+            firebaseAuthOpInFlight = false
         }
-        result
     }
 
     suspend fun signInWithFirebaseEmail(email: String, password: String): Result<AuthUser> = mutex.withLock {
@@ -149,20 +160,26 @@ class AuthManager(
         val generation = ++sessionGeneration
         val previous = _state.value
         currentState = AuthState.Loading
-
-        val result = FirebaseAuthService.signInWithEmail(email, password)
-        result.onSuccess { user ->
-            check(generation == sessionGeneration)
-            authPreferences.saveUser(user)
-            authPreferences.isGuestMode().set(false)
-            currentState = AuthState.FirebaseAuthenticated(user)
-        }.onFailure { e ->
-            if (generation == sessionGeneration) {
-                val msg = e.message ?: "Sign-in failed."
-                currentState = AuthState.Error(msg, AuthErrorType.INVALID_CREDENTIALS, previousState = previous)
+        firebaseAuthOpInFlight = true
+        try {
+            val result = FirebaseAuthService.signInWithEmail(email, password)
+            result.onSuccess { user ->
+                check(generation == sessionGeneration)
+                sawLiveFirebaseUser = true
+                authPreferences.saveUser(user)
+                authPreferences.isGuestMode().set(false)
+                currentState = AuthState.FirebaseAuthenticated(user)
+            }.onFailure { e ->
+                if (generation == sessionGeneration) {
+                    val errorType = (e as? AuthException)?.errorType ?: AuthErrorType.INVALID_CREDENTIALS
+                    val msg = e.message ?: "Sign-in failed."
+                    currentState = AuthState.Error(msg, errorType, previousState = previous)
+                }
             }
+            result
+        } finally {
+            firebaseAuthOpInFlight = false
         }
-        result
     }
 
     suspend fun registerWithFirebaseEmail(email: String, password: String, displayName: String?): Result<AuthUser> = mutex.withLock {
@@ -174,20 +191,26 @@ class AuthManager(
         val generation = ++sessionGeneration
         val previous = _state.value
         currentState = AuthState.Loading
-
-        val result = FirebaseAuthService.registerWithEmail(email, password, displayName)
-        result.onSuccess { user ->
-            check(generation == sessionGeneration)
-            authPreferences.saveUser(user)
-            authPreferences.isGuestMode().set(false)
-            currentState = AuthState.FirebaseAuthenticated(user)
-        }.onFailure { e ->
-            if (generation == sessionGeneration) {
-                val msg = e.message ?: "Registration failed."
-                currentState = AuthState.Error(msg, AuthErrorType.USER_ALREADY_EXISTS, previousState = previous)
+        firebaseAuthOpInFlight = true
+        try {
+            val result = FirebaseAuthService.registerWithEmail(email, password, displayName)
+            result.onSuccess { user ->
+                check(generation == sessionGeneration)
+                sawLiveFirebaseUser = true
+                authPreferences.saveUser(user)
+                authPreferences.isGuestMode().set(false)
+                currentState = AuthState.FirebaseAuthenticated(user)
+            }.onFailure { e ->
+                if (generation == sessionGeneration) {
+                    val errorType = (e as? AuthException)?.errorType ?: AuthErrorType.USER_ALREADY_EXISTS
+                    val msg = e.message ?: "Registration failed."
+                    currentState = AuthState.Error(msg, errorType, previousState = previous)
+                }
             }
+            result
+        } finally {
+            firebaseAuthOpInFlight = false
         }
-        result
     }
 
     suspend fun sendFirebasePasswordReset(email: String): Result<Unit> {
@@ -400,6 +423,7 @@ class AuthManager(
         ++sessionGeneration
         val token = tokenStorage.getTokens()?.accessToken
         loggingOut = true
+        sawLiveFirebaseUser = false
         currentState = AuthState.Loading
         try {
             tokenStorage.clearTokens()
@@ -437,11 +461,31 @@ class AuthManager(
         require(user.id == active.user.id) { "Profile identity mismatch." }
         publishAccount(user, active.tokens)
     }
-    suspend fun updateProfile(id: String, username: String, displayName: String): Result<AuthUser> =
-        withAccount(id, ::commitProfile) { active ->
+    suspend fun updateProfile(id: String, username: String, displayName: String): Result<AuthUser> {
+        if (_state.value is AuthState.FirebaseAuthenticated) {
+            return mutex.withLock {
+                eu.kanade.tachiyomi.data.auth.accountResult {
+                    val before = _state.value as? AuthState.FirebaseAuthenticated ?: error("Sign in to edit your account.")
+                    require(before.user.id == id) { "Account changed. Reopen the editor." }
+                    val generation = sessionGeneration
+                    val trimmedName = displayName.trim()
+                    eu.kanade.tachiyomi.data.auth.ProfileValidation.displayName(trimmedName)
+                    val updated = FirebaseAuthService.updateDisplayName(trimmedName).getOrThrow()
+                    check(generation == sessionGeneration && (_state.value as? AuthState.FirebaseAuthenticated)?.user?.id == id) {
+                        "Account request changed."
+                    }
+                    require(updated.id == id) { "Profile identity mismatch." }
+                    authPreferences.saveUser(updated)
+                    currentState = AuthState.FirebaseAuthenticated(updated)
+                    updated
+                }
+            }
+        }
+        return withAccount(id, ::commitProfile) { active ->
             eu.kanade.tachiyomi.data.auth.ProfileValidation.names(username.trim(), displayName.trim())
             authClient.updateProfile(active.tokens.accessToken, active.user, username.trim(), displayName.trim()).getOrThrow()
         }
+    }
     suspend fun saveAvatar(id: String, jpeg: ByteArray?): Result<AuthUser> =
         withAccount(id, ::commitProfile) { active -> authClient.saveAvatar(active.tokens.accessToken, active.user, jpeg).getOrThrow() }
     suspend fun loadAvatar(id: String): Result<ByteArray> =
@@ -452,8 +496,20 @@ class AuthManager(
             require(returned.id == id) { "Account identity mismatch." }
             active.user.copy(email = returned.email)
         }
-    suspend fun changePassword(id: String, current: String, password: String): Result<Unit> =
-        withAccount(id, commit = { response: eu.kanade.tachiyomi.data.auth.AuthResponse, active ->
+    suspend fun changePassword(id: String, current: String, password: String): Result<Unit> {
+        if (_state.value is AuthState.FirebaseAuthenticated) {
+            return mutex.withLock {
+                eu.kanade.tachiyomi.data.auth.accountResult {
+                    val before = _state.value as? AuthState.FirebaseAuthenticated ?: error("Sign in to edit your account.")
+                    require(before.user.id == id) { "Account changed. Reopen the editor." }
+                    require(before.user.passwordAuth) { "Manage your password with your sign-in provider." }
+                    require(current.isNotEmpty()) { "Enter your current password." }
+                    eu.kanade.tachiyomi.data.auth.ProfileValidation.password(password)
+                    FirebaseAuthService.changePassword(before.user.email, current, password).getOrThrow()
+                }
+            }
+        }
+        return withAccount(id, commit = { response: eu.kanade.tachiyomi.data.auth.AuthResponse, active ->
             require(response.user.id == id)
             tokenStorage.saveTokens(response.tokens)
             publishAccount(active.user, response.tokens)
@@ -462,6 +518,7 @@ class AuthManager(
             eu.kanade.tachiyomi.data.auth.ProfileValidation.password(password)
             authClient.changePassword(active.tokens.accessToken, active.user.email, current, password).getOrThrow()
         }.map { Unit }
+    }
 
     fun dismissError() {
         val current = _state.value
