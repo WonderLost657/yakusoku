@@ -1,0 +1,4 @@
+# #0085 Post-RC Patch 01: Firebase cold-start profile barrier reset, Google Sign-In NoCredential fallback, and Firebase AccountEditor actions
+
+- 2026-12-14T01:05:00Z `issue`: Diagnosed physical-device account regression on 0.18.2.1-8371 (`1cb72b0f9`): cold-start `LocalProfileStore` reset killed Firebase sessions before SDK hydration; `signInWithGoogle` lacked `GetSignInWithGoogleOption` fallback on `NoCredentialException`; and `AccountEditor` routed Firebase accounts into Supabase-only `withAccount` mutations.
+- 2026-12-14T01:05:00Z `partial`: Repaired locally in `2d695059f` and verified by unit/Compose tests (`AuthManagerTest`, `LocalPrincipalResolverTest`, `AccountUiTest`). Physical-device sign-in/relaunch confirmation and authorized production backend deployment (`https://api.yakusoku.app` Alembic `0003` + `FIREBASE_PROJECT_ID` + ADC) remain open.

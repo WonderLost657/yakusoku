@@ -1,0 +1,4 @@
+# #0086 Post-RC Patch 01: Adaptive preferred source selection and YTIE episode sourceId attribution on AniList entries
+
+- 2026-12-14T01:05:00Z `issue`: When opening an anime without a manual source override, `AnimeScreenModel` had no adaptive source prioritization, and `YtieBehaviouralEngine.contentRefForEpisode` wrote `anime.source` (`0L`) instead of the active playback `sourceId` on AniList entries.
+- 2026-12-14T01:05:00Z `partial`: Fixed `contentRefForEpisode(sourceIdOverride)` and implemented indexed `MEDIA_LOADED` `DISTINCT playback_session_id` ranking (`AdaptiveSourceSelector`, `AnimeScreenModel`, `PersonalizationSettingsScreen`) in `14adb88b2`, verified via SQLite (`YtieEngineAndStorageTest`) and UI/ViewModel tests (`AdaptiveSourceSelectionTest`). Physical-device verification remains open.

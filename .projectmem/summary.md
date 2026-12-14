@@ -1,11 +1,15 @@
 # projectmem - yakusoku-repo
 
-_Last updated: 2026-12-13_
+_Last updated: 2026-12-14_
 
 ## Project purpose
 **Yakusoku** combines high-performance native streaming, deterministic franchise graph ordering, instant season switching, an intelligent recommendation engine, and a fluid, cinematic Material3 design.
 
 ## Recent issues
+- [OPEN] #0086 Post-RC Patch 01: Adaptive preferred source selection and YTIE episode sourceId attribution (repaired locally in 14adb88b2; device check open)
+  - Partial attempt: Added `sourceIdOverride` to `contentRefForEpisode`, indexed `MEDIA_LOADED` `DISTINCT playback_session_id` query, `AdaptiveSourceSelector`, non-blocking `AnimeScreenModel` integration, and Personalization toggle; SQLite and unit/UI suites pass.
+- [OPEN] #0085 Post-RC Patch 01: Firebase cold-start profile barrier reset, Google Sign-In fallback, and Firebase AccountEditor actions (repaired locally in 2d695059f; device and production rollout open)
+  - Partial attempt: Fixed cached Firebase principal verification in `LocalProfileGate`, `AuthStateListener` cold-null guard, `GetSignInWithGoogleOption` fallback, Firebase profile/password editing, and `AccountEditor` gating; auth and Compose tests pass, `api.yakusoku.app` rollout still pending.
 - [OPEN] #0084 Stage H D8 8.9.32 warns during Kotlin metadata rewriting in dexBuilderDebug. Check APK and require device smoke testing. (open)
 - [OPEN] #0083 RecommendationCatalogScaleTest latency assertion line 564 failed under loaded full Android suite (open)
   - Partial attempt: Shared eight regexes and deferred root parsing. Same thresholds. Targeted run still failed at 200 candidates, p95 555.642 ms vs 500 ms.
@@ -88,6 +92,7 @@ _Last updated: 2026-12-13_
 - New feature: feat(motion,nav): align Stage G motion timings, navigation bar, rail and pointer blocking [app/src/main/java/eu/kanade/presentation/theme/CinematicMotion.kt]
 - New feature: feat(ui): wire stable-ID artwork continuity, dialog consistency and adaptive widths [app/src/main/java/eu/kanade/presentation/entries/anime/AnimeScreen.kt]
 - Stage H debug APK 1cb72b0f9 verified. Domain 272/272, source API 57/57, backend 140/140. App 1126/1131, 2 live skips, 2 fixes verified, timing #0083 unresolved. See STAGE_H_HANDOFF.md. ANR, D8, native MPV, visuals and hosted two-device replay remain open.
+- Post-RC Patch 01 APK `0.18.2.1-8372` (`14adb88b2`, SHA-256 `f8c26c9f...8fb`) verified locally: `:domain` + 15 targeted `:app` suites 387/387 pass; backend 123 passed / 17 skipped; Firebase cold-start/sign-in/editor repaired locally (`2d695059f`); Adaptive Source Selection + YTIE `sourceIdOverride` + setting implemented (`14adb88b2`). See [PATCH_01_REPORT.md](PATCH_01_REPORT.md). Device confirmation and prod rollout remain open.
 
 ## Key files
 - `app/src/main/java/eu/kanade/tachiyomi/ui/entries/anime/AnimeScreenModel.kt`
@@ -104,12 +109,12 @@ _Last updated: 2026-12-13_
 - `app/src/main/java/eu/kanade/tachiyomi/data/tastefusion/TasteFusionPipeline.kt`
 - `app/src/main/java/eu/kanade/presentation/schedule/ScheduleComponents.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/ui/home/HomeScreen.kt`
+- `app/src/main/java/eu/kanade/domain/auth/service/AuthManager.kt`
+- `app/src/main/java/eu/kanade/presentation/more/settings/screen/account/SettingsAccountScreen.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/data/ytie/YtieBehaviouralEngine.kt`
 - `app/src/main/java/eu/kanade/presentation/more/WatchHistoryScreen.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/data/viewing/ViewingIntelligence.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/ui/search/SearchScreenModel.kt`
-- `app/src/main/java/eu/kanade/tachiyomi/ui/search/SearchTab.kt`
-- `app/src/main/java/eu/kanade/tachiyomi/ui/discovery/DiscoveryScreenModel.kt`
 
 ## Open questions
 - None logged yet.

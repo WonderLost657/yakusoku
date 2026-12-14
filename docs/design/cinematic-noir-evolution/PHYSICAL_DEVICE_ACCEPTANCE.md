@@ -28,3 +28,26 @@ Use two isolated installations and test-only accounts A and B. Repeat for each c
 2. With consent disabled verify absence of private uploads. Enable only intended categories. Edit library, categories, settings and progress offline on device 1. Interrupt delivery, reconnect and retry. Verify outbox drains, duplicate acknowledgments have no extra effect, device 2 restores all batches and cursor survives restart.
 3. Compare session and edition IDs, timeline totals and locally reconstructed YTIE results after reopening device 2. Separate server-synced projections from local-only corrections and the Supabase feedback RPC. Check independent concurrent edits and expired/revoked credentials. Verify no cross-owner reads or writes.
 4. Disconnect device 2, delete a test record and erase a consented category on device 1. Reconnect stale device 2. Check tombstone, generation fence, no resurrection and refreshed reports. Close #0027 only with real restore and replay evidence.
+
+## D. Post-Release Candidate Patch 01 checks
+
+Record APK SHA-256, signer, model, Android API, build date, and pass/fail per item on an isolated ARM64 test device (do not use production accounts with unsaved data).
+
+### Account recovery checks
+
+1. Open Settings / More -> Account while in Guest mode. Verify `GuestAccountPanel` renders without errors.
+2. Test Google Sign-In (`Sign in with Google`) and/or Firebase Email Sign-In / Account Creation (`Sign in with email`). Verify login completes and lands on `AccountEditor` showing read-only Email, Sign-in method, and Edit profile (Display name). Verify `Change password` appears only for Email/password accounts and no broken Supabase avatar/email actions appear.
+3. Force-close and cold-launch the application (`am force-stop xyz.jmir.tachiyomi.mi.dev` or swipe away from recents and relaunch). Verify the signed-in Firebase account restores cleanly without triggering the "Account unavailable" lockout or resetting to Guest, and verify local library/watch progress/settings remain intact.
+4. Enable Airplane Mode / go offline and cold-launch again. Verify local authentication state and all local data remain accessible without erasing history or preferences.
+5. Verify Account Sync status displays accurately (disabled by default until enabled; if enabled against undeployed `https://api.yakusoku.app`, reports a recoverable sync error without signing the user out).
+6. If any physical-device authentication error persists, capture redacted diagnostics via `adb logcat -d -v time | grep -iE "YK_AUTH|FirebaseAuth|CredentialManager|LocalProfile"` (no tokens or emails are logged by Yakusoku).
+
+### Adaptive source selection checks
+
+1. Verify Settings -> Personalization -> `More watching preferences` -> `Automatically select preferred source` is ON by default.
+2. Successfully play at least one episode from Extension/Source A (wait for video picture & audio to start loading). Optionally open `More watching preferences` and verify `Current preferred:` reflects Extension A.
+3. Open a different anime (from Home/Explore/Search) that has NO manual source selection. Verify Anime Details opens immediately without blocking, resolves and selects Extension A automatically, loads episodes cleanly, and leaves no persistent `"Correct entry selected"` banner.
+4. Open an anime unavailable on Extension A (or temporarily disable Extension A in Browse). Verify safe fallback to the next-ranked matching source or existing fallback without crashing or losing watch progress.
+5. Manually change the source on an anime via the source selector, play/browse, then leave and reopen the anime. Verify the manual source choice is preserved over the adaptive default and remembered stream / episode progress stays intact.
+6. Successfully play from another source until it becomes most-used, and confirm subsequent unconfigured titles follow updated session usage.
+7. Disable `Automatically select preferred source`, open a new unconfigured anime, and verify original fallback selection returns.
