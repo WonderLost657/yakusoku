@@ -14,6 +14,7 @@ import cafe.adriel.voyager.core.model.screenModelScope
 import eu.kanade.core.preference.asState
 import eu.kanade.core.util.addOrRemove
 import eu.kanade.core.util.insertSeparators
+import eu.kanade.domain.base.BasePreferences
 import eu.kanade.domain.entries.manga.interactor.GetExcludedScanlators
 import eu.kanade.domain.entries.manga.interactor.SetExcludedScanlators
 import eu.kanade.domain.entries.manga.interactor.UpdateManga
@@ -23,6 +24,7 @@ import eu.kanade.domain.entries.manga.model.toSManga
 import eu.kanade.domain.items.chapter.interactor.GetAvailableScanlators
 import eu.kanade.domain.items.chapter.interactor.SetReadStatus
 import eu.kanade.domain.items.chapter.interactor.SyncChaptersWithSource
+import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.domain.track.manga.interactor.AddMangaTracks
 import eu.kanade.domain.track.manga.interactor.RefreshMangaTracks
 import eu.kanade.domain.track.manga.interactor.TrackChapter
@@ -34,18 +36,32 @@ import eu.kanade.presentation.util.formattedMessage
 import eu.kanade.tachiyomi.data.download.manga.MangaDownloadCache
 import eu.kanade.tachiyomi.data.download.manga.MangaDownloadManager
 import eu.kanade.tachiyomi.data.download.manga.model.MangaDownload
+import eu.kanade.tachiyomi.data.reading.ReadingStore
 import eu.kanade.tachiyomi.data.track.EnhancedMangaTracker
 import eu.kanade.tachiyomi.data.track.TrackerManager
+import eu.kanade.tachiyomi.extension.manga.MangaExtensionManager
+import eu.kanade.tachiyomi.extension.manga.model.MangaExtension
+import eu.kanade.tachiyomi.extension.manga.util.MangaExtensionLoader
 import eu.kanade.tachiyomi.network.HttpException
+import eu.kanade.tachiyomi.source.CatalogueSource
 import eu.kanade.tachiyomi.source.MangaSource
+import eu.kanade.tachiyomi.source.manga.isLocalOrStub
+import eu.kanade.tachiyomi.source.model.FilterList
+import eu.kanade.tachiyomi.source.model.SManga
+import eu.kanade.tachiyomi.source.online.HttpSource
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences
 import eu.kanade.tachiyomi.util.chapter.getNextUnread
 import eu.kanade.tachiyomi.util.removeCovers
 import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
@@ -54,6 +70,10 @@ import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import logcat.LogPriority
 import mihon.domain.items.chapter.interactor.FilterChaptersForDownload
 import tachiyomi.core.common.i18n.stringResource
@@ -70,7 +90,9 @@ import tachiyomi.domain.category.manga.interactor.SetMangaCategories
 import tachiyomi.domain.category.model.Category
 import tachiyomi.domain.entries.applyFilter
 import tachiyomi.domain.entries.manga.interactor.GetDuplicateLibraryManga
+import tachiyomi.domain.entries.manga.interactor.GetMangaByUrlAndSourceId
 import tachiyomi.domain.entries.manga.interactor.GetMangaWithChapters
+import tachiyomi.domain.entries.manga.interactor.NetworkToLocalManga
 import tachiyomi.domain.entries.manga.interactor.SetMangaChapterFlags
 import tachiyomi.domain.entries.manga.model.Manga
 import tachiyomi.domain.entries.manga.repository.MangaRepository
@@ -86,6 +108,7 @@ import tachiyomi.domain.source.manga.service.MangaSourceManager
 import tachiyomi.domain.track.manga.interactor.GetMangaTracks
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
+import tachiyomi.source.local.entries.manga.LocalMangaSource
 import tachiyomi.source.local.entries.manga.isLocal
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
@@ -121,6 +144,14 @@ class MangaScreenModel(
     private val mangaRepository: MangaRepository = Injekt.get(),
     private val filterChaptersForDownload: FilterChaptersForDownload = Injekt.get(),
     val snackbarHostState: SnackbarHostState = SnackbarHostState(),
+    private val sourceManager: MangaSourceManager = Injekt.get(),
+    private val extensionManager: MangaExtensionManager? = runCatching { Injekt.get<MangaExtensionManager>() }.getOrNull(),
+    private val sourcePreferences: SourcePreferences? = runCatching { Injekt.get<SourcePreferences>() }.getOrNull(),
+    private val basePreferences: BasePreferences? = runCatching { Injekt.get<BasePreferences>() }.getOrNull(),
+    private val readingStore: ReadingStore? = runCatching { Injekt.get<ReadingStore>() }.getOrNull(),
+    private val networkToLocalManga: NetworkToLocalManga? = runCatching { Injekt.get<NetworkToLocalManga>() }.getOrNull(),
+    private val getMangaByUrlAndSourceId: GetMangaByUrlAndSourceId? = runCatching { Injekt.get<GetMangaByUrlAndSourceId>() }.getOrNull(),
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : StateScreenModel<MangaScreenModel.State>(State.Loading) {
 
     private val successState: State.Success?
@@ -128,6 +159,9 @@ class MangaScreenModel(
 
     val manga: Manga?
         get() = successState?.manga
+
+    val activeSourceManga: Manga?
+        get() = successState?.activeSourceManga
 
     val source: MangaSource?
         get() = successState?.source
@@ -158,6 +192,19 @@ class MangaScreenModel(
 
     internal var isFromChangeCategory: Boolean = false
 
+    private var observeSourcesJob: Job? = null
+    private var adaptiveSourceJob: Job? = null
+    private var sourceLoadJob: Job? = null
+    private var activeSourceChaptersJob: Job? = null
+    private var sourceOperation = 0L
+    @Volatile
+    private var manualSelectionLocked = false
+    @Volatile
+    private var activeSourceMangaId = mangaId
+    @Volatile
+    private var lastAdaptiveSelectionKey: Set<Long>? = null
+    private val sourceSwitchMutex = Mutex()
+
     internal val autoOpenTrack: Boolean
         get() = successState?.trackingAvailable == true && trackPreferences.trackOnAddingToLibrary().get()
 
@@ -174,7 +221,7 @@ class MangaScreenModel(
     }
 
     init {
-        screenModelScope.launchIO {
+        screenModelScope.launch(ioDispatcher) {
             combine(
                 getMangaAndChapters.subscribe(mangaId, applyScanlatorFilter = true).distinctUntilChanged(),
                 downloadCache.changes,
@@ -183,15 +230,20 @@ class MangaScreenModel(
                 .flowWithLifecycle(lifecycle)
                 .collectLatest { (manga, chapters) ->
                     updateSuccessState {
-                        it.copy(
-                            manga = manga,
-                            chapters = chapters.toChapterListItems(manga),
-                        )
+                        if (activeSourceMangaId == mangaId) {
+                            it.copy(
+                                manga = manga,
+                                activeSourceManga = manga,
+                                chapters = chapters.toChapterListItems(manga),
+                            )
+                        } else {
+                            it.copy(manga = manga)
+                        }
                     }
                 }
         }
 
-        screenModelScope.launchIO {
+        screenModelScope.launch(ioDispatcher) {
             getExcludedScanlators.subscribe(mangaId)
                 .flowWithLifecycle(lifecycle)
                 .distinctUntilChanged()
@@ -202,7 +254,7 @@ class MangaScreenModel(
                 }
         }
 
-        screenModelScope.launchIO {
+        screenModelScope.launch(ioDispatcher) {
             getAvailableScanlators.subscribe(mangaId)
                 .flowWithLifecycle(lifecycle)
                 .distinctUntilChanged()
@@ -215,7 +267,7 @@ class MangaScreenModel(
 
         observeDownloads()
 
-        screenModelScope.launchIO {
+        screenModelScope.launch(ioDispatcher) {
             val manga = getMangaAndChapters.awaitManga(mangaId)
             val chapters = getMangaAndChapters.awaitChapters(mangaId, applyScanlatorFilter = true)
                 .toChapterListItems(manga)
@@ -227,11 +279,13 @@ class MangaScreenModel(
             val needRefreshInfo = !manga.initialized
             val needRefreshChapter = chapters.isEmpty()
 
-            // Show what we have earlier
+            // Show what we have immediately so details remain responsive.
             mutableState.update {
                 State.Success(
                     manga = manga,
-                    source = Injekt.get<MangaSourceManager>().getOrStub(manga.source),
+                    activeSourceManga = manga,
+                    source = sourceManager.getOrStub(manga.source),
+                    selectedSourceId = manga.source.takeIf { id -> id != LocalMangaSource.ID },
                     isFromSource = isFromSource,
                     chapters = chapters,
                     availableScanlators = getAvailableScanlators.await(mangaId),
@@ -243,18 +297,586 @@ class MangaScreenModel(
 
             // Start observe tracking since it only needs mangaId
             observeTrackers()
+            observeAvailableExtensionSources(manga)
+
+            val deferInitialChapterFetch = !manga.isLocal() &&
+                !isFromSource &&
+                isAdaptiveAutoSelectEnabled() &&
+                extensionManager?.installedExtensionsFlow?.value?.isNotEmpty() == true
 
             // Fetch info-chapters when needed
             if (screenModelScope.isActive) {
                 val fetchFromSourceTasks = listOf(
                     async { if (needRefreshInfo) fetchMangaFromSource() },
-                    async { if (needRefreshChapter) fetchChaptersFromSource() },
+                    async { if (needRefreshChapter && !deferInitialChapterFetch) fetchChaptersFromSource() },
                 )
                 fetchFromSourceTasks.awaitAll()
             }
 
             // Initial loading finished
             updateSuccessState { it.copy(isRefreshingData = false) }
+        }
+    }
+
+    override fun onDispose() {
+        observeSourcesJob?.cancel()
+        adaptiveSourceJob?.cancel()
+        sourceLoadJob?.cancel()
+        activeSourceChaptersJob?.cancel()
+        super.onDispose()
+    }
+
+    private fun isProfileActive(): Boolean = readingStore?.hasCurrentOwner() ?: true
+
+    private fun isAdaptiveAutoSelectEnabled(): Boolean {
+        if (!isProfileActive()) return false
+        val autoSelect = runCatching { sourcePreferences?.autoSelectPreferredMangaSource()?.get() }.getOrNull() ?: false
+        if (!autoSelect) return false
+        if (runCatching { basePreferences?.incognitoMode()?.get() == true }.getOrDefault(false)) return false
+        return readingStore != null
+    }
+
+    @Synchronized
+    private fun updateSourceOperation(operation: Long, update: (State.Success) -> State.Success) {
+        if (operation == sourceOperation && isProfileActive()) updateSuccessState(update)
+    }
+
+    @Synchronized
+    private fun isCurrentSourceOperation(operation: Long): Boolean = operation == sourceOperation && isProfileActive()
+
+    private fun observeAvailableExtensionSources(primaryManga: Manga) {
+        val extManager = extensionManager ?: return
+        val prefs = sourcePreferences ?: return
+        observeSourcesJob?.cancel()
+        observeSourcesJob = screenModelScope.launch(ioDispatcher) {
+            combine(
+                extManager.installedExtensionsFlow,
+                prefs.disabledMangaSources().changes(),
+            ) { installed, disabledSet ->
+                val sources = installed.flatMap { ext ->
+                    if (!MangaExtensionLoader.supportsLibraryVersion(ext.libVersion)) {
+                        emptyList()
+                    } else {
+                        ext.sources.filter { source ->
+                            source.id.toString() !in disabledSet && !source.isLocalOrStub()
+                        }
+                    }
+                }.distinctBy { it.id }
+                Triple(installed, disabledSet, sources)
+            }.collectLatest { (installed, disabledSet, sources) ->
+                if (!isProfileActive()) return@collectLatest
+                val latestManga = runCatching { getMangaAndChapters.awaitManga(mangaId) }.getOrDefault(primaryManga)
+                val isLocalManga = latestManga.isLocal()
+                val savedManualId = prefs.mangaSelectedSourceId(mangaId).get().takeIf { it != -1L }
+                val manualOverrideId = savedManualId?.takeIf { id -> sources.any { it.id == id } }
+                val existingFallbackId = latestManga.source.takeIf {
+                    it != LocalMangaSource.ID && sources.any { src -> src.id == it }
+                }
+
+                if (isLocalManga) {
+                    adaptiveSourceJob?.cancel()
+                    updateSuccessState { success ->
+                        success.copy(
+                            availableExtensionSources = sources,
+                            selectedSourceId = null,
+                        )
+                    }
+                    return@collectLatest
+                }
+
+                if (manualOverrideId != null) {
+                    adaptiveSourceJob?.cancel()
+                    manualSelectionLocked = true
+                    val currentState = successState ?: return@collectLatest
+                    updateSuccessState { it.copy(availableExtensionSources = sources) }
+                    if (currentState.selectedSourceId != manualOverrideId || currentState.chapters.isEmpty()) {
+                        applySelectedSource(
+                            sourceId = manualOverrideId,
+                            persistManualSelection = false,
+                        )
+                    }
+                    return@collectLatest
+                }
+
+                val currentState = successState ?: return@collectLatest
+                val currentSelectedStillValid = currentState.selectedSourceId?.let { cur ->
+                    sources.any { it.id == cur }
+                } == true
+
+                if (manualSelectionLocked && currentSelectedStillValid) {
+                    updateSuccessState { it.copy(availableExtensionSources = sources) }
+                    return@collectLatest
+                }
+
+                val sourceIds = sources.map { it.id }.toSet()
+                val autoSelectAllowed = !manualSelectionLocked &&
+                    !(isFromSource && existingFallbackId != null) &&
+                    isAdaptiveAutoSelectEnabled() &&
+                    sources.isNotEmpty()
+
+                if (autoSelectAllowed) {
+                    if (lastAdaptiveSelectionKey == sourceIds && currentSelectedStillValid) {
+                        updateSuccessState { it.copy(availableExtensionSources = sources) }
+                        return@collectLatest
+                    }
+                    lastAdaptiveSelectionKey = sourceIds
+                    updateSuccessState { it.copy(availableExtensionSources = sources) }
+                    startAdaptiveSourceSelection(
+                        primaryManga = latestManga,
+                        installed = installed,
+                        disabledSet = disabledSet,
+                        eligibleSources = sources,
+                        fallbackSourceId = existingFallbackId,
+                    )
+                } else {
+                    updateSuccessState { it.copy(availableExtensionSources = sources) }
+                    if (!currentSelectedStillValid || currentState.activeSourceManga.id != mangaId) {
+                        revertToPrimarySource(latestManga, existingFallbackId)
+                    }
+                }
+            }
+        }
+    }
+
+    fun selectSource(sourceId: Long?) {
+        manualSelectionLocked = sourceId != null
+        adaptiveSourceJob?.cancel()
+        applySelectedSource(
+            sourceId = sourceId,
+            persistManualSelection = true,
+        )
+    }
+
+    private fun startAdaptiveSourceSelection(
+        primaryManga: Manga,
+        installed: List<MangaExtension.Installed>,
+        disabledSet: Set<String>,
+        eligibleSources: List<MangaSource>,
+        fallbackSourceId: Long?,
+    ) {
+        adaptiveSourceJob?.cancel()
+        val store = readingStore ?: return
+        val prefs = sourcePreferences ?: return
+        val operation = synchronized(this) { ++sourceOperation }
+
+        adaptiveSourceJob = screenModelScope.launch(ioDispatcher) {
+            try {
+                val usageStats = runCatching { store.successfulSourceUsageStats() }.getOrDefault(emptyList())
+                coroutineContext.ensureActive()
+                if (manualSelectionLocked || !isCurrentSourceOperation(operation)) return@launch
+
+                val enabledLanguages = runCatching { prefs.mangaLanguages().get() }.getOrDefault(emptySet())
+                val showNsfw = runCatching { prefs.showNsfwSource().get() }.getOrDefault(true)
+                val ranked = MangaAdaptiveSourceSelector.rankCandidates(
+                    installedExtensions = installed,
+                    usageStats = usageStats,
+                    disabledSources = disabledSet,
+                    enabledLanguages = enabledLanguages,
+                    showNsfwSource = showNsfw,
+                )
+
+                val currentPrimary = runCatching { getMangaAndChapters.awaitManga(mangaId) }.getOrDefault(primaryManga)
+                val savedManual = prefs.mangaSelectedSourceId(mangaId).get().takeIf { it != -1L }
+                if ((savedManual != null && eligibleSources.any { it.id == savedManual }) ||
+                    manualSelectionLocked ||
+                    !isCurrentSourceOperation(operation)
+                ) {
+                    return@launch
+                }
+
+                if (ranked.isEmpty()) {
+                    applyAdaptiveFallback(currentPrimary, fallbackSourceId, operation)
+                    return@launch
+                }
+
+                val trackTitles = runCatching { getTracks.await(mangaId).map { it.title } }
+                    .getOrDefault(emptyList())
+                    .filter { it.isNotBlank() }
+
+                for (candidate in ranked.take(MAX_ADAPTIVE_SOURCE_ATTEMPTS)) {
+                    coroutineContext.ensureActive()
+                    if (manualSelectionLocked || !isCurrentSourceOperation(operation)) return@launch
+                    if (eligibleSources.none { it.id == candidate.source.id }) continue
+
+                    if (candidate.source.id == currentPrimary.source) {
+                        val existingChapters = getMangaAndChapters.awaitChapters(mangaId, applyScanlatorFilter = true)
+                        if (existingChapters.isNotEmpty()) {
+                            activatePrimarySource(currentPrimary, candidate.source, existingChapters, operation)
+                            return@launch
+                        }
+                        val fetched = tryLoadChaptersForManga(currentPrimary, candidate.source)
+                        coroutineContext.ensureActive()
+                        if (manualSelectionLocked || !isCurrentSourceOperation(operation)) return@launch
+                        if (!fetched.isNullOrEmpty()) {
+                            activatePrimarySource(currentPrimary, candidate.source, fetched, operation)
+                            return@launch
+                        }
+                        continue
+                    }
+
+                    val matchedManga = resolveCandidateMangaForAutoSelect(
+                        primaryManga = currentPrimary,
+                        candidateSource = candidate.source,
+                        verifiedAliases = trackTitles,
+                        operation = operation,
+                    ) ?: continue
+
+                    coroutineContext.ensureActive()
+                    if (manualSelectionLocked || !isCurrentSourceOperation(operation)) return@launch
+
+                    val loadedChapters = tryLoadChaptersForManga(matchedManga, candidate.source)
+                    coroutineContext.ensureActive()
+                    if (manualSelectionLocked || !isCurrentSourceOperation(operation)) return@launch
+
+                    if (!loadedChapters.isNullOrEmpty()) {
+                        activateAlternateSource(matchedManga, candidate.source, loadedChapters, operation)
+                        return@launch
+                    }
+                }
+
+                if (!manualSelectionLocked && isCurrentSourceOperation(operation)) {
+                    applyAdaptiveFallback(currentPrimary, fallbackSourceId, operation)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                logcat(LogPriority.WARN, e) { "Adaptive manga source selection failed; using fallback" }
+                if (!manualSelectionLocked && isCurrentSourceOperation(operation)) {
+                    applyAdaptiveFallback(primaryManga, fallbackSourceId, operation)
+                }
+            }
+        }
+    }
+
+    private suspend fun resolveCandidateMangaForAutoSelect(
+        primaryManga: Manga,
+        candidateSource: MangaSource,
+        verifiedAliases: List<String>,
+        operation: Long,
+    ): Manga? = resolveCandidateManga(
+        primaryManga = primaryManga,
+        candidateSource = candidateSource,
+        verifiedAliases = verifiedAliases,
+        operation = operation,
+        searchTimeoutMs = ADAPTIVE_SEARCH_TIMEOUT_MS,
+        abortOnManualLock = true,
+    )
+
+    private suspend fun resolveCandidateManga(
+        primaryManga: Manga,
+        candidateSource: MangaSource,
+        verifiedAliases: List<String>,
+        operation: Long,
+        searchTimeoutMs: Long?,
+        abortOnManualLock: Boolean,
+    ): Manga? {
+        val prefs = sourcePreferences
+        val cachedUrl = prefs?.mangaProviderUrl(mangaId, candidateSource.id)?.get()?.takeIf { it.isNotBlank() }
+        var matchedSManga: SManga? = null
+        val resolvedUrl = if (cachedUrl != null) {
+            cachedUrl
+        } else {
+            if (candidateSource !is CatalogueSource) return null
+            val searchPage = try {
+                val block: suspend () -> eu.kanade.tachiyomi.source.model.MangasPage = {
+                    withContext(ioDispatcher) {
+                        candidateSource.getSearchManga(1, primaryManga.title, candidateSource.getFilterList())
+                    }
+                }
+                if (searchTimeoutMs != null) {
+                    withTimeoutOrNull(searchTimeoutMs) { block() } ?: return null
+                } else {
+                    block()
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                logcat(LogPriority.WARN, e) { "Manga source search failed for source ${candidateSource.id}" }
+                return null
+            }
+            if ((abortOnManualLock && manualSelectionLocked) || !isCurrentSourceOperation(operation)) return null
+            val matched = CanonicalMangaMatcher.matchProvider(
+                target = primaryManga,
+                candidates = searchPage.mangas,
+                verifiedAliases = verifiedAliases,
+            ) ?: return null
+            matchedSManga = matched
+            if (matched.url.isBlank()) return null
+            matched.url
+        }
+
+        // Verify details compatibility if creator metadata was absent during search
+        val initialMatch = matchedSManga
+        if (initialMatch != null && initialMatch.author.isNullOrBlank() && initialMatch.artist.isNullOrBlank()) {
+            val details = try {
+                if (searchTimeoutMs != null) {
+                    withTimeoutOrNull(searchTimeoutMs) {
+                        withContext(ioDispatcher) { candidateSource.getMangaDetails(initialMatch) }
+                    }
+                } else {
+                    withContext(ioDispatcher) { candidateSource.getMangaDetails(initialMatch) }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                null
+            }
+            if (details != null && !CanonicalMangaMatcher.verifyDetailsCompatible(primaryManga, details, verifiedAliases)) {
+                return null
+            }
+            if (details != null) {
+                matchedSManga = details.apply { url = resolvedUrl }
+            }
+        }
+
+        if ((abortOnManualLock && manualSelectionLocked) || !isCurrentSourceOperation(operation)) return null
+        if (cachedUrl == null && !runCatching { basePreferences?.incognitoMode()?.get() == true }.getOrDefault(false)) {
+            prefs?.mangaProviderUrl(mangaId, candidateSource.id)?.set(resolvedUrl)
+        }
+
+        return resolveNonDestructiveSourceManga(
+            primaryManga = primaryManga,
+            sourceId = candidateSource.id,
+            url = resolvedUrl,
+            sManga = matchedSManga,
+        )
+    }
+
+    private suspend fun resolveNonDestructiveSourceManga(
+        primaryManga: Manga,
+        sourceId: Long,
+        url: String,
+        sManga: SManga?,
+    ): Manga? {
+        if (!isProfileActive()) return null
+        val existing = getMangaByUrlAndSourceId?.await(url, sourceId)
+            ?: mangaRepository.getMangaByUrlAndSourceId(url, sourceId)
+        if (existing != null) return existing
+        val toLocal = networkToLocalManga ?: return null
+        val candidate = Manga.create().copy(
+            source = sourceId,
+            url = url,
+            title = sManga?.title?.takeIf { it.isNotBlank() } ?: primaryManga.title,
+            author = sManga?.author ?: primaryManga.author,
+            artist = sManga?.artist ?: primaryManga.artist,
+            description = sManga?.description ?: primaryManga.description,
+            genre = sManga?.getGenres() ?: primaryManga.genre,
+            status = (sManga?.status ?: primaryManga.status.toInt()).toLong(),
+            thumbnailUrl = sManga?.thumbnail_url ?: primaryManga.thumbnailUrl,
+            viewerFlags = primaryManga.viewerFlags,
+            chapterFlags = primaryManga.chapterFlags,
+            initialized = sManga?.initialized ?: false,
+            favorite = false,
+        )
+        return toLocal.await(candidate)
+    }
+
+    private suspend fun tryLoadChaptersForManga(
+        targetManga: Manga,
+        candidateSource: MangaSource,
+    ): List<Chapter>? {
+        val existing = getMangaAndChapters.awaitChapters(targetManga.id, applyScanlatorFilter = true)
+        return try {
+            sourceSwitchMutex.withLock {
+                kotlinx.coroutines.currentCoroutineContext().ensureActive()
+                val remoteChapters = withTimeoutOrNull(ADAPTIVE_CHAPTER_LOAD_TIMEOUT_MS) {
+                    withContext(ioDispatcher) {
+                        candidateSource.getChapterList(targetManga.toSManga())
+                    }
+                }
+                if (remoteChapters == null) {
+                    return@withLock existing.takeIf { it.isNotEmpty() }
+                }
+                syncChaptersWithSource.await(remoteChapters, targetManga, candidateSource, manualFetch = false)
+                kotlinx.coroutines.currentCoroutineContext().ensureActive()
+                getMangaAndChapters.awaitChapters(targetManga.id, applyScanlatorFilter = true)
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            logcat(LogPriority.WARN, e) { "Adaptive manga chapter load failed for source ${candidateSource.id}" }
+            existing.takeIf { it.isNotEmpty() }
+        }
+    }
+
+    private suspend fun activatePrimarySource(
+        primaryManga: Manga,
+        source: MangaSource,
+        chapters: List<Chapter>,
+        operation: Long,
+    ) {
+        if (!isCurrentSourceOperation(operation)) return
+        activeSourceChaptersJob?.cancel()
+        activeSourceMangaId = mangaId
+        updateSourceOperation(operation) {
+            it.copy(
+                activeSourceManga = primaryManga,
+                source = source,
+                selectedSourceId = source.id.takeIf { id -> id != LocalMangaSource.ID },
+                chapters = chapters.toChapterListItems(primaryManga),
+                isSourceChaptersLoading = false,
+                sourceSelectionError = null,
+                isRefreshingData = false,
+            )
+        }
+    }
+
+    private suspend fun activateAlternateSource(
+        sourceManga: Manga,
+        source: MangaSource,
+        chapters: List<Chapter>,
+        operation: Long,
+    ) {
+        if (!isCurrentSourceOperation(operation)) return
+        activeSourceMangaId = sourceManga.id
+        observeActiveSourceChapters(sourceManga.id)
+        updateSourceOperation(operation) {
+            it.copy(
+                activeSourceManga = sourceManga,
+                source = source,
+                selectedSourceId = source.id,
+                chapters = chapters.toChapterListItems(sourceManga),
+                isSourceChaptersLoading = false,
+                sourceSelectionError = null,
+                isRefreshingData = false,
+            )
+        }
+    }
+
+    private fun observeActiveSourceChapters(sourceMangaId: Long) {
+        activeSourceChaptersJob?.cancel()
+        if (sourceMangaId == mangaId) return
+        activeSourceChaptersJob = screenModelScope.launch(ioDispatcher) {
+            combine(
+                getMangaAndChapters.subscribe(sourceMangaId, applyScanlatorFilter = true).distinctUntilChanged(),
+                downloadCache.changes,
+                downloadManager.queueState,
+            ) { mangaAndChapters, _, _ -> mangaAndChapters }
+                .collectLatest { (m2, m2Chapters) ->
+                    if (activeSourceMangaId == sourceMangaId && isProfileActive()) {
+                        updateSuccessState {
+                            it.copy(
+                                activeSourceManga = m2,
+                                chapters = m2Chapters.toChapterListItems(m2),
+                            )
+                        }
+                    }
+                }
+        }
+    }
+
+    private suspend fun applyAdaptiveFallback(primaryManga: Manga, fallbackSourceId: Long?, operation: Long) {
+        if (manualSelectionLocked || !isCurrentSourceOperation(operation)) return
+        val existingChapters = getMangaAndChapters.awaitChapters(mangaId, applyScanlatorFilter = true)
+        val fallbackSource = fallbackSourceId?.let { sourceManager.getOrStub(it) } ?: sourceManager.getOrStub(primaryManga.source)
+        val finalChapters = if (existingChapters.isEmpty() && fallbackSource !is tachiyomi.domain.source.manga.model.StubMangaSource) {
+            tryLoadChaptersForManga(primaryManga, fallbackSource).orEmpty()
+        } else {
+            existingChapters
+        }
+        activatePrimarySource(primaryManga, fallbackSource, finalChapters, operation)
+    }
+
+    private suspend fun revertToPrimarySource(primaryManga: Manga, fallbackSourceId: Long?) {
+        val operation = synchronized(this) { ++sourceOperation }
+        val chapters = getMangaAndChapters.awaitChapters(mangaId, applyScanlatorFilter = true)
+        val fallbackSource = fallbackSourceId?.let { sourceManager.getOrStub(it) } ?: sourceManager.getOrStub(primaryManga.source)
+        activatePrimarySource(primaryManga, fallbackSource, chapters, operation)
+    }
+
+    @Synchronized
+    private fun applySelectedSource(
+        sourceId: Long?,
+        persistManualSelection: Boolean,
+    ) {
+        val state = successState ?: return
+        val operation = ++sourceOperation
+        sourceLoadJob?.cancel()
+
+        if (persistManualSelection) {
+            sourcePreferences?.mangaSelectedSourceId(mangaId)?.let { pref ->
+                if (sourceId == null) pref.delete() else pref.set(sourceId)
+            }
+        }
+
+        if (sourceId == null || sourceId == state.manga.source) {
+            sourceLoadJob = screenModelScope.launch(ioDispatcher) {
+                val latestPrimary = runCatching { getMangaAndChapters.awaitManga(mangaId) }.getOrDefault(state.manga)
+                val chapters = getMangaAndChapters.awaitChapters(mangaId, applyScanlatorFilter = true)
+                val targetSource = sourceManager.getOrStub(latestPrimary.source)
+                val finalChapters = if (chapters.isEmpty() && targetSource !is tachiyomi.domain.source.manga.model.StubMangaSource) {
+                    tryLoadChaptersForManga(latestPrimary, targetSource).orEmpty()
+                } else {
+                    chapters
+                }
+                activatePrimarySource(latestPrimary, targetSource, finalChapters, operation)
+            }
+            return
+        }
+
+        val selectedSource = state.availableExtensionSources.find { it.id == sourceId }
+            ?: sourceManager.get(sourceId)
+            ?: run {
+                updateSourceOperation(operation) {
+                    it.copy(
+                        isSourceChaptersLoading = false,
+                        sourceSelectionError = "Source unavailable.",
+                    )
+                }
+                return
+            }
+
+        updateSourceOperation(operation) {
+            it.copy(
+                selectedSourceId = sourceId,
+                isSourceChaptersLoading = true,
+                sourceSelectionError = null,
+            )
+        }
+
+        sourceLoadJob = screenModelScope.launch(ioDispatcher) {
+            try {
+                val primaryManga = runCatching { getMangaAndChapters.awaitManga(mangaId) }.getOrDefault(state.manga)
+                val trackTitles = runCatching { getTracks.await(mangaId).map { it.title } }
+                    .getOrDefault(emptyList())
+                    .filter { it.isNotBlank() }
+
+                val matchedManga = resolveCandidateManga(
+                    primaryManga = primaryManga,
+                    candidateSource = selectedSource,
+                    verifiedAliases = trackTitles,
+                    operation = operation,
+                    searchTimeoutMs = null,
+                    abortOnManualLock = false,
+                )
+                if (matchedManga == null) {
+                    updateSourceOperation(operation) {
+                        it.copy(
+                            selectedSourceId = it.source.id.takeIf { id -> id != LocalMangaSource.ID },
+                            isSourceChaptersLoading = false,
+                            sourceSelectionError = "No unambiguous match found on ${selectedSource.name}. Original chapters preserved.",
+                        )
+                    }
+                    return@launch
+                }
+
+                coroutineContext.ensureActive()
+                val loadedChapters = tryLoadChaptersForManga(matchedManga, selectedSource).orEmpty()
+                coroutineContext.ensureActive()
+                activateAlternateSource(matchedManga, selectedSource, loadedChapters, operation)
+            } catch (e: CancellationException) {
+                updateSourceOperation(operation) { it.copy(isSourceChaptersLoading = false) }
+                throw e
+            } catch (e: Exception) {
+                logcat(LogPriority.ERROR, e) { "Failed to switch manga source to $sourceId" }
+                updateSourceOperation(operation) {
+                    it.copy(
+                        selectedSourceId = it.source.id.takeIf { id -> id != LocalMangaSource.ID },
+                        isSourceChaptersLoading = false,
+                        sourceSelectionError = "Failed to load chapters: ${e.message}",
+                    )
+                }
+            }
         }
     }
 
@@ -277,10 +899,12 @@ class MangaScreenModel(
      */
     private suspend fun fetchMangaFromSource(manualFetch: Boolean = false) {
         val state = successState ?: return
+        val targetManga = state.activeSourceManga
+        val targetSource = state.source
         try {
-            withIOContext {
-                val networkManga = state.source.getMangaDetails(state.manga.toSManga())
-                updateManga.awaitUpdateFromSource(state.manga, networkManga, manualFetch)
+            withContext(ioDispatcher) {
+                val networkManga = targetSource.getMangaDetails(targetManga.toSManga())
+                updateManga.awaitUpdateFromSource(targetManga, networkManga, manualFetch)
             }
         } catch (e: Throwable) {
             // Ignore early hints "errors" that aren't handled by OkHttp
@@ -579,14 +1203,16 @@ class MangaScreenModel(
      */
     private suspend fun fetchChaptersFromSource(manualFetch: Boolean = false) {
         val state = successState ?: return
+        val targetManga = state.activeSourceManga
+        val targetSource = state.source
         try {
-            withIOContext {
-                val chapters = state.source.getChapterList(state.manga.toSManga())
+            withContext(ioDispatcher) {
+                val chapters = targetSource.getChapterList(targetManga.toSManga())
 
                 val newChapters = syncChaptersWithSource.await(
                     chapters,
-                    state.manga,
-                    state.source,
+                    targetManga,
+                    targetSource,
                     manualFetch,
                 )
 
@@ -1164,6 +1790,11 @@ class MangaScreenModel(
             val isRefreshingData: Boolean = false,
             val dialog: Dialog? = null,
             val hasPromptedToAddBefore: Boolean = false,
+            val activeSourceManga: Manga = manga,
+            val availableExtensionSources: List<MangaSource> = emptyList(),
+            val selectedSourceId: Long? = null,
+            val isSourceChaptersLoading: Boolean = false,
+            val sourceSelectionError: String? = null,
         ) : State {
             val processedChapters by lazy {
                 chapters.applyFilters(manga).toList()
@@ -1228,6 +1859,12 @@ class MangaScreenModel(
                     }
             }
         }
+    }
+
+    companion object {
+        private const val MAX_ADAPTIVE_SOURCE_ATTEMPTS = 3
+        private const val ADAPTIVE_SEARCH_TIMEOUT_MS = 8_000L
+        private const val ADAPTIVE_CHAPTER_LOAD_TIMEOUT_MS = 10_000L
     }
 }
 

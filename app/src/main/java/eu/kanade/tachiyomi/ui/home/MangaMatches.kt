@@ -36,6 +36,7 @@ internal fun MangaMatches(model: MangaHomeScreenModel, surface: String, modifier
     val pool = remember(state.sourceCollections, state.localManga, state.libraryHighlights, state.continueReading) {
         val excluded = state.libraryHighlights.map { it.manga.id } + state.continueReading.map { it.mangaId }
         (state.sourceCollections.flatMap { it.popularItems + it.latestItems } + state.localManga)
+            .distinctBy { it.manga.readingKey() }
             .filter { it.manga.id !in excluded && (surface != "Home" || it.manga.id != state.featuredItem?.manga?.id) }
     }
     if (pool.isEmpty()) return
@@ -77,7 +78,7 @@ internal fun MangaMatches(model: MangaHomeScreenModel, surface: String, modifier
         onImpression = { observe(it, ReadingKind.IMPRESSION) },
         onItemClick = {
             observe(it, ReadingKind.SELECTION)
-            navigator.push(MangaScreen(it.manga.id, fromSource = true))
+            navigator.push(MangaScreen(it.manga.id, fromSource = false))
         },
     )
 }

@@ -4,6 +4,7 @@ import eu.kanade.domain.base.BasePreferences
 import eu.kanade.tachiyomi.data.profile.LocalProfileStore
 import eu.kanade.tachiyomi.data.tasterank.TasteRankRecommendationCache
 import eu.kanade.tachiyomi.data.ytie.YtiePreferences
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -36,16 +37,22 @@ class ReadingStore(
     private val cache: TasteRankRecommendationCache,
     private val anime: TasteFusionRepository,
     private val incognito: eu.kanade.domain.source.manga.interactor.GetMangaIncognitoState,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val scope = CoroutineScope(SupervisorJob() + ioDispatcher)
     private val mutex = Mutex()
     private val epoch = AtomicLong()
     val revision = MutableStateFlow(0L)
+    @Volatile
+    private var cachedUsageStats: Triple<Long, Int, List<tachiyomi.domain.ytie.model.SourceUsageStat>>? = null
     fun animeProfiles() = anime.subscribeProfile()
+
+    fun hasCurrentOwner(): Boolean = owner.isCurrent()
 
     fun active() = owner.isCurrent() && prefs.reading().get() && !base.incognitoMode().get()
 
     private fun changed(affectsAnime: Boolean = prefs.transfer().get()) {
+        cachedUsageStats = null
         if (affectsAnime) {
             cache.invalidateAll()
             cache.transferChanges.tryEmit(Unit)
@@ -92,12 +99,53 @@ class ReadingStore(
         ReadingExport(events(-1), choices()),
     )
 
-    suspend fun events(limit: Long = 2048L): List<ReadingObservation> = withContext(Dispatchers.IO) {
+    suspend fun events(limit: Long = 2048L): List<ReadingObservation> = withContext(ioDispatcher) {
         check(owner.isCurrent())
         val days = prefs.rawEventRetentionDays().get()
         val cutoff = if (days > 0) System.currentTimeMillis() - days * 86_400_000L else 0L
         db.awaitList { ytie_readingQueries.readRecent(limit) }
             .map { Json.decodeFromString<ReadingObservation>(it) }.filter { it.time >= cutoff }
+    }
+
+    /**
+     * Counts distinct qualifying ENGAGED reading sessions per valid manga source within the
+     * bounded recent observation window, respecting profile ownership, retention and deletion.
+     */
+    suspend fun successfulSourceUsageStats(): List<tachiyomi.domain.ytie.model.SourceUsageStat> {
+        if (!owner.isCurrent()) return emptyList()
+        val currentRevision = revision.value
+        val retentionDays = prefs.rawEventRetentionDays().get()
+        cachedUsageStats?.let { (rev, days, stats) ->
+            if (rev == currentRevision && days == retentionDays) return stats
+        }
+        val stats = events(2048L)
+            .asSequence()
+            .filter {
+                it.kind == ReadingKind.ENGAGED &&
+                    it.source != 0L &&
+                    it.source != -1L &&
+                    it.work.startsWith("manga:") &&
+                    (it.chapter ?: 0L) > 0L &&
+                    it.session.isNotBlank() &&
+                    it.context != "imported" &&
+                    it.algorithm != "imported"
+            }
+            .groupBy { it.source }
+            .map { (sourceId, group) ->
+                val distinctSessions = group.distinctBy { it.session }
+                tachiyomi.domain.ytie.model.SourceUsageStat(
+                    sourceId = sourceId,
+                    sessionCount = distinctSessions.size.toLong(),
+                    lastLoadedUtcMs = group.maxOf { it.time },
+                )
+            }
+            .sortedWith(
+                compareByDescending<tachiyomi.domain.ytie.model.SourceUsageStat> { it.sessionCount }
+                    .thenByDescending { it.lastLoadedUtcMs }
+                    .thenBy { it.sourceId },
+            )
+        cachedUsageStats = Triple(currentRevision, retentionDays, stats)
+        return stats
     }
 
     suspend fun choices() = db.awaitList {

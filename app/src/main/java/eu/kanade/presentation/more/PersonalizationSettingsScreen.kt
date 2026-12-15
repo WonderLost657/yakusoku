@@ -2062,15 +2062,53 @@ internal suspend fun resolvePreferredSourceLabel(
     }
 }
 
+internal suspend fun resolvePreferredMangaSourceLabel(
+    extensionManager: eu.kanade.tachiyomi.extension.manga.MangaExtensionManager?,
+    readingStore: ReadingStore?,
+    sourcePreferences: SourcePreferences,
+): String? {
+    if (readingStore == null || extensionManager == null) return null
+    val stats = runCatching { readingStore.successfulSourceUsageStats() }.getOrDefault(emptyList())
+    val ranked = eu.kanade.tachiyomi.ui.entries.manga.MangaAdaptiveSourceSelector.rankCandidates(
+        installedExtensions = extensionManager.installedExtensionsFlow.value,
+        usageStats = stats,
+        disabledSources = sourcePreferences.disabledMangaSources().get(),
+        enabledLanguages = sourcePreferences.mangaLanguages().get(),
+        showNsfwSource = sourcePreferences.showNsfwSource().get(),
+    )
+    val top = ranked.firstOrNull() ?: return null
+    return if (top.extensionName.isNotBlank() && top.extensionName != top.source.name) {
+        "${top.extensionName} (${top.source.name})"
+    } else {
+        top.source.name
+    }
+}
+
 @Composable
-private fun ReadingPreferences() {
-    val store = remember { Injekt.get<ReadingStore>() }
+internal fun ReadingPreferences(
+    sourcePreferences: SourcePreferences = remember { Injekt.get() },
+    mangaExtensionManager: eu.kanade.tachiyomi.extension.manga.MangaExtensionManager? = remember {
+        runCatching { Injekt.get<eu.kanade.tachiyomi.extension.manga.MangaExtensionManager>() }.getOrNull()
+    },
+    store: ReadingStore = remember { Injekt.get() },
+) {
     val navigator = LocalNavigator.currentOrThrow
     val context = androidx.compose.ui.platform.LocalContext.current
     val scope = rememberCoroutineScope()
     val recording by store.prefs.reading().collectPrefAsState()
     val transfer by store.prefs.transfer().collectPrefAsState()
+    val autoSelectPreferredMangaSource by sourcePreferences.autoSelectPreferredMangaSource().collectPrefAsState()
     val revision by store.revision.collectAsState()
+    var preferredMangaSourceLabel by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(revision, autoSelectPreferredMangaSource) {
+        preferredMangaSourceLabel = withContext(Dispatchers.IO) {
+            resolvePreferredMangaSourceLabel(
+                extensionManager = mangaExtensionManager,
+                readingStore = store,
+                sourcePreferences = sourcePreferences,
+            )
+        }
+    }
     var target by rememberSaveable { mutableStateOf(TasteScope.MANGA) }
     var confirm by remember { mutableStateOf<String?>(null) }
     var expanded by rememberSaveable { mutableStateOf<TaxonomyDimension?>(null) }
@@ -2101,6 +2139,17 @@ private fun ReadingPreferences() {
         item {
             SettingSwitch("Record reading activity", "Save visible pages, navigation and recommendation activity locally. Incognito activity is skipped. Turning this off keeps previous records.", recording, store::setRecording)
             SettingSwitch("Use my anime and manga tastes together", "Apply shared choices and relevant interests from one medium to the other. Turning this off keeps separate preferences.", transfer, store::setTransfer)
+            val mangaAutoSourceSubtitle = if (preferredMangaSourceLabel != null) {
+                "Prefer compatible sources based on your successful reading history. Current preferred: $preferredMangaSourceLabel"
+            } else {
+                "Prefer compatible sources based on your successful reading history."
+            }
+            SettingSwitch(
+                "Automatically select preferred manga source",
+                mangaAutoSourceSubtitle,
+                autoSelectPreferredMangaSource,
+                { sourcePreferences.autoSelectPreferredMangaSource().set(it) },
+            )
             PersonalizationLink("Reader settings", "Reading mode and page controls") {
                 navigator.push(eu.kanade.presentation.more.settings.screen.SettingsReaderScreen)
             }

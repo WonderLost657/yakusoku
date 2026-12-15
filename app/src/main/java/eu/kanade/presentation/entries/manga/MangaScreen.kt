@@ -62,6 +62,7 @@ import eu.kanade.presentation.entries.manga.components.MangaActionRow
 import eu.kanade.presentation.entries.manga.components.MangaChapterListItem
 import eu.kanade.presentation.entries.manga.components.MangaInfoBox
 import eu.kanade.presentation.entries.manga.components.MangaPrimaryReadActionRow
+import eu.kanade.presentation.entries.manga.components.MangaSourcePicker
 import eu.kanade.presentation.theme.CinematicTokens
 import eu.kanade.presentation.util.formatChapterNumber
 import eu.kanade.tachiyomi.util.chapter.getNextUnread
@@ -136,6 +137,7 @@ fun MangaScreen(
     onChapterSelected: (ChapterList.Item, Boolean, Boolean, Boolean) -> Unit,
     onAllChapterSelected: (Boolean) -> Unit,
     onInvertSelection: () -> Unit,
+    onSelectSource: (Long?) -> Unit = {},
 ) {
     val context = LocalContext.current
     val onCopyTagToClipboard: (tag: String) -> Unit = {
@@ -184,6 +186,7 @@ fun MangaScreen(
             onAllChapterSelected = onAllChapterSelected,
             onInvertSelection = onInvertSelection,
             onSettingsClicked = onSettingsClicked,
+            onSelectSource = onSelectSource,
         )
     } else {
         MangaScreenLargeImpl(
@@ -220,6 +223,7 @@ fun MangaScreen(
             onAllChapterSelected = onAllChapterSelected,
             onInvertSelection = onInvertSelection,
             onSettingsClicked = onSettingsClicked,
+            onSelectSource = onSelectSource,
         )
     }
 }
@@ -272,6 +276,7 @@ private fun MangaScreenSmallImpl(
     onChapterSelected: (ChapterList.Item, Boolean, Boolean, Boolean) -> Unit,
     onAllChapterSelected: (Boolean) -> Unit,
     onInvertSelection: () -> Unit,
+    onSelectSource: (Long?) -> Unit = {},
 ) {
     val chapterListState = rememberLazyListState()
 
@@ -410,8 +415,8 @@ private fun MangaScreenSmallImpl(
                             isTabletUi = false,
                             appBarPadding = topPadding,
                             manga = state.manga,
-                            sourceName = remember { state.source.getNameForMangaInfo() },
-                            isStubSource = remember { state.source is StubMangaSource },
+                            sourceName = remember(state.source) { state.source.getNameForMangaInfo() },
+                            isStubSource = remember(state.source) { state.source is StubMangaSource },
                             onCoverClick = onCoverClicked,
                             doSearch = onSearch,
                         )
@@ -433,6 +438,23 @@ private fun MangaScreenSmallImpl(
                             onEditIntervalClicked = onEditIntervalClicked,
                             onEditCategory = onEditCategoryClicked,
                         )
+                    }
+
+                    if (!state.manga.isLocal() && state.availableExtensionSources.isNotEmpty()) {
+                        item(
+                            key = "manga_source_picker",
+                            contentType = "manga_source_picker",
+                        ) {
+                            MangaSourcePicker(
+                                selectedSourceId = state.selectedSourceId,
+                                availableSources = state.availableExtensionSources,
+                                onSourceSelected = onSelectSource,
+                                fallbackSourceName = state.source.getNameForMangaInfo(),
+                                mangaTitle = state.manga.title,
+                                isLoading = state.isSourceChaptersLoading,
+                                errorText = state.sourceSelectionError,
+                            )
+                        }
                     }
 
                     item(
@@ -547,6 +569,7 @@ fun MangaScreenLargeImpl(
     onChapterSelected: (ChapterList.Item, Boolean, Boolean, Boolean) -> Unit,
     onAllChapterSelected: (Boolean) -> Unit,
     onInvertSelection: () -> Unit,
+    onSelectSource: (Long?) -> Unit = {},
 ) {
     val layoutDirection = LocalLayoutDirection.current
     val density = LocalDensity.current
@@ -673,8 +696,8 @@ fun MangaScreenLargeImpl(
                             isTabletUi = true,
                             appBarPadding = contentPadding.calculateTopPadding(),
                             manga = state.manga,
-                            sourceName = remember { state.source.getNameForMangaInfo() },
-                            isStubSource = remember { state.source is StubMangaSource },
+                            sourceName = remember(state.source) { state.source.getNameForMangaInfo() },
+                            isStubSource = remember(state.source) { state.source is StubMangaSource },
                             onCoverClick = onCoverClicked,
                             doSearch = onSearch,
                         )
@@ -690,6 +713,17 @@ fun MangaScreenLargeImpl(
                             onEditIntervalClicked = onEditIntervalClicked,
                             onEditCategory = onEditCategoryClicked,
                         )
+                        if (!state.manga.isLocal() && state.availableExtensionSources.isNotEmpty()) {
+                            MangaSourcePicker(
+                                selectedSourceId = state.selectedSourceId,
+                                availableSources = state.availableExtensionSources,
+                                onSourceSelected = onSelectSource,
+                                fallbackSourceName = state.source.getNameForMangaInfo(),
+                                mangaTitle = state.manga.title,
+                                isLoading = state.isSourceChaptersLoading,
+                                errorText = state.sourceSelectionError,
+                            )
+                        }
                         val nextUnread = remember(state.chapters, state.manga) {
                             state.chapters.getNextUnread(state.manga)
                         }

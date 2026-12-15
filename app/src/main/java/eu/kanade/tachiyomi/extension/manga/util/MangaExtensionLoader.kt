@@ -27,6 +27,8 @@ internal object MangaExtensionLoader {
     const val LIB_VERSION_MIN = 1.4
     const val LIB_VERSION_MAX = 1.5
 
+    fun supportsLibraryVersion(libVersion: Double): Boolean = libVersion in LIB_VERSION_MIN..LIB_VERSION_MAX
+
     @Suppress("DEPRECATION")
     private val PACKAGE_FLAGS = PackageManager.GET_CONFIGURATIONS or
         PackageManager.GET_META_DATA or

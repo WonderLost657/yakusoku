@@ -106,6 +106,21 @@ class SourcePreferences(
         true,
     )
 
+    fun autoSelectPreferredMangaSource() = preferenceStore.getBoolean(
+        "auto_select_preferred_manga_source",
+        true,
+    )
+
+    fun mangaSelectedSourceId(mangaId: Long) = preferenceStore.getLong(
+        Preference.appStateKey("manga_selected_source_$mangaId"),
+        -1L,
+    )
+
+    fun mangaProviderUrl(mangaId: Long, sourceId: Long) = preferenceStore.getString(
+        Preference.appStateKey("manga_provider_url_${mangaId}_$sourceId"),
+        "",
+    )
+
     // SY -->
 
     // fun enableSourceBlacklist() = preferenceStore.getBoolean("eh_enable_source_blacklist", true)

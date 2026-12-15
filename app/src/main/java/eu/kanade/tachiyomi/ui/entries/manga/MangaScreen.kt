@@ -111,13 +111,13 @@ class MangaScreen(
                 uy.kohesive.injekt.Injekt.get<ReadingStore>().recordWork(successState.manga, ReadingKind.DETAILS, visit)
             }
         }
-        val isHttpSource = remember { successState.source is HttpSource }
+        val isHttpSource = remember(successState.source) { successState.source is HttpSource }
 
-        LaunchedEffect(successState.manga, screenModel.source) {
+        LaunchedEffect(successState.activeSourceManga, screenModel.source) {
             if (isHttpSource) {
                 try {
                     withIOContext {
-                        assistUrl = getMangaUrl(screenModel.manga, screenModel.source)
+                        assistUrl = getMangaUrl(screenModel.activeSourceManga ?: screenModel.manga, screenModel.source)
                     }
                 } catch (e: Exception) {
                     logcat(LogPriority.ERROR, e) { "Failed to get manga URL" }
@@ -142,14 +142,14 @@ class MangaScreen(
             onWebViewClicked = {
                 openMangaInWebView(
                     navigator,
-                    screenModel.manga,
+                    screenModel.activeSourceManga ?: screenModel.manga,
                     screenModel.source,
                 )
             }.takeIf { isHttpSource },
             onWebViewLongClicked = {
                 copyMangaUrl(
                     context,
-                    screenModel.manga,
+                    screenModel.activeSourceManga ?: screenModel.manga,
                     screenModel.source,
                 )
             }.takeIf { isHttpSource },
@@ -166,7 +166,9 @@ class MangaScreen(
             onContinueReading = { continueReading(context, screenModel.getNextUnreadChapter()) },
             onSearch = { query, global -> scope.launch { performSearch(navigator, query, global) } },
             onCoverClicked = screenModel::showCoverDialog,
-            onShareClicked = { shareManga(context, screenModel.manga, screenModel.source) }.takeIf { isHttpSource },
+            onShareClicked = {
+                shareManga(context, screenModel.activeSourceManga ?: screenModel.manga, screenModel.source)
+            }.takeIf { isHttpSource },
             onDownloadActionClicked = null,
             onEditCategoryClicked = screenModel::showChangeCategoryDialog.takeIf { successState.manga.favorite },
             onEditFetchIntervalClicked = screenModel::showSetMangaFetchIntervalDialog.takeIf {
@@ -183,6 +185,7 @@ class MangaScreen(
             onChapterSelected = screenModel::toggleSelection,
             onAllChapterSelected = screenModel::toggleAllSelection,
             onInvertSelection = screenModel::invertSelection,
+            onSelectSource = screenModel::selectSource,
         )
 
         var showScanlatorsDialog by remember { mutableStateOf(false) }
