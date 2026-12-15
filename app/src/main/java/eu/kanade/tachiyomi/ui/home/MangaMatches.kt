@@ -10,7 +10,7 @@ import androidx.compose.ui.Modifier
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import eu.kanade.presentation.home.MangaShowcaseRail
-import eu.kanade.tachiyomi.data.ytie.ReadingStore
+import eu.kanade.tachiyomi.data.reading.ReadingStore
 import eu.kanade.tachiyomi.ui.entries.manga.MangaScreen
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collectLatest

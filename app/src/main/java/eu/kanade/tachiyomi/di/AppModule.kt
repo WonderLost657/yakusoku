@@ -86,7 +86,7 @@ class AppModule(val app: Application, private val profile: eu.kanade.tachiyomi.d
     override fun InjektRegistrar.registerInjectables() {
         addSingleton(app)
         addSingleton(profile)
-        addSingletonFactory { eu.kanade.tachiyomi.data.ytie.ReadingStore(get(), profile, get(), get(), get(), get(), get()) }
+        addSingletonFactory { eu.kanade.tachiyomi.data.reading.ReadingStore(get(), profile, get(), get(), get(), get(), get()) }
 
         val sqlDriverManga = AndroidSqliteDriver(
             schema = Database.Schema,
@@ -410,7 +410,7 @@ class AppModule(val app: Application, private val profile: eu.kanade.tachiyomi.d
                 preferences = get(),
                 isIncognito = { get<eu.kanade.domain.base.BasePreferences>().incognitoMode().get() },
                 onDataCleared = {
-                    get<eu.kanade.tachiyomi.data.ytie.ReadingStore>().delete()
+                    get<eu.kanade.tachiyomi.data.reading.ReadingStore>().delete()
                     runCatching { get<eu.kanade.tachiyomi.data.tasterank.TasteRankCoordinator>().setOptionalModelArtifact(null) }
                     runCatching { get<eu.kanade.tachiyomi.data.tasterank.TasteRankRecommendationCache>().invalidateAll() }
                 },

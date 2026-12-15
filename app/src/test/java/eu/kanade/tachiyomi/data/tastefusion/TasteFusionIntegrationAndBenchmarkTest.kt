@@ -14,6 +14,11 @@ import eu.kanade.tachiyomi.data.behavioursense.BehaviourSensePipeline
 import eu.kanade.tachiyomi.data.tasterank.TasteRankRecommendationCache
 import eu.kanade.tachiyomi.data.ytie.YtieBehaviouralEngine
 import eu.kanade.tachiyomi.data.ytie.YtiePreferences
+import eu.kanade.tachiyomi.data.reading.ReadingStore
+import tachiyomi.core.common.preference.Preference
+import tachiyomi.domain.behavioursense.model.ReadingObservation
+import tachiyomi.domain.behavioursense.model.ReadingKind
+import tachiyomi.domain.tastefusion.service.TasteScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import tachiyomi.domain.behavioursense.model.PreferenceCorrectionKind
@@ -91,6 +96,52 @@ class TasteFusionIntegrationAndBenchmarkTest {
     private val rankCache = TasteRankRecommendationCache()
     private val fakeUtc = AtomicLong(1_760_000_000_000L)
     private val fakeMono = AtomicLong(10_000L)
+    @Test
+    fun readingConsentIsolationAndReopen() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Application>()
+        val owner = eu.kanade.tachiyomi.data.profile.LocalProfileStore(context)
+        val base = eu.kanade.domain.base.BasePreferences(context, InMemoryPreferenceStore())
+        val incognito = io.mockk.mockk<eu.kanade.domain.source.manga.interactor.GetMangaIncognitoState>()
+        io.mockk.every { incognito.await(7L) } returns false
+        fun store() = ReadingStore(handler, owner, prefs, base, rankCache, TasteFusionRepositoryImpl(handler), incognito)
+        val first = store()
+        assertFalse(first.active())
+        assertFalse(prefs.transfer().get())
+        assertTrue(Preference.isAppState(prefs.reading().key()))
+        assertTrue(Preference.isAppState(prefs.transfer().key()))
+        first.setRecording(true)
+        base.incognitoMode().set(true)
+        assertFalse(first.active())
+        base.incognitoMode().set(false)
+        assertTrue(first.active())
+        val event = ReadingObservation("manga:7:1:abc", 7, "s", ReadingKind.ENGAGED, System.currentTimeMillis(), 1)
+        first.record { event }
+        kotlinx.coroutines.withTimeout(5000L) {
+            while (first.events().isEmpty()) kotlinx.coroutines.delay(20)
+        }
+        first.choose(TasteScope.MANGA, "genre.action", "PREFERRED")
+        first.choose(TasteScope.MANGA_REJECTION, "genre.action", "1000")
+        first.choose(TasteScope.SHARED, "genre.drama", "HARD_EXCLUDED")
+        first.setTransfer(true)
+        assertTrue("genre.drama" in first.project().profile.explicitPreferences.hardExcludedFeatureIds)
+        first.setTransfer(false)
+        assertTrue(first.project().profile.explicitPreferences.hardExcludedFeatureIds.isEmpty())
+        assertTrue(first.export().contains(event.work))
+        driver.close()
+        openDatabase(context)
+        val reopened = store()
+        assertEquals(listOf(event), reopened.events())
+        assertTrue("genre.action" in reopened.project().profile.explicitPreferences.preferredFeatureIds)
+        reopened.choose(TasteScope.MANGA_REJECTION, "genre.action", null)
+        reopened.delete(event.work)
+        assertTrue(reopened.events().isEmpty())
+        assertTrue("genre.action" in reopened.project().profile.explicitPreferences.preferredFeatureIds)
+        assertTrue(reopened.project().profile.explicitPreferences.rejectedInferredFeatures.isEmpty())
+        assertTrue(TasteFusionRepositoryImpl(handler).getExplicitPreferences().preferredFeatureIds.isEmpty())
+        reopened.delete(reset = true)
+        assertTrue(reopened.choices().isEmpty())
+    }
+
 
     @Before
     fun setUp() {
@@ -183,7 +234,11 @@ class TasteFusionIntegrationAndBenchmarkTest {
                 name = migDbFile.absolutePath,
                 factory = FrameworkSQLiteOpenHelperFactory(),
                 callback = object : AndroidSqliteDriver.Callback(AnimeDatabase.Schema) {
-                    override fun onCreate(db: SupportSQLiteDatabase) = Unit
+                    override fun onCreate(db: SupportSQLiteDatabase) {
+                        // The v139 parent of account_sync_category_key (ec42fdf87^).
+                        db.execSQL("CREATE TABLE categories(_id INTEGER NOT NULL PRIMARY KEY, name TEXT NOT NULL, sort INTEGER NOT NULL, flags INTEGER NOT NULL, hidden INTEGER NOT NULL DEFAULT 0)")
+                        db.execSQL("INSERT INTO categories VALUES (0, '', -1, 0, 0)")
+                    }
                 },
             )
             // Build the YTIE, ContentSense and BehaviourSense tables from their own migrations.

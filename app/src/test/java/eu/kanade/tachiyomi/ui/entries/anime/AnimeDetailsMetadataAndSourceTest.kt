@@ -109,6 +109,7 @@ import uy.kohesive.injekt.api.addSingleton
 @Config(sdk = [28], application = Application::class)
 @OptIn(ExperimentalCoroutinesApi::class)
 class AnimeDetailsMetadataAndSourceTest {
+    private val previousScope = Injekt
 
     private val testDispatcher = StandardTestDispatcher()
 
@@ -157,6 +158,7 @@ class AnimeDetailsMetadataAndSourceTest {
 
     @Before
     fun setUp() {
+        dev.mihon.injekt.patchInjekt()
         Dispatchers.setMain(testDispatcher)
 
         val mockSwipeEndPref = mockk<Preference<LibraryPreferences.EpisodeSwipeAction>>(relaxed = true)
@@ -256,6 +258,7 @@ class AnimeDetailsMetadataAndSourceTest {
 
     @After
     fun tearDown() {
+        Injekt = previousScope
         Dispatchers.resetMain()
     }
 

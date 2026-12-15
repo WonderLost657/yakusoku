@@ -89,6 +89,16 @@ import java.util.Date
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28], application = Application::class)
 class MangaDiscoveryStageM3Test {
+    private val previousScope = Injekt
+
+    @org.junit.Before
+    fun isolateScope() = dev.mihon.injekt.patchInjekt()
+
+    @org.junit.After
+    fun restoreScope() {
+        Injekt = previousScope
+    }
+
 
     @get:Rule val compose = createComposeRule()
     @get:Rule val folder = TemporaryFolder()

@@ -24,7 +24,7 @@ History explains the gaps. `9196745d8` restricted AndroidMangaSourceManager to l
 | Unified manga account sync | Not implemented | The current account sync package has no manga projection. Tracker state, backups and SQL version columns do not establish cross-device ownership. Deferred to M7. |
 | Global media context | Not implemented | NavStyle exposed only the five anime tabs. HomeScreen mapped Library to AnimeLibraryTab and Updates to ScheduleTab. M1 adds MediaMode and distinct destinations. |
 | Shared UI | Fully implemented and reachable | Voyager, CinematicTabContent, adaptive rail, app bars (`ScreenHeadingStyle` title support), shared `LibraryToolbar`/`LibraryLoadingSkeleton`, `SearchField`, `FilterChip`, `KineticDialog`, Motion primitives, covers, `recommendedContentMaxWidth()` settings, and media-aware `MoreScreen` (`You`) are reused across Anime and Manga M1–M4 destinations. |
-| Manga intelligence and adaptive ranking | Not implemented | Anime playback evidence cannot rank chapter providers. See [architecture](MEDIA_ARCHITECTURE.md). |
+| Manga intelligence | Local implementation | [Unified YTIE](STAGE_M4_5_REPORT.md) ranks metadata-bearing M3 candidates. Reader and real-world quality acceptance remain open. Adaptive source ranking stays in M5. |
 
 ## Reader inventory
 

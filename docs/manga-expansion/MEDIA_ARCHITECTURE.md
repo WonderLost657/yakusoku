@@ -20,7 +20,7 @@ Treat a database key as (profile slot, media, table, row). Source-local identity
 
 M5 should match a provider only with verified source identity, work identity, language, edition, chapter number, volume and scanlator where available. Reject ambiguous numbering, specials and mismatched translations. Keep manual choice and explicit preferences authoritative. Candidate success requires a decoded visible page associated with the intended chapter and actual reading engagement. Deduplicate by reading session. Exclude search, metadata fetches, preloads, retries, failures, imported history and incognito sessions. Define thresholds and consent before collection. Keep the evidence separate from MEDIA_LOADED and playback session IDs.
 
-M6 may share normalized genre, theme, language and creator vocabulary. Preserve medium-specific identifiers, duration semantics, event streams, scores and evaluation. Do not infer animation viewing or seeking from page turns. M7 requires a separate ownership, conflict and migration design.
+M4.5 extends [YTIE](UNIFIED_TASTE_INTELLIGENCE_ARCHITECTURE.md) through source-local manga metadata and [visible reading observations](READING_BEHAVIOURAL_CONTRACT.md). The [projection](CROSS_MEDIA_PREFERENCE_MODEL.md) is opt-in and transient. Keep reading and playback IDs, metrics and evaluation separate. M7 requires a separate ownership, conflict and migration design.
 
 ## M2 package boundary
 

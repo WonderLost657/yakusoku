@@ -457,7 +457,7 @@ class MangaScreenModel(
 
     private suspend fun addToLibrary(manga: Manga): Boolean {
         val added = updateManga.awaitUpdateFavorite(manga.id, true)
-        if (added) Injekt.get<eu.kanade.tachiyomi.data.ytie.ReadingStore>().recordWork(
+        if (added) Injekt.get<eu.kanade.tachiyomi.data.reading.ReadingStore>().recordWork(
             manga, tachiyomi.domain.behavioursense.model.ReadingKind.LIBRARY_ADD,
         )
         return added

@@ -6,6 +6,8 @@ import tachiyomi.domain.tasterank.model.RecommendationContext
 import tachiyomi.domain.tasterank.model.TasteRankEngineMode
 import tachiyomi.domain.tasterank.model.TasteRankScoreBreakdown
 import tachiyomi.domain.tasterank.model.UnknownLanguagePolicy
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
 
@@ -51,6 +53,11 @@ class TasteRankRecommendationCache(
 ) {
     private val cache = ConcurrentHashMap<TasteRankCacheKey, CachedTasteRankOutput>()
     private val epoch = AtomicLong(0L)
+
+    internal val transferChanges = MutableSharedFlow<Unit>(
+        extraBufferCapacity = 1,
+        onBufferOverflow = BufferOverflow.DROP_OLDEST,
+    )
 
     fun currentEpoch(): Long = epoch.get()
 

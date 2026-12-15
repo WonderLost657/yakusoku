@@ -5,10 +5,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import eu.kanade.presentation.more.SegmentedChoice
-import eu.kanade.tachiyomi.data.ytie.ReadingStore
+import eu.kanade.tachiyomi.data.reading.ReadingStore
 import tachiyomi.domain.behavioursense.model.ReadingKind
 import tachiyomi.domain.behavioursense.model.ReadingObservation
 import tachiyomi.domain.tasterank.service.RecommendationQualityEvaluator
+import tachiyomi.domain.tasterank.service.readingFollowUps
 import tachiyomi.domain.tasterank.service.readingQuality
 import uy.kohesive.injekt.api.get
 import androidx.compose.foundation.layout.Column
@@ -75,6 +76,7 @@ private fun ReadingOverview() {
     }
     val active = rows.filter { it.kind == ReadingKind.ENGAGED }
     val quality = androidx.compose.runtime.remember(rows) { RecommendationQualityEvaluator().readingQuality(rows) }
+    val followUps = androidx.compose.runtime.remember(rows) { readingFollowUps(rows) }
     androidx.compose.foundation.lazy.LazyColumn(
         contentPadding = androidx.compose.foundation.layout.PaddingValues(CinematicTokens.OuterMarginPhone),
         verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(CinematicTokens.OuterMarginPhone),
@@ -95,6 +97,8 @@ private fun ReadingOverview() {
                 val mode = if (context.endsWith(":true")) "combined" else "separate"
                 Text("${context.substringBefore(':')} · $mode", color = CinematicTokens.TextPrimary)
                 Text("${result.selections} selections from ${result.impressions} impressions", color = CinematicTokens.TextSecondary)
+                val actions = followUps[context].orEmpty()
+                Text("Within 24 hours of selection · ${actions[ReadingKind.DETAILS] ?: 0} details visits · ${actions[ReadingKind.LIBRARY_ADD] ?: 0} library adds · ${actions[ReadingKind.ENGAGED] ?: 0} reading starts", color = CinematicTokens.TextSecondary)
                 if (!result.isInterpretable) Text("Insufficient observations for comparison", color = CinematicTokens.TextSecondary)
             }
         }

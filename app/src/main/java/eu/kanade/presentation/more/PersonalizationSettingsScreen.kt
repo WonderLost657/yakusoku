@@ -144,7 +144,7 @@ import tachiyomi.domain.tastefusion.model.TasteFusionProfile
 import tachiyomi.domain.tastefusion.model.TemporalProfileSnapshot
 import tachiyomi.presentation.core.util.collectAsState as collectPrefAsState
 import uy.kohesive.injekt.Injekt
-import eu.kanade.tachiyomi.data.ytie.ReadingStore
+import eu.kanade.tachiyomi.data.reading.ReadingStore
 import tachiyomi.domain.tastefusion.service.MediaTaste
 import tachiyomi.domain.tastefusion.service.TasteScope
 import tachiyomi.domain.tastefusion.service.transferable

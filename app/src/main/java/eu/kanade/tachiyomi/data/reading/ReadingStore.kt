@@ -1,8 +1,9 @@
-package eu.kanade.tachiyomi.data.ytie
+package eu.kanade.tachiyomi.data.reading
 
 import eu.kanade.domain.base.BasePreferences
 import eu.kanade.tachiyomi.data.profile.LocalProfileStore
 import eu.kanade.tachiyomi.data.tasterank.TasteRankRecommendationCache
+import eu.kanade.tachiyomi.data.ytie.YtiePreferences
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -44,8 +45,11 @@ class ReadingStore(
 
     fun active() = owner.isCurrent() && prefs.reading().get() && !base.incognitoMode().get()
 
-    fun changed() {
-        cache.invalidateAll()
+    private fun changed(affectsAnime: Boolean = prefs.transfer().get()) {
+        if (affectsAnime) {
+            cache.invalidateAll()
+            cache.transferChanges.tryEmit(Unit)
+        }
         revision.update { it + 1 }
     }
 
@@ -118,7 +122,7 @@ class ReadingStore(
 
     fun setTransfer(enabled: Boolean) {
         prefs.transfer().set(enabled)
-        changed()
+        changed(affectsAnime = true)
     }
 
     suspend fun project(animeTarget: TasteFusionProfile? = null): MediaTaste = withContext(Dispatchers.Default) {

@@ -122,7 +122,7 @@ import java.io.ByteArrayOutputStream
 class ReaderActivity : BaseActivity() {
     private val decodedPages = java.util.WeakHashMap<android.view.View, ReaderPage>()
     private var lastInput = -1L
-    private val readingStore by lazy { Injekt.get<eu.kanade.tachiyomi.data.ytie.ReadingStore>() }
+    private val readingStore by lazy { Injekt.get<eu.kanade.tachiyomi.data.reading.ReadingStore>() }
 
     fun decoded(view: android.view.View, page: ReaderPage?) {
         if (page == null || page is eu.kanade.tachiyomi.ui.reader.model.InsertPage) decodedPages.remove(view)

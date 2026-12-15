@@ -114,6 +114,16 @@ class DiscoveryScreenModel(
                 }
             }
         }
+        tasteRankCoordinator?.let { coordinator ->
+            modelScope.launch {
+                coordinator.transferChanges.collectLatest {
+                    if (state.value.selectedCategory == DiscoveryCategory.RECOMMENDED) {
+                        activeJob?.cancel()
+                        activeJob = modelScope.launch { loadRecommendedData(refresh = false, feedbackOnly = true) }
+                    }
+                }
+            }
+        }
         tasteFusionRepository?.let { repo ->
             modelScope.launch {
                 repo.subscribeProfile()

@@ -199,6 +199,9 @@ class HomeScreenModel(
         observeContinueWatching()
         observeDismissals()
         feedbackRepository?.let { repo -> modelScope.launch { repo.state.recommendationChanges(repo.deviceId).collectLatest { refreshRecommendations() } } }
+        tasteRankCoordinator?.let { coordinator ->
+            modelScope.launch { coordinator.transferChanges.collectLatest { refreshRecommendations() } }
+        }
         tasteFusionRepository?.let { repo ->
             modelScope.launch {
                 repo.subscribeProfile()

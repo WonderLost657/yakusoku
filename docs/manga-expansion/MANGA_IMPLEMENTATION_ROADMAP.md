@@ -1,6 +1,6 @@
-# Resumable roadmap after M4
+# Resumable roadmap after M4.5
 
-Start at [the M4 handoff](STAGE_M4_HANDOFF.md). Kotlin UI paths below are relative to app/src/main/java/eu/kanade/tachiyomi/ui. Presentation paths are under eu/kanade/presentation. Each stage needs its own acceptance evidence.
+Start at [the unified intelligence handoff](STAGE_M4_5_HANDOFF.md). Kotlin UI paths below are relative to app/src/main/java/eu/kanade/tachiyomi/ui. Presentation paths are under eu/kanade/presentation. Each stage needs its own acceptance evidence.
 
 ## M2 — Upstream manga extension restoration
 
@@ -16,13 +16,14 @@ M3A (`e84b27c0f`) replaces history-only Manga Home with a Cinematic Noir discove
 
 M4 (`1376854`, verified in `278a0f6`) refines `MangaLibraryTab`, `MangaUpdatesTab`, `MangaReadingHistoryScreen`, `SettingsReaderScreen`, Continue Reading consistency, and media-aware `MoreScreen` (`You`) + `SettingsMainScreen` using Cinematic Noir Evolution v2 while preserving custom categories, display modes, `MangaLibraryUpdateJob`, incognito semantics, and anime destinations without fake analytics or downloads. See [M4 report](STAGE_M4_REPORT.md) and [M4 handoff](STAGE_M4_HANDOFF.md). Physical device checks (`M4-01`, `M4-02`, `M3-01`, `M3-02`, `M2-01..M2-03`, `M1-02`) remain open; M5 has not started.
 
+## M4.5 — Unified Taste Intelligence
+
+Reading observations, scoped preferences and statistical discovery extend YTIE locally; no second engine was built. Transfer and recording default off. See [verification](STAGE_M4_5_REPORT.md) and [handoff](STAGE_M4_5_HANDOFF.md). Close the remaining device gates (`M4.5-01..M4.5-05`) before starting M5.
+
 ## M5 — Integration, parity and release
 
 Use [the matching contract](MEDIA_ARCHITECTURE.md) and the anime AdaptiveSourceSelector as a boundary reference. Implement reading-specific selection only after an authorized online source exists. Reject ambiguous editions. Verify successful-reading evidence independently from playback. Run [acceptance](MANGA_FUNCTIONAL_PRESERVATION.md) on controlled devices, compare database snapshots, rerun anime/account/YTIE regressions, and close or explicitly carry release gates. Produce a fresh signed ARM64 APK, package and certificate checks, SHA-256 and a reproducible test manifest.
 
-## M6 — Manga Taste Intelligence Engine, separate authorization required
-
-Review ReaderViewModel and MangaHistoryUpdate semantics alongside YtieBehaviouralEngine. Define opt-in reading sessions, inactivity, rereads, taxonomy mapping, deletion and evaluation in a separate design. No manga scoring, shared behavioral events or new collection in M1.
 
 ## M7 — Unified manga synchronization, separate authorization required
 

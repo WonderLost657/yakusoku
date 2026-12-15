@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.ui.entries.manga
 
 import uy.kohesive.injekt.api.get
-import eu.kanade.tachiyomi.data.ytie.ReadingStore
+import eu.kanade.tachiyomi.data.reading.ReadingStore
 import tachiyomi.domain.behavioursense.model.ReadingKind
 
 import android.content.Context

@@ -88,7 +88,7 @@ class TasteRankCoordinator(
     private val cache: TasteRankRecommendationCache = TasteRankRecommendationCache(),
     private val computeDispatcher: CoroutineDispatcher = Dispatchers.Default,
     private val nowUtcMs: () -> Long = System::currentTimeMillis,
-    private val readingStore: (() -> eu.kanade.tachiyomi.data.ytie.ReadingStore)? = null,
+    private val readingStore: (() -> eu.kanade.tachiyomi.data.reading.ReadingStore)? = null,
 ) {
 
     @Volatile
@@ -107,6 +107,8 @@ class TasteRankCoordinator(
             is ArtifactValidationResult.Invalid -> "Artifact did not pass production validation" to null
         }
     }
+
+    val transferChanges: kotlinx.coroutines.flow.Flow<Unit> get() = cache.transferChanges
 
     fun invalidateCache() = cache.invalidateAll()
 
