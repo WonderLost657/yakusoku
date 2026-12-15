@@ -285,15 +285,10 @@ class MangaPersonalStageM4Test {
         await(inTransaction = true, block = block)
     }
 
-    @OptIn(ExperimentalCoroutinesApi::class)
     @Test
     fun libraryPreservesCustomCategoriesFilteringSortingDisplayModesAndBulkActions() {
-        val mainDispatcher = UnconfinedTestDispatcher()
-        val tick: () -> Unit = {
-            mainDispatcher.scheduler.advanceTimeBy(50)
-            mainDispatcher.scheduler.runCurrent()
-        }
-        Dispatchers.setMain(mainDispatcher)
+        Dispatchers.setMain(Dispatchers.Unconfined)
+        val tick: () -> Unit = {}
         try {
         runBlocking {
         val db = openDb("library_m4.db")
