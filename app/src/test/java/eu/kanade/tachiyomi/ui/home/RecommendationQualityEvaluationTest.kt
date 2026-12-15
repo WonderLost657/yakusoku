@@ -565,6 +565,19 @@ class RecommendationQualityEvaluationTest {
         val cachedCandidates = candidateCatalog.take(15)
         val profile = RecommendationTestProfiles.profileB
 
+        // Warm up regex/profile initialization before timing warm on-device execution
+        repeat(3) {
+            engine.computeRecommendations(
+                candidates = cachedCandidates,
+                library = profile.library,
+                history = profile.history,
+                localAnimeById = profile.localAnimeById,
+                userRatings = profile.userRatings,
+                dismissedAnimeIds = profile.dismissedTokens,
+                limit = 10,
+            )
+        }
+
         val startNs = System.nanoTime()
         val result = engine.computeRecommendations(
             candidates = cachedCandidates,

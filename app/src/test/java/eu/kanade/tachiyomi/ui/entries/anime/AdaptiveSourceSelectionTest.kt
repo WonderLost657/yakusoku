@@ -116,6 +116,8 @@ import java.io.IOException
 @OptIn(ExperimentalCoroutinesApi::class)
 class AdaptiveSourceSelectionTest {
 
+    private val previousScope = Injekt
+
     @get:Rule
     val compose = createComposeRule()
 
@@ -142,6 +144,7 @@ class AdaptiveSourceSelectionTest {
 
     @Before
     fun setUp() {
+        dev.mihon.injekt.patchInjekt()
         Dispatchers.setMain(testDispatcher)
         mockContext = ApplicationProvider.getApplicationContext()
         prefStore = InMemoryPreferenceStore()
@@ -245,6 +248,7 @@ class AdaptiveSourceSelectionTest {
     @After
     fun tearDown() {
         Dispatchers.resetMain()
+        Injekt = previousScope
     }
 
     private fun fakeHttpSource(id: Long, name: String, lang: String = "en", urlMatchTitle: String? = "Frieren"): AnimeHttpSource {

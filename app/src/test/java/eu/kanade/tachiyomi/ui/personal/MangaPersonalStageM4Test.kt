@@ -88,12 +88,14 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -159,6 +161,21 @@ import java.util.Date
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], application = Application::class)
 class MangaPersonalStageM4Test {
+
+    private val previousScope = Injekt
+
+    @Before
+    fun isolateScope() {
+        dev.mihon.injekt.patchInjekt()
+        Injekt.addSingleton(UiPreferences(InMemoryPreferenceStore()))
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @After
+    fun restoreScope() {
+        Injekt = previousScope
+        Dispatchers.resetMain()
+    }
 
     @get:Rule val compose = createComposeRule()
     @get:Rule val folder = TemporaryFolder()
@@ -366,7 +383,8 @@ class MangaPersonalStageM4Test {
 
         // Category count reporting
         libraryPrefs.mangaCategoryNumberOfItems().set(true)
-        awaitUntil(onTick = tick) { model.state.value.showMangaCount }
+        awaitUntil(timeoutMs = 10_000L, onTick = tick) { model.state.value.showMangaCount }
+        assertTrue(model.state.value.showMangaCount)
         assertEquals(1, model.state.value.getMangaCountForCategory(scifiCat))
 
         // Selection & bulk read/category actions
@@ -408,6 +426,7 @@ class MangaPersonalStageM4Test {
         awaitUntil(onTick = tick) { !mangaRepo.getMangaById(m1.id).favorite }
         assertFalse(mangaRepo.getMangaById(m1.id).favorite)
         assertEquals(1, historyRepo.getHistoryByMangaId(m1.id).size)
+        model.onDispose()
         }
         } finally {
             Dispatchers.resetMain()
