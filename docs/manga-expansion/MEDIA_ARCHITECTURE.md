@@ -31,3 +31,9 @@ CatalogueSource supplies Explore, source paging and global search. Manga Details
 ## M3 discovery and reader boundaries
 
 `MangaHomeScreenModel` builds Continue Reading locally from `GetMangaHistory`, `GetChapter`, and `GetNextChapters` without anime recommendations or fabricated totals/percentages, and skips online catalogue fetches unless online sources are enabled (`max 3` sources, `Semaphore(2)`, `15 s` timeout). `MangaSearchScreenModel` cancels requests on `screenModelScope` and exposes per-source retry while staying separate from anime search. `ReaderViewModel` fences rapid chapter switches with `chapterLoadGeneration`, preserves current page across reading-mode/orientation switches without overriding incognito isolation, and classifies chapter failures into in-reader `ReaderChapterError` recovery states without invoking MPV or YTIE.
+
+## M5 adaptive selection and notification isolation
+
+- Shared ranker (`AdaptiveSourceRanker`) scores candidates using deduplicated `ENGAGED` manga sessions from `ReadingStore.successfulSourceUsageStats()`, keeping anime playback stats and manga reading stats completely separate.
+- `MangaScreenModel` resolves alternate providers (`M2`) non-destructively via `CanonicalMangaMatcher` and `resolveNonDestructiveSourceManga` so primary `Manga` (`M1`), library membership, categories, and chapter progress stay intact without automatic cross-source chapter number merging.
+- `NotificationReceiver`, `ReaderActivity`, `PlayerActivity`, and `MainActivity` verify `EXTRA_PROFILE_SLOT` when present so stale notifications cannot open or mutate another profile's records. See [MANGA_ADAPTIVE_SOURCE_SELECTION.md](MANGA_ADAPTIVE_SOURCE_SELECTION.md).

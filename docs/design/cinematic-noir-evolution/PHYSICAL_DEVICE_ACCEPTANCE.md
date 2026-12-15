@@ -1,53 +1,79 @@
 # Physical-device acceptance
 
-Use one record per build and device. Record APK hash, signer, model, RAM, Android/API, locale, zone, window dp, font scale, network, free space, result and redacted evidence. Mark unavailable cases pending. Stop on data loss, wrong account, ANR or unintended upload. Keep traces private.
+Run this consolidated protocol on an ARM64 Android device before accepting any release candidate. Never generate artificial consumption or test edits in a real user profile; use disposable fixtures, local archives, or synthetic test accounts for destructive or behavioral checks.
 
-## A. Local APK
+## Verified release candidate artifact
 
-1. Use an isolated ARM64 phone or spare Android user with no valuable data. Check the [candidate fingerprint](RELEASE_READINESS_REPORT.md). Verify the APK with `apksigner verify --print-certs "$APK"` and `sha256sum "$APK"`. Install with `adb install "$APK"` on an unused test device. If already installed, stop and use B. The debug package is `xyz.jmir.tachiyomi.mi.dev`. Stay in guest mode. Use two permitted local episodes with multiple audio/subtitle tracks and a controlled authorized source with multiple variants.
-2. Record first installation separately. Let system startup settle. In Android Studio run ColdStartupBenchmark and WarmStartupBenchmark from [StartupBenchmark.kt](../../../macrobenchmark/src/main/java/tachiyomi/macrobenchmark/StartupBenchmark.kt) on the benchmark variant. For this debug APK record three force-stop/launcher starts, then three activity recreations with process retained. Verify PID changes for cold and stays for warm. Returning from Home to an existing activity is hot. Use System Trace and a screen recording to time launch to first drawn frame, first responsive tab action and completion of each observable restore, DB migration, YTIE recovery and worker job. Report samples separately by build and guest/account state. Do not count splash or loading as usable. For a stall save timestamp, process, main and lock-owner stacks, system scheduling, I/O, ANR reason and private bug report. Compare launcher/System UI and Play Services responsiveness. Stop after one captured failure. A clean run alone cannot close #0052/#0056.
-3. Visit Home, Explore, Library, Schedule and You. Test reselect, quick switches, interrupted animations, nested Back and rotation. Check search query, removed chips, filters, scroll and destination restoration. Recomposition and restoration must not emit clicks. Scroll recommendations into view once, inspect local export for duplicate or hidden impressions. Test offline, loading, retry, no results and artwork fallback. Return to a cached poster and switch titles quickly. No wrong poster or input reaching outgoing content.
-4. In Library switch grid/list, search, filter, sort, create a category, select/invert and move test entries in bulk. Check progress. Change week, day, zone and library filter in Schedule near local midnight. Check actual timestamps and notification state. Restore zone. Inspect installed extensions and permitted sources, including local refresh. In Details expand synopsis, switch seasons, match and switch source, cancel and retry. Verify episode identity, watched status and progress. Source-match message must clear on dismissal or navigation and stay cleared on return.
-5. Open Continue Watching body for Details. Tap Resume episode separately for one-tap playback. Verify Dub, Sub, Other, Unclassified groups in order, resolution ordering within each and selected server. Cancel, fail and retry a variant. Only successful load may replace remembered selection. Remove that option and verify fallback. Inspect test preferences/export for transient URLs or credentials. Require actual MPV picture and sound.
-6. Play, pause, seek, change speed, tracks, subtitles and episode. Test gesture seek, volume/brightness, screen lock, rotation, PiP and background playback where supported. Interrupt playback, reopen and verify saved position, correct edition and recovery without double credit. Repeat local playback offline. Check explicit errors for unavailable remote media.
-7. Use genuine test viewing, including pause, buffer, repeated interval and midnight crossing. Compare History and all seven Statistics groups with observed data. Verify active versus consumed, unique, repeated, paused and buffered time, completions versus sessions, unavailable legacy fields, date filters, actual calendar month, blanks, intensity key, chart units and overlapping genre denominators. Check export, pagination and per-title drill-down. Verify changes after restart and selective deletion.
-8. Use an eligible populated local test profile. Check insufficient evidence separately. Clear inferred corrections with an explicit like, dislike and exclusion in turn. Preserve same-feature choices and title feedback. Clear explicit polarity independently. Cancel then confirm full feature reset. Reopen and verify rebuilt results. Check recording off, incognito, raw search default off, retention and export. Perform selective and full erasure only in this disposable profile. No stale private results after relaunch. Verify Settings persistence.
-9. Run the [visual matrix](VISUAL_ACCEPTANCE_REPORT.md) including TalkBack, large fonts, reduced motion and expanded windows. Capture each failing state and the shortest reproduction.
+- File: `app/build/outputs/manga-m5/yakusoku-0.18.2.1-8406-m5-arm64-v8a-debug.apk`
+- Package: `xyz.jmir.tachiyomi.mi.dev` (`versionCode = 132`, `versionName = 0.18.2.1-8406`, `arm64-v8a` only)
+- SHA-256: `b9ac41642d2ddf74372fbcbd27736f44bae4626abcd61f316840f722cd3028e8`
+- Signing: Android Debug certificate SHA-256 `62037049b0897a3f717f23c54f7e55cbf1bff62cbc866a377cd1206815aab4ee` (APK Signature Scheme v2; matches `stage-h` / `manga-m45` debug candidates; NOT production-distribution signed)
 
-## B. Upgrade and existing data
+## A. Installation and data preservation
 
-Use a disposable clone or prior signed debug installation with synthetic records. Keep the original untouched. Obtain a verified encrypted backup and prove restoration on a spare device before any migration. An application export may omit private history, account keys and pending operations. Never uninstall, clear data, force a downgrade or bypass a signer mismatch. If a safe clone is unavailable, defer.
+- Prerequisite: create a local backup (`.tachibk`) and record existing anime/manga library counts, categories, progress, history, and extension trust state.
+- Steps: confirm `adb` sees a single authorized ARM64 device (`adb devices -l`), verify APK SHA-256 matches `SHA256SUMS`, install over the prior debug build with `adb install -r app/build/outputs/manga-m5/yakusoku-0.18.2.1-8406-m5-arm64-v8a-debug.apk` (upgrade path; never wipe app data).
+- Expected: upgrade succeeds cleanly; existing anime/manga library items, categories, episodes/chapters, playback/reading progress, watch/reading history, and profile slot assignments survive intact and persist across force-stop and relaunch.
 
-Record package, certificate, version, schema and counts. Include a pre-YTIE database and later profiles with categories, history, partial progress, editions, timelines, explicit feedback, corrections and pending sync where supported. Disable network. Install the same-signer update with `adb install -r "$APK"`. Compare counts, IDs, settings, slot ownership and resume points after two launches. Inspect copied databases with SQLite integrity_check and foreign_key_check. Check older sessions have no invented active windows. On failure preserve the failing copy and restore the isolated backup on compatible software.
+## B. Account recovery and startup
 
-## C. After authorized deployment
+- Prerequisite: build installed cleanly on physical hardware; synthetic test account available alongside a cold-start trace.
+- Steps:
+  1. Launch cold; verify startup completes promptly without ANR (`#0052/#0056`), no lazy manga extension loading or YTIE startup stall blocks UI rendering.
+  2. Test Patch 01 account states: cached Firebase restore on relaunch, delayed Firebase hydration, local profile access barrier while locked, explicit sign-out returning cleanly to guest slot, switching between synthetic accounts A and B, and guest adoption/separation choice.
+- Expected: zero ANRs (`#0052/#0056`); locked profile blocks cross-account UI/worker access; signing out and switching accounts keeps each account's databases, preferences, and recommendation caches isolated.
 
-Use two isolated installations and test-only accounts A and B. Repeat for each configured provider. Never merge by matching email.
+## C. Core anime experience
 
-1. Decline guest adoption, verify isolation, then test explicit adoption in a separate guest slot. Switch A/B and sign out while offline. No prior library, history, credentials or private recommendations may appear.
-2. With consent disabled verify absence of private uploads. Enable only intended categories. Edit library, categories, settings and progress offline on device 1. Interrupt delivery, reconnect and retry. Verify outbox drains, duplicate acknowledgments have no extra effect, device 2 restores all batches and cursor survives restart.
-3. Compare session and edition IDs, timeline totals and locally reconstructed YTIE results after reopening device 2. Separate server-synced projections from local-only corrections and the Supabase feedback RPC. Check independent concurrent edits and expired/revoked credentials. Verify no cross-owner reads or writes.
-4. Disconnect device 2, delete a test record and erase a consented category on device 1. Reconnect stale device 2. Check tombstone, generation fence, no resurrection and refreshed reports. Close #0027 only with real restore and replay evidence.
+- Prerequisite: at least one working anime extension/source and episode.
+- Steps: inspect Anime Home, Explore, Search, Anime Details, Library, Schedule, Statistics/Personalization; open an episode in MPV `PlayerActivity`; adjust subtitle/audio/gesture controls and Picture-in-Picture / rotation.
+- Expected: Cinematic Noir layout renders smoothly; actual MPV hardware/software video playback succeeds without crashes; episode progress (`last_second_seen`, `seen`) and YTIE playback timeline persist accurately.
 
-## D. Post-Release Candidate Patch 01 checks
+## D. Manga extension installation and trust
 
-Record APK SHA-256, signer, model, Android API, build date, and pass/fail per item on an isolated ARM64 test device (do not use production accounts with unsaved data).
+- Prerequisite: approved HTTPS test extension repository and controlled signed test extension APK (API 1.4/1.5).
+- Steps: attempt adding an unapproved or non-HTTPS repo; approve test repo explicitly; install an extension APK via Android OS package installer; inspect untrusted warning and grant explicit per-build trust; disable/revoke trust and uninstall extension via OS Settings.
+- Expected: unapproved/HTTP/redirect repos and invalid packages are rejected; explicit trust is required per build `(pkgName, versionCode, signerSha256, installedAt)`; Android DEX classloader loads and executes online catalogue/chapters cleanly; revocation/uninstallation immediately removes sources cleanly with safe stub fallback.
 
-### Account recovery checks
+## E. Native manga reading
 
-1. Open Settings / More -> Account while in Guest mode. Verify `GuestAccountPanel` renders without errors.
-2. Test Google Sign-In (`Sign in with Google`) and/or Firebase Email Sign-In / Account Creation (`Sign in with email`). Verify login completes and lands on `AccountEditor` showing read-only Email, Sign-in method, and Edit profile (Display name). Verify `Change password` appears only for Email/password accounts and no broken Supabase avatar/email actions appear.
-3. Force-close and cold-launch the application (`am force-stop xyz.jmir.tachiyomi.mi.dev` or swipe away from recents and relaunch). Verify the signed-in Firebase account restores cleanly without triggering the "Account unavailable" lockout or resetting to Guest, and verify local library/watch progress/settings remain intact.
-4. Enable Airplane Mode / go offline and cold-launch again. Verify local authentication state and all local data remain accessible without erasing history or preferences.
-5. Verify Account Sync status displays accurately (disabled by default until enabled; if enabled against undeployed `https://api.yakusoku.app`, reports a recoverable sync error without signing the user out).
-6. If any physical-device authentication error persists, capture redacted diagnostics via `adb logcat -d -v time | grep -iE "YK_AUTH|FirebaseAuth|CredentialManager|LocalProfile"` (no tokens or emails are logged by Yakusoku).
+- Prerequisite: both local CBZ/folder fixture (`LocalMangaSource`) and controlled online manga chapter.
+- Steps: open `ReaderActivity`; navigate across multiple visible pages, zoom/pan, tap/hardware volume keys, open quick reader settings (LTR/RTL/Webtoon/Dual-page split), rotate screen, background and kill app process, then reopen from Manga Details / Continue Reading.
+- Expected: native `ReaderActivity` renders sharp pages via `libimagedecoder.so` without clipping or overlapping system bars; rotation preserves reading session without creating false new sessions; process death restores exact saved `last_page_read` and `read` state.
 
-### Adaptive source selection checks
+## F. Manga library, history and updates
 
-1. Verify Settings -> Personalization -> `More watching preferences` -> `Automatically select preferred source` is ON by default.
-2. Successfully play at least one episode from Extension/Source A (wait for video picture & audio to start loading). Optionally open `More watching preferences` and verify `Current preferred:` reflects Extension A.
-3. Open a different anime (from Home/Explore/Search) that has NO manual source selection. Verify Anime Details opens immediately without blocking, resolves and selects Extension A automatically, loads episodes cleanly, and leaves no persistent `"Correct entry selected"` banner.
-4. Open an anime unavailable on Extension A (or temporarily disable Extension A in Browse). Verify safe fallback to the next-ranked matching source or existing fallback without crashing or losing watch progress.
-5. Manually change the source on an anime via the source selector, play/browse, then leave and reopen the anime. Verify the manual source choice is preserved over the adaptive default and remembered stream / episode progress stays intact.
-6. Successfully play from another source until it becomes most-used, and confirm subsequent unconfigured titles follow updated session usage.
-7. Disable `Automatically select preferred source`, open a new unconfigured anime, and verify original fallback selection returns.
+- Prerequisite: sample manga in custom categories and multi-chapter series (including decimal chapters e.g. `10.5` and multiple scanlators).
+- Steps: test custom categories, display modes, unread/downloaded/bookmarked filters, bulk mark-read and category actions; open Reading History (`Continue Reading` / `Resume reading`) and verify decimal/scanlator identity; trigger Updates and delete a single history item.
+- Expected: deleting history removes only history entries while leaving library membership and chapter progress intact; zero unimplemented download buttons/claims appear (`MANGA_FUNCTIONAL_PRESERVATION`).
+
+## G. Unified recommendation intelligence
+
+- Prerequisite: synthetic clean profile; verify `Record reading activity` starts OFF (`false`) by default.
+- Steps:
+  1. Keep recording OFF and browse Home/Explore; verify unpersonalized fallback labels (`Popular manga`, `Explore sources`) appear cleanly without fake personalized rails.
+  2. Enable `Record reading activity` (`ytie_reading`); navigate multiple visible pages in `ReaderActivity` and trigger voluntary navigation; test with `Incognito mode` ON.
+  3. Inspect `Matches your taste` in Manga Home & Explore, toggle `Use my anime and manga tastes together` (`cross_media_transfer`) ON/OFF, test explicit choices and `Statistics -> Manga` 24-hour follow-up counts, and run `Export` + `Delete all`.
+- Expected: visible-page and incognito boundaries are respected cleanly; disabling transfer removes transferred anime influence immediately; `Delete all` erases `ytie_reading` and choices and clears recommendations immediately.
+
+## H. Anime and manga Adaptive Source Selection
+
+- Prerequisite: anime title and canonical manga title available across 2+ compatible installed sources, with prior reading sessions favoring Source A (`ENGAGED`, not merely `VISIBLE`).
+- Steps: open Manga Details from Library and from `Matches your taste` (`fromSource = false`); inspect automatic source match and `MangaSourcePicker`; manually pick Source B and reopen; switch back via `Reset to original source`; test with recording disabled, Source A disabled, incognito ON, and local manga.
+- Expected: manual selection overrides adaptive ranking cleanly; automatic switch to Source B loads Source B's chapters in `M2` without modifying `M1`'s library membership, categories, or chapter read states/progress; toggling `Automatically select preferred manga source` in Personalization -> Manga works independently from Anime and never silently enables `Record reading activity`.
+
+## I. Accessibility and visual acceptance
+
+- Steps: inspect Anime, Manga (`MangaSourcePicker`, `MangaScreen`, `ReaderActivity`), and Shared screens (`You`, `Extension Hub`, `Account`, `Settings`, dialogs/sheets, loading/empty/error states) with TalkBack ON, Android Font Scale `1.3x+`, Reduce Motion enabled, and tablet/foldable width.
+- Expected: no clipped labels, 48dp+ touch targets across interactive controls, visible sheet footers on long lists, `adaptive navigation` rail on wide screens, and TalkBack announcements match media (`manga`/`chapters` vs `anime`/`episodes`).
+
+## J. Privacy, deletion and profile isolation
+
+- Steps: switch between synthetic Account A and Account B (with overlapping numeric IDs `1L` in DB/notifications); trigger update notification under Account A, switch to Account B, tap leftover notification; inspect `Export reading data` JSON and `accountsync` state.
+- Expected: stale notification routes from Account A are ignored under Account B (`EXTRA_PROFILE_SLOT`); `CoverCache`, `ChapterCache`, `ConfigurableSource`, and databases stay isolated; local reading observations and manga preferences never leak into anime sync or account backup incorrectly.
+
+## K. Authorized post-deployment synchronization acceptance
+
+- Prerequisite: ONLY after explicit authorization and execution of backend deployment per `PRODUCTION_DEPLOYMENT_RUNBOOK.md`.
+- Steps: run `#0027` live two-device anime account-sync replay using synthetic accounts (verify anime library, settings, watch progress, YTIE timeline parity; preserve deferred `#0032` feedback provenance boundary and verify manga & reading data stay local); verify logout/wipe isolation and BFF fallback telemetry (`0` silent failures).
+- Expected: two-device anime sync converges losslessly without duplicating episodes or leaking manga/reading state.

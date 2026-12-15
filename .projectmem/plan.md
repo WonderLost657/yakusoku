@@ -1,22 +1,7 @@
-# yakusoku-repo — plan
+# Active Plan
 
-> Editable **intent** file: ideas + plans — what we *mean to do*.
-> This is NOT the event log. `events.jsonl` -> `summary.md` records what
-> *happened*; this file records what we *intend*. The AI reads it at
-> session start and edits it directly (like `PROJECT_MAP.md`): add ideas
-> and plans, check items off, move done work down to Shipped. Plans are
-> never logged as events.
+Stage M5 finished cleanly with no further development programme initiated.
 
-## Ideas
-_Loose thoughts, not yet committed to._
-
-## Active plans
-_What we're working toward now. Use `- [ ]` / `- [x]` checklists._
-
-## Next
-_Queued, but not started._
-
-## Someday / maybe
-
-## Shipped
-_Move completed plans here so the top stays about the future._
+1. Perform physical-device acceptance (Sections A–J of `docs/design/cinematic-noir-evolution/PHYSICAL_DEVICE_ACCEPTANCE.md`) on an ARM64 Android device using `app/build/outputs/manga-m5/yakusoku-0.18.2.1-8406-m5-arm64-v8a-debug.apk`.
+2. Resolve or waive open release gates (`#0052/#0056`, `#0083`, `#0084`) before production signing.
+3. Obtain explicit authorization prior to any backend/Alembic/Firebase deployment (`PRODUCTION_DEPLOYMENT_RUNBOOK.md`) and Section K (`#0027`).

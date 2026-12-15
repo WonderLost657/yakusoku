@@ -1,6 +1,6 @@
 # Production deployment runbook
 
-**Authorization required.** No production commands were run. Obtain owner approval for hosted access, backup, DDL, grants, secrets, deployment, traffic changes, account tests and rollback. Rehearse on an isolated clone first. Never run pytest, fixture SQL or benchmarks against hosted customer data.
+**Authorization required.** No production commands were run during Stage H or Stage M5 (`54e47830e`). Backend deployment applies only to anime account sync (`#0027`), keeping `#0032` feedback provenance deferred and manga/reading state strictly local. Obtain owner approval and complete physical-device acceptance (Sections A–J of [PHYSICAL_DEVICE_ACCEPTANCE.md](PHYSICAL_DEVICE_ACCEPTANCE.md)) before any hosted access, backup, DDL, grants, secrets, deployment, traffic changes, account tests and rollback. Rehearse on an isolated clone first. Never run pytest, fixture SQL or benchmarks against hosted customer data.
 
 ## 1. Preconditions and recovery point
 

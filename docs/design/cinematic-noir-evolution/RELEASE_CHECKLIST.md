@@ -1,39 +1,24 @@
 # Release checklist
 
-Use [the review index](STAGE_H_HANDOFF.md) to find evidence. Check items only for the tested commit and environment.
-
 ## H1 — Reliability
-
-- [x] Reproduce the incomplete schema and Continue Watching selector. Repair them without changing eligibility or production migrations.
-- [x] Compare clean and upgraded schema, rows, indexes, foreign keys and integrity for the historical SQLite range.
-- [x] Verify job completion before recovery assertions and wait for dequeued playback writes.
-- [ ] Blocker #0052/#0056. Capture and investigate application-specific startup evidence and collect cold, warm, usable and worker timings.
-- [ ] Compare installed upgrades and keystore-bound profile data on isolated hardware.
+- [x] M5 code changes verified against `:domain` (551/551), `:source-api` (57/57), `backend` (123 passed / 17 skipped), and `:app` unit/Compose/SQLite suites (1,197 executed: 1,194 passed, 2 live-Firebase skipped, 1 `-Xmx512m` GC cold spike `#0083` which passed 4/4 in isolation)
+- [ ] Physical-device startup ANR checks `#0052/#0056` and upgrade install over prior build
 
 ## H2 — Integration
-
-- [x] Record unfiltered domain, app and backend results, including failures and skips. Keep targeted results separate.
-- [ ] Exercise real MPV, authorized sources, offline resume, fallbacks and remembered variants on hardware.
-- [ ] Confirm profile rebuild, report invalidation, history deletion and privacy exports with populated test data.
+- [x] Anime & manga Adaptive Source Selection coexistence and evidence separation verified (`AdaptiveSourceSelectionTest` 8/8, `MangaAdaptiveSourceSelectionTest` 8/8)
+- [x] Unified YTIE reading pipeline, cross-media toggle, cache invalidation, and 24h attribution verified (`UnifiedReadingTest` 8/8, `UnifiedReadingIntegrationTest` 2/2)
+- [x] SQLite migrations verified: anime/YTIE `139 -> 148` and manga `24 -> 33` (`check_upgrades.py`, `YtieEngineAndStorageTest`)
 
 ## H3 — Visual
-
-- [ ] No confirmed current visual discrepancy from the historical captures. Review each retained route on the candidate and score only rendered evidence.
-- [ ] Verify motion, interrupted input, Back, rail transitions, accessible focus, 48 dp effective targets and the large-font matrix.
+- [x] `MangaSourcePicker` sheet scrolling footer fix and Cinematic Noir consistency review across Anime, Manga, and Shared screens
+- [ ] On-device visual, TalkBack, font scaling, reduced motion, and `ReaderActivity`/`PlayerActivity` surface checks
 
 ## H4 — Security and performance
-
-- [ ] Resolve #0083 under controlled load and review D8 warning #0084 before distribution.
-- [x] Review auth, sync boundaries, private diagnostics, schema grants, artifact validation and historical benchmarks.
-- [ ] Capture device frame times, memory, contention and startup with real workloads. Check private logs and uploads with consent off.
-- [ ] Confirm hosted least privilege and compatible RPC definitions before canary traffic.
+- [x] Extension API `1.4/1.5`, signer/per-build trust, repo approval, and profile/sync/notification route isolation (`MangaExtensionTest` 8/8, `MangaProfileAndSyncIsolationTest` 2/2)
+- [x] `SCENARIO 09` `< 50 ms` warm assertion passes (`0.04s`) and isolated `RecommendationCatalogScaleTest` passes (4/4)
+- [ ] Full-suite heap sensitivity (`#0083`) and R8/D8 metadata warning (`#0084`) resolved or waived
 
 ## H5 — Release
-
-- [x] Build and verify the signed ARM64 debug APK. See [the fingerprint](RELEASE_READINESS_REPORT.md).
-- [ ] Record device A and B results with exact candidate hash.
-- [ ] Obtain separate authorization for backup, migration, deployment and recovery. Rehearse rollback and check old clients.
-- [ ] Blocker #0027. Complete C on two devices, including YTIE replay, account changes and stale-device erasure.
-- [ ] Require a separately authorized distribution-signed build before distribution.
-
-Deferred #0032 concerns feedback provenance. Statistical ranking remains active. New model training, additional collection and redesign are outside Stage H.
+- [x] Fresh signed ARM64 debug APK built from `54e47830e` and verified (`yakusoku-0.18.2.1-8406-m5-arm64-v8a-debug.apk`, SHA-256 `b9ac4164...3028e8`)
+- [x] Consolidated physical-device acceptance workflow written (`PHYSICAL_DEVICE_ACCEPTANCE.md` Sections A–K)
+- [ ] Authorized production backend deployment, `#0027` two-device replay, and production signing

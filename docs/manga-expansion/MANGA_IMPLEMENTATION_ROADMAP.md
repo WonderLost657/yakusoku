@@ -20,9 +20,9 @@ M4 (`1376854`, verified in `278a0f6`) refines `MangaLibraryTab`, `MangaUpdatesTa
 
 Reading observations, scoped preferences and statistical discovery extend YTIE locally; no second engine was built. Transfer and recording default off. See [verification](STAGE_M4_5_REPORT.md) and [handoff](STAGE_M4_5_HANDOFF.md). Close the remaining device gates (`M4.5-01..M4.5-05`) before starting M5.
 
-## M5 — Integration, parity and release
+## M5 — Integration, parity and release — Engineering complete (host verified; device gates retained)
 
-Use [the matching contract](MEDIA_ARCHITECTURE.md) and the anime AdaptiveSourceSelector as a boundary reference. Implement reading-specific selection only after an authorized online source exists. Reject ambiguous editions. Verify successful-reading evidence independently from playback. Run [acceptance](MANGA_FUNCTIONAL_PRESERVATION.md) on controlled devices, compare database snapshots, rerun anime/account/YTIE regressions, and close or explicitly carry release gates. Produce a fresh signed ARM64 APK, package and certificate checks, SHA-256 and a reproducible test manifest.
+Implemented Adaptive Manga Source Selection (`1623ff5a4`), verified unified intelligence integration (`0bb3c6537`), hardened DB schema `139 -> 148` & `24 -> 33` upgrades + notification profile isolation + outbound sync boundaries (`05b795513`), isolated Injekt/dispatcher test leaks & documented `#0083`/`#0084` (`8b7840e91`, `54e47830e`), polished `MangaSourcePicker` (`f6a45b17d`), and packaged a fresh signed ARM64 debug APK (`yakusoku-0.18.2.1-8406-m5-arm64-v8a-debug.apk`). See [STAGE_M5_REPORT.md](STAGE_M5_REPORT.md), [FINAL_INTEGRATION_REPORT.md](FINAL_INTEGRATION_REPORT.md), and [STAGE_M5_HANDOFF.md](STAGE_M5_HANDOFF.md). Hardware/physical-device acceptance (`M1`–`M5`, `Patch 01`, `#0052/#0056`) and production deploy (`#0027`, `#0032`) remain gated.
 
 
 ## M7 — Unified manga synchronization, separate authorization required

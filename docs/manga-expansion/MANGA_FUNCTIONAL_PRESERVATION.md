@@ -26,3 +26,7 @@ Use synthetic guest and two synthetic accounts, never production libraries. Pres
 ## M2 additions
 
 Use [controlled APK and repository checks](STAGE_M2_HANDOFF.md) with separate disposable profiles. Capture source IDs, repository approvals, manga settings, category, chapter progress and history across disable, revoke, update, removal and restart. Confirm that lost providers preserve records and that reinstall requires review. Match anime and manga IDs deliberately. Confirm anime extension management, account recovery, playback attribution and YTIE totals independently. Preserve all earlier acceptance gates.
+
+## M5 consolidated acceptance
+
+Run [PHYSICAL_DEVICE_ACCEPTANCE.md](../design/cinematic-noir-evolution/PHYSICAL_DEVICE_ACCEPTANCE.md) (Sections A–J, and Section K only after authorized production deployment) against `app/build/outputs/manga-m5/yakusoku-0.18.2.1-8406-m5-arm64-v8a-debug.apk`. Verify adaptive manga source switching preserves `M1` records and chapters without destructive migration, notification routes enforce active profile slots, and all M1–M4.5 capabilities remain intact.
