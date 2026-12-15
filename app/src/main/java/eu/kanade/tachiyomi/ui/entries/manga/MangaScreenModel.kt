@@ -611,10 +611,24 @@ class MangaScreenModel(
             val details = try {
                 if (searchTimeoutMs != null) {
                     withTimeoutOrNull(searchTimeoutMs) {
-                        withContext(ioDispatcher) { candidateSource.getMangaDetails(initialMatch) }
+                        withContext(ioDispatcher) {
+                            candidateSource.getMangaUpdate(
+                                manga = initialMatch,
+                                chapters = emptyList(),
+                                fetchDetails = true,
+                                fetchChapters = false,
+                            ).manga
+                        }
                     }
                 } else {
-                    withContext(ioDispatcher) { candidateSource.getMangaDetails(initialMatch) }
+                    withContext(ioDispatcher) {
+                        candidateSource.getMangaUpdate(
+                            manga = initialMatch,
+                            chapters = emptyList(),
+                            fetchDetails = true,
+                            fetchChapters = false,
+                        ).manga
+                    }
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -681,7 +695,12 @@ class MangaScreenModel(
                 kotlinx.coroutines.currentCoroutineContext().ensureActive()
                 val remoteChapters = withTimeoutOrNull(ADAPTIVE_CHAPTER_LOAD_TIMEOUT_MS) {
                     withContext(ioDispatcher) {
-                        candidateSource.getChapterList(targetManga.toSManga())
+                        candidateSource.getMangaUpdate(
+                            manga = targetManga.toSManga(),
+                            chapters = emptyList(),
+                            fetchDetails = false,
+                            fetchChapters = true,
+                        ).chapters
                     }
                 }
                 if (remoteChapters == null) {
@@ -903,7 +922,12 @@ class MangaScreenModel(
         val targetSource = state.source
         try {
             withContext(ioDispatcher) {
-                val networkManga = targetSource.getMangaDetails(targetManga.toSManga())
+                val networkManga = targetSource.getMangaUpdate(
+                    manga = targetManga.toSManga(),
+                    chapters = emptyList(),
+                    fetchDetails = true,
+                    fetchChapters = false,
+                ).manga
                 updateManga.awaitUpdateFromSource(targetManga, networkManga, manualFetch)
             }
         } catch (e: Throwable) {
@@ -1207,7 +1231,12 @@ class MangaScreenModel(
         val targetSource = state.source
         try {
             withContext(ioDispatcher) {
-                val chapters = targetSource.getChapterList(targetManga.toSManga())
+                val chapters = targetSource.getMangaUpdate(
+                    manga = targetManga.toSManga(),
+                    chapters = emptyList(),
+                    fetchDetails = false,
+                    fetchChapters = true,
+                ).chapters
 
                 val newChapters = syncChaptersWithSource.await(
                     chapters,

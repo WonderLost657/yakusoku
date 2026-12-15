@@ -325,6 +325,7 @@ class MangaAdaptiveSourceSelectionTest {
             }
             coEvery { getChapterList(any()) } returns defaultChapters
             coEvery { getMangaDetails(any()) } answers { firstArg<SManga>() }
+            coEvery { getMangaUpdate(any(), any(), any(), any()) } coAnswers { callOriginal() }
         }.also { src ->
             every { mockSourceManager.get(id) } returns src
             every { mockSourceManager.getOrStub(id) } returns src

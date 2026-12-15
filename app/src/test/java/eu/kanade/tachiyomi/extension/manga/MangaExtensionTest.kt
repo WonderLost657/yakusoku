@@ -10,15 +10,25 @@ import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.tachiyomi.data.cache.ChapterCache
 import eu.kanade.tachiyomi.data.database.models.manga.ChapterImpl
 import eu.kanade.tachiyomi.extension.manga.api.MangaExtensionApi
+import eu.kanade.tachiyomi.extension.manga.api.NetworkMangaExtensionStore
 import eu.kanade.tachiyomi.extension.manga.api.repoBase
 import eu.kanade.tachiyomi.extension.manga.model.MangaExtension
+import eu.kanade.tachiyomi.extension.manga.model.MangaLoadFailure
 import eu.kanade.tachiyomi.extension.manga.model.MangaLoadResult
 import eu.kanade.tachiyomi.extension.manga.util.MangaExtensionLoader
 import eu.kanade.tachiyomi.source.MangaSourcePreferenceScope
+import eu.kanade.tachiyomi.source.Source
+import eu.kanade.tachiyomi.source.SourceFactory
 import eu.kanade.tachiyomi.source.manga.AndroidMangaSourceManager
 import eu.kanade.tachiyomi.source.manga.getNameForMangaInfo
 import eu.kanade.tachiyomi.source.model.Filter
+import eu.kanade.tachiyomi.source.model.FilterList
+import eu.kanade.tachiyomi.source.model.MangasPage
 import eu.kanade.tachiyomi.source.model.Page
+import eu.kanade.tachiyomi.source.model.SChapter
+import eu.kanade.tachiyomi.source.model.SManga
+import eu.kanade.tachiyomi.source.model.SMangaUpdate
+import eu.kanade.tachiyomi.source.online.HttpSource
 import eu.kanade.tachiyomi.ui.reader.loader.HttpPageLoader
 import eu.kanade.tachiyomi.ui.reader.model.ReaderChapter
 import io.mockk.coEvery
@@ -27,7 +37,14 @@ import io.mockk.mockk
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.serialization.encodeToByteArray
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.protobuf.ProtoBuf
+import okio.Buffer
+import okio.gzip
+import okio.buffer
 import mihon.domain.extensionrepo.model.ExtensionRepo
 import org.junit.Assert.*
 import org.junit.Test
@@ -76,25 +93,195 @@ class MangaExtensionTest {
         }
     }
 
-    @Test fun rejectsInvalidPackages() {
+    @Test fun rejectsInvalidPackagesAndClassifiesDiagnostics() {
         assertEquals(1.4, loader.apiVersion("1.4.31"))
         assertEquals(1.5, loader.apiVersion("1.5.1"))
-        listOf("1.6.1", "14.0.1", "1.4", "NaN.1", "1.45.1").forEach { assertNull(loader.apiVersion(it)) }
+        assertEquals(1.6, loader.apiVersion("1.6.7"))
+        listOf("1.3.0", "1.7.0", "14.0.1", "1.4", "NaN.1", "1.45.1", null).forEach {
+            assertNull(loader.apiVersion(it))
+        }
         assertTrue(loader.compatible(info()))
+        assertTrue(loader.compatible(info().apply { versionName = "1.6.1" }))
+        assertTrue(loader.compatible(info().apply {
+            versionName = "2.1.0"
+            applicationInfo!!.metaData.apply {
+                putFloat("tachiyomix.extensionLib", 1.6f)
+                putInt("tachiyomix.contentWarning", 0)
+            }
+        }))
+
         assertFalse(loader.compatible(info().apply { reqFeatures = null }))
         assertFalse(loader.compatible(info().apply { applicationInfo!!.metaData = null }))
         assertFalse(loader.compatible(info().apply { applicationInfo!!.metaData.putInt("tachiyomi.extension.nsfw", 1) }))
+        assertFalse(loader.compatible(info().apply { applicationInfo!!.metaData.putInt("tachiyomix.contentWarning", 1) }))
+
+        val unsupportedApi = loader.loadMangaExtension(
+            context,
+            info().apply { versionName = "1.7.0" },
+            trust,
+        ) as MangaLoadResult.Error
+        assertTrue(unsupportedApi.failure is MangaLoadFailure.UnsupportedApiVersion)
+
+        val missingMeta = loader.loadMangaExtension(
+            context,
+            info().apply { applicationInfo!!.metaData.remove("tachiyomi.extension.class") },
+            trust,
+        ) as MangaLoadResult.Error
+        assertTrue(missingMeta.failure is MangaLoadFailure.MissingRequiredMetadata)
+
+        val contentRestricted = loader.loadMangaExtension(
+            context,
+            info().apply { applicationInfo!!.metaData.putInt("tachiyomi.extension.nsfw", 1) },
+            trust,
+        ) as MangaLoadResult.Error
+        assertTrue(contentRestricted.failure is MangaLoadFailure.ContentRestriction)
+
+        val malformedVersion = loader.loadMangaExtension(
+            context,
+            info().apply { versionName = "1.4" },
+            trust,
+        ) as MangaLoadResult.Error
+        assertTrue(malformedVersion.failure is MangaLoadFailure.InvalidPackage)
+
+        val badSigner = loader.loadMangaExtension(
+            context,
+            info().apply { signingInfo = null },
+            trust,
+        ) as MangaLoadResult.Error
+        assertTrue(badSigner.failure is MangaLoadFailure.InvalidPackage)
+    }
+
+    @Test fun loadsExtensionsLib16ContractsAndMultiSourceFactory() = runBlocking {
+        val lib16Pkg = "org.yakusoku.fixture.manga16"
+        val lib16Info = info().apply {
+            packageName = lib16Pkg
+            versionName = "1.6.4"
+            applicationInfo!!.apply {
+                packageName = lib16Pkg
+                metaData = Bundle().apply {
+                    putString("tachiyomix.name", "Orbit 1.6")
+                    putFloat("tachiyomix.extensionLib", 1.6f)
+                    putInt("tachiyomi.extension.nsfw", 0)
+                    putInt("tachiyomix.contentWarning", 0)
+                    putString("tachiyomi.extension.class", MultiSourceFactory16::class.java.name)
+                }
+            }
+        }
+        val untrusted = loader.loadMangaExtension(context, lib16Info, trust) as MangaLoadResult.Untrusted
+        assertEquals("Orbit 1.6", untrusted.extension.name)
+        assertEquals(1.6, untrusted.extension.libVersion, 0.001)
+        trust.trust(loader.identity(lib16Pkg, lib16Info.longVersionCode, untrusted.extension.signatureHash, lib16Info.lastUpdateTime))
+
+        val loaded = loader.loadMangaExtension(
+            context,
+            lib16Info,
+            trust,
+        ) { _, _ -> MultiSourceFactory16::class.java.classLoader!! } as MangaLoadResult.Success
+        assertEquals(2, loaded.extension.sources.size)
+        assertEquals("all", loaded.extension.lang)
+        val firstSource = loaded.extension.sources.first() as HttpSource
+        assertEquals("https://home.fixture.invalid", firstSource.getHomeUrl())
+        val update = firstSource.getMangaUpdate(SManga.create().apply { url = "/s1"; title = "Work" }, emptyList(), fetchDetails = true, fetchChapters = true)
+        assertEquals("tag-1", update.manga.memo["fixture.key"]?.let { (it as JsonPrimitive).content })
+        assertEquals("c-1", update.chapters.single().memo["chapter.key"]?.let { (it as JsonPrimitive).content })
+        val page = Page("/p1", "https://fixture.invalid/p1.png")
+        assertEquals(0, page.index)
+        assertEquals("https://fixture.invalid/p1.png", page.imageUrl)
+
+        val badInterfaceInfo = info().apply {
+            packageName = "org.yakusoku.fixture.badiface"
+            applicationInfo!!.metaData.putString("tachiyomi.extension.class", InvalidInterfaceFixture::class.java.name)
+        }
+        trust.trust(loader.identity("org.yakusoku.fixture.badiface", badInterfaceInfo.longVersionCode, loader.signer(badInterfaceInfo)!!, badInterfaceInfo.lastUpdateTime))
+        val badInterfaceResult = loader.loadMangaExtension(context, badInterfaceInfo, trust) { _, _ ->
+            InvalidInterfaceFixture::class.java.classLoader!!
+        } as MangaLoadResult.Error
+        assertTrue(badInterfaceResult.failure is MangaLoadFailure.UnsupportedSourceInterface)
+
+        val throwingInitInfo = info().apply {
+            packageName = "org.yakusoku.fixture.throwinit"
+            applicationInfo!!.metaData.putString("tachiyomi.extension.class", ThrowingInitFixture::class.java.name)
+        }
+        trust.trust(loader.identity("org.yakusoku.fixture.throwinit", throwingInitInfo.longVersionCode, loader.signer(throwingInitInfo)!!, throwingInitInfo.lastUpdateTime))
+        val throwingInitResult = loader.loadMangaExtension(context, throwingInitInfo, trust) { _, _ ->
+            ThrowingInitFixture::class.java.classLoader!!
+        } as MangaLoadResult.Error
+        assertTrue(throwingInitResult.failure is MangaLoadFailure.ExtensionInitFailure)
+        assertFalse(throwingInitResult.failure.userMessage.contains("secret-token"))
+        assertFalse(throwingInitResult.failure.userMessage.contains("https://private.invalid"))
     }
 
     @Test fun indexAndRepoConsent() {
         assertEquals(base, repoBase("$base/index.min.json"))
+        assertEquals(base, repoBase("$base/repo.json"))
         assertNull(repoBase("http://fixture.invalid/index.min.json"))
         assertNull(repoBase("$base/index.min.json?token=x"))
         val api = MangaExtensionApi()
         assertEquals("$base/apk/orbit.apk", api.getApkUrl(api.parseIndex(Json, index, base).single()))
+        assertEquals(
+            "$base/apk/orbit16.apk",
+            api.getApkUrl(api.parseIndex(Json, index.replace("1.5.2", "1.6.2").replace("orbit.apk", "orbit16.apk"), base).single()),
+        )
         assertTrue(api.parseIndex(Json, index.replace("orbit.apk", "../bad.apk"), base).isEmpty())
         assertTrue(api.parseIndex(Json, index.replace("1.5.2", "1.9.2"), base).isEmpty())
         assertTrue(api.parseIndex(Json, index.replace("nsfw\":0", "nsfw\":1"), base).isEmpty())
+
+        val diag = api.parseIndexWithDiagnostics(
+            Json,
+            """[
+                {"name":"Safe 1.6","pkg":"org.yakusoku.safe","apk":"safe.apk","lang":"en","code":1,"version":"1.6.1","nsfw":0},
+                {"name":"Restricted","pkg":"org.yakusoku.nsfw","apk":"nsfw.apk","lang":"en","code":1,"version":"1.6.1","nsfw":1},
+                {"name":"Future","pkg":"org.yakusoku.future","apk":"future.apk","lang":"en","code":1,"version":"1.7.0","nsfw":0}
+            ]""",
+            base,
+        )
+        assertEquals(1, diag.extensions.size)
+        assertEquals(1, diag.diagnostic.contentRestrictedCount)
+        assertEquals(1, diag.diagnostic.unsupportedApiCount)
+
+        val store = NetworkMangaExtensionStore(
+            name = "Keiyoushi Fixture",
+            badgeLabel = "FIX",
+            signingKey = loader.signer(info())!!,
+            extensionList = NetworkMangaExtensionStore.ExtensionList(
+                listOf(
+                    NetworkMangaExtensionStore.Extension(
+                        name = "Safe V2",
+                        packageName = "org.yakusoku.v2.safe",
+                        resources = NetworkMangaExtensionStore.Resources(
+                            apkUrl = "https://cdn.fixture.invalid/safe-v1.6.3.apk",
+                            iconUrl = "https://cdn.fixture.invalid/safe.png",
+                        ),
+                        extensionLib = "1.6",
+                        versionCode = 106003,
+                        versionName = "1.6.3",
+                        contentWarning = NetworkMangaExtensionStore.ContentWarning.SAFE,
+                        sources = listOf(
+                            NetworkMangaExtensionStore.Source(id = 42L, name = "Safe V2", language = "en", homeUrl = "https://safe.invalid"),
+                        ),
+                    ),
+                    NetworkMangaExtensionStore.Extension(
+                        name = "Mixed V2",
+                        packageName = "org.yakusoku.v2.mixed",
+                        resources = NetworkMangaExtensionStore.Resources("mixed.apk"),
+                        extensionLib = "1.6",
+                        versionCode = 106001,
+                        versionName = "1.6.1",
+                        contentWarning = NetworkMangaExtensionStore.ContentWarning.MIXED,
+                    ),
+                ),
+            ),
+        )
+        val rawPb = ProtoBuf.encodeToByteArray(store)
+        val gzippedPb = Buffer().also { out ->
+            okio.GzipSink(out).buffer().use { it.write(rawPb) }
+        }.readByteArray()
+        val parsedV2 = api.parseStoreV2(gzippedPb, base)
+        assertEquals(1, parsedV2.extensions.size)
+        assertEquals("org.yakusoku.v2.safe", parsedV2.extensions.single().pkgName)
+        assertEquals(1.6, parsedV2.extensions.single().libVersion, 0.001)
+        assertEquals("https://cdn.fixture.invalid/safe-v1.6.3.apk", api.getApkUrl(parsedV2.extensions.single()))
+        assertEquals(1, parsedV2.diagnostic.contentRestrictedCount)
         val repo = ExtensionRepo(base, "Test", null, base, loader.signer(info())!!)
         manager.approveRepo(repo, true)
         assertTrue(manager.approved(repo))
@@ -242,4 +429,57 @@ class MangaExtensionTest {
             pages.recycle()
         }
     }
+}
+
+class Catalogue16(
+    override val id: Long = 77992001503016L,
+    override val name: String = "Lib 1.6 Source",
+    override val lang: String = "en",
+) : HttpSource() {
+    override val supportsLatest = true
+    override val baseUrl = "https://fixture.invalid"
+    override fun getHomeUrl() = "https://home.fixture.invalid"
+    override fun getMangaUrl(manga: SManga) = "$baseUrl${manga.url}"
+    override fun getChapterUrl(chapter: SChapter) = "$baseUrl${chapter.url}"
+
+    override suspend fun getPopularManga(page: Int) = MangasPage(emptyList(), false)
+    override suspend fun getLatestUpdates(page: Int) = MangasPage(emptyList(), false)
+    override suspend fun getSearchManga(page: Int, query: String, filters: FilterList) = MangasPage(emptyList(), false)
+    override suspend fun getMangaUpdate(
+        manga: SManga,
+        chapters: List<SChapter>,
+        fetchDetails: Boolean,
+        fetchChapters: Boolean,
+    ): SMangaUpdate {
+        val updatedManga = manga.copy().apply {
+            memo = buildJsonObject { put("fixture.key", JsonPrimitive("tag-1")) }
+        }
+        val updatedChapters = listOf(
+            SChapter.create().apply {
+                url = "${manga.url}/c1"
+                name = "Chapter 1"
+                memo = buildJsonObject { put("chapter.key", JsonPrimitive("c-1")) }
+            },
+        )
+        return SMangaUpdate(updatedManga, updatedChapters)
+    }
+
+    override suspend fun getPageList(chapter: SChapter) = listOf(Page("/p1", "https://fixture.invalid/p1.png"))
+}
+
+class MultiSourceFactory16 : SourceFactory {
+    override fun createSources(): List<Source> = listOf(
+        Catalogue16(id = 77992001503016L, name = "Source EN", lang = "en"),
+        Catalogue16(id = 77992001503017L, name = "Source JA", lang = "ja"),
+    )
+}
+
+class InvalidInterfaceFixture
+
+class ThrowingInitFixture : SourceFactory {
+    init {
+        throw IllegalStateException("Boom at https://private.invalid/secret?token=secret-token")
+    }
+
+    override fun createSources(): List<Source> = emptyList()
 }

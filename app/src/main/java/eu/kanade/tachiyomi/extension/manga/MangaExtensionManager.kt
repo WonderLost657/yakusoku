@@ -1,4 +1,4 @@
-// Adapted from Aniyomi 97414446b (Apache-2.0). Lazy, profile-scoped and Android installer only.
+// Adapted from Aniyomi 97414446b & PR #2403 (Apache-2.0). Lazy, profile-scoped and Android installer only.
 package eu.kanade.tachiyomi.extension.manga
 
 import android.content.BroadcastReceiver
@@ -8,14 +8,17 @@ import android.content.IntentFilter
 import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
 import android.graphics.drawable.Drawable
+import android.os.Build
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.core.content.pm.PackageInfoCompat
 import eu.kanade.domain.extension.manga.interactor.TrustMangaExtension
 import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.tachiyomi.extension.manga.api.MangaExtensionApi
+import eu.kanade.tachiyomi.extension.manga.api.RepoCatalogDiagnostic
 import eu.kanade.tachiyomi.extension.manga.api.approval
 import eu.kanade.tachiyomi.extension.manga.model.MangaExtension
+import eu.kanade.tachiyomi.extension.manga.model.MangaLoadFailure
 import eu.kanade.tachiyomi.extension.manga.model.MangaLoadResult
 import eu.kanade.tachiyomi.extension.manga.util.MangaExtensionLoader
 import kotlinx.coroutines.*
@@ -54,7 +57,9 @@ class MangaExtensionManager(
     val availableExtensionsFlow = available.asStateFlow()
     private val unknown = MutableStateFlow(emptyList<MangaExtension.Untrusted>())
     val untrustedExtensionsFlow = unknown.asStateFlow()
+    internal val blockedDiagnostics = MutableStateFlow(emptyMap<String, MangaLoadFailure>())
     internal val blocked = MutableStateFlow(emptyMap<String, String>())
+    internal val repoDiagnostics = MutableStateFlow(emptyMap<String, RepoCatalogDiagnostic>())
     internal val versions = MutableStateFlow(emptyMap<String, Long>())
     private var started = false
     private var generation = 0L
@@ -90,9 +95,22 @@ class MangaExtensionManager(
     }
 
     private fun packageInfo(pkg: String): PackageInfo? = try {
-        pm.getPackageInfo(pkg, MangaExtensionLoader.flags)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            pm.getPackageInfo(pkg, PackageManager.PackageInfoFlags.of(MangaExtensionLoader.flags.toLong()))
+        } else {
+            pm.getPackageInfo(pkg, MangaExtensionLoader.flags)
+        }
     } catch (_: PackageManager.NameNotFoundException) {
         null
+    }
+
+    private fun installedPackages(): List<PackageInfo> {
+        val listFlags = PackageManager.GET_CONFIGURATIONS or PackageManager.MATCH_DISABLED_COMPONENTS
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            pm.getInstalledPackages(PackageManager.PackageInfoFlags.of(listFlags.toLong()))
+        } else {
+            pm.getInstalledPackages(listFlags)
+        }
     }
 
     internal fun trust(extension: MangaExtension.Untrusted) {
@@ -141,35 +159,49 @@ class MangaExtensionManager(
 
     private suspend fun initExtensions(ticket: Long) {
         val extensions = mutableListOf<MangaLoadResult>()
-        val errors = mutableMapOf<String, String>()
-        val packages = pm.getInstalledPackages(PackageManager.GET_CONFIGURATIONS or PackageManager.MATCH_DISABLED_COMPONENTS)
-            .filter(MangaExtensionLoader::isPackageAnExtension)
+        val diagnostics = mutableMapOf<String, MangaLoadFailure>()
+        val packages = installedPackages().filter(MangaExtensionLoader::isPackageAnExtension)
         for (pkg in packages.map { it.packageName }) {
             currentCoroutineContext().ensureActive()
             try {
                 val info = packageInfo(pkg) ?: continue
                 when {
-                    info.applicationInfo?.enabled != true -> errors[pkg] = "Disabled by Android"
-                    pkg in preferences.disabledMangaExtensions().get() -> errors[pkg] = "Disabled"
+                    info.applicationInfo?.enabled != true ->
+                        diagnostics[pkg] = MangaLoadFailure.ExtensionDisabled(bySystem = true)
+                    pkg in preferences.disabledMangaExtensions().get() ->
+                        diagnostics[pkg] = MangaLoadFailure.ExtensionDisabled(bySystem = false)
                     else -> {
                         val result = MangaExtensionLoader.loadMangaExtension(context, info, trustExtension, createLoader)
-                        if (result == MangaLoadResult.Error) errors[pkg] = "Incompatible or restricted"
-                        else if (packageInfo(pkg)?.lastUpdateTime == info.lastUpdateTime) extensions += result
+                        when (result) {
+                            is MangaLoadResult.Error -> diagnostics[pkg] = result.failure
+                            is MangaLoadResult.Success, is MangaLoadResult.Untrusted -> {
+                                if (packageInfo(pkg)?.lastUpdateTime == info.lastUpdateTime) {
+                                    extensions += result
+                                }
+                            }
+                        }
                     }
                 }
             } catch (error: Throwable) {
                 if (error is CancellationException || error is VirtualMachineError) throw error
-                errors[pkg] = "Cannot load extension"
+                diagnostics[pkg] = MangaLoadFailure.ExtensionInitFailure(
+                    "Extension initialization failed (${error.javaClass.simpleName}).",
+                )
             }
         }
         val loaded = extensions.filterIsInstance<MangaLoadResult.Success>().map { it.extension }
         val accepted = loaded.withoutConflicts()
-        loaded.filterNot { it in accepted }.forEach { errors[it.pkgName] = "Duplicate source ID" }
+        loaded.filterNot { it in accepted }.forEach {
+            diagnostics[it.pkgName] = MangaLoadFailure.SourceConflict(
+                "Duplicate source ID conflicts with another installed extension.",
+            )
+        }
         synchronized(this) {
             if (ticket != generation) return
             installed.value = accepted
             unknown.value = extensions.filterIsInstance<MangaLoadResult.Untrusted>().map { it.extension }
-            blocked.value = errors
+            blockedDiagnostics.value = diagnostics
+            blocked.value = diagnostics.mapValues { (_, failure) -> failure.userMessage }
             versions.value = packages.associate { it.packageName to PackageInfoCompat.getLongVersionCode(it) }
             scanError.value = false
             ready.value = true
@@ -179,6 +211,9 @@ class MangaExtensionManager(
     internal fun approveRepo(repo: ExtensionRepo, approved: Boolean) {
         preferences.approvedMangaRepos().getAndSet { if (approved) it + repo.approval() else it - repo.approval() }
         available.value = available.value.filterNot { it.repoUrl == repo.baseUrl }
+        if (!approved) {
+            repoDiagnostics.value = repoDiagnostics.value - repo.baseUrl
+        }
     }
 
     internal fun approved(repo: ExtensionRepo) = repo.approval() in preferences.approvedMangaRepos().get()
@@ -186,9 +221,16 @@ class MangaExtensionManager(
     suspend fun findAvailableExtensions(): Int = withContext(Dispatchers.IO) {
         indexLock.withLock {
             var failures = 0
+            val diagnostics = mutableMapOf<String, RepoCatalogDiagnostic>()
             val extensions = repos.getAll().filter(::approved).flatMap { repo ->
                 try {
-                    api.getExtensions(repo).takeIf { approved(repo) }.orEmpty()
+                    val result = api.getExtensionsWithDiagnostics(repo)
+                    if (approved(repo)) {
+                        diagnostics[repo.baseUrl] = result.diagnostic
+                        result.extensions
+                    } else {
+                        emptyList()
+                    }
                 } catch (e: Exception) {
                     if (e is CancellationException) throw e
                     failures++
@@ -196,6 +238,7 @@ class MangaExtensionManager(
                 }
             }
             available.value = extensions.groupBy { it.pkgName }.values.mapNotNull { it.singleOrNull() }
+            repoDiagnostics.value = diagnostics
             failures
         }
     }
@@ -206,7 +249,14 @@ class MangaExtensionManager(
         val file = File.createTempFile("manga-", ".apk", context.cacheDir)
         try {
             api.download(extension, file)
-            val archive = requireNotNull(pm.getPackageArchiveInfo(file.path, MangaExtensionLoader.flags))
+            val archiveFlags = MangaExtensionLoader.flags
+            val archive = requireNotNull(
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    pm.getPackageArchiveInfo(file.path, PackageManager.PackageInfoFlags.of(archiveFlags.toLong()))
+                } else {
+                    pm.getPackageArchiveInfo(file.path, archiveFlags)
+                },
+            )
             val existing = packageInfo(extension.pkgName)
             require(validArchive(archive, existing, extension, repo))
             require(approved(repo) && repos.getRepo(extension.repoUrl) == repo && extension in available.value)
