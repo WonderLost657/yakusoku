@@ -68,7 +68,7 @@ data object StatsTab : Tab {
 }
 
 @Composable
-private fun ReadingOverview() {
+internal fun ReadingOverview() {
     val store = androidx.compose.runtime.remember { uy.kohesive.injekt.Injekt.get<ReadingStore>() }
     val revision by store.revision.collectAsState()
     val rows by androidx.compose.runtime.produceState(emptyList<ReadingObservation>(), revision) {

@@ -15,7 +15,7 @@ fun RecommendationQualityEvaluator.readingQuality(events: List<ReadingObservatio
             RecommendationOutcome(it.work, RecommendationOutcomeKind.SELECTED, it.time, it.session)
         }
         evaluate(exposures, selections).single()
-    }
+    }.filterValues { it.impressions > 0 }
 
 // Last qualifying selection wins across surfaces. Count each downstream kind once per selection.
 fun readingFollowUps(events: List<ReadingObservation>): Map<String, Map<ReadingKind, Int>> {

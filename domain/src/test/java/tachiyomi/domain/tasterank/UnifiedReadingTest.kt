@@ -115,5 +115,6 @@ class UnifiedReadingTest {
         val rows = listOf(shown, selected.copy(session = "wrong"), selected.copy(context = "Home:true"))
         assertEquals(0, evaluator.readingQuality(rows).getValue(shown.context).selections)
         assertEquals(1, evaluator.readingQuality(rows + selected + selected).getValue(shown.context).selections)
+        assertTrue(evaluator.readingQuality(listOf(selected.copy(context = "Orphan:true"))).isEmpty())
     }
 }
