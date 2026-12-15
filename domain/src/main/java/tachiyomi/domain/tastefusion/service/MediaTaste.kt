@@ -33,9 +33,9 @@ fun readingProfile(
     now: Long,
 ): TasteFusionProfile {
     val explicit = ExplicitTastePreferences(
-        preferredFeatureIds = choices.filterValues { it == "Like" }.keys,
-        dislikedFeatureIds = choices.filterValues { it == "Dislike" }.keys,
-        hardExcludedFeatureIds = choices.filterValues { it == "Exclude" }.keys,
+        preferredFeatureIds = choices.filterValues { it == "PREFERRED" }.keys,
+        dislikedFeatureIds = choices.filterValues { it == "DISLIKED" }.keys,
+        hardExcludedFeatureIds = choices.filterValues { it == "HARD_EXCLUDED" }.keys,
         rejectedInferredFeatures = rejected.mapValues { (id, at) -> RejectedInferenceWatermark(id, at.toLong()) },
     )
     val ledger = BehaviourSenseEngine().readingLedger(events, now)
@@ -52,9 +52,9 @@ fun TasteFusionProfile.withTransfer(
     fun available(id: String) = transferable(id) && direct.polarityForFeature(id) == null
     val common = shared.filterKeys(::available)
     val explicit = direct.copy(
-        preferredFeatureIds = direct.preferredFeatureIds + common.filterValues { it == "Like" }.keys,
-        dislikedFeatureIds = direct.dislikedFeatureIds + common.filterValues { it == "Dislike" }.keys,
-        hardExcludedFeatureIds = direct.hardExcludedFeatureIds + common.filterValues { it == "Exclude" }.keys,
+        preferredFeatureIds = direct.preferredFeatureIds + common.filterValues { it == "PREFERRED" }.keys,
+        dislikedFeatureIds = direct.dislikedFeatureIds + common.filterValues { it == "DISLIKED" }.keys,
+        hardExcludedFeatureIds = direct.hardExcludedFeatureIds + common.filterValues { it == "HARD_EXCLUDED" }.keys,
     )
     val prior = source.featurePreferences.filter { (id, pref) ->
         available(id) && id !in common && id !in featurePreferences && id !in direct.rejectedInferredFeatures &&

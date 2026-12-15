@@ -11,7 +11,7 @@ fun Manga.readingKey(): String {
     return "manga:$source:$id:" + digest.joinToString("") { "%02x".format(it) }
 }
 
-enum class ReadingKind { VISIBLE, ENGAGED, IMPRESSION, SELECTION }
+enum class ReadingKind { VISIBLE, ENGAGED, IMPRESSION, SELECTION, DETAILS, LIBRARY_ADD }
 
 @Serializable
 data class ReadingObservation(
@@ -23,6 +23,9 @@ data class ReadingObservation(
     val chapter: Long? = null,
     val context: String = "",
     val features: List<String> = emptyList(),
+    val position: Int = 0,
+    val algorithm: String = "",
+    val revision: Long = 0,
 ) {
     val key get() = "$session:$work:$chapter:$kind:$context"
 }

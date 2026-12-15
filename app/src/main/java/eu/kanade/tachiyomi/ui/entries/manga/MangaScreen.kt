@@ -1,5 +1,9 @@
 package eu.kanade.tachiyomi.ui.entries.manga
 
+import uy.kohesive.injekt.api.get
+import eu.kanade.tachiyomi.data.ytie.ReadingStore
+import tachiyomi.domain.behavioursense.model.ReadingKind
+
 import android.content.Context
 import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -100,6 +104,13 @@ class MangaScreen(
         }
 
         val successState = state as MangaScreenModel.State.Success
+        val visit = androidx.compose.runtime.saveable.rememberSaveable { java.util.UUID.randomUUID().toString() }
+        LaunchedEffect(visit) {
+            kotlinx.coroutines.delay(600)
+            if (navigator.lastItem == this@MangaScreen && lifecycleOwner.lifecycle.currentState == androidx.lifecycle.Lifecycle.State.RESUMED) {
+                uy.kohesive.injekt.Injekt.get<ReadingStore>().recordWork(successState.manga, ReadingKind.DETAILS, visit)
+            }
+        }
         val isHttpSource = remember { successState.source is HttpSource }
 
         LaunchedEffect(successState.manga, screenModel.source) {

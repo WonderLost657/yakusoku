@@ -15,6 +15,8 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import tachiyomi.data.handlers.anime.AnimeDatabaseHandler
 import tachiyomi.domain.behavioursense.model.ReadingObservation
+import tachiyomi.domain.behavioursense.model.readingKey
+import tachiyomi.domain.entries.manga.model.Manga
 import tachiyomi.domain.tastefusion.model.TasteFusionProfile
 import tachiyomi.domain.tastefusion.repository.TasteFusionRepository
 import tachiyomi.domain.tastefusion.service.MediaTaste
@@ -47,6 +49,11 @@ class ReadingStore(
         revision.update { it + 1 }
     }
 
+    fun recordWork(manga: Manga, kind: ReadingKind, visit: String = java.util.UUID.randomUUID().toString()) {
+        val time = System.currentTimeMillis()
+        record { ReadingObservation(manga.readingKey(), manga.source, visit, kind, time) }
+    }
+
     fun record(build: () -> ReadingObservation) {
         val ticket = epoch.get()
         if (!active()) return
@@ -76,6 +83,10 @@ class ReadingStore(
             changed()
         }
     }
+
+    suspend fun export(): String = Json.encodeToString(
+        ReadingExport(events(-1), choices()),
+    )
 
     suspend fun events(limit: Long = 2048L): List<ReadingObservation> = withContext(Dispatchers.IO) {
         check(owner.isCurrent())
@@ -133,3 +144,9 @@ class ReadingStore(
         reading.withTransfer(explicitOnly.copy(featurePreferences = valid + explicitOnly.featurePreferences), common)
     }
 }
+
+@kotlinx.serialization.Serializable
+private data class ReadingExport(
+    val observations: List<ReadingObservation>,
+    val choices: Map<TasteScope, Map<String, String>>,
+)

@@ -60,7 +60,15 @@ internal fun MangaMatches(model: MangaHomeScreenModel, surface: String, modifier
     fun observe(item: MangaShowcaseItem, kind: ReadingKind) {
         val time = System.currentTimeMillis()
         val context = "$surface:${store.prefs.transfer().get()}"
-        store.record { ReadingObservation(item.manga.readingKey(), item.sourceId, visit, kind, time, context = context) }
+        val position = matches.indexOf(item)
+        val revision = store.revision.value
+        store.record {
+            ReadingObservation(
+                item.manga.readingKey(), item.sourceId, visit, kind, time, context = context,
+                position = position, algorithm = tachiyomi.domain.tasterank.model.TasteRankSchema.ALGORITHM_VERSION,
+                revision = revision,
+            )
+        }
     }
     MangaShowcaseRail(
         title = "Matches your taste",

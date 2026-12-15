@@ -144,6 +144,11 @@ import tachiyomi.domain.tastefusion.model.TasteFusionProfile
 import tachiyomi.domain.tastefusion.model.TemporalProfileSnapshot
 import tachiyomi.presentation.core.util.collectAsState as collectPrefAsState
 import uy.kohesive.injekt.Injekt
+import eu.kanade.tachiyomi.data.ytie.ReadingStore
+import tachiyomi.domain.tastefusion.service.MediaTaste
+import tachiyomi.domain.tastefusion.service.TasteScope
+import tachiyomi.domain.tastefusion.service.transferable
+import tachiyomi.domain.behavioursense.model.readingKey
 import uy.kohesive.injekt.api.get
 import java.time.Instant
 import java.time.ZoneId
@@ -209,6 +214,7 @@ object PersonalizationSettingsScreen : Screen {
                         Text(
                             text = when (page) {
                                 "taste" -> "Your Anime Taste"
+                                "reading" -> "Manga and shared tastes"
                                 "playback" -> "Watching preferences"
                                 "content" -> "Content preferences"
                                 "discovery" -> "Discovery"
@@ -229,7 +235,9 @@ object PersonalizationSettingsScreen : Screen {
                 HorizontalDivider(color = CinematicTokens.Divider)
 
                 pageState.SaveableStateProvider(page) {
-                    if (page == "taste") {
+                    if (page == "reading") {
+                        ReadingPreferences()
+                    } else if (page == "taste") {
                         InferredTasteTab()
                     } else {
                         ExplicitPreferencesTab(page = page, onNavigate = { page = it })
@@ -513,7 +521,8 @@ internal fun ExplicitPreferencesTab(
                         explicit?.polarityForFeature(it.id) == ExplicitPreferencePolarity.PREFERRED && !it.isSpoilerSensitive
                     }.take(3)
                     val summary = if (likes.isEmpty()) "Likes, dislikes and exclusions" else "Liked: ${likes.joinToString(", ") { it.displayName }}"
-                    PersonalizationLink("Content preferences", "$summary · ${selectedFeatures.size} selected") { onNavigate("content") }
+                    PersonalizationLink("Manga and shared tastes", "Reading preferences, evidence and privacy") { onNavigate("reading") }
+                    PersonalizationLink("Anime content preferences", "$summary · ${selectedFeatures.size} selected") { onNavigate("content") }
                     PersonalizationLink("Discovery and recommendations", "Language, variety and dismissed titles") { onNavigate("discovery") }
                     PersonalizationLink("Advanced settings and privacy", "Recording, engine and profile controls") { onNavigate("advanced") }
                 }
@@ -2050,5 +2059,130 @@ internal suspend fun resolvePreferredSourceLabel(
         "${top.extensionName} (${top.source.name})"
     } else {
         top.source.name
+    }
+}
+
+@Composable
+private fun ReadingPreferences() {
+    val store = remember { Injekt.get<ReadingStore>() }
+    val navigator = LocalNavigator.currentOrThrow
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val scope = rememberCoroutineScope()
+    val recording by store.prefs.reading().collectPrefAsState()
+    val transfer by store.prefs.transfer().collectPrefAsState()
+    val revision by store.revision.collectAsState()
+    var target by rememberSaveable { mutableStateOf(TasteScope.MANGA) }
+    var confirm by remember { mutableStateOf<String?>(null) }
+    var expanded by rememberSaveable { mutableStateOf<TaxonomyDimension?>(null) }
+    var choices by remember { mutableStateOf<Map<TasteScope, Map<String, String>>>(emptyMap()) }
+    var projection by remember { mutableStateOf<MediaTaste?>(null) }
+    var works by remember { mutableStateOf(emptyList<String>()) }
+    var showWorks by rememberSaveable { mutableStateOf(false) }
+    var status by remember { mutableStateOf("") }
+    LaunchedEffect(revision, showWorks) {
+        choices = store.choices()
+        projection = store.project()
+        if (showWorks) works = store.events(-1).map { it.work }.distinct()
+    }
+    val export = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/json"),
+    ) { uri ->
+        if (uri != null) scope.launch {
+            status = runCatching {
+                withContext(Dispatchers.IO) {
+                    val data = store.export()
+                    checkNotNull(context.contentResolver.openOutputStream(uri, "wt")).bufferedWriter().use { it.write(data) }
+                }
+                "Reading data exported"
+            }.getOrDefault("Export failed")
+        }
+    }
+    LazyColumn(contentPadding = PaddingValues(bottom = 32.dp)) {
+        item {
+            SettingSwitch("Record reading activity", "Save visible pages, navigation and recommendation activity locally. Incognito activity is skipped. Turning this off keeps previous records.", recording, store::setRecording)
+            SettingSwitch("Use my anime and manga tastes together", "Apply shared choices and relevant interests from one medium to the other. Turning this off keeps separate preferences.", transfer, store::setTransfer)
+            PersonalizationLink("Reader settings", "Reading mode and page controls") {
+                navigator.push(eu.kanade.presentation.more.settings.screen.SettingsReaderScreen)
+            }
+            PersonalizationLink("Export reading data", "All retained observations and local manga and shared choices") {
+                export.launch("yakusoku-reading.json")
+            }
+            if (status.isNotEmpty()) SettingLabel(status)
+            PersonalizationLink("Delete by title", "Remove observations for one source edition") { showWorks = !showWorks }
+        }
+        if (showWorks) {
+            if (works.isEmpty()) item { InlineEmptyState("No recorded titles") }
+            items(works, key = { it }) { work ->
+                val id = work.split(':')[2].toLong()
+                val manga by androidx.compose.runtime.produceState<tachiyomi.domain.entries.manga.model.Manga?>(null, work) {
+                    value = Injekt.get<tachiyomi.domain.entries.manga.interactor.GetManga>().await(id)?.takeIf { it.readingKey() == work }
+                }
+                PersonalizationLink(manga?.title ?: "Local record $id", "Source ${work.split(':')[1]} · Delete observations") { confirm = work }
+            }
+        }
+        item {
+            PersonalizationLink("Delete reading activity", "Keep explicit choices, corrections, library and progress") { confirm = "activity" }
+            PersonalizationLink("Reset reading intelligence", "Also remove manga corrections and all manga and shared choices") { confirm = "reset" }
+            SegmentedChoice(listOf(TasteScope.MANGA to "Manga", TasteScope.SHARED to "Shared"), target) {
+                target = it
+                expanded = null
+            }
+            if (target == TasteScope.SHARED && !transfer) SettingLabel("Shared choices are inactive until you combine tastes.")
+        }
+        val selected = choices[target].orEmpty()
+        val rejected = choices[TasteScope.MANGA_REJECTION].orEmpty()
+        val features = ContentTaxonomyRegistry.allFeatures().filter {
+            !it.isSpoilerSensitive && (target == TasteScope.MANGA || transferable(it.id))
+        }
+        features.groupBy { it.dimension }.forEach { (dimension, group) ->
+            item {
+                DimensionHeader(dimension, group.size, group.count { it.id in selected }, expanded == dimension) {
+                    expanded = if (expanded == dimension) null else dimension
+                }
+            }
+            if (expanded == dimension) items(group, key = { it.id }) { feature ->
+                val id = feature.id
+                val polarity = selected[id]?.let { ExplicitPreferencePolarity.valueOf(it) }
+                FeaturePreferenceRow(feature, polarity) { value ->
+                    val destination = target
+                    scope.launch { store.choose(destination, id, value?.name) }
+                }
+                if (target == TasteScope.MANGA) {
+                    val taste = projection
+                    val evidence = taste?.profile?.featurePreferences?.get(id)
+                    if (taste != null && id in taste.shared) SettingLabel("Shared choice applies")
+                    if (taste != null && evidence != null) {
+                        val origin = if (id in taste.transferred) "Transferred from anime" else "Manga · ${evidence.originKind.name.lowercase()}"
+                        LabeledLine(origin, "Affinity ${evidence.affinity} · Confidence ${evidence.confidence}")
+                        SettingLabel("${evidence.distinctAnimeCount} supporting works")
+                    }
+                    if (id in rejected || evidence != null && evidence.distinctAnimeCount > 0) {
+                        CorrectionAction(if (id in rejected) "Clear inferred correction" else "Reject inference", true) {
+                            scope.launch {
+                                store.choose(TasteScope.MANGA_REJECTION, id, if (id in rejected) null else System.currentTimeMillis().toString())
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    confirm?.let { action ->
+        KineticDialog(
+            onDismissRequest = { confirm = null },
+            title = if (action == "reset") "Reset reading intelligence?" else "Delete reading activity?",
+            icon = Icons.Outlined.DeleteOutline,
+            message = when (action) {
+                "reset" -> "Remove all reading observations, manga choices, corrections and shared choices. Anime choices, library and progress stay."
+                "activity" -> "Remove all reading observations. Choices, corrections, library and progress stay."
+                else -> "Remove this edition’s observations. Choices, corrections, library and progress stay."
+            },
+            confirmText = "Delete",
+            onConfirm = {
+                confirm = null
+                scope.launch { store.delete(action.takeIf { it.startsWith("manga:") }, action == "reset") }
+            },
+            isDestructive = true,
+        )
     }
 }

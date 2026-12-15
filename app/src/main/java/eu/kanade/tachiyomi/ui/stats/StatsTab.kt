@@ -1,6 +1,16 @@
 package eu.kanade.tachiyomi.ui.stats
 
 import androidx.compose.foundation.background
+import androidx.compose.material3.Text
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import eu.kanade.presentation.more.SegmentedChoice
+import eu.kanade.tachiyomi.data.ytie.ReadingStore
+import tachiyomi.domain.behavioursense.model.ReadingKind
+import tachiyomi.domain.behavioursense.model.ReadingObservation
+import tachiyomi.domain.tasterank.service.RecommendationQualityEvaluator
+import tachiyomi.domain.tasterank.service.readingQuality
+import uy.kohesive.injekt.api.get
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -45,11 +55,48 @@ data object StatsTab : Tab {
                     WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
                 ),
         ) {
-            ViewingIntelligenceContent(navigator)
+            val manga = androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+            SegmentedChoice(listOf(false to "Anime", true to "Manga"), manga.value) { manga.value = it }
+            if (manga.value) ReadingOverview() else ViewingIntelligenceContent(navigator)
         }
 
         LaunchedEffect(Unit) {
             (context as? MainActivity)?.ready = true
+        }
+    }
+}
+
+@Composable
+private fun ReadingOverview() {
+    val store = androidx.compose.runtime.remember { uy.kohesive.injekt.Injekt.get<ReadingStore>() }
+    val revision by store.revision.collectAsState()
+    val rows by androidx.compose.runtime.produceState(emptyList<ReadingObservation>(), revision) {
+        value = store.events()
+    }
+    val active = rows.filter { it.kind == ReadingKind.ENGAGED }
+    val quality = androidx.compose.runtime.remember(rows) { RecommendationQualityEvaluator().readingQuality(rows) }
+    androidx.compose.foundation.lazy.LazyColumn(
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(CinematicTokens.OuterMarginPhone),
+        verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(CinematicTokens.OuterMarginPhone),
+    ) {
+        item {
+            Text("Reading activity", style = CinematicTokens.HeadlineMediumStyle, color = CinematicTokens.TextPrimary)
+            Text("Latest 2,048 retained observations. Sessions require navigation between visible pages. A chapter visit does not mean completion.", color = CinematicTokens.TextSecondary)
+        }
+        item {
+            Text("${active.distinctBy { it.session }.size} sessions · ${active.distinctBy { it.work }.size} titles · ${active.distinctBy { it.work to it.chapter }.size} chapters visited", color = CinematicTokens.TextPrimary)
+        }
+        item {
+            Text("Recommendations", style = CinematicTokens.HeadlineMediumStyle, color = CinematicTokens.TextPrimary)
+            if (quality.isEmpty()) Text("No recorded recommendations", color = CinematicTokens.TextSecondary)
+        }
+        quality.forEach { (context, result) ->
+            item {
+                val mode = if (context.endsWith(":true")) "combined" else "separate"
+                Text("${context.substringBefore(':')} · $mode", color = CinematicTokens.TextPrimary)
+                Text("${result.selections} selections from ${result.impressions} impressions", color = CinematicTokens.TextSecondary)
+                if (!result.isInterpretable) Text("Insufficient observations for comparison", color = CinematicTokens.TextSecondary)
+            }
         }
     }
 }

@@ -354,14 +354,14 @@ class MangaScreenModel(
                 when {
                     // Default category set
                     defaultCategory != null -> {
-                        val result = updateManga.awaitUpdateFavorite(manga.id, true)
+                        val result = addToLibrary(manga)
                         if (!result) return@launchIO
                         moveMangaToCategory(defaultCategory)
                     }
 
                     // Automatic 'Default' or no categories
                     defaultCategoryId == 0L || categories.isEmpty() -> {
-                        val result = updateManga.awaitUpdateFavorite(manga.id, true)
+                        val result = addToLibrary(manga)
                         if (!result) return@launchIO
                         moveMangaToCategory(null)
                     }
@@ -455,12 +455,20 @@ class MangaScreenModel(
             .map { it.id }
     }
 
+    private suspend fun addToLibrary(manga: Manga): Boolean {
+        val added = updateManga.awaitUpdateFavorite(manga.id, true)
+        if (added) Injekt.get<eu.kanade.tachiyomi.data.ytie.ReadingStore>().recordWork(
+            manga, tachiyomi.domain.behavioursense.model.ReadingKind.LIBRARY_ADD,
+        )
+        return added
+    }
+
     fun moveMangaToCategoriesAndAddToLibrary(manga: Manga, categories: List<Long>) {
         moveMangaToCategory(categories)
         if (manga.favorite) return
 
         screenModelScope.launchIO {
-            updateManga.awaitUpdateFavorite(manga.id, true)
+            addToLibrary(manga)
         }
     }
 
