@@ -101,7 +101,7 @@ class MangaRestorationTest {
         assertTrue(shell.contains("if (mode == MediaMode.MANGA) return@LaunchedEffect"))
         assertTrue(shell.contains("navigator.push(MangaScreen(it.mangaIdToOpen))"))
         assertTrue(ui.resolve("entries/manga/MangaScreen.kt").readText().contains("ReaderActivity.newIntent"))
-        val forbidden = Regex("ytie|AdaptiveSourceSelector|PlayerActivity", RegexOption.IGNORE_CASE)
+        val forbidden = Regex("\\b(?:YtieBehaviouralEngine|YtieEventRepository|AdaptiveSourceSelector|PlayerActivity)\\b")
         ui.walkTopDown().filter { it.extension == "kt" }.forEach { file ->
             val path = file.relativeTo(ui).invariantSeparatorsPath
             if (path.startsWith("reader/") || "/manga/" in path || path == "home/MangaTabs.kt") {

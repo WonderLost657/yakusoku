@@ -154,6 +154,7 @@ fun MangaSourcePicker(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .weight(1f, fill = false)
                         .selectableGroup()
                         .verticalScroll(rememberScrollState()),
                 ) {

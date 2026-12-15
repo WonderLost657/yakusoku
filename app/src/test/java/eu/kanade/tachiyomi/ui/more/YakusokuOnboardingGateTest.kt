@@ -18,6 +18,7 @@ import mihon.domain.extension.anime.interactor.AddAnimeExtensionStore
 import mihon.domain.extension.anime.interactor.GetAnimeExtensionStores
 import mihon.domain.extension.anime.interactor.RemoveAnimeExtensionStore
 import mihon.domain.extension.anime.interactor.UpdateAnimeExtensionStores
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -39,6 +40,8 @@ import uy.kohesive.injekt.api.addFactory
 @Config(sdk = [28], application = Application::class, qualifiers = "w360dp-h800dp")
 class YakusokuOnboardingGateTest {
 
+    private val previousScope = Injekt
+
     @get:Rule
     val compose = createComposeRule()
 
@@ -54,6 +57,7 @@ class YakusokuOnboardingGateTest {
 
     @Before
     fun setUp() {
+        dev.mihon.injekt.patchInjekt()
         val context = RuntimeEnvironment.getApplication()
         store = InMemoryPreferenceStore()
         basePreferences = BasePreferences(context, store)
@@ -82,9 +86,10 @@ class YakusokuOnboardingGateTest {
         every { animeExtensionManager.availableExtensionsFlow } returns MutableStateFlow(emptyList())
         every { animeExtensionManager.untrustedExtensionsFlow } returns MutableStateFlow(emptyList())
 
-        val uiPreferences = mockk<eu.kanade.domain.ui.UiPreferences>(relaxed = true)
-        every { uiPreferences.startScreen().get() } returns eu.kanade.domain.ui.model.StartScreen.HOME
-        every { uiPreferences.navStyle().get() } returns eu.kanade.domain.ui.model.NavStyle.MOVE_MANGA_TO_MORE
+        val uiPreferences = eu.kanade.domain.ui.UiPreferences(store).apply {
+            startScreen().set(eu.kanade.domain.ui.model.StartScreen.HOME)
+            navStyle().set(eu.kanade.domain.ui.model.NavStyle.MOVE_MANGA_TO_MORE)
+        }
 
         Injekt.importModule(object : uy.kohesive.injekt.api.InjektModule {
             override fun uy.kohesive.injekt.api.InjektRegistrar.registerInjectables() {
@@ -109,6 +114,12 @@ class YakusokuOnboardingGateTest {
                 addFactory<eu.kanade.domain.auth.service.AuthPreferences> { eu.kanade.domain.auth.service.AuthPreferences(store) }
             }
         })
+    }
+
+    @After
+    fun tearDown() {
+        compose.mainClock.autoAdvance = true
+        Injekt = previousScope
     }
 
     @Test
@@ -226,8 +237,9 @@ class YakusokuOnboardingGateTest {
         compose.waitForIdle()
 
         compose.onNodeWithText("Setup complete").assertIsDisplayed()
+        compose.mainClock.autoAdvance = false
         compose.onNodeWithText("Enter Yakusoku").performClick()
-        compose.waitForIdle()
+        compose.mainClock.advanceTimeByFrame()
 
         assertTrue(basePreferences.shownOnboardingFlow().get())
     }
