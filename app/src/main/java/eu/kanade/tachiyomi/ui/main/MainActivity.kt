@@ -531,11 +531,13 @@ class MainActivity : BaseActivity() {
             Constants.SHORTCUT_ANIMELIB -> HomeScreen.Tab.AnimeLib()
             Constants.SHORTCUT_LIBRARY -> HomeScreen.Tab.Library()
             Constants.SHORTCUT_MANGA -> {
+                if (!NotificationReceiver.matchesActiveProfile(intent)) return false
                 val idToOpen = intent.extras?.getLong(Constants.MANGA_EXTRA) ?: return false
                 navigator.popUntilRoot()
                 HomeScreen.Tab.Library(idToOpen)
             }
             Constants.SHORTCUT_ANIME -> {
+                if (!NotificationReceiver.matchesActiveProfile(intent)) return false
                 val idToOpen = intent.extras?.getLong(Constants.ANIME_EXTRA) ?: return false
                 navigator.popUntilRoot()
                 HomeScreen.Tab.AnimeLib(idToOpen)

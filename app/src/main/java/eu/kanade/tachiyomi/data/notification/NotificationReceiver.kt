@@ -97,6 +97,7 @@ class NotificationReceiver : BroadcastReceiver() {
             ACTION_CANCEL_APP_UPDATE_DOWNLOAD -> cancelDownloadAppUpdate(context)
             // Open reader activity
             ACTION_OPEN_CHAPTER -> {
+                if (!matchesActiveProfile(intent)) return
                 openChapter(
                     context,
                     intent.getLongExtra(EXTRA_MANGA_ID, -1),
@@ -105,6 +106,7 @@ class NotificationReceiver : BroadcastReceiver() {
             }
             // Open player activity
             ACTION_OPEN_EPISODE -> {
+                if (!matchesActiveProfile(intent)) return
                 openEpisode(
                     context,
                     intent.getLongExtra(EXTRA_MANGA_ID, -1),
@@ -121,6 +123,7 @@ class NotificationReceiver : BroadcastReceiver() {
                         intent.getIntExtra(EXTRA_GROUP_ID, 0),
                     )
                 }
+                if (!matchesActiveProfile(intent)) return
                 val urls = intent.getStringArrayExtra(EXTRA_CHAPTER_URL) ?: return
                 val mangaId = intent.getLongExtra(EXTRA_MANGA_ID, -1)
                 if (mangaId > -1) {
@@ -137,6 +140,7 @@ class NotificationReceiver : BroadcastReceiver() {
                         intent.getIntExtra(EXTRA_GROUP_ID, 0),
                     )
                 }
+                if (!matchesActiveProfile(intent)) return
                 val urls = intent.getStringArrayExtra(EXTRA_CHAPTER_URL) ?: return
                 val animeId = intent.getLongExtra(EXTRA_MANGA_ID, -1)
                 if (animeId > -1) {
@@ -153,6 +157,7 @@ class NotificationReceiver : BroadcastReceiver() {
                         intent.getIntExtra(EXTRA_GROUP_ID, 0),
                     )
                 }
+                if (!matchesActiveProfile(intent)) return
                 val urls = intent.getStringArrayExtra(EXTRA_CHAPTER_URL) ?: return
                 val mangaId = intent.getLongExtra(EXTRA_MANGA_ID, -1)
                 if (mangaId > -1) {
@@ -374,6 +379,20 @@ class NotificationReceiver : BroadcastReceiver() {
         private const val EXTRA_MANGA_ID = "$ID.$NAME.EXTRA_MANGA_ID"
         private const val EXTRA_CHAPTER_ID = "$ID.$NAME.EXTRA_CHAPTER_ID"
         private const val EXTRA_CHAPTER_URL = "$ID.$NAME.EXTRA_CHAPTER_URL"
+        internal const val EXTRA_PROFILE_SLOT = "$ID.$NAME.EXTRA_PROFILE_SLOT"
+
+        private fun Intent.withActiveProfileSlot(): Intent = apply {
+            runCatching { Injekt.get<eu.kanade.tachiyomi.data.profile.LocalProfileStore>().active.slot }
+                .getOrNull()
+                ?.let { putExtra(EXTRA_PROFILE_SLOT, it) }
+        }
+
+        internal fun matchesActiveProfile(intent: Intent?): Boolean {
+            val expectedSlot = intent?.getStringExtra(EXTRA_PROFILE_SLOT) ?: return true
+            val store = runCatching { Injekt.get<eu.kanade.tachiyomi.data.profile.LocalProfileStore>() }.getOrNull()
+                ?: return true
+            return store.isCurrent() && expectedSlot == store.active.slot
+        }
 
         /**
          * Returns a [PendingIntent] that resumes the download of a chapter
@@ -518,7 +537,7 @@ class NotificationReceiver : BroadcastReceiver() {
          * @param episode episode that needs to be opened
          */
         internal fun openEpisodePendingActivity(context: Context, anime: Anime, episode: Episode): PendingIntent {
-            val newIntent = PlayerActivity.newIntent(context, anime.id, episode.id)
+            val newIntent = PlayerActivity.newIntent(context, anime.id, episode.id).withActiveProfileSlot()
             return PendingIntent.getActivity(
                 context,
                 anime.id.hashCode(),
@@ -540,6 +559,7 @@ class NotificationReceiver : BroadcastReceiver() {
                     .putExtra(Constants.ANIME_EXTRA, anime.id)
                     .putExtra("notificationId", anime.id.hashCode())
                     .putExtra("groupId", groupId)
+                    .withActiveProfileSlot()
             return PendingIntent.getActivity(
                 context,
                 anime.id.hashCode(),
@@ -566,7 +586,7 @@ class NotificationReceiver : BroadcastReceiver() {
                 putExtra(EXTRA_MANGA_ID, anime.id)
                 putExtra(EXTRA_NOTIFICATION_ID, anime.id.hashCode())
                 putExtra(EXTRA_GROUP_ID, groupId)
-            }
+            }.withActiveProfileSlot()
             return PendingIntent.getBroadcast(
                 context,
                 anime.id.hashCode(),
@@ -583,7 +603,7 @@ class NotificationReceiver : BroadcastReceiver() {
          * @param chapter chapter that needs to be opened
          */
         internal fun openChapterPendingActivity(context: Context, manga: Manga, chapter: Chapter): PendingIntent {
-            val newIntent = ReaderActivity.newIntent(context, manga.id, chapter.id)
+            val newIntent = ReaderActivity.newIntent(context, manga.id, chapter.id).withActiveProfileSlot()
             return PendingIntent.getActivity(
                 context,
                 manga.id.hashCode(),
@@ -605,6 +625,7 @@ class NotificationReceiver : BroadcastReceiver() {
                     .putExtra(Constants.MANGA_EXTRA, manga.id)
                     .putExtra("notificationId", manga.id.hashCode())
                     .putExtra("groupId", groupId)
+                    .withActiveProfileSlot()
             return PendingIntent.getActivity(
                 context,
                 manga.id.hashCode(),
@@ -631,7 +652,7 @@ class NotificationReceiver : BroadcastReceiver() {
                 putExtra(EXTRA_MANGA_ID, manga.id)
                 putExtra(EXTRA_NOTIFICATION_ID, manga.id.hashCode())
                 putExtra(EXTRA_GROUP_ID, groupId)
-            }
+            }.withActiveProfileSlot()
             return PendingIntent.getBroadcast(
                 context,
                 manga.id.hashCode(),
@@ -658,7 +679,7 @@ class NotificationReceiver : BroadcastReceiver() {
                 putExtra(EXTRA_MANGA_ID, manga.id)
                 putExtra(EXTRA_NOTIFICATION_ID, manga.id.hashCode())
                 putExtra(EXTRA_GROUP_ID, groupId)
-            }
+            }.withActiveProfileSlot()
             return PendingIntent.getBroadcast(
                 context,
                 manga.id.hashCode(),
@@ -678,6 +699,7 @@ class NotificationReceiver : BroadcastReceiver() {
                 .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
                 .putExtra(Constants.MANGA_EXTRA, mangaId)
                 .putExtra("notificationId", mangaId.hashCode())
+                .withActiveProfileSlot()
             return PendingIntent.getActivity(
                 context,
                 mangaId.hashCode(),
@@ -697,6 +719,7 @@ class NotificationReceiver : BroadcastReceiver() {
                 .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
                 .putExtra(Constants.ANIME_EXTRA, animeId)
                 .putExtra("notificationId", animeId.hashCode())
+                .withActiveProfileSlot()
             return PendingIntent.getActivity(
                 context,
                 animeId.hashCode(),

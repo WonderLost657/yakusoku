@@ -247,6 +247,10 @@ class PlayerActivity : BaseActivity() {
         super.onCreate(savedInstanceState)
         profileBlocked = redirectIfProfileLocked()
         if (profileBlocked) return
+        if (!eu.kanade.tachiyomi.data.notification.NotificationReceiver.matchesActiveProfile(intent)) {
+            finish()
+            return
+        }
         setContentView(binding.root)
 
         setupPlayerMPV()

@@ -220,6 +220,10 @@ class ReaderActivity : BaseActivity() {
 
         profileBlocked = redirectIfProfileLocked()
         if (profileBlocked) return
+        if (!NotificationReceiver.matchesActiveProfile(intent)) {
+            finish()
+            return
+        }
 
         binding = ReaderActivityBinding.inflate(layoutInflater)
         setContentView(binding.root)

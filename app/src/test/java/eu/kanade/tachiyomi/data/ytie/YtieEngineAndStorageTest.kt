@@ -201,15 +201,64 @@ class YtieEngineAndStorageTest {
             }, 0)
             assertEquals("Legacy Show" to 1L, cursor.value)
 
-            // YTIE tables created
-            val tablesCursor = migDriver.executeQuery(
+            // YTIE tables created (including M4.5 schema 148 ytie_reading and ytie_local_choice)
+            val ytieTables = mutableSetOf<String>()
+            migDriver.executeQuery(
                 null,
-                "SELECT count(*) FROM sqlite_master WHERE type='table' AND name LIKE 'ytie_%'",
-                { c -> app.cash.sqldelight.db.QueryResult.Value(if (c.next().value) c.getLong(0) else 0L) },
+                "SELECT name FROM sqlite_master WHERE type='table' AND name LIKE 'ytie_%'",
+                { c ->
+                    while (c.next().value) {
+                        ytieTables += c.getString(0)!!
+                    }
+                    app.cash.sqldelight.db.QueryResult.Unit
+                },
                 0,
             )
-            assertEquals(6L, tablesCursor.value)
+            assertEquals(
+                setOf(
+                    "ytie_app_sessions",
+                    "ytie_events",
+                    "ytie_playback_sessions",
+                    "ytie_episode_timelines",
+                    "ytie_anime_aggregates",
+                    "ytie_sync_deletions",
+                    "ytie_reading",
+                    "ytie_local_choice",
+                ),
+                ytieTables,
+            )
+            migDriver.execute(
+                null,
+                "INSERT INTO ytie_reading(event_key, observed, work, payload) VALUES ('mig-k', 1700000001000, 'manga:7:1', '{}')",
+                0,
+            )
             migDriver.close()
+
+            // Reopen DB and verify legacy anime + migrated schema 148 rows persist with integrity ok
+            val reopened = AndroidSqliteDriver(
+                schema = AnimeDatabase.Schema,
+                context = context,
+                name = migDbFile.absolutePath,
+                factory = FrameworkSQLiteOpenHelperFactory(),
+            )
+            try {
+                val integrity = reopened.executeQuery(
+                    null,
+                    "PRAGMA integrity_check",
+                    { c -> app.cash.sqldelight.db.QueryResult.Value(if (c.next().value) c.getString(0) else null) },
+                    0,
+                ).value
+                assertEquals("ok", integrity)
+                val persistedReading = reopened.executeQuery(
+                    null,
+                    "SELECT work FROM ytie_reading WHERE event_key = 'mig-k'",
+                    { c -> app.cash.sqldelight.db.QueryResult.Value(if (c.next().value) c.getString(0) else null) },
+                    0,
+                ).value
+                assertEquals("manga:7:1", persistedReading)
+            } finally {
+                reopened.close()
+            }
         } finally {
             migDbFile.delete()
         }
