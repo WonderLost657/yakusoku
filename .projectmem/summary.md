@@ -51,6 +51,7 @@ _Last updated: 2026-12-17_
 - [OPEN] #0032 TasteFusion profile save persists merged library and legacy feedback as explicit preferences, obscuring sync provenance [data/src/main/java/tachiyomi/data/tastefusion/TasteFusionRepositoryImpl.kt:108] (open)
   - Partial attempt: Deferred: merged explicit preferences come from user gestures that sync as separate personalization records, and derived taste snapshots remain disabled, so Phase 4 does not expose obscured provenance. Revisit before enabling snapshot/model transport. [data/src/main/java/tachiyomi/data/tastefusion/TasteFusionPipeline.kt]
 - [OPEN] 3 older open issues, by id: #0027, #0022, #0001 (`get_issue(issue_id)` for details)
+- [DONE] #0099 MediaSelectorTest frozen-clock selection assertion fails in both orientations at line 43 (fixed)
 - [DONE] #0098 AccountSyncModule requests unbound AccountSyncPolicy when opening Firebase AccountJournalSection (fixed)
 - [DONE] #0096 R1A Source lacks upstream getLang, adapter loses language, and 1.6 memo does not survive database mapping. (fixed)
 - [DONE] #0095 R1 resume after b8df55f62. Verify extension compatibility, complete independent manga discovery and Hub parity. (fixed)
@@ -60,8 +61,7 @@ _Last updated: 2026-12-17_
 - [DONE] #0088 Backup preference importer accepts app-state keys that could restore executable manga approvals. (fixed)
 - [DONE] #0087 M2 controlled reader test cannot compile javax.imageio on Android unit test classpath. (fixed)
 - [DONE] #0086 M2 manga language filter uses anime preference and update workers can resolve stubs before lazy discovery. (fixed)
-- [DONE] #0085 M1: HomeScreen maps retained manga routes to anime destinations. Verify profile isolation before exposing them. (fixed)
-- ...and 68 older fixed issues not shown (`pjm search`, or `get_issue(issue_id)` via MCP)
+- ...and 69 older fixed issues not shown (`pjm search`, or `get_issue(issue_id)` via MCP)
 
 ## Decisions
 - Redesign stream selection as grouped radio rows with plain metadata, preserving stream selection and playback logic. [app/src/main/java/eu/kanade/tachiyomi/ui/player/controls/components/dialogs/StreamSelectorDialog.kt]

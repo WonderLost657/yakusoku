@@ -1,6 +1,19 @@
 package eu.kanade.tachiyomi.ui.home
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.animateColor
+import androidx.compose.animation.core.Transition
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.updateTransition
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
+import androidx.compose.material.icons.outlined.VideoLibrary
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import cafe.adriel.voyager.navigator.tab.Tab as VoyagerTab
@@ -332,30 +345,77 @@ object HomeScreen : Screen() {
     }
 
     @Composable
-    internal fun MediaSelector(mode: MediaMode, onSelect: (MediaMode) -> Unit, vertical: Boolean = false) {
-        val choices = @Composable {
-            MediaMode.entries.forEach { choice ->
-                val selected = choice == mode
-                Box(
-                    Modifier.sizeIn(minWidth = 72.dp, minHeight = 48.dp)
-                        .selectable(selected, role = Role.RadioButton, onClick = { onSelect(choice) }),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        stringResource(if (choice == MediaMode.ANIME) AYMR.strings.label_anime else AYMR.strings.label_manga),
-                        color = if (selected) CinematicTokens.AccentGold else CinematicTokens.TextSecondary,
-                        style = CinematicTokens.MetadataStyle,
-                    )
+    internal fun MediaSelector(
+        mode: MediaMode,
+        onSelect: (MediaMode) -> Unit,
+        vertical: Boolean = false,
+        transition: Transition<MediaMode> = updateTransition(mode, label = "media"),
+    ) {
+        val motion = cinematicMotionEnabled()
+        val position by transition.animateFloat(
+            transitionSpec = { if (motion) CinematicTokens.mediumTween() else snap() },
+            label = "mediaIndicator",
+        ) { if (it == MediaMode.ANIME) 0f else 1f }
+        val track = Modifier
+            .clip(CinematicTokens.ShapeLarge)
+            .background(CinematicTokens.SurfaceContainerHigh)
+            .selectableGroup()
+            .drawBehind {
+                val fraction = if (!vertical && layoutDirection == LayoutDirection.Rtl) 1f - position else position
+                val inset = CinematicTokens.SpacingTiny.toPx()
+                val width = if (vertical) size.width else size.width / 2
+                val height = if (vertical) size.height / 2 else size.height
+                drawRoundRect(
+                    CinematicTokens.AccentGold,
+                    Offset(inset + if (vertical) 0f else width * fraction, inset + if (vertical) height * fraction else 0f),
+                    Size(width - inset * 2, height - inset * 2),
+                    CornerRadius(CinematicTokens.RadiusSmall.toPx()),
+                )
+            }
+        @Composable
+        fun segment(choice: MediaMode, selected: Boolean, modifier: Modifier) {
+            val anime = choice == MediaMode.ANIME
+            val color by transition.animateColor(
+                transitionSpec = { if (motion) CinematicTokens.selectionFeedbackTween() else snap() },
+                label = "mediaLabel",
+            ) { if (it == choice) CinematicTokens.OnAccent else CinematicTokens.TextSecondary }
+            val target = modifier.sizeIn(minWidth = if (vertical) 72.dp else 108.dp, minHeight = 48.dp)
+                .selectable(selected, role = Role.RadioButton) { if (!selected) onSelect(choice) }
+                .padding(horizontal = if (vertical) 8.dp else 16.dp, vertical = 8.dp)
+            val icon = @Composable {
+                Icon(
+                    if (anime) Icons.Outlined.VideoLibrary else Icons.AutoMirrored.Outlined.MenuBook,
+                    contentDescription = null, tint = color, modifier = Modifier.size(18.dp),
+                )
+            }
+            val label = @Composable {
+                Text(
+                    stringResource(if (anime) AYMR.strings.label_anime else AYMR.strings.label_manga),
+                    style = CinematicTokens.MetadataStyle, fontWeight = FontWeight.SemiBold, color = color,
+                )
+            }
+            if (vertical) {
+                Column(target, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                    icon()
+                    label()
+                }
+            } else {
+                Row(target, Arrangement.spacedBy(CinematicTokens.SpacingSmall, Alignment.CenterHorizontally), Alignment.CenterVertically) {
+                    icon()
+                    label()
                 }
             }
         }
         if (vertical) {
-            Column(Modifier.selectableGroup()) { choices() }
+            Column(Modifier.height(IntrinsicSize.Max).width(IntrinsicSize.Max).then(track)) {
+                MediaMode.entries.forEach { segment(it, it == mode, Modifier.weight(1f).fillMaxWidth()) }
+            }
         } else {
-            Row(
-                Modifier.fillMaxWidth().background(CinematicTokens.Canvas).selectableGroup(),
-                horizontalArrangement = Arrangement.Center,
-            ) { choices() }
+            Box(Modifier.fillMaxWidth().background(CinematicTokens.Canvas), contentAlignment = Alignment.Center) {
+                Row(Modifier.width(IntrinsicSize.Max).height(IntrinsicSize.Max).then(track)) {
+                    MediaMode.entries.forEach { segment(it, it == mode, Modifier.weight(1f).fillMaxHeight()) }
+                }
+            }
         }
     }
 
