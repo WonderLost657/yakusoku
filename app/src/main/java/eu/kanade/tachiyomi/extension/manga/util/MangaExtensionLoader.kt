@@ -17,9 +17,6 @@ import eu.kanade.tachiyomi.source.CatalogueSource
 import eu.kanade.tachiyomi.source.MangaSource
 import eu.kanade.tachiyomi.source.Source
 import eu.kanade.tachiyomi.source.SourceFactory
-import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.util.lang.Hash
 import eu.kanade.tachiyomi.util.system.ChildFirstPathClassLoader
 import logcat.LogPriority
@@ -156,6 +153,9 @@ internal object MangaExtensionLoader {
                 MangaLoadFailure.InvalidPackage("Extension package name is missing."),
             )
         }
+        if (info.versionName.isNullOrBlank()) {
+            return CompatibilityCheck.Incompatible(MangaLoadFailure.InvalidPackage("Missing package versionName."))
+        }
         if (PackageInfoCompat.getLongVersionCode(info) <= 0L) {
             return CompatibilityCheck.Incompatible(
                 MangaLoadFailure.InvalidPackage("Extension versionCode must be positive."),
@@ -230,38 +230,8 @@ internal object MangaExtensionLoader {
         }
     }
 
-    private fun adaptSource(source: Source): CatalogueSource {
-        return when (source) {
-            is CatalogueSource -> source
-            is MangaSource -> object : CatalogueSource, MangaSource by source {
-                override val lang: String = source.lang.ifBlank { "und" }
-                override val supportsLatest: Boolean = false
-                override fun getFilterList(): FilterList = FilterList()
-            }
-            else -> object : CatalogueSource {
-                override val id: Long = source.id
-                override val name: String = source.name
-                override val lang: String = "und"
-                override val supportsLatest: Boolean = source.supportsLatest
-                override fun getFilterList(): FilterList = source.getFilterList()
-                override suspend fun getPopularManga(page: Int) = source.getPopularManga(page)
-                override suspend fun getLatestUpdates(page: Int) = source.getLatestUpdates(page)
-                override suspend fun getSearchManga(page: Int, query: String, filters: FilterList) =
-                    source.getSearchManga(page, query, filters)
-                override suspend fun getMangaUpdate(
-                    manga: SManga,
-                    chapters: List<SChapter>,
-                    fetchDetails: Boolean,
-                    fetchChapters: Boolean,
-                ) = source.getMangaUpdate(manga, chapters, fetchDetails, fetchChapters)
-                override suspend fun getMangaDetails(manga: SManga): SManga =
-                    source.getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
-                override suspend fun getChapterList(manga: SManga): List<SChapter> =
-                    source.getMangaUpdate(manga, emptyList(), fetchDetails = false, fetchChapters = true).chapters
-                override suspend fun getPageList(chapter: SChapter) = source.getPageList(chapter)
-            }
-        }
-    }
+    private fun adaptSource(source: Source): CatalogueSource = source as? CatalogueSource
+        ?: throw UnsupportedInterfaceException("This source does not provide a supported manga catalogue and reader.")
 
     fun loadMangaExtension(
         context: Context,
@@ -323,12 +293,17 @@ internal object MangaExtensionLoader {
             return MangaLoadResult.Error(MangaLoadFailure.UnsupportedSourceInterface(e.message ?: "Unsupported source interface."))
         } catch (e: Throwable) {
             if (e is VirtualMachineError) throw e
-            logcat(LogPriority.ERROR, e) { "Extension instantiation error: $extName ($pkgName)" }
+            logcat(LogPriority.ERROR) { "Extension instantiation error: $pkgName (${e.javaClass.simpleName})" }
             return MangaLoadResult.Error(
                 MangaLoadFailure.ExtensionInitFailure(sanitizeFailureMessage(e)),
             )
         }
 
+        if (libVersion == 1.6 && sources.any { it !is eu.kanade.tachiyomi.source.online.HttpSource }) {
+            return MangaLoadResult.Error(MangaLoadFailure.UnsupportedSourceInterface(
+                "This API 1.6 source requires a page loader that Yakusoku does not support.",
+            ))
+        }
         if (sources.isEmpty()) {
             return MangaLoadResult.Error(
                 MangaLoadFailure.ExtensionInitFailure("Extension registered zero manga sources."),
@@ -371,16 +346,7 @@ internal object MangaExtensionLoader {
     private fun sanitizeFailureMessage(error: Throwable): String {
         val root = generateSequence(error) { it.cause }.lastOrNull() ?: error
         val type = root.javaClass.simpleName.ifBlank { "Throwable" }
-        val rawMsg = root.message.orEmpty()
-            .replace(Regex("""https?://\S+"""), "<url>")
-            .replace(Regex("""/\S+"""), "<path>")
-            .replace(Regex("""(?i)(token|bearer|key|secret|password)=\S+"""), "$1=<redacted>")
-            .trim()
-        return if (rawMsg.isNotEmpty()) {
-            "Extension initialization failed ($type: ${rawMsg.take(120)})."
-        } else {
-            "Extension initialization failed ($type)."
-        }
+        return "Extension initialization failed ($type)."
     }
 
     private class UnsupportedInterfaceException(message: String) : IllegalStateException(message)

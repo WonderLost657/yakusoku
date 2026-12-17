@@ -21,6 +21,7 @@ import eu.kanade.domain.entries.manga.interactor.UpdateManga
 import eu.kanade.domain.entries.manga.model.chaptersFiltered
 import eu.kanade.domain.entries.manga.model.downloadedFilter
 import eu.kanade.domain.entries.manga.model.toSManga
+import eu.kanade.domain.items.chapter.model.toSChapter
 import eu.kanade.domain.items.chapter.interactor.GetAvailableScanlators
 import eu.kanade.domain.items.chapter.interactor.SetReadStatus
 import eu.kanade.domain.items.chapter.interactor.SyncChaptersWithSource
@@ -306,11 +307,7 @@ class MangaScreenModel(
 
             // Fetch info-chapters when needed
             if (screenModelScope.isActive) {
-                val fetchFromSourceTasks = listOf(
-                    async { if (needRefreshInfo) fetchMangaFromSource() },
-                    async { if (needRefreshChapter && !deferInitialChapterFetch) fetchChaptersFromSource() },
-                )
-                fetchFromSourceTasks.awaitAll()
+                refreshSource(needRefreshInfo, needRefreshChapter && !deferInitialChapterFetch, false)
             }
 
             // Initial loading finished
@@ -672,6 +669,7 @@ class MangaScreenModel(
             url = url,
             title = sManga?.title?.takeIf { it.isNotBlank() } ?: primaryManga.title,
             author = sManga?.author ?: primaryManga.author,
+            memo = sManga?.memo ?: kotlinx.serialization.json.JsonObject(emptyMap()),
             artist = sManga?.artist ?: primaryManga.artist,
             description = sManga?.description ?: primaryManga.description,
             genre = sManga?.getGenres() ?: primaryManga.genre,
@@ -902,12 +900,27 @@ class MangaScreenModel(
     fun fetchAllFromSource(manualFetch: Boolean = true) {
         screenModelScope.launch {
             updateSuccessState { it.copy(isRefreshingData = true) }
-            val fetchFromSourceTasks = listOf(
-                async { fetchMangaFromSource(manualFetch) },
-                async { fetchChaptersFromSource(manualFetch) },
-            )
-            fetchFromSourceTasks.awaitAll()
+            refreshSource(true, true, manualFetch)
             updateSuccessState { it.copy(isRefreshingData = false) }
+        }
+    }
+
+    private suspend fun refreshSource(details: Boolean, chapters: Boolean, manual: Boolean) {
+        if (!details && !chapters) return
+        val state = successState ?: return
+        val combined = extensionManager?.installedExtensionsFlow?.value.orEmpty().any { extension ->
+            extension.libVersion == 1.6 && extension.sources.any { it.id == state.source.id }
+        }
+        if (combined) {
+            fetchChaptersFromSource(manual, details, chapters)
+        } else {
+            // Legacy providers can still return chapters when the metadata endpoint fails.
+            kotlinx.coroutines.coroutineScope {
+                listOf(
+                    async { if (details) fetchMangaFromSource(manual) },
+                    async { if (chapters) fetchChaptersFromSource(manual) },
+                ).awaitAll()
+            }
         }
     }
 
@@ -1225,21 +1238,26 @@ class MangaScreenModel(
     /**
      * Requests an updated list of chapters from the source.
      */
-    private suspend fun fetchChaptersFromSource(manualFetch: Boolean = false) {
+    private suspend fun fetchChaptersFromSource(
+        manualFetch: Boolean,
+        fetchDetails: Boolean = false,
+        fetchChapters: Boolean = true,
+    ) {
         val state = successState ?: return
         val targetManga = state.activeSourceManga
         val targetSource = state.source
         try {
             withContext(ioDispatcher) {
-                val chapters = targetSource.getMangaUpdate(
+                val update = targetSource.getMangaUpdate(
                     manga = targetManga.toSManga(),
-                    chapters = emptyList(),
-                    fetchDetails = false,
-                    fetchChapters = true,
-                ).chapters
-
+                    chapters = state.chapters.map { it.chapter.toSChapter() },
+                    fetchDetails = fetchDetails,
+                    fetchChapters = fetchChapters,
+                )
+                if (fetchDetails) updateManga.awaitUpdateFromSource(targetManga, update.manga, manualFetch)
+                if (!fetchChapters) return@withContext
                 val newChapters = syncChaptersWithSource.await(
-                    chapters,
+                    update.chapters,
                     targetManga,
                     targetSource,
                     manualFetch,

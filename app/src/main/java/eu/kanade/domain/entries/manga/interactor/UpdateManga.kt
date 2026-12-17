@@ -70,6 +70,7 @@ class UpdateManga(
                 genre = remoteManga.getGenres(),
                 thumbnailUrl = thumbnailUrl,
                 status = remoteManga.status.toLong(),
+                memo = remoteManga.memo,
                 updateStrategy = remoteManga.update_strategy,
                 initialized = true,
             ),

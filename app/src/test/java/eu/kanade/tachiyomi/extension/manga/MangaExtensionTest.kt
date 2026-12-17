@@ -110,6 +110,7 @@ class MangaExtensionTest {
             }
         }))
 
+        assertFalse(loader.compatible(info().apply { versionName = null; applicationInfo!!.metaData.putString("tachiyomix.extensionLib", "1.6") }))
         assertFalse(loader.compatible(info().apply { reqFeatures = null }))
         assertFalse(loader.compatible(info().apply { applicationInfo!!.metaData = null }))
         assertFalse(loader.compatible(info().apply { applicationInfo!!.metaData.putInt("tachiyomi.extension.nsfw", 1) }))

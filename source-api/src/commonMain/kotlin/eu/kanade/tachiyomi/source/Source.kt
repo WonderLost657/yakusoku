@@ -21,6 +21,7 @@ interface Source {
      * Name of the source.
      */
     val name: String
+    val lang: String
 
     /**
      * Whether the source has support for latest updates.

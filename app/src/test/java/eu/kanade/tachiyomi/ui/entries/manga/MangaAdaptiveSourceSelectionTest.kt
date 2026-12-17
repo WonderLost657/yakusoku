@@ -220,7 +220,8 @@ class MangaAdaptiveSourceSelectionTest {
             Database(
                 mangaDriver,
                 historyAdapter = History.Adapter(DateColumnAdapter),
-                mangasAdapter = Mangas.Adapter(StringListColumnAdapter, MangaUpdateStrategyColumnAdapter),
+                mangasAdapter = Mangas.Adapter(StringListColumnAdapter, MangaUpdateStrategyColumnAdapter, tachiyomi.data.MemoColumnAdapter),
+                chaptersAdapter = data.Chapters.Adapter(tachiyomi.data.MemoColumnAdapter),
             ),
             mangaDriver,
         )

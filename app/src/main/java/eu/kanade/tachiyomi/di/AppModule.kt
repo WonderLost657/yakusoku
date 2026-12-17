@@ -147,6 +147,10 @@ class AppModule(val app: Application, private val profile: eu.kanade.tachiyomi.d
                 mangasAdapter = Mangas.Adapter(
                     genreAdapter = StringListColumnAdapter,
                     update_strategyAdapter = MangaUpdateStrategyColumnAdapter,
+                    memoAdapter = MemoColumnAdapter,
+                ),
+                chaptersAdapter = data.Chapters.Adapter(
+                    memoAdapter = MemoColumnAdapter,
                 ),
             )
         }

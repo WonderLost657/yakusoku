@@ -64,3 +64,27 @@ open class Catalogue : HttpSource() {
     }
     override fun imageUrlParse(response: Response) = baseUrl + response.body.string()
 }
+
+/** Exercise the combined update and require the reader to round-trip the provider's memo. */
+class MemoCatalogue : Catalogue() {
+    override suspend fun getMangaUpdate(
+        manga: SManga,
+        chapters: List<SChapter>,
+        fetchDetails: Boolean,
+        fetchChapters: Boolean,
+    ): SMangaUpdate {
+        val details = if (fetchDetails) getMangaDetails(manga) else manga
+        val pages = if (fetchChapters) getChapterList(manga) else chapters
+        pages.forEach { chapter ->
+            chapter.memo = kotlinx.serialization.json.buildJsonObject {
+                put("fixture", kotlinx.serialization.json.JsonPrimitive("v16"))
+            }
+        }
+        return SMangaUpdate(details, pages)
+    }
+
+    override suspend fun getPageList(chapter: SChapter): List<Page> {
+        check(chapter.memo["fixture"] == kotlinx.serialization.json.JsonPrimitive("v16"))
+        return List(6) { Page("", "$baseUrl${chapter.url}/$it.png") }
+    }
+}

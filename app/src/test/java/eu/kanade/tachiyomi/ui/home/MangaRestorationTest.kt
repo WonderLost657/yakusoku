@@ -161,7 +161,8 @@ class MangaRestorationTest {
         fun handler(driver: AndroidSqliteDriver) = AndroidMangaDatabaseHandler(
             Database(
                 driver, historyAdapter = History.Adapter(DateColumnAdapter),
-                mangasAdapter = Mangas.Adapter(StringListColumnAdapter, MangaUpdateStrategyColumnAdapter),
+                mangasAdapter = Mangas.Adapter(StringListColumnAdapter, MangaUpdateStrategyColumnAdapter, tachiyomi.data.MemoColumnAdapter),
+                chaptersAdapter = data.Chapters.Adapter(tachiyomi.data.MemoColumnAdapter),
             ),
             driver,
         )
@@ -174,7 +175,7 @@ class MangaRestorationTest {
                 VALUES (42,7,'Series/1','One',0,0,0,1,1,2,2)""", 0)
             val db = handler(driver)
             MangaExtensionRepoRepositoryImpl(db).insertRepo("https://fixture.invalid", "Fixture", null, "", "a".repeat(64))
-            ChapterRepositoryImpl(db).updateChapter(ChapterUpdate(42, lastPageRead = 5))
+            ChapterRepositoryImpl(db).updateChapter(ChapterUpdate(42, lastPageRead = 5, memo = kotlinx.serialization.json.JsonObject(mapOf("page" to kotlinx.serialization.json.JsonPrimitive(7)))))
             MangaHistoryRepositoryImpl(db).upsertMangaHistory(MangaHistoryUpdate(42, Date(1000), 300))
         }
         open(guest).use { driver ->
@@ -184,6 +185,7 @@ class MangaRestorationTest {
             repos.deleteRepo("https://fixture.invalid")
             assertTrue(repos.getAll().isEmpty())
             assertEquals(5L, ChapterRepositoryImpl(db).getChapterById(42)?.lastPageRead)
+            assertEquals("7", ChapterRepositoryImpl(db).getChapterById(42)?.memo?.get("page").toString())
             assertEquals(300L, MangaHistoryRepositoryImpl(db).getLastMangaHistory()?.readDuration)
             assertEquals(42L, MangaUpdatesRepositoryImpl(db).awaitWithRead(false, 0, 10).single().chapterId)
         }
@@ -194,5 +196,28 @@ class MangaRestorationTest {
         }
         open(other).use { driver -> assertNull(ChapterRepositoryImpl(handler(driver)).getChapterById(42)) }
         assertFalse(File(folder.root, guest.animeDatabase).exists())
+    }
+
+    @Test fun migrationPreservesLegacyChapterProgressAndDefaultsMemos() {
+        val file = File(folder.root, "legacy.db")
+        android.database.sqlite.SQLiteDatabase.openOrCreateDatabase(file, null).use { db ->
+            db.execSQL("CREATE TABLE mangas (_id INTEGER PRIMARY KEY, favorite INTEGER)")
+            db.execSQL("CREATE TABLE chapters (_id INTEGER PRIMARY KEY, last_page_read INTEGER)")
+            db.execSQL("INSERT INTO mangas VALUES (1, 1)")
+            db.execSQL("INSERT INTO chapters VALUES (2, 12)")
+            db.version = 33
+        }
+        AndroidSqliteDriver(Database.Schema, context, file.absolutePath, factory = FrameworkSQLiteOpenHelperFactory()).use {
+            it.execute(null, "UPDATE mangas SET favorite = favorite", 0)
+        }
+        android.database.sqlite.SQLiteDatabase.openDatabase(file.absolutePath, null, android.database.sqlite.SQLiteDatabase.OPEN_READONLY).use { db ->
+            db.rawQuery("SELECT favorite,last_page_read,mangas.memo,chapters.memo FROM mangas,chapters", null).use {
+                assertTrue(it.moveToFirst())
+                assertEquals(1, it.getInt(0))
+                assertEquals(12, it.getInt(1))
+                assertEquals("{}", it.getBlob(2).decodeToString())
+                assertEquals("{}", it.getBlob(3).decodeToString())
+            }
+        }
     }
 }

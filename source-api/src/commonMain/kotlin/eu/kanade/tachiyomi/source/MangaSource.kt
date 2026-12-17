@@ -26,7 +26,7 @@ interface MangaSource : Source {
      */
     override val name: String
 
-    val lang: String
+    override val lang: String
         get() = ""
 
     override val supportsLatest: Boolean
