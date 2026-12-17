@@ -412,9 +412,10 @@ internal data object MangaExploreTab : Tab {
 private class MangaSources : eu.kanade.presentation.util.Screen() {
     @Composable
     override fun Content() {
+        val navigator = LocalNavigator.currentOrThrow
         TabbedScreen(
             AYMR.strings.label_manga_sources,
-            persistentListOf(mangaSourcesTab()),
+            persistentListOf(mangaSourcesTab().copy(navigateUp = { navigator.pop() })),
             useScreenHeadingTitle = true,
         )
     }

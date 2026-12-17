@@ -53,6 +53,7 @@ fun MangaSourcePicker(
     mangaTitle: String? = null,
     isLoading: Boolean = false,
     errorText: String? = null,
+    resetLabel: String = "Reset to original source",
 ) {
     var sheetOpen by remember { mutableStateOf(false) }
     var pendingSourceId by remember(selectedSourceId, sheetOpen) { mutableStateOf(selectedSourceId) }
@@ -254,7 +255,7 @@ fun MangaSourcePicker(
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Text(
-                                    text = "Reset to original source",
+                                    text = resetLabel,
                                     style = MaterialTheme.typography.bodyMedium.copy(
                                         color = CinematicTokens.TextSecondary,
                                     ),

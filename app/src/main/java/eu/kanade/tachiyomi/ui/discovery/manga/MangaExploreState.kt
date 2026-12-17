@@ -6,7 +6,7 @@ enum class MangaExploreCategory(
     val apiSort: List<String>,
     val apiStatus: String? = null,
 ) {
-    FOR_YOU("For You", listOf("TRENDING_DESC", "POPULARITY_DESC")),
+    FOR_YOU("Overview", listOf("TRENDING_DESC", "POPULARITY_DESC")),
     TRENDING("Trending", listOf("TRENDING_DESC", "POPULARITY_DESC")),
     POPULAR("Popular", listOf("POPULARITY_DESC")),
     TOP_RATED("Top Rated", listOf("SCORE_DESC", "POPULARITY_DESC")),

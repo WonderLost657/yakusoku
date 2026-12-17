@@ -117,4 +117,16 @@ class UnifiedReadingTest {
         assertEquals(1, evaluator.readingQuality(rows + selected + selected).getValue(shown.context).selections)
         assertTrue(evaluator.readingQuality(listOf(selected.copy(context = "Orphan:true"))).isEmpty())
     }
+
+    @Test fun sourceIndependentCatalogueHonorsPreferencesAndExclusions() {
+        val work = ReadingCatalogCandidate("anilist_manga_9", 9, "Aster", listOf("Action"))
+        val input = work.toReadingCandidateInput()
+        assertNull(input.content.sourceId)
+        assertEquals("anilist_manga:9", input.content.canonicalAnimeKey)
+        val pool = listOf(work, work.copy(candidateId = "saved", anilistId = 10, isInLibrary = true),
+            work.copy(candidateId = "dismissed", anilistId = 11, isDismissed = true), work.copy(candidateId = "restricted", anilistId = 12, isAdult = true))
+        assertEquals(work.candidateId, engine.rankReadingCatalog(pool, profile("PREFERRED")).ranked.single().candidate.content.candidateId)
+        assertTrue(engine.rankReadingCatalog(pool, profile("HARD_EXCLUDED")).ranked.isEmpty())
+        assertTrue(engine.rankReadingCatalog(listOf(work, work.copy(isInLibrary = true)), profile("PREFERRED")).ranked.isEmpty())
+    }
 }

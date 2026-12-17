@@ -150,10 +150,9 @@ private fun ReadingSources(media: AnilistMedia) {
     val manual = remember { prefs.catalogueMangaSource(media.id) }
     var choice by remember { mutableLongStateOf(manual.get()) }
     val eligible = remember(installed, disabled, languages) {
-        MangaAdaptiveSourceSelector.eligibleSources(installed, disabled, languages, false).filterIsInstance<CatalogueSource>()
+        MangaAdaptiveSourceSelector.eligibleSources(installed, disabled, languages, false).filterIsInstance<eu.kanade.tachiyomi.source.online.HttpSource>()
     }
     var attempt by remember { mutableIntStateOf(0) }
-    var expanded by remember { mutableStateOf(false) }
     key(eligible, choice, automatic, incognito, consent, attempt) {
         var result by remember { mutableStateOf<Pair<CatalogueSource, SManga>?>(null) }
         var message by remember { mutableStateOf("Choose a reading source") }
@@ -167,7 +166,7 @@ private fun ReadingSources(media: AnilistMedia) {
                     choice != -1L -> eligible.filter { it.id == choice }
                     !automatic || incognito || !consent -> return@LaunchedEffect
                     else -> MangaAdaptiveSourceSelector.rankCandidates(
-                        installed, store.successfulSourceUsageStats(), disabled, languages, false,
+                        installed, store.successfulSourceUsageStats(), disabled, languages, false, eligible,
                     ).mapNotNull { it.source as? CatalogueSource }.take(3)
                 }
                 message = if (candidates.isEmpty()) "Selected source unavailable" else "No unambiguous match"
@@ -184,6 +183,10 @@ private fun ReadingSources(media: AnilistMedia) {
                         message = "Source lookup failed"
                     }
                 }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                message = "Automatic selection unavailable. Choose a source."
             } finally {
                 busy = false
             }
@@ -209,7 +212,8 @@ private fun ReadingSources(media: AnilistMedia) {
                                         source.id.toString() in prefs.disabledMangaSources().get()) return@launch
                                     val local = Injekt.get<NetworkToLocalManga>().await(manga.toDomainManga(source.id))
                                     ensureActive()
-                                    if (local.id > 0 && store.hasCurrentOwner()) navigator.push(MangaScreen(local.id, fromSource = true))
+                                    check(local.id > 0)
+                                    if (store.hasCurrentOwner()) navigator.push(MangaScreen(local.id, fromSource = true))
                                 } catch (e: CancellationException) {
                                     throw e
                                 } catch (_: Exception) {
@@ -221,22 +225,22 @@ private fun ReadingSources(media: AnilistMedia) {
                             }
                         }) { Text("View chapters · ${source.name} (${source.lang})") }
                     }
-                    TextButton(onClick = { expanded = true }) { Text("Choose source") }
-                    DropdownMenu(expanded, { expanded = false }) {
-                        if (choice != -1L) DropdownMenuItem(text = { Text("Clear manual choice") }, onClick = {
-                            manual.delete()
-                            choice = -1L
-                            expanded = false
-                        })
-                        eligible.forEach { source ->
-                            DropdownMenuItem(text = { Text("${source.name} · ${source.lang}") }, onClick = {
-                                choice = source.id
+                    eu.kanade.presentation.entries.manga.components.MangaSourcePicker(
+                        selectedSourceId = choice.takeIf { it != -1L } ?: found?.first?.id,
+                        availableSources = eligible,
+                        mangaTitle = media.preferredTitle,
+                        resetLabel = "Clear manual choice",
+                        isLoading = busy,
+                        onSourceSelected = { id ->
+                            if (store.hasCurrentOwner()) {
+                                choice = id ?: -1L
                                 attempt++
-                                if (!incognito) manual.set(choice)
-                                expanded = false
-                            })
-                        }
-                    }
+                                if (!incognito) {
+                                    if (id == null) manual.delete() else manual.set(id)
+                                }
+                            }
+                        },
+                    )
                 }
             }
         }
