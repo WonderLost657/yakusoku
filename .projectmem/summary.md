@@ -6,9 +6,13 @@ _Last updated: 2026-12-17_
 **Yakusoku** combines high-performance native streaming, deterministic franchise graph ordering, instant season switching, an intelligent recommendation engine, and a fluid, cinematic Material3 design.
 
 ## Recent issues
-- [OPEN] #0097 Patch 02: Accounts and Firebase settings crash on phone opening routes in 8414 (open)
-  - Partial attempt: Host reproduction #0098 fixed. Phone trace unavailable, verify both You actions on physical hardware.
-- [OPEN] #0094 MangaRestorationTest.mangaRoutesStayOutsidePlaybackAndYtie fails at line 108 with reading observer wiring. Preserve original isolation assertion. (open)
+- [OPEN] #0109 MangaLibraryUpdateJob per-title catch(Throwable) includes cancellation in ordinary update failures. Test cancellation before notification or persistence. [app/src/main/java/eu/kanade/tachiyomi/data/library/manga/MangaLibraryUpdateJob.kt:299] (open)
+- [OPEN] #0108 Schema 34 clean mangas/chapters memo defaults to TEXT '{}', migration 33.sqm to BLOB x'7b7d'. Strict schema parity fails. Reopen and explicit bindings separate from default storage. [data/src/main/sqldelight/migrations/33.sqm:1] (open)
+- [OPEN] #0106 MangaCatalogRepository.fetchDedupedPage returns stale items without status on request failure. Search and section grids cannot announce cached results or retry that page explicitly. (open)
+- [OPEN] #0105 MangaExploreModel computes more from filtered list size. A full page shortened by safety or region filtering can hide later safe pages. Verify with synthetic pageInfo. [app/src/main/java/eu/kanade/tachiyomi/ui/discovery/manga/MangaExplore.kt:136] (open)
+- [OPEN] #0104 CatalogueDetails withTimeoutOrNull(8000) treats source timeout as no match. Distinguish timeout in V9 without changing matching rules. [app/src/main/java/eu/kanade/tachiyomi/ui/discovery/manga/CatalogueDetails.kt:175] (open)
+- [OPEN] #0103 TasteFusionPipeline reads full inputs before no-op and fingerprints counts/maxima. Same-count replacement or failed reads may yield stale or incomplete profiles. Needs fault tests. [app/src/main/java/eu/kanade/tachiyomi/data/tastefusion/TasteFusionPipeline.kt:112] (open)
+- [OPEN] #0102 PlayerActivity.copyFontsDirectory leaves stream pairs without use and writes MPV properties from an unowned IO scope. Verify FD growth and late callbacks before release. [app/src/main/java/eu/kanade/tachiyomi/ui/player/PlayerActivity.kt:574] (open)
 - [OPEN] #0093 Anime Home and Discovery observe only persisted anime profiles. A local transfer toggle can leave already displayed recommendations stale. (open)
 - [OPEN] #0089 M2 Robolectric signing fixture returned a null current signer. Four package tests failed. (open)
   - Partial attempt: Configured Robolectric ShadowSigningInfo.setSignatures, leaving production certificate validation unchanged. Added registered source lifecycle assertions.
@@ -39,32 +43,21 @@ _Last updated: 2026-12-17_
   - Partial attempt: Raised active filter chip and Clear all tap targets to 48 dp [app/src/main/java/eu/kanade/presentation/search/ActiveFiltersRow.kt]
 - [OPEN] #0047 Compact Anime Details Row modifier chain is parsed as argument [app/src/main/java/eu/kanade/presentation/entries/anime/components/AnimeInfoHeader.kt:607] (open)
   - Partial attempt: Combined the compact Details top and bottom padding into the Row modifier argument [app/src/main/java/eu/kanade/presentation/entries/anime/components/AnimeInfoHeader.kt]
-- [OPEN] #0046 Anime Details source row falls below 48 dp touch target [app/src/main/java/eu/kanade/presentation/entries/anime/AnimeScreen.kt:1552] (open)
-  - Partial attempt: Raised Anime Details current-source row hit area to 56 dp [app/src/main/java/eu/kanade/presentation/entries/anime/AnimeScreen.kt]
-- [OPEN] #0045 Explore labels personalized recommendations as seasonal trending [app/src/main/java/eu/kanade/tachiyomi/ui/discovery/DiscoveryComponents.kt:433] (open)
-  - Partial attempt: Renamed Explore sections to reflect ranked recommendation context and removed fallback duplicates [app/src/main/java/eu/kanade/tachiyomi/ui/discovery/DiscoveryComponents.kt]
-- [OPEN] #0044 Continue Watching hides Anime Details behind long press [app/src/main/java/eu/kanade/presentation/home/HomeComponents.kt:379] (open)
-  - Partial attempt: Changed Continue Watching card tap to open details and added visible Resume episode button [app/src/main/java/eu/kanade/presentation/home/HomeComponents.kt]
-  - Partial attempt: Added poster beside compact Anime Details title and extended backdrop height to contain its composition [app/src/main/java/eu/kanade/presentation/entries/anime/components/AnimeInfoHeader.kt]
-- [OPEN] #0036 Inferred preference rows expose spoiler-sensitive feature names before the reveal action [app/src/main/java/eu/kanade/presentation/more/PersonalizationSettingsScreen.kt:879] (open)
-  - Partial attempt: Replaced spoiler-sensitive inferred row names with a neutral label until explicitly revealed. [app/src/main/java/eu/kanade/presentation/more/PersonalizationSettingsScreen.kt]
-- [OPEN] #0032 TasteFusion profile save persists merged library and legacy feedback as explicit preferences, obscuring sync provenance [data/src/main/java/tachiyomi/data/tastefusion/TasteFusionRepositoryImpl.kt:108] (open)
-  - Partial attempt: Deferred: merged explicit preferences come from user gestures that sync as separate personalization records, and derived taste snapshots remain disabled, so Phase 4 does not expose obscured provenance. Revisit before enabling snapshot/model transport. [data/src/main/java/tachiyomi/data/tastefusion/TasteFusionPipeline.kt]
-- [OPEN] 3 older open issues, by id: #0027, #0022, #0001 (`get_issue(issue_id)` for details)
+- [OPEN] 8 older open issues, by id: #0046, #0045, #0044, #0036, #0032, #0027, #0022, #0001 (`get_issue(issue_id)` for details)
+- [DONE] #0107 check_upgrades.py fails chapters.memo comparison against schema 34. Inspect historical migration range in diagnostic. [docs/design/cinematic-noir-evolution/check_upgrades.py:58] (fixed)
 - [DONE] #0101 P2D broad regression failed MangaPersonalStageM4Test.libraryPreservesCustomCategoriesFilteringSortingDisplayModesAndBulkActions (fixed)
 - [DONE] #0100 MangaExploreModelTest timeout waiting for main-thread loading state after releasing canceled request (fixed)
 - [DONE] #0099 MediaSelectorTest frozen-clock selection assertion fails in both orientations at line 43 (fixed)
 - [DONE] #0098 AccountSyncModule requests unbound AccountSyncPolicy when opening Firebase AccountJournalSection (fixed)
+- [DONE] #0097 Patch 02: Accounts and Firebase settings crash on phone opening routes in 8414 (fixed)
 - [DONE] #0096 R1A Source lacks upstream getLang, adapter loses language, and 1.6 memo does not survive database mapping. (fixed)
 - [DONE] #0095 R1 resume after b8df55f62. Verify extension compatibility, complete independent manga discovery and Hub parity. (fixed)
+- [DONE] #0094 MangaRestorationTest.mangaRoutesStayOutsidePlaybackAndYtie fails at line 108 with reading observer wiring. Preserve original isolation assertion. (fixed)
 - [DONE] #0092 Reading consent keys used literal app_state_ rather than Preference.appStateKey. Verify backup exclusion. (fixed)
-- [DONE] #0091 M4.5 app compilation overlapped MediaTaste domain edits. ReadingStore unresolved TasteScope. Rebuild all modules together. (fixed)
-- [DONE] #0090 Upstream ConfigurableSource and ConfigurableAnimeSource use identical source_ID storage across profiles and media. (fixed)
-- [DONE] #0088 Backup preference importer accepts app-state keys that could restore executable manga approvals. (fixed)
-- ...and 71 older fixed issues not shown (`pjm search`, or `get_issue(issue_id)` via MCP)
+- ...and 74 older fixed issues not shown (`pjm search`, or `get_issue(issue_id)` via MCP)
 
 ## Decisions
-- Redesign stream selection as grouped radio rows with plain metadata, preserving stream selection and playback logic. [app/src/main/java/eu/kanade/tachiyomi/ui/player/controls/components/dialogs/StreamSelectorDialog.kt]
+- ...1 earlier decision not shown (`pjm search`, or `search_events(query)` via MCP)
 - Retain Midnight Sakura semantic roles. Use artwork for Home and Anime Details, and flat content-first rows for search, schedule, setup and utility screens. Keep routing and authorization on existing services.
 - Viewing Intelligence reads existing YTIE tables. Date-filtered historical durations cover fully contained sessions; activity buckets count starts, since stored watched intervals lack UTC endpoints. [PHASE_3_HANDOFF.md]
 - Phase 4 extends FastAPI and managed PostgreSQL. Verify Firebase and Supabase identities independently; preserve separate provider principals. Preserve existing Supabase legacy sync and feedback stores as their current authorities. [PHASE_4_SYNC_ARCHITECTURE.md]
@@ -79,10 +72,9 @@ _Last updated: 2026-12-17_
 - M4.5 uses additive local YTIE reading rows in the profile database. Source-local works stay separate. Reuse ContentSense, PreferenceEvidence, TasteFusionEngine and statistical TasteRank. Reading and transfer opt in independently.
 - R1 stores AniList manga bookmarks in profile preferences. Keep source favorites, progress and categories keyed to real manga rows only.
 - Patch 02 keeps one Voyager host. A destination transition drives tab content, selector and navigation. Preserve explicit Anime search returns and keep one active set of pages per Manga tab.
+- V1 design only: gate coarse direct JNI batches behind Kotlin reference parity and ≥20% end-to-end benefit or documented exception. Prioritize normalization and SQL profiling. No production port approved.
 
 ## Notes
-- New feature: feat(manga): refine Stage M4 library, updates, history, reading prefs and You hub [app/src/main/java/eu/kanade/presentation/components/AppBar.kt]
-- New feature: feat(contentsense): map source manga metadata to work-level taxonomy (M4.5B) [app/src/main/java/eu/kanade/tachiyomi/ui/reader/ReaderActivity.kt]
 - New feature: feat(behavioursense): interpret repeated voluntary reading conservatively (M4.5C) [domain/src/main/java/tachiyomi/domain/behavioursense/service/ReadingEvidence.kt]
 - New feature: feat(tasterank): rank M3 catalogues on Home and Explore (M4.5E) [app/src/main/java/eu/kanade/presentation/browse/manga/MangaSourcesScreen.kt]
 - New feature: feat(ytie): expose manga evidence, controls, privacy and evaluation (M4.5F) [app/src/main/java/eu/kanade/presentation/more/PersonalizationSettingsScreen.kt]
@@ -91,6 +83,8 @@ _Last updated: 2026-12-17_
 - New feature: feat(home): coordinate media transitions and retain tab catalogues (P2C) [app/src/main/java/eu/kanade/presentation/theme/CinematicTabContent.kt]
 - gotcha: Patch 02 assembleDebug again reports #0084 D8 Kotlin metadata warnings including HomeScreen. Keep runtime acceptance open.
 - Patch 02 source 204363f8b, signed ARM64 debug 8419 verified. Final 179/179 passed, 0 skips. #0097 phone confirmation and native motion review block Project Velocity.
+- gotcha: Velocity V1 phone confirmation covers manga repairs, account settings and switching only. #0097 closed. Native visual, startup, recovery, extension, reader, player and upgrade gates remain open.
+- Velocity V1 baseline e31524955. Domain 74, app measurement 37 and stability 82 passed in overlapping runs. Backend 15 SQLite and 3 isolated PG16 passed. Schema check through 34 exposes #0108. No Rust or device timing. See docs/project-velocity/STAGE_V1_HANDOFF.md.
 
 ## Key files
 - `app/src/main/java/eu/kanade/presentation/more/PersonalizationSettingsScreen.kt`
@@ -103,12 +97,12 @@ _Last updated: 2026-12-17_
 - `app/src/main/java/eu/kanade/presentation/home/HomeComponents.kt`
 - `PHASE_5_1_REPORT.md`
 - `app/src/main/java/eu/kanade/tachiyomi/ui/home/HomeScreen.kt`
+- `app/src/main/java/eu/kanade/tachiyomi/data/tastefusion/TasteFusionPipeline.kt`
 - `app/src/main/java/eu/kanade/presentation/theme/CinematicTokens.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/ui/player/PlayerViewModel.kt`
-- `app/src/main/java/eu/kanade/tachiyomi/data/tastefusion/TasteFusionPipeline.kt`
 - `app/src/main/java/eu/kanade/presentation/schedule/ScheduleComponents.kt`
-- `app/src/main/java/eu/kanade/presentation/more/settings/screen/account/SettingsAccountScreen.kt`
 - `app/src/main/java/eu/kanade/domain/auth/service/AuthManager.kt`
+- `app/src/main/java/eu/kanade/presentation/more/settings/screen/account/SettingsAccountScreen.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/data/ytie/YtieBehaviouralEngine.kt`
 - `app/src/main/java/eu/kanade/presentation/more/WatchHistoryScreen.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/data/viewing/ViewingIntelligence.kt`

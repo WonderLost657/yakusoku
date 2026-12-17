@@ -85,7 +85,16 @@ The signed debug candidate and exact checks are in the [repair report](../../man
 
 - Manga Repair 01. The user confirmed the reported manga problems resolved on their phone. Other release gates remain independent.
 - #0098 fixed locally in `d37dc00ec`. Both You actions reach the same account editor. A Firebase-authenticated state triggered an unregistered journal policy lookup during composition. Production registration and route tests reproduced it and passed after repair.
-- #0097 remains open for physical confirmation. No phone crash trace was available. Verify both account entries under [section M](PHYSICAL_DEVICE_ACCEPTANCE.md#m-patch-02--phone-confirmation-required).
-- Cinematic Duality requires native acceptance in both orientations, including interruption, accessibility and reduced motion. See [Patch 02](../../../PATCH_02_REPORT.md). Project Velocity remains blocked pending user confirmation.
+- #0097 closed for the reported account settings problem by user confirmation on 8419. No phone crash trace was available. Broader recovery checks remain under [section M](PHYSICAL_DEVICE_ACCEPTANCE.md#m-patch-02--phone-confirmation-required).
+- Cinematic Duality requires native acceptance in both orientations, including interruption, accessibility and reduced motion. See [Patch 02](../../../PATCH_02_REPORT.md). The user confirmed media switching works on 8419 and authorized Project Velocity.
 - #0101. M4 unread-filter fixture failed intermittently in two broad runs. Concurrent first reads of the in-memory store can diverge. The isolated Android preference fixture passed the final 179-test run. Monitor future runs. No library production changes.
 - #0084 remains open. D8 Kotlin metadata warnings recurred when assembling 8419. ZIP, AArch64 ELF and signature checks passed.
+
+## Project Velocity V1
+
+[Audit and evidence](../../project-velocity/STAGE_V1_REPORT.md) supersede the earlier Velocity start hold only. Release remains gated.
+
+- #0107 corrected the host upgrade check to run migration 33. #0108 blocks strict schema parity. Clean manga and chapter memo defaults are TEXT, migrated defaults BLOB. Fixture rows and migrated memo reopen pass. Reconcile without losing existing data before dependent work.
+- #0102 player font streams and detached jobs, #0103 fusion input fingerprint and failed reads, and #0109 update cancellation require targeted fault tests. No resulting production crash or data loss established.
+- #0104 source timeout, #0105 filtered pagination and #0106 stale page feedback are tracked in the [refinement backlog](../../project-velocity/UI_UX_REFINEMENT_BACKLOG.md).
+- #0052/#0056, #0083, #0084, #0085 recovery, #0086 playback attribution, #0027 live replay and deferred #0032 provenance retain their prior gates. M1–M5 native extension, playback, reader, consent, upgrade, UX and quality checks remain independent. No hosted deployment, live cross-device sign-off or manga synchronization.
