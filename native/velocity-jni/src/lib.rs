@@ -1,1 +1,168 @@
 #![deny(unsafe_op_in_unsafe_fn)]
+
+use jni::{
+    objects::{JByteArray, JClass},
+    sys::{JNI_ERR, JNI_VERSION_1_6},
+    JNIEnv, JavaVM, NativeMethod,
+};
+use std::{
+    ffi::c_void,
+    panic::{catch_unwind, AssertUnwindSafe},
+};
+
+const INTERNAL: i32 = -6;
+const INVALID: i32 = -2;
+const LIMIT: i32 = -3;
+const HEADER: usize = 52;
+const MAX: usize = 5000;
+const INPUT: usize = 196;
+const OUTPUT: usize = 100;
+
+fn guarded(f: impl FnOnce() -> Result<i32, i32>) -> i32 {
+    match catch_unwind(AssertUnwindSafe(f)) {
+        Ok(Ok(n)) | Ok(Err(n)) => n,
+        Err(_) => INTERNAL,
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn JNI_OnLoad(vm: JavaVM, _reserved: *mut c_void) -> i32 {
+    let status = guarded(|| {
+        let mut env = vm.get_env().map_err(|_| INTERNAL)?;
+        env.register_native_methods(
+            "eu/kanade/tachiyomi/velocity/VelocityJni",
+            &[
+                NativeMethod {
+                    name: "capabilities".into(),
+                    sig: "()J".into(),
+                    fn_ptr: capabilities as *const () as *mut c_void,
+                },
+                NativeMethod {
+                    name: "execute".into(),
+                    sig: "([B[B)I".into(),
+                    fn_ptr: execute as *const () as *mut c_void,
+                },
+            ],
+        )
+        .map_err(|_| INTERNAL)?;
+        Ok(JNI_VERSION_1_6)
+    });
+    if status < 0 {
+        JNI_ERR
+    } else {
+        status
+    }
+}
+
+extern "system" fn capabilities(_: JNIEnv, _: JClass) -> i64 {
+    // Minimum and maximum protocol, capability mask, algorithm and taxonomy.
+    0x0101_0000_0001_0001
+}
+
+fn signed(bytes: &mut [u8]) -> &mut [i8] {
+    // SAFETY: both byte types have alignment and size one and accept every bit
+    // pattern. The unique borrow and its length/lifetime are unchanged.
+    unsafe { std::slice::from_raw_parts_mut(bytes.as_mut_ptr().cast(), bytes.len()) }
+}
+
+fn buffer(len: usize) -> Result<Vec<u8>, i32> {
+    let mut v = Vec::new();
+    v.try_reserve_exact(len).map_err(|_| LIMIT)?;
+    v.resize(len, 0);
+    Ok(v)
+}
+
+extern "system" fn execute(env: JNIEnv, _: JClass, input: JByteArray, output: JByteArray) -> i32 {
+    guarded(|| {
+        if input.is_null()
+            || output.is_null()
+            || env.is_same_object(&input, &output).map_err(|_| INTERNAL)?
+        {
+            return Err(INVALID);
+        }
+        let n = env.get_array_length(&input).map_err(|_| INTERNAL)? as usize;
+        let m = env.get_array_length(&output).map_err(|_| INTERNAL)? as usize;
+        if n > HEADER + MAX * INPUT || m > HEADER + MAX * OUTPUT {
+            return Err(LIMIT);
+        }
+        if n < HEADER || m < HEADER {
+            return Err(INVALID);
+        }
+        let mut src = buffer(n)?;
+        env.get_byte_array_region(&input, 0, signed(&mut src))
+            .map_err(|_| INTERNAL)?;
+        let mut dst = buffer(m)?;
+        transform(&src, &mut dst)?;
+        env.set_byte_array_region(&output, 0, signed(&mut dst))
+            .map_err(|_| INTERNAL)?;
+        Ok(m as i32)
+    })
+}
+
+fn header(rows: usize, stride: usize, kind: u32) -> [u32; 13] {
+    [
+        0x314b4159,
+        1,
+        1,
+        0,
+        (rows * stride) as u32,
+        rows as u32,
+        1,
+        1,
+        1,
+        kind,
+        HEADER as u32,
+        stride as u32,
+        rows as u32,
+    ]
+}
+
+fn transform(src: &[u8], dst: &mut [u8]) -> Result<(), i32> {
+    if src.len() < HEADER {
+        return Err(INVALID);
+    }
+    let mut fields = [0; 13];
+    for (field, b) in fields.iter_mut().zip(src.chunks_exact(4)) {
+        *field = u32::from_le_bytes(b.try_into().unwrap());
+    }
+    let rows = fields[5] as usize;
+    if rows > MAX {
+        return Err(LIMIT);
+    }
+    if fields[1] != 1 || fields[2] != 1 || fields[7] != 1 || fields[8] != 1 {
+        return Err(-1);
+    }
+    if fields != header(rows, INPUT, 1)
+        || src.len() != HEADER + rows * INPUT
+        || dst.len() != HEADER + rows * OUTPUT
+    {
+        return Err(INVALID);
+    }
+    for (b, v) in dst.chunks_exact_mut(4).zip(header(rows, OUTPUT, 2)) {
+        b.copy_from_slice(&v.to_le_bytes());
+    }
+    for (input, output) in src[HEADER..]
+        .chunks_exact(INPUT)
+        .zip(dst[HEADER..].chunks_exact_mut(OUTPUT))
+    {
+        row(input, output)?;
+    }
+    Ok(())
+}
+
+fn row(_input: &[u8], _output: &mut [u8]) -> Result<(), i32> {
+    Err(-1)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn panic_is_local() {
+        assert_eq!(guarded(|| panic!("fixture")), INTERNAL);
+    }
+    #[test]
+    fn rejects_short() {
+        assert_eq!(transform(&[0; 51], &mut []), Err(INVALID));
+    }
+}
