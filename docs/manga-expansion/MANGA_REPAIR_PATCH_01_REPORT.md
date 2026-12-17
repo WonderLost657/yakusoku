@@ -51,3 +51,7 @@ Reproduce with the following commands from the project root.
 ./gradlew --offline --max-workers=3 :app:assembleDebug
 bash scripts/build-manga-fixture.sh
 ```
+
+## Native acceptance
+
+No physical phone was attached. The only listed device was a stopped API 37 emulator. The Device panel returned “Agent tools failed to start (exit code 1).” Its diagnostic directory contained no current daemon log. No native screenshot, third-party DEX execution or phone acceptance is claimed. Follow [section L](../design/cinematic-noir-evolution/PHYSICAL_DEVICE_ACCEPTANCE.md).
