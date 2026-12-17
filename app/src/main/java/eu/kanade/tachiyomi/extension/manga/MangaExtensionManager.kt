@@ -301,7 +301,9 @@ internal fun validArchive(
     repo: ExtensionRepo,
 ): Boolean {
     val signer = MangaExtensionLoader.signer(archive) ?: return false
-    return MangaExtensionLoader.compatible(archive) && archive.packageName == extension.pkgName &&
+    val check = MangaExtensionLoader.inspectCompatibility(archive) as? MangaExtensionLoader.CompatibilityCheck.Compatible
+        ?: return false
+    return check.libVersion == extension.libVersion && archive.packageName == extension.pkgName &&
         archive.versionName == extension.versionName && PackageInfoCompat.getLongVersionCode(archive) == extension.versionCode &&
         repo.baseUrl == extension.repoUrl && signer.equals(repo.signingKeyFingerprint, ignoreCase = true) &&
         (existing == null || existing.packageName == archive.packageName &&

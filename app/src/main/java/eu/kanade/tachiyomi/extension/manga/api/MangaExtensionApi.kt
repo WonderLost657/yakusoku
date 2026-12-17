@@ -206,8 +206,12 @@ internal class MangaExtensionApi(
         val accepted = mutableListOf<MangaExtension.Available>()
 
         for (ext in list.extensions) {
-            val libVersion = ext.extensionLib.trim().toDoubleOrNull()
-            if (libVersion == null || !MangaExtensionLoader.supportsLibraryVersion(libVersion)) {
+            val libVersion = MangaExtensionLoader.parseLibrary(ext.extensionLib.trim())
+            if (libVersion == null) {
+                malformed++
+                continue
+            }
+            if (!MangaExtensionLoader.supportsLibraryVersion(libVersion)) {
                 unsupportedApi++
                 continue
             }

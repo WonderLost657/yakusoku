@@ -80,14 +80,17 @@ internal object MangaExtensionLoader {
     internal fun parseVersionNameLib(version: String?): Double? {
         val raw = version?.trim()?.takeIf { it.isNotEmpty() } ?: return null
         val match = VERSION_NAME_REGEX.matchEntire(raw) ?: return null
-        return match.groupValues[1].toDoubleOrNull()
+        return parseLibrary(match.groupValues[1])
     }
+
+    internal fun parseLibrary(raw: String): Double? = EXTENSION_LIB_REGEX.matchEntire(raw)?.value
+        ?.toDoubleOrNull()?.takeIf { it.toString() == raw }
 
     internal fun resolveLibVersion(metadata: Bundle?, versionName: String?): LibVersionCheck {
         val metaRaw = metadata?.get(METADATA_EXTENSION_LIB)?.toString()?.trim()
         if (!metaRaw.isNullOrEmpty()) {
-            val parsedMeta = EXTENSION_LIB_REGEX.matchEntire(metaRaw)?.value?.toDoubleOrNull()
-                ?: return LibVersionCheck.Malformed("Malformed $METADATA_EXTENSION_LIB metadata: $metaRaw")
+            val parsedMeta = parseLibrary(metaRaw)
+                ?: return LibVersionCheck.Malformed("Malformed $METADATA_EXTENSION_LIB metadata")
             return if (supportsLibraryVersion(parsedMeta)) {
                 LibVersionCheck.Supported(parsedMeta)
             } else {
@@ -99,7 +102,7 @@ internal object MangaExtensionLoader {
             return LibVersionCheck.Malformed("Missing package versionName.")
         }
         val parsedVersion = parseVersionNameLib(versionName)
-            ?: return LibVersionCheck.Malformed("Malformed extension versionName: $versionName")
+            ?: return LibVersionCheck.Malformed("Malformed extension versionName")
         return if (supportsLibraryVersion(parsedVersion)) {
             LibVersionCheck.Supported(parsedVersion)
         } else {
@@ -117,7 +120,7 @@ internal object MangaExtensionLoader {
         }
         val nsfwValue = if (hasNsfw) {
             when (val raw = metadata.get(METADATA_NSFW)) {
-                is Number -> raw.toInt()
+                is Int -> raw
                 is String -> raw.trim().toIntOrNull()
                 else -> null
             } ?: return MangaLoadFailure.MissingRequiredMetadata("Invalid $METADATA_NSFW metadata format.")
@@ -126,7 +129,7 @@ internal object MangaExtensionLoader {
         }
         val contentWarningValue = if (hasContentWarning) {
             when (val raw = metadata.get(METADATA_CONTENT_WARNING)) {
-                is Number -> raw.toInt()
+                is Int -> raw
                 is String -> raw.trim().toIntOrNull()
                 else -> null
             } ?: return MangaLoadFailure.MissingRequiredMetadata("Invalid $METADATA_CONTENT_WARNING metadata format.")
@@ -134,7 +137,7 @@ internal object MangaExtensionLoader {
             0
         }
 
-        if (nsfwValue != 0 || contentWarningValue > 0) {
+        if (nsfwValue != 0 || contentWarningValue != 0) {
             return MangaLoadFailure.ContentRestriction(
                 "Blocked by content restriction (mature or mixed-content manga extensions are not permitted).",
             )

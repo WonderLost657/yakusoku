@@ -97,7 +97,7 @@ class MangaExtensionTest {
         assertEquals(1.4, loader.apiVersion("1.4.31"))
         assertEquals(1.5, loader.apiVersion("1.5.1"))
         assertEquals(1.6, loader.apiVersion("1.6.7"))
-        listOf("1.3.0", "1.7.0", "14.0.1", "1.4", "NaN.1", "1.45.1", null).forEach {
+        listOf("1.3.0", "1.7.0", "14.0.1", "1.4", "NaN.1", "1.45.1", "1.60.2", null).forEach {
             assertNull(loader.apiVersion(it))
         }
         assertTrue(loader.compatible(info()))
@@ -300,6 +300,7 @@ class MangaExtensionTest {
         assertFalse(validArchive(info(key = 2), null, item, repo))
         assertFalse(validArchive(info(), null, item.copy(pkgName = "wrong"), repo))
         assertFalse(validArchive(info(), null, item.copy(versionCode = 9), repo))
+        assertFalse(validArchive(info(), null, item.copy(libVersion = 1.6), repo))
     }
 
     @Test fun discoversUntrustedPackageAndHandlesRemoval() = runBlocking {
