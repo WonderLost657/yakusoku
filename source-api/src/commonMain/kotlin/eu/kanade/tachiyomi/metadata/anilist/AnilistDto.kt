@@ -66,19 +66,52 @@ data class AnilistMediaDataDto(
 data class AnilistMediaDto(
     val id: Int,
     val idMal: Int? = null,
+    val type: String? = null,
     val title: AnilistTitleDto? = null,
     val synonyms: List<String>? = null,
     val description: String? = null,
     val status: String? = null,
     val episodes: Int? = null,
+    val chapters: Int? = null,
+    val volumes: Int? = null,
     val seasonYear: Int? = null,
+    val countryOfOrigin: String? = null,
+    val isAdult: Boolean? = null,
+    val popularity: Int? = null,
+    val trending: Int? = null,
     val coverImage: AnilistCoverImageDto? = null,
     val bannerImage: String? = null,
     val genres: List<String>? = null,
+    val tags: List<AnilistTagDto>? = null,
+    val staff: AnilistStaffConnectionDto? = null,
     val format: String? = null,
     val averageScore: Int? = null,
     val startDate: AnilistDateDto? = null,
     val relations: AnilistRelationConnectionDto? = null,
+)
+
+@Serializable
+data class AnilistStaffConnectionDto(
+    val edges: List<AnilistStaffEdgeDto>? = null,
+)
+
+@Serializable
+data class AnilistStaffEdgeDto(
+    val role: String? = null,
+    val node: AnilistStaffNodeDto? = null,
+)
+
+@Serializable
+data class AnilistStaffNodeDto(
+    val id: Int,
+    val name: AnilistStaffNameDto? = null,
+)
+
+@Serializable
+data class AnilistStaffNameDto(
+    val full: String? = null,
+    val native: String? = null,
+    val userPreferred: String? = null,
 )
 
 @Serializable
@@ -94,10 +127,15 @@ data class AnilistRelationEdgeDto(
 
 @Serializable
 data class AnilistRelationNodeDto(
+    val isAdult: Boolean? = null,
     val id: Int,
+    val type: String? = null,
     val format: String? = null,
     val status: String? = null,
     val episodes: Int? = null,
+    val chapters: Int? = null,
+    val volumes: Int? = null,
+    val countryOfOrigin: String? = null,
     val title: AnilistTitleDto? = null,
     val startDate: AnilistDateDto? = null,
     val coverImage: AnilistCoverImageDto? = null,

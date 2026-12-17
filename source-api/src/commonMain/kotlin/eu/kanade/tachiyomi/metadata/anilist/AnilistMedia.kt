@@ -38,6 +38,15 @@ data class AnilistMedia(
     val averageScore: Int?,
     val relations: List<AnilistRelation> = emptyList(),
     val startDate: AnilistDateDto? = null,
+    val type: String? = null,
+    val chapters: Int? = null,
+    val volumes: Int? = null,
+    val countryOfOrigin: String? = null,
+    val popularity: Int? = null,
+    val trending: Int? = null,
+    val isAdult: Boolean = false,
+    val staff: List<AnilistStaffCredit> = emptyList(),
+    val tags: List<AnilistContentTag> = emptyList(),
 ) : Serializable {
 
     /**
@@ -56,6 +65,41 @@ data class AnilistMedia(
     }
 }
 
+data class AnilistStaffCredit(
+    val id: Int,
+    val name: String,
+    val role: String?,
+) : Serializable
+
+enum class MangaRegionalClassification {
+    MANGA,
+    MANHWA,
+    MANHUA,
+    UNCLASSIFIED,
+}
+
+/**
+ * Excludes light/web novels from ordinary comic discovery unless explicitly included.
+ */
+fun AnilistMedia.isComicWork(): Boolean {
+    val fmt = format?.uppercase() ?: return true
+    return fmt != "NOVEL"
+}
+
+/**
+ * Maps AniList format and countryOfOrigin without fabricating origin from artwork or title text.
+ */
+fun AnilistMedia.regionalClassification(): MangaRegionalClassification {
+    val fmt = format?.uppercase()
+    if (fmt !in setOf("MANGA", "ONE_SHOT")) return MangaRegionalClassification.UNCLASSIFIED
+    return when (countryOfOrigin?.uppercase()) {
+        "JP" -> MangaRegionalClassification.MANGA
+        "KR" -> MangaRegionalClassification.MANHWA
+        "CN" -> MangaRegionalClassification.MANHUA
+        else -> MangaRegionalClassification.UNCLASSIFIED
+    }
+}
+
 data class AnilistRelation(
     val id: Int,
     val relationType: String,
@@ -68,6 +112,10 @@ data class AnilistRelation(
     val startDate: AnilistDateDto? = null,
     val coverImageUrl: String? = null,
     val bannerImageUrl: String? = null,
+    val type: String? = null,
+    val chapters: Int? = null,
+    val volumes: Int? = null,
+    val countryOfOrigin: String? = null,
 ) : Serializable
 
 fun AnilistMediaDto.toDomain(): AnilistMedia {
@@ -92,6 +140,7 @@ fun AnilistMediaDto.toDomain(): AnilistMedia {
 
     val domainRelations = relations?.edges?.mapNotNull { edge ->
         val node = edge.node ?: return@mapNotNull null
+        if (type == "MANGA" && node.isAdult != false) return@mapNotNull null
         val relType = edge.relationType ?: return@mapNotNull null
         val relTitle = node.title?.english
             ?: node.title?.romaji
@@ -124,8 +173,38 @@ fun AnilistMediaDto.toDomain(): AnilistMedia {
             startDate = node.startDate,
             coverImageUrl = nodeCover,
             bannerImageUrl = node.bannerImage,
+            type = node.type,
+            chapters = node.chapters,
+            volumes = node.volumes,
+            countryOfOrigin = node.countryOfOrigin,
         )
     }.orEmpty()
+
+    val domainStaff = staff?.edges.orEmpty().mapNotNull { edge ->
+        val node = edge.node ?: return@mapNotNull null
+        val staffName = node.name?.full?.takeIf { it.isNotBlank() }
+            ?: node.name?.userPreferred?.takeIf { it.isNotBlank() }
+            ?: node.name?.native?.takeIf { it.isNotBlank() }
+            ?: return@mapNotNull null
+        AnilistStaffCredit(
+            id = node.id,
+            name = staffName,
+            role = edge.role,
+        )
+    }
+
+    val domainTags = tags.orEmpty()
+        .filter { it.isGeneralSpoiler != true && it.isMediaSpoiler != true }
+        .map {
+            AnilistContentTag(
+                name = it.name,
+                category = it.category,
+                rank = it.rank,
+                isGeneralSpoiler = false,
+                isMediaSpoiler = false,
+                isAdult = it.isAdult == true,
+            )
+        }
 
     return AnilistMedia(
         id = id,
@@ -146,6 +225,15 @@ fun AnilistMediaDto.toDomain(): AnilistMedia {
         averageScore = averageScore,
         relations = domainRelations,
         startDate = startDate,
+        type = type,
+        chapters = chapters,
+        volumes = volumes,
+        countryOfOrigin = countryOfOrigin,
+        popularity = popularity,
+        trending = trending,
+        isAdult = isAdult == true,
+        staff = domainStaff,
+        tags = domainTags,
     )
 }
 

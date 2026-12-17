@@ -116,6 +116,7 @@ data object MangaLibraryTab : Tab {
                     page = screenModel.activeCategoryIndex,
                 )
                 val tabVisible = state.showCategoryTabs && state.categories.size > 1
+                androidx.compose.foundation.layout.Column {
                 LibraryToolbar(
                     hasActiveFilters = state.hasActiveFilters,
                     selectedCount = state.selection.size,
@@ -159,6 +160,8 @@ data object MangaLibraryTab : Tab {
                         }
                     },
                 )
+                eu.kanade.tachiyomi.ui.discovery.manga.SavedCatalogueLink()
+                }
             },
             bottomBar = {
                 LibraryBottomActionMenu(

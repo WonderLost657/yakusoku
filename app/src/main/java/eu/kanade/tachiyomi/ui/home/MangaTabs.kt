@@ -18,6 +18,12 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.produceState
+import eu.kanade.tachiyomi.ui.discovery.manga.*
+import eu.kanade.presentation.home.AnimeContentRail
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.CancellationException
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
@@ -46,7 +52,6 @@ import eu.kanade.presentation.theme.cinematicMotionEnabled
 import eu.kanade.presentation.util.Tab
 import eu.kanade.tachiyomi.ui.browse.anime.extension.ExtensionHubScreen
 import eu.kanade.tachiyomi.ui.browse.manga.source.browse.BrowseMangaSourceScreen
-import eu.kanade.tachiyomi.ui.browse.manga.source.globalsearch.GlobalMangaSearchScreen
 import eu.kanade.tachiyomi.ui.browse.manga.source.mangaSourcesTab
 import eu.kanade.tachiyomi.ui.discovery.DiscoveryTab
 import eu.kanade.tachiyomi.ui.entries.manga.MangaScreen
@@ -109,8 +114,22 @@ internal data object MangaHomeTab : Tab {
             Modifier.fillMaxWidth()
         }
 
-        val featuredItem = state.featuredItem
-        val hasFeatured = featuredItem != null
+        val catalogue by produceState(MangaExploreFeed(), state.isRefreshing) {
+            if (!state.isRefreshing) {
+                try {
+                    value = withContext(Dispatchers.IO) { MangaCatalogRepository.SHARED_INSTANCE.getExploreFeed() }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    // Local shelves remain available offline.
+                }
+            }
+        }
+        val openCatalogue: (HomeMediaItem) -> Unit = { item ->
+            item.anilistId?.let { navigator.push(CatalogueDetails(it)) }
+        }
+        val featuredItem = state.featuredItem.takeIf { catalogue.featured == null || state.continueReading.isNotEmpty() }
+        val hasFeatured = featuredItem != null || catalogue.featured != null
         val headerOpaque by remember(scrollState, hasFeatured) {
             derivedStateOf {
                 !hasFeatured || scrollState.firstVisibleItemIndex > 0 || scrollState.firstVisibleItemScrollOffset > 140
@@ -155,6 +174,11 @@ internal data object MangaHomeTab : Tab {
                         bottom = 24.dp,
                     ),
                 ) {
+                    if (featuredItem == null) {
+                        catalogue.featured?.let { media ->
+                            item(key = "catalogue_featured") { CatalogueHero(media, openCatalogue) }
+                        }
+                    }
                     if (featuredItem != null) {
                         item(key = "manga_hero") {
                             val matchingContinue = state.continueReading.firstOrNull {
@@ -224,6 +248,11 @@ internal data object MangaHomeTab : Tab {
 
                     item(key = "reading_matches") { MangaMatches(screenModel, "Home", constrainedModifier) }
 
+                    if (catalogue.trending.isNotEmpty()) {
+                        item(key = "catalogue_trending") {
+                            AnimeContentRail("Trending on AniList", catalogue.trending.map { it.toMangaHomeItem() }, openCatalogue)
+                        }
+                    }
                     if (state.popular.isNotEmpty()) {
                         val primaryPopularSourceId = state.sourceCollections.firstOrNull { it.popularItems.isNotEmpty() }?.sourceId
                         item(key = "manga_popular") {
@@ -360,7 +389,7 @@ internal data object MangaHomeTab : Tab {
             }
 
             HomeHeader(
-                onSearch = { navigator.push(GlobalMangaSearchScreen()) },
+                onSearch = openExplore,
                 solidBackground = headerOpaque,
             )
         }
@@ -374,12 +403,20 @@ internal data object MangaExploreTab : Tab {
     @Composable
     override fun Content() {
         val context = LocalContext.current
+        val navigator = LocalNavigator.currentOrThrow
+        MangaExplore { navigator.push(MangaSources()) }
+        LaunchedEffect(Unit) { (context as? MainActivity)?.ready = true }
+    }
+}
+
+private class MangaSources : eu.kanade.presentation.util.Screen() {
+    @Composable
+    override fun Content() {
         TabbedScreen(
             AYMR.strings.label_manga_sources,
             persistentListOf(mangaSourcesTab()),
             useScreenHeadingTitle = true,
         )
-        LaunchedEffect(Unit) { (context as? MainActivity)?.ready = true }
     }
 }
 

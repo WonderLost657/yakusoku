@@ -1,0 +1,253 @@
+package eu.kanade.tachiyomi.ui.discovery.manga
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.unit.dp
+import cafe.adriel.voyager.navigator.LocalNavigator
+import cafe.adriel.voyager.navigator.currentOrThrow
+import coil3.compose.AsyncImage
+import eu.kanade.domain.base.BasePreferences
+import eu.kanade.domain.entries.manga.model.toDomainManga
+import eu.kanade.domain.source.service.SourcePreferences
+import eu.kanade.presentation.components.AppBar
+import eu.kanade.presentation.theme.CinematicTokens
+import eu.kanade.presentation.util.Screen
+import eu.kanade.tachiyomi.data.reading.ReadingStore
+import eu.kanade.tachiyomi.extension.manga.MangaExtensionManager
+import eu.kanade.tachiyomi.metadata.anilist.AnilistMedia
+import eu.kanade.tachiyomi.source.CatalogueSource
+import eu.kanade.tachiyomi.source.model.SManga
+import eu.kanade.tachiyomi.ui.browse.anime.extension.ExtensionHubScreen
+import eu.kanade.tachiyomi.ui.entries.manga.CanonicalMangaMatcher
+import eu.kanade.tachiyomi.ui.entries.manga.MangaAdaptiveSourceSelector
+import eu.kanade.tachiyomi.ui.entries.manga.MangaScreen
+import kotlinx.coroutines.*
+import tachiyomi.domain.entries.manga.interactor.NetworkToLocalManga
+import tachiyomi.domain.entries.manga.model.Manga
+import tachiyomi.presentation.core.components.material.Scaffold
+import uy.kohesive.injekt.Injekt
+import uy.kohesive.injekt.api.get
+
+internal class SavedCatalogue : Screen() {
+    @Composable
+    override fun Content() {
+        val navigator = LocalNavigator.currentOrThrow
+        val saved by remember { Injekt.get<SourcePreferences>().savedMangaCatalogue().changes() }.collectAsState(emptySet())
+        Scaffold(topBar = { AppBar(title = "Saved catalogue titles", navigateUp = { navigator.pop() }) }) { padding ->
+            LazyColumn(Modifier.padding(padding).padding(horizontal = 16.dp)) {
+                item { Text("Saved on this device · No reading source required") }
+                items(saved.sortedBy { it.substringAfter(':') }) { entry ->
+                    val id = entry.substringBefore(':').toIntOrNull() ?: return@items
+                    TextButton(onClick = { navigator.push(CatalogueDetails(id)) }) { Text(entry.substringAfter(':')) }
+                }
+            }
+        }
+    }
+}
+
+internal class CatalogueDetails(private val id: Int) : Screen() {
+    @Composable
+    override fun Content() {
+        val navigator = LocalNavigator.currentOrThrow
+        val repository = MangaCatalogRepository.SHARED_INSTANCE
+        var retry by remember { mutableIntStateOf(0) }
+        var failed by remember { mutableStateOf(false) }
+        var work by remember(id) { mutableStateOf(repository.candidatePool.value.find { it.id == id }) }
+        LaunchedEffect(id, retry) {
+            if (work != null) return@LaunchedEffect
+            failed = false
+            try {
+                work = withContext(Dispatchers.IO) { repository.getDetails(id) }
+                failed = work == null
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                failed = true
+            }
+        }
+        Scaffold(
+            topBar = { AppBar(title = "Manga details", navigateUp = { navigator.pop() }) },
+            containerColor = CinematicTokens.Canvas,
+        ) { padding ->
+            LazyColumn(Modifier.padding(padding), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                val media = work
+                if (media == null) {
+                    item {
+                        if (failed) TextButton(onClick = { retry++ }) { Text("Metadata unavailable · Retry") }
+                        else LinearProgressIndicator(Modifier.fillMaxWidth())
+                    }
+                    return@LazyColumn
+                }
+                media.bannerImageUrl?.let { item { AsyncImage(it, null, Modifier.fillMaxWidth().height(160.dp), contentScale = ContentScale.Crop) } }
+                item {
+                    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                        AsyncImage(media.coverImageUrl, null, Modifier.width(112.dp).aspectRatio(0.7f), contentScale = ContentScale.Crop)
+                        Column {
+                            Text(media.preferredTitle, style = MaterialTheme.typography.headlineSmall)
+                            Text(listOfNotNull(media.toMangaHomeItem().format, media.format, media.countryOfOrigin,
+                                media.averageScore?.let { "$it%" }).distinct().joinToString(" · "))
+                            val bookmarks = remember { Injekt.get<SourcePreferences>().savedMangaCatalogue() }
+                            val saved by remember { bookmarks.changes() }.collectAsState(bookmarks.get())
+                            val existing = saved.find { it.startsWith("$id:") }
+                            TextButton(onClick = {
+                                if (Injekt.get<ReadingStore>().hasCurrentOwner()) {
+                                    bookmarks.set(if (existing == null) saved + "$id:${media.preferredTitle}" else saved - existing)
+                                }
+                            }) { Text(if (existing == null) "Save to Library" else "Remove saved title") }
+                        }
+                    }
+                }
+                item { ReadingSources(media) }
+                item {
+                    Text(media.genres.joinToString(" · "), color = CinematicTokens.AccentGoldText)
+                    media.staff.forEach { Text(listOfNotNull(it.role, it.name).joinToString(" · ")) }
+                }
+                media.description?.let { item { Text(it) } }
+                items(media.relations) { relation ->
+                    val label = "${relation.relationType.replace('_', ' ')} · ${relation.title}"
+                    if (relation.type == "MANGA" && relation.format != "NOVEL") {
+                        TextButton(onClick = { navigator.push(CatalogueDetails(relation.id)) }) { Text(label) }
+                    } else Text(label)
+                }
+            }
+        }
+    }
+}
+
+internal suspend fun matchCatalogueWork(media: AnilistMedia, source: CatalogueSource): SManga? {
+    val target = Manga.create().copy(
+        title = media.preferredTitle,
+        author = media.staff.filter { it.role?.contains("Story", true) == true }.joinToString { it.name },
+        artist = media.staff.filter { it.role?.contains("Art", true) == true }.joinToString { it.name },
+    )
+    val page = source.getSearchManga(1, target.title, source.getFilterList())
+    val match = CanonicalMangaMatcher.matchProvider(target, page.mangas, media.allTitles()) ?: return null
+    val url = match.url.takeIf { it.isNotBlank() } ?: return null
+    val details = source.getMangaUpdate(match, emptyList(), fetchDetails = true, fetchChapters = false).manga
+    if (!CanonicalMangaMatcher.verifyDetailsCompatible(target, details, media.allTitles())) return null
+    return details.apply { this.url = url }
+}
+
+@Composable
+private fun ReadingSources(media: AnilistMedia) {
+    val navigator = LocalNavigator.currentOrThrow
+    val manager = remember { Injekt.get<MangaExtensionManager>() }
+    val prefs = remember { Injekt.get<SourcePreferences>() }
+    val store = remember { Injekt.get<ReadingStore>() }
+    LaunchedEffect(manager) { manager.start() }
+    val installed by manager.installedExtensionsFlow.collectAsState()
+    val ready by manager.isInitialized.collectAsState()
+    val disabled by remember { prefs.disabledMangaSources().changes() }.collectAsState(prefs.disabledMangaSources().get())
+    val languages by remember { prefs.mangaLanguages().changes() }.collectAsState(prefs.mangaLanguages().get())
+    val automatic by remember { prefs.autoSelectPreferredMangaSource().changes() }.collectAsState(false)
+    val incognito by remember { Injekt.get<BasePreferences>().incognitoMode().changes() }.collectAsState(true)
+    val consent by remember { store.prefs.reading().changes() }.collectAsState(false)
+    val manual = remember { prefs.catalogueMangaSource(media.id) }
+    var choice by remember { mutableLongStateOf(manual.get()) }
+    val eligible = remember(installed, disabled, languages) {
+        MangaAdaptiveSourceSelector.eligibleSources(installed, disabled, languages, false).filterIsInstance<CatalogueSource>()
+    }
+    var attempt by remember { mutableIntStateOf(0) }
+    var expanded by remember { mutableStateOf(false) }
+    key(eligible, choice, automatic, incognito, consent, attempt) {
+        var result by remember { mutableStateOf<Pair<CatalogueSource, SManga>?>(null) }
+        var message by remember { mutableStateOf("Choose a reading source") }
+        var busy by remember { mutableStateOf(false) }
+        val scope = rememberCoroutineScope()
+        LaunchedEffect(Unit) {
+            if (eligible.isEmpty() || !store.hasCurrentOwner()) return@LaunchedEffect
+            busy = true
+            try {
+                val candidates = when {
+                    choice != -1L -> eligible.filter { it.id == choice }
+                    !automatic || incognito || !consent -> return@LaunchedEffect
+                    else -> MangaAdaptiveSourceSelector.rankCandidates(
+                        installed, store.successfulSourceUsageStats(), disabled, languages, false,
+                    ).mapNotNull { it.source as? CatalogueSource }.take(3)
+                }
+                message = if (candidates.isEmpty()) "Selected source unavailable" else "No unambiguous match"
+                for (source in candidates) {
+                    try {
+                        val match = withContext(Dispatchers.IO) { withTimeoutOrNull(8_000) { matchCatalogueWork(media, source) } }
+                        if (match != null) {
+                            result = source to match
+                            break
+                        }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        message = "Source lookup failed"
+                    }
+                }
+            } finally {
+                busy = false
+            }
+        }
+        Column {
+            Text("Reading sources", style = MaterialTheme.typography.titleMedium)
+            when {
+                !ready -> LinearProgressIndicator()
+                eligible.isEmpty() -> TextButton(onClick = { navigator.push(ExtensionHubScreen(true)) }) {
+                    Text("No eligible source · Extension Hub")
+                }
+                else -> {
+                    if (busy) LinearProgressIndicator()
+                    val found = result
+                    if (!busy && found == null) Text(message)
+                    if (found != null) {
+                        val (source, manga) = found
+                        Button(enabled = !busy, onClick = {
+                            busy = true
+                            scope.launch {
+                                try {
+                                    if (!store.hasCurrentOwner() || manager.getExtensionPackage(source.id) == null ||
+                                        source.id.toString() in prefs.disabledMangaSources().get()) return@launch
+                                    val local = Injekt.get<NetworkToLocalManga>().await(manga.toDomainManga(source.id))
+                                    ensureActive()
+                                    if (local.id > 0 && store.hasCurrentOwner()) navigator.push(MangaScreen(local.id, fromSource = true))
+                                } catch (e: CancellationException) {
+                                    throw e
+                                } catch (_: Exception) {
+                                    result = null
+                                    message = "Couldn’t open this source"
+                                } finally {
+                                    busy = false
+                                }
+                            }
+                        }) { Text("View chapters · ${source.name} (${source.lang})") }
+                    }
+                    TextButton(onClick = { expanded = true }) { Text("Choose source") }
+                    DropdownMenu(expanded, { expanded = false }) {
+                        if (choice != -1L) DropdownMenuItem(text = { Text("Clear manual choice") }, onClick = {
+                            manual.delete()
+                            choice = -1L
+                            expanded = false
+                        })
+                        eligible.forEach { source ->
+                            DropdownMenuItem(text = { Text("${source.name} · ${source.lang}") }, onClick = {
+                                choice = source.id
+                                attempt++
+                                if (!incognito) manual.set(choice)
+                                expanded = false
+                            })
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun SavedCatalogueLink() {
+    val navigator = LocalNavigator.currentOrThrow
+    val saved by remember { Injekt.get<SourcePreferences>().savedMangaCatalogue().changes() }.collectAsState(emptySet())
+    if (saved.isNotEmpty()) TextButton(onClick = { navigator.push(SavedCatalogue()) }) {
+        Text("Saved catalogue titles (${saved.size})")
+    }
+}

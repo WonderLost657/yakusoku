@@ -80,6 +80,9 @@ open class AnilistMetadataService(
     private val contentSenseCache = SimpleLruCache<Int, AnilistContentSenseDetails>(detailsCacheSize)
     private val curatedCache = SimpleLruCache<String, List<AnilistMedia>>(curatedCacheSize)
     private val scheduleCache = SimpleLruCache<String, List<AnilistAiringEpisode>>(scheduleCacheSize)
+    private val mangaSearchCache = SimpleLruCache<String, Pair<Long, List<AnilistMedia>>>(searchCacheSize)
+    private val mangaDetailsCache = SimpleLruCache<Int, AnilistMedia>(detailsCacheSize)
+    private val mangaCuratedCache = SimpleLruCache<String, Pair<Long, List<AnilistMedia>>>(curatedCacheSize)
 
     suspend fun getCuratedAnime(
         sort: List<String> = listOf("TRENDING_DESC", "POPULARITY_DESC"),
@@ -417,12 +420,234 @@ open class AnilistMetadataService(
         return detailsCache[id] != null
     }
 
+    fun isMangaSearchCached(
+        query: String,
+        genre: String? = null,
+        status: String? = null,
+        countryOfOrigin: String? = null,
+        includeNovels: Boolean = false,
+        includeAdult: Boolean = false,
+        page: Int = 1,
+        perPage: Int = 20,
+    ): Boolean {
+        val cacheKey = mangaSearchCacheKey(query, genre, status, countryOfOrigin, includeNovels, includeAdult, page, perPage)
+        return mangaSearchCache["$cacheKey:SEARCH_MATCH"] != null
+    }
+
+    fun isMangaCached(id: Int): Boolean {
+        return mangaDetailsCache[id] != null
+    }
+
     fun clearCache() {
         searchCache.clear()
         detailsCache.clear()
         contentSenseCache.clear()
         curatedCache.clear()
         scheduleCache.clear()
+        mangaSearchCache.clear()
+        mangaDetailsCache.clear()
+        mangaCuratedCache.clear()
+    }
+
+    open suspend fun getCuratedManga(
+        sort: List<String> = listOf("TRENDING_DESC", "POPULARITY_DESC"),
+        includeNovels: Boolean = false,
+        includeAdult: Boolean = false,
+        page: Int = 1,
+        perPage: Int = 20,
+    ): List<AnilistMedia> {
+        return getExploreManga(
+            sort = sort,
+            includeNovels = includeNovels,
+            includeAdult = includeAdult,
+            page = page,
+            perPage = perPage,
+        )
+    }
+
+    open suspend fun getExploreManga(
+        sort: List<String> = listOf("POPULARITY_DESC"),
+        genre: String? = null,
+        status: String? = null,
+        countryOfOrigin: String? = null,
+        includeNovels: Boolean = false,
+        includeAdult: Boolean = false,
+        page: Int = 1,
+        perPage: Int = 20,
+    ): List<AnilistMedia> {
+        val normGenre = genre?.trim()?.takeIf { it.isNotEmpty() }
+        val normStatus = status?.trim()?.uppercase()?.takeIf { it.isNotEmpty() }
+        val normCountry = countryOfOrigin?.trim()?.uppercase()?.takeIf { it.isNotEmpty() }
+        val cacheKey = "manga:explore:${sort.joinToString(",")}:$normGenre:$normStatus:$normCountry:$includeNovels:$includeAdult:$page:$perPage"
+        mangaCuratedCache[cacheKey]?.let { (time, items) -> if (System.currentTimeMillis() - time < 900_000) return items }
+
+        val variables = buildJsonObject {
+            put("sort", kotlinx.serialization.json.JsonArray(sort.map { JsonPrimitive(it) }))
+            if (normGenre != null) put("genre", JsonPrimitive(normGenre))
+            if (normStatus != null) put("status", JsonPrimitive(normStatus))
+            if (normCountry != null) put("countryOfOrigin", JsonPrimitive(normCountry))
+            if (!includeNovels) {
+                put("formatNotIn", kotlinx.serialization.json.JsonArray(listOf(JsonPrimitive("NOVEL"))))
+            }
+            if (!includeAdult) {
+                put("isAdult", JsonPrimitive(false))
+            }
+            put("page", JsonPrimitive(page))
+            put("perPage", JsonPrimitive(perPage))
+        }
+
+        val mediaList = executePageQuery(EXPLORE_MANGA_QUERY, variables)
+            .filter { (includeAdult || !it.isAdult) && (includeNovels || it.isComicWork()) }
+        mangaCuratedCache.put(cacheKey, System.currentTimeMillis() to mediaList)
+        mediaList.forEach { mangaDetailsCache.put(it.id, it) }
+        return mediaList
+    }
+
+    open suspend fun searchManga(
+        query: String,
+        genre: String? = null,
+        status: String? = null,
+        countryOfOrigin: String? = null,
+        includeNovels: Boolean = false,
+        includeAdult: Boolean = false,
+        page: Int = 1,
+        perPage: Int = 20,
+        sort: List<String> = listOf("SEARCH_MATCH"),
+    ): List<AnilistMedia> {
+        val cleanQuery = query.trim()
+        if (cleanQuery.isEmpty()) return emptyList()
+        val normGenre = genre?.trim()?.takeIf { it.isNotEmpty() }
+        val normStatus = status?.trim()?.uppercase()?.takeIf { it.isNotEmpty() }
+        val normCountry = countryOfOrigin?.trim()?.uppercase()?.takeIf { it.isNotEmpty() }
+        val cacheKey = mangaSearchCacheKey(cleanQuery, normGenre, normStatus, normCountry, includeNovels, includeAdult, page, perPage) + ":" + sort.joinToString(",")
+        mangaSearchCache[cacheKey]?.let { (time, items) -> if (System.currentTimeMillis() - time < 900_000) return items }
+
+        val variables = buildJsonObject {
+            put("sort", kotlinx.serialization.json.JsonArray(sort.map { JsonPrimitive(it) }))
+            put("search", JsonPrimitive(cleanQuery))
+            if (normGenre != null) put("genre", JsonPrimitive(normGenre))
+            if (normStatus != null) put("status", JsonPrimitive(normStatus))
+            if (normCountry != null) put("countryOfOrigin", JsonPrimitive(normCountry))
+            if (!includeNovels) {
+                put("formatNotIn", kotlinx.serialization.json.JsonArray(listOf(JsonPrimitive("NOVEL"))))
+            }
+            if (!includeAdult) {
+                put("isAdult", JsonPrimitive(false))
+            }
+            put("page", JsonPrimitive(page))
+            put("perPage", JsonPrimitive(perPage))
+        }
+
+        val mediaList = executePageQuery(SEARCH_MANGA_QUERY, variables)
+            .filter { (includeAdult || !it.isAdult) && (includeNovels || it.isComicWork()) }
+        mangaSearchCache.put(cacheKey, System.currentTimeMillis() to mediaList)
+        mediaList.forEach { mangaDetailsCache.put(it.id, it) }
+        return mediaList
+    }
+
+    open suspend fun getMangaById(id: Int, includeAdult: Boolean = false): AnilistMedia? {
+        if (id <= 0) return null
+        mangaDetailsCache[id]?.let { cached ->
+            return if (includeAdult || !cached.isAdult) cached else null
+        }
+
+        val variables = buildJsonObject {
+            put("id", JsonPrimitive(id))
+        }
+        val media = executeMediaQuery(MANGA_DETAILS_QUERY, variables) ?: return null
+        check(media.id == id) { "AniList manga response identity ${media.id} does not match requested ID $id" }
+        if (!includeAdult && media.isAdult) return null
+        mangaDetailsCache.put(id, media)
+        return media
+    }
+
+    private fun mangaSearchCacheKey(
+        query: String,
+        genre: String?,
+        status: String?,
+        countryOfOrigin: String?,
+        includeNovels: Boolean,
+        includeAdult: Boolean,
+        page: Int,
+        perPage: Int,
+    ): String {
+        return "manga:$query:$genre:$status:$countryOfOrigin:$includeNovels:$includeAdult:$page:$perPage"
+    }
+
+    private suspend fun executePageQuery(
+        query: String,
+        variables: kotlinx.serialization.json.JsonObject,
+    ): List<AnilistMedia> {
+        val requestPayload = AnilistGraphQLRequest(query = query, variables = variables)
+        val requestBody = json.encodeToString(AnilistGraphQLRequest.serializer(), requestPayload)
+            .toRequestBody(MEDIA_TYPE_JSON)
+        val request = POST(
+            url = apiUrl,
+            headers = headers.newBuilder()
+                .set("Content-Type", "application/json")
+                .set("Accept", "application/json")
+                .build(),
+            body = requestBody,
+        )
+        val response = client.newCall(request).await()
+        if (response.code == 429) {
+            val retryAfter = response.header("Retry-After")?.toLongOrNull()
+            response.close()
+            throw AnilistRateLimitException(retryAfterSeconds = retryAfter)
+        }
+        val bodyString = response.body.string()
+        if (!response.isSuccessful) {
+            val errorResponse = runCatching {
+                json.decodeFromString<AnilistPageResponse>(bodyString)
+            }.getOrNull()
+            if (!errorResponse?.errors.isNullOrEmpty()) {
+                throw AnilistGraphQLException(errorResponse.errors)
+            }
+            throw HttpException(response.code)
+        }
+        val pageResponse = json.decodeFromString<AnilistPageResponse>(bodyString)
+        if (!pageResponse.errors.isNullOrEmpty()) {
+            throw AnilistGraphQLException(pageResponse.errors)
+        }
+        return pageResponse.data?.Page?.media.orEmpty().filter { it.type == "MANGA" && it.isAdult != null }.map { it.toDomain() }
+    }
+
+    private suspend fun executeMediaQuery(
+        query: String,
+        variables: kotlinx.serialization.json.JsonObject,
+    ): AnilistMedia? {
+        val requestPayload = AnilistGraphQLRequest(query = query, variables = variables)
+        val requestBody = json.encodeToString(AnilistGraphQLRequest.serializer(), requestPayload)
+            .toRequestBody(MEDIA_TYPE_JSON)
+        val request = POST(
+            url = apiUrl,
+            headers = headers.newBuilder()
+                .set("Content-Type", "application/json")
+                .set("Accept", "application/json")
+                .build(),
+            body = requestBody,
+        )
+        val response = client.newCall(request).await()
+        if (response.code == 429) {
+            val retryAfter = response.header("Retry-After")?.toLongOrNull()
+            response.close()
+            throw AnilistRateLimitException(retryAfterSeconds = retryAfter)
+        }
+        val bodyString = response.body.string()
+        if (!response.isSuccessful) {
+            val errorResponse = runCatching {
+                json.decodeFromString<AnilistMediaResponse>(bodyString)
+            }.getOrNull()
+            if (!errorResponse?.errors.isNullOrEmpty()) {
+                throw AnilistGraphQLException(errorResponse.errors)
+            }
+            throw HttpException(response.code)
+        }
+        val mediaResponse = json.decodeFromString<AnilistMediaResponse>(bodyString)
+        if (!mediaResponse.errors.isNullOrEmpty()) {
+            throw AnilistGraphQLException(mediaResponse.errors)
+        }
+        return mediaResponse.data?.Media?.takeIf { it.type == "MANGA" && it.isAdult != null }?.toDomain()
     }
 
     open suspend fun getContentSenseDetailsById(id: Int): AnilistContentSenseDetails? {
@@ -737,6 +962,125 @@ query (${'$'}id: Int) {
         }
       }
     }
+  }
+}
+"""
+
+        private const val MANGA_SUMMARY_FIELDS = """
+      id
+      idMal
+      type
+      title {
+        romaji
+        english
+        native
+        userPreferred
+      }
+      synonyms
+      description(asHtml: false)
+      status
+      chapters
+      volumes
+      seasonYear
+      countryOfOrigin
+      isAdult
+      popularity
+      trending
+      coverImage {
+        extraLarge
+        large
+        medium
+      }
+      bannerImage
+      genres
+      format
+      averageScore
+      startDate {
+        year
+        month
+        day
+      }
+      tags {
+        id
+        name
+        category
+        rank
+        isGeneralSpoiler
+        isMediaSpoiler
+        isAdult
+      }
+      staff(sort: [RELEVANCE, ID], page: 1, perPage: 10) {
+        edges {
+          role
+          node {
+            id
+            name {
+              full
+              native
+              userPreferred
+            }
+          }
+        }
+      }
+      relations {
+        edges {
+          relationType(version: 2)
+          node {
+            id
+            type
+            isAdult
+            format
+            status
+            episodes
+            chapters
+            volumes
+            countryOfOrigin
+            startDate {
+              year
+              month
+              day
+            }
+            title {
+              romaji
+              english
+              native
+              userPreferred
+            }
+            coverImage {
+              extraLarge
+              large
+              medium
+            }
+            bannerImage
+          }
+        }
+      }
+        """
+
+        const val EXPLORE_MANGA_QUERY = """
+query (${'$'}sort: [MediaSort], ${'$'}page: Int, ${'$'}perPage: Int, ${'$'}genre: String, ${'$'}status: MediaStatus, ${'$'}countryOfOrigin: CountryCode, ${'$'}formatNotIn: [MediaFormat], ${'$'}isAdult: Boolean) {
+  Page(page: ${'$'}page, perPage: ${'$'}perPage) {
+    media(type: MANGA, sort: ${'$'}sort, genre: ${'$'}genre, status: ${'$'}status, countryOfOrigin: ${'$'}countryOfOrigin, format_not_in: ${'$'}formatNotIn, isAdult: ${'$'}isAdult) {
+$MANGA_SUMMARY_FIELDS
+    }
+  }
+}
+"""
+
+        const val SEARCH_MANGA_QUERY = """
+query (${'$'}sort: [MediaSort], ${'$'}search: String, ${'$'}page: Int, ${'$'}perPage: Int, ${'$'}genre: String, ${'$'}status: MediaStatus, ${'$'}countryOfOrigin: CountryCode, ${'$'}formatNotIn: [MediaFormat], ${'$'}isAdult: Boolean) {
+  Page(page: ${'$'}page, perPage: ${'$'}perPage) {
+    media(sort: ${'$'}sort, search: ${'$'}search, type: MANGA, genre: ${'$'}genre, status: ${'$'}status, countryOfOrigin: ${'$'}countryOfOrigin, format_not_in: ${'$'}formatNotIn, isAdult: ${'$'}isAdult) {
+$MANGA_SUMMARY_FIELDS
+    }
+  }
+}
+"""
+
+        const val MANGA_DETAILS_QUERY = """
+query (${'$'}id: Int) {
+  Media(id: ${'$'}id, type: MANGA) {
+$MANGA_SUMMARY_FIELDS
   }
 }
 """

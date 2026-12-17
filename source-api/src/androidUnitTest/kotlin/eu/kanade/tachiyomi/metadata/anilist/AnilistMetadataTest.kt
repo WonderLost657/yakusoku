@@ -740,6 +740,131 @@ class AnilistMetadataTest {
         verify(exactly = 2) { mockClient.newCall(any()) }
     }
 
+    @Test
+    fun `manga explore queries MediaType MANGA excludes novels and preserves unknown counts`() = runBlocking {
+        val payload = """
+        {
+          "data": {
+            "Page": {
+              "media": [
+                {
+                  "id": 30002,
+                  "type": "MANGA",
+                  "format": "MANGA",
+                  "countryOfOrigin": "JP",
+                  "status": "HIATUS",
+                  "chapters": 374,
+                  "volumes": 42,
+                  "popularity": 250000,
+                  "trending": 45,
+                  "isAdult": false,
+                  "averageScore": 93,
+                  "genres": ["Action", "Adventure", "Dark Fantasy"],
+                  "tags": [
+                    {"name": "Swordplay", "category": "Theme", "rank": 90, "isGeneralSpoiler": false, "isMediaSpoiler": false, "isAdult": false},
+                    {"name": "Spoiler Plot", "category": "Theme", "rank": 50, "isGeneralSpoiler": false, "isMediaSpoiler": true, "isAdult": false}
+                  ],
+                  "staff": {
+                    "edges": [
+                      {"role": "Story & Art", "node": {"id": 1868, "name": {"full": "Kentaro Miura"}}}
+                    ]
+                  },
+                  "title": {"romaji": "Berserk", "english": "Berserk", "native": "ベルセルク"}
+                },
+                {
+                  "id": 105398,
+                  "type": "MANGA",
+                  "format": "MANGA",
+                  "countryOfOrigin": "KR",
+                  "status": "FINISHED",
+                  "chapters": 200,
+                  "isAdult": false,
+                  "title": {"romaji": "Na Honjaman Level Up", "english": "Solo Leveling"}
+                },
+                {
+                  "id": 99001,
+                  "type": "MANGA",
+                  "format": "NOVEL",
+                  "countryOfOrigin": "JP",
+                  "isAdult": false,
+                  "title": {"english": "Excluded Novel Entry"}
+                },
+                {
+                  "id": 99002,
+                  "type": "MANGA",
+                  "format": "MANGA",
+                  "countryOfOrigin": "CN",
+                  "status": "RELEASING",
+                  "isAdult": false,
+                  "title": {"english": "Manhua Unknown Counts"}
+                },
+                {
+                  "id": 99003,
+                  "type": "MANGA",
+                  "format": "MANGA",
+                  "isAdult": true,
+                  "title": {"english": "Blocked Adult Entry"}
+                }
+              ]
+            }
+          }
+        }
+        """.trimIndent()
+        mockResponse(payload)
+
+        val results = service.getExploreManga(
+            sort = listOf("TRENDING_DESC"),
+            genre = "Action",
+            status = "RELEASING",
+            countryOfOrigin = "KR",
+        )
+        // Novel and adult entries filtered out even if upstream payload returns them; unknown counts preserved as null.
+        assertEquals(3, results.size)
+        val berserk = results[0]
+        assertEquals("MANGA", berserk.type)
+        assertEquals(MangaRegionalClassification.MANGA, berserk.regionalClassification())
+        assertEquals(374, berserk.chapters)
+        assertEquals(42, berserk.volumes)
+        assertEquals("Kentaro Miura", berserk.staff.single().name)
+        assertEquals(listOf("Swordplay"), berserk.tags.map { it.name })
+
+        val soloLeveling = results[1]
+        assertEquals(MangaRegionalClassification.MANHWA, soloLeveling.regionalClassification())
+        assertNull(soloLeveling.volumes)
+
+        val manhua = results[2]
+        assertEquals(MangaRegionalClassification.MANHUA, manhua.regionalClassification())
+        assertNull(manhua.chapters)
+        assertNull(manhua.volumes)
+
+        val unclassified = berserk.copy(countryOfOrigin = null, format = "ONE_SHOT")
+        assertEquals(MangaRegionalClassification.UNCLASSIFIED, unclassified.regionalClassification())
+
+        // Cached second call does not hit network again.
+        val cached = service.getExploreManga(
+            sort = listOf("TRENDING_DESC"),
+            genre = "Action",
+            status = "RELEASING",
+            countryOfOrigin = "KR",
+        )
+        assertEquals(results, cached)
+        verify(exactly = 1) { mockClient.newCall(any()) }
+    }
+
+    @Test
+    fun `searchManga and getMangaById keep separate cache from anime and block adult details`() = runBlocking {
+        mockResponse("""{"data":{"Page":{"media":[{"id":269,"type":"MANGA","format":"MANGA","countryOfOrigin":"JP","chapters":686,"isAdult":false,"title":{"english":"Bleach Manga"}}]}}}""")
+        val found = service.searchManga("Bleach")
+        assertEquals(1, found.size)
+        assertTrue(service.isMangaSearchCached("Bleach"))
+        assertTrue(service.isMangaCached(269))
+        // Anime cache must remain independent.
+        assertFalse(service.isMediaCached(269))
+
+        mockResponse("""{"data":{"Media":{"id":8888,"type":"MANGA","isAdult":true,"title":{"english":"Adult Work"}}}}""")
+        assertNull(service.getMangaById(8888, includeAdult = false))
+    }
+
     companion object {
         private const val BLEACH_SEARCH_JSON = """
 {
