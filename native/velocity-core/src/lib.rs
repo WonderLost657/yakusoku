@@ -21,3 +21,24 @@ pub fn normalize(weights: &[f64], result: &mut [f32]) -> bool {
     }
     true
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn pair_and_limits() {
+        let pair: Vec<f64> = include_str!("../../fixtures/pair.txt")
+            .split_whitespace()
+            .map(|s| s.parse().unwrap())
+            .collect();
+        let mut out = [0.0; 2];
+        assert!(normalize(&pair[..2], &mut out));
+        assert_eq!(out, [pair[2] as f32, pair[3] as f32]);
+        assert!(normalize(&[], &mut []));
+        assert!(normalize(&[1.0; 24], &mut [0.0; 24]));
+        assert!(!normalize(&[1.0; 25], &mut [0.0; 25]));
+        for value in [0.0, -1.0, 1.01, f64::NAN, f64::INFINITY, f64::MIN_POSITIVE] {
+            assert!(!normalize(&[value], &mut [0.0]));
+        }
+    }
+}

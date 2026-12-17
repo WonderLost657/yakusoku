@@ -122,8 +122,8 @@ fn transform(src: &[u8], dst: &mut [u8]) -> Result<(), i32> {
         return Err(INVALID);
     }
     let mut fields = [0; 13];
-    for (field, b) in fields.iter_mut().zip(src.chunks_exact(4)) {
-        *field = u32::from_le_bytes(b.try_into().unwrap());
+    for (field, b) in fields.iter_mut().zip(src.as_chunks::<4>().0.iter()) {
+        *field = u32::from_le_bytes(*b);
     }
     let rows = fields[5] as usize;
     if rows > MAX {
@@ -138,12 +138,19 @@ fn transform(src: &[u8], dst: &mut [u8]) -> Result<(), i32> {
     {
         return Err(INVALID);
     }
-    for (b, v) in dst.chunks_exact_mut(4).zip(header(rows, OUTPUT, 2)) {
+    for (b, v) in dst
+        .as_chunks_mut::<4>()
+        .0
+        .iter_mut()
+        .zip(header(rows, OUTPUT, 2))
+    {
         b.copy_from_slice(&v.to_le_bytes());
     }
     for (input, output) in src[HEADER..]
-        .chunks_exact(INPUT)
-        .zip(dst[HEADER..].chunks_exact_mut(OUTPUT))
+        .as_chunks::<INPUT>()
+        .0
+        .iter()
+        .zip(dst[HEADER..].as_chunks_mut::<OUTPUT>().0.iter_mut())
     {
         row(input, output)?;
     }
@@ -157,14 +164,17 @@ fn row(input: &[u8], output: &mut [u8]) -> Result<(), i32> {
     }
     let mut weights = [0.0; 24];
     let mut values = [0.0; 24];
-    for (weight, b) in weights[..count].iter_mut().zip(input[4..].chunks_exact(8)) {
-        *weight = f64::from_le_bytes(b.try_into().unwrap());
+    for (weight, b) in weights[..count]
+        .iter_mut()
+        .zip(input[4..].as_chunks::<8>().0.iter())
+    {
+        *weight = f64::from_le_bytes(*b);
     }
     if !velocity_core::normalize(&weights[..count], &mut values[..count]) {
         return Err(INVALID);
     }
     output[..4].copy_from_slice(&input[..4]);
-    for (b, v) in output[4..].chunks_exact_mut(4).zip(values) {
+    for (b, v) in output[4..].as_chunks_mut::<4>().0.iter_mut().zip(values) {
         b.copy_from_slice(&v.to_le_bytes());
     }
     Ok(())
@@ -180,5 +190,35 @@ mod tests {
     #[test]
     fn rejects_short() {
         assert_eq!(transform(&[0; 51], &mut []), Err(INVALID));
+    }
+    #[test]
+    fn canonical_frame_only() {
+        let mut src = vec![0; HEADER + INPUT];
+        for (b, n) in src
+            .as_chunks_mut::<4>()
+            .0
+            .iter_mut()
+            .zip(header(1, INPUT, 1))
+        {
+            b.copy_from_slice(&n.to_le_bytes());
+        }
+        src[HEADER] = 1;
+        src[HEADER + 4..HEADER + 12].copy_from_slice(&1f64.to_le_bytes());
+        let mut dst = [0; HEADER + OUTPUT];
+        assert_eq!(transform(&src, &mut dst), Ok(()));
+        assert_eq!(&dst[HEADER + 4..HEADER + 8], &1f32.to_le_bytes());
+        for i in 0..src.len() {
+            assert!(transform(&src[..i], &mut dst).is_err());
+        }
+        for i in 0..HEADER {
+            src[i] ^= 255;
+            assert!(transform(&src, &mut dst).is_err());
+            src[i] ^= 255;
+        }
+        assert!(transform(&src, &mut dst[1..]).is_err());
+        src[HEADER] = 255;
+        assert!(transform(&src, &mut dst).is_err());
+        src[HEADER] = 0;
+        assert!(transform(&src, &mut dst).is_err());
     }
 }

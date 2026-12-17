@@ -411,3 +411,20 @@ if (providers.gradleProperty("velocityNative").orNull?.toBooleanStrict() == true
         }
     }
 }
+
+if (providers.gradleProperty("velocityHost").orNull?.toBooleanStrict() == true) {
+    android.sourceSets["test"].java.srcDir("src/velocityTest/java")
+    android.sourceSets["test"].resources.srcDir(velocity.resolve("fixtures"))
+    val host = tasks.register<Exec>("buildVelocityHost") {
+        workingDir(velocity)
+        commandLine("cargo", "build", "--release", "--locked", "--offline")
+    }
+    tasks.withType<Test>().configureEach {
+        dependsOn(host)
+        systemProperty("java.library.path", velocity.resolve("target/release").absolutePath)
+    }
+}
+if (providers.gradleProperty("velocityNative").orNull?.toBooleanStrict() == true) {
+    android.sourceSets["androidTest"].java.srcDir("src/velocityTest/java")
+    android.sourceSets["androidTest"].resources.srcDir(velocity.resolve("fixtures"))
+}
