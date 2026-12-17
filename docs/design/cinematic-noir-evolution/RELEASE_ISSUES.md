@@ -80,3 +80,12 @@ These issues carry into Stage H release readiness. Passing a rerun does not clos
 ## Manga Repair 01
 
 The signed debug candidate and exact checks are in the [repair report](../../manga-expansion/MANGA_REPAIR_PATCH_01_REPORT.md). The original phone extension package and manifest remain unavailable. Require native third-party DEX, matching-source reader and visual acceptance on the user's phone. Device steps are in section L. Retain the D8 Kotlin metadata issue (#0084). No production release or Project Velocity work is authorized.
+
+## Patch 02
+
+- Manga Repair 01. The user confirmed the reported manga problems resolved on their phone. Other release gates remain independent.
+- #0098 fixed locally in `d37dc00ec`. Both You actions reach the same account editor. A Firebase-authenticated state triggered an unregistered journal policy lookup during composition. Production registration and route tests reproduced it and passed after repair.
+- #0097 remains open for physical confirmation. No phone crash trace was available. Verify both account entries under [section M](PHYSICAL_DEVICE_ACCEPTANCE.md#m-patch-02--phone-confirmation-required).
+- Cinematic Duality requires native acceptance in both orientations, including interruption, accessibility and reduced motion. See [Patch 02](../../../PATCH_02_REPORT.md). Project Velocity remains blocked pending user confirmation.
+- #0101. M4 unread-filter fixture failed intermittently in two broad runs. Concurrent first reads of the in-memory store can diverge. The isolated Android preference fixture passed the final 179-test run. Monitor future runs. No library production changes.
+- #0084 remains open. D8 Kotlin metadata warnings recurred when assembling 8419. ZIP, AArch64 ELF and signature checks passed.

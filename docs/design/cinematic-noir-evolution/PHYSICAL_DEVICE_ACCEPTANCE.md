@@ -90,3 +90,16 @@ Use a disposable test profile and authorized fixtures. Record Android version, b
 6. Verify reading consent defaults off. Check explicit preferences, hard exclusions, transfer, deletion and incognito behavior. Compare Anime Explore before and after.
 
 Do not start Project Velocity until the user confirms all three reported problems are resolved on their phone.
+
+## M. Patch 02 · phone confirmation required
+
+Use a disposable profile, authorized test accounts and the ARM64 APK identified in PATCH_02_REPORT.md. Record build, Android version, device, font scale and animation settings. Redact identities and all credentials.
+
+1. In Anime, open You. Tap the profile header, go back, then tap Account and Firebase sync. Repeat in Manga and from the Settings profile. As Guest open email sign-in, registration and recovery, then back out. Capture the account and email screens.
+2. Sign in to test account A. Repeat both entries. Confirm the account editor, sync status and Back. Cold start offline with cached A, open while restoration is pending, reconnect, then retry. Test unavailable sync and expired credentials on a controlled fixture. Check authorized local access, no forced logout and no other profile's data.
+3. Switch to B, then explicitly sign out. Check both entries at each step. Verify no A photo, profile, library or sync authority appears under B. If a crash occurs, retain the redacted exception class, cause chain, first app frames and state.
+4. Record both selector states and a short switch in each direction. Check Home, Explore, Library, Schedule/Updates and You. Scroll deeply, filter and paginate in each medium. Switch away and back, including during loading and offline. Confirm position, results, filters, Back and Anime search return. Check for flashes, jumps, stale taps and duplicate requests.
+5. Tap rapidly, rotate mid-switch, background and resume, then recreate the process from Recents. Confirm the final selection and restored tab. Open and return from reader and player. Verify progress and audio lifecycle.
+6. Repeat on a tablet and with large type, TalkBack, minimal app motion and Android animator scale zero. Verify one selected item, readable labels, reachable rail items, no directional motion when disabled and no focus on outgoing content.
+
+Keep Project Velocity blocked until the user confirms account entry and media switching on their phone.

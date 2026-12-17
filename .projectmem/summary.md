@@ -51,6 +51,7 @@ _Last updated: 2026-12-17_
 - [OPEN] #0032 TasteFusion profile save persists merged library and legacy feedback as explicit preferences, obscuring sync provenance [data/src/main/java/tachiyomi/data/tastefusion/TasteFusionRepositoryImpl.kt:108] (open)
   - Partial attempt: Deferred: merged explicit preferences come from user gestures that sync as separate personalization records, and derived taste snapshots remain disabled, so Phase 4 does not expose obscured provenance. Revisit before enabling snapshot/model transport. [data/src/main/java/tachiyomi/data/tastefusion/TasteFusionPipeline.kt]
 - [OPEN] 3 older open issues, by id: #0027, #0022, #0001 (`get_issue(issue_id)` for details)
+- [DONE] #0101 P2D broad regression failed MangaPersonalStageM4Test.libraryPreservesCustomCategoriesFilteringSortingDisplayModesAndBulkActions (fixed)
 - [DONE] #0100 MangaExploreModelTest timeout waiting for main-thread loading state after releasing canceled request (fixed)
 - [DONE] #0099 MediaSelectorTest frozen-clock selection assertion fails in both orientations at line 43 (fixed)
 - [DONE] #0098 AccountSyncModule requests unbound AccountSyncPolicy when opening Firebase AccountJournalSection (fixed)
@@ -60,8 +61,7 @@ _Last updated: 2026-12-17_
 - [DONE] #0091 M4.5 app compilation overlapped MediaTaste domain edits. ReadingStore unresolved TasteScope. Rebuild all modules together. (fixed)
 - [DONE] #0090 Upstream ConfigurableSource and ConfigurableAnimeSource use identical source_ID storage across profiles and media. (fixed)
 - [DONE] #0088 Backup preference importer accepts app-state keys that could restore executable manga approvals. (fixed)
-- [DONE] #0087 M2 controlled reader test cannot compile javax.imageio on Android unit test classpath. (fixed)
-- ...and 70 older fixed issues not shown (`pjm search`, or `get_issue(issue_id)` via MCP)
+- ...and 71 older fixed issues not shown (`pjm search`, or `get_issue(issue_id)` via MCP)
 
 ## Decisions
 - Redesign stream selection as grouped radio rows with plain metadata, preserving stream selection and playback logic. [app/src/main/java/eu/kanade/tachiyomi/ui/player/controls/components/dialogs/StreamSelectorDialog.kt]
@@ -81,9 +81,6 @@ _Last updated: 2026-12-17_
 - Patch 02 keeps one Voyager host. A destination transition drives tab content, selector and navigation. Preserve explicit Anime search returns and keep one active set of pages per Manga tab.
 
 ## Notes
-- Stage M2 complete locally: 471/471 unit tests pass, ARM64 debug APK 0.18.2.1-8383 verified (SHA-256 b2398db59d687a1e6113c2d5faddd374e03bec37e015f62eb55c2a2d07681d73); hardware acceptance M2-01..M2-03 open. [docs/manga-expansion/STAGE_M2_REPORT.md]
-- New feature: feat(manga): implement Stage M3A Cinematic Noir discovery, search and details [app/src/main/java/eu/kanade/presentation/browse/manga/BrowseMangaSourceScreen.kt]
-- New feature: feat(reader): implement Stage M3B Cinematic Noir overlay, settings fix and recovery [app/src/main/java/eu/kanade/presentation/reader/PageIndicatorText.kt]
 - New feature: feat(manga): refine Stage M4 library, updates, history, reading prefs and You hub [app/src/main/java/eu/kanade/presentation/components/AppBar.kt]
 - New feature: feat(contentsense): map source manga metadata to work-level taxonomy (M4.5B) [app/src/main/java/eu/kanade/tachiyomi/ui/reader/ReaderActivity.kt]
 - New feature: feat(behavioursense): interpret repeated voluntary reading conservatively (M4.5C) [domain/src/main/java/tachiyomi/domain/behavioursense/service/ReadingEvidence.kt]
@@ -91,6 +88,9 @@ _Last updated: 2026-12-17_
 - New feature: feat(ytie): expose manga evidence, controls, privacy and evaluation (M4.5F) [app/src/main/java/eu/kanade/presentation/more/PersonalizationSettingsScreen.kt]
 - gotcha: M4 Library filter assertion at MangaPersonalStageM4Test.kt:401 failed once in a broad run, passed unchanged on full rerun. Cause unconfirmed.
 - New feature: feat(home): add accessible Cinematic Duality phone and rail selectors (P2B) [app/src/main/java/eu/kanade/tachiyomi/ui/home/HomeScreen.kt]
+- New feature: feat(home): coordinate media transitions and retain tab catalogues (P2C) [app/src/main/java/eu/kanade/presentation/theme/CinematicTabContent.kt]
+- gotcha: Patch 02 assembleDebug again reports #0084 D8 Kotlin metadata warnings including HomeScreen. Keep runtime acceptance open.
+- Patch 02 source 204363f8b, signed ARM64 debug 8419 verified. Final 179/179 passed, 0 skips. #0097 phone confirmation and native motion review block Project Velocity.
 
 ## Key files
 - `app/src/main/java/eu/kanade/presentation/more/PersonalizationSettingsScreen.kt`
@@ -102,8 +102,8 @@ _Last updated: 2026-12-17_
 - `app/src/test/java/eu/kanade/presentation/theme/CinematicSharedComponentsTest.kt`
 - `app/src/main/java/eu/kanade/presentation/home/HomeComponents.kt`
 - `PHASE_5_1_REPORT.md`
-- `app/src/main/java/eu/kanade/presentation/theme/CinematicTokens.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/ui/home/HomeScreen.kt`
+- `app/src/main/java/eu/kanade/presentation/theme/CinematicTokens.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/ui/player/PlayerViewModel.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/data/tastefusion/TasteFusionPipeline.kt`
 - `app/src/main/java/eu/kanade/presentation/schedule/ScheduleComponents.kt`

@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.ui.personal
 
+import android.content.Context
 import android.app.Application
 import android.content.Intent
 import androidx.compose.foundation.layout.PaddingValues
@@ -104,6 +105,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.ConscryptMode
 import org.robolectric.shadows.ShadowLooper
+import tachiyomi.core.common.preference.AndroidPreferenceStore
 import tachiyomi.core.common.preference.InMemoryPreferenceStore
 import tachiyomi.core.common.preference.TriState
 import tachiyomi.data.Database
@@ -296,7 +298,7 @@ class MangaPersonalStageM4Test {
         val mangaRepo = MangaRepositoryImpl(db)
         val chapterRepo = ChapterRepositoryImpl(db)
         val catRepo = MangaCategoryRepositoryImpl(db)
-        val store = InMemoryPreferenceStore()
+        val store = AndroidPreferenceStore(context, context.getSharedPreferences("library_m4", Context.MODE_PRIVATE))
         val libraryPrefs = LibraryPreferences(store)
         val basePrefs = BasePreferences(context, store)
         val downloadPrefs = DownloadPreferences(store)
