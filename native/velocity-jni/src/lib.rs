@@ -56,7 +56,7 @@ pub extern "system" fn JNI_OnLoad(vm: JavaVM, _reserved: *mut c_void) -> i32 {
 
 extern "system" fn capabilities(_: JNIEnv, _: JClass) -> i64 {
     // Minimum and maximum protocol, capability mask, algorithm and taxonomy.
-    0x0101_0000_0001_0001
+    0x0101_0001_0001_0001
 }
 
 fn signed(bytes: &mut [u8]) -> &mut [i8] {
@@ -150,8 +150,24 @@ fn transform(src: &[u8], dst: &mut [u8]) -> Result<(), i32> {
     Ok(())
 }
 
-fn row(_input: &[u8], _output: &mut [u8]) -> Result<(), i32> {
-    Err(-1)
+fn row(input: &[u8], output: &mut [u8]) -> Result<(), i32> {
+    let count = u32::from_le_bytes(input[..4].try_into().unwrap()) as usize;
+    if count > 24 || input[4 + count * 8..].iter().any(|&b| b != 0) {
+        return Err(INVALID);
+    }
+    let mut weights = [0.0; 24];
+    let mut values = [0.0; 24];
+    for (weight, b) in weights[..count].iter_mut().zip(input[4..].chunks_exact(8)) {
+        *weight = f64::from_le_bytes(b.try_into().unwrap());
+    }
+    if !velocity_core::normalize(&weights[..count], &mut values[..count]) {
+        return Err(INVALID);
+    }
+    output[..4].copy_from_slice(&input[..4]);
+    for (b, v) in output[4..].chunks_exact_mut(4).zip(values) {
+        b.copy_from_slice(&v.to_le_bytes());
+    }
+    Ok(())
 }
 
 #[cfg(test)]

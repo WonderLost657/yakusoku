@@ -13,12 +13,14 @@ internal typealias Observations = List<List<ContentFeatureObservation>>
 internal typealias Vectors = List<Map<String, Float>>
 
 internal fun interface VectorKernel {
-    fun normalize(batch: Observations): Vectors?
+    fun normalize(batch: Observations, checkCurrent: () -> Unit): Vectors?
 }
 
-internal val reference = VectorKernel { batch -> batch.map(SemanticFeatureExtractor()::buildSparseVector) }
+internal val reference = VectorKernel { batch, _ -> batch.map(SemanticFeatureExtractor()::buildSparseVector) }
 
-internal enum class Status { DISABLED, MISSING, INCOMPATIBLE, FAILED, BUSY, REJECTED, MATCH, MISMATCH }
+internal enum class Status { DISABLED, MISSING, INCOMPATIBLE, FAILED, BUSY, REJECTED, INVALID_OUTPUT, INVALID_INPUT, MATCH, MISMATCH }
+
+internal class NativeFailure(val status: Status) : Exception()
 
 internal class NativeSession(
     private val load: () -> Long,
@@ -35,11 +37,14 @@ internal class NativeSession(
     }
     private var disabled: Status? = null
 
-    fun compare(batch: Observations, expected: Vectors): Status {
+    fun compare(batch: Observations, expected: Vectors, checkCurrent: () -> Unit): Status {
         disabled?.let { return it }
         if (initial != Status.MATCH) return initial
         val actual = try {
-            kernel.normalize(batch)
+            kernel.normalize(batch, checkCurrent)
+        } catch (failure: NativeFailure) {
+            disabled = failure.status
+            return failure.status
         } catch (_: UnsatisfiedLinkError) {
             disabled = Status.MISSING
             return Status.MISSING
@@ -67,13 +72,13 @@ internal suspend fun compareVectors(
         if (!current()) throw CancellationException("Obsolete batch")
     }
     checkCurrent()
-    val expected = checkNotNull(reference.normalize(batch))
+    val expected = checkNotNull(reference.normalize(batch, ::checkCurrent))
     checkCurrent()
     val status = when {
         session == null || batch.size > 5000 || batch.any { it.size > 24 } -> Status.DISABLED
         !active.tryLock() -> Status.BUSY
         else -> try {
-            session.compare(batch, expected)
+            session.compare(batch, expected, ::checkCurrent)
         } finally {
             active.unlock()
         }
