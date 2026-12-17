@@ -64,6 +64,29 @@ class MangaRestorationTest {
     @get:Rule val compose = createComposeRule()
     @get:Rule val folder = TemporaryFolder()
     private val context get() = ApplicationProvider.getApplicationContext<Application>()
+    @Test fun primaryTabsMapInBothDirectionsWithoutOpeningContent() {
+        val preferences = UiPreferences(InMemoryPreferenceStore())
+        lateinit var navigator: TabNavigator
+        lateinit var select: (MediaMode) -> Unit
+        compose.setContent {
+            HomeScreen.MediaNavigator(preferences) { tabs, _, _, switch ->
+                navigator = tabs
+                select = switch
+            }
+        }
+        NavStyle.entries.first().tabs.zip(mangaTabs).forEach { (anime, manga) ->
+            compose.runOnIdle { navigator.current = anime }
+            compose.runOnIdle {
+                select(MediaMode.MANGA)
+                select(MediaMode.MANGA)
+                assertEquals(manga, navigator.current)
+                select(MediaMode.ANIME)
+                assertEquals(anime, navigator.current)
+                assertEquals(MediaMode.ANIME, preferences.mediaMode().get())
+            }
+        }
+    }
+
 
     @Test fun switchRestoresIndependentDestinationsAndPersistsMode() {
         val preferences = UiPreferences(InMemoryPreferenceStore())

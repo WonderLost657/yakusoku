@@ -1,6 +1,11 @@
 package eu.kanade.tachiyomi.ui.home
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.createChildTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import eu.kanade.presentation.theme.MediaDestination
 import androidx.compose.animation.animateColor
 import androidx.compose.animation.core.Transition
 import androidx.compose.animation.core.animateFloat
@@ -143,6 +148,7 @@ object HomeScreen : Screen() {
     private val uiPreferences: UiPreferences by injectLazy()
 
     @Composable
+    @OptIn(androidx.compose.animation.core.ExperimentalTransitionApi::class)
     override fun Content() {
         val navStyle by uiPreferences.navStyle().collectAsState()
         val navigator = LocalNavigator.currentOrThrow
@@ -176,6 +182,8 @@ object HomeScreen : Screen() {
             )
         }
         MediaNavigator(uiPreferences) { tabNavigator, mode, defaultTab, switchTo ->
+            val destination = updateTransition(MediaDestination(mode, tabNavigator.current), label = "destination")
+            val media = destination.createChildTransition { it.mode }
             val tabs = if (mode == MediaMode.MANGA) mangaTabs else navStyle.tabs
             val useNavigationRail = isTabletUi() || isExpandedWidthWindow()
             val motionEnabled = cinematicMotionEnabled()
@@ -189,9 +197,9 @@ object HomeScreen : Screen() {
                                     contentColor = CinematicTokens.TextPrimary,
                                     tonalElevation = 0.dp,
                                 ) {
-                                    MediaSelector(mode, switchTo, vertical = true)
+                                    MediaSelector(mode, switchTo, vertical = true, transition = media)
                                     tabs.fastForEach {
-                                        NavigationRailItem(it)
+                                        NavigationRailItem(it, media)
                                     }
                                 }
                                 androidx.compose.material3.VerticalDivider(
@@ -211,7 +219,7 @@ object HomeScreen : Screen() {
                     ) {
                         Column(Modifier.fillMaxSize()) {
                             Box(Modifier.weight(1f)) {
-                                eu.kanade.presentation.theme.CinematicTabContent(tabNavigator)
+                                eu.kanade.presentation.theme.CinematicTabContent(tabNavigator, transition = destination)
                             }
 
                             if (!useNavigationRail) {
@@ -233,9 +241,10 @@ object HomeScreen : Screen() {
                                     modifier = Modifier.fillMaxWidth(),
                                 ) {
                                     Column {
-                                        MediaSelector(mode, switchTo)
+                                        MediaSelector(mode, switchTo, transition = media)
                                         YakusokuNavigationBar(
                                             tabs = tabs,
+                                            media = media,
                                             currentTab = tabNavigator.current,
                                             onSelectTab = { tab ->
                                                 if (tabNavigator.current::class != tab::class) {
@@ -338,7 +347,21 @@ object HomeScreen : Screen() {
                 if (mode == MediaMode.ANIME) anime = tabNavigator.current else manga = tabNavigator.current
                 mode = next
                 preference.set(next)
-                tabNavigator.current = if (next == MediaMode.MANGA) manga else anime
+                val saved = if (next == MediaMode.MANGA) manga else anime
+                val current = tabNavigator.current
+                tabNavigator.current = when {
+                    current == MoreTab -> MoreTab
+                    current is SearchTab || saved is SearchTab -> saved
+                    current == HomeTab -> MangaHomeTab
+                    current == MangaHomeTab -> HomeTab
+                    current == DiscoveryTab -> MangaExploreTab
+                    current == MangaExploreTab -> DiscoveryTab
+                    current == ScheduleTab -> MangaUpdatesTab
+                    current == MangaUpdatesTab -> ScheduleTab
+                    current == AnimeLibraryTab -> MangaLibraryTab
+                    current == MangaLibraryTab -> AnimeLibraryTab
+                    else -> saved
+                }
             }
             content(tabNavigator, mode, defaultTab, ::switchTo)
         }
@@ -428,6 +451,7 @@ object HomeScreen : Screen() {
         currentTab: cafe.adriel.voyager.navigator.tab.Tab,
         onSelectTab: (eu.kanade.presentation.util.Tab) -> Unit,
         modifier: Modifier = Modifier,
+        media: Transition<MediaMode>? = null,
     ) {
         val motionEnabled = cinematicMotionEnabled()
         Surface(
@@ -472,16 +496,18 @@ object HomeScreen : Screen() {
                                     .background(if (selected) CinematicTokens.AccentGold else Color.Transparent),
                             )
                             Spacer(Modifier.height(2.dp))
-                            CompositionLocalProvider(LocalContentColor provides active) { NavigationIconItem(tab) }
-                            Text(
-                                text = tab.options.title,
-                                style = CinematicTokens.MetadataStyle.copy(
-                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                                ),
-                                color = active,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
+                            CompositionLocalProvider(LocalContentColor provides active) { MediaArtwork(tab, media) { NavigationIconItem(it) } }
+                            MediaArtwork(tab, media) { item ->
+                                Text(
+                                    text = item.options.title,
+                                    style = CinematicTokens.MetadataStyle.copy(
+                                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                    ),
+                                    color = active,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
                         }
                     }
                 }
@@ -490,7 +516,7 @@ object HomeScreen : Screen() {
     }
 
     @Composable
-    fun NavigationRailItem(tab: eu.kanade.presentation.util.Tab) {
+    fun NavigationRailItem(tab: eu.kanade.presentation.util.Tab, media: Transition<MediaMode>? = null) {
         val tabNavigator = LocalTabNavigator.current
         val navigator = LocalNavigator.currentOrThrow
         val scope = rememberCoroutineScope()
@@ -504,16 +530,18 @@ object HomeScreen : Screen() {
                     scope.launch { tab.onReselect(navigator) }
                 }
             },
-            icon = { NavigationIconItem(tab) },
+            icon = { MediaArtwork(tab, media) { NavigationIconItem(it) } },
             label = {
-                Text(
-                    text = tab.options.title,
-                    style = CinematicTokens.MetadataStyle.copy(
-                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                    ),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                MediaArtwork(tab, media) { item ->
+                    Text(
+                        text = item.options.title,
+                        style = CinematicTokens.MetadataStyle.copy(
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                        ),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             },
             alwaysShowLabel = true,
             modifier = Modifier
@@ -530,6 +558,28 @@ object HomeScreen : Screen() {
                 unselectedTextColor = CinematicTokens.TextSecondary,
             ),
         )
+    }
+
+    @OptIn(androidx.compose.animation.ExperimentalAnimationApi::class)
+    @Composable
+    private fun MediaArtwork(
+        tab: eu.kanade.presentation.util.Tab,
+        media: Transition<MediaMode>?,
+        content: @Composable (eu.kanade.presentation.util.Tab) -> Unit,
+    ) {
+        val library = tab == AnimeLibraryTab || tab == MangaLibraryTab
+        if (media == null || (!library && tab != ScheduleTab && tab != MangaUpdatesTab) || !cinematicMotionEnabled()) {
+            content(tab)
+            return
+        }
+        media.Crossfade(animationSpec = tween(200, 80, CinematicTokens.EasingStandard)) { mode ->
+            val item = if (library) {
+                if (mode == MediaMode.MANGA) MangaLibraryTab else AnimeLibraryTab
+            } else {
+                if (mode == MediaMode.MANGA) MangaUpdatesTab else ScheduleTab
+            }
+            Box(if (mode == media.targetState) Modifier else Modifier.clearAndSetSemantics {}) { content(item) }
+        }
     }
 
     @Composable

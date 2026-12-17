@@ -1,5 +1,8 @@
 package eu.kanade.tachiyomi.ui.home
 
+import androidx.compose.animation.core.createChildTransition
+import androidx.compose.animation.core.updateTransition
+import eu.kanade.presentation.theme.MediaDestination
 import android.app.Application
 import androidx.compose.runtime.*
 import androidx.compose.ui.test.*
@@ -27,13 +30,16 @@ class MediaSelectorTest {
 
     @Test fun railRespectsReducedMotion() = switch(vertical = true, reduced = true)
 
+    @OptIn(androidx.compose.animation.core.ExperimentalTransitionApi::class)
     private fun switch(vertical: Boolean, reduced: Boolean) {
         val choices = mutableListOf<MediaMode>()
         val preferences = UiPreferences(InMemoryPreferenceStore())
         compose.setContent {
             CompositionLocalProvider(LocalCinematicReducedMotion provides reduced) {
-                HomeScreen.MediaNavigator(preferences) { _, mode, _, select ->
-                    HomeScreen.MediaSelector(mode, { select(it); choices.add(it) }, vertical)
+                HomeScreen.MediaNavigator(preferences) { tabs, mode, _, select ->
+                    val destination = updateTransition(MediaDestination(mode, tabs.current))
+                    val media = destination.createChildTransition { it.mode }
+                    HomeScreen.MediaSelector(mode, { select(it); choices.add(it) }, vertical, media)
                 }
             }
         }

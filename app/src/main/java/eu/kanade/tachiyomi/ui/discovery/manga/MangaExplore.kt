@@ -14,6 +14,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import cafe.adriel.voyager.core.model.ScreenModel
+import cafe.adriel.voyager.core.model.screenModelScope
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import eu.kanade.domain.base.BasePreferences
@@ -37,7 +39,7 @@ import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 
 @Composable
-internal fun MangaExplore(openSources: () -> Unit) {
+internal fun MangaExplore(model: MangaExploreModel, openSources: () -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
     var region by rememberSaveable { mutableStateOf(MangaRegionFilter.ALL) }
     var category by rememberSaveable { mutableStateOf(MangaExploreCategory.FOR_YOU) }
@@ -57,7 +59,7 @@ internal fun MangaExplore(openSources: () -> Unit) {
             Filters(listOf(null) + mangaGenres, genre, { it ?: "All genres" }) { genre = it }
         }
         key(query.trim(), region, category, genre) {
-            CatalogueResults(query.trim(), region, category, genre)
+            CatalogueResults(model, CatalogueFilter(query.trim(), region, category, genre))
         }
     }
 }
@@ -69,51 +71,102 @@ private fun <T> Filters(options: List<T>, selected: T, label: (T) -> String, sel
     }
 }
 
-@Composable
-private fun CatalogueResults(query: String, region: MangaRegionFilter, category: MangaExploreCategory, genre: String?) {
-    val repository = MangaCatalogRepository.SHARED_INSTANCE
-    val navigator = LocalNavigator.currentOrThrow
-    val editorial = category == MangaExploreCategory.FOR_YOU && query.isEmpty()
-    var page by remember { mutableIntStateOf(1) }
-    var retry by remember { mutableIntStateOf(0) }
-    var loading by remember { mutableStateOf(true) }
-    var more by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
-    var feed by remember { mutableStateOf(MangaExploreFeed()) }
-    var rows by remember { mutableStateOf(emptyList<AnilistMedia>()) }
-    LaunchedEffect(page, retry) {
+internal data class CatalogueFilter(
+    val query: String,
+    val region: MangaRegionFilter,
+    val category: MangaExploreCategory,
+    val genre: String?,
+) {
+    val editorial get() = category == MangaExploreCategory.FOR_YOU && query.isEmpty()
+}
+
+// Keep only the current query and its loaded pages while Voyager parks this tab.
+internal class MangaExploreModel(
+    private val repository: MangaCatalogRepository = MangaCatalogRepository.SHARED_INSTANCE,
+) : ScreenModel {
+    var filter by mutableStateOf<CatalogueFilter?>(null)
+        private set
+    var feed by mutableStateOf(MangaExploreFeed())
+        private set
+    var rows by mutableStateOf(emptyList<AnilistMedia>())
+        private set
+    var error by mutableStateOf<String?>(null)
+        private set
+    var loading by mutableStateOf(false)
+        private set
+    var more by mutableStateOf(false)
+        private set
+    private var page = 1
+    private var request: Job? = null
+
+    fun select(next: CatalogueFilter) {
+        if (filter == next) return
+        request?.cancel()
+        filter = next
+        page = 1
+        rows = emptyList()
+        feed = MangaExploreFeed()
+        more = false
+        loading = false
+        load()
+    }
+
+    fun load(retry: Boolean = false) {
+        val selected = filter ?: return
+        if (loading) return
+        val (query, region, category, genre) = selected
         loading = true
         error = null
-        try {
-            if (query.isNotEmpty() && page == 1) delay(350)
-            withContext(Dispatchers.IO) {
-                if (editorial) {
-                    feed = repository.getExploreFeed(region, genre, retry > 0)
+        request = screenModelScope.launch {
+            try {
+                if (query.isNotEmpty() && page == 1) delay(350)
+                if (selected.editorial) {
+                    feed = withContext(Dispatchers.IO) { repository.getExploreFeed(region, genre, retry) }
                 } else {
-                    val next = if (query.isEmpty()) {
-                        repository.getSectionPage(category, region, genre, page)
-                    } else {
-                        repository.searchCatalogue(query, region, genre, category.apiStatus, page, sort = if (category == MangaExploreCategory.FOR_YOU) listOf("SEARCH_MATCH") else category.apiSort)
+                    val next = withContext(Dispatchers.IO) {
+                        if (query.isEmpty()) {
+                            repository.getSectionPage(category, region, genre, page)
+                        } else {
+                            val sort = if (category == MangaExploreCategory.FOR_YOU) listOf("SEARCH_MATCH") else category.apiSort
+                            repository.searchCatalogue(query, region, genre, category.apiStatus, page, sort = sort)
+                        }
                     }
                     rows = (rows + next).distinctBy { it.id }
                     more = next.size == MangaCatalogRepository.GRID_PER_PAGE
+                    page++
                 }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                ensureActive()
+                error = if (e is AnilistRateLimitException) "AniList is busy. Try again in ${e.retryAfterSeconds ?: 60}s."
+                    else "Couldn’t load AniList."
+            } finally {
+                if (isActive) loading = false
             }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            error = if (e is AnilistRateLimitException) "AniList is busy. Try again in ${e.retryAfterSeconds ?: 60}s."
-                else "Couldn’t load AniList."
-        } finally {
-            loading = false
         }
     }
+}
+
+@Composable
+private fun CatalogueResults(model: MangaExploreModel, filter: CatalogueFilter) {
+    LaunchedEffect(filter) { model.select(filter) }
+    if (model.filter != filter) {
+        DiscoveryLoadingSkeleton()
+        return
+    }
+    val navigator = LocalNavigator.currentOrThrow
+    val editorial = filter.editorial
+    val feed = model.feed
+    val rows = model.rows
+    val error = model.error
+    val loading = model.loading
     val media = remember(feed, rows) { (if (editorial) feed.allDistinct else rows).associateBy { it.id } }
     val open: (HomeMediaItem) -> Unit = { item ->
         media[item.anilistId]?.let { navigator.push(CatalogueDetails(it.id)) }
     }
     if (error != null || feed.isOfflineFallback) {
-        TextButton(onClick = { retry++ }, enabled = !loading) { Text("${error ?: "Showing cached titles."} Retry") }
+        TextButton(onClick = { model.load(retry = true) }, enabled = !loading) { Text("${error ?: "Showing cached titles."} Retry") }
     }
     when {
         media.isEmpty() && loading -> DiscoveryLoadingSkeleton()
@@ -133,7 +186,7 @@ private fun CatalogueResults(query: String, region: MangaRegionFilter, category:
             }
         }
         else -> DiscoveryAdaptiveGrid(
-            rows.map { it.toMangaHomeItem() }, open, { page++ }, loading, more && error == null,
+            rows.map { it.toMangaHomeItem() }, open, { model.load() }, loading, model.more && error == null,
         )
     }
 }

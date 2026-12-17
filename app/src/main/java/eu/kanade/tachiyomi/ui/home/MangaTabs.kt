@@ -18,12 +18,8 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.produceState
 import eu.kanade.tachiyomi.ui.discovery.manga.*
 import eu.kanade.presentation.home.AnimeContentRail
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import kotlinx.coroutines.CancellationException
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
@@ -114,17 +110,17 @@ internal data object MangaHomeTab : Tab {
             Modifier.fillMaxWidth()
         }
 
-        val catalogue by produceState(MangaExploreFeed(), state.isRefreshing) {
+        val overview = rememberScreenModel { MangaExploreModel() }
+        LaunchedEffect(state.isRefreshing) {
             if (!state.isRefreshing) {
-                try {
-                    value = withContext(Dispatchers.IO) { MangaCatalogRepository.SHARED_INSTANCE.getExploreFeed() }
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (_: Exception) {
-                    // Local shelves remain available offline.
+                if (overview.filter == null) {
+                    overview.select(CatalogueFilter("", MangaRegionFilter.ALL, MangaExploreCategory.FOR_YOU, null))
+                } else {
+                    overview.load()
                 }
             }
         }
+        val catalogue = overview.feed
         val openCatalogue: (HomeMediaItem) -> Unit = { item ->
             item.anilistId?.let { navigator.push(CatalogueDetails(it)) }
         }
@@ -404,7 +400,7 @@ internal data object MangaExploreTab : Tab {
     override fun Content() {
         val context = LocalContext.current
         val navigator = LocalNavigator.currentOrThrow
-        MangaExplore { navigator.push(MangaSources()) }
+        MangaExplore(rememberScreenModel { MangaExploreModel() }) { navigator.push(MangaSources()) }
         LaunchedEffect(Unit) { (context as? MainActivity)?.ready = true }
     }
 }

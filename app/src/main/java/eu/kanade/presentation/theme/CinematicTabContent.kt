@@ -1,6 +1,14 @@
 package eu.kanade.presentation.theme
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Transition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.updateTransition
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
+import cafe.adriel.voyager.navigator.tab.Tab
+import eu.kanade.domain.ui.MediaMode
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.fadeIn
@@ -22,20 +30,33 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import cafe.adriel.voyager.navigator.tab.TabNavigator
 
+internal data class MediaDestination(val mode: MediaMode, val tab: Tab)
+
 /** Retain Voyager's per-tab saveable state; no new navigation stack or delayed selection. */
 @Composable
-fun CinematicTabContent(tabNavigator: TabNavigator, modifier: Modifier = Modifier) {
+internal fun CinematicTabContent(
+    tabNavigator: TabNavigator,
+    modifier: Modifier = Modifier,
+    transition: Transition<MediaDestination> = updateTransition(MediaDestination(MediaMode.ANIME, tabNavigator.current)),
+) {
+    val direction = if (LocalLayoutDirection.current == LayoutDirection.Ltr) 1 else -1
+    val distance = with(LocalDensity.current) { 20.dp.roundToPx() }
     val motion = cinematicMotionEnabled()
     val translationPx = with(LocalDensity.current) { 4.dp.roundToPx() }
     val transforms = remember { CinematicContentTransforms() }
     SideEffect { transforms.select(tabNavigator.current.key) }
-    AnimatedContent(
-        targetState = tabNavigator.current,
-        contentKey = { it.key },
+    transition.AnimatedContent(
+        contentKey = { it.tab.key },
         modifier = modifier.fillMaxSize(),
         transitionSpec = {
-            transforms.get(targetState.key, motion) {
-                val transform = if (motion) {
+            val switching = initialState.mode != targetState.mode
+            transforms.get(targetState.tab.key, motion to switching) {
+                val transform = if (motion && switching) {
+                    val offset = distance * direction * if (targetState.mode == MediaMode.MANGA) 1 else -1
+                    (fadeIn(tween(220, 100, CinematicTokens.EasingDecelerate)) +
+                        slideInHorizontally(tween(220, 100, CinematicTokens.EasingDecelerate)) { offset }) togetherWith
+                        fadeOut(tween(140, easing = CinematicTokens.EasingAccelerate))
+                } else if (motion) {
                     (fadeIn(CinematicTokens.tabEnterTween()) +
                         slideInVertically(CinematicTokens.tabEnterTween()) { translationPx }) togetherWith
                         fadeOut(CinematicTokens.tabExitTween())
@@ -45,8 +66,8 @@ fun CinematicTabContent(tabNavigator: TabNavigator, modifier: Modifier = Modifie
                 transform.using(null)
             }
         },
-        label = "tabContent",
-    ) { tab ->
+    ) { destination ->
+        val tab = destination.tab
         DisposableEffect(tab.key) { onDispose { transforms.forget(tab.key) } }
         val active = tab.key == tabNavigator.current.key
         Box(

@@ -1,5 +1,7 @@
 package eu.kanade.presentation.theme
 
+import androidx.compose.animation.core.updateTransition
+import eu.kanade.domain.ui.MediaMode
 import android.app.Application
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -211,6 +213,28 @@ class CinematicMotionInteractionTest {
             }
         }
     }
+    @Test fun mediaRetargetHidesOutgoingActionsAndRestoresScroll() {
+        compose.setContent {
+            TabNavigator(TestTab("A")) { tabs ->
+                val mode = if (tabs.current.key == "A") MediaMode.ANIME else MediaMode.MANGA
+                val motion = updateTransition(MediaDestination(mode, tabs.current))
+                CinematicTabContent(tabs, transition = motion)
+            }
+        }
+        compose.onNodeWithTag("A list").performScrollToIndex(15)
+        compose.onNodeWithText("A count 0").performClick()
+        compose.mainClock.autoAdvance = false
+        compose.onNodeWithText("A switch").performSemanticsAction(SemanticsActions.OnClick)
+        compose.mainClock.advanceTimeBy(64)
+        compose.onNodeWithText("A switch").assertDoesNotExist()
+        compose.onNodeWithText("B switch").performSemanticsAction(SemanticsActions.OnClick)
+        compose.mainClock.advanceTimeBy(400)
+        compose.onNodeWithText("B switch").assertDoesNotExist()
+        compose.onNodeWithText("A row 15").assertIsDisplayed()
+        compose.onNodeWithText("A count 1").assertIsDisplayed()
+        compose.mainClock.autoAdvance = true
+    }
+
     private class Main : Screen {
         @Composable override fun Content() {
             val root = LocalNavigator.currentOrThrow
