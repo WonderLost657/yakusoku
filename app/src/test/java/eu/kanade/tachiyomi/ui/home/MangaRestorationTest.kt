@@ -17,6 +17,8 @@ import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.domain.ui.MediaMode
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.domain.ui.model.NavStyle
+import eu.kanade.tachiyomi.data.backup.models.BackupChapter
+import eu.kanade.tachiyomi.data.backup.models.BackupManga
 import eu.kanade.tachiyomi.data.profile.LocalProfile
 import eu.kanade.tachiyomi.source.model.FilterList
 import eu.kanade.tachiyomi.ui.library.manga.MangaLibraryTab
@@ -223,11 +225,24 @@ class MangaRestorationTest {
 
     @Test fun migrationPreservesLegacyChapterProgressAndDefaultsMemos() {
         val file = File(folder.root, "legacy.db")
+        AndroidSqliteDriver(Database.Schema, context, file.absolutePath, factory = FrameworkSQLiteOpenHelperFactory()).use {
+            it.execute(null, "UPDATE mangas SET favorite = favorite", 0)
+        }
         android.database.sqlite.SQLiteDatabase.openOrCreateDatabase(file, null).use { db ->
-            db.execSQL("CREATE TABLE mangas (_id INTEGER PRIMARY KEY, favorite INTEGER)")
-            db.execSQL("CREATE TABLE chapters (_id INTEGER PRIMARY KEY, last_page_read INTEGER)")
-            db.execSQL("INSERT INTO mangas VALUES (1, 1)")
-            db.execSQL("INSERT INTO chapters VALUES (2, 12)")
+            for (table in listOf("chapters", "mangas")) {
+                val ddl = db.rawQuery("SELECT sql FROM sqlite_master WHERE name = '$table'", null).use {
+                    assertTrue(it.moveToFirst())
+                    it.getString(0).replace(",\\s*memo BLOB NOT NULL DEFAULT .*".toRegex(), if (table == "chapters") "," else "")
+                }
+                db.execSQL("DROP TABLE $table")
+                db.execSQL(ddl)
+            }
+            db.execSQL("""INSERT INTO mangas
+                (_id,source,url,title,status,favorite,initialized,viewer,chapter_flags,cover_last_modified,date_added)
+                VALUES (1,0,'Series','Series',0,1,1,0,0,0,1)""")
+            db.execSQL("""INSERT INTO chapters
+                (_id,manga_id,url,name,read,bookmark,last_page_read,chapter_number,source_order,date_fetch,date_upload)
+                VALUES (2,1,'Series/1','One',0,0,12,1,1,2,2)""")
             db.version = 33
         }
         AndroidSqliteDriver(Database.Schema, context, file.absolutePath, factory = FrameworkSQLiteOpenHelperFactory()).use {
@@ -242,5 +257,18 @@ class MangaRestorationTest {
                 assertEquals("{}", it.getBlob(3).decodeToString())
             }
         }
+    }
+
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    @Test fun backupPreservesMemosAndReadingProgress() {
+        val memo = kotlinx.serialization.json.buildJsonObject { put("key", kotlinx.serialization.json.JsonPrimitive("本")) }
+        val bytes = tachiyomi.data.MemoColumnAdapter.encode(memo)
+        val chapter = BackupChapter("one", "One", lastPageRead = 12, memo = bytes)
+        val manga = BackupManga(1, "series", chapters = listOf(chapter), memo = bytes)
+        val codec = kotlinx.serialization.protobuf.ProtoBuf
+        val restored = codec.decodeFromByteArray(BackupManga.serializer(), codec.encodeToByteArray(BackupManga.serializer(), manga))
+        assertEquals(memo, restored.getMangaImpl().memo)
+        assertEquals(memo, restored.chapters.single().toChapterImpl().memo)
+        assertEquals(12L, restored.chapters.single().toChapterImpl().lastPageRead)
     }
 }

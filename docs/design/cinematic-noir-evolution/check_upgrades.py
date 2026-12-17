@@ -122,10 +122,47 @@ def verify_anime():
     print("anime", sqlite3.sqlite_version, len(objects(db)), "schema objects")
 
 
+def check_memos(db):
+    for table in ("mangas", "chapters"):
+        fields = {"manga_id": 71} if table == "chapters" else {}
+        seed(db, table, _id=71, **fields)
+        seed(db, table, _id=72, memo=b"{}", **fields)
+        assert db.execute(f"SELECT typeof(memo),memo FROM {table} WHERE _id IN (71,72)").fetchall() == [
+            ("blob", b"{}"), ("blob", b"{}"),
+        ]
+        try:
+            seed(db, table, _id=73, memo=None, **fields)
+        except sqlite3.IntegrityError as e:
+            assert "NOT NULL" in str(e)
+        else:
+            raise AssertionError("NULL memo accepted")
+        value = b'{"page":7}'
+        db.execute(f"UPDATE {table} SET memo=? WHERE _id=71", (value,))
+        db.execute(f"UPDATE {table} SET memo=coalesce(NULL,memo) WHERE _id=71")
+        assert db.execute(f"SELECT memo FROM {table} WHERE _id=71").fetchone() == (value,)
+    for view, in db.execute("SELECT name FROM sqlite_master WHERE type='view'"):
+        db.execute(f"SELECT * FROM {view} LIMIT 1")
+    check(db)
+
+
 def verify_manga():
     root = Path("data/src/main/sqldelight")
     clean = schema(root, ("data", "view"), "HEAD")
     check(clean)
+    check_memos(clean)
+    released = schema(root, ("data", "view"), "15ba8e114")
+    seed(released, "mangas", favorite=1)
+    seed(released, "chapters", last_page_read=12)
+    seed(released, "history")
+    assert released.execute("SELECT typeof(memo) FROM mangas").fetchone() == ("text",)
+    released.commit()
+    released.execute("PRAGMA foreign_keys = OFF")
+    apply_sqm(released, root / "migrations/34.sqm")
+    released.execute("PRAGMA foreign_keys = ON")
+    verify_identical_schema(clean, released, "fresh 34 upgrade")
+    assert released.execute("SELECT last_page_read,memo FROM chapters").fetchone() == (12, "{}")
+    assert released.execute("SELECT count(*) FROM history").fetchone() == (1,)
+    check_memos(released)
     db = schema(root, ("data", "view"), "6b6e24f02")  # Earliest manga commit in repo (schema 24).
     seed(db, "mangas", favorite=1, title="Fixture Manga")
     seed(db, "categories")
@@ -133,7 +170,12 @@ def verify_manga():
     seed(db, "chapters", read=0, last_page_read=4)
     seed(db, "history", last_read=1700000000000)
     seed(db, "manga_sync")
-    for version in range(24, 34):
+    for version in range(24, 35):
+        if version == 34:
+            seed(db, "excluded_scanlators")
+            for table in ("mangas", "chapters"):
+                assert db.execute(f"SELECT typeof(memo),memo FROM {table}").fetchone() == ("blob", b"{}")
+                db.execute(f"UPDATE {table} SET memo=?", (b'{"page":12}',))
         before = {
             name: db.execute(f'SELECT * FROM "{name}"').fetchall()
             for kind, name in objects(db)
@@ -158,13 +200,12 @@ def verify_manga():
         clean,
         db,
         "manga",
-        expected_clean_only={("trigger", "update_last_favorite_at_mangas")},
         expected_migrated_only={
-            ("trigger", "update_last_favorited_at_mangas"),
             ("trigger", "update_last_modified_at_mangas_categories"),
         },
         expected_extra_migrated_cols={"mangas_categories": ("last_modified_at",)},
     )
+    check_memos(db)
     print("manga", sqlite3.sqlite_version, len(objects(db)), "schema objects")
 
 
