@@ -4,6 +4,7 @@ cd "$(dirname "$0")"
 ndk=$1
 abi=$2
 out=$3
+jni=${4:-$out/jni}
 case "$abi" in
   arm64-v8a) target=aarch64-linux-android ;;
   armeabi-v7a) target=armv7-linux-androideabi ;;
@@ -19,6 +20,6 @@ export CARGO_TARGET_DIR="$out/cargo"
 export RUSTFLAGS="--remap-path-prefix=$PWD=/velocity -C linker=$clang -C link-arg=-Wl,-z,max-page-size=16384 -C link-arg=-Wl,-soname,libyakusoku_core.so -C link-arg=-Wl,--build-id=sha1"
 cargo build --locked --offline --release --target "$target" -j 2
 lib=libyakusoku_core.so
-mkdir -p "$out/jni/$abi"
-"$bin/llvm-strip" --strip-unneeded -o "$out/jni/$abi/$lib" "$CARGO_TARGET_DIR/$target/release/$lib"
-"$bin/llvm-readelf" -h -d -n "$out/jni/$abi/$lib" | grep -E 'Machine:|SONAME|NEEDED|Build ID'
+mkdir -p "$jni/$abi"
+"$bin/llvm-strip" --strip-unneeded -o "$jni/$abi/$lib" "$CARGO_TARGET_DIR/$target/release/$lib"
+"$bin/llvm-readelf" -h -d -n "$jni/$abi/$lib" | grep -E 'Machine:|SONAME|NEEDED|Build ID'

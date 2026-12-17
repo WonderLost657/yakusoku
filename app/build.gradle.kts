@@ -1,3 +1,4 @@
+import java.util.zip.ZipFile
 import java.util.Properties
 import mihon.buildlogic.Config
 import mihon.buildlogic.getBuildTime
@@ -397,17 +398,34 @@ tasks.register<Exec>("testVelocityHost") {
 if (providers.gradleProperty("velocityNative").orNull?.toBooleanStrict() == true) {
     val ndk = androidComponents.sdkComponents.sdkDirectory.get().dir("ndk/${mihon.buildlogic.AndroidConfig.NDK}")
     androidComponents.onVariants { variant ->
-        for (abi in listOf("arm64-v8a", "armeabi-v7a", "x86", "x86_64")) {
+        val abis = listOf("arm64-v8a", "armeabi-v7a", "x86", "x86_64")
+        val variantName = variant.name.replaceFirstChar(Char::uppercase)
+        for (abi in abis) {
             val output = layout.buildDirectory.dir("velocity/${variant.name}/$abi").get()
-            val build = tasks.register<BuildVelocity>("buildVelocity${variant.name.replaceFirstChar(Char::uppercase)}$abi") {
+            val build = tasks.register<BuildVelocity>("buildVelocity$variantName$abi") {
                 inputs.files(fileTree(velocity) { exclude("target/**") })
                 inputs.file(ndk.file("source.properties"))
                 inputs.property("ndk", ndk.asFile.absolutePath)
-                libraries.set(output.dir("jni"))
-                outputs.file(output.file("jni/$abi/libyakusoku_core.so"))
                 commandLine("bash", velocity.resolve("android.sh"), ndk.asFile, abi, output.asFile)
+                // AGP assigns this directory when registering generated sources.
+                doFirst { args(libraries.get().asFile) }
             }
             variant.sources.jniLibs!!.addGeneratedSourceDirectory(build, BuildVelocity::libraries)
+        }
+        val apks = variant.artifacts.get(com.android.build.api.artifact.SingleArtifact.APK)
+        tasks.matching { it.name == "assemble$variantName" }.configureEach {
+            doLast {
+                val files = apks.get().asFile.listFiles().orEmpty().filter { it.extension == "apk" }
+                check(files.isNotEmpty()) { "No APKs found for $variantName" }
+                for (apk in files) {
+                    ZipFile(apk).use { zip ->
+                        val targets = abis.filter { zip.getEntry("lib/$it/libmpv.so") != null }
+                        check(targets.isNotEmpty() && targets.all { zip.getEntry("lib/$it/libyakusoku_core.so") != null }) {
+                            "Incomplete Velocity packaging in ${apk.name}"
+                        }
+                    }
+                }
+            }
         }
     }
 }
