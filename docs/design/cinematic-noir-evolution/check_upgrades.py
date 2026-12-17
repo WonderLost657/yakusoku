@@ -133,7 +133,7 @@ def verify_manga():
     seed(db, "chapters", read=0, last_page_read=4)
     seed(db, "history", last_read=1700000000000)
     seed(db, "manga_sync")
-    for version in range(24, 33):
+    for version in range(24, 34):
         before = {
             name: db.execute(f'SELECT * FROM "{name}"').fetchall()
             for kind, name in objects(db)
