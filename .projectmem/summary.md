@@ -6,6 +6,8 @@ _Last updated: 2026-12-17_
 **Yakusoku** combines high-performance native streaming, deterministic franchise graph ordering, instant season switching, an intelligent recommendation engine, and a fluid, cinematic Material3 design.
 
 ## Recent issues
+- [OPEN] #0097 Patch 02: Accounts and Firebase settings crash on phone opening routes in 8414 (open)
+  - Partial attempt: Host reproduction #0098 fixed. Phone trace unavailable, verify both You actions on physical hardware.
 - [OPEN] #0094 MangaRestorationTest.mangaRoutesStayOutsidePlaybackAndYtie fails at line 108 with reading observer wiring. Preserve original isolation assertion. (open)
 - [OPEN] #0093 Anime Home and Discovery observe only persisted anime profiles. A local transfer toggle can leave already displayed recommendations stale. (open)
 - [OPEN] #0089 M2 Robolectric signing fixture returned a null current signer. Four package tests failed. (open)
@@ -48,10 +50,8 @@ _Last updated: 2026-12-17_
   - Partial attempt: Replaced spoiler-sensitive inferred row names with a neutral label until explicitly revealed. [app/src/main/java/eu/kanade/presentation/more/PersonalizationSettingsScreen.kt]
 - [OPEN] #0032 TasteFusion profile save persists merged library and legacy feedback as explicit preferences, obscuring sync provenance [data/src/main/java/tachiyomi/data/tastefusion/TasteFusionRepositoryImpl.kt:108] (open)
   - Partial attempt: Deferred: merged explicit preferences come from user gestures that sync as separate personalization records, and derived taste snapshots remain disabled, so Phase 4 does not expose obscured provenance. Revisit before enabling snapshot/model transport. [data/src/main/java/tachiyomi/data/tastefusion/TasteFusionPipeline.kt]
-- [OPEN] #0027 YTIE account sync requires verified transaction-level reconstruction and separately gated timeline payloads before enablement [app/src/main/java/eu/kanade/tachiyomi/data/accountsync/YtieSessionSyncProjection.kt] (open)
-  - Partial attempt: Drafted bounded session and timeline projections, transaction reconstruction, and fixtures; both entities remain disabled pending Android verification.
-  - Partial attempt: Typed portable session/timeline wire models, history+timeline gating and transaction reconstruction verified by focused unit test; two-device restore on Android still outstanding. [app/src/test/java/eu/kanade/tachiyomi/data/accountsync/YtieSessionSyncProjectionTest.kt]
-- [OPEN] 2 older open issues, by id: #0022, #0001 (`get_issue(issue_id)` for details)
+- [OPEN] 3 older open issues, by id: #0027, #0022, #0001 (`get_issue(issue_id)` for details)
+- [DONE] #0098 AccountSyncModule requests unbound AccountSyncPolicy when opening Firebase AccountJournalSection (fixed)
 - [DONE] #0096 R1A Source lacks upstream getLang, adapter loses language, and 1.6 memo does not survive database mapping. (fixed)
 - [DONE] #0095 R1 resume after b8df55f62. Verify extension compatibility, complete independent manga discovery and Hub parity. (fixed)
 - [DONE] #0092 Reading consent keys used literal app_state_ rather than Preference.appStateKey. Verify backup exclusion. (fixed)
@@ -61,8 +61,7 @@ _Last updated: 2026-12-17_
 - [DONE] #0087 M2 controlled reader test cannot compile javax.imageio on Android unit test classpath. (fixed)
 - [DONE] #0086 M2 manga language filter uses anime preference and update workers can resolve stubs before lazy discovery. (fixed)
 - [DONE] #0085 M1: HomeScreen maps retained manga routes to anime destinations. Verify profile isolation before exposing them. (fixed)
-- [DONE] #0082 AuthManager logs Firebase user IDs and restoration error messages. Remove identity details from diagnostics. (fixed)
-- ...and 67 older fixed issues not shown (`pjm search`, or `get_issue(issue_id)` via MCP)
+- ...and 68 older fixed issues not shown (`pjm search`, or `get_issue(issue_id)` via MCP)
 
 ## Decisions
 - Redesign stream selection as grouped radio rows with plain metadata, preserving stream selection and playback logic. [app/src/main/java/eu/kanade/tachiyomi/ui/player/controls/components/dialogs/StreamSelectorDialog.kt]

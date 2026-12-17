@@ -34,7 +34,7 @@ internal fun InjektRegistrar.registerAccountSync(context: Context) {
             get<NetworkHelper>().client,
             AuthPreferences.DEFAULT_PROD_HOST.toHttpUrl(),
         )
-        AccountSyncCoordinator(transport, store, get()) { categories ->
+        AccountSyncCoordinator(transport, store, get<FirebaseAccountSyncPolicy>()) { categories ->
             get<TasteRankRecommendationCache>().invalidateAll()
             if (SyncCategory.HISTORY in categories || SyncCategory.TIMELINE in categories) {
                 ContentEnrichmentWorker.enqueue(context)
