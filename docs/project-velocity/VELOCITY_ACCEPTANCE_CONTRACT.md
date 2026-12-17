@@ -1,5 +1,7 @@
 # V1F · Decision gates
 
+[V2 results](NATIVE_PARITY_AND_BENCHMARK_REPORT.md) cover a synthetic prototype only. All production gates below remain in force.
+
 A host pass permits further investigation. Release needs current signed-candidate evidence. Record commit, SHA-256, device/OS, API, ABI, storage, battery, thermal state, compiler profile, fixture digest, cache state, permission state, failures, skips and raw local artifact references for every comparison. No real user history or new telemetry.
 
 ## Performance

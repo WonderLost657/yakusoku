@@ -94,7 +94,12 @@ The signed debug candidate and exact checks are in the [repair report](../../man
 
 [Audit and evidence](../../project-velocity/STAGE_V1_REPORT.md) supersede the earlier Velocity start hold only. Release remains gated.
 
-- #0107 corrected the host upgrade check to run migration 33. #0108 blocks strict schema parity. Clean manga and chapter memo defaults are TEXT, migrated defaults BLOB. Fixture rows and migrated memo reopen pass. Reconcile without losing existing data before dependent work.
+- #0107 extended the historical checker through migration 33. #0108 closed in [Velocity V2A](../../project-velocity/STAGE_V2_REPORT.md). Schema 35 reconciles both memo storage classes and category timestamp layouts. Strict historical checks and 17 focused tests passed. Physical upgrades, large-library disk pressure and Requery remain release checks.
 - #0102 player font streams and detached jobs, #0103 fusion input fingerprint and failed reads, and #0109 update cancellation require targeted fault tests. No resulting production crash or data loss established.
 - #0104 source timeout, #0105 filtered pagination and #0106 stale page feedback are tracked in the [refinement backlog](../../project-velocity/UI_UX_REFINEMENT_BACKLOG.md).
 - #0052/#0056, #0083, #0084, #0085 recovery, #0086 playback attribution, #0027 live replay and deferred #0032 provenance retain their prior gates. M1–M5 native extension, playback, reader, consent, upgrade, UX and quality checks remain independent. No hosted deployment, live cross-device sign-off or manga synchronization.
+
+## Velocity V2
+
+- #0111 fixed in c0bd7aabc. The first assembled archive omitted Rust. The final assembly checks AGP output and contains all four ABIs. See [verification](../../project-velocity/STAGE_V2_REPORT.md).
+- #0112 open. Six unchanged ARM64 libraries have ELF LOAD alignment below 16 KiB. Verify on 16 KiB devices and assess upstream replacements before release. Rust and APK ZIP alignment pass. #0084 recurred during D8 including the kept JNI class. Existing release gates remain in force.

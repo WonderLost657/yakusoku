@@ -1,5 +1,7 @@
 # V1E · Proposed JNI v1
 
+The implemented subset and stricter operation limits are in the [V2 safety contract](JNI_SAFETY_CONTRACT.md).
+
 One lazy `capabilities()` handshake returns ABI protocol range, supported operation bits and algorithm/taxonomy digest. Mismatch disables only the affected operation. One synchronous `execute(input: ByteArray, output: ByteArray): Int` per logical batch on a bounded compute dispatcher. Nonnegative result is written length. Negative codes distinguish incompatible, malformed, too large, cancelled, unavailable and internal. No per-item calls, retained contexts, object callbacks or open native handles.
 
 ## Wire and resource contract

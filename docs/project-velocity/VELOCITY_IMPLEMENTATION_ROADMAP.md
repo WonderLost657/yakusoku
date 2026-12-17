@@ -1,5 +1,7 @@
 # V1F · Resumable roadmap
 
+V2A–G progress and remaining device gates are tracked in [the V2 handoff](STAGE_V2_HANDOFF.md). V3 requires separate authorization.
+
 Each checkpoint starts from a clean recorded baseline. Save the fixture, failing example, changes, evidence, unresolved gates, rollback and next command in the stage handoff. Separate diagnostic, implementation and acceptance commits. Stages below are proposed, not authorized by V1.
 
 **Precedence.** Investigate #0108 before any dependent persistence work or upgrade acceptance. Triage #0102 and #0109 before media/worker optimization. Capture #0052/#0056 and D8 evidence as soon as hardware exists, independent of native sequencing. Escalate a reproducible critical failure to an immediate isolated repair with regression test. Do not wait for V8. Pull V7 measurement ahead of V3–V5 decisions. V6 is independent. Keep a rejected candidate in Kotlin.

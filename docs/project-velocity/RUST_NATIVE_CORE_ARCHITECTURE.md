@@ -1,5 +1,7 @@
 # V1E · Native core design only
 
+The proposal below is the historical V1 design. See [V2 implementation](RUST_CORE_IMPLEMENTATION.md) for the limited experiment and [build instructions](NATIVE_BUILD_AND_TOOLCHAIN.md).
+
 No shipping migration authorized. The experiment should answer whether a batch can beat optimized Kotlin **after** both conversions on representative ARM64 hardware. Keep offline statistical ranking available. See [matrix](MIGRATION_CANDIDATE_MATRIX.md), [boundary](JNI_INTERFACE_DESIGN.md) and [oracles](KOTLIN_RUST_PARITY_CONTRACT.md).
 
 ## Smallest foundation
