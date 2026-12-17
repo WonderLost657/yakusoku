@@ -381,3 +381,33 @@ buildscript {
         classpath(kotlinx.gradle)
     }
 }
+
+// Opt in explicitly. Ordinary builds need neither Cargo nor a native library.
+abstract class BuildVelocity : Exec() {
+    @get:OutputDirectory
+    abstract val libraries: DirectoryProperty
+}
+
+val velocity = rootProject.file("native")
+tasks.register<Exec>("testVelocityHost") {
+    workingDir(velocity)
+    commandLine("cargo", "test", "--locked", "--offline", "--workspace")
+}
+
+if (providers.gradleProperty("velocityNative").orNull?.toBooleanStrict() == true) {
+    val ndk = androidComponents.sdkComponents.sdkDirectory.get().dir("ndk/${mihon.buildlogic.AndroidConfig.NDK}")
+    androidComponents.onVariants { variant ->
+        for (abi in listOf("arm64-v8a", "armeabi-v7a", "x86", "x86_64")) {
+            val output = layout.buildDirectory.dir("velocity/${variant.name}/$abi").get()
+            val build = tasks.register<BuildVelocity>("buildVelocity${variant.name.replaceFirstChar(Char::uppercase)}$abi") {
+                inputs.files(fileTree(velocity) { exclude("target/**") })
+                inputs.file(ndk.file("source.properties"))
+                inputs.property("ndk", ndk.asFile.absolutePath)
+                libraries.set(output.dir("jni"))
+                outputs.file(output.file("jni/$abi/libyakusoku_core.so"))
+                commandLine("bash", velocity.resolve("android.sh"), ndk.asFile, abi, output.asFile)
+            }
+            variant.sources.jniLibs!!.addGeneratedSourceDirectory(build, BuildVelocity::libraries)
+        }
+    }
+}
