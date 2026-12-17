@@ -8,6 +8,9 @@ _Last updated: 2026-12-17_
 ## Recent issues
 - [OPEN] #0109 MangaLibraryUpdateJob per-title catch(Throwable) includes cancellation in ordinary update failures. Test cancellation before notification or persistence. [app/src/main/java/eu/kanade/tachiyomi/data/library/manga/MangaLibraryUpdateJob.kt:299] (open)
 - [OPEN] #0108 Schema 34 clean mangas/chapters memo defaults to TEXT '{}', migration 33.sqm to BLOB x'7b7d'. Strict schema parity fails. Reopen and explicit bindings separate from default storage. [data/src/main/sqldelight/migrations/33.sqm:1] (open)
+  - Failed attempt: Direct DEFAULT x'7b7d' in .sq fails :data:generateDebugDatabaseInterface (SQLDelight parser).
+  - Partial attempt: Schema 35 uses CAST BLOB and transactionally stages dependent rows. Strict Python upgrade checker passes 24–35 and clean 34.
+  - Failed attempt: Generated migration expands mangas_categories.* to include legacy last_modified_at absent on clean 34. Raw SQL pass insufficient.
 - [OPEN] #0106 MangaCatalogRepository.fetchDedupedPage returns stale items without status on request failure. Search and section grids cannot announce cached results or retry that page explicitly. (open)
 - [OPEN] #0105 MangaExploreModel computes more from filtered list size. A full page shortened by safety or region filtering can hide later safe pages. Verify with synthetic pageInfo. [app/src/main/java/eu/kanade/tachiyomi/ui/discovery/manga/MangaExplore.kt:136] (open)
 - [OPEN] #0104 CatalogueDetails withTimeoutOrNull(8000) treats source timeout as no match. Distinguish timeout in V9 without changing matching rules. [app/src/main/java/eu/kanade/tachiyomi/ui/discovery/manga/CatalogueDetails.kt:175] (open)
@@ -75,7 +78,6 @@ _Last updated: 2026-12-17_
 - V1 design only: gate coarse direct JNI batches behind Kotlin reference parity and ≥20% end-to-end benefit or documented exception. Prioritize normalization and SQL profiling. No production port approved.
 
 ## Notes
-- New feature: feat(behavioursense): interpret repeated voluntary reading conservatively (M4.5C) [domain/src/main/java/tachiyomi/domain/behavioursense/service/ReadingEvidence.kt]
 - New feature: feat(tasterank): rank M3 catalogues on Home and Explore (M4.5E) [app/src/main/java/eu/kanade/presentation/browse/manga/MangaSourcesScreen.kt]
 - New feature: feat(ytie): expose manga evidence, controls, privacy and evaluation (M4.5F) [app/src/main/java/eu/kanade/presentation/more/PersonalizationSettingsScreen.kt]
 - gotcha: M4 Library filter assertion at MangaPersonalStageM4Test.kt:401 failed once in a broad run, passed unchanged on full rerun. Cause unconfirmed.
@@ -85,6 +87,7 @@ _Last updated: 2026-12-17_
 - Patch 02 source 204363f8b, signed ARM64 debug 8419 verified. Final 179/179 passed, 0 skips. #0097 phone confirmation and native motion review block Project Velocity.
 - gotcha: Velocity V1 phone confirmation covers manga repairs, account settings and switching only. #0097 closed. Native visual, startup, recovery, extension, reader, player and upgrade gates remain open.
 - Velocity V1 baseline e31524955. Domain 74, app measurement 37 and stability 82 passed in overlapping runs. Backend 15 SQLite and 3 isolated PG16 passed. Schema check through 34 exposes #0108. No Rust or device timing. See docs/project-velocity/STAGE_V1_HANDOFF.md.
+- gotcha: rustup 1.99.1 installation reported a self-update chmod error after toolchain install. Verified installed Android std targets separately with rustup target list.
 
 ## Key files
 - `app/src/main/java/eu/kanade/presentation/more/PersonalizationSettingsScreen.kt`

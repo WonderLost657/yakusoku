@@ -224,15 +224,26 @@ class MangaRestorationTest {
     }
 
     @Test fun migrationPreservesLegacyChapterProgressAndDefaultsMemos() {
-        val file = File(folder.root, "legacy.db")
+        verifyUpgrade(33)
+        verifyUpgrade(34)
+    }
+
+    private fun verifyUpgrade(version: Int) {
+        val file = File(folder.root, "legacy$version.db")
         AndroidSqliteDriver(Database.Schema, context, file.absolutePath, factory = FrameworkSQLiteOpenHelperFactory()).use {
             it.execute(null, "UPDATE mangas SET favorite = favorite", 0)
         }
         android.database.sqlite.SQLiteDatabase.openOrCreateDatabase(file, null).use { db ->
+            if (version == 34) {
+                db.execSQL("DROP TABLE mangas_categories")
+                db.execSQL("CREATE TABLE mangas_categories(_id INTEGER PRIMARY KEY, manga_id INTEGER, category_id INTEGER)")
+                db.execSQL("CREATE TRIGGER insert_manga_category_update_version AFTER INSERT ON mangas_categories BEGIN SELECT 1; END")
+            }
             for (table in listOf("chapters", "mangas")) {
                 val ddl = db.rawQuery("SELECT sql FROM sqlite_master WHERE name = '$table'", null).use {
                     assertTrue(it.moveToFirst())
-                    it.getString(0).replace(",\\s*memo BLOB NOT NULL DEFAULT .*".toRegex(), if (table == "chapters") "," else "")
+                    val sql = it.getString(0)
+                    if (version == 34) sql.replace("(CAST('{}' AS BLOB))", "'{}'") else sql.replace(",\\s*memo BLOB NOT NULL DEFAULT .*".toRegex(), if (table == "chapters") "," else "")
                 }
                 db.execSQL("DROP TABLE $table")
                 db.execSQL(ddl)
@@ -243,12 +254,18 @@ class MangaRestorationTest {
             db.execSQL("""INSERT INTO chapters
                 (_id,manga_id,url,name,read,bookmark,last_page_read,chapter_number,source_order,date_fetch,date_upload)
                 VALUES (2,1,'Series/1','One',0,0,12,1,1,2,2)""")
-            db.version = 33
+            db.execSQL("INSERT INTO mangas_categories(_id,manga_id,category_id) VALUES (9,1,0)")
+            db.version = version
         }
         AndroidSqliteDriver(Database.Schema, context, file.absolutePath, factory = FrameworkSQLiteOpenHelperFactory()).use {
             it.execute(null, "UPDATE mangas SET favorite = favorite", 0)
         }
         android.database.sqlite.SQLiteDatabase.openDatabase(file.absolutePath, null, android.database.sqlite.SQLiteDatabase.OPEN_READONLY).use { db ->
+            assertEquals(35, db.version)
+            db.rawQuery("SELECT last_modified_at FROM mangas_categories WHERE _id=9 AND manga_id=1", null).use {
+                assertTrue(it.moveToFirst())
+                assertEquals(0, it.getLong(0))
+            }
             db.rawQuery("SELECT favorite,last_page_read,mangas.memo,chapters.memo FROM mangas,chapters", null).use {
                 assertTrue(it.moveToFirst())
                 assertEquals(1, it.getInt(0))
