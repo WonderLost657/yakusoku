@@ -162,7 +162,7 @@ def verify_manga():
     apply_sqm(released, root / "migrations/34.sqm")
     released.execute("PRAGMA foreign_keys = ON")
     verify_identical_schema(clean, released, "fresh 34 upgrade")
-    assert released.execute("SELECT last_page_read,memo FROM chapters").fetchone() == (12, "{}")
+    assert released.execute("SELECT last_page_read,memo FROM chapters").fetchone() == (12, b"{}")
     assert released.execute("SELECT count(*) FROM history").fetchone() == (1,)
     assert released.execute("SELECT category_id,last_modified_at FROM mangas_categories").fetchone() == (1, 0)
     check_memos(released)

@@ -15,8 +15,10 @@ SELECT _id, manga_id, category_id, last_modified_at
 FROM mangas_categories NATURAL LEFT JOIN (SELECT 0 AS last_modified_at);
 DROP TABLE mangas_categories;
 CREATE TEMP TABLE saved_chapters AS SELECT * FROM chapters;
+UPDATE saved_chapters SET memo = CAST(memo AS BLOB) WHERE typeof(memo) = 'text';
 DROP TABLE chapters;
 CREATE TEMP TABLE saved_mangas AS SELECT * FROM mangas;
+UPDATE saved_mangas SET memo = CAST(memo AS BLOB) WHERE typeof(memo) = 'text';
 DROP TABLE mangas;
 
 CREATE TABLE mangas(
