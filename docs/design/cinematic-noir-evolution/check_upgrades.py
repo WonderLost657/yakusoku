@@ -154,6 +154,8 @@ def verify_manga():
     seed(released, "mangas", favorite=1)
     seed(released, "chapters", last_page_read=12)
     seed(released, "history")
+    seed(released, "categories")
+    seed(released, "mangas_categories")
     assert released.execute("SELECT typeof(memo) FROM mangas").fetchone() == ("text",)
     released.commit()
     released.execute("PRAGMA foreign_keys = OFF")
@@ -162,6 +164,7 @@ def verify_manga():
     verify_identical_schema(clean, released, "fresh 34 upgrade")
     assert released.execute("SELECT last_page_read,memo FROM chapters").fetchone() == (12, "{}")
     assert released.execute("SELECT count(*) FROM history").fetchone() == (1,)
+    assert released.execute("SELECT category_id,last_modified_at FROM mangas_categories").fetchone() == (1, 0)
     check_memos(released)
     db = schema(root, ("data", "view"), "6b6e24f02")  # Earliest manga commit in repo (schema 24).
     seed(db, "mangas", favorite=1, title="Fixture Manga")
@@ -196,15 +199,7 @@ def verify_manga():
         db = copy
         check(db)
         print("manga", version + 1, "OK")
-    verify_identical_schema(
-        clean,
-        db,
-        "manga",
-        expected_migrated_only={
-            ("trigger", "update_last_modified_at_mangas_categories"),
-        },
-        expected_extra_migrated_cols={"mangas_categories": ("last_modified_at",)},
-    )
+    verify_identical_schema(clean, db, "manga")
     check_memos(db)
     print("manga", sqlite3.sqlite_version, len(objects(db)), "schema objects")
 
