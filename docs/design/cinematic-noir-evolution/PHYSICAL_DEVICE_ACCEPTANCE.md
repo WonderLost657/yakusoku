@@ -77,3 +77,16 @@ Run this consolidated protocol on an ARM64 Android device before accepting any r
 - Prerequisite: ONLY after explicit authorization and execution of backend deployment per `PRODUCTION_DEPLOYMENT_RUNBOOK.md`.
 - Steps: run `#0027` live two-device anime account-sync replay using synthetic accounts (verify anime library, settings, watch progress, YTIE timeline parity; preserve deferred `#0032` feedback provenance boundary and verify manga & reading data stay local); verify logout/wipe isolation and BFF fallback telemetry (`0` silent failures).
 - Expected: two-device anime sync converges losslessly without duplicating episodes or leaking manga/reading state.
+
+## L. Manga Repair 01
+
+Use a disposable test profile and authorized fixtures. Record Android version, build, source language, displayed diagnostic and redacted screenshots.
+
+1. With no online manga extensions installed, open Manga Home and Explore. Check the featured work and each section. Search, switch Manga/Manhwa/Manhua, choose a genre, paginate and return from Details. Repeat offline after loading a feed. Confirm local folders still work.
+2. Open a work with unknown totals. Check cover, creators, synopsis and missing counts. Verify the unavailable source action. Save it, reopen from Library, then remove it. Switch profiles and confirm isolation.
+3. Compare both Extension Hub tabs, including search, language, updates, repositories, empty results, TalkBack, large fonts and retained filters. Add only a verified repository. Check its fingerprint, counts and errors.
+4. On a test device, install controlled fixture 1, review its signer, trust it and open its catalogue. Update to 2 then 3, approving each build. Refresh the fixture chapter before opening it with build 3. Reopen after a restart and verify its memo and page progress. Build 4 must be reported as unsupported. Check disable, revoke, uninstall and anime regression.
+5. With an authorized source that carries the selected AniList work, test manual selection, automatic selection after consent, a tied match, a disabled source and no results. Confirm only the chosen edition opens, no automatic reading starts and progress remains independent. The synthetic Orbit fixture is for source-local reading only.
+6. Verify reading consent defaults off. Check explicit preferences, hard exclusions, transfer, deletion and incognito behavior. Compare Anime Explore before and after.
+
+Do not start Project Velocity until the user confirms all three reported problems are resolved on their phone.

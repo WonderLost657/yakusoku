@@ -76,3 +76,7 @@ These issues carry into Stage H release readiness. Passing a rerun does not clos
   - `MangaSourcePicker` `.weight(1f, fill = false)` sheet layout fix and `MangaRestorationTest` word-bounded regex allowing M5A `MangaAdaptiveSourceSelector` while isolating anime YTIE/playback.
   - `LiveAccountPersistenceTest` remains skipped (2 live Firebase tests) in offline host runs.
 
+
+## Manga Repair 01
+
+The signed debug candidate and exact checks are in the [repair report](../../manga-expansion/MANGA_REPAIR_PATCH_01_REPORT.md). The original phone extension package and manifest remain unavailable. Require native third-party DEX, matching-source reader and visual acceptance on the user's phone. Device steps are in section L. Retain the D8 Kotlin metadata issue (#0084). No production release or Project Velocity work is authorized.
