@@ -245,7 +245,7 @@ class MangaPersonalStageM4Test {
                 dateAdded = dateAdded,
                 updateStrategy = UpdateStrategy.ALWAYS_UPDATE,
                 calculateInterval = 0L,
-                version = 0L,
+                version = 0L, memo = kotlinx.serialization.json.JsonObject(emptyMap()),
             )
         }
     }
@@ -277,7 +277,7 @@ class MangaPersonalStageM4Test {
                 sourceOrder = sourceOrder,
                 dateFetch = dateFetch,
                 dateUpload = dateUpload,
-                version = 0L,
+                version = 0L, memo = kotlinx.serialization.json.JsonObject(emptyMap()),
             )
         }
     }

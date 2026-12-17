@@ -354,12 +354,12 @@ class MangaReaderStageM3Test {
                 favorite = true, lastUpdate = 0L, nextUpdate = 0L, initialized = true,
                 viewerFlags = 0L, chapterFlags = 0L, coverLastModified = 0L,
                 dateAdded = 1L, updateStrategy = eu.kanade.tachiyomi.source.model.UpdateStrategy.ALWAYS_UPDATE,
-                calculateInterval = 0L, version = 0L,
+                calculateInterval = 0L, version = 0L, memo = kotlinx.serialization.json.JsonObject(emptyMap()),
             )
             chaptersQueries.insert(
                 mangaId = 1L, url = "/m/1", name = "Ch 1", scanlator = null,
                 read = false, bookmark = false, lastPageRead = 0L, chapterNumber = 1.0,
-                sourceOrder = 1L, dateFetch = 10L, dateUpload = 10L, version = 0L,
+                sourceOrder = 1L, dateFetch = 10L, dateUpload = 10L, version = 0L, memo = kotlinx.serialization.json.JsonObject(emptyMap()),
             )
         }
         val chapterRepo = ChapterRepositoryImpl(db)

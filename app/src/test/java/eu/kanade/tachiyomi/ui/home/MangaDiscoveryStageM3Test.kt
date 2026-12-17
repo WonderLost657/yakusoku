@@ -137,12 +137,12 @@ class MangaDiscoveryStageM3Test {
                 favorite = true, lastUpdate = 0L, nextUpdate = 0L, initialized = true,
                 viewerFlags = 0L, chapterFlags = 0L, coverLastModified = 0L,
                 dateAdded = 1L, updateStrategy = eu.kanade.tachiyomi.source.model.UpdateStrategy.ALWAYS_UPDATE,
-                calculateInterval = 0L, version = 0L,
+                calculateInterval = 0L, version = 0L, memo = kotlinx.serialization.json.JsonObject(emptyMap()),
             )
             chaptersQueries.insert(
                 mangaId = 1L, url = "/m1/1", name = "Log 1", scanlator = "Killy",
                 read = false, bookmark = false, lastPageRead = 4L, chapterNumber = 1.0,
-                sourceOrder = 1L, dateFetch = 10L, dateUpload = 10L, version = 0L,
+                sourceOrder = 1L, dateFetch = 10L, dateUpload = 10L, version = 0L, memo = kotlinx.serialization.json.JsonObject(emptyMap()),
             )
             // Manga 2: Ch 1 read, Ch 2 unread
             mangasQueries.insert(
@@ -151,17 +151,17 @@ class MangaDiscoveryStageM3Test {
                 favorite = true, lastUpdate = 0L, nextUpdate = 0L, initialized = true,
                 viewerFlags = 0L, chapterFlags = 0L, coverLastModified = 0L,
                 dateAdded = 2L, updateStrategy = eu.kanade.tachiyomi.source.model.UpdateStrategy.ALWAYS_UPDATE,
-                calculateInterval = 0L, version = 0L,
+                calculateInterval = 0L, version = 0L, memo = kotlinx.serialization.json.JsonObject(emptyMap()),
             )
             chaptersQueries.insert(
                 mangaId = 2L, url = "/m2/1", name = "Chapter 1", scanlator = null,
                 read = true, bookmark = false, lastPageRead = 20L, chapterNumber = 1.0,
-                sourceOrder = 1L, dateFetch = 10L, dateUpload = 10L, version = 0L,
+                sourceOrder = 1L, dateFetch = 10L, dateUpload = 10L, version = 0L, memo = kotlinx.serialization.json.JsonObject(emptyMap()),
             )
             chaptersQueries.insert(
                 mangaId = 2L, url = "/m2/2", name = "Chapter 2", scanlator = null,
                 read = false, bookmark = false, lastPageRead = 0L, chapterNumber = 2.0,
-                sourceOrder = 2L, dateFetch = 20L, dateUpload = 20L, version = 0L,
+                sourceOrder = 2L, dateFetch = 20L, dateUpload = 20L, version = 0L, memo = kotlinx.serialization.json.JsonObject(emptyMap()),
             )
             // Manga 3: All chapters read (completed series)
             mangasQueries.insert(
@@ -170,12 +170,12 @@ class MangaDiscoveryStageM3Test {
                 favorite = true, lastUpdate = 0L, nextUpdate = 0L, initialized = true,
                 viewerFlags = 0L, chapterFlags = 0L, coverLastModified = 0L,
                 dateAdded = 3L, updateStrategy = eu.kanade.tachiyomi.source.model.UpdateStrategy.ALWAYS_UPDATE,
-                calculateInterval = 0L, version = 0L,
+                calculateInterval = 0L, version = 0L, memo = kotlinx.serialization.json.JsonObject(emptyMap()),
             )
             chaptersQueries.insert(
                 mangaId = 3L, url = "/m3/1", name = "Final", scanlator = null,
                 read = true, bookmark = false, lastPageRead = 30L, chapterNumber = 1.0,
-                sourceOrder = 1L, dateFetch = 10L, dateUpload = 10L, version = 0L,
+                sourceOrder = 1L, dateFetch = 10L, dateUpload = 10L, version = 0L, memo = kotlinx.serialization.json.JsonObject(emptyMap()),
             )
         }
         val ch1 = chapterRepo.getChapterByMangaId(1L).single()

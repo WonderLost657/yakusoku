@@ -457,7 +457,7 @@ class MangaAdaptiveSourceSelectionTest {
                     sourceOrder = 0L,
                     dateFetch = 1000L,
                     dateUpload = 1000L,
-                    version = 1L,
+                    version = 1L, memo = kotlinx.serialization.json.JsonObject(emptyMap()),
                 )
             }
         }
