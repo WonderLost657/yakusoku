@@ -3,11 +3,9 @@ package eu.kanade.tachiyomi.ui.browse.manga.extension
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -17,7 +15,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import eu.kanade.domain.source.manga.interactor.ToggleMangaSource
 import eu.kanade.domain.source.service.SourcePreferences
-import eu.kanade.presentation.components.AppBar
+import eu.kanade.tachiyomi.ui.browse.anime.extension.*
 import eu.kanade.presentation.theme.*
 import eu.kanade.tachiyomi.extension.manga.MangaExtensionManager
 import eu.kanade.tachiyomi.extension.manga.api.repoBase
@@ -43,7 +41,10 @@ internal fun MangaHub(navigateUp: () -> Unit, mediaTabs: @Composable () -> Unit)
     val installed by manager.installedExtensionsFlow.collectAsState()
     val available by manager.availableExtensionsFlow.collectAsState()
     val unknown by manager.untrustedExtensionsFlow.collectAsState()
-    val blocked by manager.blocked.collectAsState()
+    val blocked by manager.blockedDiagnostics.collectAsState()
+    val diagnostics by manager.repoDiagnostics.collectAsState()
+    var searching by rememberSaveable { mutableStateOf(false) }
+    var installing by remember { mutableStateOf<String?>(null) }
     val versions by manager.versions.collectAsState()
     val ready by manager.isInitialized.collectAsState()
     val scanError by manager.scanError.collectAsState()
@@ -51,6 +52,7 @@ internal fun MangaHub(navigateUp: () -> Unit, mediaTabs: @Composable () -> Unit)
     var section by rememberSaveable { mutableIntStateOf(0) }
     var language by rememberSaveable { mutableStateOf("") }
     var index by rememberSaveable { mutableStateOf("") }
+    var removing by remember { mutableStateOf<ExtensionRepo?>(null) }
     var review by remember { mutableStateOf<ExtensionRepo?>(null) }
     var trust by remember { mutableStateOf<MangaExtension.Untrusted?>(null) }
     var busy by remember { mutableStateOf(false) }
@@ -93,7 +95,21 @@ internal fun MangaHub(navigateUp: () -> Unit, mediaTabs: @Composable () -> Unit)
         (language.isEmpty() || language in it.languages()) &&
             (it.name.contains(query, true) || it.pkgName.contains(query, true))
     }.sortedBy { it.name.lowercase() }
-    val problems = blocked.filterKeys { it.contains(query, true) }
+    val problems = blocked.filterKeys { language.isEmpty() && it.contains(query, true) }
+
+    fun install(ext: MangaExtension.Available) = perform {
+        installing = ext.pkgName
+        try {
+            if (!context.packageManager.canRequestPackageInstalls()) {
+                context.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}")))
+                message = "Return here and tap again after allowing Android installation."
+            } else {
+                context.startActivity(manager.installer(ext))
+            }
+        } finally {
+            installing = null
+        }
+    }
 
     fun uninstall(pkg: String) = perform {
         context.startActivity(Intent(Intent.ACTION_DELETE, Uri.parse("package:$pkg")))
@@ -101,31 +117,31 @@ internal fun MangaHub(navigateUp: () -> Unit, mediaTabs: @Composable () -> Unit)
 
     Scaffold(
         containerColor = CinematicTokens.Canvas,
-        topBar = { AppBar(title = "Extension Hub", navigateUp = navigateUp) },
+        topBar = {
+            HubBar(navigateUp, searching, {
+                searching = !searching
+                if (!searching) query = ""
+            }, { section = 3 }, { perform { manager.refresh(); refresh() } })
+        },
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding), horizontalAlignment = Alignment.CenterHorizontally) {
             mediaTabs()
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("Installed", "Available", "Updates (${updates.size})", "Repositories").forEachIndexed { i, label ->
-                    CinematicFilterChip(section == i, { section = i; language = ""; query = "" }, label)
-                }
-            }
+            HubSections(section, updates.size) { section = it; language = "" }
+            HubSearch(searching || section == 1, query) { query = it }
+            if (section != 3) HubLanguages(languages, language) { language = it }
             if (busy || !ready) LinearProgressIndicator(Modifier.fillMaxWidth())
             if (scanError) Text("Package discovery failed. Refresh to retry.")
             if (message.isNotBlank()) Text(message, Modifier.padding(12.dp))
             LazyColumn(
-                modifier = Modifier.widthIn(max = 760.dp).fillMaxWidth(),
+                modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                item {
-                    TextButton(enabled = !busy, onClick = { perform { manager.refresh(); refresh() } }) { Text("Refresh") }
-                }
                 if (section == 3) {
                     item {
                         OutlinedTextField(
                             index, { index = it }, Modifier.fillMaxWidth(), singleLine = true,
-                            label = { Text("HTTPS repository index.min.json") },
+                            label = { Text("HTTPS index.min.json or repo.json") },
                             colors = cinematicOutlinedTextFieldColors(),
                         )
                         TextButton(enabled = !busy && repoBase(index) != null, onClick = {
@@ -137,60 +153,55 @@ internal fun MangaHub(navigateUp: () -> Unit, mediaTabs: @Composable () -> Unit)
                             }
                         }) { Text("Review repository") }
                     }
-                    items(repositories, key = { it.baseUrl }) { repo ->
+                    items(repositories.filter { it.name.contains(query, true) }, key = { it.baseUrl }) { repo ->
                         Column {
                             Text(repo.name, style = MaterialTheme.typography.titleMedium)
-                            Text(repo.baseUrl)
+                            if (!manager.approved(repo)) Text("Repository not approved")
+                            diagnostics[repo.baseUrl]?.let {
+                                Text("${it.format} · ${it.acceptedCount} accepted · ${it.unsupportedApiCount} unsupported API · ${it.contentRestrictedCount} restricted · ${it.malformedCount} malformed")
+                            }
                             Text("SHA-256 · ${repo.signingKeyFingerprint}")
                             if (!manager.approved(repo)) {
                                 TextButton(onClick = { review = repo }) { Text("Review repository") }
                             }
-                            TextButton(onClick = {
-                                perform {
-                                    manager.approveRepo(repo, false)
-                                    repos.deleteRepo(repo.baseUrl)
-                                    refresh()
-                                }
-                            }) { Text("Remove repository") }
+                            TextButton(onClick = { removing = repo }) { Text("Remove repository") }
                         }
                     }
                 } else {
-                    item {
-                        CinematicSearchField(query, { query = it }, "Search manga extensions")
-                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            (listOf("") + languages).forEach { lang ->
-                                CinematicFilterChip(language == lang, { language = lang }, lang.ifBlank { "All languages" })
-                            }
-                        }
-                    }
                     if (section == 0) {
                         items(problems.keys.sorted(), key = { it }) { pkg ->
+                            val failure = problems.getValue(pkg)
                             Column {
-                                Text(pkg)
-                                Text(problems.getValue(pkg))
-                                if (problems[pkg] == "Disabled") {
-                                    TextButton(onClick = { manager.enable(pkg, true) }) { Text("Enable") }
+                                HubRow(pkg, failure.categoryLabel, warning = true) {
+                                    HubPackageActions({ openAppSettings(context, pkg) }, { uninstall(pkg) })
                                 }
-                                TextButton(onClick = { manager.revoke(pkg) }) { Text("Revoke trust") }
-                                TextButton(onClick = { uninstall(pkg) }) { Text("Uninstall") }
+                                if (failure.userMessage != failure.categoryLabel) Text(failure.userMessage)
+                                Row {
+                                    if (failure is eu.kanade.tachiyomi.extension.manga.model.MangaLoadFailure.ExtensionDisabled && !failure.bySystem) {
+                                        TextButton(onClick = { manager.enable(pkg, true) }) { Text("Enable") }
+                                    }
+                                    TextButton(onClick = { manager.revoke(pkg) }) { Text("Revoke trust") }
+                                }
+                                HorizontalDivider(color = CinematicTokens.Divider)
                             }
                         }
                     }
                     if (ready && !busy && filtered.isEmpty() && (section != 0 || problems.isEmpty())) {
                         item {
-                            CinematicEmptyState(
-                                title = "No matching extensions",
-                                subtitle = if (section == 1) "Add or approve an authorized index under Repositories." else null,
-                            )
+                            HubEmpty(section, query.isNotBlank() || language.isNotEmpty()) {
+                                section = if (section == 0) 1 else 3
+                                language = ""
+                            }
                         }
                     }
                     items(filtered, key = { it.pkgName }) { ext ->
                         Column {
-                            Text(ext.name, style = MaterialTheme.typography.titleMedium, color = CinematicTokens.TextPrimary)
-                            Text("${ext.pkgName} · ${ext.versionName}", color = CinematicTokens.TextSecondary)
                             when (ext) {
                                 is MangaExtension.Installed -> {
-                                    Text("Trusted · Enabled")
+                                    HubRow(ext.name, "v${ext.versionName}, ${ext.lang.uppercase()}, Trusted") {
+                                        Switch(true, { manager.enable(ext.pkgName, false) }, colors = cinematicSwitchColors())
+                                        HubPackageActions({ openAppSettings(context, ext.pkgName) }, { uninstall(ext.pkgName) })
+                                    }
                                     ext.sources.forEach { source ->
                                         val enabled = source.id.toString() !in disabled
                                         CinematicSettingsRow(
@@ -200,28 +211,25 @@ internal fun MangaHub(navigateUp: () -> Unit, mediaTabs: @Composable () -> Unit)
                                             trailingContent = { Switch(enabled, null, colors = cinematicSwitchColors()) },
                                         )
                                     }
-                                    TextButton(onClick = { manager.enable(ext.pkgName, false) }) { Text("Disable extension") }
-                                    TextButton(onClick = { manager.revoke(ext.pkgName) }) { Text("Revoke trust") }
+                                    Row {
+                                        TextButton(onClick = { manager.revoke(ext.pkgName) }) { Text("Revoke trust") }
+                                        updates.find { it.pkgName == ext.pkgName }?.let { update ->
+                                            HubInstall("Update", installing == ext.pkgName, !busy) { install(update) }
+                                        }
+                                    }
                                 }
                                 is MangaExtension.Untrusted -> {
-                                    TextButton(onClick = { trust = ext }) { Text("Review untrusted package") }
+                                    HubRow(ext.name, "v${ext.versionName} · Untrusted certificate", warning = true) {
+                                        TextButton(onClick = { trust = ext }) { Text("Review") }
+                                        HubPackageActions({ openAppSettings(context, ext.pkgName) }, { uninstall(ext.pkgName) })
+                                    }
                                 }
                                 is MangaExtension.Available -> {
-                                    Text(ext.repoUrl)
-                                    TextButton(enabled = !busy, onClick = {
-                                        perform {
-                                            if (!context.packageManager.canRequestPackageInstalls()) {
-                                                context.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}")))
-                                                message = "Return here and tap again after allowing Android installation."
-                                            } else {
-                                                context.startActivity(manager.installer(ext))
-                                            }
-                                        }
-                                    }) { Text(if (section == 2) "Update" else "Install") }
+                                    val repo = repositories.find { it.baseUrl == ext.repoUrl }
+                                    HubRow(ext.name, "v${ext.versionName}, ${ext.lang.uppercase()} • ${repo?.name.orEmpty()}") {
+                                        HubInstall(if (section == 2) "Update" else "Install", installing == ext.pkgName, !busy) { install(ext) }
+                                    }
                                 }
-                            }
-                            if (ext !is MangaExtension.Available) {
-                                TextButton(onClick = { uninstall(ext.pkgName) }) { Text("Uninstall") }
                             }
                             HorizontalDivider(color = CinematicTokens.Divider)
                         }
@@ -231,6 +239,23 @@ internal fun MangaHub(navigateUp: () -> Unit, mediaTabs: @Composable () -> Unit)
         }
     }
 
+    removing?.let { repo ->
+        KineticDialog(
+            onDismissRequest = { removing = null },
+            title = "Remove repository?",
+            message = "Remove ${repo.name}? Installed extensions will remain until uninstalled.",
+            confirmText = "Remove",
+            isDestructive = true,
+            onConfirm = {
+                removing = null
+                perform {
+                    manager.approveRepo(repo, false)
+                    repos.deleteRepo(repo.baseUrl)
+                    refresh()
+                }
+            },
+        )
+    }
     review?.let { repo ->
         KineticDialog(
             onDismissRequest = { review = null },
@@ -256,13 +281,10 @@ internal fun MangaHub(navigateUp: () -> Unit, mediaTabs: @Composable () -> Unit)
         )
     }
     trust?.let { ext ->
-        KineticDialog(
-            onDismissRequest = { trust = null },
-            title = "Trust executable code?",
-            message = "${ext.pkgName} · ${ext.versionName}\nSHA-256\n${ext.signatureHash}\nExtensions run inside Yakusoku and can access app data and the network. Verify the developer and permitted content before trusting.",
-            confirmText = "Trust this build",
-            onConfirm = { manager.trust(ext); trust = null },
-        )
+        HubTrust(ext.name, ext.pkgName, ext.versionName, ext.signatureHash, { trust = null }) {
+            manager.trust(ext)
+            trust = null
+        }
     }
 }
 

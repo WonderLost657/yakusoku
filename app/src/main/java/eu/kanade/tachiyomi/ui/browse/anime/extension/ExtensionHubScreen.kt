@@ -39,6 +39,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import eu.kanade.presentation.theme.CinematicFilterChip
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -50,7 +52,6 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.GppMaybe
@@ -105,53 +106,41 @@ class ExtensionHubScreen(private val startManga: Boolean = false) : Screen() {
     override fun Content() {
         val navigator = LocalNavigator.currentOrThrow
         var manga by rememberSaveable { mutableStateOf(startManga) }
-        if (manga) {
-            MangaHub({ navigator.pop() }) { MediaTabs(true) { manga = it } }
-            return
+        val holder = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
+        holder.SaveableStateProvider(manga) {
+            if (manga) MangaHub({ navigator.pop() }) { MediaTabs(true) { manga = it } }
+            else AnimeHub { manga = it }
         }
+    }
+
+    @Composable
+    private fun AnimeHub(selectMedia: (Boolean) -> Unit) {
+        val navigator = LocalNavigator.currentOrThrow
         val context = LocalContext.current
         val screenModel = rememberScreenModel { ExtensionHubScreenModel() }
         val state by screenModel.state.collectAsState()
 
         var showAddRepoDialog by remember { mutableStateOf(false) }
-        var showSearchBar by remember { mutableStateOf(false) }
-        var searchQuery by remember { mutableStateOf("") }
+        var showSearchBar by rememberSaveable { mutableStateOf(false) }
+        var searchQuery by rememberSaveable { mutableStateOf("") }
+        var language by rememberSaveable { mutableStateOf("") }
+        val installed = state.installedExtensions
+        val available = state.availableExtensions
+        val languages = when (state.selectedTab) {
+            1 -> available.map { it.lang }
+            2 -> installed.filter { it.hasUpdate }.map { it.lang }
+            else -> installed.map { it.lang }
+        }.distinct().sorted()
         var repoToDelete by remember { mutableStateOf<AnimeExtensionStore?>(null) }
         var extensionToTrust by remember { mutableStateOf<AnimeExtension.Untrusted?>(null) }
 
         Scaffold(
             containerColor = CinematicTokens.Canvas,
             topBar = {
-                AppBar(
-                    title = "Extension Hub",
-                    navigateUp = { navigator.pop() },
-                    actions = {
-                        IconButton(onClick = {
-                            showSearchBar = !showSearchBar
-                            if (!showSearchBar) searchQuery = ""
-                        }) {
-                            Icon(
-                                imageVector = Icons.Default.Search,
-                                contentDescription = "Search extensions",
-                                tint = if (showSearchBar) CinematicTokens.AccentGold else CinematicTokens.TextPrimary,
-                            )
-                        }
-                        IconButton(onClick = { showAddRepoDialog = true }) {
-                            Icon(
-                                imageVector = Icons.Default.Add,
-                                contentDescription = "Add repository",
-                                tint = CinematicTokens.TextPrimary,
-                            )
-                        }
-                        IconButton(onClick = screenModel::refresh) {
-                            Icon(
-                                imageVector = Icons.Default.Refresh,
-                                contentDescription = "Refresh",
-                                tint = CinematicTokens.TextPrimary,
-                            )
-                        }
-                    },
-                )
+                HubBar({ navigator.pop() }, showSearchBar, {
+                    showSearchBar = !showSearchBar
+                    if (!showSearchBar) searchQuery = ""
+                }, { showAddRepoDialog = true }, screenModel::refresh)
             },
         ) { paddingValues ->
             Column(
@@ -160,81 +149,12 @@ class ExtensionHubScreen(private val startManga: Boolean = false) : Screen() {
                     .background(CinematicTokens.Canvas)
                     .padding(paddingValues),
             ) {
-                MediaTabs(false) { manga = it }
+                MediaTabs(false, selectMedia)
                 val updatesCount = state.installedExtensions.count { it.hasUpdate }
-                val tabTitles = listOf(
-                    "Installed",
-                    "Available",
-                    if (updatesCount > 0) "Updates ($updatesCount)" else "Updates",
-                    "Repositories",
-                )
+                HubSections(state.selectedTab, updatesCount) { language = ""; screenModel.selectTab(it) }
+                HubSearch(showSearchBar || state.selectedTab == 1, searchQuery) { searchQuery = it }
 
-                ScrollableTabRow(
-                    selectedTabIndex = state.selectedTab,
-                    edgePadding = 16.dp,
-                    containerColor = CinematicTokens.Canvas,
-                    contentColor = CinematicTokens.AccentGold,
-                    divider = { HorizontalDivider(color = CinematicTokens.Divider) },
-                    indicator = { tabPositions ->
-                        if (state.selectedTab in tabPositions.indices) {
-                            TabRowDefaults.SecondaryIndicator(
-                                modifier = Modifier.tabIndicatorOffset(tabPositions[state.selectedTab]),
-                                height = 2.dp,
-                                color = CinematicTokens.AccentGold,
-                            )
-                        }
-                    },
-                ) {
-                    tabTitles.forEachIndexed { index, title ->
-                        val selected = state.selectedTab == index
-                        Tab(
-                            selected = selected,
-                            onClick = { screenModel.selectTab(index) },
-                            text = {
-                                Text(
-                                    text = title,
-                                    style = CinematicTokens.BodyMediumStyle.copy(
-                                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                                        fontFeatureSettings = "tnum",
-                                    ),
-                                    color = if (selected) CinematicTokens.AccentGold else CinematicTokens.TextSecondary,
-                                )
-                            },
-                        )
-                    }
-                }
-
-                AnimatedVisibility(visible = showSearchBar) {
-                    OutlinedTextField(
-                        value = searchQuery,
-                        onValueChange = { searchQuery = it },
-                        placeholder = { Text("Search extensions") },
-                        leadingIcon = {
-                            Icon(
-                                Icons.Default.Search,
-                                contentDescription = null,
-                                tint = CinematicTokens.TextSecondary,
-                            )
-                        },
-                        trailingIcon = {
-                            if (searchQuery.isNotEmpty()) {
-                                IconButton(onClick = { searchQuery = "" }) {
-                                    Icon(
-                                        Icons.Default.Close,
-                                        contentDescription = "Clear search",
-                                        tint = CinematicTokens.TextSecondary,
-                                    )
-                                }
-                            }
-                        },
-                        singleLine = true,
-                        colors = cinematicOutlinedTextFieldColors(),
-                        shape = RoundedCornerShape(10.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 10.dp),
-                    )
-                }
+                if (state.selectedTab != 3) HubLanguages(languages, language) { language = it }
 
                 // Error Banner
                 if (state.errorMessage != null) {
@@ -295,8 +215,8 @@ class ExtensionHubScreen(private val startManga: Boolean = false) : Screen() {
                 Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                     when (state.selectedTab) {
                         0 -> InstalledTabContent(
-                            installed = state.installedExtensions,
-                            untrusted = state.untrustedExtensions,
+                            installed = installed.filter { language.isEmpty() || it.lang == language },
+                            untrusted = state.untrustedExtensions.filter { language.isEmpty() || it.lang == language },
                             disabledSources = state.disabledSources,
                             searchQuery = searchQuery,
                             onToggleExtension = screenModel::toggleExtension,
@@ -308,16 +228,15 @@ class ExtensionHubScreen(private val startManga: Boolean = false) : Screen() {
                             onNavigateToDiscover = { screenModel.selectTab(1) },
                         )
                         1 -> DiscoverTabContent(
-                            available = state.availableExtensions,
+                            available = available.filter { language.isEmpty() || it.lang == language },
                             installed = state.installedExtensions.map { it.pkgName }.toSet(),
                             installSteps = state.installSteps,
                             searchQuery = searchQuery,
-                            onSearchQueryChange = { searchQuery = it },
                             onInstall = screenModel::installExtension,
                             onNavigateToRepositories = { screenModel.selectTab(3) },
                         )
                         2 -> UpdatesTabContent(
-                            installed = state.installedExtensions.filter { it.hasUpdate },
+                            installed = installed.filter { it.hasUpdate && (language.isEmpty() || it.lang == language) },
                             searchQuery = searchQuery,
                             onUpdate = screenModel::updateExtension,
                         )
@@ -381,20 +300,10 @@ class ExtensionHubScreen(private val startManga: Boolean = false) : Screen() {
         }
 
         extensionToTrust?.let { extension ->
-            KineticDialog(
-                onDismissRequest = { extensionToTrust = null },
-                title = "Trust this extension?",
-                icon = Icons.Default.Security,
-                message = "${extension.name} (${extension.pkgName}, v${extension.versionName}) is signed by " +
-                    "${extension.signatureHash}. Trusting it allows its code to run and access the " +
-                    "extension source features. Only continue if you trust this publisher.",
-                confirmText = "Trust and enable",
-                onConfirm = {
-                    screenModel.trustExtension(extension)
-                    extensionToTrust = null
-                },
-                dismissText = "Cancel",
-            )
+            HubTrust(extension.name, extension.pkgName, extension.versionName, extension.signatureHash, { extensionToTrust = null }) {
+                screenModel.trustExtension(extension)
+                extensionToTrust = null
+            }
         }
     }
 
@@ -485,38 +394,7 @@ class ExtensionHubScreen(private val startManga: Boolean = false) : Screen() {
             }
 
             if (filteredInstalled.isEmpty() && filteredUntrusted.isEmpty()) {
-                item {
-                    CinematicSurface(
-                        modifier = Modifier.fillMaxWidth(),
-                        backgroundColor = CinematicTokens.Surface,
-                    ) {
-                        Column(modifier = Modifier.padding(16.dp)) {
-                            Text(
-                                text = if (installed.isEmpty() && untrusted.isEmpty()) {
-                                    "No extensions installed."
-                                } else {
-                                    "No installed extensions matching \"$searchQuery\"."
-                                },
-                                style = CinematicTokens.BodyMediumStyle.copy(
-                                    color = CinematicTokens.TextPrimary,
-                                    fontWeight = FontWeight.SemiBold,
-                                ),
-                            )
-                            Spacer(Modifier.height(4.dp))
-                            Text(
-                                text = "Install community extensions from the Available or Repositories tab to add anime streaming sources.",
-                                style = CinematicTokens.BodySmallStyle.copy(color = CinematicTokens.TextSecondary),
-                            )
-                            if (installed.isEmpty()) {
-                                Spacer(Modifier.height(12.dp))
-                                CinematicSecondaryButton(
-                                    text = "Browse available extensions",
-                                    onClick = onNavigateToDiscover,
-                                )
-                            }
-                        }
-                    }
-                }
+                item { HubEmpty(0, searchQuery.isNotBlank(), onNavigateToDiscover) }
             } else {
                 items(filteredInstalled, key = { "installed_${it.pkgName}" }) { ext ->
                     val isCompatible = AnimeExtensionLoader.supportsLibraryVersion(ext.libVersion)
@@ -528,40 +406,7 @@ class ExtensionHubScreen(private val startManga: Boolean = false) : Screen() {
                     }
 
                     Column(modifier = Modifier.fillMaxWidth()) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 14.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = ext.name,
-                                    style = CinematicTokens.AnimeTitleSmallStyle.copy(
-                                        fontSize = 16.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = CinematicTokens.TextPrimary,
-                                    ),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                                Spacer(Modifier.height(4.dp))
-                                Text(
-                                    text = "v${ext.versionName}, ${ext.lang.uppercase()}, $statusSuffix",
-                                    style = CinematicTokens.BodySmallStyle.copy(
-                                        color = if (!isCompatible || ext.isObsolete) {
-                                            CinematicTokens.Error
-                                        } else {
-                                            CinematicTokens.TextSecondary
-                                        },
-                                        fontFeatureSettings = "tnum",
-                                    ),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-
-                            Spacer(Modifier.width(10.dp))
+                        HubRow(ext.name, "v${ext.versionName}, ${ext.lang.uppercase()}, $statusSuffix", !isCompatible || ext.isObsolete) {
 
                             if (ext.hasUpdate) {
                                 Surface(
@@ -589,22 +434,7 @@ class ExtensionHubScreen(private val startManga: Boolean = false) : Screen() {
                                 enabled = isCompatible,
                                 colors = cinematicSwitchColors(),
                             )
-                            IconButton(onClick = { onOpenAppSettings(ext.pkgName) }) {
-                                Icon(
-                                    Icons.Default.Settings,
-                                    contentDescription = "App Details",
-                                    tint = CinematicTokens.TextSecondary,
-                                    modifier = Modifier.size(20.dp),
-                                )
-                            }
-                            IconButton(onClick = { onUninstall(ext) }) {
-                                Icon(
-                                    Icons.Outlined.DeleteOutline,
-                                    contentDescription = "Uninstall",
-                                    tint = CinematicTokens.TextSecondary,
-                                    modifier = Modifier.size(20.dp),
-                                )
-                            }
+                            HubPackageActions({ onOpenAppSettings(ext.pkgName) }, { onUninstall(ext) })
                         }
 
                         if (ext.sources.size > 1) {
@@ -703,7 +533,6 @@ class ExtensionHubScreen(private val startManga: Boolean = false) : Screen() {
         installed: Set<String>,
         installSteps: Map<String, InstallStep>,
         searchQuery: String,
-        onSearchQueryChange: (String) -> Unit,
         onInstall: (AnimeExtension.Available) -> Unit,
         onNavigateToRepositories: () -> Unit,
     ) {
@@ -724,90 +553,17 @@ class ExtensionHubScreen(private val startManga: Boolean = false) : Screen() {
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            item {
-                OutlinedTextField(
-                    value = searchQuery,
-                    onValueChange = onSearchQueryChange,
-                    placeholder = { Text("Search available extensions") },
-                    leadingIcon = {
-                        Icon(
-                            Icons.Default.Search,
-                            contentDescription = null,
-                            tint = CinematicTokens.TextSecondary,
-                        )
-                    },
-                    singleLine = true,
-                    colors = cinematicOutlinedTextFieldColors(),
-                    shape = RoundedCornerShape(10.dp),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
+
 
             if (filteredAvailable.isEmpty()) {
-                item {
-                    CinematicSurface(
-                        modifier = Modifier.fillMaxWidth(),
-                        backgroundColor = CinematicTokens.Surface,
-                    ) {
-                        Column(modifier = Modifier.padding(16.dp)) {
-                            Text(
-                                text = if (available.isEmpty()) {
-                                    "No available extensions found."
-                                } else {
-                                    "No extensions matching \"$searchQuery\"."
-                                },
-                                style = CinematicTokens.BodyMediumStyle.copy(
-                                    color = CinematicTokens.TextPrimary,
-                                    fontWeight = FontWeight.SemiBold,
-                                ),
-                            )
-                            Spacer(Modifier.height(4.dp))
-                            Text(
-                                text = "Add or refresh third-party extension repositories in the Repositories tab to discover community providers.",
-                                style = CinematicTokens.BodySmallStyle.copy(color = CinematicTokens.TextSecondary),
-                            )
-                            if (available.isEmpty()) {
-                                Spacer(Modifier.height(12.dp))
-                                CinematicSecondaryButton(
-                                    text = "Manage repositories",
-                                    onClick = onNavigateToRepositories,
-                                )
-                            }
-                        }
-                    }
-                }
+                item { HubEmpty(1, searchQuery.isNotBlank(), onNavigateToRepositories) }
             } else {
                 items(filteredAvailable, key = { "discover_${it.pkgName}" }) { extension ->
                     val installStep = installSteps[extension.pkgName]
                     val isCompatible = AnimeExtensionLoader.supportsLibraryVersion(extension.libVersion)
 
                     Column(modifier = Modifier.fillMaxWidth()) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 12.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = extension.name,
-                                    style = CinematicTokens.AnimeTitleSmallStyle.copy(
-                                        fontSize = 16.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = CinematicTokens.TextPrimary,
-                                    ),
-                                )
-                                Spacer(Modifier.height(4.dp))
-                                Text(
-                                    text = "v${extension.versionName}, ${extension.lang.uppercase()} • ${extension.store.name}",
-                                    style = CinematicTokens.BodySmallStyle.copy(
-                                        color = CinematicTokens.TextSecondary,
-                                        fontFeatureSettings = "tnum",
-                                    ),
-                                )
-                            }
-                            Spacer(Modifier.width(12.dp))
+                        HubRow(extension.name, "v${extension.versionName}, ${extension.lang.uppercase()} • ${extension.store.name}") {
                             when {
                                 extension.pkgName in installed -> Text(
                                     "Installed",
@@ -822,11 +578,7 @@ class ExtensionHubScreen(private val startManga: Boolean = false) : Screen() {
                                     installStep.name,
                                     style = CinematicTokens.LabelMediumStyle.copy(color = CinematicTokens.AccentGold),
                                 )
-                                else -> CinematicPrimaryButton(
-                                    text = "Install",
-                                    onClick = { onInstall(extension) },
-                                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
-                                )
+                                else -> HubInstall("Install", false, true) { onInstall(extension) }
                             }
                         }
                         HorizontalDivider(color = CinematicTokens.Divider)
@@ -1002,66 +754,12 @@ class ExtensionHubScreen(private val startManga: Boolean = false) : Screen() {
             }
 
             if (filteredUpdates.isEmpty()) {
-                item {
-                    CinematicSurface(
-                        modifier = Modifier.fillMaxWidth(),
-                        backgroundColor = CinematicTokens.Surface,
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(16.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Icon(
-                                Icons.Default.Check,
-                                contentDescription = null,
-                                tint = CinematicTokens.AccentGold,
-                                modifier = Modifier.size(24.dp),
-                            )
-                            Spacer(Modifier.width(12.dp))
-                            Column {
-                                Text(
-                                    text = "All extensions are up to date",
-                                    style = CinematicTokens.AnimeTitleSmallStyle.copy(color = CinematicTokens.TextPrimary),
-                                    fontWeight = FontWeight.SemiBold,
-                                )
-                                Text(
-                                    text = "You are running the latest versions of your installed providers.",
-                                    style = CinematicTokens.BodySmallStyle.copy(color = CinematicTokens.TextSecondary),
-                                )
-                            }
-                        }
-                    }
-                }
+                item { HubEmpty(2, searchQuery.isNotBlank(), {}) }
             } else {
                 items(filteredUpdates, key = { "update_${it.pkgName}" }) { ext ->
                     Column(modifier = Modifier.fillMaxWidth()) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = ext.name,
-                                    style = CinematicTokens.AnimeTitleSmallStyle.copy(color = CinematicTokens.TextPrimary),
-                                    fontWeight = FontWeight.Bold,
-                                )
-                                Spacer(Modifier.height(4.dp))
-                                Text(
-                                    text = "Current: v${ext.versionName} • New update available",
-                                    style = CinematicTokens.BodySmallStyle.copy(
-                                        color = CinematicTokens.TextSecondary,
-                                        fontFeatureSettings = "tnum",
-                                    ),
-                                )
-                            }
-                            CinematicPrimaryButton(
-                                text = "Update",
-                                icon = Icons.Default.SystemUpdate,
-                                onClick = { onUpdate(ext) },
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                            )
+                        HubRow(ext.name, "v${ext.versionName} • New update available") {
+                            HubInstall("Update", false, true) { onUpdate(ext) }
                         }
                         HorizontalDivider(color = CinematicTokens.Divider)
                     }
@@ -1125,19 +823,7 @@ class ExtensionHubScreen(private val startManga: Boolean = false) : Screen() {
         )
     }
 
-    private fun openAppSettings(context: Context, pkgName: String) {
-        try {
-            val intent = Intent(
-                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                Uri.fromParts("package", pkgName, null),
-            ).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-            context.startActivity(intent)
-        } catch (e: Exception) {
-            logcat(LogPriority.ERROR, e) { "Failed to open app settings for $pkgName" }
-        }
-    }
+
 }
 
 @Composable
@@ -1149,5 +835,242 @@ private fun MediaTabs(manga: Boolean, select: (Boolean) -> Unit) {
     ) {
         Tab(selected = !manga, onClick = { select(false) }, text = { Text("Anime") })
         Tab(selected = manga, onClick = { select(true) }, text = { Text("Manga") })
+    }
+}
+
+@Composable
+internal fun HubBar(navigateUp: () -> Unit, searching: Boolean, search: () -> Unit, add: () -> Unit, refresh: () -> Unit) {
+    AppBar(
+        title = "Extension Hub",
+        navigateUp = navigateUp,
+        actions = {
+            IconButton(onClick = search) {
+                Icon(
+                    imageVector = Icons.Default.Search,
+                    contentDescription = "Search extensions",
+                    tint = if (searching) CinematicTokens.AccentGold else CinematicTokens.TextPrimary,
+                )
+            }
+            IconButton(onClick = add) {
+                Icon(
+                    imageVector = Icons.Default.Add,
+                    contentDescription = "Add repository",
+                    tint = CinematicTokens.TextPrimary,
+                )
+            }
+            IconButton(onClick = refresh) {
+                Icon(
+                    imageVector = Icons.Default.Refresh,
+                    contentDescription = "Refresh",
+                    tint = CinematicTokens.TextPrimary,
+                )
+            }
+        },
+    )
+}
+
+@Composable
+internal fun HubSections(selectedTab: Int, updatesCount: Int, select: (Int) -> Unit) {
+    val tabTitles = listOf(
+        "Installed",
+        "Available",
+        if (updatesCount > 0) "Updates ($updatesCount)" else "Updates",
+        "Repositories",
+    )
+
+    ScrollableTabRow(
+        selectedTabIndex = selectedTab,
+        edgePadding = 16.dp,
+        containerColor = CinematicTokens.Canvas,
+        contentColor = CinematicTokens.AccentGold,
+        divider = { HorizontalDivider(color = CinematicTokens.Divider) },
+        indicator = { tabPositions ->
+            if (selectedTab in tabPositions.indices) {
+                TabRowDefaults.SecondaryIndicator(
+                    modifier = Modifier.tabIndicatorOffset(tabPositions[selectedTab]),
+                    height = 2.dp,
+                    color = CinematicTokens.AccentGold,
+                )
+            }
+        },
+    ) {
+        tabTitles.forEachIndexed { index, title ->
+            val selected = selectedTab == index
+            Tab(
+                selected = selected,
+                onClick = { select(index) },
+                text = {
+                    Text(
+                        text = title,
+                        style = CinematicTokens.BodyMediumStyle.copy(
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                            fontFeatureSettings = "tnum",
+                        ),
+                        color = if (selected) CinematicTokens.AccentGold else CinematicTokens.TextSecondary,
+                    )
+                },
+            )
+        }
+    }
+}
+
+@Composable
+internal fun HubSearch(showSearchBar: Boolean, searchQuery: String, change: (String) -> Unit) {
+    AnimatedVisibility(visible = showSearchBar) {
+        OutlinedTextField(
+            value = searchQuery,
+            onValueChange = change,
+            placeholder = { Text("Search extensions") },
+            leadingIcon = {
+                Icon(
+                    Icons.Default.Search,
+                    contentDescription = null,
+                    tint = CinematicTokens.TextSecondary,
+                )
+            },
+            trailingIcon = {
+                if (searchQuery.isNotEmpty()) {
+                    IconButton(onClick = { change("") }) {
+                        Icon(
+                            Icons.Default.Close,
+                            contentDescription = "Clear search",
+                            tint = CinematicTokens.TextSecondary,
+                        )
+                    }
+                }
+            },
+            singleLine = true,
+            colors = cinematicOutlinedTextFieldColors(),
+            shape = RoundedCornerShape(10.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+        )
+    }
+}
+
+@Composable
+internal fun HubRow(name: String, subtitle: String, warning: Boolean = false, actions: @Composable () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = name,
+                style = CinematicTokens.AnimeTitleSmallStyle.copy(
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = CinematicTokens.TextPrimary,
+                ),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = subtitle,
+                style = CinematicTokens.BodySmallStyle.copy(
+                    color = if (warning) {
+                        CinematicTokens.Error
+                    } else {
+                        CinematicTokens.TextSecondary
+                    },
+                    fontFeatureSettings = "tnum",
+                ),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+
+        Spacer(Modifier.width(10.dp))
+        actions()
+    }
+}
+
+@Composable
+internal fun HubPackageActions(settings: () -> Unit, uninstall: () -> Unit) {
+    IconButton(onClick = settings) {
+        Icon(
+            Icons.Default.Settings,
+            contentDescription = "App Details",
+            tint = CinematicTokens.TextSecondary,
+            modifier = Modifier.size(20.dp),
+        )
+    }
+    IconButton(onClick = uninstall) {
+        Icon(
+            Icons.Outlined.DeleteOutline,
+            contentDescription = "Uninstall",
+            tint = CinematicTokens.TextSecondary,
+            modifier = Modifier.size(20.dp),
+        )
+    }
+}
+
+@Composable
+internal fun HubTrust(name: String, pkg: String, version: String, signature: String, dismiss: () -> Unit, trust: () -> Unit) {
+    KineticDialog(
+        onDismissRequest = dismiss, title = "Trust this extension?", icon = Icons.Default.Security,
+        message = "$name ($pkg, v$version)\nSHA-256\n$signature\nExtensions run inside Yakusoku and can access app data and the network. Verify the developer and permitted content before trusting.",
+        confirmText = "Trust and enable", onConfirm = trust, dismissText = "Cancel",
+    )
+}
+
+internal fun openAppSettings(context: Context, pkgName: String) {
+    try {
+        val intent = Intent(
+            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+            Uri.fromParts("package", pkgName, null),
+        ).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        context.startActivity(intent)
+    } catch (e: Exception) {
+        context.logcat(LogPriority.ERROR, e) { "Failed to open app settings for $pkgName" }
+    }
+}
+
+@Composable
+internal fun HubLanguages(languages: List<String>, selected: String, select: (String) -> Unit) {
+    if (languages.size < 2 && selected.isEmpty()) return
+    LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        items(listOf("") + languages) { language ->
+            CinematicFilterChip(selected == language, { select(language) }, language.ifBlank { "All languages" })
+        }
+    }
+}
+
+@Composable
+internal fun HubInstall(label: String, busy: Boolean, enabled: Boolean, install: () -> Unit) {
+    if (busy) CinematicCircularProgressIndicator(Modifier.size(20.dp))
+    else CinematicPrimaryButton(
+        text = label, onClick = install, enabled = enabled,
+        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+    )
+}
+
+@Composable
+internal fun HubEmpty(section: Int, filtered: Boolean, navigate: () -> Unit) {
+    CinematicSurface(modifier = Modifier.fillMaxWidth(), backgroundColor = CinematicTokens.Surface) {
+        Column(Modifier.padding(16.dp)) {
+            Text(
+                when {
+                    filtered -> "No matching extensions"
+                    section == 0 -> "No extensions installed"
+                    section == 1 -> "No available extensions found"
+                    else -> "No pending updates"
+                },
+                style = CinematicTokens.TitleMediumStyle,
+            )
+            if (!filtered && section < 2) {
+                Spacer(Modifier.height(12.dp))
+                CinematicSecondaryButton(
+                    text = if (section == 0) "Browse available extensions" else "Manage repositories",
+                    onClick = navigate,
+                )
+            }
+        }
     }
 }

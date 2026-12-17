@@ -1,6 +1,7 @@
 package eu.kanade.presentation.theme
 
 import android.app.Application
+import eu.kanade.tachiyomi.ui.browse.anime.extension.*
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -64,5 +65,30 @@ class CinematicSharedComponentsTest {
         }
         compose.onNodeWithContentDescription("Mushishi artwork unavailable").assertExists()
         compose.onNodeWithText("M").assertExists()
+    }
+
+    @Test fun sharedHubControlsSearchInstallAndTrust() {
+        var query by mutableStateOf("Fixture")
+        var review by mutableStateOf(false)
+        var trusted by mutableStateOf(false)
+        compose.setContent {
+            TachiyomiPreviewTheme(isDark = true) {
+                Column {
+                    HubSearch(true, query) { query = it }
+                    HubRow("Catalogue", "v1.6.1, EN") {
+                        HubInstall("Install", false, true) { review = true }
+                    }
+                    if (review) HubTrust("Catalogue", "test.fixture", "1.6.1", "abc", { review = false }) {
+                        trusted = true
+                        review = false
+                    }
+                }
+            }
+        }
+        compose.onNodeWithContentDescription("Clear search").performClick()
+        compose.onNodeWithText("Fixture").assertDoesNotExist()
+        compose.onNodeWithText("Install").performClick()
+        compose.onNodeWithText("Trust and enable", ignoreCase = true).performClick()
+        compose.runOnIdle { org.junit.Assert.assertTrue(trusted) }
     }
 }
