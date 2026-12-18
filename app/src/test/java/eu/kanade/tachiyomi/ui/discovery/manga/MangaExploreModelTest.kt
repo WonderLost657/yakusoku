@@ -41,7 +41,10 @@ class MangaExploreModelTest {
         val filter = CatalogueFilter("", MangaRegionFilter.ALL, MangaExploreCategory.POPULAR, null)
         coVerify(exactly = 0) { repository.getSectionPage(any(), any(), any(), any()) }
         compose.runOnIdle { model.select(filter.copy(category = MangaExploreCategory.TRENDING)) }
-        compose.waitUntil(5000) { started.isCompleted }
+        compose.waitUntil(5000) {
+            shadowOf(Looper.getMainLooper()).idle()
+            started.isCompleted
+        }
         compose.runOnIdle { model.select(filter) }
         release.complete(Unit)
         compose.waitUntil(5000) {
