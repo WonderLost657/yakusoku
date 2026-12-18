@@ -1,6 +1,7 @@
 import re
 from collections import Counter
-from contracts import Row, f, dot, clip
+
+from contracts import Row, clip, dot, f
 
 CHANNELS = "LONG_TERM_TASTE RECENT_INTEREST EXPLICIT_SEED FAVORITE_AND_REWATCH_SIMILAR CONDITIONAL_MATCH CHARACTER_AFFINITY FRANCHISE_RELATED SEASONAL_FRESH PREVIOUSLY_CONSIDERED PLANNED_LIBRARY REWATCH_CANDIDATE EXPLORATION_NOVEL CATALOG_AND_FALLBACK".split()
 # Budget overrides in RetrievalChannel order. The first override is the context boost.

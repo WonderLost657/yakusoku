@@ -11,3 +11,7 @@ crate-type = ["cdylib"]
 [dependencies]
 velocity-core = { path = "../velocity-core" }
 jni = "=0.21.1"
+
+[[example]]
+name = "mmr"
+crate-type = ["cdylib"]

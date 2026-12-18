@@ -1,8 +1,11 @@
-import hashlib, random, unittest
-from contracts import fixtures, prepare
-from features import vector, SCHEMA_HASH
-from rank import rank
+import hashlib
+import random
+import unittest
+
 from catalogue import dedup
+from contracts import fixtures, prepare, project
+from features import SCHEMA_HASH, vector
+from rank import rank
 
 
 class Reference(unittest.TestCase):
@@ -22,7 +25,25 @@ class Reference(unittest.TestCase):
             cases += 1
             with self.subTest(case=case.id):
                 rows, p, q = case.rows, case.profile, case.request
-                actual, stats = rank(rows, p, q, tax)
+                if case.id == "scale":
+                    source = p
+                if case.id == "off":
+                    target = p
+                if case.id in ("off", "shared"):
+                    self.assertEqual(
+                        p,
+                        project(
+                            target,
+                            source,
+                            {"genre.fantasy": "DISLIKED"},
+                            tax,
+                            case.id == "shared",
+                        ),
+                    )
+                trace = dict(dedup=[], retrieved=[], eligible=[])
+                actual, stats = rank(rows, p, q, tax, trace=trace)
+                for key, values in trace.items():
+                    self.assertEqual(values, case[key])
                 expected = case.result.ranked
                 s = case.result.poolStats
                 self.assertEqual(
@@ -56,7 +77,7 @@ class Reference(unittest.TestCase):
                             [x.normalizedWeight for x in signals],
                             [x.normalizedWeight for x in c.deduplicatedFeatures],
                         )
-        self.assertEqual(cases, 17)
+        self.assertEqual(cases, 24)
 
     def test_duplicates(self):
         data = fixtures()

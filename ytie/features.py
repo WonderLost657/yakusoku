@@ -1,4 +1,5 @@
-from math import log1p, isfinite
+from math import isfinite, log1p
+
 from contracts import clip, f
 from rank import known
 

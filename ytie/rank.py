@@ -2,8 +2,9 @@
 
 from collections import Counter
 from math import sqrt, tanh
-from contracts import Row, clip, dot, unit, f
+
 from catalogue import dedup, retrieve
+from contracts import Row, clip, dot, f, unit
 
 
 def known(p):
@@ -281,7 +282,31 @@ def score(r, p, q, roots, positive, blend, tax, shown):
     def top(items, n):
         return [k for k, _ in sorted(items, key=lambda t: -t[1])[:n]]
 
+    confidence = (
+        f(
+            conf
+            / known_mass
+            * (0.35 + 0.65 * cov)
+            * (0.5 + 0.5 * c.meanFeatureConfidence)
+        )
+        if known_mass
+        else 0
+    )
+    limitations = []
+    if c.metadataCoverage < f(0.35):
+        limitations.append("Limited content metadata available")
+    if c.verifiedSceneCount == 0:
+        limitations.append("No verified scene-level annotations")
+    if q.languageMode != "NO_PREFERENCE" and lang is None:
+        limitations.append("Audio/subtitle language availability unknown")
     return Row(
+        confidenceLimitations=["Limited personal viewing history available"]
+        if p.isColdStart
+        else ["Low preference confidence for matched features"]
+        if confidence < f(0.35)
+        else [],
+        metadataLimitations=limitations,
+        metadataCoverage=c.metadataCoverage,
         statisticalScore=clip(value),
         finalScore=clip(value),
         noveltyScore=novelty,
@@ -304,14 +329,7 @@ def score(r, p, q, roots, positive, blend, tax, shown):
             True: "CONFIRMED_COMPATIBLE",
             False: "CONFIRMED_INCOMPATIBLE",
         }[lang],
-        overallConfidence=f(
-            conf
-            / known_mass
-            * (0.35 + 0.65 * cov)
-            * (0.5 + 0.5 * c.meanFeatureConfidence)
-        )
-        if known_mass
-        else 0,
+        overallConfidence=confidence,
         positiveMatches=top(pos, 4),
         negativeMatches=top(neg, 3),
         conditionalMatches=names,
@@ -366,7 +384,7 @@ def rerank(scored, q):
     return result
 
 
-def rank(rows, p, q, tax, shown=()):
+def rank(rows, p, q, tax, shown=(), trace=None):
     if not rows or q.limit <= 0:
         return [], (0, 0, 0)
     pool = dedup(rows)
@@ -391,4 +409,10 @@ def rank(rows, p, q, tax, shown=()):
         for r in candidates
         if (b := score(r, p, q, roots, positive, blend, tax, shown))
     ]
+    if trace is not None:
+        trace.update(
+            dedup=[r.content.candidateId for r in pool.values()],
+            retrieved=[r.content.candidateId for r in candidates],
+            eligible=[r.content.candidateId for r, b in scored],
+        )
     return rerank(scored, q), (len(pool), len(candidates), len(scored))

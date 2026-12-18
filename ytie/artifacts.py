@@ -1,8 +1,11 @@
 """Research envelope only. Never a loadable Android artifact."""
 
-import hashlib, json, math
-from features import SCHEMA_HASH
+import hashlib
+import json
+import math
+
 from contracts import f
+from features import SCHEMA_HASH
 
 
 def metadata(kind):

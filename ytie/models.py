@@ -2,8 +2,9 @@
 
 from dataclasses import dataclass
 from itertools import combinations, product
-from math import exp, tanh, log2
-from contracts import f, clip
+from math import exp, log2, tanh
+
+from contracts import clip, f
 
 
 @dataclass(frozen=True)

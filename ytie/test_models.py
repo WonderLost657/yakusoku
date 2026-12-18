@@ -1,7 +1,8 @@
 from dataclasses import replace
 from unittest import TestCase
-from models import Example, train, split
-from artifacts import load, export
+
+from artifacts import export, load
+from models import Example, split, train
 
 
 class Mechanics(TestCase):

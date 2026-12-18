@@ -30,7 +30,16 @@ internal fun exportReferenceFixtures(path: String, scenarios: List<TasteRankEval
             val result = engine.rank(rows, profile, request)
             val fallback = engine.rank(rows, profile, request, TasteRankEngineMode.TASTERANK_LEARNED)
             check(result.ranked == fallback.ranked && !fallback.mlModelActive)
+            val pool = MultiChannelCandidateRetriever().deduplicatePreservingInstallments(rows)
+            val retrieved = MultiChannelCandidateRetriever().retrieve(rows, profile, request).candidates
+            val roots = rows.filter { it.isInLibrary || it.isCompleted || it.isFavorite }.map { it.content.franchiseRoot }.toSet()
+            val scorer = TasteRankStatisticalScorer()
             writer.appendLine(buildJsonObject {
+                put("dedup", json.encodeToJsonElement(pool.map { it.content.candidateId }))
+                put("retrieved", json.encodeToJsonElement(retrieved.map { it.content.candidateId }))
+                put("eligible", json.encodeToJsonElement(retrieved.filter {
+                    scorer.evaluateEligibility(it, profile, request, roots) == EligibilityDecision.ELIGIBLE
+                }.map { it.content.candidateId }))
                 put("id", json.encodeToJsonElement(id))
                 put("rows", json.encodeToJsonElement(rows))
                 put("profile", json.encodeToJsonElement(profile))
@@ -64,7 +73,24 @@ internal fun exportReferenceFixtures(path: String, scenarios: List<TasteRankEval
             ReadingCatalogCandidate("max", 105, "B", listOf("Drama"), averageScore = 100).toReadingCandidateInput(),
         )
         val empty = TasteFusionProfile()
+        emit("empty", emptyList(), empty, request)
         emit("off", edge, empty, request)
+        val varied = edge.mapIndexed { index, row ->
+            row.copy(
+                isCompleted = index % 2 == 0,
+                isRewatched = index % 3 == 0,
+                isFavorite = index % 4 == 0,
+                userRatingNormalized = if (index == 5) 0f else 1f,
+                content = row.content.copy(
+                    isAdult = index == 7,
+                    year = 2000 + index,
+                    languageMetadata = CandidateLanguageMetadata(confirmedDubAvailable = index % 3 == 0),
+                ),
+            )
+        }
+        emit("rewatch", varied, profile, request.copy(context = RecommendationContext.REWATCH_SUGGESTIONS))
+        emit("strict", varied, profile, request.copy(languageMode = LanguageCompatibilityMode.STRICT_DUB_ONLY))
+        for (size in listOf(100, 240, 500, 1000)) emit("scale$size", rows.take(size), profile, request)
         emit("shared", edge, empty.withTransfer(profile, mapOf("genre.fantasy" to "DISLIKED")).profile, request)
         for (context in RecommendationContext.entries) emit(context.name, edge, profile, request.copy(context = context))
     }

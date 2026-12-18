@@ -1,0 +1,24 @@
+            val oldRows = catalog.map { trial.old.ReadingCatalogCandidate(it.candidateId, it.anilistId, it.title, it.genres, averageScore = it.averageScore, isInLibrary = it.isInLibrary) }
+            val rustRows = catalog.map { trial.rust.ReadingCatalogCandidate(it.candidateId, it.anilistId, it.title, it.genres, averageScore = it.averageScore, isInLibrary = it.isInLibrary) }
+            val reference = engine.rankReadingCatalog(catalog, profile, 20, now)
+            val calls = listOf(
+                { old.oldRank(oldRows, profile, 20, now) },
+                { engine.rankReadingCatalog(catalog, profile, 20, now) },
+                { rust.rustRank(rustRows, profile, 20, now) },
+            )
+            repeat(47) { round ->
+                for (i in 0..2) {
+                    val choice = (i + round) % 3
+                    val start = System.nanoTime()
+                    val result = calls[choice]()
+                    val elapsed = System.nanoTime() - start
+                    check(result == reference)
+                    if (round == 0 || round >= 7) {
+                        val detail = if (choice == 2) HostMmr.timings.joinToString(" ") else ""
+                        println("V3 $n $round $choice $elapsed $detail")
+                    }
+                }
+            }
+        }
+    }
+}

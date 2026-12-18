@@ -1,6 +1,9 @@
 """Kotlin serializable test DTOs. Preserve binary32 at JVM Float boundaries."""
 
-import json, math, re, struct
+import json
+import math
+import re
+import struct
 from pathlib import Path
 
 
@@ -89,3 +92,73 @@ def prepare(observations, taxonomy):
         x.normalizedWeight = f(x.normalizedWeight * scale)
     signals.sort(key=lambda x: -x.normalizedWeight)
     return signals, unit({x.featureId: x.normalizedWeight for x in signals})
+
+
+def project(target, source, choices, tax, enabled):
+    """Apply the existing MediaTaste projection to independent profiles."""
+    if not enabled:
+        return target
+    e = target.explicitPreferences
+    direct = set(
+        e.preferredFeatureIds + e.dislikedFeatureIds + e.hardExcludedFeatureIds
+    )
+
+    def available(k):
+        t = tax.get(k)
+        return (
+            k not in direct
+            and t
+            and not t.isSpoilerSensitive
+            and t.dimension in ("GENRE", "NARRATIVE_THEME", "SETTING", "TONE_MOOD")
+        )
+
+    common = {k: v for k, v in choices.items() if available(k)}
+    prefs = Row({k: v for k, v in target.featurePreferences.items() if k not in common})
+    for k, v in source.featurePreferences.items():
+        if (
+            not available(k)
+            or k in common
+            or k in prefs
+            or k in e.rejectedInferredFeatures
+            or k in source.explicitPreferences.hardExcludedFeatureIds
+        ):
+            continue
+        if v.status in ("CONFLICTED", "UNKNOWN") or (
+            v.status != "EXPLICIT" and v.confidence < f(0.2)
+        ):
+            continue
+        prefs[k] = Row(
+            v,
+            confidence=f(v.confidence * 0.25),
+            longTermConfidence=f(v.longTermConfidence * 0.25),
+            recentConfidence=f(v.recentConfidence * 0.25),
+            confidenceCategory="LOW",
+            status="WEAK_POSITIVE" if v.affinity > 0 else "WEAK_NEGATIVE",
+            explicitPolarity=None,
+        )
+    explicit = Row(e)
+    for field, polarity in [
+        ("preferredFeatureIds", "PREFERRED"),
+        ("dislikedFeatureIds", "DISLIKED"),
+        ("hardExcludedFeatureIds", "HARD_EXCLUDED"),
+    ]:
+        explicit[field] = e[field] + [k for k, v in common.items() if v == polarity]
+    return Row(target, featurePreferences=prefs, explicitPreferences=explicit)
+
+
+def structured(genres, aliases):
+    observations = []
+    for raw in genres:
+        t = aliases.get(normalized(raw))
+        if t:
+            observations.append(
+                Row(
+                    featureId=t.id,
+                    dimension=t.dimension,
+                    isSpoilerSensitive=t.isSpoilerSensitive,
+                    relevance=f(0.78),
+                    confidence=f(0.92),
+                    presenceState="PRESENT",
+                )
+            )
+    return observations
