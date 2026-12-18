@@ -11,7 +11,6 @@ _Last updated: 2026-12-18_
 - [OPEN] #0106 MangaCatalogRepository.fetchDedupedPage returns stale items without status on request failure. Search and section grids cannot announce cached results or retry that page explicitly. (open)
 - [OPEN] #0105 MangaExploreModel computes more from filtered list size. A full page shortened by safety or region filtering can hide later safe pages. Verify with synthetic pageInfo. [app/src/main/java/eu/kanade/tachiyomi/ui/discovery/manga/MangaExplore.kt:136] (open)
 - [OPEN] #0104 CatalogueDetails withTimeoutOrNull(8000) treats source timeout as no match. Distinguish timeout in V9 without changing matching rules. [app/src/main/java/eu/kanade/tachiyomi/ui/discovery/manga/CatalogueDetails.kt:175] (open)
-- [OPEN] #0103 TasteFusionPipeline reads full inputs before no-op and fingerprints counts/maxima. Same-count replacement or failed reads may yield stale or incomplete profiles. Needs fault tests. [app/src/main/java/eu/kanade/tachiyomi/data/tastefusion/TasteFusionPipeline.kt:112] (open)
 - [OPEN] #0102 PlayerActivity.copyFontsDirectory leaves stream pairs without use and writes MPV properties from an unowned IO scope. Verify FD growth and late callbacks before release. [app/src/main/java/eu/kanade/tachiyomi/ui/player/PlayerActivity.kt:574] (open)
 - [OPEN] #0093 Anime Home and Discovery observe only persisted anime profiles. A local transfer toggle can leave already displayed recommendations stale. (open)
 - [OPEN] #0089 M2 Robolectric signing fixture returned a null current signer. Four package tests failed. (open)
@@ -20,9 +19,9 @@ _Last updated: 2026-12-18_
   - Partial attempt: Inject JVM fixture classloader only in test after trust gate. Production resolves classes from installed APK with identity and type checks. Native DEX gate remains.
 - [OPEN] #0084 Stage H D8 8.9.32 warns during Kotlin metadata rewriting in dexBuilderDebug. Check APK and require device smoke testing. (open)
 - [OPEN] #0083 RecommendationCatalogScaleTest latency assertion line 564 failed under loaded full Android suite (open)
-  - Partial attempt: Shared eight regexes and deferred root parsing. Same thresholds. Targeted run still failed at 200 candidates, p95 555.642 ms vs 500 ms.
-  - Partial attempt: Standalone unchanged latency method after packaging passed at N=500 median 111.082 ms and p95 325.905 ms. Gradle variability remains open.
   - Partial attempt: V3 legacy LocalAnimeRecommendationEngine latency passed in combined selection and two single-worker reruns. At 500 rows P95 219.022, 105.847 and 95.648 ms. Distinct from TasteRank path. Keep open.
+  - Failed attempt: V4H 3be691df1 mixed selection reproduced RecommendationCatalogScaleTest LATENCY failure. Preserve limits. Run same test separately after build.
+  - Partial attempt: Unmodified RecommendationCatalogScaleTest.LATENCY passed alone with one worker at 3be691df1. Mixed N=29 P95 687.826516 ms failed. Leave intermittent #0083 open.
 - [OPEN] #0060 Local Anime Source refresh reaches UnsupportedOperationException during native Details playback fixture [app/src/main/java/eu/kanade/tachiyomi/ui/entries/anime/AnimeScreenModel.kt] (open)
   - Partial attempt: Connected the separate details, episode and season API methods to LocalAnimeSource's existing file readers. The native failure originated in the interface defaults.
 - [OPEN] #0058 Local fixture browses successfully but Anime Details hides its episodes behind the extension-source gate [app/src/main/java/eu/kanade/presentation/entries/anime/AnimeScreen.kt] (open)
@@ -44,22 +43,23 @@ _Last updated: 2026-12-18_
   - Partial attempt: Raised active filter chip and Clear all tap targets to 48 dp [app/src/main/java/eu/kanade/presentation/search/ActiveFiltersRow.kt]
 - [OPEN] #0047 Compact Anime Details Row modifier chain is parsed as argument [app/src/main/java/eu/kanade/presentation/entries/anime/components/AnimeInfoHeader.kt:607] (open)
   - Partial attempt: Combined the compact Details top and bottom padding into the Row modifier argument [app/src/main/java/eu/kanade/presentation/entries/anime/components/AnimeInfoHeader.kt]
-- [OPEN] 8 older open issues, by id: #0046, #0045, #0044, #0036, #0032, #0027, #0022, #0001 (`get_issue(issue_id)` for details)
+- [OPEN] #0046 Anime Details source row falls below 48 dp touch target [app/src/main/java/eu/kanade/presentation/entries/anime/AnimeScreen.kt:1552] (open)
+  - Partial attempt: Raised Anime Details current-source row hit area to 56 dp [app/src/main/java/eu/kanade/presentation/entries/anime/AnimeScreen.kt]
+- [OPEN] 7 older open issues, by id: #0045, #0044, #0036, #0032, #0027, #0022, #0001 (`get_issue(issue_id)` for details)
+- [DONE] #0122 MangaExploreModelTest initial request start timed out at line 44 in mixed app suite. Unlike later waits the first wait does not drain the Robolectric main looper. [app/src/test/java/eu/kanade/tachiyomi/ui/discovery/manga/MangaExploreModelTest.kt:44] (fixed)
+- [DONE] #0121 Mixed app rerun failed MangaAdaptiveSourceSelectionTest after rapid dispose. Expected empty URL but observed /late. Initial mixed run passed. [app/src/test/java/eu/kanade/tachiyomi/ui/entries/manga/MangaAdaptiveSourceSelectionTest.kt:739] (fixed)
+- [DONE] #0120 MediaSelectorTest.kt:61 DpRect.width unresolved during V4 layout check. Use right minus left. [app/src/test/java/eu/kanade/tachiyomi/ui/home/MediaSelectorTest.kt:61] (fixed)
+- [DONE] #0119 V3 comparison generator copied the V4 benchmark into ComparisonTest.kt and produced conflicting declarations at lines 31 and 37. [ytie/compare.py:68] (fixed)
+- [DONE] #0118 BehaviourSensePipeline treats failed aggregate/correction reads as empty during forced processing and saves checkpoints before cross-title evidence. Concurrent deletion or consent change can leave obsolete derived rows. [app/src/main/java/eu/kanade/tachiyomi/data/behavioursense/BehaviourSensePipeline.kt:82] (fixed)
+- [DONE] #0117 V4 structured tag replay reports genre relevance 0.78 for rank 27. Row attribute writes bypass dictionary entries. [ytie/content.py] (fixed)
 - [DONE] #0116 Repeat V3 comparison found conflicting overloads from incremental Kotlin test classes after temporary source roots changed. Isolate generated tests and invalidate previous outputs. (fixed)
 - [DONE] #0115 Host-only MMR example failed compile because Rust forbid(unsafe_code) rejects exported JNI no_mangle symbol. (fixed)
 - [DONE] #0114 V3 app regression YtieEngineAndStorageTest.kt:679 disabling recording and clearing data failed under combined run. Inspect deletion assertion and isolate. (fixed)
 - [DONE] #0113 V3 synthetic JSON fixture reader passed parse_float strings directly to struct.pack. Check binary32 conversion against Kotlin. (fixed)
-- [DONE] #0111 V2G opt-in APK lacks Rust despite 4 successful links. AGP generated source output directory differs from hardcoded script destination. [app/build.gradle.kts:390] (fixed)
-- [DONE] #0110 Velocity JNI strict Clippy rejects six constant chunks_exact loops. [native/velocity-jni/src/lib.rs:125] (fixed)
-- [DONE] #0108 Schema 34 clean mangas/chapters memo defaults to TEXT '{}', migration 33.sqm to BLOB x'7b7d'. Strict schema parity fails. Reopen and explicit bindings separate from default storage. [data/src/main/sqldelight/migrations/33.sqm:1] (fixed)
-- [DONE] #0107 check_upgrades.py fails chapters.memo comparison against schema 34. Inspect historical migration range in diagnostic. [docs/design/cinematic-noir-evolution/check_upgrades.py:58] (fixed)
-- [DONE] #0101 P2D broad regression failed MangaPersonalStageM4Test.libraryPreservesCustomCategoriesFilteringSortingDisplayModesAndBulkActions (fixed)
-- [DONE] #0100 MangaExploreModelTest timeout waiting for main-thread loading state after releasing canceled request (fixed)
-- ...and 81 older fixed issues not shown (`pjm search`, or `get_issue(issue_id)` via MCP)
+- ...and 88 older fixed issues not shown (`pjm search`, or `get_issue(issue_id)` via MCP)
 
 ## Decisions
-- ...4 earlier decisions not shown (`pjm search`, or `search_events(query)` via MCP)
-- Bind local profile slots to provider, issuer and subject; explicit guest adoption transfers slot ownership and rotates guest storage. [app/src/main/java/eu/kanade/tachiyomi/data/profile]
+- ...5 earlier decisions not shown (`pjm search`, or `search_events(query)` via MCP)
 - Separate global inferred correction clearing from explicit feature polarity clearing. The confirmed feature reset combines those direct feature choices and preserves title feedback. Rebuild through the existing TasteRank invalidation callback. [app/src/main/java/eu/kanade/tachiyomi/data/tastefusion/TasteFusionPipeline.kt]
 - Stage A defines Cinematic Noir v2 as restrained Obsidian/Graphite/Champagne with semantic contrast roles, 4 dp spacing, bounded artwork treatment and separate inspectable screen anchors; production implementation waits for user approval. [docs/design/cinematic-noir-evolution/DESIGN_SYSTEM_V2.md]
 - Stage B maps Cinematic Noir v2 through explicit semantic roles and additive shape tokens; preserve legacy surface aliases to limit broad screen changes.
@@ -74,10 +74,9 @@ _Last updated: 2026-12-18_
 - V2 opt-in native builds package all splits, while synthetic sparse L2 comparisons keep Kotlin authoritative. No startup hook, live data, ranking activation or V3 approval.
 - V3 uses an isolated Python research workspace with synthetic data. Keep Kotlin statistical ranking authoritative and physical, minified and learned activation gates open.
 - V3 keeps optimized Kotlin statistical ranking. Five host JVMs at 240 rows measured 11.708 ms original, 4.631 optimized and 4.075 hybrid. Native gains fell below 20% and reversed at 5k. Host-only MMR. No learned activation or V4.
+- Velocity V4 keeps statistical Kotlin. Only exact-time repeats may reuse a pipeline checkpoint backed by SQLDelight notifications and current ownership/settings. Rebuild after time or data changes. Retain independent local reading projection. No new JNI or V5.
 
 ## Notes
-- Patch 02 source 204363f8b, signed ARM64 debug 8419 verified. Final 179/179 passed, 0 skips. #0097 phone confirmation and native motion review block Project Velocity.
-- gotcha: Velocity V1 phone confirmation covers manga repairs, account settings and switching only. #0097 closed. Native visual, startup, recovery, extension, reader, player and upgrade gates remain open.
 - Velocity V1 baseline e31524955. Domain 74, app measurement 37 and stability 82 passed in overlapping runs. Backend 15 SQLite and 3 isolated PG16 passed. Schema check through 34 exposes #0108. No Rust or device timing. See docs/project-velocity/STAGE_V1_HANDOFF.md.
 - gotcha: rustup 1.99.1 installation reported a self-update chmod error after toolchain install. Verified installed Android std targets separately with rustup target list.
 - New feature: feat(velocity): bound differential execution and keep Kotlin authoritative (V2D) [app/src/main/java/eu/kanade/tachiyomi/velocity/Velocity.kt]
@@ -86,6 +85,8 @@ _Last updated: 2026-12-18_
 - V2 source c0bd7aabc signed ARM64 debug 8436 verified. 22 libs, prior 21 unchanged. 90 app, 65 domain, 4 Rust passed. Sparse L2 240 rows host Kotlin 0.237 ms vs native total 0.567 ms. Keep Kotlin. #0112, #0084, physical and minified acceptance pending. See docs/project-velocity/STAGE_V2_HANDOFF.md.
 - New feature: feat(ytie): replay Kotlin synthetic contracts in Python and compare statistical rankings (V3C) [ytie/catalogue.py]
 - V3 source 563c71d70 signed ARM64 8443. 135 app, 74 domain, 8 comparison, 4 Python and 6 Rust passed. #0114 dispatch fix. Physical JNI, upgrade, minified, #0083, #0084 and #0112 pending. See docs/project-velocity/STAGE_V3_HANDOFF.md.
+- New feature: feat(home): float the centered Cinematic Duality capsule in its existing slot (V4G.1) [app/src/main/java/eu/kanade/tachiyomi/ui/home/HomeScreen.kt]
+- V4 APK 8457 at 49795cb6f verified. App 164, domain 76, comparison 8, Python 8, Rust 6 passed. 40 unified exchanges matched. #0083 failed then passed. #0084, #0112 and physical gates remain. See docs/project-velocity/STAGE_V4_HANDOFF.md.
 
 ## Key files
 - `app/src/main/java/eu/kanade/presentation/more/PersonalizationSettingsScreen.kt`
@@ -95,15 +96,15 @@ _Last updated: 2026-12-18_
 - `app/src/main/java/eu/kanade/presentation/entries/anime/components/AnimeInfoHeader.kt`
 - `backend/app/api/v1/account_sync.py`
 - `app/src/test/java/eu/kanade/presentation/theme/CinematicSharedComponentsTest.kt`
+- `app/src/main/java/eu/kanade/tachiyomi/ui/home/HomeScreen.kt`
 - `app/src/main/java/eu/kanade/presentation/home/HomeComponents.kt`
 - `PHASE_5_1_REPORT.md`
-- `app/src/main/java/eu/kanade/tachiyomi/ui/home/HomeScreen.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/data/tastefusion/TasteFusionPipeline.kt`
 - `app/src/main/java/eu/kanade/presentation/theme/CinematicTokens.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/ui/player/PlayerViewModel.kt`
 - `app/src/main/java/eu/kanade/presentation/schedule/ScheduleComponents.kt`
-- `app/src/main/java/eu/kanade/presentation/more/settings/screen/account/SettingsAccountScreen.kt`
 - `app/build.gradle.kts`
+- `app/src/main/java/eu/kanade/presentation/more/settings/screen/account/SettingsAccountScreen.kt`
 - `app/src/main/java/eu/kanade/domain/auth/service/AuthManager.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/data/ytie/YtieBehaviouralEngine.kt`
 - `app/src/main/java/eu/kanade/presentation/more/WatchHistoryScreen.kt`

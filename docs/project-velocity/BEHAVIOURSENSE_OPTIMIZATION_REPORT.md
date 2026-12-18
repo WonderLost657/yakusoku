@@ -1,0 +1,7 @@
+# V4D · BehaviourSense
+
+Group engaged observations by work after stable observation-key deduplication. A per-feature insertion-ordered map keeps the first observation per session without a flattened list of pairs or per-row distinct sets. Stable descending time selects up to four sessions after the two-session minimum. Repeated features and out-of-order rows keep the same provenance. Confounder analysis now compares two decoder categories directly instead of allocating a set per event.
+
+The final count uses the existing active SQL count. Title selection, baseline threshold, backfill rules, playback completion, source reliability, idle and import handling are unchanged. [Host probes](V4_PERFORMANCE_COMPARISON.md) include technical failures and duplicate reading. In the 60-title integration fixture before the transaction change, full/no-change/single/ledger ms were 2696.20/59.12/127.75/32.39 before and 3752.95/40.94/222.69/47.58 after. Single samples do not demonstrate overall improvement. See [atomicity](V4_STABILITY_AND_PRIVACY_REPORT.md).
+
+V4H passes the loaded event list, playback sessions and episode timelines to the existing feature extractor path. This removes three duplicate queries and decodes per loaded title. The standalone method still fetches its own inputs. Optional anime lookups now use awaitOneOrNull, preserving observations for titles absent from the library while still propagating database faults.

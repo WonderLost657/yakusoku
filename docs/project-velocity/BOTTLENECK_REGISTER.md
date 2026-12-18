@@ -15,3 +15,5 @@
 |9 · rendering and media|Unknown device cost. Crossfade overlaps compositions. Library artwork, decoded reader pages and video surfaces can dominate memory outside JVM counters.|Use paired frame, GPU, PSS, native heap, GC and descriptor traces. Separate first decode, warm image hit, extension init and stream startup. No engine rewrite.|
 
 Do not treat high first-call values as steady state. Wall much greater than thread CPU suggests waiting or preemption, without identifying which. Allocation counts do not demonstrate a leak. No production network, energy, thermal, lock contention, peak Android memory or frame numbers yet.
+
+V4 measured the [same-instant fast path](TASTEFUSION_OPTIMIZATION_REPORT.md) separately from reconstruction. Reassess later refreshes, writer occupancy and profile JSON before further numerical acceleration. See [mixed results](V4_PERFORMANCE_COMPARISON.md).

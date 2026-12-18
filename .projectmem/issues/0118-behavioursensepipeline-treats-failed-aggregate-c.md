@@ -1,0 +1,7 @@
+# #0118 BehaviourSensePipeline treats failed aggregate/correction reads as empty during forced processing and saves checkpoints before cross-title evidence. Concurrent deletion or consent change can leave obsolete derived rows.
+
+- 2026-12-18T12:41:12Z `issue`: BehaviourSensePipeline treats failed aggregate/correction reads as empty during forced processing and saves checkpoints before cross-title evidence. Concurrent deletion or consent change can leave obsolete derived rows. [app/src/main/java/eu/kanade/tachiyomi/data/behavioursense/BehaviourSensePipeline.kt:82]
+- 2026-12-18T12:43:50Z `attempt`: Fail reads before clearing. Guard nested BehaviourSense transaction by input and recording generations. Verify rollback after injected consent change. (partial)
+- 2026-12-18T12:55:30Z `attempt`: Focused BehaviourSense integration and benchmark now expose NullPointerException at Query.kt:189 after removing silent defaults. Trace optional row retrieval before retry. (failed)
+- 2026-12-18T12:56:31Z `attempt`: Use awaitOneOrNull for optional local titles. Reuse loaded events, sessions and timelines in feature extraction. Keep read errors visible and require atomic rollback. (partial)
+- 2026-12-18T13:01:00Z `fix`: 3be691df1 includes nullable title lookup, read failure propagation and atomic BS publication. All three BehaviourSense integration tests and failedReadOrSupersededInputsCannotPublish passed with consent rollback.

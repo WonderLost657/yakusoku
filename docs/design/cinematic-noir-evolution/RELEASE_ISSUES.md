@@ -107,3 +107,7 @@ The signed debug candidate and exact checks are in the [repair report](../../man
 ## Velocity V3
 
 [Evidence and handoff](../../project-velocity/STAGE_V3_HANDOFF.md) retain startup ANRs #0052 and #0056, legacy latency variability #0083, D8 #0084 and ELF #0112. Strict schema 35 passed again (#0108 closed). #0114 added dispatch-time privacy checks after a failed storage test. Retest off/on, deletion and in-flight transactions on disposable devices. No physical JNI, upgrade, minified, native, quality, cross-device sync, feedback provenance or production acceptance follows from the host checks. All unrelated gates remain in force.
+
+## Velocity V4
+
+[Host verification](../../project-velocity/STAGE_V4_REPORT.md) leaves #0052/#0056, #0083, #0084, #0112, #0032, #0027, physical JNI/fallback, upgrades, minified execution, comprehensive native acceptance, genuine quality, recovery, synchronization and deployment open. Check the compact selector on real phone and rail layouts. Exercise delayed intelligence writes during consent revocation, profile activation and deletion. No physical or release acceptance from host tests.

@@ -36,3 +36,7 @@ Use [V9 pass cases](UI_UX_REFINEMENT_BACKLOG.md), [physical checklist](../design
 ## V3 research and ranking
 
 Require [shared fixture parity](TASTERANK_CROSS_LANGUAGE_PARITY.md) against current and original Kotlin for every change. Keep schema hash, exact decisions, stable ordering and attribution. Synthetic fixtures validate mechanics only. Reject a port on any unexplained ordering change, stale result, privacy failure or missing physical evidence. A host example is never an Android capability. Retain [learned gates](YTIE_MODEL_DEVELOPMENT_CONTRACT.md) and independent playback and reading consent.
+
+## V4 refresh and media switching
+
+Distinguish [same-instant hits](TASTEFUSION_INCREMENTAL_ARCHITECTURE.md) from later refreshes, edits and forced builds. Reject stale owner publication, failed-read substitution, partial checkpoints and differential drift. A host pass cannot authorize native acceleration. Verify the [floating selector](../../CINEMATIC_DUALITY_MOTION_SPEC.md) under resize, enlarged fonts, reversal, reduced motion and TalkBack on both phone and rail.

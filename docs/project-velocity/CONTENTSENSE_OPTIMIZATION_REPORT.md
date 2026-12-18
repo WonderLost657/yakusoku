@@ -1,0 +1,5 @@
+# V4C · Structured metadata
+
+ContentTaxonomyRegistry first looks up lowercase labels in its existing normalized map. Every key in that map is already a normalization fixed point. A miss follows the original punctuation, whitespace, hyphen and underscore handling. No provider strings are cached. The ordered registry still resolves alias collisions. Genre, narrative theme, character trait, storytelling, setting, scene characteristic, tone and mood, and format structure keep their original identifiers.
+
+Preserve rank clamping, 0.78 genre relevance, 0.92 confidence, spoiler flags, source and evidence references. No scene, character or chapter annotation is inferred from a title. Text extraction and persistence semantics are unchanged. See [mixed batch evidence](V4_PERFORMANCE_COMPARISON.md). The first 200-title integration measurements changed from 296.06 to 273.70 ms extraction, 1474.51 to 2418.91 ms persistence, 219.56 to 202.58 ms similarity and 874.45 to 1118.48 ms attachment. Persistence and attachment regressed in these noisy samples.

@@ -1,0 +1,7 @@
+# V4E · Differential verification
+
+[UnifiedFixturesTest](../../domain/src/test/java/tachiyomi/domain/tasterank/UnifiedFixturesTest.kt) generates 40 cases from seed 8443. The first export used V4A domain behaviour and the second used the optimized Kotlin paths. Both UTF-8 files have SHA-256 `26782c6d260b1db8168057cfec070a028f2df736cb912741f739c4a793ba99c2`. A byte comparison passed including serialized profiles, explanations, support order, conditionals and transfer. Generate separate paths with [these commands](PYTHON_UNIFIED_INTELLIGENCE_REFERENCE.md) and use cmp.
+
+Python passed all 40 cases. Exact comparisons cover observation order, feature identity, source references, support IDs, correction status, origins, counts, cold start, choice polarity, unknown sets, transferred keys and projected maps. The independent numerical fields use 1e-6 absolute tolerance for binary32 rounding after exponentials and weighted sums. Keep the tighter [V3 rank checks](TASTERANK_CROSS_LANGUAGE_PARITY.md) unchanged. These include all 24 rank fixtures, all selected candidate vectors and original/optimized/host JNI comparisons. The signed anime feature units are constructed test data, not viewing labels. Testing technical failures separately avoids turning them into preference signals.
+
+The first tag replay exposed Python attribute assignment bypassing dictionary keys (#0117). The original V3 generator initially included the new probe and redeclared engine (#0119). Both were corrected and replayed. No tolerance or ranking eligibility change.
