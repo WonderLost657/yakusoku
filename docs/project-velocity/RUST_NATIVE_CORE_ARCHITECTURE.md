@@ -25,3 +25,7 @@ One domain interface per accepted operation, for example `RankKernel.rank(snapsh
 Default Kotlin. Lazy capability check outside startup. Synthetic or specifically authorized local shadow, no duplicated writes or event capture. Then explicit experimental variant, then small reversible rollout only after gates. Rollback uses local disable or Kotlin-only rebuild with identical persisted formats. A process crash cannot be caught by fallback.
 
 Keep both implementations through at least two accepted release candidates including an upgrade, all ABIs, failure injection, physical latency/memory gates and rollback rehearsal. Retire production duplication only when stable differential evidence, maintenance review and an independent safe disable path exist. Preserve test oracle and versioned fixtures. If the operation is essential and no safe fallback exists, keep Kotlin or abandon the port.
+
+## V3 boundary
+
+The [host-only diversity example](TASTERANK_CROSS_LANGUAGE_PARITY.md) measures batch selection after Kotlin establishes identity, eligibility and scores. Android protocol v1, registration, cancellation, generation fences and fallback remain unchanged. Never call the example as a device API.

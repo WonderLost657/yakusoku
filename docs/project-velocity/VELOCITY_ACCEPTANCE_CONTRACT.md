@@ -32,3 +32,7 @@ Minimum proposed repetitions per candidate. Use deterministic failure points and
 ## UI and release
 
 Use [V9 pass cases](UI_UX_REFINEMENT_BACKLOG.md), [physical checklist](../design/cinematic-noir-evolution/PHYSICAL_DEVICE_ACCEPTANCE.md) and [release issues](../design/cinematic-noir-evolution/RELEASE_ISSUES.md). Require phone and tablet evidence, orientation, font scaling, RTL, TalkBack and reduced motion. Preserve tokens, artwork legibility, target size, visible state, single-action routes and feedback. No visual sign-off from mocks. Require confirmed runtime D8 compatibility, signed upgrade, real recommendation-quality review with consent and authorized backend readiness. A pass describes tested scenarios only.
+
+## V3 research and ranking
+
+Require [shared fixture parity](TASTERANK_CROSS_LANGUAGE_PARITY.md) against current and original Kotlin for every change. Keep schema hash, exact decisions, stable ordering and attribution. Synthetic fixtures validate mechanics only. Reject a port on any unexplained ordering change, stale result, privacy failure or missing physical evidence. A host example is never an Android capability. Retain [learned gates](YTIE_MODEL_DEVELOPMENT_CONTRACT.md) and independent playback and reading consent.

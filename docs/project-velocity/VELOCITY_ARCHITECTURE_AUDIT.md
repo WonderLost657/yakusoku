@@ -37,3 +37,7 @@ Existing ARM64 debug archive listing confirms 21 objects. Grouped by basename wi
 ## Evidence map
 
 Use [YTIE checklist](../../YTIE_IMPLEMENTATION_CHECKLIST.md), [architecture](../ytie/tasterank/ARCHITECTURE.md), [1E](../ytie/tasterank/PHASE_1E_REPORT.md), [1F](../ytie/tasterank/PHASE_1F_REPORT.md), [media](../manga-expansion/MEDIA_ARCHITECTURE.md), [unified intelligence](../manga-expansion/UNIFIED_TASTE_INTELLIGENCE_ARCHITECTURE.md), [ranking integration](../manga-expansion/MANGA_RANKING_INTEGRATION.md), [M5](../manga-expansion/STAGE_M5_REPORT.md), [handoff](../manga-expansion/STAGE_M5_HANDOFF.md) and [integration report](../manga-expansion/FINAL_INTEGRATION_REPORT.md) for historical intent. Current code and [parity contract](KOTLIN_RUST_PARITY_CONTRACT.md) control comparisons.
+
+## V3 update
+
+[Python](PYTHON_YTIE_ARCHITECTURE.md) owns offline experimentation, contract replay and model development. Android retains statistical Kotlin, SQL storage and existing repository controls. The [host JNI experiment](TASTERANK_CROSS_LANGUAGE_PARITY.md) has no Android production entry point.

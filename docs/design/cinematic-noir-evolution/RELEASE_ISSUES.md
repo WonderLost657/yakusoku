@@ -103,3 +103,7 @@ The signed debug candidate and exact checks are in the [repair report](../../man
 
 - #0111 fixed in c0bd7aabc. The first assembled archive omitted Rust. The final assembly checks AGP output and contains all four ABIs. See [verification](../../project-velocity/STAGE_V2_REPORT.md).
 - #0112 open. Six unchanged ARM64 libraries have ELF LOAD alignment below 16 KiB. Verify on 16 KiB devices and assess upstream replacements before release. Rust and APK ZIP alignment pass. #0084 recurred during D8 including the kept JNI class. Existing release gates remain in force.
+
+## Velocity V3
+
+[Evidence and handoff](../../project-velocity/STAGE_V3_HANDOFF.md) retain startup ANRs #0052 and #0056, legacy latency variability #0083, D8 #0084 and ELF #0112. Strict schema 35 passed again (#0108 closed). #0114 added dispatch-time privacy checks after a failed storage test. Retest off/on, deletion and in-flight transactions on disposable devices. No physical JNI, upgrade, minified, native, quality, cross-device sync, feedback provenance or production acceptance follows from the host checks. All unrelated gates remain in force.

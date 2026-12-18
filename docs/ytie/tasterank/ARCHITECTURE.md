@@ -134,3 +134,7 @@ Greedy deterministic selection from top-scored eligible pool (`M <= 120`):
 
 - `RecommendationPreferences.tasteRankEngineMode()` supports `TASTERANK_STATISTICAL` (default once verified), `ORIGINAL_LEGACY` (instant rollback), `SHADOW_EVALUATION` (serves legacy or statistical while logging comparison metrics locally), `TASTERANK_LEARNED` (only active if validated model passes gate; otherwise safely falls back to `TASTERANK_STATISTICAL`).
 - All YTIE intelligence stays local-first; `YtieEventRepositoryImpl.clearAllBehaviouralData()` and `deleteDataForAnime()` invalidate `TasteRankRecommendationCache` and purge dependent state.
+
+## Project Velocity V3
+
+The [Python workspace](../../project-velocity/PYTHON_YTIE_ARCHITECTURE.md) is the development reference. [Kotlin preparation and incremental MMR](../../project-velocity/CATALOGUE_OPTIMIZATION_REPORT.md) remain local. Keep [model validation](../../project-velocity/YTIE_MODEL_DEVELOPMENT_CONTRACT.md) independent of synthetic experiments.
