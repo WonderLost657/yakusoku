@@ -92,6 +92,13 @@ interface YtieEventRepository {
 
     suspend fun getAnimeFeatures(canonicalAnimeKey: String): AnimeBehaviouralFeatures?
 
+    suspend fun getAnimeFeatures(
+        canonicalAnimeKey: String,
+        events: List<YtieEventEnvelope>,
+        sessions: List<PlaybackSessionRecord>,
+        timelines: List<EpisodeTimeline>,
+    ): AnimeBehaviouralFeatures?
+
     suspend fun getEpisodeFeatures(episodeKey: String): EpisodeBehaviouralFeatures?
 
     suspend fun getSessionFeatures(appSessionId: String): SessionBehaviouralFeatures?

@@ -912,11 +912,20 @@ class YtieEventRepositoryImpl(
         }
     }
 
-    override suspend fun getAnimeFeatures(canonicalAnimeKey: String): AnimeBehaviouralFeatures? {
+    override suspend fun getAnimeFeatures(canonicalAnimeKey: String): AnimeBehaviouralFeatures? = getAnimeFeatures(
+        canonicalAnimeKey,
+        getEventsForAnime(canonicalAnimeKey),
+        getPlaybackSessionsForAnime(canonicalAnimeKey),
+        getTimelinesForAnime(canonicalAnimeKey),
+    )
+
+    override suspend fun getAnimeFeatures(
+        canonicalAnimeKey: String,
+        events: List<YtieEventEnvelope>,
+        sessions: List<PlaybackSessionRecord>,
+        timelines: List<EpisodeTimeline>,
+    ): AnimeBehaviouralFeatures? {
         val agg = getAnimeAggregate(canonicalAnimeKey)
-        val events = getEventsForAnime(canonicalAnimeKey)
-        val sessions = getPlaybackSessionsForAnime(canonicalAnimeKey)
-        val timelines = getTimelinesForAnime(canonicalAnimeKey)
         if (agg == null && events.isEmpty() && sessions.isEmpty() && timelines.isEmpty()) return null
 
         val localId = agg?.localAnimeId ?: events.firstNotNullOfOrNull { it.localAnimeId }

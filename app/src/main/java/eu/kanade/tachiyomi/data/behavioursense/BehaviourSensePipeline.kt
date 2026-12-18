@@ -213,7 +213,7 @@ class BehaviourSensePipeline(
                 }
 
                 // Compute / refresh personal baseline
-                val baseline = if (!needsFullBaseline && existingBaseline != null) {
+                val baseline = if (!needsFullBaseline) {
                     existingBaseline
                 } else {
                     val baselineInputs = animeKeys.map { key ->
@@ -325,10 +325,10 @@ class BehaviourSensePipeline(
         content: HierarchicalAnimeContent?,
         corrections: List<PreferenceCorrectionRecord>,
     ): AnimeBehaviourSenseInput {
-        val baseFeatures = ytieRepository.getAnimeFeatures(canonicalAnimeKey)
         val events = ytieRepository.getEventsForAnime(canonicalAnimeKey)
         val sessions = ytieRepository.getPlaybackSessionsForAnime(canonicalAnimeKey)
 
+        val baseFeatures = ytieRepository.getAnimeFeatures(canonicalAnimeKey, events, sessions, timelines)
         val feedbackRecord = feedbackRepository?.state?.value?.document?.records?.get("anime|$canonicalAnimeKey")
         val featuresWithFeedback = baseFeatures?.let { f ->
             if (feedbackRecord != null) {
@@ -340,7 +340,7 @@ class BehaviourSensePipeline(
         }
 
         val localId = localAnimeIdHint ?: featuresWithFeedback?.localAnimeId
-        val localAnime = localId?.let { animeRepository.getAnimeById(it) }
+        val localAnime = localId?.let { animeRepository.getAnimeByIdOrNull(it) }
         val localEpisodes = localId?.let { episodeRepository.getEpisodeByAnimeId(it) }
             .orEmpty()
         val isAiring = localAnime?.status == SAnime.ONGOING.toLong()

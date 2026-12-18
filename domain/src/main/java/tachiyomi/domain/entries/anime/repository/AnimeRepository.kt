@@ -11,6 +11,8 @@ interface AnimeRepository {
 
     suspend fun getAnimeById(id: Long): Anime
 
+    suspend fun getAnimeByIdOrNull(id: Long): Anime?
+
     suspend fun getAnimeByIdAsFlow(id: Long): Flow<Anime>
 
     suspend fun getAnimeByUrlAndSourceId(url: String, sourceId: Long): Anime?
