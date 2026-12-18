@@ -792,6 +792,7 @@ class TasteRankDomainTest {
             ),
         )
 
+        System.getenv("YTIE_FIXTURES")?.let { exportReferenceFixtures(it, scenarios) }
         val report = TasteRankEvaluator(engine).evaluateSuite(scenarios, k = 2)
         report.baselineComparisons.forEach { m ->
             println(

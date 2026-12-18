@@ -1,0 +1,68 @@
+import hashlib, random, unittest
+from contracts import fixtures, prepare
+from features import vector, SCHEMA_HASH
+from rank import rank
+from catalogue import dedup
+
+
+class Reference(unittest.TestCase):
+    def test_differential(self):
+        data = fixtures()
+        header = next(data)
+        self.assertEqual(header.hash, SCHEMA_HASH)
+        self.assertEqual(
+            hashlib.sha256(("v1|64|" + ",".join(header.schema)).encode()).hexdigest()[
+                :16
+            ],
+            header.hash,
+        )
+        tax = {x.id: x for x in header.taxonomy}
+        cases = 0
+        for case in data:
+            cases += 1
+            with self.subTest(case=case.id):
+                rows, p, q = case.rows, case.profile, case.request
+                actual, stats = rank(rows, p, q, tax)
+                expected = case.result.ranked
+                s = case.result.poolStats
+                self.assertEqual(
+                    stats,
+                    (
+                        s.canonicalDeduplicatedCount,
+                        s.channelRetrievedCount,
+                        s.eligibleCount,
+                    ),
+                )
+                self.assertEqual(len(actual), len(expected))
+                for (r, b), item, v in zip(actual, expected, case.vectors, strict=True):
+                    self.assertEqual(r, item.candidate)
+                    for k, x in b.items():
+                        if isinstance(x, (float, int)):
+                            self.assertAlmostEqual(
+                                x, item.breakdown[k], delta=3e-7, msg=k
+                            )
+                        else:
+                            self.assertEqual(x, item.breakdown[k], k)
+                    for x, y in zip(
+                        vector(r, b, p, q, header.dimensions), v, strict=True
+                    ):
+                        self.assertAlmostEqual(x, y, delta=3e-7)
+                if case.id == "scale":
+                    for r in rows:
+                        c = r.content
+                        signals, vec = prepare(c.rawObservations, tax)
+                        self.assertEqual(vec, c.sparseL2Vector)
+                        self.assertEqual(
+                            [x.normalizedWeight for x in signals],
+                            [x.normalizedWeight for x in c.deduplicatedFeatures],
+                        )
+        self.assertEqual(cases, 17)
+
+    def test_duplicates(self):
+        data = fixtures()
+        next(data)
+        rows = next(data).rows
+        rng = random.Random(42)
+        for _ in range(100):
+            sample = rng.choices(rows, k=rng.randrange(40))
+            self.assertEqual(dedup(sample), dedup(sample + sample))

@@ -44,6 +44,7 @@ _Last updated: 2026-12-18_
 - [OPEN] #0047 Compact Anime Details Row modifier chain is parsed as argument [app/src/main/java/eu/kanade/presentation/entries/anime/components/AnimeInfoHeader.kt:607] (open)
   - Partial attempt: Combined the compact Details top and bottom padding into the Row modifier argument [app/src/main/java/eu/kanade/presentation/entries/anime/components/AnimeInfoHeader.kt]
 - [OPEN] 8 older open issues, by id: #0046, #0045, #0044, #0036, #0032, #0027, #0022, #0001 (`get_issue(issue_id)` for details)
+- [DONE] #0113 V3 synthetic JSON fixture reader passed parse_float strings directly to struct.pack. Check binary32 conversion against Kotlin. (fixed)
 - [DONE] #0111 V2G opt-in APK lacks Rust despite 4 successful links. AGP generated source output directory differs from hardcoded script destination. [app/build.gradle.kts:390] (fixed)
 - [DONE] #0110 Velocity JNI strict Clippy rejects six constant chunks_exact loops. [native/velocity-jni/src/lib.rs:125] (fixed)
 - [DONE] #0108 Schema 34 clean mangas/chapters memo defaults to TEXT '{}', migration 33.sqm to BLOB x'7b7d'. Strict schema parity fails. Reopen and explicit bindings separate from default storage. [data/src/main/sqldelight/migrations/33.sqm:1] (fixed)
@@ -53,8 +54,7 @@ _Last updated: 2026-12-18_
 - [DONE] #0099 MediaSelectorTest frozen-clock selection assertion fails in both orientations at line 43 (fixed)
 - [DONE] #0098 AccountSyncModule requests unbound AccountSyncPolicy when opening Firebase AccountJournalSection (fixed)
 - [DONE] #0097 Patch 02: Accounts and Firebase settings crash on phone opening routes in 8414 (fixed)
-- [DONE] #0096 R1A Source lacks upstream getLang, adapter loses language, and 1.6 memo does not survive database mapping. (fixed)
-- ...and 77 older fixed issues not shown (`pjm search`, or `get_issue(issue_id)` via MCP)
+- ...and 78 older fixed issues not shown (`pjm search`, or `get_issue(issue_id)` via MCP)
 
 ## Decisions
 - ...3 earlier decisions not shown (`pjm search`, or `search_events(query)` via MCP)
