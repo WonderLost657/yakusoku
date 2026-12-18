@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.data.tastefusion
 
+import eu.kanade.domain.feedback.FeedbackDocument
 import eu.kanade.domain.feedback.FeedbackRepository
 import eu.kanade.domain.feedback.Reaction
 import eu.kanade.domain.recommendation.service.RecommendationPreferences
@@ -19,8 +20,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.encodeToString
-import kotlinx.serialization.json.Json
 import tachiyomi.domain.behavioursense.model.PreferenceCorrectionKind
 import tachiyomi.domain.behavioursense.model.PreferenceCorrectionRecord
 import tachiyomi.domain.behavioursense.repository.BehaviourSenseRepository
@@ -44,6 +43,7 @@ import tachiyomi.domain.tastefusion.service.TasteFusionRankAdapter
 import tachiyomi.domain.tastefusion.service.TasteRankConsumer
 import tachiyomi.domain.ytie.model.YtieContentRef
 import tachiyomi.domain.ytie.repository.YtieEventRepository
+import java.lang.ref.WeakReference
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicLong
 
@@ -87,15 +87,21 @@ class TasteFusionPipeline(
     private val runMutex = Mutex()
     private val resetEpoch = AtomicLong(0L)
 
-    // Only retain the digest and counts. Never keep a second profile or ledger.
-    private data class Checkpoint(val generation: Long, val key: String, val report: TasteFusionUpdateReport)
+    // Avoid serializing feedback or retaining private records after the owner releases them.
+    private data class Checkpoint(
+        val generation: Long,
+        val key: String,
+        val feedback: WeakReference<FeedbackDocument?>,
+        val report: TasteFusionUpdateReport,
+    )
+
     private var checkpoint: Checkpoint? = null
 
     private fun fingerprint(now: Long, spoilers: Boolean): String {
         val fields = listOf(
             now, spoilers, resetEpoch.get(), ytieEngine?.recordingGeneration,
             ytiePreferences.enabled().get(), ytieEngine?.isRecordingActive(),
-            feedbackRepository?.state?.value?.let { Json.encodeToString(it.document) + "|" + it.account },
+            feedbackRepository?.state?.value?.account,
             playerPreferences?.preferredStreamLanguage()?.get(), playerPreferences?.preferredStreamQuality()?.get(),
             audioPreferences?.preferredAudioLanguages()?.get(), subtitlePreferences?.preferredSubLanguages()?.get(),
             TasteFusionSchema.ALGORITHM_VERSION, TasteFusionSchema.TAXONOMY_VERSION,
@@ -126,10 +132,14 @@ class TasteFusionPipeline(
             val now = nowUtcMs()
             val started = System.nanoTime()
             val generation = tasteFusionRepository.inputGeneration
+            val fbState = feedbackRepository?.state?.value
             val key = fingerprint(now, includeSpoilers)
+            fun settingsCurrent() = ytieEngine?.ownerCurrent?.invoke() != false &&
+                fbState?.document === feedbackRepository?.state?.value?.document &&
+                key == fingerprint(now, includeSpoilers)
             val previous = checkpoint
             if (!forceRebuild && previous?.key == key && previous.generation == generation &&
-                generation == tasteFusionRepository.inputGeneration
+                previous.feedback.get() === fbState?.document && generation == tasteFusionRepository.inputGeneration
             ) {
                 return@withLock previous.report.copy(
                     updated = false, skippedUnchanged = true, elapsedMs = (System.nanoTime() - started) / 1_000_000L,
@@ -149,7 +159,6 @@ class TasteFusionPipeline(
                     .filter { recordingEnabled || it.kind == PreferenceCorrectionKind.INFERRED_PREFERENCE_INCORRECT }
                 val storedExplicit = tasteFusionRepository.getExplicitPreferences()
                 val contentTimestamps = contentSenseRepository.getContentRefreshTimestamps()
-                val fbState = feedbackRepository?.state?.value
                 val libraryAnime = animeRepository.getLibraryAnime()
 
                 val maxEvTs = activeEvidences.maxOfOrNull { it.latestObservedUtcMs } ?: 0L
@@ -245,8 +254,8 @@ class TasteFusionPipeline(
                 val context = currentCoroutineContext()
                 val saved = tasteFusionRepository.saveProfile(profile, state) {
                     context.ensureActive()
-                    resetEpoch.get() == epochAtStart && ytieEngine?.ownerCurrent?.invoke() != false &&
-                        generation == tasteFusionRepository.inputGeneration && key == fingerprint(now, includeSpoilers)
+                    resetEpoch.get() == epochAtStart && generation == tasteFusionRepository.inputGeneration &&
+                        settingsCurrent()
                 }
                 if (saved) {
                     resultProfile = profile
@@ -264,10 +273,8 @@ class TasteFusionPipeline(
                 elapsedMs = (System.nanoTime() - started) / 1_000_000L,
             )
             // Exactly one notification is our own save. Any competing change forces a miss.
-            if (report.updated && tasteFusionRepository.inputGeneration == generation + 1 &&
-                key == fingerprint(now, includeSpoilers)
-            ) {
-                checkpoint = Checkpoint(generation + 1, key, report)
+            if (report.updated && tasteFusionRepository.inputGeneration == generation + 1 && settingsCurrent()) {
+                checkpoint = Checkpoint(generation + 1, key, WeakReference(fbState?.document), report)
             }
             report
         }
