@@ -132,3 +132,24 @@ def pairs(works, prefs, taxonomy, now):
         c = (1 - exp(-n / 3.5)) * (.55 + .45 * min(1, abs(lift) / .35)) * (1 - .55 * conflict) * .85
         result[f"cond:{x}+{y}"] = Row(affinity=affinity, interactionLift=lift, confidence=clip(c, .1, .48 if n <= 2 else .84))
     return result
+
+
+def summary(rows, choices, prefs, conditions, taxonomy):
+    """Feature-only observations supply no title-level preference or scene coverage."""
+    titles = defaultdict(list)
+    for row in rows:
+        titles[row.canonicalAnimeKey].append(row.evidenceId)
+    unknown = {k for k, t in taxonomy.items() if not t.isSpoilerSensitive and
+               (k not in prefs or prefs[k].status == "UNKNOWN")}
+    stats = Row(
+        totalFeatureCount=len(prefs),
+        positiveFeatureCount=sum(p.status.endswith("_POSITIVE") or
+                                 (p.status == "EXPLICIT" and p.affinity > 0) for p in prefs.values()),
+        negativeFeatureCount=sum(p.status.endswith("_NEGATIVE") or
+                                 (p.status == "EXPLICIT" and p.affinity < 0) for p in prefs.values()),
+        conflictedFeatureCount=sum(p.status == "CONFLICTED" for p in prefs.values()),
+        unknownFeatureCount=len(unknown), conditionalPreferenceCount=len(conditions),
+        characterPreferenceCount=0, explicitPreferenceCount=len(choices),
+        supportingAnimeCount=len(titles), totalActiveEvidenceCount=len(rows), sceneAnnotatedEvidenceCount=0)
+    return stats, unknown, {work: Row(status="UNKNOWN", affinity=0., confidence=0.,
+                                     relevantEvidenceIds=ids[:12]) for work, ids in titles.items()}

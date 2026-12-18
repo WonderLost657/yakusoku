@@ -124,10 +124,15 @@ class TasteFusionIntegrationAndBenchmarkTest {
         first.choose(TasteScope.MANGA, "genre.action", "PREFERRED")
         first.choose(TasteScope.MANGA_REJECTION, "genre.action", "1000")
         first.choose(TasteScope.SHARED, "genre.drama", "HARD_EXCLUDED")
-        first.setTransfer(true)
-        assertTrue("genre.drama" in first.project().profile.explicitPreferences.hardExcludedFeatureIds)
-        first.setTransfer(false)
-        assertTrue(first.project().profile.explicitPreferences.hardExcludedFeatureIds.isEmpty())
+        val on = measureNanoTime {
+            first.setTransfer(true)
+            assertTrue("genre.drama" in first.project().profile.explicitPreferences.hardExcludedFeatureIds)
+        }
+        val off = measureNanoTime {
+            first.setTransfer(false)
+            assertTrue(first.project().profile.explicitPreferences.hardExcludedFeatureIds.isEmpty())
+        }
+        println("V4 transferOnNs=$on transferOffNs=$off")
         assertTrue(first.export().contains(event.work))
         driver.close()
         openDatabase(context)
@@ -181,18 +186,25 @@ class TasteFusionIntegrationAndBenchmarkTest {
         tfPipeline.runIncrementalUpdate(forceRebuild = true)
         val initial = tfRepo.getProfile()
         val before = bsRepo.getAllProcessingStates()
+        var current = true
+        var incognito = false
+        val guarded = YtieBehaviouralEngine(ytieRepo, prefs, isIncognito = { incognito }, ownerCurrent = { current })
         fun pipeline(interrupt: suspend () -> Unit): TasteFusionPipeline {
             val source = object : BehaviourSenseRepository by bsRepo {
                 override suspend fun getAllActiveEvidences() = bsRepo.getAllActiveEvidences().also { interrupt() }
             }
             return TasteFusionPipeline(
                 ytieRepo, csRepo, source, tfRepo, AnimeRepositoryImpl(handler), prefs,
-                ytieEngine = ytieEngine, nowUtcMs = { fakeUtc.get() },
+                ytieEngine = guarded, nowUtcMs = { fakeUtc.get() },
             )
         }
         val failed = runCatching { pipeline { error("fixture read failure") }.runIncrementalUpdate() }
         assertEquals("fixture read failure", failed.exceptionOrNull()?.message)
         assertEquals(initial, tfRepo.getProfile())
+        assertFalse(pipeline { current = false }.runIncrementalUpdate().updated)
+        current = true
+        assertFalse(pipeline { incognito = true }.runIncrementalUpdate().updated)
+        incognito = false
         val disabled = pipeline { prefs.enabled().set(false) }.runIncrementalUpdate()
         assertFalse(disabled.updated)
         assertEquals(initial, tfRepo.getProfile())
@@ -215,6 +227,43 @@ class TasteFusionIntegrationAndBenchmarkTest {
         assertFalse(pipeline { ytieEngine.clearAllData() }.runIncrementalUpdate().updated)
         assertNull(tfRepo.getProfile())
         assertTrue(bsRepo.getAllActiveEvidences().isEmpty())
+    }
+
+    @Test
+    fun incrementalAndForcedProfilesAgreeAfterEdits() = runBlocking {
+        suspend fun compare(name: String) {
+            val elapsed = measureNanoTime { assertTrue(tfPipeline.runIncrementalUpdate().updated) }
+            val incremental = tfRepo.getProfile()!!
+            val full = measureNanoTime { assertTrue(tfPipeline.runIncrementalUpdate(forceRebuild = true).updated) }
+            val rebuilt = tfRepo.getProfile()!!
+            assertEquals(name, rebuilt.featurePreferences, incremental.featurePreferences)
+            assertEquals(name, rebuilt.conditionalPreferences, incremental.conditionalPreferences)
+            assertEquals(name, rebuilt.animePreferences, incremental.animePreferences)
+            assertEquals(name, rebuilt.characterPreferences, incremental.characterPreferences)
+            assertEquals(name, rebuilt.playbackPreferences, incremental.playbackPreferences)
+            assertEquals(name, rebuilt.explicitPreferences, incremental.explicitPreferences)
+            assertEquals(name, rebuilt.stats, incremental.stats)
+            println("V4 $name incrementalNs=$elapsed forcedNs=$full")
+        }
+        var start = 1
+        for (n in listOf(1, 5, 50)) {
+            fakeUtc.addAndGet(1_000L)
+            seedAnimeRange(start, n, null)
+            start += n
+            bsPipeline.runIncrementalUpdate()
+            compare("batch$n")
+        }
+        val content = csRepo.getHierarchicalContent("anilist:9001")!!
+        csRepo.saveHierarchicalContent(content.copy(anime = content.anime.copy(preferredTitle = "Edited")))
+        compare("metadata")
+        bsRepo.saveCorrection(
+            PreferenceCorrectionRecord("edit", PreferenceCorrectionKind.ENJOYED_ANIME, "anilist:9001", createdAtUtcMs = fakeUtc.get()),
+        )
+        compare("correction")
+        ytieEngine.deleteAnimeData("anilist:9001", 9001L)
+        compare("deletion")
+        ytieEngine.clearAllData()
+        compare("clear")
     }
 
     @Before

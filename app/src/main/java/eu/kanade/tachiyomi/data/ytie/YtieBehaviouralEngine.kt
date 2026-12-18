@@ -66,6 +66,7 @@ class YtieBehaviouralEngine(
     private val onDataCleared: (suspend () -> Unit)? = null,
     private val onAnimeDataDeleted: ((String) -> Unit)? = null,
     private val onPlaybackEnded: (() -> Unit)? = null,
+    internal val ownerCurrent: () -> Boolean = { true },
 ) {
     private val scope = CoroutineScope(SupervisorJob() + ioDispatcher)
     private val flushMutex = Mutex()
@@ -168,7 +169,7 @@ class YtieBehaviouralEngine(
     }
 
     fun isRecordingActive(): Boolean {
-        return preferences.enabled().get() && !isIncognito()
+        return preferences.enabled().get() && !isIncognito() && ownerCurrent()
     }
 
     fun currentAppSessionId(): String = synchronized(sessionLock) { appSessionId }

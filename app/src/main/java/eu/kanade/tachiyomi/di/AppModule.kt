@@ -410,6 +410,7 @@ class AppModule(val app: Application, private val profile: eu.kanade.tachiyomi.d
         }
         addSingletonFactory {
             eu.kanade.tachiyomi.data.ytie.YtieBehaviouralEngine(
+                ownerCurrent = profile::isCurrent,
                 repository = get(),
                 preferences = get(),
                 isIncognito = { get<eu.kanade.domain.base.BasePreferences>().incognitoMode().get() },

@@ -8,7 +8,7 @@ from pathlib import Path
 from behaviour import reading_evidence, viewing
 from content import extract, registry
 from contracts import Row, f, project
-from fusion import rebuild
+from fusion import rebuild, summary
 
 
 def compare(actual, expected):
@@ -40,6 +40,13 @@ def replay(path):
                 (case.signed, {"genre.drama": "PREFERRED"}, {}, case.anime),
             ]:
                 prefs, pairs = rebuild(rows, choices, rejected, case.now, tax)
+                stats, unknown, titles = summary(rows, choices, prefs, pairs, tax)
+                assert stats == profile.stats and unknown == set(profile.unknownFeatureIds)
+                assert profile.isColdStart == (not rows)
+                assert not profile.characterPreferences and not profile.archetypePreferences
+                assert titles.keys() == profile.animePreferences.keys()
+                for key, title in titles.items():
+                    compare(title, profile.animePreferences[key])
                 for actual, expected in [(prefs, profile.featurePreferences), (pairs, profile.conditionalPreferences)]:
                     assert actual.keys() == expected.keys(), (i, actual.keys(), expected.keys())
                     for k, v in actual.items():

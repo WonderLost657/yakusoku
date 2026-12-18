@@ -111,7 +111,7 @@ class TasteFusionPipeline(
     ): TasteFusionUpdateReport = withContext(ioDispatcher) {
         val epochAtStart = resetEpoch.get()
         runMutex.withLock {
-            if (resetEpoch.get() != epochAtStart) {
+            if (resetEpoch.get() != epochAtStart || ytieEngine?.ownerCurrent?.invoke() == false) {
                 return@withLock TasteFusionUpdateReport(
                     updated = false,
                     skippedUnchanged = true,
@@ -245,7 +245,7 @@ class TasteFusionPipeline(
                 val context = currentCoroutineContext()
                 val saved = tasteFusionRepository.saveProfile(profile, state) {
                     context.ensureActive()
-                    resetEpoch.get() == epochAtStart &&
+                    resetEpoch.get() == epochAtStart && ytieEngine?.ownerCurrent?.invoke() != false &&
                         generation == tasteFusionRepository.inputGeneration && key == fingerprint(now, includeSpoilers)
                 }
                 if (saved) {
