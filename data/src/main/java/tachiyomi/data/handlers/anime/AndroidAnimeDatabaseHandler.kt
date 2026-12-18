@@ -21,6 +21,10 @@ class AndroidAnimeDatabaseHandler(
     val transactionDispatcher: CoroutineDispatcher = queryDispatcher,
 ) : AnimeDatabaseHandler {
 
+    override fun observeTables(vararg tables: String, listener: Query.Listener) {
+        driver.addListener(*tables, listener = listener)
+    }
+
     val suspendingTransactionId = ThreadLocal<Int>()
 
     override suspend fun <T> await(inTransaction: Boolean, block: suspend AnimeDatabase.() -> T): T {

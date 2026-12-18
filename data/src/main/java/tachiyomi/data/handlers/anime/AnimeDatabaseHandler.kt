@@ -8,6 +8,8 @@ import tachiyomi.mi.data.AnimeDatabase
 
 interface AnimeDatabaseHandler {
 
+    fun observeTables(vararg tables: String, listener: Query.Listener)
+
     suspend fun <T> await(inTransaction: Boolean = false, block: suspend AnimeDatabase.() -> T): T
 
     suspend fun <T : Any> awaitList(

@@ -12,11 +12,15 @@ import eu.kanade.tachiyomi.ui.player.settings.PlayerPreferences
 import eu.kanade.tachiyomi.ui.player.settings.SubtitlePreferences
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import tachiyomi.domain.behavioursense.model.PreferenceCorrectionKind
 import tachiyomi.domain.behavioursense.model.PreferenceCorrectionRecord
 import tachiyomi.domain.behavioursense.repository.BehaviourSenseRepository
@@ -42,7 +46,6 @@ import tachiyomi.domain.ytie.model.YtieContentRef
 import tachiyomi.domain.ytie.repository.YtieEventRepository
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicLong
-import kotlin.system.measureNanoTime
 
 data class TasteFusionUpdateReport(
     val updated: Boolean,
@@ -84,6 +87,24 @@ class TasteFusionPipeline(
     private val runMutex = Mutex()
     private val resetEpoch = AtomicLong(0L)
 
+    // Only retain the digest and counts. Never keep a second profile or ledger.
+    private data class Checkpoint(val generation: Long, val key: String, val report: TasteFusionUpdateReport)
+    private var checkpoint: Checkpoint? = null
+
+    private fun fingerprint(now: Long, spoilers: Boolean): String {
+        val fields = listOf(
+            now, spoilers, resetEpoch.get(), ytieEngine?.recordingGeneration,
+            ytiePreferences.enabled().get(), ytieEngine?.isRecordingActive(),
+            feedbackRepository?.state?.value?.let { Json.encodeToString(it.document) + "|" + it.account },
+            playerPreferences?.preferredStreamLanguage()?.get(), playerPreferences?.preferredStreamQuality()?.get(),
+            audioPreferences?.preferredAudioLanguages()?.get(), subtitlePreferences?.preferredSubLanguages()?.get(),
+            TasteFusionSchema.ALGORITHM_VERSION, TasteFusionSchema.TAXONOMY_VERSION,
+        ) + recommendationPreferences?.dismissedAnimeIds()?.get().orEmpty().sorted()
+        return YtieContentRef.sha256(fields.joinToString("") { value ->
+            value?.toString()?.let { "${it.length}:$it" } ?: "-1:"
+        })
+    }
+
     suspend fun runIncrementalUpdate(
         forceRebuild: Boolean = false,
         includeSpoilers: Boolean = false,
@@ -103,94 +124,64 @@ class TasteFusionPipeline(
             }
 
             val now = nowUtcMs()
-            var didUpdate = false
-            var skipped = false
+            val started = System.nanoTime()
+            val generation = tasteFusionRepository.inputGeneration
+            val key = fingerprint(now, includeSpoilers)
+            val previous = checkpoint
+            if (!forceRebuild && previous?.key == key && previous.generation == generation &&
+                generation == tasteFusionRepository.inputGeneration
+            ) {
+                return@withLock previous.report.copy(
+                    updated = false, skippedUnchanged = true, elapsedMs = (System.nanoTime() - started) / 1_000_000L,
+                )
+            }
+            checkpoint = null
             var resultProfile: TasteFusionProfile? = null
-
-            val elapsedNs = measureNanoTime {
+            run {
                 val recordingEnabled = ytiePreferences.enabled().get()
                 val activeEvidences = if (recordingEnabled) {
-                    runCatching { behaviourSenseRepository.getAllActiveEvidences() }.getOrDefault(emptyList())
+                    behaviourSenseRepository.getAllActiveEvidences()
                 } else {
                     emptyList()
                 }
-                val corrections = runCatching { behaviourSenseRepository.getAllActiveCorrections() }
-                    .getOrDefault(emptyList())
+                val corrections = behaviourSenseRepository.getAllActiveCorrections()
                     // User rejections still apply when collection is paused.
                     .filter { recordingEnabled || it.kind == PreferenceCorrectionKind.INFERRED_PREFERENCE_INCORRECT }
                 val storedExplicit = tasteFusionRepository.getExplicitPreferences()
-                val contentTimestamps = runCatching { contentSenseRepository.getContentRefreshTimestamps() }
-                    .getOrDefault(emptyMap())
+                val contentTimestamps = contentSenseRepository.getContentRefreshTimestamps()
                 val fbState = feedbackRepository?.state?.value
-                val dismissedCount = recommendationPreferences?.dismissedAnimeIds()?.get()?.size ?: 0
-                val libraryAnime = runCatching { animeRepository.getLibraryAnime() }.getOrDefault(emptyList())
+                val libraryAnime = animeRepository.getLibraryAnime()
 
                 val maxEvTs = activeEvidences.maxOfOrNull { it.latestObservedUtcMs } ?: 0L
                 val maxCorrTs = corrections.maxOfOrNull { it.createdAtUtcMs } ?: 0L
                 val maxContentTs = contentTimestamps.values.maxOrNull() ?: 0L
-                val fbClock = fbState?.document?.clock ?: 0L
-
-                val fingerprintRaw = buildString {
-                    append(recordingEnabled).append('|')
-                    append(activeEvidences.size).append(':').append(maxEvTs).append('|')
-                    append(corrections.size).append(':').append(maxCorrTs).append('|')
-                    append(storedExplicit.updatedAtUtcMs).append(':').append(storedExplicit.hashCode()).append('|')
-                    append(contentTimestamps.size).append(':').append(maxContentTs).append('|')
-                    append(fbClock).append(':').append(dismissedCount).append('|')
-                    append(libraryAnime.size).append('|')
-                    append(includeSpoilers).append('|')
-                    append(TasteFusionSchema.ALGORITHM_VERSION).append(':').append(TasteFusionSchema.TAXONOMY_VERSION)
-                }
-                val fingerprint = YtieContentRef.sha256(fingerprintRaw).take(32)
-
-                val prevState = if (forceRebuild) null else tasteFusionRepository.getProcessingState()
                 val prevProfile = tasteFusionRepository.getProfile()
-
-                if (!forceRebuild &&
-                    prevState != null &&
-                    prevProfile != null &&
-                    prevState.inputFingerprint == fingerprint &&
-                    prevState.algorithmVersion == TasteFusionSchema.ALGORITHM_VERSION &&
-                    prevState.taxonomyVersion == TasteFusionSchema.TAXONOMY_VERSION
-                ) {
-                    skipped = true
-                    resultProfile = prevProfile
-                    return@measureNanoTime
-                }
-
-                val ledger = if (recordingEnabled) {
-                    runCatching { behaviourSenseRepository.getEvidenceLedgerSnapshot(now) }
-                        .getOrNull()
-                        ?: emptyLedger(now)
-                } else {
-                    emptyLedger(now)
-                }
-
-                val animeKeys = (activeEvidences.map { it.canonicalAnimeKey } +
-                    corrections.map { it.canonicalAnimeKey }).distinct()
+                // buildProfile consumes only ledger.evidences. Avoid a second SQL/JSON pass.
+                val ledger = emptyLedger(now).copy(evidences = activeEvidences)
+                val coldStartRecords = buildColdStartRecords(libraryAnime)
+                val observed = activeEvidences.mapTo(HashSet()) { it.canonicalAnimeKey }
                 val charAnimeKeys = activeEvidences
                     .filter { it.characterId != null || it.granularity == tachiyomi.domain.behavioursense.model.EvidenceGranularity.CHARACTER }
                     .mapTo(HashSet()) { it.canonicalAnimeKey }
-                val allProfiles = runCatching { contentSenseRepository.getAllAnimeProfilesWithFeatures() }
-                    .getOrDefault(emptyList())
+                val coldKeys = coldStartRecords.map { it.canonicalAnimeKey }.filterNot { it in observed }
+                val allProfiles = contentSenseRepository.getAnimeProfiles(coldKeys)
                 val contentMap = mutableMapOf<String, HierarchicalAnimeContent>()
                 for (profile in allProfiles) {
                     contentMap[profile.canonicalAnimeKey] = HierarchicalAnimeContent(anime = profile)
                 }
                 for (key in charAnimeKeys) {
-                    runCatching { contentSenseRepository.getHierarchicalContent(key) }.getOrNull()?.let {
+                    contentSenseRepository.getHierarchicalContent(key)?.let {
                         contentMap[key] = it
                     }
                 }
 
-                val playbackSessions = if (recordingEnabled && animeKeys.isNotEmpty()) {
-                    runCatching { ytieRepository.getAllPlaybackSessions() }.getOrDefault(emptyList())
+                val playbackSessions = if (recordingEnabled && (observed.isNotEmpty() || corrections.isNotEmpty())) {
+                    ytieRepository.getAllPlaybackSessions()
                 } else {
                     emptyList()
                 }
 
                 val mergedExplicit = enrichExplicitFromExistingRepos(storedExplicit, libraryAnime, fbState?.document)
-                val coldStartRecords = buildColdStartRecords(libraryAnime)
                 val legacyCompat = fbState?.document?.let { doc ->
                     val snap = doc.snapshot
                     if (snap != null) {
@@ -237,8 +228,7 @@ class TasteFusionPipeline(
 
                 // Guard against concurrent reset/deletion while computation was running
                 if (resetEpoch.get() != epochAtStart) {
-                    skipped = true
-                    return@measureNanoTime
+                    return@run
                 }
 
                 val state = TasteFusionProcessingState(
@@ -250,23 +240,36 @@ class TasteFusionPipeline(
                     lastContentRefreshUtcMs = maxContentTs,
                     algorithmVersion = profile.algorithmVersion,
                     taxonomyVersion = profile.taxonomyVersion,
-                    inputFingerprint = fingerprint,
+                    inputFingerprint = YtieContentRef.sha256("$key:$generation").take(32),
                 )
-                tasteFusionRepository.saveProfile(profile, state)
-                resultProfile = profile
-                didUpdate = true
-                onProfileUpdated?.invoke()
+                val context = currentCoroutineContext()
+                val saved = tasteFusionRepository.saveProfile(profile, state) {
+                    context.ensureActive()
+                    resetEpoch.get() == epochAtStart &&
+                        generation == tasteFusionRepository.inputGeneration && key == fingerprint(now, includeSpoilers)
+                }
+                if (saved) {
+                    resultProfile = profile
+                    onProfileUpdated?.invoke()
+                }
             }
 
-            TasteFusionUpdateReport(
-                updated = didUpdate,
-                skippedUnchanged = skipped,
+            val report = TasteFusionUpdateReport(
+                updated = resultProfile != null,
+                skippedUnchanged = resultProfile == null,
                 profileRevision = resultProfile?.profileRevision ?: 0L,
                 featureCount = resultProfile?.featurePreferences?.size ?: 0,
                 conditionalCount = resultProfile?.conditionalPreferences?.size ?: 0,
                 characterCount = resultProfile?.characterPreferences?.size ?: 0,
-                elapsedMs = elapsedNs / 1_000_000L,
+                elapsedMs = (System.nanoTime() - started) / 1_000_000L,
             )
+            // Exactly one notification is our own save. Any competing change forces a miss.
+            if (report.updated && tasteFusionRepository.inputGeneration == generation + 1 &&
+                key == fingerprint(now, includeSpoilers)
+            ) {
+                checkpoint = Checkpoint(generation + 1, key, report)
+            }
+            report
         }
     }
 

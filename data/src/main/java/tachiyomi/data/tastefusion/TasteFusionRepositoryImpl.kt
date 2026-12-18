@@ -15,6 +15,21 @@ class TasteFusionRepositoryImpl(
     private val handler: AnimeDatabaseHandler,
 ) : TasteFusionRepository {
 
+    // Registered once per profile driver, only when fusion runs. SQLDelight coalesces
+    // notifications for all touched tables at transaction commit.
+    private val generation by lazy {
+        val counter = java.util.concurrent.atomic.AtomicLong()
+        handler.observeTables(
+            "bs_preference_evidence", "bs_user_corrections", "ytie_playback_sessions",
+            "cs_anime_profiles", "cs_content_features", "cs_anime_identities", "cs_characters",
+            "cs_story_arcs", "cs_episodes", "cs_scenes", "animes", "episodes", "animehistory",
+            "animes_categories", "tf_explicit_preferences", "tf_profiles", "tf_processing_state",
+        ) { counter.incrementAndGet() }
+        counter
+    }
+
+    override val inputGeneration: Long get() = generation.get()
+
     private val json = Json {
         ignoreUnknownKeys = true
         encodeDefaults = true
@@ -24,8 +39,10 @@ class TasteFusionRepositoryImpl(
     override suspend fun saveProfile(
         profile: TasteFusionProfile,
         processingState: TasteFusionProcessingState,
-    ) {
-        handler.await(inTransaction = true) {
+        stillCurrent: () -> Boolean,
+    ): Boolean {
+        return handler.await(inTransaction = true) {
+            if (!stillCurrent()) return@await false
             val q = ytie_tastefusionQueries
             q.upsertProfile(
                 profileId = profile.profileId,
@@ -132,6 +149,7 @@ class TasteFusionRepositoryImpl(
                     snapshotJson = json.encodeToString(snap),
                 )
             }
+            true
         }
     }
 

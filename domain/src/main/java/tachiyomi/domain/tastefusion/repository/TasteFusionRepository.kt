@@ -8,10 +8,13 @@ import tachiyomi.domain.tastefusion.model.TemporalProfileSnapshot
 
 interface TasteFusionRepository {
 
+    val inputGeneration: Long
+
     suspend fun saveProfile(
         profile: TasteFusionProfile,
         processingState: TasteFusionProcessingState,
-    )
+        stillCurrent: () -> Boolean,
+    ): Boolean
 
     suspend fun getProfile(profileId: String = "default"): TasteFusionProfile?
 

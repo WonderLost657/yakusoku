@@ -71,6 +71,7 @@ class YtieBehaviouralEngine(
     private val flushMutex = Mutex()
     private val playbackPersistMutex = Mutex()
     private val deletionEpoch = AtomicLong(0L)
+    internal val recordingGeneration: Long get() = deletionEpoch.get()
 
     // Reliability metrics
     private val droppedStandardEvents = AtomicLong(0L)

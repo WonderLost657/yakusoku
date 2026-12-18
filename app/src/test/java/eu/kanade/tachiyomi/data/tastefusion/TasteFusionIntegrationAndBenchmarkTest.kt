@@ -143,6 +143,35 @@ class TasteFusionIntegrationAndBenchmarkTest {
     }
 
 
+    @Test
+    fun sameInstantRequiresUnchangedInputs() = runBlocking {
+        seedAnimeRange(1, 3, "genre.action")
+        bsPipeline.runIncrementalUpdate(forceRebuild = true)
+        assertTrue(tfPipeline.runIncrementalUpdate().updated)
+        val revision = tfRepo.getProfile()!!.profileRevision
+        assertTrue(tfPipeline.runIncrementalUpdate().skippedUnchanged)
+        assertEquals(revision, tfRepo.getProfile()!!.profileRevision)
+        val row = bsRepo.getAllActiveEvidences().first()
+        val replacement = row.copy(evidenceId = "replacement", dedupGroupId = "replacement")
+        bsRepo.saveCrossAnimeEvidence(listOf(replacement))
+        assertTrue(tfPipeline.runIncrementalUpdate().updated)
+        bsRepo.saveCrossAnimeEvidence(listOf(replacement.copy(magnitude = 0.01f)))
+        assertTrue(tfPipeline.runIncrementalUpdate().updated)
+        val changed = tfRepo.getProfile()!!
+        tfPipeline.runIncrementalUpdate(forceRebuild = true)
+        val forced = tfRepo.getProfile()!!
+        assertEquals(forced.featurePreferences, changed.featurePreferences)
+        assertEquals(forced.animePreferences, changed.animePreferences)
+        assertEquals(forced.conditionalPreferences, changed.conditionalPreferences)
+        assertEquals(forced.characterPreferences, changed.characterPreferences)
+        fakeUtc.addAndGet(365L * 86400000L)
+        assertTrue(tfPipeline.runIncrementalUpdate().updated)
+        assertTrue(tfPipeline.runIncrementalUpdate(includeSpoilers = true).updated)
+        prefs.enabled().set(false)
+        assertTrue(tfPipeline.runIncrementalUpdate(includeSpoilers = true).updated)
+        assertTrue(tfRepo.getProfile()!!.animePreferences.isEmpty())
+    }
+
     @Before
     fun setUp() {
         val context = ApplicationProvider.getApplicationContext<Application>()
@@ -445,6 +474,13 @@ class TasteFusionIntegrationAndBenchmarkTest {
             assertTrue(r.skippedUnchanged)
         } / 1_000_000.0
 
+        if (System.getenv("VELOCITY_BENCH") == "1") {
+            println("V4 active=" + bsRepo.getAllActiveEvidences().size)
+            val hits = List(40) {
+                measureNanoTime { check(tfPipeline.runIncrementalUpdate().skippedUnchanged) }
+            }.sorted()
+            println("V4 sameInstant medianNs=${(hits[19] + hits[20]) / 2} p95Ns=${hits[37]}")
+        }
         fakeUtc.addAndGet(50_000L)
         seedAnimeRange(startIdx = animeCount + 1, count = 1, featureId = "theme.strategic_conflict")
         bsPipeline.runIncrementalUpdate(forceRebuild = false)
