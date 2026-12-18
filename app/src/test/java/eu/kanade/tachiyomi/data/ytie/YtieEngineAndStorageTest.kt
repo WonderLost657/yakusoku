@@ -9,7 +9,10 @@ import dataanime.Animehistory
 import dataanime.Animes
 import dataanime.Episodes
 import eu.kanade.tachiyomi.ui.home.HomeMediaItem
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -673,6 +676,28 @@ class YtieEngineAndStorageTest {
         val epFeatures = repository.getEpisodeFeatures(epKey)!!
         assertTrue(epFeatures.hasIncompleteTimeline)
         assertEquals(EvidenceQuality.CONFOUNDED_TECHNICAL, epFeatures.evidenceQuality)
+    }
+
+    @Test
+    fun `queued IO cannot persist an old batch after recording is re-enabled`() = runBlocking {
+        val tasks = ArrayDeque<Runnable>()
+        val dispatcher = object : CoroutineDispatcher() {
+            override fun dispatch(context: kotlin.coroutines.CoroutineContext, block: Runnable) {
+                tasks.addLast(block)
+            }
+        }
+        val delayed = YtieBehaviouralEngine(repository, prefs, ioDispatcher = dispatcher)
+        delayed.startDetailsVisit(sampleAnime(), "home")
+        val flush = launch(start = CoroutineStart.UNDISPATCHED) { delayed.flush() }
+        // Leave the background loop queued. The explicit flush has drained its batch.
+        assertEquals(2, tasks.size)
+        prefs.enabled().set(false)
+        delayed.onRecordingToggled(false)
+        prefs.enabled().set(true)
+        delayed.onRecordingToggled(true)
+        tasks.removeLast().run()
+        flush.join()
+        assertEquals(0L, repository.getStorageStats().eventCount)
     }
 
     @Test

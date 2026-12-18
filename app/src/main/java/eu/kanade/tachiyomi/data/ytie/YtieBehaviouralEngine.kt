@@ -1807,6 +1807,7 @@ class YtieBehaviouralEngine(
                 }
                 val record = pendingCheckpoints.remove(key) ?: continue
                 withContext(ioDispatcher) {
+                    if (epoch != deletionEpoch.get() || !isRecordingActive()) return@withContext
                     runCatching { repository.savePlaybackSessionAndUpdateTimeline(record) }
                         .onFailure { err ->
                             recordPersistenceFailure(err, isPlayback = true)
@@ -1853,8 +1854,11 @@ class YtieBehaviouralEngine(
                 }
 
                 val result = withContext(ioDispatcher) {
+                    // Dispatch may have suspended across a privacy change, even off then on.
+                    if (epoch != deletionEpoch.get() || !isRecordingActive()) return@withContext null
                     runCatching { repository.recordEvents(batch) }
                 }
+                if (result == null) break
                 if (result.isFailure) {
                     val err = result.exceptionOrNull()
                     recordPersistenceFailure(err, isPlayback = false)
@@ -1867,6 +1871,7 @@ class YtieBehaviouralEngine(
                         val criticalToRestore = batch.filter { it.eventType.isCritical }
                         if (criticalToRestore.isNotEmpty()) {
                             synchronized(criticalLock) {
+                                if (epoch != deletionEpoch.get()) return@synchronized
                                 for (i in criticalToRestore.indices.reversed()) {
                                     if (criticalQueue.size < MAX_CRITICAL_QUEUE) {
                                         criticalQueue.addFirst(criticalToRestore[i])

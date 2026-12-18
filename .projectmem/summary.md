@@ -7,6 +7,7 @@ _Last updated: 2026-12-18_
 
 ## Recent issues
 - [OPEN] #0114 V3 app regression YtieEngineAndStorageTest.kt:679 disabling recording and clearing data failed under combined run. Inspect deletion assertion and isolate. (open)
+  - Partial attempt: Rechecked deletionEpoch and recording after IO dispatch and epoch inside retry lock. Added deterministic off/on dispatch regression. First failure was eventCount 1 at line 711.
 - [OPEN] #0112 Six unchanged ARM64 ELFs have LOAD alignment below 16 KiB in 8436: archive-jni, ffmpegkit, ffmpegkit_abidetect, imagedecoder, quickjs, sqlite3x. ZIP aligns. Confirm runtime on 16 KiB hardware before release. (open)
 - [OPEN] #0109 MangaLibraryUpdateJob per-title catch(Throwable) includes cancellation in ordinary update failures. Test cancellation before notification or persistence. [app/src/main/java/eu/kanade/tachiyomi/data/library/manga/MangaLibraryUpdateJob.kt:299] (open)
 - [OPEN] #0106 MangaCatalogRepository.fetchDedupedPage returns stale items without status on request failure. Search and section grids cannot announce cached results or retry that page explicitly. (open)
@@ -43,6 +44,7 @@ _Last updated: 2026-12-18_
 - [OPEN] #0048 Search active-filter chips have 32 dp removal targets [app/src/main/java/eu/kanade/presentation/search/ActiveFiltersRow.kt:65] (open)
   - Partial attempt: Raised active filter chip and Clear all tap targets to 48 dp [app/src/main/java/eu/kanade/presentation/search/ActiveFiltersRow.kt]
 - [OPEN] 9 older open issues, by id: #0047, #0046, #0045, #0044, #0036, #0032, #0027, #0022, #0001 (`get_issue(issue_id)` for details)
+- [DONE] #0115 Host-only MMR example failed compile because Rust forbid(unsafe_code) rejects exported JNI no_mangle symbol. (fixed)
 - [DONE] #0113 V3 synthetic JSON fixture reader passed parse_float strings directly to struct.pack. Check binary32 conversion against Kotlin. (fixed)
 - [DONE] #0111 V2G opt-in APK lacks Rust despite 4 successful links. AGP generated source output directory differs from hardcoded script destination. [app/build.gradle.kts:390] (fixed)
 - [DONE] #0110 Velocity JNI strict Clippy rejects six constant chunks_exact loops. [native/velocity-jni/src/lib.rs:125] (fixed)
@@ -52,8 +54,7 @@ _Last updated: 2026-12-18_
 - [DONE] #0100 MangaExploreModelTest timeout waiting for main-thread loading state after releasing canceled request (fixed)
 - [DONE] #0099 MediaSelectorTest frozen-clock selection assertion fails in both orientations at line 43 (fixed)
 - [DONE] #0098 AccountSyncModule requests unbound AccountSyncPolicy when opening Firebase AccountJournalSection (fixed)
-- [DONE] #0097 Patch 02: Accounts and Firebase settings crash on phone opening routes in 8414 (fixed)
-- ...and 78 older fixed issues not shown (`pjm search`, or `get_issue(issue_id)` via MCP)
+- ...and 79 older fixed issues not shown (`pjm search`, or `get_issue(issue_id)` via MCP)
 
 ## Decisions
 - ...3 earlier decisions not shown (`pjm search`, or `search_events(query)` via MCP)
