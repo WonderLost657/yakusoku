@@ -46,6 +46,8 @@ data class TaxonomyFeature(
  */
 object ContentTaxonomyRegistry {
 
+    private val invalidCharacters = Regex("""[^\p{L}\p{N}\s._-]""")
+    private val separators = Regex("""[-_\s]+""")
     private val features: List<TaxonomyFeature> = listOf(
         // ==================== GENRE ====================
         f("genre.action", TaxonomyDimension.GENRE, "Action", synonyms = listOf("action", "battle", "combat"), specificity = 0.30f),
@@ -448,8 +450,8 @@ object ContentTaxonomyRegistry {
     fun normalizeKey(raw: String): String {
         return raw.lowercase()
             .replace('&', ' ')
-            .replace(Regex("""[^\p{L}\p{N}\s._-]"""), " ")
-            .replace(Regex("""[-_\s]+"""), " ")
+            .replace(invalidCharacters, " ")
+            .replace(separators, " ")
             .trim()
     }
 

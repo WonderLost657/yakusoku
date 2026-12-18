@@ -9,6 +9,7 @@ import tachiyomi.domain.tastefusion.model.TasteFusionProfile
 import tachiyomi.domain.tasterank.model.CandidateContentRepresentation
 import tachiyomi.domain.tasterank.model.CandidateLanguageMetadata
 import tachiyomi.domain.tasterank.model.CandidateWatchStatus
+import tachiyomi.domain.tasterank.model.DeduplicatedFeatureSignal
 import tachiyomi.domain.tasterank.model.TasteRankCandidateInput
 import tachiyomi.domain.tasterank.model.TasteRankRequest
 import tachiyomi.domain.tasterank.model.TasteRankResult
@@ -34,7 +35,19 @@ fun ReadingCatalogCandidate.toReadingCandidateInput(
     extractor: SemanticFeatureExtractor = SemanticFeatureExtractor(),
     deduplicator: HierarchicalTaxonomyDeduplicator = HierarchicalTaxonomyDeduplicator(),
     nowUtcMs: Long = 0L,
-): TasteRankCandidateInput {
+): TasteRankCandidateInput = input(prepare(extractor, deduplicator, nowUtcMs))
+
+private data class ReadingFeatures(
+    val raw: List<ContentFeatureObservation>,
+    val signals: List<DeduplicatedFeatureSignal>,
+    val vector: Map<String, Float>,
+)
+
+private fun ReadingCatalogCandidate.prepare(
+    extractor: SemanticFeatureExtractor,
+    deduplicator: HierarchicalTaxonomyDeduplicator,
+    nowUtcMs: Long,
+): ReadingFeatures {
     val rawFeatures = mutableListOf<ContentFeatureObservation>()
     if (genres.isNotEmpty()) {
         rawFeatures += extractor.extractFromStructuredGenres(
@@ -72,6 +85,10 @@ fun ReadingCatalogCandidate.toReadingCandidateInput(
         ContentFeatureObservation.consolidate(rawFeatures),
         includeSpoilers = false,
     )
+    return ReadingFeatures(rawFeatures, deduped, deduplicator.toL2SparseVector(deduped))
+}
+
+private fun ReadingCatalogCandidate.input(features: ReadingFeatures): TasteRankCandidateInput {
     val content = CandidateContentRepresentation(
         candidateId = candidateId,
         canonicalAnimeKey = "anilist_manga:$anilistId",
@@ -87,10 +104,10 @@ fun ReadingCatalogCandidate.toReadingCandidateInput(
         studios = creators,
         communityScoreNormalized = averageScore?.let { (it / 100f).coerceIn(0f, 1f) },
         languageMetadata = CandidateLanguageMetadata(),
-        deduplicatedFeatures = deduped,
+        deduplicatedFeatures = features.signals,
         franchiseRoot = candidateId,
-        rawObservations = rawFeatures,
-        sparseL2Vector = deduplicator.toL2SparseVector(deduped),
+        rawObservations = features.raw,
+        sparseL2Vector = features.vector,
     )
     return TasteRankCandidateInput(
         content = content,
@@ -112,8 +129,18 @@ fun TasteRankEngine.rankReadingCatalog(
     }
     val extractor = SemanticFeatureExtractor()
     val deduplicator = HierarchicalTaxonomyDeduplicator()
-    val inputs = candidates
-        .map { it.toReadingCandidateInput(extractor, deduplicator, nowUtcMs) }
+    // Only genre-only rows share all extraction inputs. Never retain a profile or cross a refresh.
+    val byGenres = HashMap<List<String>, ReadingFeatures>()
+    val inputs = candidates.map { row ->
+        val features = if (row.tags.isEmpty() && row.format.isNullOrBlank() && row.synopsis.isNullOrBlank()) {
+            byGenres[row.genres] ?: row.prepare(extractor, deduplicator, nowUtcMs).also {
+                if (byGenres.size < 128) byGenres[row.genres.toList()] = it
+            }
+        } else {
+            row.prepare(extractor, deduplicator, nowUtcMs)
+        }
+        row.input(features)
+    }
     return rank(
         candidates = inputs,
         profile = profile,

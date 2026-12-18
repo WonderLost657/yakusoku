@@ -124,6 +124,7 @@ class VelocityBenchmarkTest {
             val eligible = scores().filter { it.second.eligibility == EligibilityDecision.ELIGIBLE }
             probe("mmr$n") { reranker.rerank(eligible, request).size.also { check(it == 20) } }
             val reference = engine.rank(pool, profile, request).ranked.map { it.candidate.content.candidateId }
+            check(engine.rankReadingCatalog(catalog, profile, 20, now) == engine.rank(pool, profile, request))
             check(reference.distinct().size == 20)
             probe("rank$n") { engine.rank(pool, profile, request).ranked.map { it.candidate.content.candidateId }.also { check(it == reference) }.hashCode() }
             probe("catalog$n") { engine.rankReadingCatalog(catalog, profile, 20, now).ranked.map { it.candidate.content.candidateId }.also { check(it == reference) }.hashCode() }

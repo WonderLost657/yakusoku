@@ -36,7 +36,8 @@ class TasteRankReranker {
 
         val candidatePool = sorted.take(min(sorted.size, MAX_MMR_WINDOW))
         val lambda = request.diversityLambda.coerceIn(0.55f, 0.95f)
-        val remaining = candidatePool.toMutableList()
+        val remaining = candidatePool.indices.toMutableList()
+        val similarities = DoubleArray(candidatePool.size)
         val selected = mutableListOf<RerankedCandidate>()
         val franchiseCounts = HashMap<String, Int>()
         val deferredForFranchise = mutableListOf<Pair<TasteRankCandidateInput, TasteRankScoreBreakdown>>()
@@ -49,7 +50,8 @@ class TasteRankReranker {
             var bestAdj = 0f
 
             for (i in remaining.indices) {
-                val (cand, bd) = remaining[i]
+                val index = remaining[i]
+                val (cand, bd) = candidatePool[index]
                 val root = cand.content.franchiseRoot
                 val fCount = franchiseCounts[root] ?: 0
                 if (fCount >= request.maxPerFranchise) continue
@@ -57,13 +59,11 @@ class TasteRankReranker {
                 // Protect relevance floor: do not let diversity promote irrelevant candidates ahead of relevant ones
                 val belowFloorPenalty = if (hasRelevantItems && bd.finalScore < request.minRelevanceFloor) 0.25 else 0.0
 
-                val maxSim = if (selected.isEmpty()) {
-                    0.0
-                } else {
-                    selected.maxOf { sel -> pairSimilarity(cand, sel.candidate) }
+                // The selected prefix grows by exactly one candidate per round.
+                if (selected.isNotEmpty()) {
+                    similarities[index] = maxOf(similarities[index], pairSimilarity(cand, selected.last().candidate))
                 }
-
-                // Controlled novelty bonus only for candidates passing relevance floor
+                val maxSim = similarities[index]
                 val noveltyBoost = if (bd.finalScore >= request.minRelevanceFloor) {
                     0.05 * bd.noveltyScore
                 } else {
@@ -71,7 +71,7 @@ class TasteRankReranker {
                 }
 
                 val mmr = lambda * (bd.finalScore + noveltyBoost) - (1.0 - lambda) * maxSim - belowFloorPenalty
-                if (mmr > bestMmr + 1e-9 || (kotlin.math.abs(mmr - bestMmr) <= 1e-9 && bestIdx >= 0 && tieBreakLess(cand, remaining[bestIdx].first))) {
+                if (mmr > bestMmr + 1e-9 || (kotlin.math.abs(mmr - bestMmr) <= 1e-9 && bestIdx >= 0 && tieBreakLess(cand, candidatePool[remaining[bestIdx]].first))) {
                     bestMmr = mmr
                     bestIdx = i
                     bestAdj = (noveltyBoost - (1.0 - lambda) * maxSim).toFloat()
@@ -80,11 +80,11 @@ class TasteRankReranker {
 
             if (bestIdx == -1) {
                 // Only franchise-capped items left
-                deferredForFranchise.addAll(remaining)
+                remaining.mapTo(deferredForFranchise) { candidatePool[it] }
                 break
             }
 
-            val (chosenCand, chosenBd) = remaining.removeAt(bestIdx)
+            val (chosenCand, chosenBd) = candidatePool[remaining.removeAt(bestIdx)]
             val root = chosenCand.content.franchiseRoot
             franchiseCounts[root] = (franchiseCounts[root] ?: 0) + 1
             selected.add(
