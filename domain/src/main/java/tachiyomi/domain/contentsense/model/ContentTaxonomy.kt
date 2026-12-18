@@ -422,6 +422,8 @@ object ContentTaxonomyRegistry {
     fun getById(featureId: String): TaxonomyFeature? = byId[featureId]
 
     fun resolveTag(rawTag: String): TaxonomyFeature? {
+        // Resolve common provider labels against the final alias map, including collisions.
+        byNormalizedAlias[rawTag.lowercase()]?.let { return it }
         val norm = normalizeKey(rawTag)
         if (norm.isBlank()) return null
         return byNormalizedAlias[norm]
