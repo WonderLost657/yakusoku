@@ -149,6 +149,7 @@ class TasteFusionRepositoryImpl(
                     snapshotJson = json.encodeToString(snap),
                 )
             }
+            check(stillCurrent()) { "TasteFusion inputs changed during persistence" }
             true
         }
     }

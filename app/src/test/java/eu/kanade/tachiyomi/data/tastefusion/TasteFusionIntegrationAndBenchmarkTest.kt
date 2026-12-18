@@ -1,6 +1,8 @@
 package eu.kanade.tachiyomi.data.tastefusion
 
 import android.app.Application
+import tachiyomi.domain.behavioursense.repository.BehaviourSenseRepository
+import tachiyomi.domain.behavioursense.model.PreferenceEvidence
 import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
 import androidx.test.core.app.ApplicationProvider
@@ -170,6 +172,49 @@ class TasteFusionIntegrationAndBenchmarkTest {
         prefs.enabled().set(false)
         assertTrue(tfPipeline.runIncrementalUpdate(includeSpoilers = true).updated)
         assertTrue(tfRepo.getProfile()!!.animePreferences.isEmpty())
+    }
+
+    @Test
+    fun failedReadOrSupersededInputsCannotPublish() = runBlocking {
+        seedAnimeRange(1, 2, "genre.action")
+        bsPipeline.runIncrementalUpdate(forceRebuild = true)
+        tfPipeline.runIncrementalUpdate(forceRebuild = true)
+        val initial = tfRepo.getProfile()
+        val before = bsRepo.getAllProcessingStates()
+        fun pipeline(interrupt: suspend () -> Unit): TasteFusionPipeline {
+            val source = object : BehaviourSenseRepository by bsRepo {
+                override suspend fun getAllActiveEvidences() = bsRepo.getAllActiveEvidences().also { interrupt() }
+            }
+            return TasteFusionPipeline(
+                ytieRepo, csRepo, source, tfRepo, AnimeRepositoryImpl(handler), prefs,
+                ytieEngine = ytieEngine, nowUtcMs = { fakeUtc.get() },
+            )
+        }
+        val failed = runCatching { pipeline { error("fixture read failure") }.runIncrementalUpdate() }
+        assertEquals("fixture read failure", failed.exceptionOrNull()?.message)
+        assertEquals(initial, tfRepo.getProfile())
+        val disabled = pipeline { prefs.enabled().set(false) }.runIncrementalUpdate()
+        assertFalse(disabled.updated)
+        assertEquals(initial, tfRepo.getProfile())
+        prefs.enabled().set(true)
+        val interrupted = object : BehaviourSenseRepository by bsRepo {
+            override suspend fun saveCrossAnimeEvidence(evidences: List<PreferenceEvidence>) {
+                prefs.enabled().set(false)
+                bsRepo.saveCrossAnimeEvidence(evidences)
+            }
+        }
+        val behaviour = BehaviourSensePipeline(
+            ytieRepo, csRepo, interrupted, AnimeRepositoryImpl(handler), EpisodeRepositoryImpl(handler), prefs,
+            ytieEngine = ytieEngine, nowUtcMs = { fakeUtc.get() },
+        )
+        seedAnimeRange(3, 1, "genre.action")
+        val aborted = runCatching { behaviour.runIncrementalUpdate(forceRebuild = true) }
+        assertEquals("BehaviourSense inputs changed during processing", aborted.exceptionOrNull()?.message)
+        assertEquals(before, bsRepo.getAllProcessingStates())
+        prefs.enabled().set(true)
+        assertFalse(pipeline { ytieEngine.clearAllData() }.runIncrementalUpdate().updated)
+        assertNull(tfRepo.getProfile())
+        assertTrue(bsRepo.getAllActiveEvidences().isEmpty())
     }
 
     @Before

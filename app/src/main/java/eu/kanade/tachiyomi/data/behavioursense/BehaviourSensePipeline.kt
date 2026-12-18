@@ -8,6 +8,8 @@ import eu.kanade.tachiyomi.data.ytie.YtiePreferences
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -68,10 +70,22 @@ class BehaviourSensePipeline(
         forceRebuild: Boolean = false,
         includeSpoilers: Boolean = false,
     ): BehaviourSenseUpdateReport = withContext(ioDispatcher) {
-        if (!ytiePreferences.enabled().get()) {
+        if (!ytiePreferences.enabled().get() || ytieEngine?.isRecordingActive() == false) {
             return@withContext BehaviourSenseUpdateReport(0, 0, 0, 0, 0, 0L)
         }
         runMutex.withLock {
+            val context = currentCoroutineContext()
+            val generation = behaviourSenseRepository.inputGeneration
+            val recordingGeneration = ytieEngine?.recordingGeneration
+            val feedback = feedbackRepository?.state?.value
+            fun verifyInputs() {
+                context.ensureActive()
+                check(ytiePreferences.enabled().get() && ytieEngine?.isRecordingActive() != false &&
+                    recordingGeneration == ytieEngine?.recordingGeneration &&
+                    feedback == feedbackRepository?.state?.value &&
+                    generation == behaviourSenseRepository.inputGeneration
+                ) { "BehaviourSense inputs changed during processing" }
+            }
             val now = nowUtcMs()
             var evaluated = 0
             var updated = 0
@@ -79,34 +93,35 @@ class BehaviourSensePipeline(
             var backfilledCount = 0
 
             val elapsedNs = measureNanoTime {
-                val aggregates = runCatching { ytieRepository.getAllAnimeAggregates() }.getOrDefault(emptyList())
-                val activeCorrections = runCatching { behaviourSenseRepository.getAllActiveCorrections() }.getOrDefault(emptyList())
+                val aggregates = ytieRepository.getAllAnimeAggregates()
+                val activeCorrections = behaviourSenseRepository.getAllActiveCorrections()
                 val correctionsByAnime = activeCorrections.groupBy { it.canonicalAnimeKey }
 
                 val animeKeys = (aggregates.map { it.canonicalAnimeKey } + correctionsByAnime.keys).distinct()
                 evaluated = animeKeys.size
                 if (animeKeys.isEmpty()) {
                     if (forceRebuild) {
-                        behaviourSenseRepository.clearAllBehaviourSense()
+                        behaviourSenseRepository.commitAnalysis {
+                            verifyInputs()
+                            behaviourSenseRepository.clearAllBehaviourSense()
+                            verifyInputs()
+                        }
                     }
                     return@measureNanoTime
                 }
 
                 // Check pending unresolved observations that may now have scene annotations & alignment
-                val pendingUnresolved = runCatching { behaviourSenseRepository.getPendingUnresolvedObservations() }
-                    .getOrDefault(emptyList())
+                val pendingUnresolved = behaviourSenseRepository.getPendingUnresolvedObservations()
                 val backfillCandidateAnime = mutableSetOf<String>()
                 val newlyBackfilledObsIds = mutableListOf<String>()
                 if (pendingUnresolved.isNotEmpty()) {
                     for ((epKey, obsList) in pendingUnresolved.groupBy { it.episodeKey }) {
-                        val scenes = runCatching { contentSenseRepository.getScenesForEpisode(epKey) }.getOrDefault(emptyList())
+                        val scenes = contentSenseRepository.getScenesForEpisode(epKey)
                         if (scenes.isEmpty()) continue
                         for (obs in obsList) {
                             val canAlign = scenes.any { scene ->
                                 val refEd = scene.referenceEditionKey ?: return@any false
-                                val alignment = runCatching {
-                                    contentSenseRepository.getTimelineAlignment(epKey, obs.editionKey, refEd)
-                                }.getOrNull()
+                                val alignment = contentSenseRepository.getTimelineAlignment(epKey, obs.editionKey, refEd)
                                 val aligned = TimelineAlignmentEngine.alignInterval(
                                     observedStartMs = obs.intervalStartMs,
                                     observedEndMs = obs.intervalEndMs,
@@ -186,8 +201,8 @@ class BehaviourSensePipeline(
 
                 val inputsByKey = linkedMapOf<String, AnimeBehaviourSenseInput>()
                 for (animeKey in dirtyKeys) {
-                    val content = runCatching { contentSenseRepository.getHierarchicalContent(animeKey) }.getOrNull()
-                    val timelines = runCatching { ytieRepository.getTimelinesForAnime(animeKey) }.getOrDefault(emptyList())
+                    val content = contentSenseRepository.getHierarchicalContent(animeKey)
+                    val timelines = ytieRepository.getTimelinesForAnime(animeKey)
                     inputsByKey[animeKey] = loadInputForAnime(
                         canonicalAnimeKey = animeKey,
                         localAnimeIdHint = aggByKey[animeKey]?.localAnimeId,
@@ -205,14 +220,12 @@ class BehaviourSensePipeline(
                         inputsByKey[key] ?: loadInputForAnime(
                             canonicalAnimeKey = key,
                             localAnimeIdHint = aggByKey[key]?.localAnimeId,
-                            timelines = runCatching { ytieRepository.getTimelinesForAnime(key) }.getOrDefault(emptyList()),
+                            timelines = ytieRepository.getTimelinesForAnime(key),
                             content = allAnimeProfilesByKey[key]?.let { HierarchicalAnimeContent(anime = it) },
                             corrections = correctionsByAnime[key].orEmpty(),
                         )
                     }
-                    engine.computeBaseline(baselineInputs, now).also {
-                        behaviourSenseRepository.savePersonalBaseline(it)
-                    }
+                    engine.computeBaseline(baselineInputs, now)
                 }
 
                 val dirtyOutputs = dirtyKeys.mapNotNull { animeKey ->
@@ -232,31 +245,36 @@ class BehaviourSensePipeline(
                         ),
                     )
                 }
-                behaviourSenseRepository.saveAnimeAnalyses(dirtyOutputs)
-                updated = dirtyOutputs.size
+                behaviourSenseRepository.commitAnalysis {
+                    verifyInputs()
+                    if (needsFullBaseline) behaviourSenseRepository.savePersonalBaseline(baseline)
+                    behaviourSenseRepository.saveAnimeAnalyses(dirtyOutputs)
+                    updated = dirtyOutputs.size
 
-                if (newlyBackfilledObsIds.isNotEmpty()) {
-                    behaviourSenseRepository.markObservationsBackfilled(newlyBackfilledObsIds, now)
-                    backfilledCount = newlyBackfilledObsIds.size
+                    if (newlyBackfilledObsIds.isNotEmpty()) {
+                        behaviourSenseRepository.markObservationsBackfilled(newlyBackfilledObsIds, now)
+                        backfilledCount = newlyBackfilledObsIds.size
+                    }
+
+                    // Update cross-anime contrastive & conditional evidence from active evidences
+                    val allActive = behaviourSenseRepository.getAllActiveEvidences()
+                    val contentMap = animeKeys.mapNotNull { key ->
+                        val content = inputsByKey[key]?.content
+                            ?: allAnimeProfilesByKey[key]?.let { HierarchicalAnimeContent(anime = it) }
+                        content?.let { key to it }
+                    }.toMap()
+                    val crossEvidences = scoringEngine.generateCrossAnimeEvidence(
+                        animeEvidences = allActive,
+                        contentByAnime = contentMap,
+                        includeSpoilers = includeSpoilers,
+                        nowUtcMs = now,
+                    )
+                    behaviourSenseRepository.saveCrossAnimeEvidence(crossEvidences)
+                    verifyInputs()
                 }
-
-                // Update cross-anime contrastive & conditional evidence from active evidences
-                val allActive = behaviourSenseRepository.getAllActiveEvidences()
-                val contentMap = animeKeys.mapNotNull { key ->
-                    val content = inputsByKey[key]?.content
-                        ?: allAnimeProfilesByKey[key]?.let { HierarchicalAnimeContent(anime = it) }
-                    content?.let { key to it }
-                }.toMap()
-                val crossEvidences = scoringEngine.generateCrossAnimeEvidence(
-                    animeEvidences = allActive,
-                    contentByAnime = contentMap,
-                    includeSpoilers = includeSpoilers,
-                    nowUtcMs = now,
-                )
-                behaviourSenseRepository.saveCrossAnimeEvidence(crossEvidences)
             }
 
-            val totalActive = runCatching { behaviourSenseRepository.getAllActiveEvidences().size }.getOrDefault(0)
+            val totalActive = behaviourSenseRepository.activeEvidenceCount().toInt()
             BehaviourSenseUpdateReport(
                 evaluatedAnimeCount = evaluated,
                 updatedAnimeCount = updated,
@@ -307,9 +325,9 @@ class BehaviourSensePipeline(
         content: HierarchicalAnimeContent?,
         corrections: List<PreferenceCorrectionRecord>,
     ): AnimeBehaviourSenseInput {
-        val baseFeatures = runCatching { ytieRepository.getAnimeFeatures(canonicalAnimeKey) }.getOrNull()
-        val events = runCatching { ytieRepository.getEventsForAnime(canonicalAnimeKey) }.getOrDefault(emptyList())
-        val sessions = runCatching { ytieRepository.getPlaybackSessionsForAnime(canonicalAnimeKey) }.getOrDefault(emptyList())
+        val baseFeatures = ytieRepository.getAnimeFeatures(canonicalAnimeKey)
+        val events = ytieRepository.getEventsForAnime(canonicalAnimeKey)
+        val sessions = ytieRepository.getPlaybackSessionsForAnime(canonicalAnimeKey)
 
         val feedbackRecord = feedbackRepository?.state?.value?.document?.records?.get("anime|$canonicalAnimeKey")
         val featuresWithFeedback = baseFeatures?.let { f ->
@@ -322,8 +340,8 @@ class BehaviourSensePipeline(
         }
 
         val localId = localAnimeIdHint ?: featuresWithFeedback?.localAnimeId
-        val localAnime = localId?.let { runCatching { animeRepository.getAnimeById(it) }.getOrNull() }
-        val localEpisodes = localId?.let { runCatching { episodeRepository.getEpisodeByAnimeId(it) }.getOrDefault(emptyList()) }
+        val localAnime = localId?.let { animeRepository.getAnimeById(it) }
+        val localEpisodes = localId?.let { episodeRepository.getEpisodeByAnimeId(it) }
             .orEmpty()
         val isAiring = localAnime?.status == SAnime.ONGOING.toLong()
         val epNumbersByKey = buildMap<String, Double> {
@@ -345,9 +363,7 @@ class BehaviourSensePipeline(
                     if (refEd == tl.editionKey) continue
                     val mapKey = "${tl.episodeKey}|${tl.editionKey}|$refEd"
                     if (!alignments.containsKey(mapKey)) {
-                        runCatching {
-                            contentSenseRepository.getTimelineAlignment(tl.episodeKey, tl.editionKey, refEd)
-                        }.getOrNull()?.let { alignments[mapKey] = it }
+                        contentSenseRepository.getTimelineAlignment(tl.episodeKey, tl.editionKey, refEd)?.let { alignments[mapKey] = it }
                     }
                 }
             }

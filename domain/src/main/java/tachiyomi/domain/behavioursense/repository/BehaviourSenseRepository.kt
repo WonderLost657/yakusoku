@@ -15,6 +15,12 @@ import tachiyomi.domain.behavioursense.service.AnimeBehaviourSenseOutput
 
 interface BehaviourSenseRepository {
 
+    val inputGeneration: Long
+
+    suspend fun commitAnalysis(block: suspend () -> Unit)
+
+    suspend fun activeEvidenceCount(): Long
+
     suspend fun saveAnimeAnalysis(output: AnimeBehaviourSenseOutput)
 
     suspend fun saveAnimeAnalyses(outputs: List<AnimeBehaviourSenseOutput>) {

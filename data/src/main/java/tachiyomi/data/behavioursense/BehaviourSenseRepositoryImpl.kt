@@ -40,6 +40,25 @@ class BehaviourSenseRepositoryImpl(
     private val baselineEstimator: PersonalBaselineEstimator = PersonalBaselineEstimator(),
 ) : BehaviourSenseRepository {
 
+    private val generation by lazy {
+        val counter = java.util.concurrent.atomic.AtomicLong()
+        handler.observeTables(
+            "ytie_events", "ytie_anime_aggregates", "ytie_episode_timelines", "ytie_playback_sessions",
+            "bs_user_corrections", "bs_processing_state", "bs_preference_evidence", "bs_unresolved_observations",
+            "cs_anime_profiles", "cs_content_features", "cs_anime_identities", "cs_characters",
+            "cs_story_arcs", "cs_episodes", "cs_scenes", "cs_timeline_alignments", "animes", "episodes",
+        ) { counter.incrementAndGet() }
+        counter
+    }
+
+    override val inputGeneration: Long get() = generation.get()
+
+    override suspend fun commitAnalysis(block: suspend () -> Unit) {
+        handler.await(inTransaction = true) { block() }
+    }
+
+    override suspend fun activeEvidenceCount() = handler.awaitOne { ytie_behavioursenseQueries.countActiveEvidences() }
+
     private val json = Json {
         ignoreUnknownKeys = true
         encodeDefaults = true

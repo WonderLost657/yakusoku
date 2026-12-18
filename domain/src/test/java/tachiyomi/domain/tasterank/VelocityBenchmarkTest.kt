@@ -23,35 +23,6 @@ import java.time.ZoneOffset
 
 @EnabledIfEnvironmentVariable(named = "VELOCITY_BENCH", matches = "1")
 class VelocityBenchmarkTest {
-    @Test fun unified() {
-        val now = 1_765_000_000_000L
-        val extractor = SemanticFeatureExtractor { now }
-        val engine = BehaviourSenseEngine()
-        for (n in listOf(8, 200, 1000)) {
-            val viewing = failures(n)
-            val analyzer = tachiyomi.domain.behavioursense.service.TechnicalConfounderAnalyzer()
-            probe("failures$n") { analyzer.analyze("anime", viewing, emptyList(), emptyList()).decoderErrorCount }
-            val labels = List(n) {
-                when (it % 4) {
-                    0 -> emptyList()
-                    1 -> listOf("Action", "Drama", "Action")
-                    2 -> listOf("Action", "SCI-Fi", "unknown")
-                    else -> listOf("Fantasy", "Comedy")
-                }
-            }
-            probe("metadata$n") {
-                labels.sumOf { extractor.extractFromStructuredGenres(it, "fixture").size }
-            }
-            val rows = List(n) {
-                ReadingObservation("manga:${it % 4}", 1, "s$it", ReadingKind.ENGAGED, now - it, 1,
-                    features = listOf("genre.action", "genre.action", "genre.drama"))
-            }
-            val mixed = (rows + rows.take(n / 2)).reversed()
-            probe("duplicates$n") { engine.readingLedger(mixed, now).evidences.size }
-            probe("reconstruct$n") { readingProfile(rows, emptyMap(), emptyMap(), now).featurePreferences.size }
-        }
-    }
-
     // Desktop counters are absent from android.jar.
     private val factory = Class.forName("java.lang.management.ManagementFactory")
     private val bean = factory.getMethod("getThreadMXBean").invoke(null)
@@ -157,6 +128,35 @@ class VelocityBenchmarkTest {
             check(reference.distinct().size == 20)
             probe("rank$n") { engine.rank(pool, profile, request).ranked.map { it.candidate.content.candidateId }.also { check(it == reference) }.hashCode() }
             probe("catalog$n") { engine.rankReadingCatalog(catalog, profile, 20, now).ranked.map { it.candidate.content.candidateId }.also { check(it == reference) }.hashCode() }
+        }
+    }
+
+    @Test fun unified() {
+        val now = 1_765_000_000_000L
+        val extractor = SemanticFeatureExtractor { now }
+        val engine = BehaviourSenseEngine()
+        for (n in listOf(8, 200, 1000)) {
+            val viewing = failures(n)
+            val analyzer = tachiyomi.domain.behavioursense.service.TechnicalConfounderAnalyzer()
+            probe("failures$n") { analyzer.analyze("anime", viewing, emptyList(), emptyList()).decoderErrorCount }
+            val labels = List(n) {
+                when (it % 4) {
+                    0 -> emptyList()
+                    1 -> listOf("Action", "Drama", "Action")
+                    2 -> listOf("Action", "SCI-Fi", "unknown")
+                    else -> listOf("Fantasy", "Comedy")
+                }
+            }
+            probe("metadata$n") {
+                labels.sumOf { extractor.extractFromStructuredGenres(it, "fixture").size }
+            }
+            val rows = List(n) {
+                ReadingObservation("manga:${it % 4}", 1, "s$it", ReadingKind.ENGAGED, now - it, 1,
+                    features = listOf("genre.action", "genre.action", "genre.drama"))
+            }
+            val mixed = (rows + rows.take(n / 2)).reversed()
+            probe("duplicates$n") { engine.readingLedger(mixed, now).evidences.size }
+            probe("reconstruct$n") { readingProfile(rows, emptyMap(), emptyMap(), now).featurePreferences.size }
         }
     }
 }
