@@ -40,7 +40,7 @@ class Reference(unittest.TestCase):
                             case.id == "shared",
                         ),
                     )
-                trace = dict(dedup=[], retrieved=[], eligible=[])
+                trace = {"dedup": [], "retrieved": [], "eligible": []}
                 actual, stats = rank(rows, p, q, tax, trace=trace)
                 for key, values in trace.items():
                     self.assertEqual(values, case[key])

@@ -11,20 +11,20 @@ from features import SCHEMA_HASH
 def metadata(kind):
     if kind not in ("linear", "mlp"):
         raise ValueError("architecture")
-    return dict(
-        version=1,
-        model="research-" + kind + "-v1",
-        architecture=kind,
-        schema=1,
-        schemaHash=SCHEMA_HASH,
-        algorithm="tasterank-ml-v1",
-        layers=[64, 1] if kind == "linear" else [64, 32, 1],
-        scope="single-medium",
-        numeric="binary32",
-        requires="ytie-python-v1",
-        provenance="synthetic",
-        validation="mechanics-only",
-    )
+    return {
+        "version": 1,
+        "model": "research-" + kind + "-v1",
+        "architecture": kind,
+        "schema": 1,
+        "schemaHash": SCHEMA_HASH,
+        "algorithm": "tasterank-ml-v1",
+        "layers": [64, 1] if kind == "linear" else [64, 32, 1],
+        "scope": "single-medium",
+        "numeric": "binary32",
+        "requires": "ytie-python-v1",
+        "provenance": "synthetic",
+        "validation": "mechanics-only",
+    }
 
 
 def encode(x):

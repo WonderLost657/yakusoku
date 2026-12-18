@@ -6,9 +6,10 @@
                 { engine.rankReadingCatalog(catalog, profile, 20, now) },
                 { rust.rustRank(rustRows, profile, 20, now) },
             )
-            repeat(47) { round ->
+            val order = calls.indices.shuffled(kotlin.random.Random(seed + n))
+            repeat(57) { round ->
                 for (i in 0..2) {
-                    val choice = (i + round) % 3
+                    val choice = order[(i + round) % 3]
                     val start = System.nanoTime()
                     val result = calls[choice]()
                     val elapsed = System.nanoTime() - start

@@ -133,7 +133,7 @@ def evaluate(rows, params):
                 hits += diff * (scores[i] - scores[j]) > 0
                 pairs += 1
 
-        def dcg(values):
+        def dcg(values, group=group):
             return sum(
                 group[i].label / log2(rank + 2)
                 for rank, i in enumerate(
@@ -144,6 +144,7 @@ def evaluate(rows, params):
         ideal = dcg([r.label for r in group])
         if ideal > 1e-8:
             gains.append(dcg(scores) / ideal)
-    return dict(
-        pairwise=hits / pairs if pairs else 0.5, ndcg10=sum(gains) / max(1, len(gains))
-    )
+    return {
+        "pairwise": hits / pairs if pairs else 0.5,
+        "ndcg10": sum(gains) / max(1, len(gains)),
+    }

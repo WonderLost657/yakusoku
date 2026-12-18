@@ -1,9 +1,14 @@
 """Compile isolated JVM test variants without production hooks. Run from repo root."""
 
+import json
 import os
 import subprocess
 import tempfile
 from pathlib import Path
+
+from artifacts import export, load
+from models import forward, train
+from test_models import Mechanics
 
 root = Path.cwd()
 domain = Path("domain/src/main/java/tachiyomi/domain")
@@ -15,6 +20,17 @@ def original(path):
 
 
 def generate(tmp):
+    predictions = []
+    for kind in ("linear", "mlp"):
+        params, _ = train(Mechanics.rows, kind)
+        w, b = load(export(kind, params))
+        for x in [
+            Mechanics.rows[0].features,
+            Mechanics.rows[1].features,
+            [(-1) ** i * i / 64 for i in range(64)],
+        ]:
+            predictions.append([w, b, x, [forward((w, b), x)[0]]])
+    (tmp / "models.json").write_text(json.dumps(predictions))
     # Old structured metadata parsing used the same registry with per-call regex compilation.
     registry = original(domain / "contentsense/model/ContentTaxonomy.kt")
     registry = registry[registry.index("object ContentTaxonomyRegistry") :]
@@ -48,12 +64,14 @@ def generate(tmp):
                 )
             (tmp / (mode + name + ".kt")).write_text(text)
     (tmp / "HostMmr.kt").write_text(Path("ytie/HostMmr.kt").read_text())
+    (tmp / "ReplayTest.kt").write_text(Path("ytie/ReplayTest.kt").read_text())
     benchmark = Path(
         str(domain).replace("src/main", "src/test")
         + "/tasterank/VelocityBenchmarkTest.kt"
     ).read_text()
     benchmark = benchmark.replace(
-        "class VelocityBenchmarkTest", "class ComparisonTest"
+        "class VelocityBenchmarkTest",
+        "abstract class ComparisonTest(private val seed: Int)",
     ).replace(
         "import org.junit.jupiter.api.Test",
         "import org.junit.jupiter.api.Test\nimport trial.old.rankReadingCatalog as oldRank\nimport trial.rust.rankReadingCatalog as rustRank",
@@ -75,6 +93,8 @@ def generate(tmp):
         benchmark[: benchmark.index("            val pool =")]
         + Path("ytie/comparison.kt.txt").read_text()
     )
+    for i in range(5):
+        benchmark += f"\nclass Run{i}ComparisonTest : ComparisonTest({i})\n"
     (tmp / "ComparisonTest.kt").write_text(benchmark)
 
 
@@ -91,7 +111,7 @@ if __name__ == "__main__":
         init.write_text(
             "beforeProject { p -> if (p.path == ':domain') p.pluginManager.withPlugin('com.android.library') { p.android.sourceSets.test.java.srcDir('"
             + directory
-            + "') } }"
+            + "'); p.tasks.withType(Test).configureEach { forkEvery = 1 } } }"
         )
         subprocess.run(
             [
@@ -101,6 +121,7 @@ if __name__ == "__main__":
                 "--no-parallel",
                 "-I",
                 str(init),
+                ":domain:cleanCompileDebugUnitTestKotlin",
                 ":domain:testDebugUnitTest",
                 "--tests",
                 "*ComparisonTest",
@@ -109,6 +130,8 @@ if __name__ == "__main__":
             env=dict(
                 os.environ,
                 VELOCITY_BENCH="1",
+                YTIE_MODELS=str(tmp / "models.json"),
+                YTIE_REPLAY=str(root / "ytie/fixtures.jsonl"),
                 YTIE_MMR=str(root / "native/target/release/examples/libmmr.so"),
             ),
             check=True,
