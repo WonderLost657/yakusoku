@@ -45,10 +45,8 @@ class TechnicalConfounderAnalyzer {
         if (sourceUnavailableCount > 0) confounders.add(ConfoundingFactor.SOURCE_UNAVAILABLE)
 
         val decoderErrors = events.count {
-            (it.payload as? YtieEventPayload.Playback)?.errorCategory in setOf(
-                TechnicalErrorCategory.DECODER_ERROR,
-                TechnicalErrorCategory.UNSUPPORTED_MEDIA,
-            )
+            val category = (it.payload as? YtieEventPayload.Playback)?.errorCategory
+            category == TechnicalErrorCategory.DECODER_ERROR || category == TechnicalErrorCategory.UNSUPPORTED_MEDIA
         } + sessions.count {
             it.errorCategory == TechnicalErrorCategory.DECODER_ERROR ||
                 it.errorCategory == TechnicalErrorCategory.UNSUPPORTED_MEDIA
