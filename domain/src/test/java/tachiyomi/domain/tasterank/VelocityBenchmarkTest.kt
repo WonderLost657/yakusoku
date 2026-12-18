@@ -102,7 +102,7 @@ class VelocityBenchmarkTest {
         val scorer = TasteRankStatisticalScorer()
         val reranker = TasteRankReranker()
         val request = TasteRankRequest(limit = 20)
-        for (n in listOf(100, 500, 1000, 5000)) {
+        for (n in listOf(100, 240, 500, 1000, 5000)) {
             val catalog = (1..n).map {
                 ReadingCatalogCandidate(
                     "m$it", it, "Volume $it", listOf(if (it % 3 == 0) "Action" else "Drama", "Fantasy"),

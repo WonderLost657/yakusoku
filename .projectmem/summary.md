@@ -1,6 +1,6 @@
 # projectmem - yakusoku-repo
 
-_Last updated: 2026-12-17_
+_Last updated: 2026-12-18_
 
 ## Project purpose
 **Yakusoku** combines high-performance native streaming, deterministic franchise graph ordering, instant season switching, an intelligent recommendation engine, and a fluid, cinematic Material3 design.
@@ -57,8 +57,7 @@ _Last updated: 2026-12-17_
 - ...and 77 older fixed issues not shown (`pjm search`, or `get_issue(issue_id)` via MCP)
 
 ## Decisions
-- ...2 earlier decisions not shown (`pjm search`, or `search_events(query)` via MCP)
-- Viewing Intelligence reads existing YTIE tables. Date-filtered historical durations cover fully contained sessions; activity buckets count starts, since stored watched intervals lack UTC endpoints. [PHASE_3_HANDOFF.md]
+- ...3 earlier decisions not shown (`pjm search`, or `search_events(query)` via MCP)
 - Phase 4 extends FastAPI and managed PostgreSQL. Verify Firebase and Supabase identities independently; preserve separate provider principals. Preserve existing Supabase legacy sync and feedback stores as their current authorities. [PHASE_4_SYNC_ARCHITECTURE.md]
 - Bind local profile slots to provider, issuer and subject; explicit guest adoption transfers slot ownership and rotates guest storage. [app/src/main/java/eu/kanade/tachiyomi/data/profile]
 - Separate global inferred correction clearing from explicit feature polarity clearing. The confirmed feature reset combines those direct feature choices and preserves title feedback. Rebuild through the existing TasteRank invalidation callback. [app/src/main/java/eu/kanade/tachiyomi/data/tastefusion/TasteFusionPipeline.kt]
@@ -73,6 +72,7 @@ _Last updated: 2026-12-17_
 - Patch 02 keeps one Voyager host. A destination transition drives tab content, selector and navigation. Preserve explicit Anime search returns and keep one active set of pages per Manga tab.
 - V1 design only: gate coarse direct JNI batches behind Kotlin reference parity and ≥20% end-to-end benefit or documented exception. Prioritize normalization and SQL profiling. No production port approved.
 - V2 opt-in native builds package all splits, while synthetic sparse L2 comparisons keep Kotlin authoritative. No startup hook, live data, ranking activation or V3 approval.
+- V3 uses an isolated Python research workspace with synthetic data. Keep Kotlin statistical ranking authoritative and physical, minified and learned activation gates open.
 
 ## Notes
 - New feature: feat(home): coordinate media transitions and retain tab catalogues (P2C) [app/src/main/java/eu/kanade/presentation/theme/CinematicTabContent.kt]
@@ -101,9 +101,9 @@ _Last updated: 2026-12-17_
 - `app/src/main/java/eu/kanade/presentation/theme/CinematicTokens.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/ui/player/PlayerViewModel.kt`
 - `app/src/main/java/eu/kanade/presentation/schedule/ScheduleComponents.kt`
+- `app/src/main/java/eu/kanade/presentation/more/settings/screen/account/SettingsAccountScreen.kt`
 - `app/build.gradle.kts`
 - `app/src/main/java/eu/kanade/domain/auth/service/AuthManager.kt`
-- `app/src/main/java/eu/kanade/presentation/more/settings/screen/account/SettingsAccountScreen.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/data/ytie/YtieBehaviouralEngine.kt`
 - `app/src/main/java/eu/kanade/presentation/more/WatchHistoryScreen.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/data/viewing/ViewingIntelligence.kt`
