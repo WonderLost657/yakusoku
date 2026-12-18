@@ -736,6 +736,8 @@ class MangaAdaptiveSourceSelectionTest {
         slowGate.complete(MangasPage(listOf(SManga.create().apply { title = "Berserk"; url = "/late" }), false))
         advanceUntilIdle()
         assertEquals("", sourcePreferences.mangaProviderUrl(primaryId, 502L).get())
+        rapidModel.selectSource(502L)
+        assertEquals(-1L, sourcePreferences.mangaSelectedSourceId(primaryId).get())
 
         // Incognito suppresses adaptive selection
         installedExtensionsFlow.value = listOf(

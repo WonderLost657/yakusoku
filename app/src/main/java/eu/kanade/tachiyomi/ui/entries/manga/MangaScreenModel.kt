@@ -199,6 +199,8 @@ class MangaScreenModel(
     private var activeSourceChaptersJob: Job? = null
     private var sourceOperation = 0L
     @Volatile
+    private var disposed = false
+    @Volatile
     private var manualSelectionLocked = false
     @Volatile
     private var activeSourceMangaId = mangaId
@@ -316,6 +318,7 @@ class MangaScreenModel(
     }
 
     override fun onDispose() {
+        synchronized(this) { disposed = true }
         observeSourcesJob?.cancel()
         adaptiveSourceJob?.cancel()
         sourceLoadJob?.cancel()
@@ -323,7 +326,7 @@ class MangaScreenModel(
         super.onDispose()
     }
 
-    private fun isProfileActive(): Boolean = readingStore?.hasCurrentOwner() ?: true
+    private fun isProfileActive(): Boolean = !disposed && readingStore?.hasCurrentOwner() != false
 
     private fun isAdaptiveAutoSelectEnabled(): Boolean {
         if (!isProfileActive()) return false
@@ -640,9 +643,11 @@ class MangaScreenModel(
             }
         }
 
-        if ((abortOnManualLock && manualSelectionLocked) || !isCurrentSourceOperation(operation)) return null
-        if (cachedUrl == null && !runCatching { basePreferences?.incognitoMode()?.get() == true }.getOrDefault(false)) {
-            prefs?.mangaProviderUrl(mangaId, candidateSource.id)?.set(resolvedUrl)
+        synchronized(this) {
+            if ((abortOnManualLock && manualSelectionLocked) || !isCurrentSourceOperation(operation)) return null
+            if (cachedUrl == null && basePreferences?.incognitoMode()?.get() != true) {
+                prefs?.mangaProviderUrl(mangaId, candidateSource.id)?.set(resolvedUrl)
+            }
         }
 
         return resolveNonDestructiveSourceManga(
@@ -806,6 +811,7 @@ class MangaScreenModel(
         sourceId: Long?,
         persistManualSelection: Boolean,
     ) {
+        if (!isProfileActive()) return
         val state = successState ?: return
         val operation = ++sourceOperation
         sourceLoadJob?.cancel()
