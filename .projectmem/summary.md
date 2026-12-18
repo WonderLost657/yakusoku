@@ -6,6 +6,7 @@ _Last updated: 2026-12-18_
 **Yakusoku** combines high-performance native streaming, deterministic franchise graph ordering, instant season switching, an intelligent recommendation engine, and a fluid, cinematic Material3 design.
 
 ## Recent issues
+- [OPEN] #0114 V3 app regression YtieEngineAndStorageTest.kt:679 disabling recording and clearing data failed under combined run. Inspect deletion assertion and isolate. (open)
 - [OPEN] #0112 Six unchanged ARM64 ELFs have LOAD alignment below 16 KiB in 8436: archive-jni, ffmpegkit, ffmpegkit_abidetect, imagedecoder, quickjs, sqlite3x. ZIP aligns. Confirm runtime on 16 KiB hardware before release. (open)
 - [OPEN] #0109 MangaLibraryUpdateJob per-title catch(Throwable) includes cancellation in ordinary update failures. Test cancellation before notification or persistence. [app/src/main/java/eu/kanade/tachiyomi/data/library/manga/MangaLibraryUpdateJob.kt:299] (open)
 - [OPEN] #0106 MangaCatalogRepository.fetchDedupedPage returns stale items without status on request failure. Search and section grids cannot announce cached results or retry that page explicitly. (open)
@@ -41,9 +42,7 @@ _Last updated: 2026-12-18_
   - Partial attempt: Compose tests verify 48 dp skip and episodes actions; lock and speed target sizes still need native verification.
 - [OPEN] #0048 Search active-filter chips have 32 dp removal targets [app/src/main/java/eu/kanade/presentation/search/ActiveFiltersRow.kt:65] (open)
   - Partial attempt: Raised active filter chip and Clear all tap targets to 48 dp [app/src/main/java/eu/kanade/presentation/search/ActiveFiltersRow.kt]
-- [OPEN] #0047 Compact Anime Details Row modifier chain is parsed as argument [app/src/main/java/eu/kanade/presentation/entries/anime/components/AnimeInfoHeader.kt:607] (open)
-  - Partial attempt: Combined the compact Details top and bottom padding into the Row modifier argument [app/src/main/java/eu/kanade/presentation/entries/anime/components/AnimeInfoHeader.kt]
-- [OPEN] 8 older open issues, by id: #0046, #0045, #0044, #0036, #0032, #0027, #0022, #0001 (`get_issue(issue_id)` for details)
+- [OPEN] 9 older open issues, by id: #0047, #0046, #0045, #0044, #0036, #0032, #0027, #0022, #0001 (`get_issue(issue_id)` for details)
 - [DONE] #0113 V3 synthetic JSON fixture reader passed parse_float strings directly to struct.pack. Check binary32 conversion against Kotlin. (fixed)
 - [DONE] #0111 V2G opt-in APK lacks Rust despite 4 successful links. AGP generated source output directory differs from hardcoded script destination. [app/build.gradle.kts:390] (fixed)
 - [DONE] #0110 Velocity JNI strict Clippy rejects six constant chunks_exact loops. [native/velocity-jni/src/lib.rs:125] (fixed)
@@ -75,7 +74,6 @@ _Last updated: 2026-12-18_
 - V3 uses an isolated Python research workspace with synthetic data. Keep Kotlin statistical ranking authoritative and physical, minified and learned activation gates open.
 
 ## Notes
-- New feature: feat(home): coordinate media transitions and retain tab catalogues (P2C) [app/src/main/java/eu/kanade/presentation/theme/CinematicTabContent.kt]
 - gotcha: Patch 02 assembleDebug again reports #0084 D8 Kotlin metadata warnings including HomeScreen. Keep runtime acceptance open.
 - Patch 02 source 204363f8b, signed ARM64 debug 8419 verified. Final 179/179 passed, 0 skips. #0097 phone confirmation and native motion review block Project Velocity.
 - gotcha: Velocity V1 phone confirmation covers manga repairs, account settings and switching only. #0097 closed. Native visual, startup, recovery, extension, reader, player and upgrade gates remain open.
@@ -85,6 +83,7 @@ _Last updated: 2026-12-18_
 - New feature: feat(velocity): normalize bounded sparse catalogue vectors in shadow (V2E) [app/src/main/java/eu/kanade/tachiyomi/velocity/SparseWire.kt]
 - gotcha: NDK 27 Linux lldb binary needs bundled Python. Use bin/lldb.sh. LLDB and llvm-addr2line both resolve ARM64 JNI_OnLoad to lib.rs:29.
 - V2 source c0bd7aabc signed ARM64 debug 8436 verified. 22 libs, prior 21 unchanged. 90 app, 65 domain, 4 Rust passed. Sparse L2 240 rows host Kotlin 0.237 ms vs native total 0.567 ms. Keep Kotlin. #0112, #0084, physical and minified acceptance pending. See docs/project-velocity/STAGE_V2_HANDOFF.md.
+- New feature: feat(ytie): replay Kotlin synthetic contracts in Python and compare statistical rankings (V3C) [ytie/catalogue.py]
 
 ## Key files
 - `app/src/main/java/eu/kanade/presentation/more/PersonalizationSettingsScreen.kt`
