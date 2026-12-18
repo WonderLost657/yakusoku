@@ -11,6 +11,7 @@ import androidx.compose.animation.core.Transition
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.updateTransition
 import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.outlined.VideoLibrary
@@ -380,8 +381,9 @@ object HomeScreen : Screen() {
             label = "mediaIndicator",
         ) { if (it == MediaMode.ANIME) 0f else 1f }
         val track = Modifier
-            .clip(CinematicTokens.ShapeLarge)
-            .background(CinematicTokens.SurfaceContainerHigh)
+            .shadow(2.dp, CircleShape)
+            .background(CinematicTokens.SurfaceContainerHigh, CircleShape)
+            .border(1.dp, CinematicTokens.Divider, CircleShape)
             .selectableGroup()
             .drawBehind {
                 val fraction = if (!vertical && layoutDirection == LayoutDirection.Rtl) 1f - position else position
@@ -392,7 +394,7 @@ object HomeScreen : Screen() {
                     CinematicTokens.AccentGold,
                     Offset(inset + if (vertical) 0f else width * fraction, inset + if (vertical) height * fraction else 0f),
                     Size(width - inset * 2, height - inset * 2),
-                    CornerRadius(CinematicTokens.RadiusSmall.toPx()),
+                    CornerRadius(minOf(width, height) / 2 - inset),
                 )
             }
         @Composable
@@ -434,7 +436,7 @@ object HomeScreen : Screen() {
                 MediaMode.entries.forEach { segment(it, it == mode, Modifier.weight(1f).fillMaxWidth()) }
             }
         } else {
-            Box(Modifier.fillMaxWidth().background(CinematicTokens.Canvas), contentAlignment = Alignment.Center) {
+            Box(Modifier.fillMaxWidth().padding(horizontal = CinematicTokens.SpacingSmall), contentAlignment = Alignment.Center) {
                 Row(Modifier.width(IntrinsicSize.Max).height(IntrinsicSize.Max).then(track)) {
                     MediaMode.entries.forEach { segment(it, it == mode, Modifier.weight(1f).fillMaxHeight()) }
                 }

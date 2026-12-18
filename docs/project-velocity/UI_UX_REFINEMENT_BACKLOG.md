@@ -12,3 +12,5 @@ P0 blocks essential interaction or accessibility. P1 causes recurring usability 
 |R6 P3|Viewing patterns, ViewingIntelligenceContent:1004,1178,1210 area and historical capture. “1 starts” appears in totals and spoken descriptions.|Share localized quantity strings for starts and supporting works. Improve comprehension.|Small / low|Check 0, 1 and 2 in visible labels and accessibility tree. Preserve time units and chart data.|
 
 No aesthetic redesign, new navigation destinations or replacement motion. Reproduce with synthetic accounts and safe metadata. Escalate a verified essential access failure before V9.
+
+V4G.1 owns the [floating selector](../../CINEMATIC_DUALITY_MOTION_SPEC.md). V9 should verify device evidence and address reproducible defects only. Do not repeat the restyling.

@@ -1,6 +1,6 @@
 # Cinematic Duality motion specification
 
-The phone selector stays centered above the bottom bar. The tablet selector stays above the rail. Two equal, intrinsic-size segments have a minimum 48 dp hit area. Video Library and Menu Book accompany localized labels. A single champagne indicator moves over graphite. Radio selection is exposed to accessibility services, and tapping the selected segment does nothing.
+V4G.1 centers the floating capsule above the bottom bar on a transparent alignment row. Each phone segment starts at 108 dp and grows with translated text. The tablet rail keeps the compact vertical variant in its existing slot. Both use a graphite capsule, a 1 dp divider outline, 2 dp shadow and champagne indicator inset by 4 dp. The corner radius uses the smaller segment dimension. Measured bounds drive translation after resizing and RTL reversal. Two equal, intrinsic-size segments have a minimum 48 dp hit area. Video Library and Menu Book accompany localized labels. A single champagne indicator moves over graphite. Radio selection is exposed to accessibility services, and tapping the selected segment does nothing.
 
 One Compose transition targets the current medium and Voyager tab. A child transition drives the selector and changing navigation artwork. Selection, preference writes and content loading start immediately. Only drawing waits for the entry offset. The timings below use normal system speed.
 

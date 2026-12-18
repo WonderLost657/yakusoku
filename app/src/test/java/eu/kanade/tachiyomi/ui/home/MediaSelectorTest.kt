@@ -4,6 +4,12 @@ import androidx.compose.animation.core.createChildTransition
 import androidx.compose.animation.core.updateTransition
 import eu.kanade.presentation.theme.MediaDestination
 import android.app.Application
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.Density
 import androidx.compose.runtime.*
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -13,6 +19,7 @@ import eu.kanade.domain.ui.UiPreferences
 import tachiyomi.core.common.preference.InMemoryPreferenceStore
 import eu.kanade.presentation.theme.LocalCinematicReducedMotion
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -29,6 +36,34 @@ class MediaSelectorTest {
     @Test fun phoneRetargetsBeforeSettling() = switch(vertical = false, reduced = false)
 
     @Test fun railRespectsReducedMotion() = switch(vertical = true, reduced = true)
+
+    @Test fun phoneRespectsReducedMotion() = switch(vertical = false, reduced = true)
+
+    @Test
+    @Config(qualifiers = "w840dp-h900dp")
+    fun capsuleCentersAcrossResizeAndFontScale() {
+        var width by mutableStateOf(800.dp)
+        var scale by mutableFloatStateOf(1f)
+        compose.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, scale)) {
+                Box(Modifier.width(width).testTag("region")) {
+                    HomeScreen.MediaSelector(MediaMode.MANGA, {})
+                }
+            }
+        }
+        for ((region, font) in listOf(800.dp to 1f, 320.dp to 1f, 280.dp to 2f)) {
+            compose.runOnIdle { width = region; scale = font }
+            val left = compose.onNodeWithText("Anime").assertIsNotSelected().assertHeightIsAtLeast(48.dp)
+                .getUnclippedBoundsInRoot()
+            val right = compose.onNodeWithText("Manga").assertIsSelected().assertHeightIsAtLeast(48.dp)
+                .getUnclippedBoundsInRoot()
+            val bounds = compose.onNodeWithTag("region").getUnclippedBoundsInRoot()
+            assertEquals((left.right - left.left).value, (right.right - right.left).value, 1f)
+            assertEquals((left.left - bounds.left).value, (bounds.right - right.right).value, 1f)
+            assertTrue(left.left > bounds.left && right.right < bounds.right)
+            if (font == 1f) assertTrue((right.right - left.left).value in 215f..241f)
+        }
+    }
 
     @OptIn(androidx.compose.animation.core.ExperimentalTransitionApi::class)
     private fun switch(vertical: Boolean, reduced: Boolean) {
