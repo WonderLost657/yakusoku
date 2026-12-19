@@ -449,6 +449,9 @@ INSERT OR REPLACE INTO ytie_anime_aggregates(
     :rewatchCount, :technicalFailureCount, :lastUpdatedUtc
 );
 
+getBatchAggregates:
+SELECT * FROM ytie_anime_aggregates WHERE canonical_anime_key IN :keys;
+
 getAnimeAggregate:
 SELECT * FROM ytie_anime_aggregates WHERE canonical_anime_key = :canonicalAnimeKey;
 

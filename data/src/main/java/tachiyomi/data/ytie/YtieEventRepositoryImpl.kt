@@ -140,30 +140,33 @@ class YtieEventRepositoryImpl(
                 delta.applyEvent(event)
             }
 
-            for ((animeKey, delta) in aggregateDeltas) {
-                val existing = queries.getAnimeAggregate(animeKey).executeAsOneOrNull()
-                val updated = delta.mergeWith(existing)
-                queries.upsertAnimeAggregate(
-                    canonicalAnimeKey = updated.canonicalAnimeKey,
-                    localAnimeId = updated.localAnimeId,
-                    anilistId = updated.anilistId?.toLong(),
-                    firstInteractionUtc = updated.firstInteractionUtcMs,
-                    lastInteractionUtc = updated.lastInteractionUtcMs,
-                    detailsVisitCount = updated.detailsVisitCount.toLong(),
-                    detailsDwellMs = updated.detailsDwellMs,
-                    detailsVisitsWithoutPlayback = updated.detailsVisitsWithoutPlayback.toLong(),
-                    searchVisitCount = updated.searchVisitCount.toLong(),
-                    recommendationImpressions = updated.recommendationImpressions.toLong(),
-                    recommendationSelections = updated.recommendationSelections.toLong(),
-                    playbackSessionCount = updated.playbackSessionCount.toLong(),
-                    activeWatchMs = updated.activeWatchMs,
-                    mediaConsumedMs = updated.mediaConsumedMs,
-                    episodesStarted = updated.episodesStarted.toLong(),
-                    episodesCompleted = updated.episodesCompleted.toLong(),
-                    rewatchCount = updated.rewatchCount.toLong(),
-                    technicalFailureCount = updated.technicalFailureCount.toLong(),
-                    lastUpdatedUtc = updated.lastUpdatedUtcMs,
-                )
+            for (batch in aggregateDeltas.entries.asSequence().chunked(200)) {
+                val existing = queries.getBatchAggregates(batch.map { it.key }).executeAsList()
+                    .associateBy { it.canonical_anime_key }
+                for ((animeKey, delta) in batch) {
+                    val updated = delta.mergeWith(existing[animeKey])
+                    queries.upsertAnimeAggregate(
+                        canonicalAnimeKey = updated.canonicalAnimeKey,
+                        localAnimeId = updated.localAnimeId,
+                        anilistId = updated.anilistId?.toLong(),
+                        firstInteractionUtc = updated.firstInteractionUtcMs,
+                        lastInteractionUtc = updated.lastInteractionUtcMs,
+                        detailsVisitCount = updated.detailsVisitCount.toLong(),
+                        detailsDwellMs = updated.detailsDwellMs,
+                        detailsVisitsWithoutPlayback = updated.detailsVisitsWithoutPlayback.toLong(),
+                        searchVisitCount = updated.searchVisitCount.toLong(),
+                        recommendationImpressions = updated.recommendationImpressions.toLong(),
+                        recommendationSelections = updated.recommendationSelections.toLong(),
+                        playbackSessionCount = updated.playbackSessionCount.toLong(),
+                        activeWatchMs = updated.activeWatchMs,
+                        mediaConsumedMs = updated.mediaConsumedMs,
+                        episodesStarted = updated.episodesStarted.toLong(),
+                        episodesCompleted = updated.episodesCompleted.toLong(),
+                        rewatchCount = updated.rewatchCount.toLong(),
+                        technicalFailureCount = updated.technicalFailureCount.toLong(),
+                        lastUpdatedUtc = updated.lastUpdatedUtcMs,
+                    )
+                }
             }
 
             insertedCount
