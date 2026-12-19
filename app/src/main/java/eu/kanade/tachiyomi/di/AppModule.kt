@@ -510,15 +510,10 @@ class AppModule(val app: Application, private val profile: eu.kanade.tachiyomi.d
             )
         }
 
-        // Asynchronously init expensive components for a faster cold start
+        // Keep source discovery and download restoration ordered. Repository handlers own DB resolution.
         ContextCompat.getMainExecutor(app).execute {
             get<NetworkHelper>()
-
             get<AnimeSourceManager>()
-
-            get<Database>()
-            get<AnimeDatabase>()
-
             get<AnimeDownloadManager>()
         }
     }
