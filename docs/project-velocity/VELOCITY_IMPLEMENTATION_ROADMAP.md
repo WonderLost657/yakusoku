@@ -24,3 +24,5 @@ Do not add manga cloud sync, learned serving, new collection, ads, downloads or 
 ## V7 runtime checkpoint
 
 See [V7 report](STAGE_V7_REPORT.md) for local checkpoints and pending Android gates. [V8 intake](STAGE_V7_HANDOFF.md#v8-intake-only) is planning only.
+
+[V8 engineering and open gates](STAGE_V8_REPORT.md) supersede the V7 intake list. Stop here. [V9 backlog](UI_UX_REFINEMENT_BACKLOG.md) is planning only.

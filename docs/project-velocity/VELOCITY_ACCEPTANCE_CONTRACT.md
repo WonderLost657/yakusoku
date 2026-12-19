@@ -56,3 +56,5 @@ and real two-device recovery. Local throughput cannot close #0027.
 ## V7 runtime checkpoint
 
 Require [matched device batches](STAGE_V7_HANDOFF.md), usable content, per-state frame and memory evidence, upgrade integrity and shrunk device execution. Separate APK offsets, ELF headers and runtime compatibility. Host tests do not meet physical targets.
+
+V8 requires [issue-specific evidence](V8_ROOT_CAUSE_REGISTER.md) and [candidate verification](STAGE_V8_HANDOFF.md). Do not combine overlapping host selections or substitute one JVM pass for Android, shrunk or two-device acceptance.

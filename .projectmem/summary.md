@@ -15,6 +15,7 @@ _Last updated: 2026-12-19_
 - [OPEN] #0105 MangaExploreModel computes more from filtered list size. A full page shortened by safety or region filtering can hide later safe pages. Verify with synthetic pageInfo. [app/src/main/java/eu/kanade/tachiyomi/ui/discovery/manga/MangaExplore.kt:136] (open)
 - [OPEN] #0104 CatalogueDetails withTimeoutOrNull(8000) treats source timeout as no match. Distinguish timeout in V9 without changing matching rules. [app/src/main/java/eu/kanade/tachiyomi/ui/discovery/manga/CatalogueDetails.kt:175] (open)
 - [OPEN] #0102 PlayerActivity.copyFontsDirectory leaves stream pairs without use and writes MPV properties from an unowned IO scope. Verify FD growth and late callbacks before release. [app/src/main/java/eu/kanade/tachiyomi/ui/player/PlayerActivity.kt:574] (open)
+  - Partial attempt: V8D copy streams closed on success and failures in PlayerFileCopyTest. Lifecycle child now dispatches final guard and MPV calls on main. Device FD and destruction checks pending.
 - [OPEN] #0093 Anime Home and Discovery observe only persisted anime profiles. A local transfer toggle can leave already displayed recommendations stale. (open)
 - [OPEN] #0089 M2 Robolectric signing fixture returned a null current signer. Four package tests failed. (open)
   - Partial attempt: Configured Robolectric ShadowSigningInfo.setSignatures, leaving production certificate validation unchanged. Added registered source lifecycle assertions.
@@ -22,9 +23,9 @@ _Last updated: 2026-12-19_
   - Partial attempt: Inject JVM fixture classloader only in test after trust gate. Production resolves classes from installed APK with identity and type checks. Native DEX gate remains.
 - [OPEN] #0084 Stage H D8 8.9.32 warns during Kotlin metadata rewriting in dexBuilderDebug. Check APK and require device smoke testing. (open)
 - [OPEN] #0083 RecommendationCatalogScaleTest latency assertion line 564 failed under loaded full Android suite (open)
-  - Partial attempt: V3 legacy LocalAnimeRecommendationEngine latency passed in combined selection and two single-worker reruns. At 500 rows P95 219.022, 105.847 and 95.648 ms. Distinct from TasteRank path. Keep open.
   - Failed attempt: V4H 3be691df1 mixed selection reproduced RecommendationCatalogScaleTest LATENCY failure. Preserve limits. Run same test separately after build.
   - Partial attempt: Unmodified RecommendationCatalogScaleTest.LATENCY passed alone with one worker at 3be691df1. Mixed N=29 P95 687.826516 ms failed. Leave intermittent #0083 open.
+  - Partial attempt: V8 independent 512 MiB JVM N=500 P95 51.266/53.222/57.870 ms after assembly, 136.067 during dexing, mixed 401.158. Limits unchanged. No causal closure.
 - [OPEN] #0060 Local Anime Source refresh reaches UnsupportedOperationException during native Details playback fixture [app/src/main/java/eu/kanade/tachiyomi/ui/entries/anime/AnimeScreenModel.kt] (open)
   - Partial attempt: Connected the separate details, episode and season API methods to LocalAnimeSource's existing file readers. The native failure originated in the interface defaults.
 - [OPEN] #0058 Local fixture browses successfully but Anime Details hides its episodes behind the extension-source gate [app/src/main/java/eu/kanade/presentation/entries/anime/AnimeScreen.kt] (open)
@@ -42,9 +43,14 @@ _Last updated: 2026-12-19_
 - [OPEN] #0049 Player lock, speed, skip and episode pills render below 48 dp touch height [app/src/main/java/eu/kanade/tachiyomi/ui/player/controls/BottomLeftPlayerControls.kt:72] (open)
   - Partial attempt: Set 48 dp minimum height on lock, speed, skip and episode actions; compile and native verification pending.
   - Partial attempt: Compose tests verify 48 dp skip and episodes actions; lock and speed target sizes still need native verification.
-- [OPEN] 10 older open issues, by id: #0048, #0047, #0046, #0045, #0044, #0036, #0032, #0027, #0022, #0001 (`get_issue(issue_id)` for details)
-- [DONE] #0129 ChapterLoader leaves failed loaders assigned, then retry replaces them without recycling HTTP scope or archive. Cancellation can publish Error. (fixed; device reader teardown separate)
-- [DONE] #0109 MangaLibraryUpdateJob per-title catch(Throwable) includes cancellation in ordinary update failures. Test cancellation before notification or persistence. (fixed; WorkManager delivery device gate separate)
+- [OPEN] #0048 Search active-filter chips have 32 dp removal targets [app/src/main/java/eu/kanade/presentation/search/ActiveFiltersRow.kt:65] (open)
+  - Partial attempt: Raised active filter chip and Clear all tap targets to 48 dp [app/src/main/java/eu/kanade/presentation/search/ActiveFiltersRow.kt]
+- [OPEN] #0047 Compact Anime Details Row modifier chain is parsed as argument [app/src/main/java/eu/kanade/presentation/entries/anime/components/AnimeInfoHeader.kt:607] (open)
+  - Partial attempt: Combined the compact Details top and bottom padding into the Row modifier argument [app/src/main/java/eu/kanade/presentation/entries/anime/components/AnimeInfoHeader.kt]
+- [OPEN] 8 older open issues, by id: #0046, #0045, #0044, #0036, #0032, #0027, #0022, #0001 (`get_issue(issue_id)` for details)
+- [DONE] #0131 MetadataCacheInterceptor stale lookup catches Exception and replaces cancellation with initial IOException. Restrict fallback handling to IO failures. [core/common/src/main/java/eu/kanade/tachiyomi/network/interceptor/MetadataCacheInterceptor.kt:82] (fixed)
+- [DONE] #0130 V8D cancelled chapter remains Loading, blocking preload. Overlapping loads can recycle each other before completion. [app/src/main/java/eu/kanade/tachiyomi/ui/reader/loader/ChapterLoader.kt:45] (fixed)
+- [DONE] #0129 ChapterLoader leaves failed loaders assigned, then retry replaces them without recycling HTTP scope or archive. Cancellation can publish Error. [app/src/main/java/eu/kanade/tachiyomi/ui/reader/loader/ChapterLoader.kt:66] (fixed)
 - [DONE] #0126 Journal pool exhaustion propagates SQLAlchemy TimeoutError or becomes 401 during legacy journal authentication (fixed)
 - [DONE] #0125 Legacy SyncService.push_changes uses 407 driver calls for 200 library and 200 progress keys under one lock (fixed)
 - [DONE] #0124 V5 synthetic rollback-journal test locked a reader behind full deletion at 10k rows. Test simultaneous read with bounded write and full deletion recovery separately. (fixed)
@@ -52,10 +58,7 @@ _Last updated: 2026-12-19_
 - [DONE] #0122 MangaExploreModelTest initial request start timed out at line 44 in mixed app suite. Unlike later waits the first wait does not drain the Robolectric main looper. [app/src/test/java/eu/kanade/tachiyomi/ui/discovery/manga/MangaExploreModelTest.kt:44] (fixed)
 - [DONE] #0121 Mixed app rerun failed MangaAdaptiveSourceSelectionTest after rapid dispose. Expected empty URL but observed /late. Initial mixed run passed. [app/src/test/java/eu/kanade/tachiyomi/ui/entries/manga/MangaAdaptiveSourceSelectionTest.kt:739] (fixed)
 - [DONE] #0120 MediaSelectorTest.kt:61 DpRect.width unresolved during V4 layout check. Use right minus left. [app/src/test/java/eu/kanade/tachiyomi/ui/home/MediaSelectorTest.kt:61] (fixed)
-- [DONE] #0119 V3 comparison generator copied the V4 benchmark into ComparisonTest.kt and produced conflicting declarations at lines 31 and 37. [ytie/compare.py:68] (fixed)
-- [DONE] #0118 BehaviourSensePipeline treats failed aggregate/correction reads as empty during forced processing and saves checkpoints before cross-title evidence. Concurrent deletion or consent change can leave obsolete derived rows. [app/src/main/java/eu/kanade/tachiyomi/data/behavioursense/BehaviourSensePipeline.kt:82] (fixed)
-- [DONE] #0117 V4 structured tag replay reports genre relevance 0.78 for rank 27. Row attribute writes bypass dictionary entries. [ytie/content.py] (fixed)
-- ...and 92 older fixed issues not shown (`pjm search`, or `get_issue(issue_id)` via MCP)
+- ...and 96 older fixed issues not shown (`pjm search`, or `get_issue(issue_id)` via MCP)
 
 ## Decisions
 - ...8 earlier decisions not shown (`pjm search`, or `search_events(query)` via MCP)
@@ -76,7 +79,6 @@ _Last updated: 2026-12-19_
 - V7 retains ordered source/download warmup, drops explicit database lookups, starts widgets in process scope on Default, projects update IDs and draws the tab underline. No profile regeneration, native replacement or Android speed claim without device evidence.
 
 ## Notes
-- gotcha: NDK 27 Linux lldb binary needs bundled Python. Use bin/lldb.sh. LLDB and llvm-addr2line both resolve ARM64 JNI_OnLoad to lib.rs:29.
 - V2 source c0bd7aabc signed ARM64 debug 8436 verified. 22 libs, prior 21 unchanged. 90 app, 65 domain, 4 Rust passed. Sparse L2 240 rows host Kotlin 0.237 ms vs native total 0.567 ms. Keep Kotlin. #0112, #0084, physical and minified acceptance pending. See docs/project-velocity/STAGE_V2_HANDOFF.md.
 - New feature: feat(ytie): replay Kotlin synthetic contracts in Python and compare statistical rankings (V3C) [ytie/catalogue.py]
 - V3 source 563c71d70 signed ARM64 8443. 135 app, 74 domain, 8 comparison, 4 Python and 6 Rust passed. #0114 dispatch fix. Physical JNI, upgrade, minified, #0083, #0084 and #0112 pending. See docs/project-velocity/STAGE_V3_HANDOFF.md.
@@ -86,7 +88,7 @@ _Last updated: 2026-12-19_
 - gotcha: ASGI middleware switches tasks. Measure pool wait from SQLAlchemy session transaction creation, not a caller task attribute.
 - V6 at 253b36ba2 passed 144 backend tests, two optional Redis skips, 13 Android host tests. Legacy 400 items used 9 calls vs 407. Hot retry tails varied. See docs/project-velocity/STAGE_V6_HANDOFF.md. #0027 open.
 - V7 source 9ef34687c signed ARM64 debug 8482, 22 unchanged libs. OpenJDK 17.0.21 app 311, domain 160, Python 8, Rust 6, 40 unified matched. #0127 Temurin C2, #0128 missing benchmark client, #0084, #0112 and device gates open. docs/project-velocity/STAGE_V7_HANDOFF.md.
-- V8 in progress on main above 9ef34687c with no push, no APK rebuild yet: V8A triage, V8B startup decision, V8C update cancellation fix, V8D player stream/lifecycle and ChapterLoader recycling fix. #0102 remains open for device FD/late-callback verification; #0128, #0112 and #0084 open. See docs/project-velocity/PLAYER_AND_READER_STABILITY_REPORT.md and V8_STABILITY_TRIAGE.md.
+- V8 source 897313028 signed ARM64 debug 8494. Final app 487, domain 160, Python 8, Rust 6, unified 40 matched. Worker cancellation, media ownership and cache fixes. #0052, #0056, #0083, #0084, physical #0102, #0112, #0127, #0128 and release gates open. See docs/project-velocity/STAGE_V8_HANDOFF.md.
 
 ## Key files
 - `app/src/main/java/eu/kanade/presentation/more/PersonalizationSettingsScreen.kt`
@@ -103,9 +105,9 @@ _Last updated: 2026-12-19_
 - `app/src/main/java/eu/kanade/presentation/theme/CinematicTokens.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/ui/player/PlayerViewModel.kt`
 - `app/src/main/java/eu/kanade/presentation/schedule/ScheduleComponents.kt`
-- `app/src/main/java/eu/kanade/presentation/more/settings/screen/account/SettingsAccountScreen.kt`
-- `app/src/main/java/eu/kanade/domain/auth/service/AuthManager.kt`
 - `app/build.gradle.kts`
+- `app/src/main/java/eu/kanade/domain/auth/service/AuthManager.kt`
+- `app/src/main/java/eu/kanade/presentation/more/settings/screen/account/SettingsAccountScreen.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/data/ytie/YtieBehaviouralEngine.kt`
 - `app/src/main/java/eu/kanade/presentation/more/WatchHistoryScreen.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/data/viewing/ViewingIntelligence.kt`

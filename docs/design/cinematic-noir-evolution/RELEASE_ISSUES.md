@@ -127,3 +127,7 @@ and #0112 remain open.
 ## Velocity V7
 
 #0052 and #0056 remain untraced on hardware. #0084 reproduced in D8. #0112 affects six libraries in each 64-bit split. #0128 blocks minification pending a benchmark Firebase client. #0127 is a host C2 crash, separate from #0083 latency variation. See [V7 evidence](../../project-velocity/STAGE_V7_REPORT.md).
+
+## Velocity V8
+
+[Current dispositions](../../project-velocity/V8_ROOT_CAUSE_REGISTER.md) separate #0052 from #0056 and #0083 from #0127. Keep #0084, #0112, #0128 and all device gates open. Check stopped worker notifications, MPV teardown, cancelled chapter retry and interrupted metadata lookup against the candidate.

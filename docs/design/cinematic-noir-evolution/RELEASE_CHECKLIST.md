@@ -29,3 +29,9 @@
 ## Velocity V7
 
 - [ ] Resolve [V7 gates](../../project-velocity/STAGE_V7_HANDOFF.md) before distribution. A signed debug build does not certify minified execution or 16 KiB support.
+
+## Velocity V8 gates
+
+- [ ] Verify [signed candidate and physical upgrade](../../project-velocity/STAGE_V8_HANDOFF.md), startup traces, navigation, privacy and media stress.
+- [ ] Resolve [compatibility and infrastructure gates](../../project-velocity/V8_ROOT_CAUSE_REGISTER.md). Require actual shrunk execution, 4 and 16 KiB native results, selector and accessibility evidence.
+- [ ] Retain genuine quality, provenance, two-device and authorized production checks separately.

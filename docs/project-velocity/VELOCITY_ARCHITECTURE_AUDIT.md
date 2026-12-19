@@ -49,3 +49,7 @@ Use [YTIE checklist](../../YTIE_IMPLEMENTATION_CHECKLIST.md), [architecture](../
 ## V7 runtime checkpoint
 
 Process scope now starts both widget subscriptions on Default. Each retains update IDs and authenticator state. Main executor preserves source and download order without explicit DB lookups. See [V7 paths](V7_ANDROID_RUNTIME_AUDIT.md).
+
+## V8 ownership
+
+[Library updates](CONCURRENCY_AND_LIFECYCLE_STABILITY_REPORT.md) preserve cancellation through result mapping. [Media](PLAYER_AND_READER_STABILITY_REPORT.md) keeps file IO in its existing context, dispatches final async MPV setup to main and serializes page-list acquisition per ReaderChapter. [Offline lookup](NETWORK_AND_SOURCE_RESILIENCE_REPORT.md) only maps IO failures back to the original error. No changes to storage, profile authority, native dispatch or statistical ranking.

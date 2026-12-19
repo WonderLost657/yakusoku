@@ -14,3 +14,5 @@ P0 blocks essential interaction or accessibility. P1 causes recurring usability 
 No aesthetic redesign, new navigation destinations or replacement motion. Reproduce with synthetic accounts and safe metadata. Escalate a verified essential access failure before V9.
 
 V4G.1 owns the [floating selector](../../CINEMATIC_DUALITY_MOTION_SPEC.md). V9 should verify device evidence and address reproducible defects only. Do not repeat the restyling.
+
+V8 review retains R1–R6 for verification against existing Cinematic Noir components. Prioritize accessible cached, empty and failure states, retry focus and cooldown, then readable labels and quantity strings. The completed selector is outside the change list. Require physical evidence before adding touch target, spacing, hierarchy, navigation or animation changes. No V9 changes implemented.

@@ -107,3 +107,7 @@ Keep Project Velocity blocked until the user confirms account entry and media sw
 ## Velocity V7
 
 - [ ] Run [V7 device procedure](../../project-velocity/STAGE_V7_HANDOFF.md) with authorized fixtures. Attach redacted startup, scrolling, switching, PSS, 4/16 KiB, JNI, upgrade and shrunk runtime results.
+
+## Velocity V8
+
+Run [candidate protocol](../../project-velocity/STAGE_V8_HANDOFF.md) before acceptance. Record each device, variant, signer, APK hash and outcome separately. Use synthetic profiles for failure injection. Preserve redacted traces privately and stop on data loss, wrong owner, crash or ANR.
