@@ -52,3 +52,20 @@ async def test_supabase_uses_configured_service_and_subject(monkeypatch, db_sess
         await journal_principal(credential('https://other.supabase.co/auth/v1'), db_session)
     with pytest.raises(HTTPException):
         await journal_principal(credential('https://test-project.supabase.co/auth/v1', 'other'), db_session)
+
+
+@pytest.mark.asyncio
+async def test_invalid_credentials_cannot_read_or_erase(client):
+    from uuid import uuid4
+    claims = dict(iss=settings.JWT_ISSUER, aud=settings.JWT_AUDIENCE,
+                  sub=str(uuid4()), sid=str(uuid4()), exp=1)
+    expired = jwt.encode(claims, settings.JWT_SECRET_KEY, algorithm=settings.JWT_ALGORITHM)
+    malformed = jwt.encode(dict(claims, sub="bad", exp=4102444800), settings.JWT_SECRET_KEY,
+                           algorithm=settings.JWT_ALGORITHM)
+    for token in (None, "invalid", expired, malformed):
+        headers = {"Authorization": f"Bearer {token}"} if token else {}
+        for operation in ("push", "erase", "pull", "state"):
+            response = await client.request("POST" if operation in ("push", "erase") else "GET",
+                                            "/api/v1/account-sync/" + operation, headers=headers)
+            assert response.status_code == 401
+            assert response.json() == {"detail": "Invalid or expired account credential"}
