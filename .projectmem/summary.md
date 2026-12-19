@@ -6,7 +6,9 @@ _Last updated: 2026-12-19_
 **Yakusoku** combines high-performance native streaming, deterministic franchise graph ordering, instant season switching, an intelligent recommendation engine, and a fluid, cinematic Material3 design.
 
 ## Recent issues
+- [OPEN] #0129 ChapterLoader leaves failed loaders assigned, then retry replaces them without recycling HTTP scope or archive. Cancellation can publish Error. [app/src/main/java/eu/kanade/tachiyomi/ui/reader/loader/ChapterLoader.kt:66] (open)
 - [OPEN] #0128 V7 :app:processBenchmarkGoogleServices fails. Local Google Services configuration has no client for xyz.jmir.tachiyomi.mi.benchmark. Need authorized isolated benchmark configuration before minified verification. (open)
+  - Failed attempt: V8 bc1e47569 offline benchmark assembly failed before shrinking. No matching client for xyz.jmir.tachiyomi.mi.benchmark.
 - [OPEN] #0127 V7 mixed app host suite Temurin 17.0.14+7 SIGSEGV in libjvm Node::uncast after 218 passes during RecommendationCatalogScaleTest. Investigate JIT and rerun unchanged. (open)
   - Failed attempt: Temurin 17.0.14 mixed debug run aborted with SIGSEGV on C2 CompilerThread1 compiling Robolectric SQLiteStatement executeUpdateDelete. 218 printed passes, scale test interrupted.
 - [OPEN] #0112 Six unchanged ARM64 ELFs have LOAD alignment below 16 KiB in 8436: archive-jni, ffmpegkit, ffmpegkit_abidetect, imagedecoder, quickjs, sqlite3x. ZIP aligns. Confirm runtime on 16 KiB hardware before release. (open)
@@ -42,9 +44,7 @@ _Last updated: 2026-12-19_
 - [OPEN] #0049 Player lock, speed, skip and episode pills render below 48 dp touch height [app/src/main/java/eu/kanade/tachiyomi/ui/player/controls/BottomLeftPlayerControls.kt:72] (open)
   - Partial attempt: Set 48 dp minimum height on lock, speed, skip and episode actions; compile and native verification pending.
   - Partial attempt: Compose tests verify 48 dp skip and episodes actions; lock and speed target sizes still need native verification.
-- [OPEN] #0048 Search active-filter chips have 32 dp removal targets [app/src/main/java/eu/kanade/presentation/search/ActiveFiltersRow.kt:65] (open)
-  - Partial attempt: Raised active filter chip and Clear all tap targets to 48 dp [app/src/main/java/eu/kanade/presentation/search/ActiveFiltersRow.kt]
-- [OPEN] 9 older open issues, by id: #0047, #0046, #0045, #0044, #0036, #0032, #0027, #0022, #0001 (`get_issue(issue_id)` for details)
+- [OPEN] 10 older open issues, by id: #0048, #0047, #0046, #0045, #0044, #0036, #0032, #0027, #0022, #0001 (`get_issue(issue_id)` for details)
 - [DONE] #0126 Journal pool exhaustion propagates SQLAlchemy TimeoutError or becomes 401 during legacy journal authentication (fixed)
 - [DONE] #0125 Legacy SyncService.push_changes uses 407 driver calls for 200 library and 200 progress keys under one lock (fixed)
 - [DONE] #0124 V5 synthetic rollback-journal test locked a reader behind full deletion at 10k rows. Test simultaneous read with bounded write and full deletion recovery separately. (fixed)
@@ -102,9 +102,9 @@ _Last updated: 2026-12-19_
 - `app/src/main/java/eu/kanade/presentation/theme/CinematicTokens.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/ui/player/PlayerViewModel.kt`
 - `app/src/main/java/eu/kanade/presentation/schedule/ScheduleComponents.kt`
-- `app/build.gradle.kts`
 - `app/src/main/java/eu/kanade/presentation/more/settings/screen/account/SettingsAccountScreen.kt`
 - `app/src/main/java/eu/kanade/domain/auth/service/AuthManager.kt`
+- `app/build.gradle.kts`
 - `app/src/main/java/eu/kanade/tachiyomi/data/ytie/YtieBehaviouralEngine.kt`
 - `app/src/main/java/eu/kanade/presentation/more/WatchHistoryScreen.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/data/viewing/ViewingIntelligence.kt`
