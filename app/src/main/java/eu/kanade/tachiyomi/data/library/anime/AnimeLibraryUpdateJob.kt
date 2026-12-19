@@ -21,13 +21,13 @@ import androidx.work.workDataOf
 import eu.kanade.tachiyomi.animesource.model.AnimeUpdateStrategy
 import eu.kanade.tachiyomi.animesource.model.FetchType
 import eu.kanade.tachiyomi.animesource.model.SAnime
+import eu.kanade.tachiyomi.data.library.checkUpdateCancellation
 import eu.kanade.tachiyomi.data.notification.Notifications
 import eu.kanade.tachiyomi.util.storage.getUriCompat
 import eu.kanade.tachiyomi.util.system.createFileInCacheDir
 import eu.kanade.tachiyomi.util.system.isConnectedToWifi
 import eu.kanade.tachiyomi.util.system.isRunning
 import eu.kanade.tachiyomi.util.system.workManager
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -112,13 +112,9 @@ class AnimeLibraryUpdateJob(private val context: Context, workerParams: WorkerPa
                 updateEpisodeList()
                 Result.success()
             } catch (e: Exception) {
-                if (e is CancellationException) {
-                    // Assume success although cancelled
-                    Result.success()
-                } else {
-                    logcat(LogPriority.ERROR, e)
-                    Result.failure()
-                }
+                e.checkUpdateCancellation()
+                logcat(LogPriority.ERROR, e)
+                Result.failure()
             } finally {
                 notifier.cancelProgressNotification()
             }
@@ -294,6 +290,7 @@ class AnimeLibraryUpdateJob(private val context: Context, workerParams: WorkerPa
                                             newUpdates.add(anime to newEpisodes.toTypedArray())
                                         }
                                     } catch (e: Throwable) {
+                                        e.checkUpdateCancellation()
                                         val errorMessage = when (e) {
                                             is NoEpisodesException -> context.stringResource(
                                                 AYMR.strings.no_episodes_error,

@@ -10,10 +10,10 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkInfo
 import androidx.work.WorkQuery
 import androidx.work.WorkerParameters
+import eu.kanade.tachiyomi.data.library.checkUpdateCancellation
 import eu.kanade.tachiyomi.data.notification.Notifications
 import eu.kanade.tachiyomi.util.system.isRunning
 import eu.kanade.tachiyomi.util.system.workManager
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -58,13 +58,9 @@ class AnimeMetadataUpdateJob(private val context: Context, workerParams: WorkerP
                 updateMetadata()
                 Result.success()
             } catch (e: Exception) {
-                if (e is CancellationException) {
-                    // Assume success although cancelled
-                    Result.success()
-                } else {
-                    logcat(LogPriority.ERROR, e)
-                    Result.failure()
-                }
+                e.checkUpdateCancellation()
+                logcat(LogPriority.ERROR, e)
+                Result.failure()
             } finally {
                 notifier.cancelProgressNotification()
             }
@@ -121,6 +117,7 @@ class AnimeMetadataUpdateJob(private val context: Context, workerParams: WorkerP
                                             fetchDetails = true,
                                         ).getOrThrow()
                                     } catch (e: Throwable) {
+                                        e.checkUpdateCancellation()
                                         // Ignore errors and continue
                                         logcat(LogPriority.ERROR, e)
                                     }

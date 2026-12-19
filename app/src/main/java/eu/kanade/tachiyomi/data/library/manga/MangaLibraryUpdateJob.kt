@@ -1,6 +1,7 @@
 package eu.kanade.tachiyomi.data.library.manga
 
 import eu.kanade.domain.auth.service.AuthManager
+import eu.kanade.tachiyomi.data.library.checkUpdateCancellation
 import eu.kanade.tachiyomi.data.profile.canShowLocalProfile
 import kotlinx.coroutines.flow.first
 
@@ -35,7 +36,6 @@ import eu.kanade.tachiyomi.util.system.createFileInCacheDir
 import eu.kanade.tachiyomi.util.system.isConnectedToWifi
 import eu.kanade.tachiyomi.util.system.isRunning
 import eu.kanade.tachiyomi.util.system.workManager
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -129,13 +129,9 @@ class MangaLibraryUpdateJob(private val context: Context, workerParams: WorkerPa
                 updateChapterList()
                 Result.success()
             } catch (e: Exception) {
-                if (e is CancellationException) {
-                    // Assume success although cancelled
-                    Result.success()
-                } else {
-                    logcat(LogPriority.ERROR, e)
-                    Result.failure()
-                }
+                e.checkUpdateCancellation()
+                logcat(LogPriority.ERROR, e)
+                Result.failure()
             } finally {
                 notifier.cancelProgressNotification()
             }
@@ -297,6 +293,7 @@ class MangaLibraryUpdateJob(private val context: Context, workerParams: WorkerPa
                                             newUpdates.add(manga to newChapters.toTypedArray())
                                         }
                                     } catch (e: Throwable) {
+                                        e.checkUpdateCancellation()
                                         val errorMessage = when (e) {
                                             is NoChaptersException -> context.stringResource(
                                                 MR.strings.no_chapters_error,
@@ -358,6 +355,7 @@ class MangaLibraryUpdateJob(private val context: Context, workerParams: WorkerPa
             fetchChapters = true,
         )
 
+        kotlinx.coroutines.currentCoroutineContext().ensureActive()
         // Update manga metadata if needed
         if (fetchDetails) {
             updateManga.awaitUpdateFromSource(manga, update.manga, manualFetch = false, coverCache)

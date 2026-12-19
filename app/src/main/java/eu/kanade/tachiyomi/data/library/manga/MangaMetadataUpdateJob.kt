@@ -1,6 +1,7 @@
 package eu.kanade.tachiyomi.data.library.manga
 
 import eu.kanade.domain.auth.service.AuthManager
+import eu.kanade.tachiyomi.data.library.checkUpdateCancellation
 import eu.kanade.tachiyomi.data.profile.canShowLocalProfile
 import kotlinx.coroutines.flow.first
 
@@ -22,7 +23,6 @@ import eu.kanade.tachiyomi.data.notification.Notifications
 import eu.kanade.tachiyomi.util.prepUpdateCover
 import eu.kanade.tachiyomi.util.system.isRunning
 import eu.kanade.tachiyomi.util.system.workManager
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -70,13 +70,9 @@ class MangaMetadataUpdateJob(private val context: Context, workerParams: WorkerP
                 updateMetadata()
                 Result.success()
             } catch (e: Exception) {
-                if (e is CancellationException) {
-                    // Assume success although cancelled
-                    Result.success()
-                } else {
-                    logcat(LogPriority.ERROR, e)
-                    Result.failure()
-                }
+                e.checkUpdateCancellation()
+                logcat(LogPriority.ERROR, e)
+                Result.failure()
             } finally {
                 notifier.cancelProgressNotification()
             }
@@ -132,14 +128,17 @@ class MangaMetadataUpdateJob(private val context: Context, workerParams: WorkerP
                                             fetchDetails = true,
                                             fetchChapters = false,
                                         ).manga
+                                        ensureActive()
                                         val updatedManga = manga.prepUpdateCover(coverCache, networkManga, true)
                                             .copyFrom(networkManga)
                                         try {
                                             updateManga.await(updatedManga.toMangaUpdate())
                                         } catch (e: Exception) {
+                                            e.checkUpdateCancellation()
                                             logcat(LogPriority.ERROR) { "Manga doesn't exist anymore" }
                                         }
                                     } catch (e: Throwable) {
+                                        e.checkUpdateCancellation()
                                         // Ignore errors and continue
                                         logcat(LogPriority.ERROR, e)
                                     }
