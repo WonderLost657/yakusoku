@@ -73,6 +73,18 @@ class ViewingMetricsTest {
     }
 
     @Test
+    fun yearBoundaryAndRepeatedHour() {
+        val zone = ZoneId.of("America/New_York")
+        for (day in listOf(LocalDate.of(2025, 12, 31), LocalDate.of(2026, 11, 1))) {
+            val range = ViewingDateRange.fromLocalDates(day, day, zone)
+            val activity = ViewingActivity(zone)
+            activity.addTimedWindow(range.startUtcMs - 1000, range.endExclusiveUtcMs + 1000, range)
+            val hours = if (day.monthValue == 11) 25L else 24L
+            assertEquals(mapOf(day to hours * 3_600_000L), activity.timedActiveDays)
+        }
+    }
+
+    @Test
     fun `range intersections use half open UTC bounds across timezone dates`() {
         val zone = ZoneId.of("America/New_York")
         val day = LocalDate.of(2026, 3, 8)

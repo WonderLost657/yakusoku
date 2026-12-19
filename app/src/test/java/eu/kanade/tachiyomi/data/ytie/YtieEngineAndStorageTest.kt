@@ -12,8 +12,10 @@ import eu.kanade.tachiyomi.ui.home.HomeMediaItem
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import org.junit.After
@@ -745,6 +747,58 @@ class YtieEngineAndStorageTest {
         engine.flush()
         assertEquals(0L, repository.getStorageStats().eventCount)
         assertEquals(0L, repository.getStorageStats().animeAggregateCount)
+    }
+
+    @Test
+    fun batchRollbackRetryAndStorageSnapshots() = runBlocking {
+        val events = List(201) { i ->
+            tachiyomi.domain.ytie.model.YtieEventEnvelope(
+                eventId = "batch-$i",
+                eventType = YtieEventType.DETAILS_VISIT_END,
+                occurredAtUtcMs = 1000L - i,
+                timezoneOffsetMinutes = 0,
+                timezoneId = "UTC",
+                elapsedRealtimeMs = 1000L,
+                appSessionId = "batch",
+                canonicalAnimeKey = "anilist:$i",
+                originScreen = YtieScreenContext.ANIME_DETAILS.name,
+                payload = tachiyomi.domain.ytie.model.YtieEventPayload.DetailsVisit(
+                    action = "visit_end",
+                    navigationOrigin = "search",
+                    dwellActiveMs = 1000L,
+                    convertedToPlayback = false,
+                ),
+            )
+        }
+        driver.execute(null, """
+            CREATE TRIGGER fail_last BEFORE INSERT ON ytie_anime_aggregates
+            WHEN NEW.canonical_anime_key = 'anilist:200'
+            BEGIN SELECT RAISE(ABORT, 'last aggregate'); END
+        """.trimIndent(), 0)
+        assertTrue(runCatching { repository.recordEvents(events) }.isFailure)
+        assertEquals(0L, repository.getStorageStats().eventCount)
+        assertEquals(0L, repository.getStorageStats().animeAggregateCount)
+        driver.execute(null, "DROP TRIGGER fail_last", 0)
+
+        val snapshots = mutableListOf<Long>()
+        withTimeout(30_000) {
+            repository.subscribeStorageStats().take(3).collect { stats ->
+                snapshots.add(stats.eventCount)
+                when (snapshots.size) {
+                    1 -> assertEquals(201, repository.recordEvents(events))
+                    2 -> {
+                        assertEquals(201L, stats.animeAggregateCount)
+                        assertEquals(800L, stats.oldestEventUtcMs)
+                        assertEquals(1000L, stats.newestEventUtcMs)
+                        assertEquals(0, repository.recordEvents(events.reversed()))
+                        assertEquals(201, repository.recordEvents(events.map { it.copy(eventId = "again-${it.eventId}") }))
+                    }
+                    3 -> assertEquals(repository.getStorageStats(), stats)
+                }
+            }
+        }
+        assertEquals(listOf(0L, 201L, 402L), snapshots)
+        assertEquals(2000L, repository.getAnimeAggregate("anilist:200")!!.detailsDwellMs)
     }
 
     @Test

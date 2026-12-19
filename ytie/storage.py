@@ -1,5 +1,6 @@
 """V5 host SQL comparison. Run from repository root. Synthetic databases only."""
 import re
+import runpy
 import sqlite3
 import statistics
 import subprocess
@@ -19,8 +20,15 @@ def query(source, name):
 
 def run(path, n, titles, batch):
     db = sqlite3.connect(path)
-    db.executescript(old.split("-- Queries:")[0])
-    db.executescript((root / "ytie_reading.sq").read_text().split("recordReading:")[0])
+    schema.backup(db)
+    db.execute("PRAGMA foreign_keys=ON")
+    assert db.execute(query(new, "eventWindow")).fetchone() == (0, None, None)
+    for i in range(titles):
+        seed(db, "animes", _id=i + 1, title=f"Title {i}", url=f"/{i}", favorite=i % 2)
+        for j in range(3):
+            seed(db, "bs_preference_evidence", evidence_id=f"{i}-{j}",
+                 canonical_anime_key=str(i), dedup_group_id=f"{i}-{j}")
+    assert db.execute(query(new, "currentLibrary")).fetchone() == (titles // 2,)
     db.executemany("""INSERT INTO ytie_events(event_id,event_type,schema_version,occurred_at_utc,
         timezone_offset_min,timezone_id,elapsed_realtime_ms,app_session_id,origin_screen,event_origin,payload_json)
         VALUES (?,'PLAYBACK_STARTED',1,?,0,'UTC',0,'app','PLAYER','SYSTEM','{}')""",
@@ -76,10 +84,27 @@ def run(path, n, titles, batch):
     compare("batch", [(query(old, "getAnimeAggregate"), dict(canonicalAnimeKey=key)) for key in keys],
             [(query(new, "getBatchAggregates").replace(":keys", "(" + ",".join("?" * len(part)) + ")"), part)
              for part in (keys[i:i + 200] for i in range(0, batch, 200))])
-    db.close()
+    for start in (0, max(0, n * 60000 - 30 * 86400000)):
+        params = dict(startUtc=start, endUtc=n * 60000)
+        assert sum(row[1] for row in db.execute(query(new, "eventCounts"), params)) == n - start // 60000
+    reader = sqlite3.connect(path)
+    db.execute("BEGIN IMMEDIATE")
+    db.execute("DELETE FROM ytie_events WHERE event_id = '0'")
+    assert db.execute(query(new, "eventWindow")).fetchone()[0] == n - 1
+    assert reader.execute(query(new, "eventWindow")).fetchone()[0] == n
+    db.execute("DELETE FROM ytie_events")
+    db.close()  # Uncommitted deletion must roll back.
+    reader.close()
+    reopened = sqlite3.connect(path)
+    assert reopened.execute(query(new, "storageSnapshot")).fetchone()[0] == n
+    helpers["check"](reopened)
+    reopened.close()
 
 
 if __name__ == "__main__":
+    helpers = runpy.run_path("docs/design/cinematic-noir-evolution/check_upgrades.py")
+    seed = helpers["seed"]
+    schema = helpers["schema"](root.parent, ("dataanime", "view"), "HEAD")
     print(sqlite3.sqlite_version, "queries rows first median p95 mean_cpu_ms")
     with tempfile.TemporaryDirectory() as folder:
         for scale in [(1000, 10, 1), (10000, 100, 50), (50000, 500, 200), (200000, 2000, 401)]:
