@@ -18,6 +18,9 @@ package tachiyomi.macrobenchmark
 
 import androidx.benchmark.macro.BaselineProfileMode
 import androidx.benchmark.macro.CompilationMode
+import androidx.benchmark.macro.MacrobenchmarkScope
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.Until
 import androidx.benchmark.macro.StartupMode
 import androidx.benchmark.macro.StartupTimingMetric
 import androidx.benchmark.macro.FrameTimingMetric
@@ -91,4 +94,41 @@ abstract class AbstractStartupBenchmark(private val startupMode: StartupMode) {
     ) {
         startActivityAndWait()
     }
+}
+
+// Use an onboarded English fixture with Anime Home selected.
+class HomeFrameBenchmark {
+    @get:Rule
+    val benchmarkRule = MacrobenchmarkRule()
+
+    @Test
+    fun switchMedia() = measure {
+        for (label in listOf("Manga", "Anime")) {
+            checkNotNull(device.wait(Until.findObject(By.text(label)), 5000)).click()
+            check(device.wait(Until.hasObject(By.text(label).checked(true)), 5000))
+            device.waitForIdle()
+        }
+    }
+
+    @Test
+    fun scrollHome() = measure {
+        val x = device.displayWidth / 2
+        val y = device.displayHeight / 4
+        check(device.swipe(x, 3 * y, x, y, 30))
+        device.waitForIdle()
+        check(device.swipe(x, y, x, 3 * y, 30))
+        device.waitForIdle()
+    }
+
+    private fun measure(block: MacrobenchmarkScope.() -> Unit) = benchmarkRule.measureRepeated(
+        packageName = "xyz.jmir.tachiyomi.mi.benchmark",
+        metrics = listOf(FrameTimingMetric()),
+        compilationMode = CompilationMode.Full(),
+        iterations = 10,
+        setupBlock = {
+            startActivityAndWait()
+            check(device.wait(Until.hasObject(By.text("Anime").checked(true)), 5000))
+        },
+        measureBlock = block,
+    )
 }
