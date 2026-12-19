@@ -35,6 +35,7 @@ internal object CanonicalMangaMatcher {
         "raw",
     )
 
+    private val editionPatterns = EDITION_OR_FORMAT_TOKENS.associateWith { Regex("""\b${Regex.escape(it)}\b""") }
     private val TRAILING_BRACKET_LANG_OR_TAG = Regex("""\s*[\(\[][A-Za-z0-9\s\-_]{1,20}[\)\]]\s*$""")
     private val CREATOR_SPLIT_REGEX = Regex("""[,;/&\u3001]""")
     private val WHITESPACE_REGEX = Regex("""\s+""")
@@ -46,9 +47,7 @@ internal object CanonicalMangaMatcher {
     private fun editionMarkers(title: String): Set<String> {
         val norm = normalizeTitle(title)
         if (norm.isBlank()) return emptySet()
-        return EDITION_OR_FORMAT_TOKENS.filter { marker ->
-            Regex("""\b${Regex.escape(marker)}\b""").containsMatchIn(norm)
-        }.toSet()
+        return editionPatterns.filterValues { it.containsMatchIn(norm) }.keys
     }
 
     private fun creatorTokens(raw: String?): Set<String> {
@@ -62,6 +61,10 @@ internal object CanonicalMangaMatcher {
     fun creatorsCompatible(target: Manga, candidate: SManga): Boolean {
         val targetCreators = creatorTokens(target.author) + creatorTokens(target.artist)
         val candidateCreators = creatorTokens(candidate.author) + creatorTokens(candidate.artist)
+        return creatorsCompatible(targetCreators, candidateCreators)
+    }
+
+    private fun creatorsCompatible(targetCreators: Set<String>, candidateCreators: Set<String>): Boolean {
         if (targetCreators.isEmpty() || candidateCreators.isEmpty()) return true
         return targetCreators.any { t ->
             candidateCreators.any { c ->
@@ -108,9 +111,8 @@ internal object CanonicalMangaMatcher {
             .map { it to normalizeTitle(it) }
             .filter { it.second.isNotBlank() }
 
+        val targetCreators = creatorTokens(target.author) + creatorTokens(target.artist)
         val scored = uniqueCandidates.mapNotNull { candidate ->
-            if (!creatorsCompatible(target, candidate)) return@mapNotNull null
-
             val candidateNorm = normalizeTitle(candidate.title)
             val candidateBracketStripped = normalizeTitle(candidate.title.replace(TRAILING_BRACKET_LANG_OR_TAG, ""))
 
@@ -133,8 +135,8 @@ internal object CanonicalMangaMatcher {
                 else -> 60
             }
 
-            val targetCreators = creatorTokens(target.author) + creatorTokens(target.artist)
             val candidateCreators = creatorTokens(candidate.author) + creatorTokens(candidate.artist)
+            if (!creatorsCompatible(targetCreators, candidateCreators)) return@mapNotNull null
             if (targetCreators.isNotEmpty() && candidateCreators.isNotEmpty()) {
                 score += 40
             }
