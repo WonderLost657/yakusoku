@@ -17,3 +17,5 @@ The opt-in [JVM exporter](../../domain/src/test/java/tachiyomi/domain/tasterank/
 - Android keeps ownership, lifecycle, background execution, cache policy and eligibility in Kotlin. SQL retains indexed retrieval and persistence. Rust is an optional bounded numerical experiment. The account synchronization backend has no YTIE research role.
 
 V4 extends this workspace with the [unified synthetic reference](PYTHON_UNIFIED_INTELLIGENCE_REFERENCE.md). Retain the existing V3 commands and run the V4 comparison separately.
+
+V5 adds two root-invoked host probes. [storage.py](../../ytie/storage.py) reads production DDL and bound SQL over temporary fixtures. [event_compare.py](../../ytie/event_compare.py) injects the historical Kotlin writer into a temporary Gradle test source set. Neither ships with Android or reads an installed database.
