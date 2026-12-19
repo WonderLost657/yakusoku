@@ -7,6 +7,7 @@ import re
 from typing import Any, Literal
 from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 from sqlalchemy import and_, select, update, text, func, tuple_, or_
 from sqlalchemy.dialects.postgresql import insert as pg_insert
@@ -389,7 +390,7 @@ async def push(request: Request, principal: Principal = Depends(journal_principa
         operations[mutation.operationId] = operation
         result.append(ack(mutation.operationId, revision, status))
     await db.commit()
-    return {"schemaVersion": 1, "acknowledgements": result}
+    return JSONResponse({"schemaVersion": 1, "acknowledgements": result})
 
 
 @router.post("/erase")
@@ -453,4 +454,4 @@ async def pull(afterRevision: int = 0, limit: int = 200, categories: str = "", p
         raise HTTPException(422, "Invalid account sync cursor, limit, or categories")
     rows = (await db.execute(select(JournalChange).where(JournalChange.owner_id == owner_id(principal), JournalChange.revision > afterRevision, JournalChange.category.in_(selected)).order_by(JournalChange.revision).limit(limit + 1))).scalars().all()
     page = rows[:limit]
-    return {"schemaVersion": 1, "changes": [{"entity": row.entity, "key": row.key, "scope": row.scope, "generation": row.generation, "scopeGeneration": row.scope_generation, "revision": row.revision, "intent": row.intent, "payload": row.payload} for row in page], "nextRevision": page[-1].revision if page else afterRevision, "hasMore": len(rows) > limit}
+    return JSONResponse({"schemaVersion": 1, "changes": [{"entity": row.entity, "key": row.key, "scope": row.scope, "generation": row.generation, "scopeGeneration": row.scope_generation, "revision": row.revision, "intent": row.intent, "payload": row.payload} for row in page], "nextRevision": page[-1].revision if page else afterRevision, "hasMore": len(rows) > limit})

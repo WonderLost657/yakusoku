@@ -194,3 +194,15 @@ async def test_replay_skips_record_reads_but_still_checks_digest(client, db_sess
         event.remove(engine, "before_cursor_execute", capture)
     result = await client.post(path, json=batch(first, second, second))
     assert [a["status"] for a in result.json()["acknowledgements"]] == ["duplicate", "applied", "duplicate"]
+
+
+@pytest.mark.asyncio
+async def test_wire_preserves_unicode_null_and_number(client):
+    import json
+    items = [mutation(key="preferred_audio", value="日本語 🎧"), mutation(key="player_speed", value=1.125),
+             mutation(key="autoplay", intent="delete", payload=None)]
+    response = await client.post("/api/v1/account-sync/push", json=batch(*items))
+    assert response.headers["content-type"] == "application/json"
+    assert [a["revision"] for a in response.json()["acknowledgements"]] == [1, 2, 3]
+    page = await client.get("/api/v1/account-sync/pull?categories=settings")
+    assert [row["payload"] for row in json.loads(page.content)["changes"]] == [m["payload"] for m in items]
