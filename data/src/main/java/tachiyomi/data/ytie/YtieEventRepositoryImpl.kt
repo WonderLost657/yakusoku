@@ -493,28 +493,28 @@ class YtieEventRepositoryImpl(
     }
 
     override suspend fun getStorageStats(): YtieStorageStats {
-        return handler.await {
-            val queries = ytie_behaviouralQueries
-            val events = queries.countEvents().executeAsOne()
-            val appSessions = queries.countAppSessions().executeAsOne()
-            val pbSessions = queries.countPlaybackSessions().executeAsOne()
-            val timelines = queries.countEpisodeTimelines().executeAsOne()
-            val aggregates = queries.countAnimeAggregates().executeAsOne()
-            val bounds = queries.getEventBounds().executeAsOne()
-            val approxBytes = queries.approxEventsPayloadBytes().executeAsOne() +
-                (appSessions * 240L) + (pbSessions * 320L) + (timelines * 320L) + (aggregates * 192L)
-            YtieStorageStats(
-                eventCount = events,
-                appSessionCount = appSessions,
-                playbackSessionCount = pbSessions,
-                episodeTimelineCount = timelines,
-                animeAggregateCount = aggregates,
-                approxSizeBytes = approxBytes,
-                oldestEventUtcMs = bounds.oldest,
-                newestEventUtcMs = bounds.newest,
-            )
-        }
+        return handler.awaitOne { ytie_behaviouralQueries.storageSnapshot(::storageStats) }
     }
+
+    private fun storageStats(
+        events: Long,
+        apps: Long,
+        playback: Long,
+        timelines: Long,
+        aggregates: Long,
+        oldest: Long?,
+        newest: Long?,
+        bytes: Long,
+    ) = YtieStorageStats(
+        eventCount = events,
+        appSessionCount = apps,
+        playbackSessionCount = playback,
+        episodeTimelineCount = timelines,
+        animeAggregateCount = aggregates,
+        approxSizeBytes = bytes + apps * 240L + playback * 320L + timelines * 320L + aggregates * 192L,
+        oldestEventUtcMs = oldest,
+        newestEventUtcMs = newest,
+    )
 
     override fun subscribeStorageStats(): Flow<YtieStorageStats> {
         return handler.subscribeToOne { ytie_behaviouralQueries.countEvents() }

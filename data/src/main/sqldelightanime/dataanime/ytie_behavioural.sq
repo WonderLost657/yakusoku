@@ -267,11 +267,16 @@ ORDER BY occurred_at_utc ASC;
 countEvents:
 SELECT count(*) FROM ytie_events;
 
-getEventBounds:
-SELECT min(occurred_at_utc) AS oldest, max(occurred_at_utc) AS newest FROM ytie_events;
-
-approxEventsPayloadBytes:
-SELECT coalesce(sum(length(payload_json) + 160), 0) FROM ytie_events;
+storageSnapshot:
+SELECT (SELECT count(*) FROM ytie_events) AS events,
+       (SELECT count(*) FROM ytie_app_sessions) AS apps,
+       (SELECT count(*) FROM ytie_playback_sessions) AS playback,
+       (SELECT count(*) FROM ytie_episode_timelines) AS timelines,
+       (SELECT count(*) FROM ytie_anime_aggregates) AS aggregates,
+       (SELECT min(occurred_at_utc) FROM ytie_events) AS oldest,
+       (SELECT max(occurred_at_utc) FROM ytie_events) AS newest,
+       coalesce(sum(length(payload_json) + 160), 0) AS bytes
+FROM ytie_events;
 
 pruneRawEventsOlderThan:
 DELETE FROM ytie_events WHERE occurred_at_utc < :cutoffUtcMs;
