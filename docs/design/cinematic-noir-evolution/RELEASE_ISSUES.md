@@ -111,3 +111,7 @@ The signed debug candidate and exact checks are in the [repair report](../../man
 ## Velocity V4
 
 [Host verification](../../project-velocity/STAGE_V4_REPORT.md) leaves #0052/#0056, #0083, #0084, #0112, #0032, #0027, physical JNI/fallback, upgrades, minified execution, comprehensive native acceptance, genuine quality, recovery, synchronization and deployment open. Check the compact selector on real phone and rail layouts. Exercise delayed intelligence writes during consent revocation, profile activation and deletion. No physical or release acceptance from host tests.
+
+## Velocity V5
+
+[Integrity and limits](../../project-velocity/V5_DATA_INTEGRITY_REPORT.md). Strict schema parity keeps #0108 resolved. Retain #0052/#0056, #0083, #0084, #0112, #0032, #0027, device upgrade, physical JNI and fallback, minified runtime, selector screenshots, comprehensive native acceptance, recommendation quality, feedback provenance, deployment and cross-device sync. Bulk deletion can block a second SQLite reader under the host rollback journal. Measure actual device writer contention before drawing runtime conclusions.

@@ -41,3 +41,7 @@ Use [YTIE checklist](../../YTIE_IMPLEMENTATION_CHECKLIST.md), [architecture](../
 ## V3 update
 
 [Python](PYTHON_YTIE_ARCHITECTURE.md) owns offline experimentation, contract replay and model development. Android retains statistical Kotlin, SQL storage and existing repository controls. The [host JNI experiment](TASTERANK_CROSS_LANGUAGE_PARITY.md) has no Android production entry point.
+
+## V5 local storage
+
+[SQLDelight snapshots](DATABASE_QUERY_OPTIMIZATION_REPORT.md) and [transaction-local reads](EVENT_BATCH_PROCESSING_CONTRACT.md) preserve the profile database as sole authority. [Settings observation](CACHE_AND_REACTIVE_FLOW_OPTIMIZATION.md) has composition lifetime. No shared private cache.

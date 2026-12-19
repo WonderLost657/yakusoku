@@ -59,8 +59,7 @@ _Last updated: 2026-12-19_
 - ...and 90 older fixed issues not shown (`pjm search`, or `get_issue(issue_id)` via MCP)
 
 ## Decisions
-- ...5 earlier decisions not shown (`pjm search`, or `search_events(query)` via MCP)
-- Separate global inferred correction clearing from explicit feature polarity clearing. The confirmed feature reset combines those direct feature choices and preserves title feedback. Rebuild through the existing TasteRank invalidation callback. [app/src/main/java/eu/kanade/tachiyomi/data/tastefusion/TasteFusionPipeline.kt]
+- ...6 earlier decisions not shown (`pjm search`, or `search_events(query)` via MCP)
 - Stage A defines Cinematic Noir v2 as restrained Obsidian/Graphite/Champagne with semantic contrast roles, 4 dp spacing, bounded artwork treatment and separate inspectable screen anchors; production implementation waits for user approval. [docs/design/cinematic-noir-evolution/DESIGN_SYSTEM_V2.md]
 - Stage B maps Cinematic Noir v2 through explicit semantic roles and additive shape tokens; preserve legacy surface aliases to limit broad screen changes.
 - Continue Watching card opens Anime Details; visible Resume episode button starts playback. Explore labels recommendations by their real ranking context.
@@ -75,9 +74,9 @@ _Last updated: 2026-12-19_
 - V3 uses an isolated Python research workspace with synthetic data. Keep Kotlin statistical ranking authoritative and physical, minified and learned activation gates open.
 - V3 keeps optimized Kotlin statistical ranking. Five host JVMs at 240 rows measured 11.708 ms original, 4.631 optimized and 4.075 hybrid. Native gains fell below 20% and reversed at 5k. Host-only MMR. No learned activation or V4.
 - Velocity V4 keeps statistical Kotlin. Only exact-time repeats may reuse a pipeline checkpoint backed by SQLDelight notifications and current ownership/settings. Rebuild after time or data changes. Retain independent local reading projection. No new JNI or V5.
+- Velocity V5 keeps SQLDelight and Kotlin. One storage snapshot, canonical-only pages when local ID is null, 200-key transaction reads and per-call creator reuse. No new JNI, schema or V6 changes.
 
 ## Notes
-- Velocity V1 baseline e31524955. Domain 74, app measurement 37 and stability 82 passed in overlapping runs. Backend 15 SQLite and 3 isolated PG16 passed. Schema check through 34 exposes #0108. No Rust or device timing. See docs/project-velocity/STAGE_V1_HANDOFF.md.
 - gotcha: rustup 1.99.1 installation reported a self-update chmod error after toolchain install. Verified installed Android std targets separately with rustup target list.
 - New feature: feat(velocity): bound differential execution and keep Kotlin authoritative (V2D) [app/src/main/java/eu/kanade/tachiyomi/velocity/Velocity.kt]
 - New feature: feat(velocity): normalize bounded sparse catalogue vectors in shadow (V2E) [app/src/main/java/eu/kanade/tachiyomi/velocity/SparseWire.kt]
@@ -87,6 +86,7 @@ _Last updated: 2026-12-19_
 - V3 source 563c71d70 signed ARM64 8443. 135 app, 74 domain, 8 comparison, 4 Python and 6 Rust passed. #0114 dispatch fix. Physical JNI, upgrade, minified, #0083, #0084 and #0112 pending. See docs/project-velocity/STAGE_V3_HANDOFF.md.
 - New feature: feat(home): float the centered Cinematic Duality capsule in its existing slot (V4G.1) [app/src/main/java/eu/kanade/tachiyomi/ui/home/HomeScreen.kt]
 - V4 APK 8457 at 49795cb6f verified. App 164, domain 76, comparison 8, Python 8, Rust 6 passed. 40 unified exchanges matched. #0083 failed then passed. #0084, #0112 and physical gates remain. See docs/project-velocity/STAGE_V4_HANDOFF.md.
+- V5 source 018c547e2 signed ARM64 8466 verified. App 234, domain 160, comparison 8, Python 8, Rust 6 and paired event probe passed. All 40 unified cases matched. See docs/project-velocity/STAGE_V5_HANDOFF.md for physical gates, #0083, #0084 and #0112.
 
 ## Key files
 - `app/src/main/java/eu/kanade/presentation/more/PersonalizationSettingsScreen.kt`

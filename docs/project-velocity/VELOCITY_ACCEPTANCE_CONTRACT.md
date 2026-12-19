@@ -40,3 +40,7 @@ Require [shared fixture parity](TASTERANK_CROSS_LANGUAGE_PARITY.md) against curr
 ## V4 refresh and media switching
 
 Distinguish [same-instant hits](TASTEFUSION_INCREMENTAL_ARCHITECTURE.md) from later refreshes, edits and forced builds. Reject stale owner publication, failed-read substitution, partial checkpoints and differential drift. A host pass cannot authorize native acceleration. Verify the [floating selector](../../CINEMATIC_DUALITY_MOTION_SPEC.md) under resize, enlarged fonts, reversal, reduced motion and TalkBack on both phone and rail.
+
+## V5 storage gates
+
+Require ordered history page equality, nullable retained bounds, unchanged import semantics, duplicate replay, late-chunk rollback, profile-scoped observation, strict upgrade parity and reopen integrity. Keep the [host evidence](V5_DATA_INTEGRITY_REPORT.md) separate from physical acceptance. Block release on stale ownership, resurrection or missing checkpoints.
