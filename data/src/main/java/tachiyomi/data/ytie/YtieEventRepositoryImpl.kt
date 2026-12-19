@@ -458,7 +458,12 @@ class YtieEventRepositoryImpl(
         if (limit <= 0) return emptyList()
         val localId = animeKey.takeIf { it.startsWith("local_anime:") }?.substringAfter(':')?.toLongOrNull()
         return handler.awaitList {
-            ytie_behaviouralQueries.getPlaybackSessionPageForAnime(animeKey, localId, limit.toLong(), offset.coerceAtLeast(0).toLong())
+            val start = offset.coerceAtLeast(0).toLong()
+            if (localId == null) {
+                ytie_behaviouralQueries.getCanonicalPage(animeKey, limit.toLong(), start)
+            } else {
+                ytie_behaviouralQueries.getPlaybackSessionPageForAnime(animeKey, localId, limit.toLong(), start)
+            }
         }.map { it.toDomain() }
     }
 

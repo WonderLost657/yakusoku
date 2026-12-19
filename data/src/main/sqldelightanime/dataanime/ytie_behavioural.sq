@@ -343,6 +343,12 @@ SELECT * FROM ytie_playback_sessions
 ORDER BY started_at_utc DESC
 LIMIT :limit OFFSET :offset;
 
+getCanonicalPage:
+SELECT * FROM ytie_playback_sessions
+WHERE canonical_anime_key = :animeKey
+ORDER BY started_at_utc DESC, playback_session_id
+LIMIT :limit OFFSET :offset;
+
 getPlaybackSessionPageForAnime:
 SELECT * FROM ytie_playback_sessions
 WHERE canonical_anime_key = :animeKey OR (canonical_anime_key IS NULL AND local_anime_id = :localId)

@@ -84,8 +84,9 @@ WHERE occurred_at_utc >= :startUtc AND occurred_at_utc < :endUtc AND is_imported
 GROUP BY source_id, event_type;
 
 eventWindow:
-SELECT count(*) AS events, min(occurred_at_utc) AS first_event, max(occurred_at_utc) AS last_event
-FROM ytie_events;
+SELECT (SELECT count(*) FROM ytie_events) AS events,
+       (SELECT min(occurred_at_utc) FROM ytie_events) AS first_event,
+       (SELECT max(occurred_at_utc) FROM ytie_events) AS last_event;
 
 appSessionStarts:
 SELECT count(*) FROM ytie_app_sessions WHERE started_at_utc >= :startUtc AND started_at_utc < :endUtc;
