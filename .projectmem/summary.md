@@ -6,6 +6,9 @@ _Last updated: 2026-12-19_
 **Yakusoku** combines high-performance native streaming, deterministic franchise graph ordering, instant season switching, an intelligent recommendation engine, and a fluid, cinematic Material3 design.
 
 ## Recent issues
+- [OPEN] #0128 V7 :app:processBenchmarkGoogleServices fails. Local Google Services configuration has no client for xyz.jmir.tachiyomi.mi.benchmark. Need authorized isolated benchmark configuration before minified verification. (open)
+- [OPEN] #0127 V7 mixed app host suite Temurin 17.0.14+7 SIGSEGV in libjvm Node::uncast after 218 passes during RecommendationCatalogScaleTest. Investigate JIT and rerun unchanged. (open)
+  - Failed attempt: Temurin 17.0.14 mixed debug run aborted with SIGSEGV on C2 CompilerThread1 compiling Robolectric SQLiteStatement executeUpdateDelete. 218 printed passes, scale test interrupted.
 - [OPEN] #0112 Six unchanged ARM64 ELFs have LOAD alignment below 16 KiB in 8436: archive-jni, ffmpegkit, ffmpegkit_abidetect, imagedecoder, quickjs, sqlite3x. ZIP aligns. Confirm runtime on 16 KiB hardware before release. (open)
 - [OPEN] #0109 MangaLibraryUpdateJob per-title catch(Throwable) includes cancellation in ordinary update failures. Test cancellation before notification or persistence. [app/src/main/java/eu/kanade/tachiyomi/data/library/manga/MangaLibraryUpdateJob.kt:299] (open)
 - [OPEN] #0106 MangaCatalogRepository.fetchDedupedPage returns stale items without status on request failure. Search and section grids cannot announce cached results or retry that page explicitly. (open)
@@ -41,11 +44,7 @@ _Last updated: 2026-12-19_
   - Partial attempt: Compose tests verify 48 dp skip and episodes actions; lock and speed target sizes still need native verification.
 - [OPEN] #0048 Search active-filter chips have 32 dp removal targets [app/src/main/java/eu/kanade/presentation/search/ActiveFiltersRow.kt:65] (open)
   - Partial attempt: Raised active filter chip and Clear all tap targets to 48 dp [app/src/main/java/eu/kanade/presentation/search/ActiveFiltersRow.kt]
-- [OPEN] #0047 Compact Anime Details Row modifier chain is parsed as argument [app/src/main/java/eu/kanade/presentation/entries/anime/components/AnimeInfoHeader.kt:607] (open)
-  - Partial attempt: Combined the compact Details top and bottom padding into the Row modifier argument [app/src/main/java/eu/kanade/presentation/entries/anime/components/AnimeInfoHeader.kt]
-- [OPEN] #0046 Anime Details source row falls below 48 dp touch target [app/src/main/java/eu/kanade/presentation/entries/anime/AnimeScreen.kt:1552] (open)
-  - Partial attempt: Raised Anime Details current-source row hit area to 56 dp [app/src/main/java/eu/kanade/presentation/entries/anime/AnimeScreen.kt]
-- [OPEN] 7 older open issues, by id: #0045, #0044, #0036, #0032, #0027, #0022, #0001 (`get_issue(issue_id)` for details)
+- [OPEN] 9 older open issues, by id: #0047, #0046, #0045, #0044, #0036, #0032, #0027, #0022, #0001 (`get_issue(issue_id)` for details)
 - [DONE] #0126 Journal pool exhaustion propagates SQLAlchemy TimeoutError or becomes 401 during legacy journal authentication (fixed)
 - [DONE] #0125 Legacy SyncService.push_changes uses 407 driver calls for 200 library and 200 progress keys under one lock (fixed)
 - [DONE] #0124 V5 synthetic rollback-journal test locked a reader behind full deletion at 10k rows. Test simultaneous read with bounded write and full deletion recovery separately. (fixed)
@@ -59,8 +58,7 @@ _Last updated: 2026-12-19_
 - ...and 92 older fixed issues not shown (`pjm search`, or `get_issue(issue_id)` via MCP)
 
 ## Decisions
-- ...7 earlier decisions not shown (`pjm search`, or `search_events(query)` via MCP)
-- Stage B maps Cinematic Noir v2 through explicit semantic roles and additive shape tokens; preserve legacy surface aliases to limit broad screen changes.
+- ...8 earlier decisions not shown (`pjm search`, or `search_events(query)` via MCP)
 - Continue Watching card opens Anime Details; visible Resume episode button starts playback. Explore labels recommendations by their real ranking context.
 - Stage E keeps a dedicated bottom playback strip and the existing MPV callback paths. MPV reports HUD video height and buffering. Hidden interactive regions release input while the noninteractive scrim fades. [app/src/main/java/eu/kanade/tachiyomi/ui/player/controls/PlayerControls.kt]
 - M1 uses one Voyager navigator, manga history for Home, local catalogue only. Scope local folder and chapter cache by profile. Milestone 5E loader retired.
@@ -75,9 +73,9 @@ _Last updated: 2026-12-19_
 - Velocity V4 keeps statistical Kotlin. Only exact-time repeats may reuse a pipeline checkpoint backed by SQLDelight notifications and current ownership/settings. Rebuild after time or data changes. Retain independent local reading projection. No new JNI or V5.
 - Velocity V5 keeps SQLDelight and Kotlin. One storage snapshot, canonical-only pages when local ID is null, 200-key transaction reads and per-call creator reuse. No new JNI, schema or V6 changes.
 - V6 retains FastAPI, asyncpg, private journal schema 0003 and V5 APK. Batch owner-scoped legacy reads, group journal keys, skip replay reads and return 503 on pool exhaustion. No native or hosted rollout.
+- V7 retains ordered source/download warmup, drops explicit database lookups, starts widgets in process scope on Default, projects update IDs and draws the tab underline. No profile regeneration, native replacement or Android speed claim without device evidence.
 
 ## Notes
-- New feature: feat(velocity): normalize bounded sparse catalogue vectors in shadow (V2E) [app/src/main/java/eu/kanade/tachiyomi/velocity/SparseWire.kt]
 - gotcha: NDK 27 Linux lldb binary needs bundled Python. Use bin/lldb.sh. LLDB and llvm-addr2line both resolve ARM64 JNI_OnLoad to lib.rs:29.
 - V2 source c0bd7aabc signed ARM64 debug 8436 verified. 22 libs, prior 21 unchanged. 90 app, 65 domain, 4 Rust passed. Sparse L2 240 rows host Kotlin 0.237 ms vs native total 0.567 ms. Keep Kotlin. #0112, #0084, physical and minified acceptance pending. See docs/project-velocity/STAGE_V2_HANDOFF.md.
 - New feature: feat(ytie): replay Kotlin synthetic contracts in Python and compare statistical rankings (V3C) [ytie/catalogue.py]
@@ -87,6 +85,7 @@ _Last updated: 2026-12-19_
 - V5 source 018c547e2 signed ARM64 8466 verified. App 234, domain 160, comparison 8, Python 8, Rust 6 and paired event probe passed. All 40 unified cases matched. See docs/project-velocity/STAGE_V5_HANDOFF.md for physical gates, #0083, #0084 and #0112.
 - gotcha: ASGI middleware switches tasks. Measure pool wait from SQLAlchemy session transaction creation, not a caller task attribute.
 - V6 at 253b36ba2 passed 144 backend tests, two optional Redis skips, 13 Android host tests. Legacy 400 items used 9 calls vs 407. Hot retry tails varied. See docs/project-velocity/STAGE_V6_HANDOFF.md. #0027 open.
+- V7 source 9ef34687c signed ARM64 debug 8482, 22 unchanged libs. OpenJDK 17.0.21 app 311, domain 160, Python 8, Rust 6, 40 unified matched. #0127 Temurin C2, #0128 missing benchmark client, #0084, #0112 and device gates open. docs/project-velocity/STAGE_V7_HANDOFF.md.
 
 ## Key files
 - `app/src/main/java/eu/kanade/presentation/more/PersonalizationSettingsScreen.kt`
@@ -103,9 +102,9 @@ _Last updated: 2026-12-19_
 - `app/src/main/java/eu/kanade/presentation/theme/CinematicTokens.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/ui/player/PlayerViewModel.kt`
 - `app/src/main/java/eu/kanade/presentation/schedule/ScheduleComponents.kt`
+- `app/build.gradle.kts`
 - `app/src/main/java/eu/kanade/presentation/more/settings/screen/account/SettingsAccountScreen.kt`
 - `app/src/main/java/eu/kanade/domain/auth/service/AuthManager.kt`
-- `app/build.gradle.kts`
 - `app/src/main/java/eu/kanade/tachiyomi/data/ytie/YtieBehaviouralEngine.kt`
 - `app/src/main/java/eu/kanade/presentation/more/WatchHistoryScreen.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/data/viewing/ViewingIntelligence.kt`

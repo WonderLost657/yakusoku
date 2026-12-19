@@ -25,3 +25,7 @@
 
 - [x] [V6 local sync verification](../../project-velocity/STAGE_V6_REPORT.md) and V5 APK reconciliation.
 - [ ] Complete physical local acceptance, then obtain separate deployment authorization. Verify hosted pool budget, old-client replay, deletion and two-device restore per the V6 runbook gate.
+
+## Velocity V7
+
+- [ ] Resolve [V7 gates](../../project-velocity/STAGE_V7_HANDOFF.md) before distribution. A signed debug build does not certify minified execution or 16 KiB support.

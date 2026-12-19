@@ -45,3 +45,7 @@ Use [YTIE checklist](../../YTIE_IMPLEMENTATION_CHECKLIST.md), [architecture](../
 ## V5 local storage
 
 [SQLDelight snapshots](DATABASE_QUERY_OPTIMIZATION_REPORT.md) and [transaction-local reads](EVENT_BATCH_PROCESSING_CONTRACT.md) preserve the profile database as sole authority. [Settings observation](CACHE_AND_REACTIVE_FLOW_OPTIMIZATION.md) has composition lifetime. No shared private cache.
+
+## V7 runtime checkpoint
+
+Process scope now starts both widget subscriptions on Default. Each retains update IDs and authenticator state. Main executor preserves source and download order without explicit DB lookups. See [V7 paths](V7_ANDROID_RUNTIME_AUDIT.md).

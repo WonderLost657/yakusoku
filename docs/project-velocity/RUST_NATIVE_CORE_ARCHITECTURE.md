@@ -29,3 +29,7 @@ Keep both implementations through at least two accepted release candidates inclu
 ## V3 boundary
 
 The [host-only diversity example](TASTERANK_CROSS_LANGUAGE_PARITY.md) measures batch selection after Kotlin establishes identity, eligibility and scores. Android protocol v1, registration, cancellation, generation fences and fallback remain unchanged. Never call the example as a device API.
+
+## V7 runtime checkpoint
+
+V7 verifies 16384-byte minimum LOAD and aligned ZIP entries for yakusoku_core in all four debug splits. Keep production disabled. See [runtime limits](ANDROID_JNI_ACCEPTANCE_REPORT.md).

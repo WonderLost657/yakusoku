@@ -103,3 +103,7 @@ Use a disposable profile, authorized test accounts and the ARM64 APK identified 
 6. Repeat on a tablet and with large type, TalkBack, minimal app motion and Android animator scale zero. Verify one selected item, readable labels, reachable rail items, no directional motion when disabled and no focus on outgoing content.
 
 Keep Project Velocity blocked until the user confirms account entry and media switching on their phone.
+
+## Velocity V7
+
+- [ ] Run [V7 device procedure](../../project-velocity/STAGE_V7_HANDOFF.md) with authorized fixtures. Attach redacted startup, scrolling, switching, PSS, 4/16 KiB, JNI, upgrade and shrunk runtime results.

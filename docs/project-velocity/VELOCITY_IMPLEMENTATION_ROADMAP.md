@@ -20,3 +20,7 @@ Each checkpoint starts from a clean recorded baseline. Save the fixture, failing
 |V10 Final Engineering Acceptance|A freeze sources and dependencies. B comprehensive regression, parity, security and upgrades. C signed release candidate and artifact verification. D physical stress, comparative metrics, recommendation review, live recovery and authorized staging/two-device checks.|Record exact SHA, signature, sizes, native symbols, evidence and rollback rehearsal. No release with open blocking gates. Production rollout needs separate authorization.|
 
 Do not add manga cloud sync, learned serving, new collection, ads, downloads or new provider privileges in this programme.
+
+## V7 runtime checkpoint
+
+See [V7 report](STAGE_V7_REPORT.md) for local checkpoints and pending Android gates. [V8 intake](STAGE_V7_HANDOFF.md#v8-intake-only) is planning only.

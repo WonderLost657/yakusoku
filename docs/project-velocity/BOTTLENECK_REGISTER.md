@@ -19,3 +19,7 @@ Do not treat high first-call values as steady state. Wall much greater than thre
 V4 measured the [same-instant fast path](TASTEFUSION_OPTIMIZATION_REPORT.md) separately from reconstruction. Reassess later refreshes, writer occupancy and profile JSON before further numerical acceleration. See [mixed results](V4_PERFORMANCE_COMPARISON.md).
 
 V6 measured and removed legacy per-key reads. [Journal measurements](V6_PERFORMANCE_COMPARISON.md) retain small-batch and contended retry tails as open performance risks.
+
+## V7 runtime checkpoint
+
+[V7](V7_ANDROID_RUNTIME_AUDIT.md) removed explicit main-executor DB warmups and projected widget IDs. Prioritize provider, main executor and first-use SQL tracing before further deferral.

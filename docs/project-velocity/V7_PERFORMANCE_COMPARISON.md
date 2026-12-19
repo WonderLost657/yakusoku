@@ -78,3 +78,14 @@ VELOCITY_BENCH=1 ./gradlew -I /tmp/v7jdk.gradle --offline --max-workers=2 --no-p
   --tests '*AdaptiveNavigationAndLayoutTest' \
   --tests '*MetadataCacheInterceptorVerificationTest' --rerun :macrobenchmark:compileBenchmarkKotlin
 ```
+
+## Independent repeat
+
+After Gradle exited, repeated three fresh JVMs with the same parameters. Thread allocation medians matched the first runs exactly. P95s fell substantially in both variants. Do not pool results across contention states.
+
+|Rows|Predicate|Medians (µs)|P95s (µs)|
+|---:|---|---|---|
+|20|Rebuild both sets|36.61, 30.90, 19.15|138.62, 54.10, 44.69|
+|20|Project once|18.70, 14.62, 8.56|31.71, 21.30, 20.06|
+|500|Rebuild both sets|165.26, 170.23, 167.96|206.34, 199.07, 201.93|
+|500|Project once|83.59, 84.25, 85.27|116.92, 104.51, 108.52|

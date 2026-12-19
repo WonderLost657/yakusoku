@@ -52,3 +52,7 @@ owner isolation, rollback and identical durable replay before comparing
 performance. A retryable 503 must retain local work. Gate rollout on
 physical acceptance, explicit authorization, target-runtime tail latency
 and real two-device recovery. Local throughput cannot close #0027.
+
+## V7 runtime checkpoint
+
+Require [matched device batches](STAGE_V7_HANDOFF.md), usable content, per-state frame and memory evidence, upgrade integrity and shrunk device execution. Separate APK offsets, ELF headers and runtime compatibility. Host tests do not meet physical targets.

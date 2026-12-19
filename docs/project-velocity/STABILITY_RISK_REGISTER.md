@@ -17,3 +17,7 @@ Order reflects consequence and dependencies. [Audit](STABILITY_AUDIT.md) identif
 |Monitor · #0083, #0101 intermittent|Variable host timings and preference observation. No established device defect.|Keep original limits and assertions. Require repeated fresh and mixed runs and trace any failure.|
 
 Historical #0097/#0098 account entry resolved for reported scope. Release-only gates including #0027, #0032, #0085 and #0086 continue in [release issues](../design/cinematic-noir-evolution/RELEASE_ISSUES.md).
+
+## V7 runtime checkpoint
+
+[V7 ANR evidence](STARTUP_ANR_INVESTIGATION.md) leaves #0052 and #0056 open. Separate host JIT failure #0127 from Android incidents. Preserve #0083, #0084 and #0112.

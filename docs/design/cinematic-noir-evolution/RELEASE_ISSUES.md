@@ -123,3 +123,7 @@ The signed debug candidate and exact checks are in the [repair report](../../man
 covers synthetic accounts only. #0032 remains deferred. Recheck same-owner
 retry tails and small pushes before rollout. #0052, #0056, #0083, #0084
 and #0112 remain open.
+
+## Velocity V7
+
+#0052 and #0056 remain untraced on hardware. #0084 reproduced in D8. #0112 affects six libraries in each 64-bit split. #0128 blocks minification pending a benchmark Firebase client. #0127 is a host C2 crash, separate from #0083 latency variation. See [V7 evidence](../../project-velocity/STAGE_V7_REPORT.md).

@@ -129,3 +129,7 @@ Only a stopped API 37 emulator listed. No recovery attempted. Existing `:app:ben
 5. Correlate main and binder threads, scheduler waits, IO, class loading, SQLite, GC, image decode and GPU queues in Perfetto. Compare Studio sampled CPU, heap retained after idle, native allocations, PSS and descriptor counts in separate diagnostic runs. Enable disk/network StrictMode only in diagnostics. Capture ANR stack and blocked owner before retry. Split transport wait, response bytes, JSON decode, transaction, queue delay and worker CPU using local synthetic traces. Do not record URLs, credentials or history. Thermal throttling invalidates matched comparisons, retain the run separately.
 
 [V6 PostgreSQL and ASGI baseline](V6_PERFORMANCE_COMPARISON.md) records both runs and measurement boundaries.
+
+## V7 runtime checkpoint
+
+See [V7 comparison](V7_PERFORMANCE_COMPARISON.md) for host widget allocation replay and unmeasured Android baselines.
