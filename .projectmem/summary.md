@@ -46,6 +46,7 @@ _Last updated: 2026-12-19_
 - [OPEN] #0046 Anime Details source row falls below 48 dp touch target [app/src/main/java/eu/kanade/presentation/entries/anime/AnimeScreen.kt:1552] (open)
   - Partial attempt: Raised Anime Details current-source row hit area to 56 dp [app/src/main/java/eu/kanade/presentation/entries/anime/AnimeScreen.kt]
 - [OPEN] 7 older open issues, by id: #0045, #0044, #0036, #0032, #0027, #0022, #0001 (`get_issue(issue_id)` for details)
+- [DONE] #0125 Legacy SyncService.push_changes uses 407 driver calls for 200 library and 200 progress keys under one lock (fixed)
 - [DONE] #0124 V5 synthetic rollback-journal test locked a reader behind full deletion at 10k rows. Test simultaneous read with bounded write and full deletion recovery separately. (fixed)
 - [DONE] #0123 VelocityIdentityTest cannot import java.lang.management on Android test compile classpath. Use existing reflective host instrumentation. (fixed)
 - [DONE] #0122 MangaExploreModelTest initial request start timed out at line 44 in mixed app suite. Unlike later waits the first wait does not drain the Robolectric main looper. [app/src/test/java/eu/kanade/tachiyomi/ui/discovery/manga/MangaExploreModelTest.kt:44] (fixed)
@@ -55,8 +56,7 @@ _Last updated: 2026-12-19_
 - [DONE] #0118 BehaviourSensePipeline treats failed aggregate/correction reads as empty during forced processing and saves checkpoints before cross-title evidence. Concurrent deletion or consent change can leave obsolete derived rows. [app/src/main/java/eu/kanade/tachiyomi/data/behavioursense/BehaviourSensePipeline.kt:82] (fixed)
 - [DONE] #0117 V4 structured tag replay reports genre relevance 0.78 for rank 27. Row attribute writes bypass dictionary entries. [ytie/content.py] (fixed)
 - [DONE] #0116 Repeat V3 comparison found conflicting overloads from incremental Kotlin test classes after temporary source roots changed. Isolate generated tests and invalidate previous outputs. (fixed)
-- [DONE] #0115 Host-only MMR example failed compile because Rust forbid(unsafe_code) rejects exported JNI no_mangle symbol. (fixed)
-- ...and 90 older fixed issues not shown (`pjm search`, or `get_issue(issue_id)` via MCP)
+- ...and 91 older fixed issues not shown (`pjm search`, or `get_issue(issue_id)` via MCP)
 
 ## Decisions
 - ...6 earlier decisions not shown (`pjm search`, or `search_events(query)` via MCP)
@@ -77,7 +77,6 @@ _Last updated: 2026-12-19_
 - Velocity V5 keeps SQLDelight and Kotlin. One storage snapshot, canonical-only pages when local ID is null, 200-key transaction reads and per-call creator reuse. No new JNI, schema or V6 changes.
 
 ## Notes
-- gotcha: rustup 1.99.1 installation reported a self-update chmod error after toolchain install. Verified installed Android std targets separately with rustup target list.
 - New feature: feat(velocity): bound differential execution and keep Kotlin authoritative (V2D) [app/src/main/java/eu/kanade/tachiyomi/velocity/Velocity.kt]
 - New feature: feat(velocity): normalize bounded sparse catalogue vectors in shadow (V2E) [app/src/main/java/eu/kanade/tachiyomi/velocity/SparseWire.kt]
 - gotcha: NDK 27 Linux lldb binary needs bundled Python. Use bin/lldb.sh. LLDB and llvm-addr2line both resolve ARM64 JNI_OnLoad to lib.rs:29.
@@ -87,6 +86,7 @@ _Last updated: 2026-12-19_
 - New feature: feat(home): float the centered Cinematic Duality capsule in its existing slot (V4G.1) [app/src/main/java/eu/kanade/tachiyomi/ui/home/HomeScreen.kt]
 - V4 APK 8457 at 49795cb6f verified. App 164, domain 76, comparison 8, Python 8, Rust 6 passed. 40 unified exchanges matched. #0083 failed then passed. #0084, #0112 and physical gates remain. See docs/project-velocity/STAGE_V4_HANDOFF.md.
 - V5 source 018c547e2 signed ARM64 8466 verified. App 234, domain 160, comparison 8, Python 8, Rust 6 and paired event probe passed. All 40 unified cases matched. See docs/project-velocity/STAGE_V5_HANDOFF.md for physical gates, #0083, #0084 and #0112.
+- gotcha: ASGI middleware switches tasks. Measure pool wait from SQLAlchemy session transaction creation, not a caller task attribute.
 
 ## Key files
 - `app/src/main/java/eu/kanade/presentation/more/PersonalizationSettingsScreen.kt`
@@ -103,9 +103,9 @@ _Last updated: 2026-12-19_
 - `app/src/main/java/eu/kanade/presentation/theme/CinematicTokens.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/ui/player/PlayerViewModel.kt`
 - `app/src/main/java/eu/kanade/presentation/schedule/ScheduleComponents.kt`
+- `app/src/main/java/eu/kanade/presentation/more/settings/screen/account/SettingsAccountScreen.kt`
 - `app/src/main/java/eu/kanade/domain/auth/service/AuthManager.kt`
 - `app/build.gradle.kts`
-- `app/src/main/java/eu/kanade/presentation/more/settings/screen/account/SettingsAccountScreen.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/data/ytie/YtieBehaviouralEngine.kt`
 - `app/src/main/java/eu/kanade/presentation/more/WatchHistoryScreen.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/data/viewing/ViewingIntelligence.kt`

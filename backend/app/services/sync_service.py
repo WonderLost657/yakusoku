@@ -2,7 +2,8 @@ from datetime import datetime, timezone
 from typing import List, Optional, Tuple
 import uuid
 import hashlib
-from sqlalchemy import func, select, text, union
+from itertools import batched
+from sqlalchemy import func, select, text, tuple_, union
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.sync import (
@@ -92,8 +93,14 @@ class SyncService:
         accepted_pref = False
 
         # 1. Reconcile Library Updates
+        library = {}
+        for keys in batched(dict.fromkeys(item.anime_key for item in request.library_updates), 200):
+            rows = await self.db.scalars(select(AnimeLibraryRecord).where(
+                AnimeLibraryRecord.user_id == user_id, AnimeLibraryRecord.anime_key.in_(keys)
+            ).execution_options(populate_existing=True))
+            library.update((row.anime_key, row) for row in rows)
         for item in request.library_updates:
-            rec = await self.db.get(AnimeLibraryRecord, (user_id, item.anime_key))
+            rec = library.get(item.anime_key)
             if rec is None:
                 rec = AnimeLibraryRecord(
                     user_id=user_id,
@@ -108,6 +115,7 @@ class SyncService:
                     updated_at=now,
                 )
                 self.db.add(rec)
+                library[item.anime_key] = rec
                 accepted_lib += 1
             else:
                 # Conflict resolution: version precedence and explicit user intent
@@ -135,10 +143,16 @@ class SyncService:
                     )
 
         # 2. Reconcile Watch Progress Updates
+        progress = {}
+        pairs = dict.fromkeys((item.anime_key, item.episode_key) for item in request.progress_updates)
+        for keys in batched(pairs, 200):
+            rows = await self.db.scalars(select(WatchProgressRecord).where(
+                WatchProgressRecord.user_id == user_id,
+                tuple_(WatchProgressRecord.anime_key, WatchProgressRecord.episode_key).in_(keys),
+            ).execution_options(populate_existing=True))
+            progress.update(((row.anime_key, row.episode_key), row) for row in rows)
         for item in request.progress_updates:
-            rec = await self.db.get(
-                WatchProgressRecord, (user_id, item.anime_key, item.episode_key)
-            )
+            rec = progress.get((item.anime_key, item.episode_key))
             item_watched_at = as_utc(item.last_watched_at or now)
 
             if rec is None:
@@ -155,6 +169,7 @@ class SyncService:
                     updated_at=now,
                 )
                 self.db.add(rec)
+                progress[item.anime_key, item.episode_key] = rec
                 accepted_prog += 1
             else:
                 # Completion Protection Rule: Do not allow stale incomplete to overwrite completed

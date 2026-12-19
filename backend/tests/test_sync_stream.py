@@ -41,3 +41,33 @@ async def test_existing_reset_rule_rejects_stale_reset_and_accepts_explicit_newe
     assert not page.progress_changes[0].completed
     assert page.progress_changes[0].progress_seconds == 0
     # This checks the existing version/time reset rule, not generation fencing.
+
+
+@pytest.mark.asyncio
+async def test_prefetch_chunks_preserve_owner_pairs_and_repeated_keys(db_session):
+    from sqlalchemy import event
+    engine = db_session.bind.sync_engine
+    reads = []
+
+    def count(conn, cursor, statement, params, context, many):
+        if statement.startswith("SELECT") and any(t in statement for t in ("anime_library", "watch_progress")):
+            reads.append(statement)
+
+    service = SyncService(db_session)
+    a, b = uuid.uuid4(), uuid.uuid4()
+    keys = [str(i) for i in range(201)] + ["0"]
+    request = SyncPushRequest(
+        device_id=uuid.uuid4(), sync_id=uuid.uuid4(),
+        library_updates=[AnimeLibrarySyncItem(anime_key=k) for k in keys],
+        progress_updates=[WatchProgressSyncItem(anime_key=k, episode_key="ep") for k in keys],
+    )
+    await service.push_changes(b, request)
+    event.listen(engine, "before_cursor_execute", count)
+    try:
+        result = await service.push_changes(a, request)
+        assert result.accepted_library_count == result.accepted_progress_count == 202
+        assert len(reads) == 4
+    finally:
+        event.remove(engine, "before_cursor_execute", count)
+    page = await service.pull_changes(a, uuid.uuid4(), 0)
+    assert len(page.library_changes) == len(page.progress_changes) == 201
