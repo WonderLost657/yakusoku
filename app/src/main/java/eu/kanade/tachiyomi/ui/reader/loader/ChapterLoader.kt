@@ -8,11 +8,13 @@ import eu.kanade.tachiyomi.source.online.HttpSource
 import eu.kanade.tachiyomi.ui.reader.model.ReaderChapter
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.sync.withLock
 import mihon.core.archive.archiveReader
 import mihon.core.archive.epubReader
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.util.lang.withIOContext
-import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.entries.manga.model.Manga
 import tachiyomi.domain.source.manga.model.StubMangaSource
 import tachiyomi.i18n.MR
@@ -37,47 +39,40 @@ open class ChapterLoader(
      * Assigns the chapter's page loader and loads the its pages. Returns immediately if the chapter
      * is already loaded.
      */
-    suspend fun loadChapter(chapter: ReaderChapter) {
-        if (chapterIsReady(chapter)) {
-            return
-        }
+    suspend fun loadChapter(chapter: ReaderChapter) = chapter.loadMutex.withLock {
+        if (chapterIsReady(chapter)) return@withLock
 
-        chapter.state = ReaderChapter.State.Loading
         withIOContext {
-            logcat { "Loading pages for ${chapter.chapter.name}" }
+            chapter.state = ReaderChapter.State.Loading
             var loader: PageLoader? = null
             try {
+                val previous = synchronized(chapter) {
+                    chapter.pageLoader.also { chapter.pageLoader = null }
+                }
+                previous?.recycle()
                 loader = getPageLoader(chapter)
-                // A previous attempt may have failed after assignment. Recycle it before replacing
-                // so its HTTP scope and archive handles are not leaked.
-                chapter.pageLoader?.takeIf { it !== loader }?.recycle()
-                chapter.pageLoader = loader
-
                 val pages = loader.getPages()
                     .onEach { it.chapter = chapter }
                 if (pages.isEmpty()) {
                     throw Exception(context.stringResource(MR.strings.page_list_empty_error))
                 }
 
-                // If the chapter is partially read, set the starting page to the last the user read
-                // otherwise use the requested page, clamped safely to valid page bounds.
-                if (!chapter.chapter.read || readerPreferences.preserveReadingPosition().get()) {
-                    chapter.requestedPage = chapter.chapter.last_page_read.coerceIn(0, pages.lastIndex)
+                currentCoroutineContext().ensureActive()
+                val requested = if (!chapter.chapter.read || readerPreferences.preserveReadingPosition().get()) {
+                    chapter.chapter.last_page_read
                 } else {
-                    chapter.requestedPage = chapter.requestedPage.coerceIn(0, pages.lastIndex)
+                    chapter.requestedPage
                 }
-
-                chapter.state = ReaderChapter.State.Loaded(pages)
+                synchronized(chapter) {
+                    if (chapter.state != ReaderChapter.State.Loading) throw CancellationException("Chapter released")
+                    chapter.requestedPage = requested.coerceIn(0, pages.lastIndex)
+                    chapter.pageLoader = loader
+                    chapter.state = ReaderChapter.State.Loaded(pages)
+                }
             } catch (e: Throwable) {
-                // Do not leave a half-initialized loader assigned to the chapter. If obtaining the
-                // new loader failed too, the stale loader from an earlier attempt is still cleared.
-                val failedLoader = loader ?: chapter.pageLoader
-                chapter.pageLoader = null
-                failedLoader?.recycle()
-                // Cancellation is not a chapter failure; let the caller's generation fence decide.
-                if (e !is CancellationException) {
-                    chapter.state = ReaderChapter.State.Error(e)
-                }
+                val next = if (e is CancellationException) ReaderChapter.State.Wait else ReaderChapter.State.Error(e)
+                chapter.stateFlow.compareAndSet(ReaderChapter.State.Loading, next)
+                loader?.recycle()
                 throw e
             }
         }

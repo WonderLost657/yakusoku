@@ -49,6 +49,8 @@ import eu.kanade.tachiyomi.ui.reader.setting.ReadingMode
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -422,7 +424,23 @@ class MangaReaderStageM3Test {
         }
         assertTrue(cancelledLoader.isRecycled)
         assertNull(cancelledChapter.pageLoader)
-        assertTrue(cancelledChapter.state is ReaderChapter.State.Loading)
+        assertTrue(cancelledChapter.state is ReaderChapter.State.Wait)
+
+        val started = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        val retry = RecordingPageLoader {
+            started.complete(Unit)
+            release.await()
+            listOf(ReaderPage(0))
+        }
+        queuedLoaders.add(retry)
+        val loads = List(32) { async { chapterLoader.loadChapter(cancelledChapter) } }
+        started.await()
+        release.complete(Unit)
+        loads.forEach { it.await() }
+        org.junit.Assert.assertSame(retry, cancelledChapter.pageLoader)
+        assertFalse(retry.isRecycled)
+        assertTrue(cancelledChapter.state is ReaderChapter.State.Loaded)
     }
 
     @Test

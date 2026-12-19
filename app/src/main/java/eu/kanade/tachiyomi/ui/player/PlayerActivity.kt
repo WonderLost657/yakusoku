@@ -530,9 +530,8 @@ class PlayerActivity : BaseActivity() {
 
         // Copy over the bridge file
         val luaFile = scriptsDir()?.createFile("aniyomi.lua")
-        val luaBridge = assets.open("aniyomi.lua")
         luaFile?.openOutputStream()?.bufferedWriter()?.use { scriptLua ->
-            luaBridge.bufferedReader().use { scriptLua.write(it.readText()) }
+            assets.open("aniyomi.lua").bufferedReader().use { scriptLua.write(it.readText()) }
         }
     }
 
@@ -575,10 +574,12 @@ class PlayerActivity : BaseActivity() {
                 }
             }
 
-            if (isDestroyed || player.isExiting) return@launchIO
             fontsDirectory.filePath?.let { path ->
-                MPVLib.setPropertyString("sub-fonts-dir", path)
-                MPVLib.setPropertyString("osd-fonts-dir", path)
+                withUIContext {
+                    if (isDestroyed || player.isExiting) return@withUIContext
+                    MPVLib.setPropertyString("sub-fonts-dir", path)
+                    MPVLib.setPropertyString("osd-fonts-dir", path)
+                }
             }
         }
     }
@@ -627,9 +628,10 @@ class PlayerActivity : BaseActivity() {
                 it.write(customButtonsContent)
             }
 
-            if (isDestroyed || player.isExiting) return@launchIO
-            file?.let {
-                MPVLib.command(arrayOf("load-script", it.filePath))
+            file?.filePath?.let { path ->
+                withUIContext {
+                    if (!isDestroyed && !player.isExiting) MPVLib.command(arrayOf("load-script", path))
+                }
             }
         }
     }
