@@ -53,6 +53,7 @@ import eu.kanade.tachiyomi.util.system.animatorDurationScale
 import eu.kanade.tachiyomi.util.system.cancelNotification
 import eu.kanade.tachiyomi.util.system.notify
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import logcat.AndroidLogcatLogger
@@ -178,13 +179,10 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
 
         setAppCompatDelegateThemeMode(Injekt.get<UiPreferences>().themeMode().get())
 
-        // Updates widget update
-        with(MangaWidgetManager(Injekt.get(), Injekt.get())) {
-            init(scope)
-        }
-
-        with(AnimeWidgetManager(Injekt.get(), Injekt.get())) {
-            init(scope)
+        // Widget subscriptions do not gate the first activity or migrations.
+        scope.launch(Dispatchers.Default) {
+            with(MangaWidgetManager(Injekt.get(), Injekt.get())) { init(scope) }
+            with(AnimeWidgetManager(Injekt.get(), Injekt.get())) { init(scope) }
         }
 
         runCatching {
