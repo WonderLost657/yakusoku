@@ -11,6 +11,7 @@ RecommendationCatalogScaleTest generates deterministic rows by index, starts wit
 |After assembly 1|32.320|35.536|51.266|113.637|
 |After assembly 2|39.775|30.357|53.222|33.630|
 |After assembly 3|36.324|36.746|57.870|51.148|
+|Final mixed Gradle selection|124.657|104.833|155.270|Unrecorded|
 
 For independent runs use the debug Gradle worker classpath, a new Java process with -ea -Xmx512m -Xlog:gc per run, construct RecommendationCatalogScaleTest and invoke its sole public method beginning LATENCY BENCHMARK by reflection. This executes its assertions outside JUnit scheduling. A separate earlier Gradle isolation attempt stopped logging during compilation and supplied no timing. Mixed runs use [normal Gradle filters](V8_REGRESSION_REPORT.md), no parallel projects, two workers, one observed test JVM. The first mixed run shared a build with packaging. During the loaded single-method run the four-CPU host showed roughly 69% CPU pressure over ten seconds. Pause maxima cover entire JVMs, not individual timing samples.
 
