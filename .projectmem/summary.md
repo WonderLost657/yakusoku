@@ -6,6 +6,7 @@ _Last updated: 2026-12-19_
 **Yakusoku** combines high-performance native streaming, deterministic franchise graph ordering, instant season switching, an intelligent recommendation engine, and a fluid, cinematic Material3 design.
 
 ## Recent issues
+- [OPEN] #0132 V9 audit found YtiePreferences.enabled defaults true and legacy onboarding leads with tracker and repository setup. Verify fresh opt-out and upgrade isolation. (open)
 - [OPEN] #0128 V7 :app:processBenchmarkGoogleServices fails. Local Google Services configuration has no client for xyz.jmir.tachiyomi.mi.benchmark. Need authorized isolated benchmark configuration before minified verification. (open)
   - Failed attempt: V8 bc1e47569 offline benchmark assembly failed before shrinking. No matching client for xyz.jmir.tachiyomi.mi.benchmark.
 - [OPEN] #0127 V7 mixed app host suite Temurin 17.0.14+7 SIGSEGV in libjvm Node::uncast after 218 passes during RecommendationCatalogScaleTest. Investigate JIT and rerun unchanged. (open)
@@ -45,9 +46,7 @@ _Last updated: 2026-12-19_
   - Partial attempt: Compose tests verify 48 dp skip and episodes actions; lock and speed target sizes still need native verification.
 - [OPEN] #0048 Search active-filter chips have 32 dp removal targets [app/src/main/java/eu/kanade/presentation/search/ActiveFiltersRow.kt:65] (open)
   - Partial attempt: Raised active filter chip and Clear all tap targets to 48 dp [app/src/main/java/eu/kanade/presentation/search/ActiveFiltersRow.kt]
-- [OPEN] #0047 Compact Anime Details Row modifier chain is parsed as argument [app/src/main/java/eu/kanade/presentation/entries/anime/components/AnimeInfoHeader.kt:607] (open)
-  - Partial attempt: Combined the compact Details top and bottom padding into the Row modifier argument [app/src/main/java/eu/kanade/presentation/entries/anime/components/AnimeInfoHeader.kt]
-- [OPEN] 8 older open issues, by id: #0046, #0045, #0044, #0036, #0032, #0027, #0022, #0001 (`get_issue(issue_id)` for details)
+- [OPEN] 9 older open issues, by id: #0047, #0046, #0045, #0044, #0036, #0032, #0027, #0022, #0001 (`get_issue(issue_id)` for details)
 - [DONE] #0131 MetadataCacheInterceptor stale lookup catches Exception and replaces cancellation with initial IOException. Restrict fallback handling to IO failures. [core/common/src/main/java/eu/kanade/tachiyomi/network/interceptor/MetadataCacheInterceptor.kt:82] (fixed)
 - [DONE] #0130 V8D cancelled chapter remains Loading, blocking preload. Overlapping loads can recycle each other before completion. [app/src/main/java/eu/kanade/tachiyomi/ui/reader/loader/ChapterLoader.kt:45] (fixed)
 - [DONE] #0129 ChapterLoader leaves failed loaders assigned, then retry replaces them without recycling HTTP scope or archive. Cancellation can publish Error. [app/src/main/java/eu/kanade/tachiyomi/ui/reader/loader/ChapterLoader.kt:66] (fixed)
@@ -105,9 +104,9 @@ _Last updated: 2026-12-19_
 - `app/src/main/java/eu/kanade/presentation/theme/CinematicTokens.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/ui/player/PlayerViewModel.kt`
 - `app/src/main/java/eu/kanade/presentation/schedule/ScheduleComponents.kt`
-- `app/build.gradle.kts`
-- `app/src/main/java/eu/kanade/domain/auth/service/AuthManager.kt`
 - `app/src/main/java/eu/kanade/presentation/more/settings/screen/account/SettingsAccountScreen.kt`
+- `app/src/main/java/eu/kanade/domain/auth/service/AuthManager.kt`
+- `app/build.gradle.kts`
 - `app/src/main/java/eu/kanade/tachiyomi/data/ytie/YtieBehaviouralEngine.kt`
 - `app/src/main/java/eu/kanade/presentation/more/WatchHistoryScreen.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/data/viewing/ViewingIntelligence.kt`
