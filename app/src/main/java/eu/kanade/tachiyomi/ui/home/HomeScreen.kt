@@ -90,7 +90,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
@@ -492,10 +491,19 @@ object HomeScreen : Screen() {
                         ) {
                             Box(
                                 Modifier
-                                    .width(indicatorWidth)
+                                    .width(48.dp)
                                     .height(2.dp)
-                                    .clip(CinematicTokens.ShapeXSmall)
-                                    .background(if (selected) CinematicTokens.AccentGold else Color.Transparent),
+                                    .drawBehind {
+                                        if (selected) {
+                                            val width = indicatorWidth.roundToPx().toFloat().coerceIn(0f, size.width)
+                                            drawRoundRect(
+                                                CinematicTokens.AccentGold,
+                                                Offset((size.width - width) / 2, 0f),
+                                                Size(width, size.height),
+                                                CornerRadius(minOf(width, size.height) / 2),
+                                            )
+                                        }
+                                    },
                             )
                             Spacer(Modifier.height(2.dp))
                             CompositionLocalProvider(LocalContentColor provides active) { MediaArtwork(tab, media) { NavigationIconItem(it) } }
