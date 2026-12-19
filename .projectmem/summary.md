@@ -6,14 +6,11 @@ _Last updated: 2026-12-19_
 **Yakusoku** combines high-performance native streaming, deterministic franchise graph ordering, instant season switching, an intelligent recommendation engine, and a fluid, cinematic Material3 design.
 
 ## Recent issues
-- [OPEN] #0129 ChapterLoader leaves failed loaders assigned, then retry replaces them without recycling HTTP scope or archive. Cancellation can publish Error. [app/src/main/java/eu/kanade/tachiyomi/ui/reader/loader/ChapterLoader.kt:66] (open)
 - [OPEN] #0128 V7 :app:processBenchmarkGoogleServices fails. Local Google Services configuration has no client for xyz.jmir.tachiyomi.mi.benchmark. Need authorized isolated benchmark configuration before minified verification. (open)
   - Failed attempt: V8 bc1e47569 offline benchmark assembly failed before shrinking. No matching client for xyz.jmir.tachiyomi.mi.benchmark.
 - [OPEN] #0127 V7 mixed app host suite Temurin 17.0.14+7 SIGSEGV in libjvm Node::uncast after 218 passes during RecommendationCatalogScaleTest. Investigate JIT and rerun unchanged. (open)
   - Failed attempt: Temurin 17.0.14 mixed debug run aborted with SIGSEGV on C2 CompilerThread1 compiling Robolectric SQLiteStatement executeUpdateDelete. 218 printed passes, scale test interrupted.
 - [OPEN] #0112 Six unchanged ARM64 ELFs have LOAD alignment below 16 KiB in 8436: archive-jni, ffmpegkit, ffmpegkit_abidetect, imagedecoder, quickjs, sqlite3x. ZIP aligns. Confirm runtime on 16 KiB hardware before release. (open)
-- [OPEN] #0109 MangaLibraryUpdateJob per-title catch(Throwable) includes cancellation in ordinary update failures. Test cancellation before notification or persistence. [app/src/main/java/eu/kanade/tachiyomi/data/library/manga/MangaLibraryUpdateJob.kt:299] (open)
-  - Partial attempt: Guard four title/metadata workers and outer result mapping against cancellation, including stopped transports. Host verification pending.
 - [OPEN] #0106 MangaCatalogRepository.fetchDedupedPage returns stale items without status on request failure. Search and section grids cannot announce cached results or retry that page explicitly. (open)
 - [OPEN] #0105 MangaExploreModel computes more from filtered list size. A full page shortened by safety or region filtering can hide later safe pages. Verify with synthetic pageInfo. [app/src/main/java/eu/kanade/tachiyomi/ui/discovery/manga/MangaExplore.kt:136] (open)
 - [OPEN] #0104 CatalogueDetails withTimeoutOrNull(8000) treats source timeout as no match. Distinguish timeout in V9 without changing matching rules. [app/src/main/java/eu/kanade/tachiyomi/ui/discovery/manga/CatalogueDetails.kt:175] (open)
@@ -46,6 +43,8 @@ _Last updated: 2026-12-19_
   - Partial attempt: Set 48 dp minimum height on lock, speed, skip and episode actions; compile and native verification pending.
   - Partial attempt: Compose tests verify 48 dp skip and episodes actions; lock and speed target sizes still need native verification.
 - [OPEN] 10 older open issues, by id: #0048, #0047, #0046, #0045, #0044, #0036, #0032, #0027, #0022, #0001 (`get_issue(issue_id)` for details)
+- [DONE] #0129 ChapterLoader leaves failed loaders assigned, then retry replaces them without recycling HTTP scope or archive. Cancellation can publish Error. (fixed; device reader teardown separate)
+- [DONE] #0109 MangaLibraryUpdateJob per-title catch(Throwable) includes cancellation in ordinary update failures. Test cancellation before notification or persistence. (fixed; WorkManager delivery device gate separate)
 - [DONE] #0126 Journal pool exhaustion propagates SQLAlchemy TimeoutError or becomes 401 during legacy journal authentication (fixed)
 - [DONE] #0125 Legacy SyncService.push_changes uses 407 driver calls for 200 library and 200 progress keys under one lock (fixed)
 - [DONE] #0124 V5 synthetic rollback-journal test locked a reader behind full deletion at 10k rows. Test simultaneous read with bounded write and full deletion recovery separately. (fixed)
@@ -87,6 +86,7 @@ _Last updated: 2026-12-19_
 - gotcha: ASGI middleware switches tasks. Measure pool wait from SQLAlchemy session transaction creation, not a caller task attribute.
 - V6 at 253b36ba2 passed 144 backend tests, two optional Redis skips, 13 Android host tests. Legacy 400 items used 9 calls vs 407. Hot retry tails varied. See docs/project-velocity/STAGE_V6_HANDOFF.md. #0027 open.
 - V7 source 9ef34687c signed ARM64 debug 8482, 22 unchanged libs. OpenJDK 17.0.21 app 311, domain 160, Python 8, Rust 6, 40 unified matched. #0127 Temurin C2, #0128 missing benchmark client, #0084, #0112 and device gates open. docs/project-velocity/STAGE_V7_HANDOFF.md.
+- V8 in progress on main above 9ef34687c with no push, no APK rebuild yet: V8A triage, V8B startup decision, V8C update cancellation fix, V8D player stream/lifecycle and ChapterLoader recycling fix. #0102 remains open for device FD/late-callback verification; #0128, #0112 and #0084 open. See docs/project-velocity/PLAYER_AND_READER_STABILITY_REPORT.md and V8_STABILITY_TRIAGE.md.
 
 ## Key files
 - `app/src/main/java/eu/kanade/presentation/more/PersonalizationSettingsScreen.kt`

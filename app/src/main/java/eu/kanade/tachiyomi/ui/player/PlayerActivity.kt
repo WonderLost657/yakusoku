@@ -85,8 +85,6 @@ import eu.kanade.tachiyomi.util.system.powerManager
 import eu.kanade.tachiyomi.util.system.toShareIntent
 import eu.kanade.tachiyomi.util.system.toast
 import `is`.xyz.mpv.MPVLib
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
@@ -514,21 +512,18 @@ class PlayerActivity : BaseActivity() {
         // Then, copy the user files from the Aniyomi directory
         if (advancedPlayerPreferences.mpvUserFiles().get()) {
             storageManager.getScriptsDirectory()?.listFiles()?.forEach { file ->
-                val outFile = scriptsDir()?.createFile(file.name)
-                outFile?.let {
-                    file.openInputStream().copyTo(it.openOutputStream())
+                scriptsDir()?.createFile(file.name)?.let { outFile ->
+                    copyUniFileContents(file, outFile)
                 }
             }
             storageManager.getScriptOptsDirectory()?.listFiles()?.forEach { file ->
-                val outFile = scriptOptsDir()?.createFile(file.name)
-                outFile?.let {
-                    file.openInputStream().copyTo(it.openOutputStream())
+                scriptOptsDir()?.createFile(file.name)?.let { outFile ->
+                    copyUniFileContents(file, outFile)
                 }
             }
             storageManager.getShadersDirectory()?.listFiles()?.forEach { file ->
-                val outFile = shadersDir()?.createFile(file.name)
-                outFile?.let {
-                    file.openInputStream().copyTo(it.openOutputStream())
+                shadersDir()?.createFile(file.name)?.let { outFile ->
+                    copyUniFileContents(file, outFile)
                 }
             }
         }
@@ -571,28 +566,31 @@ class PlayerActivity : BaseActivity() {
     private fun copyFontsDirectory(mpvDir: UniFile) {
         // TODO: I think this is a bad hack.
         //  We need to find a way to let MPV directly access our fonts directory.
-        CoroutineScope(Dispatchers.IO).launchIO {
-            val fontsDirectory = mpvDir.createDirectory(MPV_FONTS_DIR)!!
+        lifecycleScope.launchIO {
+            val fontsDirectory = mpvDir.createDirectory(MPV_FONTS_DIR) ?: return@launchIO
 
             storageManager.getFontsDirectory()?.listFiles()?.forEach { font ->
-                val outFile = fontsDirectory.createFile(font.name)
-                outFile?.let {
-                    font.openInputStream().copyTo(it.openOutputStream())
+                fontsDirectory.createFile(font.name)?.let { outFile ->
+                    copyUniFileContents(font, outFile)
                 }
             }
 
-            MPVLib.setPropertyString("sub-fonts-dir", fontsDirectory.filePath!!)
-            MPVLib.setPropertyString("osd-fonts-dir", fontsDirectory.filePath!!)
+            if (isDestroyed || player.isExiting) return@launchIO
+            fontsDirectory.filePath?.let { path ->
+                MPVLib.setPropertyString("sub-fonts-dir", path)
+                MPVLib.setPropertyString("osd-fonts-dir", path)
+            }
         }
     }
 
     fun setupCustomButtons(buttons: List<CustomButton>) {
-        CoroutineScope(Dispatchers.IO).launchIO {
+        lifecycleScope.launchIO {
             val scriptsDir = {
                 UniFile.fromFile(applicationContext.filesDir)
                     ?.createDirectory(MPV_DIR)
                     ?.createDirectory(MPV_SCRIPTS_DIR)
             }
+            val scriptsPath = scriptsDir()?.filePath ?: return@launchIO
 
             val primaryButtonId = viewModel.primaryButton.value?.id ?: 0L
 
@@ -601,7 +599,7 @@ class PlayerActivity : BaseActivity() {
                     """
                         local lua_modules = mp.find_config_file('scripts')
                         if lua_modules then
-                            package.path = package.path .. ';' .. lua_modules .. '/?.lua;' .. lua_modules .. '/?/init.lua;' .. '${scriptsDir()!!.filePath}' .. '/?.lua'
+                            package.path = package.path .. ';' .. lua_modules .. '/?.lua;' .. lua_modules .. '/?/init.lua;' .. '$scriptsPath' .. '/?.lua'
                         end
                         local aniyomi = require 'aniyomi'
                     """.trimIndent(),
@@ -629,6 +627,7 @@ class PlayerActivity : BaseActivity() {
                 it.write(customButtonsContent)
             }
 
+            if (isDestroyed || player.isExiting) return@launchIO
             file?.let {
                 MPVLib.command(arrayOf("load-script", it.filePath))
             }

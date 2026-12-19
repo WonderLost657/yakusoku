@@ -4,10 +4,10 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.IOException
-import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
 
 class UpdateFailureTest {
     @Test fun stoppedTransportsNeverReportTitleFailures() = runTest {
@@ -18,7 +18,13 @@ class UpdateFailureTest {
                 IOException().checkUpdateCancellation()
                 reported++
             }.join()
-            assertFailsWith<CancellationException> { CancellationException().checkUpdateCancellation() }
+            var cancelled = false
+            try {
+                CancellationException().checkUpdateCancellation()
+            } catch (e: CancellationException) {
+                cancelled = true
+            }
+            assertTrue(cancelled)
             IOException().checkUpdateCancellation()
             reported++
         }

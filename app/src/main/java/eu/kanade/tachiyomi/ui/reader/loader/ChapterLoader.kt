@@ -7,6 +7,7 @@ import eu.kanade.tachiyomi.source.MangaSource
 import eu.kanade.tachiyomi.source.online.HttpSource
 import eu.kanade.tachiyomi.ui.reader.model.ReaderChapter
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences
+import kotlinx.coroutines.CancellationException
 import mihon.core.archive.archiveReader
 import mihon.core.archive.epubReader
 import tachiyomi.core.common.i18n.stringResource
@@ -23,7 +24,7 @@ import uy.kohesive.injekt.api.get
 /**
  * Loader used to retrieve the [PageLoader] for a given chapter.
  */
-class ChapterLoader(
+open class ChapterLoader(
     private val context: Context,
     private val downloadManager: MangaDownloadManager,
     private val downloadProvider: MangaDownloadProvider,
@@ -44,8 +45,12 @@ class ChapterLoader(
         chapter.state = ReaderChapter.State.Loading
         withIOContext {
             logcat { "Loading pages for ${chapter.chapter.name}" }
+            var loader: PageLoader? = null
             try {
-                val loader = getPageLoader(chapter)
+                loader = getPageLoader(chapter)
+                // A previous attempt may have failed after assignment. Recycle it before replacing
+                // so its HTTP scope and archive handles are not leaked.
+                chapter.pageLoader?.takeIf { it !== loader }?.recycle()
                 chapter.pageLoader = loader
 
                 val pages = loader.getPages()
@@ -64,7 +69,15 @@ class ChapterLoader(
 
                 chapter.state = ReaderChapter.State.Loaded(pages)
             } catch (e: Throwable) {
-                chapter.state = ReaderChapter.State.Error(e)
+                // Do not leave a half-initialized loader assigned to the chapter. If obtaining the
+                // new loader failed too, the stale loader from an earlier attempt is still cleared.
+                val failedLoader = loader ?: chapter.pageLoader
+                chapter.pageLoader = null
+                failedLoader?.recycle()
+                // Cancellation is not a chapter failure; let the caller's generation fence decide.
+                if (e !is CancellationException) {
+                    chapter.state = ReaderChapter.State.Error(e)
+                }
                 throw e
             }
         }
@@ -80,7 +93,7 @@ class ChapterLoader(
     /**
      * Returns the page loader to use for this [chapter].
      */
-    private fun getPageLoader(chapter: ReaderChapter): PageLoader {
+    protected open fun getPageLoader(chapter: ReaderChapter): PageLoader {
         val dbChapter = chapter.chapter
         val isDownloaded = downloadManager.isChapterDownloaded(
             dbChapter.name,

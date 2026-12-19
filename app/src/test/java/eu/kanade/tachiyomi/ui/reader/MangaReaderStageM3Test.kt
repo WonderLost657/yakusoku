@@ -40,6 +40,7 @@ import eu.kanade.tachiyomi.data.saver.ImageSaver
 import eu.kanade.tachiyomi.source.model.Page
 import eu.kanade.tachiyomi.ui.reader.loader.ChapterLoader
 import eu.kanade.tachiyomi.ui.reader.loader.DirectoryPageLoader
+import eu.kanade.tachiyomi.ui.reader.loader.PageLoader
 import eu.kanade.tachiyomi.ui.reader.model.ReaderChapter
 import eu.kanade.tachiyomi.ui.reader.model.ReaderPage
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences
@@ -47,6 +48,7 @@ import eu.kanade.tachiyomi.ui.reader.setting.ReaderSettingsScreenModel
 import eu.kanade.tachiyomi.ui.reader.setting.ReadingMode
 import io.mockk.every
 import io.mockk.mockk
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -88,6 +90,7 @@ import tachiyomi.source.local.io.manga.LocalMangaSourceFileSystem
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileNotFoundException
+import java.io.IOException
 import java.net.UnknownHostException
 
 @ConscryptMode(ConscryptMode.Mode.OFF)
@@ -345,6 +348,84 @@ class MangaReaderStageM3Test {
     }
 
     @Test
+    fun chapterLoaderRecyclesFailedAndReplacedLoadersAndKeepsCancellationOutOfErrorState() = runBlocking {
+        val store = InMemoryPreferenceStore()
+        val domainManga = Manga.create().copy(id = 9L, source = 1L, title = "Chapter Loader")
+        val queuedLoaders = ArrayDeque<PageLoader>()
+        val chapterLoader = object : ChapterLoader(
+            context = context,
+            downloadManager = mockk(relaxed = true),
+            downloadProvider = mockk(relaxed = true),
+            manga = domainManga,
+            source = mockk(relaxed = true),
+            readerPreferences = ReaderPreferences(store),
+        ) {
+            override fun getPageLoader(chapter: ReaderChapter): PageLoader = queuedLoaders.removeFirst()
+        }
+
+        fun chapter(id: Long) = ReaderChapter(
+            eu.kanade.tachiyomi.data.database.models.manga.ChapterImpl().apply {
+                this.id = id
+                manga_id = 9L
+                name = "Ch 1"
+                url = "/ch/1"
+            },
+        )
+
+        // A failed load must not leave its half-initialized loader assigned or unrecycled.
+        val failedLoader = RecordingPageLoader { throw IOException("source error") }
+        queuedLoaders.add(failedLoader)
+        val failedChapter = chapter(1L)
+        try {
+            chapterLoader.loadChapter(failedChapter)
+            org.junit.Assert.fail("Expected chapter load to fail")
+        } catch (e: IOException) {
+            assertEquals("source error", e.message)
+        }
+        assertTrue(failedLoader.isRecycled)
+        assertNull(failedChapter.pageLoader)
+        assertTrue(failedChapter.state is ReaderChapter.State.Error)
+
+        // If obtaining the next loader fails, the stale loader is still cleared and recycled.
+        val staleLoaderOnLookupFailure = RecordingPageLoader { listOf(ReaderPage(0)) }
+        val lookupFailureChapter = chapter(4L).apply { pageLoader = staleLoaderOnLookupFailure }
+        try {
+            chapterLoader.loadChapter(lookupFailureChapter)
+            org.junit.Assert.fail("Expected loader lookup failure")
+        } catch (e: NoSuchElementException) {
+            // Expected: the queued loader source is empty.
+        }
+        assertTrue(staleLoaderOnLookupFailure.isRecycled)
+        assertNull(lookupFailureChapter.pageLoader)
+        assertTrue(lookupFailureChapter.state is ReaderChapter.State.Error)
+
+        // Replacing a pre-existing loader must recycle it before assigning the new one.
+        val staleLoader = RecordingPageLoader { listOf(ReaderPage(0)) }
+        val replacementLoader = RecordingPageLoader { listOf(ReaderPage(0)) }
+        val replacingChapter = chapter(2L).apply { pageLoader = staleLoader }
+        queuedLoaders.add(replacementLoader)
+        chapterLoader.loadChapter(replacingChapter)
+        assertTrue(staleLoader.isRecycled)
+        assertFalse(replacementLoader.isRecycled)
+        org.junit.Assert.assertSame(replacementLoader, replacingChapter.pageLoader)
+        assertTrue(replacingChapter.state is ReaderChapter.State.Loaded)
+
+        // Cancellation is not a chapter error and still releases the loader.
+        val cancelledLoader = RecordingPageLoader { throw CancellationException("cancelled") }
+        queuedLoaders.add(cancelledLoader)
+        val cancelledChapter = chapter(3L)
+        try {
+            chapterLoader.loadChapter(cancelledChapter)
+            org.junit.Assert.fail("Expected cancellation")
+        } catch (e: CancellationException) {
+            assertEquals("cancelled", e.message)
+        }
+        assertTrue(cancelledLoader.isRecycled)
+        assertNull(cancelledChapter.pageLoader)
+        assertTrue(cancelledChapter.state is ReaderChapter.State.Loading)
+    }
+
+    @Test
     fun progressPersistenceRespectsIncognitoCompletionAndErrorClassification() = runBlocking {
         val db = openDb("vm_progress.db")
         db.await(inTransaction = true) {
@@ -442,5 +523,13 @@ class MangaReaderStageM3Test {
 
     private object SourcePreferencesStub {
         fun prefs(store: InMemoryPreferenceStore) = eu.kanade.domain.source.service.SourcePreferences(store)
+    }
+
+    private class RecordingPageLoader(
+        private val pages: suspend () -> List<ReaderPage>,
+    ) : PageLoader() {
+        override var isLocal: Boolean = true
+
+        override suspend fun getPages(): List<ReaderPage> = pages()
     }
 }
