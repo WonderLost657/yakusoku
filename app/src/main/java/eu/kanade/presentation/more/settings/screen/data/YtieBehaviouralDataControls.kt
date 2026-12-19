@@ -75,7 +75,7 @@ fun getYtieBehaviouralGroup(): Preference.PreferenceGroup {
 
     val enabled by ytiePreferences.enabled().collectPrefAsState()
     var refreshSema by remember { mutableIntStateOf(0) }
-    val stats by ytieRepository.subscribeStorageStats().collectAsState(initial = null)
+    val stats by remember(ytieRepository) { ytieRepository.subscribeStorageStats() }.collectAsState(initial = null)
     var showClearAllDialog by remember { mutableStateOf(false) }
     var showSelectiveDeleteDialog by remember { mutableStateOf(false) }
     var animeTargets by remember { mutableStateOf<List<YtieAnimeTargetItem>>(emptyList()) }

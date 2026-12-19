@@ -6,7 +6,7 @@ import dataanime.Ytie_episode_timelines
 import dataanime.Ytie_events
 import dataanime.Ytie_playback_sessions
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonPrimitive
@@ -525,8 +525,8 @@ class YtieEventRepositoryImpl(
     )
 
     override fun subscribeStorageStats(): Flow<YtieStorageStats> {
-        return handler.subscribeToOne { ytie_behaviouralQueries.countEvents() }
-            .map { getStorageStats() }
+        return handler.subscribeToOne { ytie_behaviouralQueries.storageSnapshot(::storageStats) }
+            .distinctUntilChanged()
     }
 
     override suspend fun buildExportDocument(deviceId: String): YtieExportDocument {
