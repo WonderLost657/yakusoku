@@ -1,6 +1,6 @@
 # Native inventory for 9ef34687c
 
-Owners identified by matching jni entries in cached AARs to packaged filenames. Coordinates identify distribution artifacts. Preserve bundled notices and review underlying sources before redistribution. These are review flags, not a complete legal clearance. See [replacement status](ANDROID_16K_COMPATIBILITY_REPORT.md).
+All 88 split libraries matched the universal APK byte for byte. All 84 third-party entries matched cached AAR bytes directly or after NDK 27.1.12297006 llvm-strip --strip-unneeded. The other four are local Rust builds. Coordinates identify distribution artifacts. Preserve bundled notices and review underlying sources before redistribution. These are review flags, not a complete legal clearance. See [replacement status](ANDROID_16K_COMPATIBILITY_REPORT.md).
 
 |Libraries (lib prefix and .so omitted)|Origin and pin|License review|
 |---|---|---|

@@ -1,0 +1,5 @@
+# Scheduling
+
+Previously both Glance managers resolved interactors, constructed subscriptions and read date limits on the startup thread. Downstream flowOn did not move that construction. One process lifecycle child now performs setup on Default after bindings exist. Existing launchIn subscriptions belong to the process and survive activity recreation. No new dispatcher or independent global job. Both update handlers now propagate cancellation. Check rapid process exit and first update after profile restart.
+
+Keep WorkManager unique journal, erase and periodic jobs. Immediate sync uses KEEP. Feedback startup and foreground enqueue can bracket a mutation, so dropping one without durable work evidence risks missed updates. Keep airing preference ordering and smart periodic constraints. No changes to authentication callbacks, write checkpoints, metadata transformations, V5 batched reads, or disposal checks. Native execution remains synchronous once entered. Reject obsolete generations before publishing results. Trace competing worker, SQL, image and extension threads before changing concurrency.

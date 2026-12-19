@@ -1,0 +1,7 @@
+# Retention and resource ownership
+
+Each widget combine previously retained the latest list of update relations. distinctUntilChanged could also retain a different last accepted list. Both branches now project each emission into one ID set before combining with the authenticator flag. Equality still ignores order, duplicates and unrelated metadata. Security-only changes reuse the set. Initial projection now costs one set even for a single emission. [Host replay](V7_PERFORMANCE_COMPARISON.md) excludes SQL, Glance and retained heap.
+
+Coil uses a 25% memory budget with eight fetch and three decode slots. Preserve cache identity, hardware bitmap limit, aspect ratios, stable transitions and V5 bounds. No extra disk storage or unconditional trim. PlayerActivity teardown ends playback session, stops HTTP server, abandons focus and releases media session. Preserve PiP and progress. ReaderActivity removes sampling callbacks and flushes timing on pause, destroys viewer and cancels toasts on destruction. These hooks alone cannot prove native buffers are freed.
+
+Compare initial, peak and settled PSS after 20 player and reader cycles. Inspect bitmap dimensions against rendered pixels, duplicate Coil keys, viewer/page cache roots, retained activities and MPV surfaces. Repeat with rotation, background pressure, profile restart and process death. Separate Java, graphics, native heap and decoder allocations. Require retained paths or repeated growth before attributing leaks. No physical heap data.
