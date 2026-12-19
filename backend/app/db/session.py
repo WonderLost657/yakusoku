@@ -4,6 +4,8 @@ Supports Supabase-hosted PostgreSQL with asyncpg, connection pooling, and SSL en
 """
 
 from typing import AsyncGenerator
+from fastapi import HTTPException
+from sqlalchemy.exc import TimeoutError as PoolTimeout
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
     AsyncSession,
@@ -54,6 +56,9 @@ async def get_db() -> AsyncGenerator[AsyncSession, None]:
     async with async_session_factory() as session:
         try:
             yield session
+        except PoolTimeout:
+            await session.rollback()
+            raise HTTPException(503, "Database busy") from None
         except Exception:
             await session.rollback()
             raise

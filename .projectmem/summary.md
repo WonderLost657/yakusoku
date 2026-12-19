@@ -46,6 +46,7 @@ _Last updated: 2026-12-19_
 - [OPEN] #0046 Anime Details source row falls below 48 dp touch target [app/src/main/java/eu/kanade/presentation/entries/anime/AnimeScreen.kt:1552] (open)
   - Partial attempt: Raised Anime Details current-source row hit area to 56 dp [app/src/main/java/eu/kanade/presentation/entries/anime/AnimeScreen.kt]
 - [OPEN] 7 older open issues, by id: #0045, #0044, #0036, #0032, #0027, #0022, #0001 (`get_issue(issue_id)` for details)
+- [DONE] #0126 Journal pool exhaustion propagates SQLAlchemy TimeoutError or becomes 401 during legacy journal authentication (fixed)
 - [DONE] #0125 Legacy SyncService.push_changes uses 407 driver calls for 200 library and 200 progress keys under one lock (fixed)
 - [DONE] #0124 V5 synthetic rollback-journal test locked a reader behind full deletion at 10k rows. Test simultaneous read with bounded write and full deletion recovery separately. (fixed)
 - [DONE] #0123 VelocityIdentityTest cannot import java.lang.management on Android test compile classpath. Use existing reflective host instrumentation. (fixed)
@@ -55,8 +56,7 @@ _Last updated: 2026-12-19_
 - [DONE] #0119 V3 comparison generator copied the V4 benchmark into ComparisonTest.kt and produced conflicting declarations at lines 31 and 37. [ytie/compare.py:68] (fixed)
 - [DONE] #0118 BehaviourSensePipeline treats failed aggregate/correction reads as empty during forced processing and saves checkpoints before cross-title evidence. Concurrent deletion or consent change can leave obsolete derived rows. [app/src/main/java/eu/kanade/tachiyomi/data/behavioursense/BehaviourSensePipeline.kt:82] (fixed)
 - [DONE] #0117 V4 structured tag replay reports genre relevance 0.78 for rank 27. Row attribute writes bypass dictionary entries. [ytie/content.py] (fixed)
-- [DONE] #0116 Repeat V3 comparison found conflicting overloads from incremental Kotlin test classes after temporary source roots changed. Isolate generated tests and invalidate previous outputs. (fixed)
-- ...and 91 older fixed issues not shown (`pjm search`, or `get_issue(issue_id)` via MCP)
+- ...and 92 older fixed issues not shown (`pjm search`, or `get_issue(issue_id)` via MCP)
 
 ## Decisions
 - ...6 earlier decisions not shown (`pjm search`, or `search_events(query)` via MCP)

@@ -7,6 +7,7 @@ import jwt
 from fastapi import Depends, HTTPException
 from fastapi.security import HTTPAuthorizationCredentials
 from sqlalchemy import select
+from sqlalchemy.exc import TimeoutError as PoolTimeout
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.deps import bearer_scheme
 from app.core.config import settings
@@ -71,6 +72,8 @@ async def journal_principal(credentials: HTTPAuthorizationCredentials = Depends(
             if not session or session.user_id != user_id or session.is_revoked or expires <= now or not user or not user.is_active:
                 raise ValueError("invalid session")
             return Principal("legacy", issuer, subject)
+    except PoolTimeout:
+        raise
     except Exception:
         raise invalid from None
     raise invalid
