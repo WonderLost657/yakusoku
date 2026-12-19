@@ -37,6 +37,9 @@ import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import java.io.IOException
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
+import java.util.concurrent.CancellationException
 
 class MetadataCacheInterceptorVerificationTest {
 
@@ -214,6 +217,28 @@ class MetadataCacheInterceptorVerificationTest {
 
         assertThrows(IOException::class.java) {
             interceptor.intercept(mockChain)
+        }
+    }
+
+    @Test
+    fun cancellationDuringOfflineLookupEscapesAndServerErrorsAreNotRetried() {
+        val request = Request.Builder().url("https://example.invalid/catalog/item").build()
+        for (failure in listOf(UnknownHostException(), SocketTimeoutException())) {
+            val chain = mockk<Interceptor.Chain>()
+            every { chain.request() } returns request
+            every { chain.proceed(request) } throws failure
+            every { chain.proceed(match { it.cacheControl.onlyIfCached }) } throws CancellationException()
+            assertThrows(CancellationException::class.java) { interceptor.intercept(chain) }
+            verify(exactly = 1) { chain.proceed(request) }
+            verify(exactly = 1) { chain.proceed(match { it.cacheControl.onlyIfCached }) }
+        }
+
+        for (status in listOf(429, 503)) {
+            val chain = mockk<Interceptor.Chain>()
+            every { chain.request() } returns request
+            every { chain.proceed(request) } returns createResponse(request, status)
+            interceptor.intercept(chain).use { assertEquals(status, it.code) }
+            verify(exactly = 1) { chain.proceed(any()) }
         }
     }
 

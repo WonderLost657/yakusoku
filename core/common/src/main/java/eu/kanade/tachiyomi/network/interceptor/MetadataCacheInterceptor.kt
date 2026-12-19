@@ -80,7 +80,7 @@ class MetadataCacheInterceptor(
                         return staleResponse
                     }
                     staleResponse.close()
-                } catch (_: Exception) {
+                } catch (_: IOException) {
                     // Re-throw original IOException
                 }
             }
