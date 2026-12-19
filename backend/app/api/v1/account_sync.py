@@ -1,4 +1,5 @@
 """Versioned, account-owned synchronization journal."""
+from collections import defaultdict
 import hashlib
 import json
 import math
@@ -7,7 +8,7 @@ from typing import Any, Literal
 from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
-from sqlalchemy import select, update, text, func, tuple_, or_
+from sqlalchemy import and_, select, update, text, func, tuple_, or_
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -291,15 +292,25 @@ async def push(request: Request, principal: Principal = Depends(journal_principa
     body = await parse(request, Push)
     owner = await locked_owner(db, principal)
     operation_ids = {mutation.operationId for mutation in body.mutations}
-    record_keys = {(mutation.entity, mutation.key) for mutation in body.mutations}
-    record_keys.update(("playback_session", timeline_identity(mutation.key)[0]) for mutation in body.mutations if mutation.entity == "playback_timeline")
     operations = {row.operation_id: row for row in (await db.execute(
         select(JournalOperation).where(JournalOperation.owner_id == owner.id, JournalOperation.operation_id.in_(operation_ids))
     )).scalars()}
-    records = {(row.entity, row.key): row for row in (await db.execute(
-        select(JournalRecord).where(JournalRecord.owner_id == owner.id, tuple_(JournalRecord.entity, JournalRecord.key).in_(record_keys))
-    )).scalars()}
-    deleted_sessions = {mutation.key for mutation in body.mutations if mutation.entity == "playback_session" and mutation.intent == "delete"}
+    # Replays still pass the digest check below, but need no current record or fence.
+    pending = [m for m in body.mutations if m.operationId not in operations]
+    keys = defaultdict(set)
+    for mutation in pending:
+        keys[mutation.entity].add(mutation.key)
+        if mutation.entity == "playback_timeline":
+            keys["playback_session"].add(timeline_identity(mutation.key)[0])
+    records = {}
+    if keys:
+        rows = await db.scalars(select(JournalRecord).where(
+            JournalRecord.owner_id == owner.id,
+            or_(*(and_(JournalRecord.entity == entity, JournalRecord.key.in_(values))
+                  for entity, values in keys.items())),
+        ))
+        records = {(row.entity, row.key): row for row in rows}
+    deleted_sessions = {m.key for m in pending if m.entity == "playback_session" and m.intent == "delete"}
     if deleted_sessions:
         dependent = (await db.execute(select(JournalRecord).where(
             JournalRecord.owner_id == owner.id, JournalRecord.entity == "playback_timeline",
@@ -307,7 +318,7 @@ async def push(request: Request, principal: Principal = Depends(journal_principa
         ))).scalars()
         records.update({(row.entity, row.key): row for row in dependent})
     fence_keys = set()
-    for mutation in body.mutations:
+    for mutation in pending:
         category = ENTITIES[mutation.entity]
         if any(generations(owner, category, mutation.scope)):
             fence_keys.add((category, ""))

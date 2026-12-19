@@ -170,3 +170,27 @@ async def test_history_erase_scrubs_dependent_timeline(client):
     assert (await client.post('/api/v1/account-sync/erase', json=erase)).json()['status'] == 'applied'
     page = (await client.get('/api/v1/account-sync/pull?categories=timeline')).json()['changes']
     assert len(page) == 2 and all(row['payload'] is None and row['intent'] == 'delete' for row in page)
+
+
+@pytest.mark.asyncio
+async def test_replay_skips_record_reads_but_still_checks_digest(client, db_session):
+    from sqlalchemy import event
+    first = mutation()
+    second = mutation(key="recording_enabled")
+    path = "/api/v1/account-sync/push"
+    assert (await client.post(path, json=batch(first))).status_code == 200
+    engine = db_session.bind.sync_engine
+    statements = []
+
+    def capture(conn, cursor, sql, params, context, many):
+        statements.append(sql)
+
+    event.listen(engine, "before_cursor_execute", capture)
+    try:
+        assert (await client.post(path, json=batch(first))).json()["acknowledgements"][0]["status"] == "duplicate"
+        assert (await client.post(path, json=batch(dict(first, payload={"value": False})))).status_code == 409
+        assert not any("account_sync_records" in sql for sql in statements)
+    finally:
+        event.remove(engine, "before_cursor_execute", capture)
+    result = await client.post(path, json=batch(first, second, second))
+    assert [a["status"] for a in result.json()["acknowledgements"]] == ["duplicate", "applied", "duplicate"]
