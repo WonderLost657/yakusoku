@@ -59,8 +59,7 @@ _Last updated: 2026-12-19_
 - ...and 92 older fixed issues not shown (`pjm search`, or `get_issue(issue_id)` via MCP)
 
 ## Decisions
-- ...6 earlier decisions not shown (`pjm search`, or `search_events(query)` via MCP)
-- Stage A defines Cinematic Noir v2 as restrained Obsidian/Graphite/Champagne with semantic contrast roles, 4 dp spacing, bounded artwork treatment and separate inspectable screen anchors; production implementation waits for user approval. [docs/design/cinematic-noir-evolution/DESIGN_SYSTEM_V2.md]
+- ...7 earlier decisions not shown (`pjm search`, or `search_events(query)` via MCP)
 - Stage B maps Cinematic Noir v2 through explicit semantic roles and additive shape tokens; preserve legacy surface aliases to limit broad screen changes.
 - Continue Watching card opens Anime Details; visible Resume episode button starts playback. Explore labels recommendations by their real ranking context.
 - Stage E keeps a dedicated bottom playback strip and the existing MPV callback paths. MPV reports HUD video height and buffering. Hidden interactive regions release input while the noninteractive scrim fades. [app/src/main/java/eu/kanade/tachiyomi/ui/player/controls/PlayerControls.kt]
@@ -75,9 +74,9 @@ _Last updated: 2026-12-19_
 - V3 keeps optimized Kotlin statistical ranking. Five host JVMs at 240 rows measured 11.708 ms original, 4.631 optimized and 4.075 hybrid. Native gains fell below 20% and reversed at 5k. Host-only MMR. No learned activation or V4.
 - Velocity V4 keeps statistical Kotlin. Only exact-time repeats may reuse a pipeline checkpoint backed by SQLDelight notifications and current ownership/settings. Rebuild after time or data changes. Retain independent local reading projection. No new JNI or V5.
 - Velocity V5 keeps SQLDelight and Kotlin. One storage snapshot, canonical-only pages when local ID is null, 200-key transaction reads and per-call creator reuse. No new JNI, schema or V6 changes.
+- V6 retains FastAPI, asyncpg, private journal schema 0003 and V5 APK. Batch owner-scoped legacy reads, group journal keys, skip replay reads and return 503 on pool exhaustion. No native or hosted rollout.
 
 ## Notes
-- New feature: feat(velocity): bound differential execution and keep Kotlin authoritative (V2D) [app/src/main/java/eu/kanade/tachiyomi/velocity/Velocity.kt]
 - New feature: feat(velocity): normalize bounded sparse catalogue vectors in shadow (V2E) [app/src/main/java/eu/kanade/tachiyomi/velocity/SparseWire.kt]
 - gotcha: NDK 27 Linux lldb binary needs bundled Python. Use bin/lldb.sh. LLDB and llvm-addr2line both resolve ARM64 JNI_OnLoad to lib.rs:29.
 - V2 source c0bd7aabc signed ARM64 debug 8436 verified. 22 libs, prior 21 unchanged. 90 app, 65 domain, 4 Rust passed. Sparse L2 240 rows host Kotlin 0.237 ms vs native total 0.567 ms. Keep Kotlin. #0112, #0084, physical and minified acceptance pending. See docs/project-velocity/STAGE_V2_HANDOFF.md.
@@ -87,6 +86,7 @@ _Last updated: 2026-12-19_
 - V4 APK 8457 at 49795cb6f verified. App 164, domain 76, comparison 8, Python 8, Rust 6 passed. 40 unified exchanges matched. #0083 failed then passed. #0084, #0112 and physical gates remain. See docs/project-velocity/STAGE_V4_HANDOFF.md.
 - V5 source 018c547e2 signed ARM64 8466 verified. App 234, domain 160, comparison 8, Python 8, Rust 6 and paired event probe passed. All 40 unified cases matched. See docs/project-velocity/STAGE_V5_HANDOFF.md for physical gates, #0083, #0084 and #0112.
 - gotcha: ASGI middleware switches tasks. Measure pool wait from SQLAlchemy session transaction creation, not a caller task attribute.
+- V6 at 253b36ba2 passed 144 backend tests, two optional Redis skips, 13 Android host tests. Legacy 400 items used 9 calls vs 407. Hot retry tails varied. See docs/project-velocity/STAGE_V6_HANDOFF.md. #0027 open.
 
 ## Key files
 - `app/src/main/java/eu/kanade/presentation/more/PersonalizationSettingsScreen.kt`
