@@ -57,3 +57,13 @@ Basic data remains until explicitly removed. History and private data obey expli
 Use bounded worker batches over TLS. Measure real serialized fixture payloads before estimating egress. Supabase publishes Free limits of 500 MB database storage per project and 5 GB uncached egress per organization. Verify actual project usage separately. Firebase Auth is in scope. Firestore document quotas do not govern this design. The repository cannot verify current production usage or hosting encryption settings. Evaluate client-side encryption separately with key recovery and multi-device deletion requirements. No end-to-end encryption claim.
 
 Sources: [Supabase pricing](https://supabase.com/pricing), [Supabase egress](https://supabase.com/kb/faqs/platform/egress-cost).
+
+## Velocity V6 implementation note
+
+The authority audit above records the original design baseline. Current
+Android account sync uses the durable profile outbox and category cursors.
+The versioned journal authenticates Firebase, Supabase or legacy principals
+and scopes keys by provider, issuer and subject. Legacy /sync retains its
+separate user version stream. [V6 execution audit](docs/project-velocity/V6_BACKEND_EXECUTION_AUDIT.md)
+and [batch contract](docs/project-velocity/SYNCHRONIZATION_BATCH_OPTIMIZATION.md)
+describe current processing. No new account data or manga scope.

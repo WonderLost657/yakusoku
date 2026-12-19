@@ -22,3 +22,6 @@
 - [x] Fresh signed ARM64 debug APK built from `54e47830e` and verified (`yakusoku-0.18.2.1-8406-m5-arm64-v8a-debug.apk`, SHA-256 `b9ac4164...3028e8`)
 - [x] Consolidated physical-device acceptance workflow written (`PHYSICAL_DEVICE_ACCEPTANCE.md` Sections A–K)
 - [ ] Authorized production backend deployment, `#0027` two-device replay, and production signing
+
+- [x] [V6 local sync verification](../../project-velocity/STAGE_V6_REPORT.md) and V5 APK reconciliation.
+- [ ] Complete physical local acceptance, then obtain separate deployment authorization. Verify hosted pool budget, old-client replay, deletion and two-device restore per the V6 runbook gate.

@@ -44,3 +44,11 @@ Distinguish [same-instant hits](TASTEFUSION_INCREMENTAL_ARCHITECTURE.md) from la
 ## V5 storage gates
 
 Require ordered history page equality, nullable retained bounds, unchanged import semantics, duplicate replay, late-chunk rollback, profile-scoped observation, strict upgrade parity and reopen integrity. Keep the [host evidence](V5_DATA_INTEGRITY_REPORT.md) separate from physical acceptance. Block release on stale ownership, resurrection or missing checkpoints.
+
+## V6 remote sync
+
+Require [local integrity checks](V6_SECURITY_AND_SYNC_INTEGRITY_REPORT.md),
+owner isolation, rollback and identical durable replay before comparing
+performance. A retryable 503 must retain local work. Gate rollout on
+physical acceptance, explicit authorization, target-runtime tail latency
+and real two-device recovery. Local throughput cannot close #0027.

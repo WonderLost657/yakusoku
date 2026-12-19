@@ -61,3 +61,22 @@ Promote only after approval and successful smoke checks. Monitor 401/403, 5xx, D
 ## 4. Abort and recover
 
 On ownership failure, data loss, unexplained count mismatch, replay divergence or sustained errors, freeze writes and remove canary traffic. Preserve audit times, cursors and affected operation IDs securely. Route to the previous compatible image and secret versions. Keep additive tables in place. **Downgrading 0003 drops journal data.** Do not downgrade populated databases or reset device cursors. For corruption restore to a separate instance at the verified point, reconcile later writes, deletions and erasure generations, then repeat role, count and device checks before an approved switch. Rotate exposed secrets through the provider and invalidate affected sessions. Record the final revision and recovery evidence.
+
+## V6 backend compatibility gate
+
+Apply sections 1–4 in order after physical acceptance and separate approval.
+[V6 evidence](../../project-velocity/V6_DEPLOYMENT_PREPARATION.md) adds no
+dependencies, secrets, Android rollout, DDL or new environment settings.
+Confirm Python 3.12+, Alembic 0003 and separately provisioned public tables
+before an API-only canary. Use existing Firebase ADC and revocation access.
+Reserve DB capacity for operations and jobs before sizing DB_POOL_SIZE and
+DB_MAX_OVERFLOW across every worker and replica. Rehearse DB_POOL_TIMEOUT
+below the remaining client deadline. Monitor 503, lock time and P95 by
+batch size without payloads or account identifiers.
+
+Check /health/live, /health/ready and /health. With disposable A and B,
+submit and retry a 200-item batch, interrupt a paged pull and resume.
+Confirm B sees no A rows, erase A, reconnect a stale client and verify
+no resurrection. Force pool exhaustion only on the isolated clone.
+A 503 must retain the outbox. Stop rollout on a failed check, restore
+the prior image and verify the same head and cursors. No schema downgrade.

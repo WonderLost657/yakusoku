@@ -115,3 +115,11 @@ The signed debug candidate and exact checks are in the [repair report](../../man
 ## Velocity V5
 
 [Integrity and limits](../../project-velocity/V5_DATA_INTEGRITY_REPORT.md). Strict schema parity keeps #0108 resolved. Retain #0052/#0056, #0083, #0084, #0112, #0032, #0027, device upgrade, physical JNI and fallback, minified runtime, selector screenshots, comprehensive native acceptance, recommendation quality, feedback provenance, deployment and cross-device sync. Bulk deletion can block a second SQLite reader under the host rollback journal. Measure actual device writer contention before drawing runtime conclusions.
+
+## Velocity V6
+
+#0027 stays open pending authorized deployment and real two-device sync.
+[Local verification](../../project-velocity/V6_SECURITY_AND_SYNC_INTEGRITY_REPORT.md)
+covers synthetic accounts only. #0032 remains deferred. Recheck same-owner
+retry tails and small pushes before rollout. #0052, #0056, #0083, #0084
+and #0112 remain open.

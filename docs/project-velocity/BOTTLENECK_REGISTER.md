@@ -17,3 +17,5 @@
 Do not treat high first-call values as steady state. Wall much greater than thread CPU suggests waiting or preemption, without identifying which. Allocation counts do not demonstrate a leak. No production network, energy, thermal, lock contention, peak Android memory or frame numbers yet.
 
 V4 measured the [same-instant fast path](TASTEFUSION_OPTIMIZATION_REPORT.md) separately from reconstruction. Reassess later refreshes, writer occupancy and profile JSON before further numerical acceleration. See [mixed results](V4_PERFORMANCE_COMPARISON.md).
+
+V6 measured and removed legacy per-key reads. [Journal measurements](V6_PERFORMANCE_COMPARISON.md) retain small-batch and contended retry tails as open performance risks.
