@@ -22,7 +22,6 @@ import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -53,7 +52,6 @@ import androidx.compose.material.icons.outlined.NorthWest
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -74,6 +72,7 @@ import cafe.adriel.voyager.navigator.currentOrThrow
 import cafe.adriel.voyager.navigator.tab.LocalTabNavigator
 import cafe.adriel.voyager.navigator.tab.TabOptions
 import eu.kanade.presentation.search.ActiveFiltersRow
+import eu.kanade.presentation.search.QuickSearchFilterChip
 import eu.kanade.presentation.search.SearchAnimeGrid
 import eu.kanade.presentation.search.SearchEmptyState
 import eu.kanade.presentation.search.SearchErrorState
@@ -393,36 +392,6 @@ data class SearchTab(
                 onApply = screenModel::applyFilters,
                 onReset = screenModel::resetFilters,
                 onDismiss = screenModel::closeFilterSheet,
-            )
-        }
-    }
-}
-
-@Composable
-private fun QuickSearchFilterChip(
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-) {
-    Surface(
-        onClick = onClick,
-        shape = CinematicTokens.ShapeSmall,
-        color = CinematicTokens.Surface,
-        border = BorderStroke(
-            1.dp,
-            if (selected) CinematicTokens.AccentGold else CinematicTokens.Divider,
-        ),
-        modifier = Modifier.heightIn(min = 48.dp),
-    ) {
-        Box(
-            modifier = Modifier.padding(horizontal = 12.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                text = label,
-                style = CinematicTokens.LabelMediumStyle,
-                color = if (selected) CinematicTokens.AccentGoldText else CinematicTokens.TextSecondary,
-                maxLines = 1,
             )
         }
     }

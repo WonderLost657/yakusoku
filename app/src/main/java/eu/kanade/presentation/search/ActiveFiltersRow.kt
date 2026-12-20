@@ -49,7 +49,21 @@ fun ActiveFiltersRow(
     onClearAll: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val items = filters.toActiveFilterItems()
+    ActiveFiltersRow(
+        items = filters.toActiveFilterItems(),
+        onRemoveFilter = onRemoveFilter,
+        onClearAll = onClearAll,
+        modifier = modifier,
+    )
+}
+
+@Composable
+fun ActiveFiltersRow(
+    items: List<ActiveFilterItem>,
+    onRemoveFilter: (FilterCategory, String) -> Unit,
+    onClearAll: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     if (items.isEmpty()) return
 
     LazyRow(

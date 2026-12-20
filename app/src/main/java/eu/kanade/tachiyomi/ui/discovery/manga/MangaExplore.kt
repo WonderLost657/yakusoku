@@ -26,13 +26,10 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
@@ -47,12 +44,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -100,8 +92,11 @@ import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 
 @Composable
-internal fun MangaExplore(model: MangaExploreModel, openSources: () -> Unit) {
-    var query by rememberSaveable { mutableStateOf("") }
+internal fun MangaExplore(
+    model: MangaExploreModel,
+    openSources: () -> Unit,
+    openSearch: (openFilters: Boolean) -> Unit = {},
+) {
     var region by rememberSaveable { mutableStateOf(MangaRegionFilter.ALL) }
     var category by rememberSaveable { mutableStateOf(MangaExploreCategory.FOR_YOU) }
     var genre by rememberSaveable { mutableStateOf<String?>(null) }
@@ -119,10 +114,8 @@ internal fun MangaExplore(model: MangaExploreModel, openSources: () -> Unit) {
         }
     }
 
-    val trimmedQuery = query.trim()
-    val activeFilter = CatalogueFilter(trimmedQuery, region, category, genre)
+    val activeFilter = CatalogueFilter("", region, category, genre)
     val resetFilters = {
-        query = ""
         region = MangaRegionFilter.ALL
         category = MangaExploreCategory.FOR_YOU
         genre = null
@@ -172,16 +165,50 @@ internal fun MangaExplore(model: MangaExploreModel, openSources: () -> Unit) {
                         )
                     }
 
-                    // Search bar matching DiscoveryTab
-                    MangaExploreSearchBar(
-                        query = query,
-                        onQueryChange = { query = it },
-                        placeholder = "Search AniList manga",
+                    // Read-only search bar matching DiscoveryTab
+                    Surface(
+                        onClick = { openSearch(false) },
+                        shape = CinematicTokens.ShapeSmall,
+                        color = CinematicTokens.Surface,
+                        border = BorderStroke(1.dp, CinematicTokens.Divider),
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = CinematicTokens.OuterMarginPhone)
-                            .padding(bottom = 8.dp),
-                    )
+                            .padding(bottom = 8.dp)
+                            .heightIn(min = 48.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(start = 14.dp, end = 4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Search,
+                                contentDescription = null,
+                                tint = CinematicTokens.TextSecondary,
+                                modifier = Modifier.size(20.dp),
+                            )
+                            Text(
+                                text = "Search manga, authors, or sources",
+                                style = CinematicTokens.BodyMediumStyle,
+                                color = CinematicTokens.TextSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f),
+                            )
+                            IconButton(
+                                onClick = { openSearch(true) },
+                                modifier = Modifier.size(48.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Tune,
+                                    contentDescription = "Filter",
+                                    tint = CinematicTokens.TextSecondary,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
+                        }
+                    }
 
                     // Category tabs matching DiscoveryCategoryChipsRow
                     CinematicCategoryTabsRow(
@@ -240,7 +267,7 @@ internal fun MangaExplore(model: MangaExploreModel, openSources: () -> Unit) {
                     LaunchedEffect(activeFilter) { model.select(activeFilter) }
 
                     AnimatedContent(
-                        targetState = Pair(category, trimmedQuery.isEmpty()),
+                        targetState = category,
                         transitionSpec = {
                             if (motionEnabled) {
                                 fadeIn(animationSpec = CinematicTokens.tabEnterTween())
@@ -266,78 +293,6 @@ internal fun MangaExplore(model: MangaExploreModel, openSources: () -> Unit) {
                             )
                         }
                     }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun MangaExploreSearchBar(
-    query: String,
-    onQueryChange: (String) -> Unit,
-    placeholder: String,
-    modifier: Modifier = Modifier,
-) {
-    val focusManager = LocalFocusManager.current
-    Surface(
-        shape = CinematicTokens.ShapeSmall,
-        color = CinematicTokens.Surface,
-        border = BorderStroke(1.dp, CinematicTokens.Divider),
-        modifier = modifier.heightIn(min = CinematicTokens.ControlTouchTarget),
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 14.dp, end = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(
-                imageVector = Icons.Outlined.Search,
-                contentDescription = null,
-                tint = CinematicTokens.TextSecondary,
-                modifier = Modifier.size(20.dp),
-            )
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(vertical = 12.dp),
-                contentAlignment = Alignment.CenterStart,
-            ) {
-                if (query.isEmpty()) {
-                    Text(
-                        text = placeholder,
-                        style = CinematicTokens.BodyMediumStyle,
-                        color = CinematicTokens.TextSecondary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                BasicTextField(
-                    value = query,
-                    onValueChange = onQueryChange,
-                    singleLine = true,
-                    textStyle = CinematicTokens.BodyMediumStyle.copy(color = CinematicTokens.TextPrimary),
-                    cursorBrush = SolidColor(CinematicTokens.AccentGold),
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                    keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .semantics { contentDescription = placeholder },
-                )
-            }
-            if (query.isNotEmpty()) {
-                IconButton(
-                    onClick = { onQueryChange("") },
-                    modifier = Modifier.size(CinematicTokens.ControlTouchTarget),
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Close,
-                        contentDescription = "Clear search",
-                        tint = CinematicTokens.TextSecondary,
-                        modifier = Modifier.size(20.dp),
-                    )
                 }
             }
         }
@@ -606,16 +561,6 @@ private fun CatalogueResults(
                 }
             }
             editorial -> {
-                val curatedRails = remember(feed) {
-                    listOf(
-                        "Trending" to feed.trending,
-                        "Popular" to feed.popular,
-                        "Top rated" to feed.topRated,
-                        "Currently publishing" to feed.publishing,
-                        "Upcoming" to feed.upcoming,
-                    ).filter { it.second.isNotEmpty() }
-                        .map { (title, works) -> title to works.map { it.toMangaHomeItem() } }
-                }
                 val allItems = remember(feed) { feed.allDistinct.map { it.toMangaHomeItem() } }
                 val spotlightItem = remember(feed) { feed.featured?.toMangaHomeItem() }
                 val usePersonalized = model.isPersonalized && model.tasteMatches.isNotEmpty()
@@ -626,23 +571,29 @@ private fun CatalogueResults(
                         limit = 6,
                     )
                 }
-                val recommendationItems = remember(usePersonalized, model.tasteMatches, fallbackPicks, showPersonalizedReasons) {
+                val recommendationItems = remember(usePersonalized, model.tasteMatches, fallbackPicks, spotlightItem, showPersonalizedReasons) {
                     when {
-                        usePersonalized && showPersonalizedReasons -> model.tasteMatches
-                        usePersonalized -> model.tasteMatches.map { it.copy(explanation = null) }
+                        usePersonalized -> {
+                            val filtered = model.tasteMatches.filterNot { it.id == spotlightItem?.id }.take(6)
+                            if (showPersonalizedReasons) filtered else filtered.map { it.copy(explanation = null) }
+                        }
                         else -> fallbackPicks
                     }
                 }
+                val orderedEditorialItems = remember(spotlightItem, recommendationItems, allItems) {
+                    (listOfNotNull(spotlightItem) + recommendationItems + allItems).distinctBy { it.id }
+                }
                 ExploreEditorialFeed(
                     spotlight = spotlightItem,
-                    items = allItems,
+                    items = orderedEditorialItems,
                     isPersonalized = usePersonalized,
                     onItemClick = open,
                     onGenreClick = onGenreClick,
                     genres = mangaGenres.take(6),
                     tasteMatchesOverride = recommendationItems,
-                    curatedRails = curatedRails,
                     contentPadding = PaddingValues(
+                        start = CinematicTokens.OuterMarginPhone,
+                        end = CinematicTokens.OuterMarginPhone,
                         top = 16.dp,
                         bottom = bottomDockPadding,
                     ),

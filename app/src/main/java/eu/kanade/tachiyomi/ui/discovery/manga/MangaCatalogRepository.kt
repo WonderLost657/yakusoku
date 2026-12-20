@@ -197,6 +197,32 @@ class MangaCatalogRepository(
         }
     }
 
+    suspend fun browseCatalogue(
+        region: MangaRegionFilter = MangaRegionFilter.ALL,
+        genre: String? = null,
+        status: String? = null,
+        sort: List<String> = listOf("TRENDING_DESC", "POPULARITY_DESC"),
+        page: Int = 1,
+        perPage: Int = GRID_PER_PAGE,
+    ): List<AnilistMedia> {
+        val normGenre = genre?.trim()?.takeIf { it.isNotEmpty() }
+        val normStatus = status?.trim()?.uppercase()?.takeIf { it.isNotEmpty() }
+        val key = "browse:${sort.joinToString(",")}:${region.name}:${normGenre.orEmpty()}:${normStatus.orEmpty()}:$page:$perPage"
+        return fetchDedupedPage(key, forceRefresh = false) {
+            val raw = anilistMetadataService.getExploreManga(
+                sort = sort,
+                genre = normGenre,
+                status = normStatus,
+                countryOfOrigin = region.countryCode,
+                includeNovels = false,
+                includeAdult = false,
+                page = page,
+                perPage = perPage,
+            )
+            filterComicRegion(raw, region)
+        }
+    }
+
     suspend fun searchCatalogue(
         query: String,
         region: MangaRegionFilter = MangaRegionFilter.ALL,

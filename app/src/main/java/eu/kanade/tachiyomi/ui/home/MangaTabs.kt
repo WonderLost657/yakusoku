@@ -42,6 +42,7 @@ import eu.kanade.presentation.home.ContinueReadingRail
 import eu.kanade.presentation.home.HomeErrorState
 import eu.kanade.presentation.home.HomeHeader
 import eu.kanade.presentation.home.HomeLoadingSkeleton
+import eu.kanade.presentation.home.NewEpisodesSection
 import eu.kanade.presentation.theme.CinematicTokens
 import eu.kanade.presentation.theme.LocalFloatingPillPadding
 import eu.kanade.presentation.theme.cinematicMotionEnabled
@@ -55,6 +56,7 @@ import eu.kanade.tachiyomi.ui.library.manga.MangaLibraryTab
 import eu.kanade.tachiyomi.ui.main.MainActivity
 import eu.kanade.tachiyomi.ui.more.MoreTab
 import eu.kanade.tachiyomi.ui.reader.ReaderActivity
+import eu.kanade.tachiyomi.ui.search.manga.MangaSearchTab
 import eu.kanade.tachiyomi.ui.updates.manga.mangaUpdatesTab
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.channels.Channel
@@ -82,7 +84,6 @@ internal data object MangaHomeTab : Tab {
     @Composable
     override fun Content() {
         val navigator = LocalNavigator.currentOrThrow
-        val tabNavigator = LocalTabNavigator.current
         val context = LocalContext.current
         val screenModel = rememberScreenModel { MangaHomeScreenModel() }
         val state by screenModel.state.collectAsState()
@@ -166,7 +167,7 @@ internal data object MangaHomeTab : Tab {
             }
         }
         val openHistory = { navigator.push(MangaReadingHistoryScreen()) }
-        val openExplore = { tabNavigator.current = MangaExploreTab }
+        val openSearch = { navigator.push(MangaSearchTab()) }
         val resumeReading: (ContinueReadingItem) -> Unit = { item ->
             context.startActivity(ReaderActivity.newIntent(context, item.mangaId, item.chapterId))
         }
@@ -176,8 +177,7 @@ internal data object MangaHomeTab : Tab {
             overview.tasteMatches.isNotEmpty() ||
             catalogue.trending.isNotEmpty() ||
             catalogue.popular.isNotEmpty() ||
-            catalogue.publishing.isNotEmpty() ||
-            catalogue.topRated.isNotEmpty()
+            catalogue.publishing.isNotEmpty()
 
         Box(
             modifier = Modifier
@@ -285,13 +285,14 @@ internal data object MangaHomeTab : Tab {
                                 }
                             }
 
-                            // 4. Trending on AniList
-                            if (catalogue.trending.isNotEmpty()) {
-                                item(key = "catalogue_trending") {
+                            // 4. Trending highlights (single 2:3 poster strip mirroring HomeTab's Seasonal highlights)
+                            val trendingHighlights = catalogue.trending.ifEmpty { catalogue.popular }
+                            if (trendingHighlights.isNotEmpty()) {
+                                item(key = "trending_highlights") {
                                     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
                                         AnimeContentRail(
-                                            title = "Trending on AniList",
-                                            items = catalogue.trending.map { it.toMangaHomeItem() },
+                                            title = "Trending highlights",
+                                            items = trendingHighlights.map { it.toMangaHomeItem() },
                                             onItemClick = openCatalogue,
                                             modifier = constrainedModifier,
                                         )
@@ -299,41 +300,13 @@ internal data object MangaHomeTab : Tab {
                                 }
                             }
 
-                            // 5. Popular Manga & Manhwa
-                            if (catalogue.popular.isNotEmpty()) {
-                                item(key = "catalogue_popular") {
-                                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
-                                        AnimeContentRail(
-                                            title = "Popular Manga & Manhwa",
-                                            items = catalogue.popular.map { it.toMangaHomeItem() },
-                                            onItemClick = openCatalogue,
-                                            modifier = constrainedModifier,
-                                        )
-                                    }
-                                }
-                            }
-
-                            // 6. Currently Publishing
+                            // 5. Currently publishing (compact #14171D list mirroring HomeTab's New episodes)
                             if (catalogue.publishing.isNotEmpty()) {
-                                item(key = "catalogue_publishing") {
+                                item(key = "currently_publishing") {
                                     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
-                                        AnimeContentRail(
-                                            title = "Currently Publishing",
+                                        NewEpisodesSection(
+                                            title = "Currently publishing",
                                             items = catalogue.publishing.map { it.toMangaHomeItem() },
-                                            onItemClick = openCatalogue,
-                                            modifier = constrainedModifier,
-                                        )
-                                    }
-                                }
-                            }
-
-                            // 7. Top Rated
-                            if (catalogue.topRated.isNotEmpty()) {
-                                item(key = "catalogue_top_rated") {
-                                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
-                                        AnimeContentRail(
-                                            title = "Top Rated",
-                                            items = catalogue.topRated.map { it.toMangaHomeItem() },
                                             onItemClick = openCatalogue,
                                             modifier = constrainedModifier,
                                         )
@@ -346,7 +319,7 @@ internal data object MangaHomeTab : Tab {
             }
 
             HomeHeader(
-                onSearch = openExplore,
+                onSearch = openSearch,
                 solidBackground = headerOpaque,
             )
         }
@@ -361,12 +334,16 @@ internal data object MangaExploreTab : Tab {
     override fun Content() {
         val context = LocalContext.current
         val navigator = LocalNavigator.currentOrThrow
-        MangaExplore(rememberScreenModel { MangaExploreModel() }) { navigator.push(MangaSources()) }
+        MangaExplore(
+            model = rememberScreenModel { MangaExploreModel() },
+            openSources = { navigator.push(MangaSources()) },
+            openSearch = { openFilters -> navigator.push(MangaSearchTab(openFiltersOnStart = openFilters)) },
+        )
         LaunchedEffect(Unit) { (context as? MainActivity)?.ready = true }
     }
 }
 
-private class MangaSources : eu.kanade.presentation.util.Screen() {
+internal class MangaSources : eu.kanade.presentation.util.Screen() {
     @Composable
     override fun Content() {
         val navigator = LocalNavigator.currentOrThrow

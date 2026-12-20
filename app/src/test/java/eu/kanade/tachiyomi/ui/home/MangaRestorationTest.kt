@@ -12,6 +12,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.home.AnimeSpotlightCarousel
 import eu.kanade.presentation.theme.LocalFloatingPillPadding
@@ -376,6 +377,10 @@ class MangaRestorationTest {
         assertTrue(exploreSrc.contains("CinematicErrorState("))
         assertTrue(exploreSrc.contains("CinematicEmptyState("))
         assertTrue(exploreSrc.contains("LocalFloatingPillPadding.current"))
+        assertFalse(exploreSrc.contains("curatedRails"))
+        assertFalse(exploreSrc.contains("BasicTextField"))
+        assertTrue(exploreSrc.contains("\"Search manga, authors, or sources\""))
+        assertTrue(exploreSrc.contains("Icons.Outlined.Tune"))
         assertFalse(exploreSrc.contains("fun catalogueMatches"))
         val modelIndex = exploreSrc.indexOf("internal class MangaExploreModel")
         val resultsIndex = exploreSrc.indexOf("private fun CatalogueResults")
@@ -393,10 +398,24 @@ class MangaRestorationTest {
             genres = listOf("Adventure", "Fantasy"),
             isAdult = false,
         ).toDomain()
+        val pick = AnilistMediaDto(
+            id = 102,
+            type = "MANGA",
+            format = "MANGA",
+            countryOfOrigin = "JP",
+            title = AnilistTitleDto(english = "Witch Hat Atelier"),
+            status = "RELEASING",
+            averageScore = 88,
+            genres = listOf("Fantasy"),
+            isAdult = false,
+        ).toDomain()
         val repository = mockk<MangaCatalogRepository>()
         coEvery { repository.getExploreFeed(any(), any(), any()) } returns MangaExploreFeed(
-            trending = listOf(work),
-            popular = listOf(work),
+            trending = listOf(work, pick),
+            popular = listOf(work, pick),
+            topRated = listOf(pick),
+            publishing = listOf(work),
+            upcoming = listOf(pick),
         )
         coEvery { repository.getSectionPage(any(), any(), any(), any()) } returns listOf(work)
 
@@ -408,13 +427,18 @@ class MangaRestorationTest {
             sourcePreferencesProvider = { null },
         )
         var sourcesOpened = false
+        val searchCalls = mutableListOf<Boolean>()
 
         compose.setContent {
             CompositionLocalProvider(LocalFloatingPillPadding provides 80.dp) {
                 Navigator(object : Screen {
                     override val key = "manga_explore_parity_test"
                     @androidx.compose.runtime.Composable
-                    override fun Content() = MangaExplore(model = model) { sourcesOpened = true }
+                    override fun Content() = MangaExplore(
+                        model = model,
+                        openSources = { sourcesOpened = true },
+                        openSearch = { openFilters -> searchCalls.add(openFilters) },
+                    )
                 })
             }
         }
@@ -422,9 +446,30 @@ class MangaRestorationTest {
         compose.waitUntil(5_000L) { !model.loading && model.feed.trending.isNotEmpty() }
         compose.onNodeWithText("Sources").assertIsDisplayed().performClick()
         assertTrue(sourcesOpened)
+        compose.onNodeWithText("Search manga, authors, or sources").assertIsDisplayed().performClick()
+        assertEquals(listOf(false), searchCalls)
         compose.onNodeWithText("Trending").assertIsDisplayed()
         compose.onNodeWithText("Manhwa").assertIsDisplayed()
-        compose.onNodeWithText("Genres").performClick()
+        val verticalFeed = androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(
+            androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange,
+        )
+        compose.onNode(verticalFeed).performScrollToNode(androidx.compose.ui.test.hasText("Recommended for you"))
+        compose.onNodeWithText("Recommended for you").assertIsDisplayed()
+        listOf("Trending", "Popular", "Top rated", "Currently publishing", "Upcoming").forEach { railTitle ->
+            assertTrue(
+                "Unexpected stacked rail in FOR_YOU feed: $railTitle",
+                compose.onAllNodes(
+                    androidx.compose.ui.test.hasText(railTitle) and androidx.compose.ui.test.hasAnyAncestor(verticalFeed),
+                ).fetchSemanticsNodes().isEmpty(),
+            )
+        }
+        compose.onNode(
+            androidx.compose.ui.test.hasText("Genres") and
+                androidx.compose.ui.test.SemanticsMatcher.expectValue(
+                    androidx.compose.ui.semantics.SemanticsProperties.Role,
+                    androidx.compose.ui.semantics.Role.Tab,
+                ),
+        ).performClick()
         compose.onNodeWithText("All genres").assertIsDisplayed()
     }
 
@@ -480,16 +525,21 @@ class MangaRestorationTest {
         assertFalse(mangaModelSrc.contains("sourceCollections"))
         assertFalse(mangaModelSrc.contains("recentlyUpdated"))
 
-        // HomeTab must render AniList rails, Continue Reading, and YTIE taste matches only.
-        assertTrue(mangaTabsSrc.contains("\"Trending on AniList\""))
-        assertTrue(mangaTabsSrc.contains("\"Popular Manga & Manhwa\""))
-        assertTrue(mangaTabsSrc.contains("\"Currently Publishing\""))
-        assertTrue(mangaTabsSrc.contains("\"Top Rated\""))
+        // HomeTab must strictly mirror Anime Home's 5-section structure and route search to MangaSearchTab.
+        assertTrue(mangaTabsSrc.contains("AnimeSpotlightCarousel("))
         assertTrue(mangaTabsSrc.contains("ContinueReadingRail("))
         assertTrue(mangaTabsSrc.contains("MangaMatches("))
-        assertTrue(mangaTabsSrc.contains("AnimeSpotlightCarousel("))
+        assertTrue(mangaTabsSrc.contains("\"Trending highlights\""))
+        assertTrue(mangaTabsSrc.contains("catalogue.trending.ifEmpty { catalogue.popular }"))
+        assertTrue(mangaTabsSrc.contains("NewEpisodesSection("))
+        assertTrue(mangaTabsSrc.contains("\"Currently publishing\""))
+        assertTrue(mangaTabsSrc.contains("navigator.push(MangaSearchTab())"))
+        assertTrue(mangaTabsSrc.contains("openSearch = { openFilters -> navigator.push(MangaSearchTab(openFiltersOnStart = openFilters)) }"))
 
-        // No extension-sourced shelves or missing-extension prompts on Manga Home.
+        // No redundant extra rails, extension-sourced shelves, or missing-extension prompts on Manga Home.
+        assertFalse(mangaTabsSrc.contains("\"Trending on AniList\""))
+        assertFalse(mangaTabsSrc.contains("\"Popular Manga & Manhwa\""))
+        assertFalse(mangaTabsSrc.contains("\"Top Rated\""))
         assertFalse(mangaTabsSrc.contains("\"Popular manga\""))
         assertFalse(mangaTabsSrc.contains("\"Recently updated\""))
         assertFalse(mangaTabsSrc.contains("sourceCollections"))

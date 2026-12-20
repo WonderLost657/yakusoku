@@ -345,7 +345,7 @@ fun SearchFilterSheet(
 }
 
 @Composable
-private fun FilterSection(
+internal fun FilterSection(
     title: String,
     content: @Composable () -> Unit,
 ) {
