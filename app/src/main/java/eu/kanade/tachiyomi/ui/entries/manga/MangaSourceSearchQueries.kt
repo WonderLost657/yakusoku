@@ -5,6 +5,9 @@ import eu.kanade.tachiyomi.source.CatalogueSource
 import eu.kanade.tachiyomi.source.model.SManga
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withTimeoutOrNull
+import logcat.LogPriority
+import logcat.asLog
+import logcat.logcat
 import tachiyomi.domain.entries.manga.model.Manga
 
 /**
@@ -145,6 +148,16 @@ internal object MangaSourceSearchQueries {
                     }
                 } catch (e: CancellationException) {
                     throw e
+                } catch (e: LinkageError) {
+                    logcat("MangaSourceSearchQueries", LogPriority.ERROR) {
+                        "Extension linkage error on ${source.name} (${source.id})\n${e.asLog()}"
+                    }
+                    resolved = CanonicalMangaMatcher.matchProviderOutcome(
+                        target = target,
+                        candidates = accumulated.values.toList(),
+                        verifiedAliases = verifiedAliases,
+                    )
+                    break
                 } catch (e: Exception) {
                     if (isRateLimitOrBlockError(e)) {
                         resolved = CanonicalMangaMatcher.matchProviderOutcome(

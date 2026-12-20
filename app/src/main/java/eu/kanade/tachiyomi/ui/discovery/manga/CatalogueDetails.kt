@@ -319,6 +319,12 @@ internal class CatalogueDetails(private val id: Int) : Screen() {
                             }
                         } catch (e: CancellationException) {
                             throw e
+                        } catch (e: LinkageError) {
+                            logcat(LogPriority.ERROR, e) { "Catalogue source linkage error on ${source.name} (${source.id})" }
+                            message = "${source.name} is incompatible with this app build. Switch source or retry."
+                            if (choice != -1L) {
+                                manualSourceId = source.id
+                            }
                         } catch (e: Exception) {
                             logcat(LogPriority.WARN, e) { "Catalogue source lookup failed on ${source.name} (${source.id})" }
                             message = if (MangaSourceSearchQueries.isRateLimitOrBlockError(e)) {
@@ -628,6 +634,10 @@ internal class CatalogueDetails(private val id: Int) : Screen() {
                                         }
                                     } catch (e: CancellationException) {
                                         throw e
+                                    } catch (e: LinkageError) {
+                                        logcat(LogPriority.ERROR, e) { "Manual source search linkage error on ${source.name} (${source.id})" }
+                                        manualCandidates = emptyList()
+                                        manualSearchError = "${source.name} is incompatible with this app build."
                                     } catch (_: Exception) {
                                         manualCandidates = emptyList()
                                         manualSearchError = "Source search failed. Try again."
@@ -1040,6 +1050,10 @@ internal suspend fun loadAndSyncCatalogueChapters(
                 effectiveRemote = hydrated
             } catch (e: CancellationException) {
                 throw e
+            } catch (e: LinkageError) {
+                logcat.logcat("CatalogueDetails", LogPriority.ERROR) {
+                    "Catalogue details linkage error on ${source.name} (${source.id}) for ${media.preferredTitle}; continuing to chapters\n${e.asLog()}"
+                }
             } catch (e: Exception) {
                 logcat.logcat("CatalogueDetails", LogPriority.WARN) {
                     "Catalogue details hydration failed on ${source.name} (${source.id}) for ${media.preferredTitle}; continuing to chapters\n${e.asLog()}"
@@ -1073,6 +1087,11 @@ internal suspend fun loadAndSyncCatalogueChapters(
         CatalogueChaptersLoadResult.Loaded(linked, effectiveRemote, recoveredFromStaleUrl = false)
     } catch (e: CancellationException) {
         throw e
+    } catch (e: LinkageError) {
+        logcat.logcat("CatalogueDetails", LogPriority.ERROR) {
+            "Extension linkage error loading chapters from ${source.name} (${source.id}) for ${media.preferredTitle} url=${remoteManga.url}\n${e.asLog()}"
+        }
+        formatCatalogueChaptersFailure(source.name, e)
     } catch (firstError: Exception) {
         logcat.logcat("CatalogueDetails", LogPriority.WARN) {
             "Failed to load chapters from ${source.name} (${source.id}) for ${media.preferredTitle} url=${remoteManga.url}\n${firstError.asLog()}"
@@ -1082,6 +1101,11 @@ internal suspend fun loadAndSyncCatalogueChapters(
                 recoverStaleMatch()
             } catch (e: CancellationException) {
                 throw e
+            } catch (e: LinkageError) {
+                logcat.logcat("CatalogueDetails", LogPriority.ERROR) {
+                    "Stale provider URL re-search linkage error on ${source.name} (${source.id})\n${e.asLog()}"
+                }
+                return formatCatalogueChaptersFailure(source.name, e)
             } catch (recoveryLookupError: Exception) {
                 logcat.logcat("CatalogueDetails", LogPriority.WARN) {
                     "Stale provider URL re-search failed on ${source.name} (${source.id})\n${recoveryLookupError.asLog()}"
@@ -1094,6 +1118,11 @@ internal suspend fun loadAndSyncCatalogueChapters(
                     return CatalogueChaptersLoadResult.Loaded(linked, effectiveRemote, recoveredFromStaleUrl = true)
                 } catch (e: CancellationException) {
                     throw e
+                } catch (e: LinkageError) {
+                    logcat.logcat("CatalogueDetails", LogPriority.ERROR) {
+                        "Chapter load retry linkage error after stale URL recovery on ${source.name} (${source.id})\n${e.asLog()}"
+                    }
+                    return formatCatalogueChaptersFailure(source.name, e)
                 } catch (retryError: Exception) {
                     logcat.logcat("CatalogueDetails", LogPriority.WARN) {
                         "Chapter load retry after stale URL recovery failed on ${source.name} (${source.id})\n${retryError.asLog()}"
@@ -1112,6 +1141,7 @@ private fun formatCatalogueChaptersFailure(
 ): CatalogueChaptersLoadResult.Failed {
     val isBlocked = MangaSourceSearchQueries.isRateLimitOrBlockError(error)
     val message = when {
+        error is LinkageError -> "$sourceName is incompatible with this app build. Switch source or retry."
         error is NoChaptersException -> "No chapters found on $sourceName."
         isBlocked -> "$sourceName blocked the request. Switch source or retry."
         error is HttpException && error.code == 404 -> "This title moved on $sourceName. Switch source or retry."

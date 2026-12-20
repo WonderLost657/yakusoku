@@ -21,12 +21,29 @@
 -keep,allowoptimization class is.xyz.mpv.** { public protected *; }
 -keep,allowoptimization class com.arthenica.** { public protected *; }
 
+# Keep Zstandard runtime used by okhttp-zstd and extensions (OkioZstd was stripped/inlined by R8)
+-keep class com.squareup.zstd.** { *; }
+
+# Keep NanoHTTPD exposed by source-api for extensions
+-keep class fi.iki.elonen.** { public protected *; }
+
 # From extensions-lib
--keep,allowoptimization class eu.kanade.tachiyomi.network.interceptor.RateLimitInterceptorKt { public protected *; }
--keep,allowoptimization class eu.kanade.tachiyomi.network.interceptor.SpecificHostRateLimitInterceptorKt { public protected *; }
--keep,allowoptimization class eu.kanade.tachiyomi.network.NetworkHelper { public protected *; }
--keep,allowoptimization class eu.kanade.tachiyomi.network.OkHttpExtensionsKt { public protected *; }
--keep,allowoptimization class eu.kanade.tachiyomi.network.RequestsKt { public protected *; }
+-keep class eu.kanade.tachiyomi.source.* { public protected *; }
+-keep class eu.kanade.tachiyomi.animesource.** { public protected *; }
+-keep class eu.kanade.tachiyomi.network.interceptor.RateLimitInterceptorKt { public protected *; }
+-keep class eu.kanade.tachiyomi.network.interceptor.SpecificHostRateLimitInterceptorKt { public protected *; }
+-keep class eu.kanade.tachiyomi.network.NetworkHelper { public protected *; }
+-keep class eu.kanade.tachiyomi.network.OkHttpExtensionsKt { public protected *; }
+-keep class eu.kanade.tachiyomi.network.RequestsKt { public protected *; }
+-keep class eu.kanade.tachiyomi.network.JavaScriptEngine { public protected *; }
+-keep class eu.kanade.tachiyomi.network.HttpException { public protected *; }
+-keep class eu.kanade.tachiyomi.network.AndroidCookieJar { public protected *; }
+-keep class eu.kanade.tachiyomi.network.ProgressListener { public protected *; }
+-keep class eu.kanade.tachiyomi.network.ProgressResponseBody { public protected *; }
+-keep class eu.kanade.tachiyomi.network.DohProvidersKt { public protected *; }
+-keep class eu.kanade.tachiyomi.util.JsonExtensionsKt { public protected *; }
+-keep class eu.kanade.tachiyomi.util.JsoupExtensionsKt { public protected *; }
+-keep class eu.kanade.tachiyomi.util.RxExtensionKt { public protected *; }
 -keep,allowoptimization class eu.kanade.tachiyomi.AppInfo { public protected *; }
 -keep,allowoptimization class eu.kanade.tachiyomi.torrentutils.** { public protected *; }
 

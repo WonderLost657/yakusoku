@@ -541,6 +541,11 @@ class MangaScreenModel(
                 }
             } catch (e: CancellationException) {
                 throw e
+            } catch (e: LinkageError) {
+                logcat(LogPriority.ERROR, e) { "Adaptive manga source selection linkage error; using fallback" }
+                if (!manualSelectionLocked && isCurrentSourceOperation(operation)) {
+                    applyAdaptiveFallback(primaryManga, fallbackSourceId, operation)
+                }
             } catch (e: Exception) {
                 logcat(LogPriority.WARN, e) { "Adaptive manga source selection failed; using fallback" }
                 if (!manualSelectionLocked && isCurrentSourceOperation(operation)) {
@@ -646,6 +651,9 @@ class MangaScreenModel(
                 }
             } catch (e: CancellationException) {
                 throw e
+            } catch (e: LinkageError) {
+                logcat(LogPriority.ERROR, e) { "Extension linkage error fetching details for source ${candidateSource.id}" }
+                return CandidateResolution.Unmatched(MangaMatchOutcome.NotFound(listOf(initialMatch)))
             } catch (_: Exception) {
                 null
             }
@@ -736,6 +744,9 @@ class MangaScreenModel(
             }
         } catch (e: CancellationException) {
             throw e
+        } catch (e: LinkageError) {
+            logcat(LogPriority.ERROR, e) { "Adaptive manga chapter load linkage error for source ${candidateSource.id}" }
+            existing.takeIf { it.isNotEmpty() }
         } catch (e: Exception) {
             logcat(LogPriority.WARN, e) { "Adaptive manga chapter load failed for source ${candidateSource.id}" }
             existing.takeIf { it.isNotEmpty() }
@@ -934,6 +945,15 @@ class MangaScreenModel(
             } catch (e: CancellationException) {
                 updateSourceOperation(operation) { it.copy(isSourceChaptersLoading = false) }
                 throw e
+            } catch (e: LinkageError) {
+                logcat(LogPriority.ERROR, e) { "Linkage error switching manga source to $sourceId" }
+                updateSourceOperation(operation) {
+                    it.copy(
+                        selectedSourceId = it.source.id.takeIf { id -> id != LocalMangaSource.ID },
+                        isSourceChaptersLoading = false,
+                        sourceSelectionError = "Failed to load chapters: ${e.message ?: "incompatible extension"}",
+                    )
+                }
             } catch (e: Exception) {
                 logcat(LogPriority.ERROR, e) { "Failed to switch manga source to $sourceId" }
                 updateSourceOperation(operation) {
@@ -1001,6 +1021,17 @@ class MangaScreenModel(
                 }
             } catch (e: CancellationException) {
                 throw e
+            } catch (e: LinkageError) {
+                logcat(LogPriority.ERROR, e) { "Manual candidate search linkage error for source $sourceId" }
+                if (isProfileActive()) {
+                    updateSuccessState {
+                        it.copy(
+                            manualMatchCandidates = emptyList(),
+                            isManualSearching = false,
+                            manualSearchError = "Source search failed: incompatible extension.",
+                        )
+                    }
+                }
             } catch (e: Exception) {
                 logcat(LogPriority.WARN, e) { "Manual candidate search failed for source $sourceId" }
                 if (isProfileActive()) {
@@ -1062,6 +1093,15 @@ class MangaScreenModel(
             } catch (e: CancellationException) {
                 updateSourceOperation(operation) { it.copy(isSourceChaptersLoading = false) }
                 throw e
+            } catch (e: LinkageError) {
+                logcat(LogPriority.ERROR, e) { "Linkage error binding manual candidate on source $sourceId" }
+                updateSourceOperation(operation) {
+                    it.copy(
+                        selectedSourceId = it.source.id.takeIf { id -> id != LocalMangaSource.ID },
+                        isSourceChaptersLoading = false,
+                        sourceSelectionError = "Failed to load chapters: ${e.message ?: "incompatible extension"}",
+                    )
+                }
             } catch (e: Exception) {
                 logcat(LogPriority.ERROR, e) { "Failed to bind manual candidate on source $sourceId" }
                 updateSourceOperation(operation) {
@@ -1121,7 +1161,14 @@ class MangaScreenModel(
                 ).manga
                 updateManga.awaitUpdateFromSource(targetManga, networkManga, manualFetch)
             }
-        } catch (e: Throwable) {
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: LinkageError) {
+            logcat(LogPriority.ERROR, e)
+            screenModelScope.launch {
+                snackbarHostState.showSnackbar(message = with(context) { e.formattedMessage })
+            }
+        } catch (e: Exception) {
             // Ignore early hints "errors" that aren't handled by OkHttp
             if (e is HttpException && e.code == 103) return
 
@@ -1445,7 +1492,16 @@ class MangaScreenModel(
                     downloadNewChapters(newChapters)
                 }
             }
-        } catch (e: Throwable) {
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: LinkageError) {
+            logcat(LogPriority.ERROR, e)
+            screenModelScope.launch {
+                snackbarHostState.showSnackbar(message = with(context) { e.formattedMessage })
+            }
+            val newManga = mangaRepository.getMangaById(mangaId)
+            updateSuccessState { it.copy(manga = newManga, isRefreshingData = false) }
+        } catch (e: Exception) {
             val message = if (e is NoChaptersException) {
                 context.stringResource(MR.strings.no_chapters_error)
             } else {
