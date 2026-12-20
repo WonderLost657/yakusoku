@@ -110,6 +110,9 @@ import mihon.core.designsystem.utils.recommendedContentMaxWidth
 import cafe.adriel.voyager.core.screen.Screen
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
+import eu.kanade.domain.feedback.FeedbackRecord
+import eu.kanade.domain.feedback.FeedbackRepository
+import eu.kanade.domain.feedback.Reaction
 import eu.kanade.domain.recommendation.service.RecommendationPreferences
 import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.presentation.more.settings.screen.SettingsDataScreen
@@ -322,6 +325,31 @@ internal fun ExplicitPreferencesTab(
     val diversityLambda by recommendationPreferences.diversityLambda().collectPrefAsState()
     val dismissedCount by recommendationPreferences.dismissedAnimeIds().collectPrefAsState()
     val engineMode by recommendationPreferences.tasteRankEngineMode().collectPrefAsState()
+    val mangaReadingStore = remember { runCatching { Injekt.get<ReadingStore>() }.getOrNull() }
+    val mangaFeedbackRepo = remember { runCatching { Injekt.get<FeedbackRepository>() }.getOrNull() }
+    val mangaReadingPref = remember(mangaReadingStore) { mangaReadingStore?.prefs?.reading() }
+    val mangaTransferPref = remember(mangaReadingStore) { mangaReadingStore?.prefs?.transfer() }
+    val mangaReadingOn by (mangaReadingPref?.changes() ?: kotlinx.coroutines.flow.flowOf(false))
+        .collectAsState(initial = mangaReadingPref?.get() ?: false)
+    val mangaTransferOn by (mangaTransferPref?.changes() ?: kotlinx.coroutines.flow.flowOf(false))
+        .collectAsState(initial = mangaTransferPref?.get() ?: false)
+    val mangaRevision by (mangaReadingStore?.revision ?: kotlinx.coroutines.flow.flowOf(0L))
+        .collectAsState(initial = mangaReadingStore?.revision?.value ?: 0L)
+    val mangaFeedbackState by (mangaFeedbackRepo?.state ?: kotlinx.coroutines.flow.flowOf(null))
+        .collectAsState(initial = mangaFeedbackRepo?.state?.value)
+    var mangaSummary by remember { mutableStateOf<MangaTasteSummary?>(null) }
+    LaunchedEffect(page, mangaReadingStore, mangaReadingOn, mangaTransferOn, mangaRevision, mangaFeedbackState) {
+        if (page != "overview") return@LaunchedEffect
+        val activeStore = mangaReadingStore ?: return@LaunchedEffect
+        mangaSummary = withContext(Dispatchers.IO) {
+            val proj = if (mangaReadingOn) runCatching { activeStore.project() }.getOrNull() else null
+            loadMangaTasteSummary(
+                store = activeStore,
+                feedbackRecords = mangaFeedbackState?.document?.records?.values.orEmpty(),
+                projection = proj,
+            )
+        }
+    }
 
     val allFeatures = remember { ContentTaxonomyRegistry.allFeatures() }
     val filteredByDimension = remember(query, allFeatures) {
@@ -402,6 +430,69 @@ internal fun ExplicitPreferencesTab(
                                 tint = CinematicTokens.AccentGoldText,
                                 modifier = Modifier.size(18.dp),
                             )
+                        }
+                    }
+                }
+            }
+            if (mangaReadingStore != null) {
+                item(key = "manga_taste_summary") {
+                    val summary = mangaSummary
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 20.dp, end = 20.dp, bottom = 16.dp)
+                            .clip(CinematicTokens.ShapeGroupedSurface)
+                            .clickable { onNavigate("reading") },
+                        shape = CinematicTokens.ShapeGroupedSurface,
+                        color = CinematicTokens.Surface,
+                        border = BorderStroke(1.dp, CinematicTokens.Divider),
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(18.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Text(
+                                text = "MANGA & READING PERSONALIZATION",
+                                style = CinematicTokens.OverlineStyle,
+                                color = CinematicTokens.AccentGold,
+                            )
+                            Text(
+                                text = when {
+                                    !mangaReadingOn -> "Reading personalization is off"
+                                    mangaTransferOn -> "Active with cross-media transfer"
+                                    else -> "Active on this device"
+                                },
+                                style = CinematicTokens.SectionHeadingStyle,
+                                color = CinematicTokens.TextPrimary,
+                            )
+                            Text(
+                                text = when {
+                                    !mangaReadingOn -> "Off by default. Turn it on to personalize Manga Home and Explore using local reading signals and manga likes/dislikes."
+                                    summary != null && summary.topFeatures.isNotEmpty() ->
+                                        summary.topFeatures.take(3).joinToString(" · ")
+                                    summary != null ->
+                                        "${summary.observationCount} observations · ${summary.likedMangaCount} liked · ${summary.dislikedMangaCount} disliked"
+                                    else -> "Loading local reading profile..."
+                                },
+                                style = CinematicTokens.BodyMediumStyle,
+                                color = CinematicTokens.TextSecondary,
+                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                Text(
+                                    text = "Manage manga personalization",
+                                    style = CinematicTokens.LabelLargeStyle,
+                                    color = CinematicTokens.AccentGoldText,
+                                )
+                                Icon(
+                                    imageVector = Icons.Outlined.ChevronRight,
+                                    contentDescription = null,
+                                    tint = CinematicTokens.AccentGoldText,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
                         }
                     }
                 }
@@ -521,7 +612,7 @@ internal fun ExplicitPreferencesTab(
                         explicit?.polarityForFeature(it.id) == ExplicitPreferencePolarity.PREFERRED && !it.isSpoilerSensitive
                     }.take(3)
                     val summary = if (likes.isEmpty()) "Likes, dislikes and exclusions" else "Liked: ${likes.joinToString(", ") { it.displayName }}"
-                    PersonalizationLink("Manga and shared tastes", "Reading preferences, evidence and privacy") { onNavigate("reading") }
+                    PersonalizationLink("Manga and shared tastes", "YTIE reading consent, cross-media transfer, and taste data") { onNavigate("reading") }
                     PersonalizationLink("Anime content preferences", "$summary · ${selectedFeatures.size} selected") { onNavigate("content") }
                     PersonalizationLink("Discovery and recommendations", "Language, variety and dismissed titles") { onNavigate("discovery") }
                     PersonalizationLink("Advanced settings and privacy", "Recording, engine and profile controls") { onNavigate("advanced") }
@@ -540,7 +631,7 @@ internal fun ExplicitPreferencesTab(
                 Column {
                     SettingSwitch(
                         title = "Show personalized reasons",
-                        subtitle = "Explains why a title was recommended on Home.",
+                        subtitle = "Shared across Anime and Manga Home and Explore.",
                         checked = showReasons,
                         onCheckedChange = { recommendationPreferences.showPersonalizedReasons().set(it) },
                     )
@@ -1640,6 +1731,7 @@ private fun SettingSwitch(
     subtitle: String,
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
+    enabled: Boolean = true,
 ) {
     Row(
         modifier = Modifier
@@ -1647,6 +1739,7 @@ private fun SettingSwitch(
             .heightIn(min = 56.dp)
             .toggleable(
                 value = checked,
+                enabled = enabled,
                 role = Role.Switch,
                 onValueChange = onCheckedChange,
             )
@@ -1656,16 +1749,21 @@ private fun SettingSwitch(
         Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
             Text(
                 text = title,
-                style = CinematicTokens.BodyLargeStyle.copy(color = CinematicTokens.TextPrimary),
+                style = CinematicTokens.BodyLargeStyle.copy(
+                    color = if (enabled) CinematicTokens.TextPrimary else CinematicTokens.TextSecondary,
+                ),
             )
             Text(
                 text = subtitle,
-                style = CinematicTokens.BodySmallStyle.copy(color = CinematicTokens.TextSecondary),
+                style = CinematicTokens.BodySmallStyle.copy(
+                    color = if (enabled) CinematicTokens.TextSecondary else CinematicTokens.TextSecondary.copy(alpha = 0.7f),
+                ),
                 modifier = Modifier.padding(top = 2.dp),
             )
         }
         Switch(
             checked = checked,
+            enabled = enabled,
             onCheckedChange = null,
             colors = cinematicSwitchColors(),
         )
@@ -2084,6 +2182,43 @@ internal suspend fun resolvePreferredMangaSourceLabel(
     }
 }
 
+internal data class MangaTasteSummary(
+    val observationCount: Int = 0,
+    val likedMangaCount: Int = 0,
+    val dislikedMangaCount: Int = 0,
+    val topFeatures: List<String> = emptyList(),
+)
+
+internal suspend fun loadMangaTasteSummary(
+    store: ReadingStore,
+    feedbackRecords: Collection<FeedbackRecord>,
+    projection: MediaTaste?,
+): MangaTasteSummary {
+    val observations = runCatching { store.events(-1).size }.getOrDefault(0)
+    val validMangaFeedback = feedbackRecords.filter { it.target.isManga && it.target.isValid() }
+    val likedCount = validMangaFeedback.count { it.reaction == Reaction.LIKE }
+    val dislikedCount = validMangaFeedback.count { it.reaction == Reaction.DISLIKE }
+    val profile = projection?.profile
+    val explicitNames = profile?.explicitPreferences?.preferredFeatureIds.orEmpty()
+        .mapNotNull { id -> ContentTaxonomyRegistry.getById(id)?.takeIf { !it.isSpoilerSensitive }?.displayName }
+    val inferredNames = profile?.featurePreferences?.values.orEmpty()
+        .filter {
+            it.longTermAffinity > 0f &&
+                it.status in setOf(PreferenceStatus.WEAK_POSITIVE, PreferenceStatus.STRONG_POSITIVE, PreferenceStatus.EXPLICIT) &&
+                !it.isSpoilerSensitive &&
+                !it.explanation.containsSpoilers
+        }
+        .sortedByDescending { it.longTermAffinity * it.confidence }
+        .map { it.displayName }
+    val topFeatures = (explicitNames + inferredNames).distinct().take(5)
+    return MangaTasteSummary(
+        observationCount = observations,
+        likedMangaCount = likedCount,
+        dislikedMangaCount = dislikedCount,
+        topFeatures = topFeatures,
+    )
+}
+
 @Composable
 internal fun ReadingPreferences(
     sourcePreferences: SourcePreferences = remember { Injekt.get() },
@@ -2091,12 +2226,24 @@ internal fun ReadingPreferences(
         runCatching { Injekt.get<eu.kanade.tachiyomi.extension.manga.MangaExtensionManager>() }.getOrNull()
     },
     store: ReadingStore = remember { Injekt.get() },
+    recommendationPreferences: RecommendationPreferences? = remember {
+        runCatching { Injekt.get<RecommendationPreferences>() }.getOrNull()
+    },
+    feedbackRepository: FeedbackRepository? = remember {
+        runCatching { Injekt.get<FeedbackRepository>() }.getOrNull()
+    },
 ) {
     val navigator = LocalNavigator.currentOrThrow
     val context = androidx.compose.ui.platform.LocalContext.current
     val scope = rememberCoroutineScope()
+    val motionEnabled = cinematicMotionEnabled()
     val recording by store.prefs.reading().collectPrefAsState()
     val transfer by store.prefs.transfer().collectPrefAsState()
+    val showReasonsPref = remember(recommendationPreferences) { recommendationPreferences?.showPersonalizedReasons() }
+    val showReasons by (showReasonsPref?.changes() ?: kotlinx.coroutines.flow.flowOf(true))
+        .collectAsState(initial = showReasonsPref?.get() ?: true)
+    val feedbackState by (feedbackRepository?.state ?: kotlinx.coroutines.flow.flowOf(null))
+        .collectAsState(initial = feedbackRepository?.state?.value)
     val autoSelectPreferredMangaSource by sourcePreferences.autoSelectPreferredMangaSource().collectPrefAsState()
     val revision by store.revision.collectAsState()
     var preferredMangaSourceLabel by remember { mutableStateOf<String?>(null) }
@@ -2114,13 +2261,24 @@ internal fun ReadingPreferences(
     var expanded by rememberSaveable { mutableStateOf<TaxonomyDimension?>(null) }
     var choices by remember { mutableStateOf<Map<TasteScope, Map<String, String>>>(emptyMap()) }
     var projection by remember { mutableStateOf<MediaTaste?>(null) }
+    var summary by remember { mutableStateOf(MangaTasteSummary()) }
     var works by remember { mutableStateOf(emptyList<String>()) }
     var showWorks by rememberSaveable { mutableStateOf(false) }
     var status by remember { mutableStateOf("") }
-    LaunchedEffect(revision, showWorks) {
-        choices = store.choices()
-        projection = store.project()
-        if (showWorks) works = store.events(-1).map { it.work }.distinct()
+    LaunchedEffect(revision, recording, transfer, feedbackState, showWorks) {
+        val loadedChoices = withContext(Dispatchers.IO) { store.choices() }
+        val loadedProjection = withContext(Dispatchers.Default) { store.project() }
+        val loadedSummary = withContext(Dispatchers.IO) {
+            loadMangaTasteSummary(
+                store = store,
+                feedbackRecords = feedbackState?.document?.records?.values.orEmpty(),
+                projection = loadedProjection,
+            )
+        }
+        choices = loadedChoices
+        projection = loadedProjection
+        summary = loadedSummary
+        if (showWorks) works = withContext(Dispatchers.IO) { store.events(-1).map { it.work }.distinct() }
     }
     val export = androidx.activity.compose.rememberLauncherForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/json"),
@@ -2136,19 +2294,103 @@ internal fun ReadingPreferences(
         }
     }
     LazyColumn(contentPadding = PaddingValues(bottom = 32.dp)) {
-        item {
-            SettingSwitch("Record reading activity", "Save visible pages, navigation and recommendation activity locally. Incognito activity is skipped. Turning this off keeps previous records.", recording, store::setRecording)
-            SettingSwitch("Use my anime and manga tastes together", "Apply shared choices and relevant interests from one medium to the other. Turning this off keeps separate preferences.", transfer, store::setTransfer)
+        item(key = "manga_diagnostics_card") {
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 16.dp),
+                shape = CinematicTokens.ShapeGroupedSurface,
+                color = CinematicTokens.Surface,
+                border = BorderStroke(1.dp, CinematicTokens.Divider),
+            ) {
+                Column(
+                    modifier = Modifier.padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Text(
+                        text = "YTIE MANGA PERSONALIZATION",
+                        style = CinematicTokens.OverlineStyle,
+                        color = CinematicTokens.AccentGold,
+                    )
+                    Text(
+                        text = if (recording) "Learning from your reading" else "Reading personalization is off",
+                        style = CinematicTokens.SectionHeadingStyle,
+                        color = CinematicTokens.TextPrimary,
+                    )
+                    AnimatedVisibility(
+                        visible = recording,
+                        enter = if (motionEnabled) fadeIn(tween(180)) + expandVertically(tween(180)) else EnterTransition.None,
+                        exit = if (motionEnabled) fadeOut(tween(140)) + shrinkVertically(tween(140)) else ExitTransition.None,
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            EvidenceGrid(
+                                rows = listOf(
+                                    "Reading observations" to summary.observationCount.toString(),
+                                    "Liked manga" to summary.likedMangaCount.toString(),
+                                    "Disliked manga" to summary.dislikedMangaCount.toString(),
+                                ),
+                            )
+                            Text(
+                                text = if (summary.topFeatures.isNotEmpty()) {
+                                    "Top genres & tags: ${summary.topFeatures.joinToString(" · ")}"
+                                } else {
+                                    "No patterns yet. Read chapters or rate manga to build your profile."
+                                },
+                                style = CinematicTokens.BodySmallStyle,
+                                color = CinematicTokens.TextSecondary,
+                            )
+                        }
+                    }
+                    if (!recording) {
+                        Text(
+                            text = "Manga Home and Explore stay in generic \"Recommended for you\" mode and no new reading activity is recorded.",
+                            style = CinematicTokens.BodySmallStyle,
+                            color = CinematicTokens.TextSecondary,
+                        )
+                    }
+                }
+            }
+        }
+        item(key = "manga_controls") {
+            SectionHeader(
+                title = "Personalization controls",
+                subtitle = "Reading consent is independent from anime viewing consent and defaults off.",
+            )
+            SettingSwitch(
+                title = "Reading personalization",
+                subtitle = "Personalize Manga Home and Explore using local reading history and manga likes/dislikes. Incognito activity is skipped.",
+                checked = recording,
+                onCheckedChange = store::setRecording,
+            )
+            SettingSwitch(
+                title = "Cross-media preference transfer",
+                subtitle = if (recording) {
+                    "Let your anime taste inform manga recommendations locally on-device. Never uploaded."
+                } else {
+                    "Turn on Reading personalization to let local anime taste inform manga recommendations."
+                },
+                checked = transfer,
+                enabled = recording,
+                onCheckedChange = store::setTransfer,
+            )
+            if (showReasonsPref != null) {
+                SettingSwitch(
+                    title = "Show personalized reasons",
+                    subtitle = "Shared across Anime and Manga Home and Explore.",
+                    checked = showReasons,
+                    onCheckedChange = { showReasonsPref.set(it) },
+                )
+            }
             val mangaAutoSourceSubtitle = if (preferredMangaSourceLabel != null) {
                 "Prefer compatible sources based on your successful reading history. Current preferred: $preferredMangaSourceLabel"
             } else {
                 "Prefer compatible sources based on your successful reading history."
             }
             SettingSwitch(
-                "Automatically select preferred manga source",
-                mangaAutoSourceSubtitle,
-                autoSelectPreferredMangaSource,
-                { sourcePreferences.autoSelectPreferredMangaSource().set(it) },
+                title = "Automatically select preferred manga source",
+                subtitle = mangaAutoSourceSubtitle,
+                checked = autoSelectPreferredMangaSource,
+                onCheckedChange = { sourcePreferences.autoSelectPreferredMangaSource().set(it) },
             )
             PersonalizationLink("Reader settings", "Reading mode and page controls") {
                 navigator.push(eu.kanade.presentation.more.settings.screen.SettingsReaderScreen)
@@ -2171,7 +2413,7 @@ internal fun ReadingPreferences(
         }
         item {
             PersonalizationLink("Delete reading activity", "Keep explicit choices, corrections, library and progress") { confirm = "activity" }
-            PersonalizationLink("Reset reading intelligence", "Also remove manga corrections and all manga and shared choices") { confirm = "reset" }
+            PersonalizationLink("Reset manga taste data", "Clear reading observations, manga choices, corrections, and shared choices without touching anime") { confirm = "reset" }
             SegmentedChoice(listOf(TasteScope.MANGA to "Manga", TasteScope.SHARED to "Shared"), target) {
                 target = it
                 expanded = null
@@ -2219,14 +2461,14 @@ internal fun ReadingPreferences(
     confirm?.let { action ->
         KineticDialog(
             onDismissRequest = { confirm = null },
-            title = if (action == "reset") "Reset reading intelligence?" else "Delete reading activity?",
+            title = if (action == "reset") "Reset manga taste data?" else "Delete reading activity?",
             icon = Icons.Outlined.DeleteOutline,
             message = when (action) {
-                "reset" -> "Remove all reading observations, manga choices, corrections and shared choices. Anime choices, library and progress stay."
+                "reset" -> "Remove all local reading observations, manga choices, corrections, and shared choices. Anime viewing history, anime consent, anime feedback, and sync data remain untouched."
                 "activity" -> "Remove all reading observations. Choices, corrections, library and progress stay."
                 else -> "Remove this edition’s observations. Choices, corrections, library and progress stay."
             },
-            confirmText = "Delete",
+            confirmText = if (action == "reset") "Reset" else "Delete",
             onConfirm = {
                 confirm = null
                 scope.launch { store.delete(action.takeIf { it.startsWith("manga:") }, action == "reset") }

@@ -489,7 +489,7 @@ class TasteRankCoordinator(
                 legacyNeg[fid] = maxOf(legacyNeg[fid] ?: 0.0, w)
             }
         }
-        feedback.filter { it.target.episodeKey == null && it.reaction != Reaction.NEUTRAL }.forEach { fb ->
+        feedback.filter { !it.target.isManga && it.target.episodeKey == null && it.reaction != Reaction.NEUTRAL }.forEach { fb ->
             val genres = fb.target.features["genres"].orEmpty()
             val targetMap = if (fb.reaction == Reaction.LIKE) legacyPos else legacyNeg
             genres.forEach { g ->
@@ -555,7 +555,7 @@ class TasteRankCoordinator(
             }
         }
         for (fb in feedback) {
-            if (fb.target.episodeKey == null) {
+            if (!fb.target.isManga && fb.target.episodeKey == null) {
                 when (fb.reaction) {
                     Reaction.LIKE -> reactions[fb.target.animeKey] = "LIKE"
                     Reaction.DISLIKE -> {

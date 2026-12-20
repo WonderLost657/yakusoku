@@ -356,7 +356,7 @@ private fun AnimeViewingHubSection(
     HubRow(
         icon = Icons.Outlined.Tune,
         title = "Personalization settings",
-        detail = "Anime preferences, inferred taste, and discovery controls",
+        detail = "Anime and manga preferences, inferred taste, and discovery controls",
         onClick = onOpenPersonalization,
     )
     HubRow(
