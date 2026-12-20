@@ -1,40 +1,101 @@
 package eu.kanade.tachiyomi.ui.discovery.manga
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.CloudOff
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import cafe.adriel.voyager.core.model.ScreenModel
 import cafe.adriel.voyager.core.model.screenModelScope
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import eu.kanade.domain.base.BasePreferences
+import eu.kanade.domain.recommendation.service.RecommendationPreferences
 import eu.kanade.domain.source.service.SourcePreferences
-import eu.kanade.presentation.home.AnimeContentRail
-import eu.kanade.presentation.home.HeroArtwork
-import eu.kanade.presentation.theme.*
+import eu.kanade.presentation.theme.CinematicEmptyState
+import eu.kanade.presentation.theme.CinematicErrorState
+import eu.kanade.presentation.theme.CinematicFilterChip
+import eu.kanade.presentation.theme.CinematicTextButton
+import eu.kanade.presentation.theme.CinematicTokens
+import eu.kanade.presentation.theme.LocalFloatingPillPadding
+import eu.kanade.presentation.theme.cinematicMotionEnabled
+import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.data.reading.ReadingStore
 import eu.kanade.tachiyomi.metadata.anilist.AnilistMedia
 import eu.kanade.tachiyomi.metadata.anilist.AnilistRateLimitException
+import eu.kanade.tachiyomi.ui.discovery.CinematicCategoryTabsRow
 import eu.kanade.tachiyomi.ui.discovery.DiscoveryAdaptiveGrid
 import eu.kanade.tachiyomi.ui.discovery.DiscoveryLoadingSkeleton
+import eu.kanade.tachiyomi.ui.discovery.ExploreEditorialFeed
 import eu.kanade.tachiyomi.ui.entries.manga.CanonicalMangaMatcher
 import eu.kanade.tachiyomi.ui.home.HomeMediaItem
-import kotlinx.coroutines.*
-import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import mihon.core.designsystem.utils.recommendedContentMaxWidth
 import tachiyomi.domain.entries.manga.interactor.GetLibraryManga
 import tachiyomi.domain.tasterank.service.TasteRankEngine
 import tachiyomi.domain.tasterank.service.rankReadingCatalog
+import tachiyomi.presentation.core.components.material.PullRefresh
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 
@@ -44,30 +105,242 @@ internal fun MangaExplore(model: MangaExploreModel, openSources: () -> Unit) {
     var region by rememberSaveable { mutableStateOf(MangaRegionFilter.ALL) }
     var category by rememberSaveable { mutableStateOf(MangaExploreCategory.FOR_YOU) }
     var genre by rememberSaveable { mutableStateOf<String?>(null) }
-    Column(Modifier.fillMaxSize().background(CinematicTokens.Canvas).statusBarsPadding()) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Explore", Modifier.weight(1f), style = CinematicTokens.ScreenHeadingStyle)
-            TextButton(onClick = openSources) { Text("Sources") }
+
+    val recPrefs = remember { runCatching { Injekt.get<RecommendationPreferences>() }.getOrNull() }
+    val showReasonsPref = remember(recPrefs) { recPrefs?.showPersonalizedReasons() }
+    var showPersonalizedReasons by remember(showReasonsPref) {
+        mutableStateOf(runCatching { (showReasonsPref?.get() as Any?) as? Boolean }.getOrNull() ?: true)
+    }
+    LaunchedEffect(showReasonsPref) {
+        runCatching {
+            showReasonsPref?.changes()?.collect { value ->
+                ((value as Any?) as? Boolean)?.let { showPersonalizedReasons = it }
+            }
         }
-        CinematicSearchField(query, { query = it }, "Search AniList manga", Modifier.padding(horizontal = 16.dp))
-        Filters(MangaRegionFilter.entries, region, { it.displayName }) { region = it }
-        Filters(MangaExploreCategory.entries, category, { it.displayName }) {
-            category = it
-            if (it != MangaExploreCategory.GENRES) genre = null
-        }
-        if (category == MangaExploreCategory.GENRES) {
-            Filters(listOf(null) + mangaGenres, genre, { it ?: "All genres" }) { genre = it }
-        }
-        key(query.trim(), region, category, genre) {
-            CatalogueResults(model, CatalogueFilter(query.trim(), region, category, genre))
+    }
+
+    val trimmedQuery = query.trim()
+    val activeFilter = CatalogueFilter(trimmedQuery, region, category, genre)
+    val resetFilters = {
+        query = ""
+        region = MangaRegionFilter.ALL
+        category = MangaExploreCategory.FOR_YOU
+        genre = null
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(CinematicTokens.Canvas),
+    ) {
+        PullRefresh(
+            refreshing = model.refreshing,
+            enabled = !model.loading,
+            onRefresh = { model.refresh() },
+        ) {
+            val maxWidth = recommendedContentMaxWidth()
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .windowInsetsPadding(
+                        WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
+                    ),
+                contentAlignment = Alignment.TopCenter,
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .then(if (maxWidth != Dp.Unspecified) Modifier.widthIn(max = maxWidth) else Modifier),
+                ) {
+                    // Header matching DiscoveryTab
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = CinematicTokens.OuterMarginPhone)
+                            .padding(top = 12.dp, bottom = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.nav_explore),
+                            style = CinematicTokens.ScreenHeadingStyle,
+                            color = CinematicTokens.TextPrimary,
+                        )
+                        CinematicTextButton(
+                            text = "Sources",
+                            onClick = openSources,
+                        )
+                    }
+
+                    // Search bar matching DiscoveryTab
+                    MangaExploreSearchBar(
+                        query = query,
+                        onQueryChange = { query = it },
+                        placeholder = "Search AniList manga",
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = CinematicTokens.OuterMarginPhone)
+                            .padding(bottom = 8.dp),
+                    )
+
+                    // Category tabs matching DiscoveryCategoryChipsRow
+                    CinematicCategoryTabsRow(
+                        options = MangaExploreCategory.entries,
+                        selected = category,
+                        label = { it.displayName },
+                        onSelected = {
+                            category = it
+                            if (it != MangaExploreCategory.GENRES) genre = null
+                        },
+                    )
+
+                    // Region & genre sub-filters matching DiscoverySubFilterRow
+                    LazyRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        contentPadding = PaddingValues(
+                            horizontal = CinematicTokens.OuterMarginPhone,
+                            vertical = 8.dp,
+                        ),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        items(MangaRegionFilter.entries) { option ->
+                            CinematicFilterChip(
+                                selected = option == region,
+                                onClick = { region = option },
+                                label = option.displayName,
+                                shape = CinematicTokens.ShapeSmall,
+                            )
+                        }
+                    }
+
+                    if (category == MangaExploreCategory.GENRES) {
+                        LazyRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            contentPadding = PaddingValues(
+                                start = CinematicTokens.OuterMarginPhone,
+                                end = CinematicTokens.OuterMarginPhone,
+                                bottom = 8.dp,
+                            ),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            items(listOf(null) + mangaGenres) { option ->
+                                CinematicFilterChip(
+                                    selected = option == genre,
+                                    onClick = { genre = option },
+                                    label = option ?: "All genres",
+                                    shape = CinematicTokens.ShapeSmall,
+                                )
+                            }
+                        }
+                    }
+
+                    val bottomDockPadding = 24.dp + LocalFloatingPillPadding.current
+                    val motionEnabled = cinematicMotionEnabled()
+
+                    LaunchedEffect(activeFilter) { model.select(activeFilter) }
+
+                    AnimatedContent(
+                        targetState = Pair(category, trimmedQuery.isEmpty()),
+                        transitionSpec = {
+                            if (motionEnabled) {
+                                fadeIn(animationSpec = CinematicTokens.tabEnterTween())
+                                    .togetherWith(fadeOut(animationSpec = CinematicTokens.tabExitTween()))
+                            } else {
+                                EnterTransition.None.togetherWith(ExitTransition.None)
+                            }
+                        },
+                        label = "manga_explore_category_transition",
+                        modifier = Modifier.fillMaxSize(),
+                    ) { _ ->
+                        key(activeFilter) {
+                            CatalogueResults(
+                                model = model,
+                                filter = activeFilter,
+                                showPersonalizedReasons = showPersonalizedReasons,
+                                bottomDockPadding = bottomDockPadding,
+                                onGenreClick = { selectedGenre ->
+                                    category = MangaExploreCategory.GENRES
+                                    genre = selectedGenre
+                                },
+                                onResetFilters = resetFilters,
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 }
 
 @Composable
-private fun <T> Filters(options: List<T>, selected: T, label: (T) -> String, select: (T) -> Unit) {
-    LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        items(options) { option -> CinematicFilterChip(option == selected, { select(option) }, label(option)) }
+private fun MangaExploreSearchBar(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    placeholder: String,
+    modifier: Modifier = Modifier,
+) {
+    val focusManager = LocalFocusManager.current
+    Surface(
+        shape = CinematicTokens.ShapeSmall,
+        color = CinematicTokens.Surface,
+        border = BorderStroke(1.dp, CinematicTokens.Divider),
+        modifier = modifier.heightIn(min = CinematicTokens.ControlTouchTarget),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 14.dp, end = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.Search,
+                contentDescription = null,
+                tint = CinematicTokens.TextSecondary,
+                modifier = Modifier.size(20.dp),
+            )
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(vertical = 12.dp),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                if (query.isEmpty()) {
+                    Text(
+                        text = placeholder,
+                        style = CinematicTokens.BodyMediumStyle,
+                        color = CinematicTokens.TextSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                BasicTextField(
+                    value = query,
+                    onValueChange = onQueryChange,
+                    singleLine = true,
+                    textStyle = CinematicTokens.BodyMediumStyle.copy(color = CinematicTokens.TextPrimary),
+                    cursorBrush = SolidColor(CinematicTokens.AccentGold),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .semantics { contentDescription = placeholder },
+                )
+            }
+            if (query.isNotEmpty()) {
+                IconButton(
+                    onClick = { onQueryChange("") },
+                    modifier = Modifier.size(CinematicTokens.ControlTouchTarget),
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Close,
+                        contentDescription = "Clear search",
+                        tint = CinematicTokens.TextSecondary,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -83,6 +356,10 @@ internal data class CatalogueFilter(
 // Keep only the current query and its loaded pages while Voyager parks this tab.
 internal class MangaExploreModel(
     private val repository: MangaCatalogRepository = MangaCatalogRepository.SHARED_INSTANCE,
+    private val readingStoreProvider: () -> ReadingStore? = { runCatching { Injekt.get<ReadingStore>() }.getOrNull() },
+    private val basePreferencesProvider: () -> BasePreferences? = { runCatching { Injekt.get<BasePreferences>() }.getOrNull() },
+    private val getLibraryMangaProvider: () -> GetLibraryManga? = { runCatching { Injekt.get<GetLibraryManga>() }.getOrNull() },
+    private val sourcePreferencesProvider: () -> SourcePreferences? = { runCatching { Injekt.get<SourcePreferences>() }.getOrNull() },
 ) : ScreenModel {
     var filter by mutableStateOf<CatalogueFilter?>(null)
         private set
@@ -90,38 +367,63 @@ internal class MangaExploreModel(
         private set
     var rows by mutableStateOf(emptyList<AnilistMedia>())
         private set
+    var tasteMatches by mutableStateOf(emptyList<HomeMediaItem>())
+        private set
+    var isPersonalized by mutableStateOf(false)
+        private set
     var error by mutableStateOf<String?>(null)
         private set
     var loading by mutableStateOf(false)
+        private set
+    var refreshing by mutableStateOf(false)
         private set
     var more by mutableStateOf(false)
         private set
     private var page = 1
     private var request: Job? = null
+    private var rankingJob: Job? = null
 
     fun select(next: CatalogueFilter) {
         if (filter == next) return
         request?.cancel()
+        rankingJob?.cancel()
         filter = next
         page = 1
         rows = emptyList()
         feed = MangaExploreFeed()
+        tasteMatches = emptyList()
+        isPersonalized = false
         more = false
         loading = false
+        refreshing = false
         load()
     }
 
-    fun load(retry: Boolean = false) {
+    fun refresh() {
+        val selected = filter ?: return
+        if (loading) return
+        if (!selected.editorial) {
+            page = 1
+            rows = emptyList()
+            more = false
+        }
+        load(retry = true, fromRefresh = true)
+    }
+
+    fun load(retry: Boolean = false, fromRefresh: Boolean = false) {
         val selected = filter ?: return
         if (loading) return
         val (query, region, category, genre) = selected
         loading = true
+        if (fromRefresh) refreshing = true
         error = null
         request = screenModelScope.launch {
             try {
-                if (query.isNotEmpty() && page == 1) delay(350)
+                if (query.isNotEmpty() && page == 1 && !fromRefresh) delay(350)
                 if (selected.editorial) {
-                    feed = withContext(Dispatchers.IO) { repository.getExploreFeed(region, genre, retry) }
+                    val loaded = withContext(Dispatchers.IO) { repository.getExploreFeed(region, genre, retry) }
+                    feed = loaded
+                    scheduleTasteRanking(loaded.allDistinct)
                 } else {
                     val next = withContext(Dispatchers.IO) {
                         if (query.isEmpty()) {
@@ -131,7 +433,7 @@ internal class MangaExploreModel(
                             repository.searchCatalogue(query, region, genre, category.apiStatus, page, sort = sort)
                         }
                     }
-                    rows = (rows + next).distinctBy { it.id }
+                    rows = if (page == 1) next.distinctBy { it.id } else (rows + next).distinctBy { it.id }
                     more = next.size == MangaCatalogRepository.GRID_PER_PAGE
                     page++
                 }
@@ -139,20 +441,102 @@ internal class MangaExploreModel(
                 throw e
             } catch (e: Exception) {
                 ensureActive()
-                error = if (e is AnilistRateLimitException) "AniList is busy. Try again in ${e.retryAfterSeconds ?: 60}s."
-                    else "Couldn’t load AniList."
+                error = if (e is AnilistRateLimitException) {
+                    "AniList is busy. Try again in ${e.retryAfterSeconds ?: 60}s."
+                } else {
+                    "Couldn’t load AniList."
+                }
             } finally {
-                if (isActive) loading = false
+                if (isActive) {
+                    loading = false
+                    refreshing = false
+                }
+            }
+        }
+    }
+
+    private fun scheduleTasteRanking(pool: List<AnilistMedia>) {
+        rankingJob?.cancel()
+        if (pool.isEmpty()) {
+            tasteMatches = emptyList()
+            isPersonalized = false
+            return
+        }
+        val store = readingStoreProvider() ?: run {
+            tasteMatches = emptyList()
+            isPersonalized = false
+            return
+        }
+        val basePrefs = basePreferencesProvider()
+        val getLibrary = getLibraryMangaProvider()
+        val sourcePrefs = sourcePreferencesProvider()
+        if (basePrefs == null || getLibrary == null || sourcePrefs == null) {
+            tasteMatches = emptyList()
+            isPersonalized = false
+            return
+        }
+        rankingJob = screenModelScope.launch {
+            basePrefs.incognitoMode().changes().collectLatest { incognito ->
+                if (incognito || !store.hasCurrentOwner()) {
+                    tasteMatches = emptyList()
+                    isPersonalized = false
+                    return@collectLatest
+                }
+                val library = getLibrary.subscribe()
+                val saved = sourcePrefs.savedMangaCatalogue().changes()
+                store.revision.collectLatest {
+                    val profiles = if (store.prefs.transfer().get()) store.animeProfiles() else flowOf(null)
+                    combine(
+                        profiles,
+                        library,
+                        saved,
+                        store.prefs.rawEventRetentionDays().changes(),
+                    ) { _, works, bookmarks, _ ->
+                        works.map { CanonicalMangaMatcher.normalizeTitle(it.manga.title) }.toSet() to
+                            bookmarks.map { it.substringBefore(':') }.toSet()
+                    }.collectLatest { (titles, ids) ->
+                        val ranked = withContext(Dispatchers.Default) {
+                            val profile = store.project().profile
+                            val eligible = pool.filter { work ->
+                                work.id.toString() !in ids &&
+                                    work.allTitles().none { CanonicalMangaMatcher.normalizeTitle(it) in titles }
+                            }
+                            val result = TasteRankEngine().rankReadingCatalog(
+                                eligible.map { it.toReadingCatalogCandidate() },
+                                profile,
+                            )
+                            result.ranked.mapNotNull { row ->
+                                val content = row.candidate.content
+                                val reason = content.deduplicatedFeatures.firstOrNull {
+                                    it.featureId in profile.explicitPreferences.preferredFeatureIds
+                                }?.displayName ?: row.breakdown.positiveMatches.firstOrNull() ?: return@mapNotNull null
+                                eligible.find { it.id == content.anilistId }?.toMangaHomeItem(reason)
+                            }.take(12)
+                        }
+                        tasteMatches = ranked
+                        isPersonalized = ranked.isNotEmpty()
+                    }
+                }
             }
         }
     }
 }
 
 @Composable
-private fun CatalogueResults(model: MangaExploreModel, filter: CatalogueFilter) {
-    LaunchedEffect(filter) { model.select(filter) }
+private fun CatalogueResults(
+    model: MangaExploreModel,
+    filter: CatalogueFilter,
+    showPersonalizedReasons: Boolean,
+    bottomDockPadding: Dp,
+    onGenreClick: (String) -> Unit,
+    onResetFilters: () -> Unit,
+) {
     if (model.filter != filter) {
-        DiscoveryLoadingSkeleton()
+        DiscoveryLoadingSkeleton(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(bottom = bottomDockPadding),
+        )
         return
     }
     val navigator = LocalNavigator.currentOrThrow
@@ -165,93 +549,149 @@ private fun CatalogueResults(model: MangaExploreModel, filter: CatalogueFilter) 
     val open: (HomeMediaItem) -> Unit = { item ->
         media[item.anilistId]?.let { navigator.push(CatalogueDetails(it.id)) }
     }
-    if (error != null || feed.isOfflineFallback) {
-        TextButton(onClick = { model.load(retry = true) }, enabled = !loading) { Text("${error ?: "Showing cached titles."} Retry") }
-    }
-    when {
-        media.isEmpty() && loading -> DiscoveryLoadingSkeleton()
-        media.isEmpty() && error == null -> CinematicEmptyState(title = "No matching manga")
-        media.isEmpty() -> Unit
-        editorial -> {
-            val picks = catalogueMatches(feed.allDistinct)
-            LazyColumn(
-                verticalArrangement = Arrangement.spacedBy(20.dp),
-                contentPadding = PaddingValues(bottom = 32.dp + LocalFloatingPillPadding.current),
-            ) {
-                feed.featured?.let { item { CatalogueHero(it, open) } }
-                if (picks.isNotEmpty()) item { AnimeContentRail("Matches your taste", picks, open, showExplanation = true) }
-                listOf(
-                    "Trending" to feed.trending, "Popular" to feed.popular, "Top rated" to feed.topRated,
-                    "Currently publishing" to feed.publishing, "Upcoming" to feed.upcoming,
-                ).forEach { (title, works) ->
-                    if (works.isNotEmpty()) item { AnimeContentRail(title, works.map { it.toMangaHomeItem() }, open) }
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        if (media.isNotEmpty() && (error != null || feed.isOfflineFallback)) {
+            CatalogueCachedBanner(
+                message = error ?: "Showing cached titles while offline.",
+                retryEnabled = !loading,
+                onRetry = { model.load(retry = true) },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = CinematicTokens.OuterMarginPhone, vertical = 6.dp),
+            )
+        }
+
+        when {
+            media.isEmpty() && loading -> {
+                DiscoveryLoadingSkeleton(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(bottom = bottomDockPadding),
+                )
+            }
+            media.isEmpty() && error != null -> {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(bottom = bottomDockPadding),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    CinematicErrorState(
+                        title = "Unable to load manga",
+                        message = error,
+                        onRetry = { model.load(retry = true) },
+                    )
                 }
             }
-        }
-        else -> DiscoveryAdaptiveGrid(
-            rows.map { it.toMangaHomeItem() },
-            open,
-            { model.load() },
-            loading,
-            model.more && error == null,
-            contentPadding = PaddingValues(
-                start = CinematicTokens.OuterMarginPhone,
-                end = CinematicTokens.OuterMarginPhone,
-                top = 12.dp,
-                bottom = 24.dp + LocalFloatingPillPadding.current,
-            ),
-        )
-    }
-}
-
-@Composable
-private fun catalogueMatches(pool: List<AnilistMedia>): List<HomeMediaItem> {
-    val store = remember { Injekt.get<ReadingStore>() }
-    val incognito by remember { Injekt.get<BasePreferences>().incognitoMode().changes() }.collectAsState(true)
-    if (incognito || !store.hasCurrentOwner()) return emptyList()
-    val picks by produceState(emptyList<HomeMediaItem>(), pool) {
-        val library = Injekt.get<GetLibraryManga>().subscribe()
-        val saved = Injekt.get<SourcePreferences>().savedMangaCatalogue().changes()
-        store.revision.collectLatest {
-            val profiles = if (store.prefs.transfer().get()) store.animeProfiles() else flowOf(null)
-            combine(profiles, library, saved, store.prefs.rawEventRetentionDays().changes()) { _, works, bookmarks, _ ->
-                works.map { CanonicalMangaMatcher.normalizeTitle(it.manga.title) }.toSet() to
-                    bookmarks.map { it.substringBefore(':') }.toSet()
-            }.collectLatest { (titles, ids) ->
-                value = emptyList()
-                value = withContext(Dispatchers.Default) {
-                    val profile = store.project().profile
-                    val eligible = pool.filter { work ->
-                        work.id.toString() !in ids && work.allTitles().none { CanonicalMangaMatcher.normalizeTitle(it) in titles }
+            media.isEmpty() -> {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(bottom = bottomDockPadding),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    CinematicEmptyState(
+                        title = "No matching manga",
+                        subtitle = "Try another keyword, region, category, or genre.",
+                        actionText = "Reset filters",
+                        onActionClick = onResetFilters,
+                    )
+                }
+            }
+            editorial -> {
+                val curatedRails = remember(feed) {
+                    listOf(
+                        "Trending" to feed.trending,
+                        "Popular" to feed.popular,
+                        "Top rated" to feed.topRated,
+                        "Currently publishing" to feed.publishing,
+                        "Upcoming" to feed.upcoming,
+                    ).filter { it.second.isNotEmpty() }
+                        .map { (title, works) -> title to works.map { it.toMangaHomeItem() } }
+                }
+                val allItems = remember(feed) { feed.allDistinct.map { it.toMangaHomeItem() } }
+                val spotlightItem = remember(feed) { feed.featured?.toMangaHomeItem() }
+                val tastePicks = remember(model.tasteMatches, showPersonalizedReasons) {
+                    if (showPersonalizedReasons) {
+                        model.tasteMatches
+                    } else {
+                        model.tasteMatches.map { it.copy(explanation = null) }
                     }
-                    val result = TasteRankEngine().rankReadingCatalog(eligible.map { it.toReadingCatalogCandidate() }, profile)
-                    result.ranked.mapNotNull { row ->
-                        val content = row.candidate.content
-                        val reason = content.deduplicatedFeatures.firstOrNull {
-                            it.featureId in profile.explicitPreferences.preferredFeatureIds
-                        }?.displayName ?: row.breakdown.positiveMatches.firstOrNull() ?: return@mapNotNull null
-                        eligible.find { it.id == content.anilistId }?.toMangaHomeItem(reason)
-                    }.take(12)
                 }
+                ExploreEditorialFeed(
+                    spotlight = spotlightItem,
+                    items = allItems,
+                    isPersonalized = model.isPersonalized,
+                    onItemClick = open,
+                    onGenreClick = onGenreClick,
+                    genres = mangaGenres.take(6),
+                    tasteMatchesOverride = tastePicks,
+                    curatedRails = curatedRails,
+                    contentPadding = PaddingValues(
+                        top = 16.dp,
+                        bottom = bottomDockPadding,
+                    ),
+                )
+            }
+            else -> {
+                DiscoveryAdaptiveGrid(
+                    items = rows.map { it.toMangaHomeItem() },
+                    onItemClick = open,
+                    onLoadMore = { model.load() },
+                    isPaginating = loading,
+                    hasNextPage = model.more && error == null,
+                    contentPadding = PaddingValues(
+                        start = CinematicTokens.OuterMarginPhone,
+                        end = CinematicTokens.OuterMarginPhone,
+                        top = 12.dp,
+                        bottom = bottomDockPadding,
+                    ),
+                )
             }
         }
     }
-    return picks
 }
 
 @Composable
-internal fun CatalogueHero(media: AnilistMedia, open: (HomeMediaItem) -> Unit) {
-    val item = media.toMangaHomeItem()
-    Box(Modifier.fillMaxWidth().height(260.dp).clickable { open(item) }) {
-        HeroArtwork(item, Modifier.matchParentSize())
-        Column(
-            Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, CinematicTokens.Canvas)))
-                .padding(16.dp),
-            verticalArrangement = Arrangement.Bottom,
+private fun CatalogueCachedBanner(
+    message: String,
+    retryEnabled: Boolean,
+    onRetry: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        shape = CinematicTokens.ShapeSmall,
+        color = CinematicTokens.Surface,
+        border = BorderStroke(1.dp, CinematicTokens.Divider),
+        modifier = modifier,
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Text("Featured · AniList", color = CinematicTokens.AccentGoldText)
-            Text(item.title, style = MaterialTheme.typography.headlineSmall, maxLines = 2)
-            item.format?.let { Text(it, color = CinematicTokens.TextSecondary) }
+            Icon(
+                imageVector = Icons.Outlined.CloudOff,
+                contentDescription = null,
+                tint = CinematicTokens.Warning,
+                modifier = Modifier.size(18.dp),
+            )
+            Text(
+                text = message,
+                style = CinematicTokens.BodySmallStyle,
+                color = CinematicTokens.TextSecondary,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            CinematicTextButton(
+                text = "Retry",
+                enabled = retryEnabled,
+                onClick = onRetry,
+            )
         }
     }
 }

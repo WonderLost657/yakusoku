@@ -2,11 +2,30 @@ package eu.kanade.tachiyomi.ui.home
 
 import android.app.Application
 import android.net.Uri
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.dp
+import eu.kanade.presentation.home.AnimeSpotlightCarousel
+import eu.kanade.presentation.theme.LocalFloatingPillPadding
+import eu.kanade.tachiyomi.metadata.anilist.AnilistMediaDto
+import eu.kanade.tachiyomi.metadata.anilist.AnilistTitleDto
+import eu.kanade.tachiyomi.metadata.anilist.toDomain
+import eu.kanade.tachiyomi.ui.discovery.manga.MangaCatalogRepository
+import eu.kanade.tachiyomi.ui.discovery.manga.MangaExplore
+import eu.kanade.tachiyomi.ui.discovery.manga.MangaExploreFeed
+import eu.kanade.tachiyomi.ui.discovery.manga.MangaExploreModel
+import io.mockk.coEvery
+import io.mockk.mockk
+import cafe.adriel.voyager.core.screen.Screen
+import cafe.adriel.voyager.navigator.Navigator
 import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
 import androidx.test.core.app.ApplicationProvider
 import app.cash.sqldelight.driver.android.AndroidSqliteDriver
@@ -287,5 +306,125 @@ class MangaRestorationTest {
         assertEquals(memo, restored.getMangaImpl().memo)
         assertEquals(memo, restored.chapters.single().toChapterImpl().memo)
         assertEquals(12L, restored.chapters.single().toChapterImpl().lastPageRead)
+    }
+
+    @Test fun mangaHomeUsesCinematicSpotlightAndRemovesQuickStrip() {
+        val src = File("src/main/java").takeIf { it.isDirectory } ?: File("app/src/main/java")
+        val mangaTabsSrc = src.resolve("eu/kanade/tachiyomi/ui/home/MangaTabs.kt").readText()
+        val mangaMatchesSrc = src.resolve("eu/kanade/tachiyomi/ui/home/MangaMatches.kt").readText()
+        assertTrue(mangaTabsSrc.contains("AnimeSpotlightCarousel("))
+        assertTrue(mangaTabsSrc.contains("HomeLoadingSkeleton()"))
+        assertTrue(mangaTabsSrc.contains("HomeErrorState("))
+        assertTrue(mangaTabsSrc.contains("LocalFloatingPillPadding.current"))
+        assertTrue(mangaTabsSrc.contains("scrollState.firstVisibleItemScrollOffset > 140"))
+        assertTrue(mangaTabsSrc.contains("modifier = constrainedModifier"))
+        assertFalse(mangaTabsSrc.contains("MangaQuickAccessStrip"))
+        assertFalse(mangaTabsSrc.contains("CatalogueHero"))
+        assertTrue(mangaMatchesSrc.contains("PickedForYourTasteSection("))
+
+        val first = HomeMediaItem(
+            id = "manga_1",
+            title = "Witch Hat Atelier",
+            coverUrl = null,
+            bannerUrl = null,
+            description = "Magic drawn in ink.",
+            score = "88%",
+            format = "Manga",
+            year = "2016",
+            status = "Publishing",
+            genres = listOf("Fantasy", "Adventure"),
+        )
+        val second = first.copy(id = "manga_2", title = "Dungeon Meshi", score = "86%")
+        var readClicked = false
+        var detailsClicked = false
+
+        compose.setContent {
+            CompositionLocalProvider(LocalFloatingPillPadding provides 80.dp) {
+                AnimeSpotlightCarousel(
+                    items = listOf(first, second),
+                    eyebrowLabel = { "Featured · AniList" },
+                    metaPills = { listOfNotNull(it.format, it.status, it.score) },
+                    playLabel = { "Read" },
+                    primaryIcon = { Icons.AutoMirrored.Outlined.MenuBook },
+                    secondaryLabel = { "Details" },
+                    onPlayClick = { readClicked = true },
+                    onDetailsClick = { detailsClicked = true },
+                )
+            }
+        }
+
+        compose.onNodeWithTag("hero_pager").assertIsDisplayed()
+        compose.onNodeWithTag("hero_page_indicators").assertIsDisplayed()
+        compose.onNodeWithText("FEATURED · ANILIST").assertIsDisplayed()
+        compose.onNodeWithText("Witch Hat Atelier").assertIsDisplayed()
+        compose.onNodeWithText("Read").performClick()
+        compose.onNodeWithText("Details").performClick()
+        assertTrue(readClicked)
+        assertTrue(detailsClicked)
+    }
+
+    @Test fun mangaExploreRendersCinematicParityAndKeepsRankingInModel() {
+        val src = File("src/main/java").takeIf { it.isDirectory } ?: File("app/src/main/java")
+        val exploreSrc = src.resolve("eu/kanade/tachiyomi/ui/discovery/manga/MangaExplore.kt").readText()
+        assertTrue(exploreSrc.contains("PullRefresh("))
+        assertTrue(exploreSrc.contains("WindowInsets.safeDrawing.only"))
+        assertTrue(exploreSrc.contains("recommendedContentMaxWidth()"))
+        assertTrue(exploreSrc.contains("CinematicTextButton("))
+        assertTrue(exploreSrc.contains("CinematicCategoryTabsRow("))
+        assertTrue(exploreSrc.contains("ExploreEditorialFeed("))
+        assertTrue(exploreSrc.contains("AnimatedContent("))
+        assertTrue(exploreSrc.contains("CinematicErrorState("))
+        assertTrue(exploreSrc.contains("CinematicEmptyState("))
+        assertTrue(exploreSrc.contains("LocalFloatingPillPadding.current"))
+        assertFalse(exploreSrc.contains("fun catalogueMatches"))
+        val modelIndex = exploreSrc.indexOf("internal class MangaExploreModel")
+        val resultsIndex = exploreSrc.indexOf("private fun CatalogueResults")
+        val rankIndex = exploreSrc.indexOf("TasteRankEngine()")
+        assertTrue(modelIndex in 0 until rankIndex && rankIndex < resultsIndex)
+
+        val work = AnilistMediaDto(
+            id = 101,
+            type = "MANGA",
+            format = "MANGA",
+            countryOfOrigin = "JP",
+            title = AnilistTitleDto(english = "Frieren: Beyond Journey's End"),
+            status = "RELEASING",
+            averageScore = 89,
+            genres = listOf("Adventure", "Fantasy"),
+            isAdult = false,
+        ).toDomain()
+        val repository = mockk<MangaCatalogRepository>()
+        coEvery { repository.getExploreFeed(any(), any(), any()) } returns MangaExploreFeed(
+            trending = listOf(work),
+            popular = listOf(work),
+        )
+        coEvery { repository.getSectionPage(any(), any(), any(), any()) } returns listOf(work)
+
+        val model = MangaExploreModel(
+            repository = repository,
+            readingStoreProvider = { null },
+            basePreferencesProvider = { null },
+            getLibraryMangaProvider = { null },
+            sourcePreferencesProvider = { null },
+        )
+        var sourcesOpened = false
+
+        compose.setContent {
+            CompositionLocalProvider(LocalFloatingPillPadding provides 80.dp) {
+                Navigator(object : Screen {
+                    override val key = "manga_explore_parity_test"
+                    @androidx.compose.runtime.Composable
+                    override fun Content() = MangaExplore(model = model) { sourcesOpened = true }
+                })
+            }
+        }
+
+        compose.waitUntil(5_000L) { !model.loading && model.feed.trending.isNotEmpty() }
+        compose.onNodeWithText("Sources").assertIsDisplayed().performClick()
+        assertTrue(sourcesOpened)
+        compose.onNodeWithText("Trending").assertIsDisplayed()
+        compose.onNodeWithText("Manhwa").assertIsDisplayed()
+        compose.onNodeWithText("Genres").performClick()
+        compose.onNodeWithText("All genres").assertIsDisplayed()
     }
 }

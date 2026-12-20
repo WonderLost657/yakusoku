@@ -21,11 +21,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.outlined.CollectionsBookmark
 import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.Extension
 import androidx.compose.material.icons.outlined.Folder
-import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
@@ -40,7 +38,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -59,11 +56,30 @@ import eu.kanade.presentation.theme.cinematicPressFeedback
 import eu.kanade.presentation.util.formatChapterNumber
 import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.ui.home.ContinueReadingItem
+import eu.kanade.tachiyomi.ui.home.HomeMediaItem
 import eu.kanade.tachiyomi.ui.home.MangaShowcaseItem
 import tachiyomi.domain.entries.manga.model.asMangaCover
 import tachiyomi.domain.library.manga.LibraryManga
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
+
+fun MangaShowcaseItem.toHomeMediaItem(explanation: String? = reason): HomeMediaItem {
+    return HomeMediaItem(
+        id = "manga_local_${sourceId}_${manga.id}",
+        title = manga.title,
+        coverUrl = manga.thumbnailUrl,
+        bannerUrl = null,
+        description = manga.description,
+        score = null,
+        format = sourceName.takeIf { it.isNotBlank() },
+        year = null,
+        status = mangaStatusLabel(manga.status),
+        genres = manga.genre.orEmpty(),
+        explanation = explanation,
+        studio = manga.author?.takeIf { it.isNotBlank() },
+        sourceId = sourceId,
+    )
+}
 
 private fun mangaStatusLabel(status: Long): String? = when (status) {
     SManga.ONGOING.toLong() -> "Ongoing"
@@ -203,98 +219,6 @@ fun MangaHeroBanner(
                     )
                 }
             }
-        }
-    }
-}
-
-@Composable
-fun MangaQuickAccessStrip(
-    libraryCount: Int,
-    onOpenLibrary: () -> Unit,
-    onOpenHistory: () -> Unit,
-    onOpenLocalManga: () -> Unit,
-    onOpenExtensions: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    LazyRow(
-        modifier = modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(horizontal = CinematicTokens.OuterMarginPhone),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        item("quick_history") {
-            MangaQuickActionChip(
-                label = stringResource(MR.strings.history),
-                icon = Icons.Outlined.History,
-                onClick = onOpenHistory,
-            )
-        }
-        item("quick_library") {
-            val label = if (libraryCount > 0) {
-                "${stringResource(MR.strings.label_library)} ($libraryCount)"
-            } else {
-                stringResource(MR.strings.label_library)
-            }
-            MangaQuickActionChip(
-                label = label,
-                icon = Icons.Outlined.CollectionsBookmark,
-                onClick = onOpenLibrary,
-            )
-        }
-        item("quick_local") {
-            MangaQuickActionChip(
-                label = "Local manga",
-                icon = Icons.Outlined.Folder,
-                onClick = onOpenLocalManga,
-            )
-        }
-        item("quick_extensions") {
-            MangaQuickActionChip(
-                label = "Extension Hub",
-                icon = Icons.Outlined.Extension,
-                onClick = onOpenExtensions,
-            )
-        }
-    }
-}
-
-@Composable
-private fun MangaQuickActionChip(
-    label: String,
-    icon: ImageVector,
-    onClick: () -> Unit,
-) {
-    val source = remember { MutableInteractionSource() }
-    Surface(
-        shape = CinematicTokens.ShapeSmall,
-        color = CinematicTokens.Surface,
-        border = BorderStroke(1.dp, CinematicTokens.Divider),
-        modifier = Modifier
-            .heightIn(min = CinematicTokens.ControlTouchTarget)
-            .cinematicPressFeedback(source)
-            .clickable(
-                interactionSource = source,
-                indication = androidx.compose.foundation.LocalIndication.current,
-                role = Role.Button,
-                onClick = onClick,
-            ),
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = CinematicTokens.AccentGold,
-                modifier = Modifier.size(18.dp),
-            )
-            Text(
-                text = label,
-                style = CinematicTokens.LabelLargeStyle,
-                color = CinematicTokens.TextPrimary,
-                maxLines = 1,
-            )
         }
     }
 }
@@ -719,17 +643,24 @@ fun MangaHomeEmptyState(
 }
 
 @Composable
-fun MangaHomeLoadingPlaceholder(modifier: Modifier = Modifier) {
-    Column(
-        modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        CinematicRailPlaceholder(itemCount = 4, isLandscape = false)
+fun MangaHomeLoadingPlaceholder(
+    modifier: Modifier = Modifier,
+    fullScreen: Boolean = false,
+) {
+    if (fullScreen) {
+        HomeLoadingSkeleton(modifier = modifier)
+    } else {
+        Column(
+            modifier = modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            CinematicRailPlaceholder(itemCount = 4, isLandscape = false)
+        }
     }
 }
 
 @Composable
-private fun impressionModifier(item: MangaShowcaseItem, observe: (MangaShowcaseItem) -> Unit): Modifier {
+internal fun impressionModifier(item: MangaShowcaseItem, observe: (MangaShowcaseItem) -> Unit): Modifier {
     val visible = remember(item) { mutableStateOf(false) }
     val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
     val focused = androidx.compose.ui.platform.LocalWindowInfo.current.isWindowFocused

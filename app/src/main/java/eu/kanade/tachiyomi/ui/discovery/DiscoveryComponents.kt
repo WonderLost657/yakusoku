@@ -77,6 +77,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import eu.kanade.presentation.home.AnimeCatalogCard
+import eu.kanade.presentation.home.AnimeContentRail
 import eu.kanade.presentation.theme.CinematicAsyncArtwork
 import eu.kanade.presentation.theme.CinematicCircularProgressIndicator
 import eu.kanade.presentation.theme.CinematicArtworkFallback
@@ -91,10 +92,15 @@ import mihon.core.designsystem.utils.isExpandedWidthWindow
 import java.util.Calendar
 
 @Composable
-fun DiscoveryCategoryChipsRow(
-    selectedCategory: DiscoveryCategory,
-    onCategorySelected: (DiscoveryCategory) -> Unit,
+fun <T> CinematicCategoryTabsRow(
+    options: List<T>,
+    selected: T,
+    label: (T) -> String,
+    onSelected: (T) -> Unit,
     modifier: Modifier = Modifier,
+    contentDescriptionFor: (T, Boolean) -> String = { opt, isSel ->
+        "${label(opt)} category, ${if (isSel) "selected" else "not selected"}"
+    },
 ) {
     val motionEnabled = cinematicMotionEnabled()
     Column(modifier = modifier.fillMaxWidth()) {
@@ -103,8 +109,8 @@ fun DiscoveryCategoryChipsRow(
             contentPadding = PaddingValues(horizontal = CinematicTokens.OuterMarginPhone),
             horizontalArrangement = Arrangement.spacedBy(24.dp),
         ) {
-            items(DiscoveryCategory.values()) { category ->
-                val isSelected = category == selectedCategory
+            items(options) { option ->
+                val isSelected = option == selected
                 val labelColor by animateColorAsState(
                     targetValue = if (isSelected) CinematicTokens.AccentGoldText else CinematicTokens.TextSecondary,
                     animationSpec = if (motionEnabled) CinematicTokens.selectionFeedbackTween() else snap(),
@@ -120,18 +126,17 @@ fun DiscoveryCategoryChipsRow(
                         .selectable(
                             selected = isSelected,
                             role = Role.Tab,
-                            onClick = { onCategorySelected(category) },
+                            onClick = { onSelected(option) },
                         )
                         .heightIn(min = 48.dp)
                         .semantics {
-                            selected = isSelected
-                            contentDescription =
-                                "${category.displayName} category, ${if (isSelected) "selected" else "not selected"}"
+                            this.selected = isSelected
+                            contentDescription = contentDescriptionFor(option, isSelected)
                         },
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Text(
-                        text = category.displayName,
+                        text = label(option),
                         style = CinematicTokens.LabelLargeStyle.copy(
                             fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
                         ),
@@ -149,6 +154,21 @@ fun DiscoveryCategoryChipsRow(
         }
         HorizontalDivider(color = CinematicTokens.Divider, thickness = 1.dp)
     }
+}
+
+@Composable
+fun DiscoveryCategoryChipsRow(
+    selectedCategory: DiscoveryCategory,
+    onCategorySelected: (DiscoveryCategory) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    CinematicCategoryTabsRow(
+        options = DiscoveryCategory.values().toList(),
+        selected = selectedCategory,
+        label = { it.displayName },
+        onSelected = onCategorySelected,
+        modifier = modifier,
+    )
 }
 
 @Composable
@@ -260,6 +280,9 @@ fun ExploreEditorialFeed(
     onItemClick: (HomeMediaItem) -> Unit,
     onGenreClick: (String) -> Unit,
     modifier: Modifier = Modifier,
+    genres: List<String> = DiscoveryDefaults.GENRES.take(6),
+    tasteMatchesOverride: List<HomeMediaItem>? = null,
+    curatedRails: List<Pair<String, List<HomeMediaItem>>> = emptyList(),
     onItemDisplayed: ((HomeMediaItem, Int) -> Unit)? = null,
     contentPadding: PaddingValues = PaddingValues(
         start = CinematicTokens.OuterMarginPhone,
@@ -270,8 +293,14 @@ fun ExploreEditorialFeed(
 ) {
     val spotlightItem = spotlight ?: items.firstOrNull()
     val remainingItems = items.filter { it.id != spotlightItem?.id }
-    val tasteMatches = remainingItems.take(6)
-    val additionalRecommendations = remainingItems.drop(6).take(4)
+    val tasteMatches = tasteMatchesOverride ?: remainingItems.take(6)
+    val additionalRecommendations = if (curatedRails.isEmpty()) remainingItems.drop(6).take(4) else emptyList()
+    val edgeToEdgeRails = curatedRails.isNotEmpty()
+    val sectionInset = if (edgeToEdgeRails) {
+        Modifier.padding(horizontal = CinematicTokens.OuterMarginPhone)
+    } else {
+        Modifier
+    }
     // Recommendation exposure is attributed to the item's position in the full ranked list so
     // impressions and selections share one denominator even though the editorial layout groups
     // items into separate visual sections.
@@ -290,6 +319,7 @@ fun ExploreEditorialFeed(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .then(sectionInset)
                         .onFirstVisible { onItemDisplayed?.invoke(spotlightItem, positionOf(spotlightItem)) }
                         .clickable { onItemClick(spotlightItem) },
                 ) {
@@ -314,8 +344,10 @@ fun ExploreEditorialFeed(
                     )
                     val meta = listOfNotNull(
                         "Featured",
+                        spotlightItem.format?.takeIf { it.isNotBlank() },
+                        spotlightItem.score?.takeIf { it.isNotBlank() },
                         spotlightItem.genres.take(2).joinToString(" · ").takeIf { it.isNotBlank() },
-                    ).joinToString(", ")
+                    ).joinToString(" · ")
                     Text(
                         text = meta,
                         style = CinematicTokens.BodySmallStyle,
@@ -341,50 +373,55 @@ fun ExploreEditorialFeed(
         }
 
         // 2. Genres 2-Column Typographic Grid
-        item(key = "explore_genres") {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(
-                    text = "Genres",
-                    style = CinematicTokens.SectionHeadingStyle,
-                    color = CinematicTokens.TextPrimary,
-                )
-                DiscoveryDefaults.GENRES.take(6).chunked(2).forEachIndexed { rowIndex, rowGenres ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        rowGenres.forEachIndexed { genreIndex, genre ->
-                            Surface(
-                                onClick = { onGenreClick(genre) },
-                                shape = CinematicTokens.ShapeSmall,
-                                color = if ((rowIndex + genreIndex) % 3 == 0) {
-                                    CinematicTokens.AccentGold.copy(alpha = 0.08f)
-                                } else if (rowIndex % 2 == 0) {
-                                    CinematicTokens.ElevatedSurface
-                                } else {
-                                    CinematicTokens.Surface
-                                },
-                                border = BorderStroke(1.dp, CinematicTokens.Divider),
-                                modifier = Modifier.weight(1f).heightIn(min = 56.dp),
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween,
+        if (genres.isNotEmpty()) {
+            item(key = "explore_genres") {
+                Column(
+                    modifier = sectionInset,
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Text(
+                        text = "Genres",
+                        style = CinematicTokens.SectionHeadingStyle,
+                        color = CinematicTokens.TextPrimary,
+                    )
+                    genres.take(6).chunked(2).forEachIndexed { rowIndex, rowGenres ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            rowGenres.forEachIndexed { genreIndex, genre ->
+                                Surface(
+                                    onClick = { onGenreClick(genre) },
+                                    shape = CinematicTokens.ShapeSmall,
+                                    color = if ((rowIndex + genreIndex) % 3 == 0) {
+                                        CinematicTokens.AccentGold.copy(alpha = 0.08f)
+                                    } else if (rowIndex % 2 == 0) {
+                                        CinematicTokens.ElevatedSurface
+                                    } else {
+                                        CinematicTokens.Surface
+                                    },
+                                    border = BorderStroke(1.dp, CinematicTokens.Divider),
+                                    modifier = Modifier.weight(1f).heightIn(min = 56.dp),
                                 ) {
-                                    Text(
-                                        text = genre,
-                                        style = CinematicTokens.LabelLargeStyle,
-                                        color = CinematicTokens.TextPrimary,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                    Icon(
-                                        imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
-                                        contentDescription = null,
-                                        tint = CinematicTokens.TextSecondary,
-                                        modifier = Modifier.size(16.dp),
-                                    )
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                    ) {
+                                        Text(
+                                            text = genre,
+                                            style = CinematicTokens.LabelLargeStyle,
+                                            color = CinematicTokens.TextPrimary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                        Icon(
+                                            imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                                            contentDescription = null,
+                                            tint = CinematicTokens.TextSecondary,
+                                            modifier = Modifier.size(16.dp),
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -398,7 +435,10 @@ fun ExploreEditorialFeed(
             item(key = "explore_taste_grid") {
                 val columns = if (isExpandedWidthWindow()) 6 else 3
                 val gutter = if (isExpandedWidthWindow()) CinematicTokens.GridGutterExpanded else CinematicTokens.GridGutterCompact
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(
+                    modifier = sectionInset,
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
                     Text(
                         text = if (isPersonalized) "Matches your taste" else "Curated picks",
                         style = CinematicTokens.SectionHeadingStyle,
@@ -458,10 +498,23 @@ fun ExploreEditorialFeed(
             }
         }
 
-        // 4. Remaining ranked recommendations
+        // 4a. Optional curated horizontal rails (edge-to-edge scrolling)
+        curatedRails.forEach { (railTitle, railItems) ->
+            if (railItems.isNotEmpty()) {
+                item(key = "explore_rail_$railTitle") {
+                    AnimeContentRail(
+                        title = railTitle,
+                        items = railItems,
+                        onItemClick = onItemClick,
+                    )
+                }
+            }
+        }
+
+        // 4b. Remaining ranked recommendations
         if (additionalRecommendations.isNotEmpty()) {
             item(key = "explore_more_recommendations") {
-                Column {
+                Column(modifier = sectionInset) {
                     Text(
                         text = "More recommendations",
                         style = CinematicTokens.SectionHeadingStyle,

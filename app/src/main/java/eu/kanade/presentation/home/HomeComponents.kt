@@ -81,6 +81,9 @@ import eu.kanade.presentation.theme.canonicalAnimeTransitionKey
 import eu.kanade.presentation.theme.cinematicMotionEnabled
 import eu.kanade.presentation.theme.cinematicPressFeedback
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.ui.graphics.vector.ImageVector
+import eu.kanade.presentation.theme.CinematicSecondaryButton
+import eu.kanade.presentation.theme.CinematicTag
 import eu.kanade.tachiyomi.ui.home.ContinueWatchingItem
 import eu.kanade.tachiyomi.ui.home.HomeMediaItem
 import tachiyomi.i18n.MR
@@ -120,6 +123,11 @@ fun AnimeSpotlightCarousel(
     modifier: Modifier = Modifier,
     playLabel: (HomeMediaItem) -> String = { "Watch" },
     remainingLabel: (HomeMediaItem) -> String? = { null },
+    primaryIcon: (HomeMediaItem) -> ImageVector = { Icons.Default.PlayArrow },
+    eyebrowLabel: (HomeMediaItem) -> String? = { null },
+    metaPills: (HomeMediaItem) -> List<String> = { emptyList() },
+    secondaryLabel: ((HomeMediaItem) -> String)? = null,
+    artworkModel: ((HomeMediaItem) -> Any?)? = null,
 ) {
     if (items.isEmpty()) return
 
@@ -129,6 +137,11 @@ fun AnimeSpotlightCarousel(
             item = item,
             playLabel = playLabel(item),
             remainingTimeLabel = remainingLabel(item),
+            primaryIcon = primaryIcon(item),
+            eyebrow = eyebrowLabel(item),
+            metaPills = metaPills(item),
+            secondaryLabel = secondaryLabel?.invoke(item),
+            posterModel = artworkModel?.invoke(item),
             onPlayClick = { onPlayClick(item) },
             onDetailsClick = { onDetailsClick(item) },
             modifier = modifier,
@@ -149,14 +162,21 @@ fun AnimeSpotlightCarousel(
                 constraints = Constraints(maxWidth = titleWidth),
             ).size.height
         }
-        val stage = if (items.all { it.bannerUrl == null && it.coverUrl == null && it.localAnimeId == null }) {
+        val stage = if (items.all {
+                it.bannerUrl == null && it.coverUrl == null && it.localAnimeId == null && artworkModel?.invoke(it) == null
+            }
+        ) {
             160f
         } else {
             (configuration.screenHeightDp * 0.40f).coerceIn(280f, 360f)
         }
         val fontScale = density.fontScale.coerceAtLeast(1f)
+        val hasEyebrow = items.any { !eyebrowLabel(it).isNullOrBlank() }
+        val hasPills = items.any { metaPills(it).isNotEmpty() }
         val contentHeight = 96f +
+            (if (hasEyebrow) 24f else 0f) +
             with(density) { titleHeight.toDp().value } +
+            (if (hasPills) 32f else 0f) +
             64f * fontScale +
             48f +
             32f
@@ -171,6 +191,11 @@ fun AnimeSpotlightCarousel(
                     item = item,
                     playLabel = playLabel(item),
                     remainingTimeLabel = remainingLabel(item),
+                    primaryIcon = primaryIcon(item),
+                    eyebrow = eyebrowLabel(item),
+                    metaPills = metaPills(item),
+                    secondaryLabel = secondaryLabel?.invoke(item),
+                    posterModel = artworkModel?.invoke(item),
                     onPlayClick = { onPlayClick(item) },
                     onDetailsClick = { onDetailsClick(item) },
                     bottomContentPadding = 28.dp,
@@ -237,9 +262,14 @@ fun AnimeHeroSlide(
     playLabel: String = "Watch",
     remainingTimeLabel: String? = null,
     bottomContentPadding: androidx.compose.ui.unit.Dp = 16.dp,
+    primaryIcon: ImageVector = Icons.Default.PlayArrow,
+    eyebrow: String? = null,
+    metaPills: List<String> = emptyList(),
+    secondaryLabel: String? = null,
+    posterModel: Any? = null,
 ) {
     val configuration = LocalConfiguration.current
-    val stageHeight = if (item.bannerUrl == null && item.coverUrl == null && item.localAnimeId == null) {
+    val stageHeight = if (item.bannerUrl == null && item.coverUrl == null && item.localAnimeId == null && posterModel == null) {
         210.dp
     } else {
         (configuration.screenHeightDp * 0.40f).coerceIn(280f, 360.dp.value).dp
@@ -250,7 +280,12 @@ fun AnimeHeroSlide(
             .heightIn(min = stageHeight)
             .clickable(onClick = onDetailsClick),
     ) {
-        HeroArtwork(item, Modifier.fillMaxWidth().height(stageHeight).align(Alignment.TopCenter))
+        val artworkModifier = Modifier.fillMaxWidth().height(stageHeight).align(Alignment.TopCenter)
+        if (posterModel != null) {
+            HeroArtworkLayers(item.bannerUrl, posterModel, artworkModifier)
+        } else {
+            HeroArtwork(item, artworkModifier)
+        }
         Box(
             Modifier.matchParentSize().background(
                 Brush.verticalGradient(
@@ -269,6 +304,16 @@ fun AnimeHeroSlide(
                 .padding(horizontal = CinematicTokens.OuterMarginPhone)
                 .padding(bottom = bottomContentPadding),
         ) {
+            if (!eyebrow.isNullOrBlank()) {
+                Text(
+                    text = eyebrow.uppercase(),
+                    style = CinematicTokens.OverlineStyle,
+                    color = CinematicTokens.AccentGoldText,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(bottom = 4.dp),
+                )
+            }
             Text(
                 text = item.title,
                 style = CinematicTokens.ScreenHeadingStyle,
@@ -276,6 +321,21 @@ fun AnimeHeroSlide(
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
+            if (metaPills.isNotEmpty()) {
+                Row(
+                    modifier = Modifier.padding(top = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    metaPills.take(4).forEach { pill ->
+                        CinematicTag(
+                            text = pill,
+                            backgroundColor = CinematicTokens.Surface.copy(alpha = 0.85f),
+                            textColor = CinematicTokens.TextSecondary,
+                        )
+                    }
+                }
+            }
             val meta = listOfNotNull(item.studio, item.year, item.format)
                 .filter { it.isNotBlank() }
                 .joinToString(", ")
@@ -286,7 +346,7 @@ fun AnimeHeroSlide(
                     color = CinematicTokens.TextSecondary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(top = 2.dp),
+                    modifier = Modifier.padding(top = if (metaPills.isNotEmpty()) 6.dp else 2.dp),
                 )
             }
             val synopsis = remember(item.description) { cleanSynopsis(item.description) }
@@ -307,14 +367,22 @@ fun AnimeHeroSlide(
             ) {
                 CinematicPrimaryButton(
                     text = playLabel,
-                    icon = Icons.Default.PlayArrow,
+                    icon = primaryIcon,
                     onClick = onPlayClick,
                 )
+                if (!secondaryLabel.isNullOrBlank()) {
+                    CinematicSecondaryButton(
+                        text = secondaryLabel,
+                        onClick = onDetailsClick,
+                    )
+                }
                 if (!remainingTimeLabel.isNullOrBlank()) {
                     Text(
                         text = remainingTimeLabel,
                         style = CinematicTokens.BodySmallStyle.copy(fontFeatureSettings = "tnum"),
                         color = CinematicTokens.TextSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
@@ -490,8 +558,11 @@ fun PickedForYourTasteSection(
     onItemClick: (HomeMediaItem) -> Unit,
     modifier: Modifier = Modifier,
     showReasons: Boolean = true,
+    showRowReasons: Boolean = false,
     onItemDisplayed: ((HomeMediaItem, Int) -> Unit)? = null,
     onItemClickWithIndex: ((HomeMediaItem, Int) -> Unit)? = null,
+    artworkModel: ((HomeMediaItem) -> Any?)? = null,
+    itemModifier: (@Composable (HomeMediaItem, Int) -> Modifier)? = null,
 ) {
     if (items.isEmpty()) return
     val spotlight = items.first()
@@ -510,6 +581,7 @@ fun PickedForYourTasteSection(
             Column(
                 modifier = Modifier
                     .weight(5f)
+                    .then(itemModifier?.invoke(spotlight, 0) ?: Modifier)
                     .onFirstVisible { onItemDisplayed?.invoke(spotlight, 0) }
                     .clickable {
                         if (onItemClickWithIndex != null) {
@@ -521,7 +593,7 @@ fun PickedForYourTasteSection(
             ) {
                 CinematicAsyncArtwork(
                     transitionKey = canonicalAnimeTransitionKey(spotlight.localAnimeId, spotlight.anilistId?.toLong(), spotlight.id),
-                    model = spotlight.coverUrl,
+                    model = artworkModel?.invoke(spotlight) ?: spotlight.coverUrl,
                     title = spotlight.title,
                     aspectRatio = 3f / 4f,
                     shape = CinematicTokens.ShapePoster,
@@ -575,6 +647,7 @@ fun PickedForYourTasteSection(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .weight(1f)
+                                .then(itemModifier?.invoke(item, index + 1) ?: Modifier)
                                 .onFirstVisible { onItemDisplayed?.invoke(item, index + 1) }
                                 .clickable {
                                     if (onItemClickWithIndex != null) {
@@ -589,7 +662,7 @@ fun PickedForYourTasteSection(
                         ) {
                             CinematicAsyncArtwork(
                                 transitionKey = canonicalAnimeTransitionKey(item.localAnimeId, item.anilistId?.toLong(), item.id),
-                                model = item.coverUrl,
+                                model = artworkModel?.invoke(item) ?: item.coverUrl,
                                 title = item.title,
                                 aspectRatio = 3f / 4f,
                                 shape = CinematicTokens.ShapeXSmall,
@@ -615,6 +688,16 @@ fun PickedForYourTasteSection(
                                         text = rowMeta,
                                         style = CinematicTokens.BodySmallStyle,
                                         color = CinematicTokens.TextSecondary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.padding(top = 2.dp),
+                                    )
+                                }
+                                if (showRowReasons && !item.explanation.isNullOrBlank()) {
+                                    Text(
+                                        text = item.explanation,
+                                        style = CinematicTokens.BodySmallStyle,
+                                        color = CinematicTokens.AccentGoldText,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                         modifier = Modifier.padding(top = 2.dp),
