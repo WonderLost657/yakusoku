@@ -1,4 +1,0 @@
-<inset xmlns:android="http://schemas.android.com/apk/res/android"
-    android:drawable="@drawable/yakusoku_home_mark"
-    android:insetLeft="27.777778%" android:insetRight="27.777778%"
-    android:insetTop="25%" android:insetBottom="25%" />

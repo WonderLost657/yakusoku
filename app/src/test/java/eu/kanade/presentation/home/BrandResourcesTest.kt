@@ -28,52 +28,87 @@ class BrandResourcesTest {
         .first { File(it, "app/src/main/AndroidManifest.xml").exists() }
     private fun resource(path: String) = File(root, "app/src/main/res/$path")
     private fun xml(path: String) = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(resource(path))
+
     @Test fun homeAndAboutExposeTheSameCanonicalLockup() {
         compose.setContent { MaterialTheme { Column { HomeHeader({}); LogoHeader() } } }
         compose.onAllNodesWithContentDescription("Yakusoku").assertCountEquals(2)
         compose.onAllNodesWithText("Yakusoku", useUnmergedTree = true).assertCountEquals(2)
     }
+
     @Test fun canonicalHomeVectorStillInflatesAndLegacyNamesResolveToIt() {
         val canonical = context.getDrawable(R.drawable.yakusoku_home_mark)!!
-        assertTrue(canonical.intrinsicWidth > 0); assertTrue(canonical.intrinsicHeight > canonical.intrinsicWidth)
+        assertTrue(canonical.intrinsicWidth > 0)
+        assertTrue(canonical.intrinsicWidth > canonical.intrinsicHeight)
         for (id in listOf(R.drawable.ic_yakusoku_logo, R.drawable.ic_yakusoku_emblem)) {
             val value = android.util.TypedValue()
             context.resources.getValue(id, value, true)
             assertTrue(value.string.toString().endsWith("yakusoku_home_mark.xml"))
         }
     }
-    @Test fun homeAndMonochromeUseIdenticalSharedGeometry() {
-        val home = xml("drawable/yakusoku_home_mark.xml").getElementsByTagName("path")
-        val mono = xml("drawable/yakusoku_brand_monochrome.xml").getElementsByTagName("path")
-        assertEquals(3, home.length); assertEquals(home.length, mono.length)
-        for (i in 0 until home.length) {
-            assertEquals(home.item(i).attributes.getNamedItem("android:pathData").nodeValue,
-                mono.item(i).attributes.getNamedItem("android:pathData").nodeValue)
-            assertEquals("#FFFFFFFF", mono.item(i).attributes.getNamedItem("android:fillColor").nodeValue)
-        }
-        val colors = (0 until home.length).map { home.item(it).attributes.getNamedItem("android:fillColor").nodeValue }
-        assertEquals(listOf("#A99BFF", "#5D5FEF", "#FAF7FF"), colors)
+
+    @Test fun adaptiveForegroundAndMonochromeUseIdenticalInfinitySilhouette() {
+        val fgDoc = xml("drawable/ic_launcher_foreground.xml")
+        val monoDoc = xml("drawable/ic_launcher_monochrome.xml")
+        val fgClipPath = fgDoc.getElementsByTagName("clip-path").item(0)
+            .attributes.getNamedItem("android:pathData").nodeValue
+        val monoPath = monoDoc.getElementsByTagName("path").item(0)
+        assertEquals(fgClipPath, monoPath.attributes.getNamedItem("android:pathData").nodeValue)
+        assertEquals("#FFFFFFFF", monoPath.attributes.getNamedItem("android:fillColor").nodeValue)
+
+        val homeDoc = xml("drawable/yakusoku_home_mark.xml")
+        val homeMonoDoc = xml("drawable/yakusoku_brand_monochrome.xml")
+        assertEquals(
+            homeDoc.getElementsByTagName("clip-path").item(0)
+                .attributes.getNamedItem("android:pathData").nodeValue,
+            homeMonoDoc.getElementsByTagName("path").item(0)
+                .attributes.getNamedItem("android:pathData").nodeValue,
+        )
+        assertEquals(
+            "#FFFFFFFF",
+            homeMonoDoc.getElementsByTagName("path").item(0)
+                .attributes.getNamedItem("android:fillColor").nodeValue,
+        )
     }
+
     @Test fun adaptiveAndRoundIconsInflateOnSupportedAndroid() {
         assertTrue(context.getDrawable(R.mipmap.ic_launcher) is AdaptiveIconDrawable)
         assertTrue(context.getDrawable(R.mipmap.ic_launcher_round) is AdaptiveIconDrawable)
     }
+
     @Test fun adaptiveAndThemedConfigurationsReferenceCanonicalLayers() {
         for (name in listOf("ic_launcher", "ic_launcher_round")) {
             val adaptive = xml("mipmap-anydpi-v26/$name.xml")
             assertEquals("adaptive-icon", adaptive.documentElement.tagName)
             assertEquals(0, adaptive.getElementsByTagName("monochrome").length)
+            assertEquals(
+                "@drawable/ic_launcher_background",
+                adaptive.getElementsByTagName("background").item(0)
+                    .attributes.getNamedItem("android:drawable").nodeValue,
+            )
+            assertEquals(
+                "@drawable/ic_launcher_foreground",
+                adaptive.getElementsByTagName("foreground").item(0)
+                    .attributes.getNamedItem("android:drawable").nodeValue,
+            )
             val themed = xml("mipmap-anydpi-v33/$name.xml")
-            assertEquals("@drawable/ic_yakusoku_launcher_monochrome", themed.getElementsByTagName("monochrome").item(0)
-                .attributes.getNamedItem("android:drawable").nodeValue)
-            assertEquals("@drawable/ic_yakusoku_launcher_foreground", themed.getElementsByTagName("foreground").item(0)
-                .attributes.getNamedItem("android:drawable").nodeValue)
+            assertEquals(
+                "@drawable/ic_launcher_monochrome",
+                themed.getElementsByTagName("monochrome").item(0)
+                    .attributes.getNamedItem("android:drawable").nodeValue,
+            )
+            assertEquals(
+                "@drawable/ic_launcher_foreground",
+                themed.getElementsByTagName("foreground").item(0)
+                    .attributes.getNamedItem("android:drawable").nodeValue,
+            )
         }
-        assertEquals("@drawable/yakusoku_home_mark", xml("drawable/ic_yakusoku_launcher_foreground.xml")
-            .documentElement.getAttribute("android:drawable"))
-        assertEquals("@drawable/yakusoku_brand_monochrome", xml("drawable/ic_yakusoku_launcher_monochrome.xml")
-            .documentElement.getAttribute("android:drawable"))
+        assertEquals(
+            "@drawable/ic_yakusoku_emblem",
+            xml("drawable/ic_tachi_splash.xml").getElementsByTagName("item").item(0)
+                .attributes.getNamedItem("android:drawable").nodeValue,
+        )
     }
+
     @Test fun manifestPreservesLauncherReferencesAndAllDensitiesContainConsistentAssets() {
         val manifest = File(root, "app/src/main/AndroidManifest.xml").readText()
         assertTrue(manifest.contains("android:icon=\"@mipmap/ic_launcher\""))

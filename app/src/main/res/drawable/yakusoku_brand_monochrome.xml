@@ -1,6 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="32dp" android:height="36dp" android:viewportWidth="32" android:viewportHeight="36">
-    <path android:fillColor="#FFFFFFFF" android:pathData="@string/yakusoku_brand_path_0" />
-    <path android:fillColor="#FFFFFFFF" android:pathData="@string/yakusoku_brand_path_1" />
-    <path android:fillColor="#FFFFFFFF" android:pathData="@string/yakusoku_brand_path_2" />
+    android:width="64dp"
+    android:height="32dp"
+    android:viewportWidth="64"
+    android:viewportHeight="32">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M30.847,11.001 L25.643,5.989 A13.900,13.900 0 1,0 25.643,26.011 L42.242,10.022 A8.300,8.300 0 1,1 42.242,21.978 L37.189,17.111 L33.153,20.999 L38.357,26.011 A13.900,13.900 0 1,0 38.357,5.989 L21.758,21.978 A8.300,8.300 0 1,1 21.758,10.022 L26.811,14.889 Z" />
 </vector>
