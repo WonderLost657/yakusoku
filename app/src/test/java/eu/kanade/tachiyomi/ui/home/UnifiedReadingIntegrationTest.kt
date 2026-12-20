@@ -147,24 +147,13 @@ class UnifiedReadingIntegrationTest {
 
         val featured = Manga.create().copy(id = 10L, source = 200L, url = "/hero", title = "Vagabond", genre = listOf("Drama"))
         val actionCandidate = Manga.create().copy(id = 11L, source = 200L, url = "/blame", title = "Blame!", genre = listOf("Action"))
+        val candidates = listOf(
+            MangaShowcaseItem(featured, "Src", 200L, false),
+            MangaShowcaseItem(actionCandidate, "Src", 200L, false),
+        )
         val stateFlow = MutableStateFlow(
             MangaHomeScreenModel.State(
                 hasLoadedLocalData = true,
-                hasOnlineSources = true,
-                popular = persistentListOf(MangaShowcaseItem(featured, "Src", 200L, false)),
-                sourceCollections = persistentListOf(
-                    MangaSourceCollection(
-                        sourceId = 200L,
-                        sourceName = "Src",
-                        language = "en",
-                        supportsLatest = false,
-                        popularItems = persistentListOf(
-                            MangaShowcaseItem(featured, "Src", 200L, false),
-                            MangaShowcaseItem(actionCandidate, "Src", 200L, false),
-                        ),
-                        latestItems = persistentListOf(),
-                    ),
-                ),
             ),
         )
         val homeModel = mockk<MangaHomeScreenModel>(relaxed = true) {
@@ -176,7 +165,11 @@ class UnifiedReadingIntegrationTest {
                 Navigator(object : Screen {
                     override val key = "m5b_home_matches"
                     @androidx.compose.runtime.Composable
-                    override fun Content() = MangaMatches(model = homeModel, surface = "Home")
+                    override fun Content() = MangaMatches(
+                        model = homeModel,
+                        surface = "Home",
+                        candidates = candidates,
+                    )
                 })
             }
         }

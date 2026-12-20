@@ -206,11 +206,7 @@ class MangaDiscoveryStageM3Test {
             getNextChapters = getNextChapters,
             getChapter = GetChapter(chapterRepo),
             getManga = getManga,
-            getLibraryManga = GetLibraryManga(mangaRepo),
-            getEnabledMangaSources = getEnabledSources,
             sourceManager = sourceManager,
-            networkToLocalManga = NetworkToLocalManga(mangaRepo),
-            sourcePreferences = sourcePreferences,
             basePreferences = BasePreferences(context, store),
         )
 

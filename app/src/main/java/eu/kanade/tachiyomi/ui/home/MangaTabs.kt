@@ -12,8 +12,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.outlined.Update
+import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -42,19 +42,10 @@ import eu.kanade.presentation.home.ContinueReadingRail
 import eu.kanade.presentation.home.HomeErrorState
 import eu.kanade.presentation.home.HomeHeader
 import eu.kanade.presentation.home.HomeLoadingSkeleton
-import eu.kanade.presentation.home.MangaHomeCatalogueErrorBanner
-import eu.kanade.presentation.home.MangaHomeEmptyState
-import eu.kanade.presentation.home.MangaHomeLoadingPlaceholder
-import eu.kanade.presentation.home.MangaLibraryHighlightsRail
-import eu.kanade.presentation.home.MangaNoOnlineSourceBanner
-import eu.kanade.presentation.home.MangaShowcaseRail
-import eu.kanade.presentation.home.toHomeMediaItem
 import eu.kanade.presentation.theme.CinematicTokens
 import eu.kanade.presentation.theme.LocalFloatingPillPadding
 import eu.kanade.presentation.theme.cinematicMotionEnabled
 import eu.kanade.presentation.util.Tab
-import eu.kanade.tachiyomi.ui.browse.anime.extension.ExtensionHubScreen
-import eu.kanade.tachiyomi.ui.browse.manga.source.browse.BrowseMangaSourceScreen
 import eu.kanade.tachiyomi.ui.browse.manga.source.mangaSourcesTab
 import eu.kanade.tachiyomi.ui.discovery.DiscoveryTab
 import eu.kanade.tachiyomi.ui.discovery.manga.*
@@ -69,29 +60,12 @@ import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.receiveAsFlow
 import mihon.core.designsystem.utils.recommendedContentMaxWidth
-import tachiyomi.domain.entries.manga.model.asMangaCover
-import tachiyomi.domain.source.manga.interactor.GetRemoteManga
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.presentation.core.components.material.PullRefresh
 import tachiyomi.presentation.core.i18n.stringResource
-import tachiyomi.source.local.entries.manga.LocalMangaSource
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
-
-private sealed interface MangaSpotlightEntry {
-    val item: HomeMediaItem
-
-    data class Local(
-        val showcase: MangaShowcaseItem,
-        override val item: HomeMediaItem,
-        val continueItem: ContinueReadingItem?,
-    ) : MangaSpotlightEntry
-
-    data class Catalogue(
-        override val item: HomeMediaItem,
-    ) : MangaSpotlightEntry
-}
 
 internal val mangaTabs = listOf(MangaHomeTab, MangaExploreTab, MangaLibraryTab, MangaUpdatesTab, MoreTab)
 
@@ -149,42 +123,31 @@ internal data object MangaHomeTab : Tab {
         }
 
         val overview = rememberScreenModel { MangaExploreModel() }
-        LaunchedEffect(state.isRefreshing) {
-            if (!state.isRefreshing) {
-                if (overview.filter == null) {
-                    overview.select(CatalogueFilter("", MangaRegionFilter.ALL, MangaExploreCategory.FOR_YOU, null))
-                } else {
-                    overview.load()
-                }
+        LaunchedEffect(Unit) {
+            if (overview.filter == null) {
+                overview.select(CatalogueFilter("", MangaRegionFilter.ALL, MangaExploreCategory.FOR_YOU, null))
             }
         }
         val catalogue = overview.feed
         val openCatalogue: (HomeMediaItem) -> Unit = { item ->
             item.anilistId?.let { navigator.push(CatalogueDetails(it)) }
         }
-
-        val spotlightEntries = remember(state.featuredItem, state.continueReading, catalogue.featured, catalogue.trending) {
-            buildList {
-                state.featuredItem?.let { featured ->
-                    val matchingContinue = state.continueReading.firstOrNull { it.mangaId == featured.manga.id }
-                    add(
-                        MangaSpotlightEntry.Local(
-                            showcase = featured,
-                            item = featured.toHomeMediaItem(),
-                            continueItem = matchingContinue,
-                        ),
-                    )
-                }
-                val cataloguePool = (listOfNotNull(catalogue.featured) + catalogue.trending)
-                    .distinctBy { it.id }
-                    .sortedByDescending { !it.bannerImageUrl.isNullOrBlank() }
-                cataloguePool.take((5 - size).coerceAtLeast(0)).forEach { media ->
-                    add(MangaSpotlightEntry.Catalogue(media.toMangaHomeItem()))
-                }
+        val refreshHome = {
+            screenModel.refresh()
+            if (overview.filter == null) {
+                overview.select(CatalogueFilter("", MangaRegionFilter.ALL, MangaExploreCategory.FOR_YOU, null))
+            } else {
+                overview.refresh()
             }
         }
-        val spotlightItems = remember(spotlightEntries) { spotlightEntries.map { it.item } }
-        val spotlightById = remember(spotlightEntries) { spotlightEntries.associateBy { it.item.id } }
+
+        val spotlightItems = remember(catalogue.featured, catalogue.trending) {
+            (listOfNotNull(catalogue.featured) + catalogue.trending)
+                .distinctBy { it.id }
+                .sortedByDescending { !it.bannerImageUrl.isNullOrBlank() }
+                .take(5)
+                .map { it.toMangaHomeItem() }
+        }
         val hasFeatured = spotlightItems.isNotEmpty()
         var previousHasFeatured by remember { mutableStateOf(hasFeatured) }
         LaunchedEffect(hasFeatured) {
@@ -203,23 +166,18 @@ internal data object MangaHomeTab : Tab {
             }
         }
         val openHistory = { navigator.push(MangaReadingHistoryScreen()) }
-        val openLibrary = { tabNavigator.current = MangaLibraryTab }
         val openExplore = { tabNavigator.current = MangaExploreTab }
-        val openExtensions = { navigator.push(ExtensionHubScreen(startManga = true)) }
-        val openLocalManga = {
-            navigator.push(BrowseMangaSourceScreen(LocalMangaSource.ID, GetRemoteManga.QUERY_POPULAR))
-        }
         val resumeReading: (ContinueReadingItem) -> Unit = { item ->
             context.startActivity(ReaderActivity.newIntent(context, item.mangaId, item.chapterId))
         }
 
         val hasAnyContent = hasFeatured ||
             state.continueReading.isNotEmpty() ||
-            state.libraryHighlights.isNotEmpty() ||
-            state.localManga.isNotEmpty() ||
-            state.popular.isNotEmpty() ||
-            state.recentlyUpdated.isNotEmpty() ||
-            catalogue.trending.isNotEmpty()
+            overview.tasteMatches.isNotEmpty() ||
+            catalogue.trending.isNotEmpty() ||
+            catalogue.popular.isNotEmpty() ||
+            catalogue.publishing.isNotEmpty() ||
+            catalogue.topRated.isNotEmpty()
 
         Box(
             modifier = Modifier
@@ -228,25 +186,22 @@ internal data object MangaHomeTab : Tab {
         ) {
             PullRefresh(
                 refreshing = state.isRefreshing || overview.refreshing,
-                enabled = !state.isLoadingCatalogues,
-                onRefresh = {
-                    screenModel.refresh()
-                    overview.refresh()
-                },
+                enabled = !overview.loading,
+                onRefresh = refreshHome,
                 indicatorPadding = PaddingValues(top = 64.dp),
                 modifier = Modifier.fillMaxSize(),
             ) {
                 when {
-                    !hasAnyContent && (!state.hasLoadedLocalData || state.isLoadingCatalogues) -> {
+                    !hasAnyContent && (!state.hasLoadedLocalData || overview.loading) -> {
                         HomeLoadingSkeleton()
                     }
-                    !hasAnyContent && state.catalogueError != null && state.hasOnlineSources -> {
+                    !hasAnyContent && overview.error != null -> {
                         HomeErrorState(
-                            message = state.catalogueError!!,
+                            message = overview.error!!,
                             modifier = Modifier.padding(top = 64.dp),
                             onRetry = {
                                 screenModel.refresh()
-                                overview.refresh()
+                                overview.load(retry = true)
                             },
                         )
                     }
@@ -260,19 +215,12 @@ internal data object MangaHomeTab : Tab {
                                 bottom = 24.dp + LocalFloatingPillPadding.current,
                             ),
                         ) {
-                            // 1. Full-bleed Cinematic Spotlight Carousel
+                            // 1. Full-bleed AniList Spotlight Carousel
                             if (spotlightItems.isNotEmpty()) {
                                 item(key = "manga_spotlight_carousel") {
                                     AnimeSpotlightCarousel(
                                         items = spotlightItems,
-                                        eyebrowLabel = { item ->
-                                            when (val entry = spotlightById[item.id]) {
-                                                is MangaSpotlightEntry.Local ->
-                                                    if (entry.continueItem != null) "Continue reading" else "Featured"
-                                                is MangaSpotlightEntry.Catalogue -> "Featured · AniList"
-                                                null -> null
-                                            }
-                                        },
+                                        eyebrowLabel = { "Featured · AniList" },
                                         metaPills = { item ->
                                             buildList {
                                                 item.format?.split(" · ")?.firstOrNull()?.takeIf { it.isNotBlank() }?.let(::add)
@@ -283,62 +231,16 @@ internal data object MangaHomeTab : Tab {
                                                 }
                                             }.distinct().take(4)
                                         },
-                                        playLabel = { item ->
-                                            when (val entry = spotlightById[item.id]) {
-                                                is MangaSpotlightEntry.Local ->
-                                                    if (entry.continueItem?.isChapterInProgress == true) "Continue" else "Read"
-                                                else -> "Read"
-                                            }
-                                        },
-                                        primaryIcon = { item ->
-                                            val entry = spotlightById[item.id]
-                                            if (entry is MangaSpotlightEntry.Local && entry.continueItem?.isChapterInProgress == true) {
-                                                Icons.Default.PlayArrow
-                                            } else {
-                                                Icons.AutoMirrored.Outlined.MenuBook
-                                            }
-                                        },
+                                        playLabel = { "Read" },
+                                        primaryIcon = { Icons.AutoMirrored.Outlined.MenuBook },
                                         secondaryLabel = { "Details" },
-                                        artworkModel = { item ->
-                                            (spotlightById[item.id] as? MangaSpotlightEntry.Local)?.showcase?.manga?.asMangaCover()
-                                        },
-                                        onPlayClick = { item ->
-                                            when (val entry = spotlightById[item.id]) {
-                                                is MangaSpotlightEntry.Local -> {
-                                                    if (entry.continueItem != null) {
-                                                        resumeReading(entry.continueItem)
-                                                    } else {
-                                                        navigator.push(
-                                                            MangaScreen(
-                                                                entry.showcase.manga.id,
-                                                                fromSource = !entry.showcase.isLocal && !entry.showcase.manga.favorite,
-                                                            ),
-                                                        )
-                                                    }
-                                                }
-                                                is MangaSpotlightEntry.Catalogue -> openCatalogue(entry.item)
-                                                null -> Unit
-                                            }
-                                        },
-                                        onDetailsClick = { item ->
-                                            when (val entry = spotlightById[item.id]) {
-                                                is MangaSpotlightEntry.Local -> {
-                                                    navigator.push(
-                                                        MangaScreen(
-                                                            entry.showcase.manga.id,
-                                                            fromSource = !entry.showcase.isLocal && !entry.showcase.manga.favorite,
-                                                        ),
-                                                    )
-                                                }
-                                                is MangaSpotlightEntry.Catalogue -> openCatalogue(entry.item)
-                                                null -> Unit
-                                            }
-                                        },
+                                        onPlayClick = openCatalogue,
+                                        onDetailsClick = openCatalogue,
                                     )
                                 }
                             }
 
-                            // 2. Continue Reading
+                            // 2. Continue Reading (local reading history/progress)
                             if (state.continueReading.isNotEmpty()) {
                                 item(key = "manga_continue_reading") {
                                     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
@@ -353,23 +255,19 @@ internal data object MangaHomeTab : Tab {
                                 }
                             }
 
-                            if (state.isLoadingCatalogues && state.popular.isEmpty() && state.recentlyUpdated.isEmpty()) {
-                                item(key = "manga_catalogue_loading") {
+                            // 3. Picked for Your Taste (YTIE unified recommendations)
+                            if (overview.tasteMatches.isNotEmpty()) {
+                                item(key = "reading_matches") {
                                     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
-                                        MangaHomeLoadingPlaceholder(modifier = constrainedModifier)
+                                        MangaMatches(
+                                            model = screenModel,
+                                            items = overview.tasteMatches,
+                                            isPersonalized = overview.isPersonalized,
+                                            onItemClick = openCatalogue,
+                                            showReasons = showPersonalizedReasons,
+                                            modifier = constrainedModifier,
+                                        )
                                     }
-                                }
-                            }
-
-                            // 3. Taste Picks (PickedForYourTasteSection)
-                            item(key = "reading_matches") {
-                                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
-                                    MangaMatches(
-                                        model = screenModel,
-                                        surface = "Home",
-                                        modifier = constrainedModifier,
-                                        showReasons = showPersonalizedReasons,
-                                    )
                                 }
                             }
 
@@ -387,138 +285,42 @@ internal data object MangaHomeTab : Tab {
                                 }
                             }
 
-                            // 5. Popular manga
-                            if (state.popular.isNotEmpty()) {
-                                val primaryPopularSourceId = state.sourceCollections.firstOrNull { it.popularItems.isNotEmpty() }?.sourceId
-                                item(key = "manga_popular") {
+                            // 5. Popular Manga & Manhwa
+                            if (catalogue.popular.isNotEmpty()) {
+                                item(key = "catalogue_popular") {
                                     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
-                                        MangaShowcaseRail(
-                                            title = "Popular manga",
-                                            items = state.popular,
-                                            onItemClick = { item ->
-                                                navigator.push(MangaScreen(item.manga.id, fromSource = true))
-                                            },
-                                            actionText = if (primaryPopularSourceId != null) "Browse" else null,
-                                            onActionClick = primaryPopularSourceId?.let { id ->
-                                                { navigator.push(BrowseMangaSourceScreen(id, GetRemoteManga.QUERY_POPULAR)) }
-                                            },
+                                        AnimeContentRail(
+                                            title = "Popular Manga & Manhwa",
+                                            items = catalogue.popular.map { it.toMangaHomeItem() },
+                                            onItemClick = openCatalogue,
                                             modifier = constrainedModifier,
                                         )
                                     }
                                 }
                             }
 
-                            // 6. Recently updated
-                            if (state.recentlyUpdated.isNotEmpty()) {
-                                val primaryLatestSourceId = state.sourceCollections.firstOrNull { it.latestItems.isNotEmpty() }?.sourceId
-                                item(key = "manga_recently_updated") {
+                            // 6. Currently Publishing
+                            if (catalogue.publishing.isNotEmpty()) {
+                                item(key = "catalogue_publishing") {
                                     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
-                                        MangaShowcaseRail(
-                                            title = "Recently updated",
-                                            items = state.recentlyUpdated,
-                                            onItemClick = { item ->
-                                                navigator.push(MangaScreen(item.manga.id, fromSource = true))
-                                            },
-                                            actionText = if (primaryLatestSourceId != null) "Browse" else null,
-                                            onActionClick = primaryLatestSourceId?.let { id ->
-                                                { navigator.push(BrowseMangaSourceScreen(id, GetRemoteManga.QUERY_LATEST)) }
-                                            },
+                                        AnimeContentRail(
+                                            title = "Currently Publishing",
+                                            items = catalogue.publishing.map { it.toMangaHomeItem() },
+                                            onItemClick = openCatalogue,
                                             modifier = constrainedModifier,
                                         )
                                     }
                                 }
                             }
 
-                            // 7. Source collections
-                            state.sourceCollections.forEach { collection ->
-                                if (collection.popularItems.isNotEmpty()) {
-                                    item(key = "manga_source_collection_${collection.sourceId}") {
-                                        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
-                                            MangaShowcaseRail(
-                                                title = collection.sourceName,
-                                                subtitle = collection.language.uppercase(),
-                                                items = collection.popularItems,
-                                                onItemClick = { item ->
-                                                    navigator.push(MangaScreen(item.manga.id, fromSource = true))
-                                                },
-                                                actionText = "See all",
-                                                onActionClick = {
-                                                    navigator.push(
-                                                        BrowseMangaSourceScreen(collection.sourceId, GetRemoteManga.QUERY_POPULAR),
-                                                    )
-                                                },
-                                                modifier = constrainedModifier,
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-
-                            // 8. Library highlights
-                            if (state.libraryHighlights.isNotEmpty()) {
-                                item(key = "manga_library_highlights") {
+                            // 7. Top Rated
+                            if (catalogue.topRated.isNotEmpty()) {
+                                item(key = "catalogue_top_rated") {
                                     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
-                                        MangaLibraryHighlightsRail(
-                                            items = state.libraryHighlights,
-                                            onItemClick = { lib -> navigator.push(MangaScreen(lib.manga.id)) },
-                                            onOpenLibrary = openLibrary,
-                                            modifier = constrainedModifier,
-                                        )
-                                    }
-                                }
-                            }
-
-                            // 9. Local manga rail (only when local manga exists)
-                            if (state.localManga.isNotEmpty()) {
-                                item(key = "manga_local") {
-                                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
-                                        MangaShowcaseRail(
-                                            title = stringResource(MR.strings.local_source),
-                                            items = state.localManga,
-                                            onItemClick = { item ->
-                                                navigator.push(MangaScreen(item.manga.id, fromSource = false))
-                                            },
-                                            actionText = "Browse",
-                                            onActionClick = openLocalManga,
-                                            modifier = constrainedModifier,
-                                        )
-                                    }
-                                }
-                            }
-
-                            if (!state.hasOnlineSources && state.hasLoadedLocalData) {
-                                item(key = "manga_no_online_sources") {
-                                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
-                                        MangaNoOnlineSourceBanner(
-                                            onOpenExplore = openExplore,
-                                            onOpenExtensions = openExtensions,
-                                            onOpenLocalManga = openLocalManga,
-                                            modifier = constrainedModifier,
-                                        )
-                                    }
-                                }
-                            }
-
-                            val catalogueError = state.catalogueError
-                            if (catalogueError != null && state.hasOnlineSources) {
-                                item(key = "manga_catalogue_error") {
-                                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
-                                        MangaHomeCatalogueErrorBanner(
-                                            message = catalogueError,
-                                            onRetry = screenModel::refresh,
-                                            modifier = constrainedModifier,
-                                        )
-                                    }
-                                }
-                            }
-
-                            if (!hasAnyContent && state.hasLoadedLocalData && !state.isLoadingCatalogues && catalogueError == null) {
-                                item(key = "manga_home_empty") {
-                                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
-                                        MangaHomeEmptyState(
-                                            onOpenExplore = openExplore,
-                                            onOpenExtensions = openExtensions,
-                                            onOpenLocalManga = openLocalManga,
+                                        AnimeContentRail(
+                                            title = "Top Rated",
+                                            items = catalogue.topRated.map { it.toMangaHomeItem() },
+                                            onItemClick = openCatalogue,
                                             modifier = constrainedModifier,
                                         )
                                     }
@@ -564,11 +366,15 @@ private class MangaSources : eu.kanade.presentation.util.Screen() {
 
 internal data object MangaUpdatesTab : Tab {
     override val options: TabOptions
-        @Composable get() = TabOptions(
-            index = 3u,
-            title = stringResource(MR.strings.label_recent_updates),
-            icon = rememberVectorPainter(Icons.Outlined.Update),
-        )
+        @Composable get() {
+            val isSelected = LocalTabNavigator.current.current.key == key
+            val icon = if (isSelected) Icons.Filled.CalendarMonth else Icons.Outlined.CalendarMonth
+            return TabOptions(
+                index = 3u,
+                title = stringResource(MR.strings.label_recent_updates),
+                icon = rememberVectorPainter(icon),
+            )
+        }
 
     @Composable
     override fun Content() {

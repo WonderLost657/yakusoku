@@ -587,11 +587,7 @@ class MangaPersonalStageM4Test {
             getNextChapters = GetNextChapters(GetChaptersByMangaId(chapterRepo), GetManga(mangaRepo), historyRepo),
             getChapter = GetChapter(chapterRepo),
             getManga = GetManga(mangaRepo),
-            getLibraryManga = GetLibraryManga(mangaRepo),
-            getEnabledMangaSources = mockk(relaxed = true) { every { subscribe() } returns flowOf(emptyList()) },
             sourceManager = sourceManager,
-            networkToLocalManga = NetworkToLocalManga(mangaRepo),
-            sourcePreferences = sourcePrefs,
             basePreferences = BasePreferences(context, store),
         )
 

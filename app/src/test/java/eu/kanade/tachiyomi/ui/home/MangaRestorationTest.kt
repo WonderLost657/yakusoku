@@ -427,4 +427,90 @@ class MangaRestorationTest {
         compose.onNodeWithText("Genres").performClick()
         compose.onNodeWithText("All genres").assertIsDisplayed()
     }
+
+    @Test fun bottomNavTabIconsMatchAcrossAnimeAndMangaModes() {
+        val src = File("src/main/java").takeIf { it.isDirectory } ?: File("app/src/main/java")
+        val animeLibSrc = src.resolve("eu/kanade/tachiyomi/ui/library/anime/AnimeLibraryTab.kt").readText()
+        val mangaLibSrc = src.resolve("eu/kanade/tachiyomi/ui/library/manga/MangaLibraryTab.kt").readText()
+        val scheduleSrc = src.resolve("eu/kanade/tachiyomi/ui/schedule/ScheduleTab.kt").readText()
+        val mangaTabsSrc = src.resolve("eu/kanade/tachiyomi/ui/home/MangaTabs.kt").readText()
+
+        // Library icons must match AnimeLibraryTab exactly.
+        assertTrue(animeLibSrc.contains("Icons.Filled.VideoLibrary"))
+        assertTrue(animeLibSrc.contains("Icons.Outlined.VideoLibrary"))
+        assertTrue(mangaLibSrc.contains("Icons.Filled.VideoLibrary"))
+        assertTrue(mangaLibSrc.contains("Icons.Outlined.VideoLibrary"))
+        assertFalse(mangaLibSrc.contains("anim_library_enter"))
+        assertFalse(mangaLibSrc.contains("rememberAnimatedVectorPainter"))
+
+        // Updates/Schedule icons must match ScheduleTab exactly.
+        assertTrue(scheduleSrc.contains("Icons.Filled.CalendarMonth"))
+        assertTrue(scheduleSrc.contains("Icons.Outlined.CalendarMonth"))
+        assertTrue(mangaTabsSrc.contains("Icons.Filled.CalendarMonth"))
+        assertTrue(mangaTabsSrc.contains("Icons.Outlined.CalendarMonth"))
+        assertFalse(mangaTabsSrc.contains("Icons.Outlined.Update"))
+
+        // Verify TabOptions resolve non-null icons in both modes.
+        compose.setContent {
+            TabNavigator(eu.kanade.tachiyomi.ui.library.anime.AnimeLibraryTab) {
+                assertNotNull(eu.kanade.tachiyomi.ui.library.anime.AnimeLibraryTab.options.icon)
+                assertNotNull(MangaLibraryTab.options.icon)
+                assertNotNull(eu.kanade.tachiyomi.ui.schedule.ScheduleTab.options.icon)
+                assertNotNull(MangaUpdatesTab.options.icon)
+            }
+        }
+    }
+
+    @Test fun mangaHomeIsPureAniListAndNeverScrapesExtensions() = runBlocking {
+        val src = File("src/main/java").takeIf { it.isDirectory } ?: File("app/src/main/java")
+        val mangaTabsSrc = src.resolve("eu/kanade/tachiyomi/ui/home/MangaTabs.kt").readText()
+        val mangaModelSrc = src.resolve("eu/kanade/tachiyomi/ui/home/MangaHomeScreenModel.kt").readText()
+
+        // Model must not scrape extensions.
+        assertFalse(mangaModelSrc.contains("fetchOnlineCatalogues"))
+        assertFalse(mangaModelSrc.contains("fetchSourceBundle"))
+        assertFalse(mangaModelSrc.contains("getPopularManga"))
+        assertFalse(mangaModelSrc.contains("getLatestUpdates"))
+        assertFalse(mangaModelSrc.contains("sourceCollections"))
+        assertFalse(mangaModelSrc.contains("recentlyUpdated"))
+
+        // HomeTab must render AniList rails, Continue Reading, and YTIE taste matches only.
+        assertTrue(mangaTabsSrc.contains("\"Trending on AniList\""))
+        assertTrue(mangaTabsSrc.contains("\"Popular Manga & Manhwa\""))
+        assertTrue(mangaTabsSrc.contains("\"Currently Publishing\""))
+        assertTrue(mangaTabsSrc.contains("\"Top Rated\""))
+        assertTrue(mangaTabsSrc.contains("ContinueReadingRail("))
+        assertTrue(mangaTabsSrc.contains("MangaMatches("))
+        assertTrue(mangaTabsSrc.contains("AnimeSpotlightCarousel("))
+
+        // No extension-sourced shelves or missing-extension prompts on Manga Home.
+        assertFalse(mangaTabsSrc.contains("\"Popular manga\""))
+        assertFalse(mangaTabsSrc.contains("\"Recently updated\""))
+        assertFalse(mangaTabsSrc.contains("sourceCollections"))
+        assertFalse(mangaTabsSrc.contains("libraryHighlights"))
+        assertFalse(mangaTabsSrc.contains("localManga"))
+        assertFalse(mangaTabsSrc.contains("MangaNoOnlineSourceBanner"))
+
+        // Runtime verification: refreshing MangaHomeScreenModel never invokes extension endpoints.
+        val catalogueSource = mockk<eu.kanade.tachiyomi.source.CatalogueSource>(relaxed = true)
+        val sourceManager = mockk<tachiyomi.domain.source.manga.service.MangaSourceManager>(relaxed = true)
+        io.mockk.every { sourceManager.get(any()) } returns catalogueSource
+        io.mockk.every { sourceManager.getCatalogueSources() } returns listOf(catalogueSource)
+        val history = mockk<tachiyomi.domain.history.manga.interactor.GetMangaHistory> {
+            io.mockk.every { subscribe(any()) } returns kotlinx.coroutines.flow.flowOf(emptyList())
+        }
+        val store = InMemoryPreferenceStore()
+        val model = MangaHomeScreenModel(
+            getMangaHistory = history,
+            getNextChapters = mockk(relaxed = true),
+            getChapter = mockk(relaxed = true),
+            getManga = mockk(relaxed = true),
+            sourceManager = sourceManager,
+            basePreferences = eu.kanade.domain.base.BasePreferences(context, store),
+        )
+        model.refresh()
+        kotlinx.coroutines.delay(100)
+        io.mockk.coVerify(exactly = 0) { catalogueSource.getPopularManga(any()) }
+        io.mockk.coVerify(exactly = 0) { catalogueSource.getLatestUpdates(any()) }
+    }
 }

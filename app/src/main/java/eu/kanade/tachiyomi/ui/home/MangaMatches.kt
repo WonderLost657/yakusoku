@@ -29,23 +29,55 @@ import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import java.util.UUID
 
+/**
+ * Renders YTIE-ranked AniList manga recommendations on Manga Home.
+ */
+@Composable
+internal fun MangaMatches(
+    model: MangaHomeScreenModel,
+    items: List<HomeMediaItem>,
+    isPersonalized: Boolean,
+    onItemClick: (HomeMediaItem) -> Unit,
+    modifier: Modifier = Modifier,
+    showReasons: Boolean = true,
+) {
+    val state by model.state.collectAsState()
+    if (state.incognitoMode || items.isEmpty()) return
+    val displayItems = remember(items, showReasons) {
+        if (showReasons) items else items.map { it.copy(explanation = null) }
+    }
+    PickedForYourTasteSection(
+        title = if (isPersonalized) "Picked for your taste" else "Recommended for you",
+        items = displayItems,
+        showReasons = showReasons,
+        showRowReasons = showReasons,
+        onItemClick = onItemClick,
+        modifier = modifier,
+    )
+}
+
+/**
+ * Ranks an explicit list of local/source [MangaShowcaseItem] candidates against [ReadingStore].
+ * Manga Home does not pass extension-scraped candidates here; used for non-Home surfaces and tests.
+ */
 @Composable
 internal fun MangaMatches(
     model: MangaHomeScreenModel,
     surface: String,
     modifier: Modifier = Modifier,
     showReasons: Boolean = true,
+    candidates: List<MangaShowcaseItem> = emptyList(),
 ) {
     val state by model.state.collectAsState()
     if (state.incognitoMode) return
     val store = remember { Injekt.get<ReadingStore>() }
     val navigator = LocalNavigator.currentOrThrow
     val visit = rememberSaveable { UUID.randomUUID().toString() }
-    val pool = remember(state.sourceCollections, state.localManga, state.libraryHighlights, state.continueReading) {
-        val excluded = state.libraryHighlights.map { it.manga.id } + state.continueReading.map { it.mangaId }
-        (state.sourceCollections.flatMap { it.popularItems + it.latestItems } + state.localManga)
+    val pool = remember(candidates, state.continueReading) {
+        val excluded = state.continueReading.map { it.mangaId }
+        candidates
             .distinctBy { it.manga.readingKey() }
-            .filter { it.manga.id !in excluded && (surface != "Home" || it.manga.id != state.featuredItem?.manga?.id) }
+            .filter { it.manga.id !in excluded }
     }
     if (pool.isEmpty()) return
     val matches by produceState(emptyList<MangaShowcaseItem>(), pool) {
