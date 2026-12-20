@@ -95,7 +95,6 @@ import eu.kanade.tachiyomi.ui.entries.manga.MangaSourceSearchQueries
 import eu.kanade.tachiyomi.ui.entries.manga.track.MangaTrackInfoDialogHomeScreen
 import eu.kanade.tachiyomi.ui.reader.ReaderActivity
 import eu.kanade.tachiyomi.ui.setting.SettingsScreen
-import eu.kanade.tachiyomi.ui.webview.WebViewScreen
 import eu.kanade.tachiyomi.util.system.copyToClipboard
 import eu.kanade.tachiyomi.util.system.toShareIntent
 import eu.kanade.tachiyomi.util.system.toast
@@ -318,7 +317,7 @@ internal class CatalogueDetails(private val id: Int) : Screen() {
                         } catch (e: Exception) {
                             logcat(LogPriority.WARN, e) { "Catalogue source lookup failed on ${source.name} (${source.id})" }
                             message = if (MangaSourceSearchQueries.isRateLimitOrBlockError(e)) {
-                                "${source.name} blocked the request. Try WebView or switch source."
+                                "${source.name} blocked the request. Switch source or retry."
                             } else {
                                 "Source lookup failed"
                             }
@@ -501,16 +500,6 @@ internal class CatalogueDetails(private val id: Int) : Screen() {
                         val intent = shareUrl.toUri().toShareIntent(context, type = "text/plain")
                         context.startActivity(Intent.createChooser(intent, context.stringResource(MR.strings.action_share)))
                     }.onFailure { context.toast(it.message) }
-                },
-                onWebViewClicked = if (matchedHttpSource != null && matched != null) {
-                    {
-                        val url = runCatching { matchedHttpSource.getMangaUrl(matched!!.second) }.getOrNull()
-                        if (!url.isNullOrBlank()) {
-                            navigator.push(WebViewScreen(url = url, initialTitle = media.preferredTitle, sourceId = matchedHttpSource.id))
-                        }
-                    }
-                } else {
-                    null
                 },
                 onRefresh = {
                     if (matched != null) {
@@ -704,7 +693,6 @@ internal fun UnifiedCatalogueDetailsContent(
     onTagSearch: (String) -> Unit,
     onCopyTagToClipboard: (String) -> Unit,
     onShareClicked: () -> Unit,
-    onWebViewClicked: (() -> Unit)?,
     onRefresh: () -> Unit,
     onToggleSort: () -> Unit,
     onToggleFilter: () -> Unit,
@@ -741,7 +729,6 @@ internal fun UnifiedCatalogueDetailsContent(
                 onClickShare = onShareClicked,
                 onClickDownload = null,
                 onClickEditCategory = null,
-                onClickWebView = onWebViewClicked,
                 onClickRefresh = onRefresh,
                 onClickMigrate = null,
                 onClickSettings = null,
@@ -864,9 +851,6 @@ internal fun UnifiedCatalogueDetailsContent(
                                 verticalArrangement = Arrangement.spacedBy(4.dp),
                             ) {
                                 CinematicTextButton(text = "Retry", onClick = onRetryChapters)
-                                if (onWebViewClicked != null) {
-                                    CinematicTextButton(text = "Open in WebView", onClick = onWebViewClicked)
-                                }
                                 if (hasEligibleSources) {
                                     CinematicTextButton(text = "Switch source", onClick = onSwitchSource)
                                 }
@@ -1013,7 +997,6 @@ internal sealed interface CatalogueChaptersLoadResult {
     data class Failed(
         val message: String,
         val cause: Throwable,
-        val suggestWebView: Boolean = false,
     ) : CatalogueChaptersLoadResult
 }
 
@@ -1115,14 +1098,13 @@ private fun formatCatalogueChaptersFailure(
     val isBlocked = MangaSourceSearchQueries.isRateLimitOrBlockError(error)
     val message = when {
         error is NoChaptersException -> "No chapters found on $sourceName."
-        isBlocked -> "$sourceName blocked the request. Open in WebView to continue."
+        isBlocked -> "$sourceName blocked the request. Switch source or retry."
         error is HttpException && error.code == 404 -> "This title moved on $sourceName. Switch source or retry."
         else -> "Couldn't load chapters from $sourceName."
     }
     return CatalogueChaptersLoadResult.Failed(
         message = message,
         cause = error,
-        suggestWebView = isBlocked,
     )
 }
 

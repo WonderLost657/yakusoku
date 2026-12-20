@@ -308,8 +308,8 @@ class Stage6MangaRecommendationsAndChaptersTest {
             persistProviderUrl = { _, _ -> },
             recoverStaleMatch = { null },
         ) as CatalogueChaptersLoadResult.Failed
-        assertTrue(blocked.suggestWebView)
-        assertTrue(blocked.message.contains("WebView"))
+        assertTrue(blocked.message.contains("blocked", ignoreCase = true))
+        assertFalse(blocked.message.contains("WebView", ignoreCase = true))
 
         coEvery { source.getMangaUpdate(any(), emptyList(), false, true) } returns SMangaUpdate(remote, emptyList())
         val empty = loadAndSyncCatalogueChapters(
@@ -323,18 +323,16 @@ class Stage6MangaRecommendationsAndChaptersTest {
             persistProviderUrl = { _, _ -> },
             recoverStaleMatch = { null },
         ) as CatalogueChaptersLoadResult.Failed
-        assertFalse(empty.suggestWebView)
         assertEquals("No chapters found on Flame Scans.", empty.message)
     }
 
     @Test
-    fun `UnifiedCatalogueDetailsContent error state offers Retry, Open in WebView, and Switch source`() {
+    fun `UnifiedCatalogueDetailsContent error state offers Retry and Switch source without Open in WebView`() {
         val work = media(99, "Berserk")
         val repo = FeedbackRepository(InMemoryPreferenceStore())
         val target = FeedbackTarget.manga(work)!!
         val synthetic = Manga.create().copy(id = -99L, title = "Berserk")
         var retried = false
-        var webViewOpened = false
         var switchedSource = false
 
         compose.setContent {
@@ -353,7 +351,7 @@ class Stage6MangaRecommendationsAndChaptersTest {
                 hasAnyReadProgress = false,
                 isSourceResolving = false,
                 isChaptersLoading = false,
-                chaptersError = "Asura Scans blocked the request. Open in WebView to continue.",
+                chaptersError = "Asura Scans blocked the request. Switch source or retry.",
                 sourceStatusMessage = null,
                 hasEligibleSources = true,
                 hasFilterActive = false,
@@ -363,7 +361,6 @@ class Stage6MangaRecommendationsAndChaptersTest {
                 onTagSearch = {},
                 onCopyTagToClipboard = {},
                 onShareClicked = {},
-                onWebViewClicked = { webViewOpened = true },
                 onRefresh = {},
                 onToggleSort = {},
                 onToggleFilter = {},
@@ -381,10 +378,9 @@ class Stage6MangaRecommendationsAndChaptersTest {
         }
 
         compose.onNodeWithText("Retry").assertIsDisplayed().performClick()
-        compose.onNodeWithText("Open in WebView").assertIsDisplayed().performClick()
         compose.onNodeWithText("Switch source").assertIsDisplayed().performClick()
+        assertTrue(compose.onAllNodesWithText("Open in WebView", ignoreCase = true).fetchSemanticsNodes().isEmpty())
         assertTrue(retried)
-        assertTrue(webViewOpened)
         assertTrue(switchedSource)
     }
 }

@@ -167,8 +167,6 @@ class MangaStage5DetailsTest {
                             onChapterClicked = {},
                             onDownloadChapter = null,
                             onAddToLibraryClicked = {},
-                            onWebViewClicked = {},
-                            onWebViewLongClicked = {},
                             onTrackingClicked = {},
                             onTagSearch = {},
                             onFilterButtonClicked = {},
@@ -211,6 +209,10 @@ class MangaStage5DetailsTest {
         // Toggle Like via the reused AnimeFeedbackButtons composable.
         compose.onNodeWithContentDescription("Like manga").performClick()
         assertEquals(Reaction.LIKE, repo.state.value.document.records[target.key]?.reaction)
+
+        compose.onNodeWithContentDescription("More options").performClick()
+        assertTrue(compose.onAllNodesWithText("WebView", ignoreCase = true).fetchSemanticsNodes().isEmpty())
+        assertTrue(compose.onAllNodesWithText("Open in WebView", ignoreCase = true).fetchSemanticsNodes().isEmpty())
     }
 
     @Test
@@ -250,7 +252,6 @@ class MangaStage5DetailsTest {
                 onTagSearch = {},
                 onCopyTagToClipboard = {},
                 onShareClicked = {},
-                onWebViewClicked = null,
                 onRefresh = {},
                 onToggleSort = {},
                 onToggleFilter = {},

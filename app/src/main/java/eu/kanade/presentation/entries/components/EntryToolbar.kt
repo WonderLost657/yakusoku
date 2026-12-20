@@ -51,7 +51,6 @@ fun EntryToolbar(
     isManga: Boolean,
     modifier: Modifier = Modifier,
     onClickEditInterval: (() -> Unit)? = null,
-    onClickWebView: (() -> Unit)? = null,
 ) {
     val isActionMode = actionModeCounter > 0
     val resolvedBg = CinematicTokens.Canvas
@@ -148,14 +147,6 @@ fun EntryToolbar(
                     }
                     if (onClickEditInterval != null) {
                         add(AppBar.OverflowAction(title = "Update schedule", onClick = onClickEditInterval))
-                    }
-                    if (onClickWebView != null) {
-                        add(
-                            AppBar.OverflowAction(
-                                title = stringResource(MR.strings.action_web_view),
-                                onClick = onClickWebView,
-                            ),
-                        )
                     }
                     if (onClickMigrate != null) {
                         add(
