@@ -440,7 +440,7 @@ fun ExploreEditorialFeed(
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     Text(
-                        text = if (isPersonalized) "Matches your taste" else "Curated picks",
+                        text = if (isPersonalized) "Matches your taste" else "Recommended for you",
                         style = CinematicTokens.SectionHeadingStyle,
                         color = CinematicTokens.TextPrimary,
                     )

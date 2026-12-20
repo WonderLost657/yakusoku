@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
@@ -78,6 +80,7 @@ import eu.kanade.tachiyomi.extension.manga.MangaExtensionManager
 import eu.kanade.tachiyomi.metadata.anilist.AnilistMedia
 import eu.kanade.tachiyomi.metadata.anilist.getAnilistId
 import eu.kanade.tachiyomi.metadata.anilist.withAnilistId
+import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.source.CatalogueSource
 import eu.kanade.tachiyomi.source.MangaSource
 import eu.kanade.tachiyomi.source.model.SManga
@@ -103,12 +106,16 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import logcat.LogPriority
+import logcat.asLog
 import tachiyomi.core.common.i18n.stringResource
+import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.entries.manga.interactor.GetMangaWithChapters
 import tachiyomi.domain.entries.manga.interactor.NetworkToLocalManga
 import tachiyomi.domain.entries.manga.model.Manga
 import tachiyomi.domain.entries.manga.model.MangaUpdate
 import tachiyomi.domain.items.chapter.model.Chapter
+import tachiyomi.domain.items.chapter.model.NoChaptersException
 import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.domain.track.manga.interactor.GetMangaTracks
 import tachiyomi.i18n.MR
@@ -217,8 +224,13 @@ internal class CatalogueDetails(private val id: Int) : Screen() {
         var unreadOnly by rememberSaveable(media.id) { mutableStateOf(false) }
         val snackbarHostState = remember { SnackbarHostState() }
 
-        key(media.id, eligible, choice, automatic, incognito, consent, attempt) {
+        val eligibleIds = remember(eligible) { eligible.map { it.id } }
+
+        key(media.id) {
             var matched by remember { mutableStateOf<Pair<CatalogueSource, SManga>?>(null) }
+            var matchedIsPersistedBound by remember { mutableStateOf(false) }
+            var lastSyncedKey by remember { mutableStateOf<Pair<Long, String>?>(null) }
+            var lastSyncedRetry by remember { mutableIntStateOf(-1) }
             var localManga by remember { mutableStateOf<Manga?>(null) }
             var chaptersLoading by remember { mutableStateOf(false) }
             var chaptersError by remember { mutableStateOf<String?>(null) }
@@ -230,13 +242,18 @@ internal class CatalogueDetails(private val id: Int) : Screen() {
             var manualSearchError by remember { mutableStateOf<String?>(null) }
             var manualSearchJob by remember { mutableStateOf<Job?>(null) }
 
-            LaunchedEffect(Unit) {
-                if (eligible.isEmpty() || !store.hasCurrentOwner()) return@LaunchedEffect
+            LaunchedEffect(media.id, eligibleIds, choice, automatic, incognito, consent, attempt) {
+                if (eligible.isEmpty() || !store.hasCurrentOwner()) {
+                    busy = false
+                    return@LaunchedEffect
+                }
                 val activeManual = manualBinding?.takeIf { it.first == choice }
                 if (activeManual != null) {
                     val src = eligible.find { it.id == activeManual.first }
                     if (src != null) {
                         matched = src to activeManual.second
+                        matchedIsPersistedBound = false
+                        busy = false
                         return@LaunchedEffect
                     }
                 }
@@ -259,11 +276,15 @@ internal class CatalogueDetails(private val id: Int) : Screen() {
                         try {
                             val savedUrl = prefs.catalogueMangaProviderUrl(media.id, source.id).get().takeIf { it.isNotBlank() }
                             val outcome = withContext(Dispatchers.IO) {
-                                withTimeoutOrNull(8_000) { matchCatalogueWorkOutcome(media, source, savedUrl) }
+                                withTimeoutOrNull(15_000) { matchCatalogueWorkOutcome(media, source, savedUrl) }
                             }
                             when (outcome) {
                                 is CatalogueMatchResult.Matched -> {
                                     matched = source to outcome.manga
+                                    matchedIsPersistedBound = outcome.usedBoundUrl
+                                    if (!incognito && savedUrl != null && outcome.manga.url.isNotBlank() && outcome.manga.url != savedUrl) {
+                                        prefs.catalogueMangaProviderUrl(media.id, source.id).set(outcome.manga.url)
+                                    }
                                     manualCandidates = emptyList()
                                     manualSourceId = null
                                     manualSearchError = null
@@ -294,8 +315,13 @@ internal class CatalogueDetails(private val id: Int) : Screen() {
                             }
                         } catch (e: CancellationException) {
                             throw e
-                        } catch (_: Exception) {
-                            message = "Source lookup failed"
+                        } catch (e: Exception) {
+                            logcat(LogPriority.WARN, e) { "Catalogue source lookup failed on ${source.name} (${source.id})" }
+                            message = if (MangaSourceSearchQueries.isRateLimitOrBlockError(e)) {
+                                "${source.name} blocked the request. Try WebView or switch source."
+                            } else {
+                                "Source lookup failed"
+                            }
                             if (choice != -1L) {
                                 manualSourceId = source.id
                             }
@@ -303,7 +329,8 @@ internal class CatalogueDetails(private val id: Int) : Screen() {
                     }
                 } catch (e: CancellationException) {
                     throw e
-                } catch (_: Exception) {
+                } catch (e: Exception) {
+                    logcat(LogPriority.WARN, e) { "Automatic catalogue source selection failed" }
                     message = "Automatic selection unavailable. Choose a source."
                 } finally {
                     busy = false
@@ -314,6 +341,11 @@ internal class CatalogueDetails(private val id: Int) : Screen() {
             LaunchedEffect(matched?.first?.id, matched?.second?.url, chapterRetry) {
                 val active = matched ?: return@LaunchedEffect
                 val (source, remoteManga) = active
+                val currentKey = source.id to remoteManga.url
+                if (lastSyncedKey == currentKey && lastSyncedRetry == chapterRetry) {
+                    return@LaunchedEffect
+                }
+                val usedPersistedUrl = matchedIsPersistedBound
                 if (!store.hasCurrentOwner() ||
                     manager.getExtensionPackage(source.id) == null ||
                     source.id.toString() in prefs.disabledMangaSources().get()
@@ -323,31 +355,46 @@ internal class CatalogueDetails(private val id: Int) : Screen() {
                 chaptersLoading = true
                 chaptersError = null
                 try {
-                    val persisted = withContext(Dispatchers.IO) {
-                        val local = Injekt.get<NetworkToLocalManga>().await(remoteManga.toDomainManga(source.id))
-                        ensureActive()
-                        check(local.id > 0)
-                        val linked = if (local.memo.getAnilistId() != media.id) {
-                            val nextMemo = local.memo.withAnilistId(media.id)
-                            Injekt.get<UpdateManga>().await(MangaUpdate(id = local.id, memo = nextMemo))
-                            local.copy(memo = nextMemo)
-                        } else {
-                            local
-                        }
-                        if (!incognito && remoteManga.url.isNotBlank()) {
-                            prefs.mangaProviderUrl(linked.id, source.id).set(remoteManga.url)
-                        }
-                        val rawChapters = withTimeoutOrNull(12_000) {
-                            source.getChapterList(remoteManga)
-                        } ?: throw java.io.IOException("Chapter list timed out")
-                        Injekt.get<SyncChaptersWithSource>().await(rawChapters, linked, source)
-                        linked
+                    val result = withContext(Dispatchers.IO) {
+                        loadAndSyncCatalogueChapters(
+                            media = media,
+                            source = source,
+                            remoteManga = remoteManga,
+                            usedPersistedBoundUrl = usedPersistedUrl,
+                            networkToLocal = { candidate -> Injekt.get<NetworkToLocalManga>().await(candidate) },
+                            updateMemo = { id, nextMemo ->
+                                Injekt.get<UpdateManga>().await(MangaUpdate(id = id, memo = nextMemo))
+                            },
+                            syncChapters = { raw, linked, src ->
+                                Injekt.get<SyncChaptersWithSource>().await(raw, linked, src)
+                            },
+                            persistProviderUrl = { localId, url ->
+                                if (!incognito && url.isNotBlank()) {
+                                    prefs.mangaProviderUrl(localId, source.id).set(url)
+                                    prefs.catalogueMangaProviderUrl(media.id, source.id).set(url)
+                                }
+                            },
+                            recoverStaleMatch = {
+                                (matchCatalogueWorkOutcome(media, source, boundUrl = null) as? CatalogueMatchResult.Matched)?.manga
+                            },
+                        )
                     }
-                    localManga = persisted
+                    when (result) {
+                        is CatalogueChaptersLoadResult.Loaded -> {
+                            localManga = result.localManga
+                            lastSyncedKey = source.id to result.resolvedRemoteManga.url
+                            lastSyncedRetry = chapterRetry
+                            if (result.resolvedRemoteManga.url != remoteManga.url || result.recoveredFromStaleUrl) {
+                                matchedIsPersistedBound = false
+                                matched = source to result.resolvedRemoteManga
+                            }
+                        }
+                        is CatalogueChaptersLoadResult.Failed -> {
+                            chaptersError = result.message
+                        }
+                    }
                 } catch (e: CancellationException) {
                     throw e
-                } catch (_: Exception) {
-                    chaptersError = "Couldn't load chapters from ${source.name}."
                 } finally {
                     chaptersLoading = false
                 }
@@ -527,6 +574,7 @@ internal class CatalogueDetails(private val id: Int) : Screen() {
                 },
                 onOpenExtensionHub = { navigator.push(ExtensionHubScreen(true)) },
                 onRetryChapters = { chapterRetry++ },
+                onSwitchSource = { openSourceSheetRequest++ },
                 onChapterClicked = { chapter ->
                     context.startActivity(ReaderActivity.newIntent(context, chapter.mangaId, chapter.id))
                 },
@@ -550,7 +598,10 @@ internal class CatalogueDetails(private val id: Int) : Screen() {
                             onSourceSelected = { selectedId ->
                                 if (store.hasCurrentOwner()) {
                                     manualBinding = null
+                                    matched = null
+                                    matchedIsPersistedBound = false
                                     localManga = null
+                                    chaptersError = null
                                     choice = selectedId ?: -1L
                                     attempt++
                                     if (!incognito) {
@@ -596,7 +647,9 @@ internal class CatalogueDetails(private val id: Int) : Screen() {
                                 val source = eligible.find { it.id == srcId } ?: return@MangaSourcePicker
                                 manualBinding = srcId to candidate
                                 localManga = null
+                                chaptersError = null
                                 choice = srcId
+                                matchedIsPersistedBound = false
                                 matched = source to candidate
                                 manualCandidates = emptyList()
                                 manualSourceId = null
@@ -664,6 +717,7 @@ internal fun UnifiedCatalogueDetailsContent(
     onRelationClicked: (Int) -> Unit,
     feedback: @Composable () -> Unit,
     sourcePickerSlot: @Composable () -> Unit,
+    onSwitchSource: () -> Unit = onPrimaryAction,
 ) {
     val listState = rememberLazyListState()
     val layoutDirection = LocalLayoutDirection.current
@@ -793,6 +847,7 @@ internal fun UnifiedCatalogueDetailsContent(
                 }
                 chaptersError != null -> {
                     item(key = "chapters_error") {
+                        @OptIn(ExperimentalLayoutApi::class)
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -804,7 +859,18 @@ internal fun UnifiedCatalogueDetailsContent(
                                 style = CinematicTokens.BodySmallStyle,
                                 color = CinematicTokens.TextSecondary,
                             )
-                            CinematicTextButton(text = "Retry", onClick = onRetryChapters)
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                CinematicTextButton(text = "Retry", onClick = onRetryChapters)
+                                if (onWebViewClicked != null) {
+                                    CinematicTextButton(text = "Open in WebView", onClick = onWebViewClicked)
+                                }
+                                if (hasEligibleSources) {
+                                    CinematicTextButton(text = "Switch source", onClick = onSwitchSource)
+                                }
+                            }
                         }
                     }
                 }
@@ -937,8 +1003,131 @@ private fun AnilistMedia.toSyntheticDomainManga(): Manga {
     )
 }
 
+internal sealed interface CatalogueChaptersLoadResult {
+    data class Loaded(
+        val localManga: Manga,
+        val resolvedRemoteManga: SManga,
+        val recoveredFromStaleUrl: Boolean = false,
+    ) : CatalogueChaptersLoadResult
+
+    data class Failed(
+        val message: String,
+        val cause: Throwable,
+        val suggestWebView: Boolean = false,
+    ) : CatalogueChaptersLoadResult
+}
+
+internal suspend fun loadAndSyncCatalogueChapters(
+    media: AnilistMedia,
+    source: CatalogueSource,
+    remoteManga: SManga,
+    usedPersistedBoundUrl: Boolean,
+    networkToLocal: suspend (Manga) -> Manga,
+    updateMemo: suspend (Long, kotlinx.serialization.json.JsonObject) -> Unit,
+    syncChapters: suspend (List<eu.kanade.tachiyomi.source.model.SChapter>, Manga, CatalogueSource) -> Unit,
+    persistProviderUrl: (localId: Long, url: String) -> Unit,
+    recoverStaleMatch: suspend () -> SManga?,
+): CatalogueChaptersLoadResult {
+    suspend fun attemptLoad(candidate: SManga): Pair<Manga, SManga> {
+        var effectiveRemote = candidate
+        if (!effectiveRemote.initialized) {
+            try {
+                val hydrated = source.getMangaUpdate(
+                    manga = effectiveRemote,
+                    chapters = emptyList(),
+                    fetchDetails = true,
+                    fetchChapters = false,
+                ).manga
+                if (hydrated.url.isBlank()) hydrated.url = effectiveRemote.url
+                effectiveRemote = hydrated
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                logcat.logcat("CatalogueDetails", LogPriority.WARN) {
+                    "Catalogue details hydration failed on ${source.name} (${source.id}) for ${media.preferredTitle}; continuing to chapters\n${e.asLog()}"
+                }
+            }
+        }
+        val local = networkToLocal(effectiveRemote.toDomainManga(source.id))
+        kotlinx.coroutines.currentCoroutineContext().ensureActive()
+        check(local.id > 0)
+        val linked = if (local.memo.getAnilistId() != media.id) {
+            val nextMemo = local.memo.withAnilistId(media.id)
+            updateMemo(local.id, nextMemo)
+            local.copy(memo = nextMemo)
+        } else {
+            local
+        }
+        persistProviderUrl(linked.id, effectiveRemote.url)
+        val rawChapters = source.getMangaUpdate(
+            manga = linked.toSManga(),
+            chapters = emptyList(),
+            fetchDetails = false,
+            fetchChapters = true,
+        ).chapters
+        kotlinx.coroutines.currentCoroutineContext().ensureActive()
+        syncChapters(rawChapters, linked, source)
+        return linked to effectiveRemote
+    }
+
+    return try {
+        val (linked, effectiveRemote) = attemptLoad(remoteManga)
+        CatalogueChaptersLoadResult.Loaded(linked, effectiveRemote, recoveredFromStaleUrl = false)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (firstError: Exception) {
+        logcat.logcat("CatalogueDetails", LogPriority.WARN) {
+            "Failed to load chapters from ${source.name} (${source.id}) for ${media.preferredTitle} url=${remoteManga.url}\n${firstError.asLog()}"
+        }
+        if (usedPersistedBoundUrl && !MangaSourceSearchQueries.isRateLimitOrBlockError(firstError)) {
+            val recovered = try {
+                recoverStaleMatch()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (recoveryLookupError: Exception) {
+                logcat.logcat("CatalogueDetails", LogPriority.WARN) {
+                    "Stale provider URL re-search failed on ${source.name} (${source.id})\n${recoveryLookupError.asLog()}"
+                }
+                null
+            }
+            if (recovered != null && recovered.url.isNotBlank() && recovered.url != remoteManga.url) {
+                try {
+                    val (linked, effectiveRemote) = attemptLoad(recovered)
+                    return CatalogueChaptersLoadResult.Loaded(linked, effectiveRemote, recoveredFromStaleUrl = true)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (retryError: Exception) {
+                    logcat.logcat("CatalogueDetails", LogPriority.WARN) {
+                        "Chapter load retry after stale URL recovery failed on ${source.name} (${source.id})\n${retryError.asLog()}"
+                    }
+                    return formatCatalogueChaptersFailure(source.name, retryError)
+                }
+            }
+        }
+        formatCatalogueChaptersFailure(source.name, firstError)
+    }
+}
+
+private fun formatCatalogueChaptersFailure(
+    sourceName: String,
+    error: Throwable,
+): CatalogueChaptersLoadResult.Failed {
+    val isBlocked = MangaSourceSearchQueries.isRateLimitOrBlockError(error)
+    val message = when {
+        error is NoChaptersException -> "No chapters found on $sourceName."
+        isBlocked -> "$sourceName blocked the request. Open in WebView to continue."
+        error is HttpException && error.code == 404 -> "This title moved on $sourceName. Switch source or retry."
+        else -> "Couldn't load chapters from $sourceName."
+    }
+    return CatalogueChaptersLoadResult.Failed(
+        message = message,
+        cause = error,
+        suggestWebView = isBlocked,
+    )
+}
+
 internal sealed interface CatalogueMatchResult {
-    data class Matched(val manga: SManga) : CatalogueMatchResult
+    data class Matched(val manga: SManga, val usedBoundUrl: Boolean = false) : CatalogueMatchResult
     data class Unmatched(val outcome: MangaMatchOutcome) : CatalogueMatchResult
 }
 
@@ -957,8 +1146,18 @@ internal suspend fun matchCatalogueWorkOutcome(
             url = cleanBound
             title = media.preferredTitle
         }
-        val details = source.getMangaUpdate(seed, emptyList(), fetchDetails = true, fetchChapters = false).manga
-        return CatalogueMatchResult.Matched(details.apply { this.url = cleanBound })
+        try {
+            val details = source.getMangaUpdate(seed, emptyList(), fetchDetails = true, fetchChapters = false).manga
+            if (details.url.isBlank()) details.url = cleanBound
+            return CatalogueMatchResult.Matched(details, usedBoundUrl = true)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            if (MangaSourceSearchQueries.isRateLimitOrBlockError(e)) throw e
+            logcat.logcat("CatalogueDetails", LogPriority.WARN) {
+                "Persisted catalogue URL failed on ${source.name} (${source.id}); falling back to search\n${e.asLog()}"
+            }
+        }
     }
 
     val target = Manga.create().copy(
@@ -988,7 +1187,8 @@ internal suspend fun matchCatalogueWorkOutcome(
     if (!CanonicalMangaMatcher.verifyDetailsCompatible(target, details, media.allTitles())) {
         return CatalogueMatchResult.Unmatched(MangaMatchOutcome.NotFound(listOf(match)))
     }
-    return CatalogueMatchResult.Matched(details.apply { this.url = url })
+    if (details.url.isBlank()) details.url = url
+    return CatalogueMatchResult.Matched(details, usedBoundUrl = false)
 }
 
 @Composable

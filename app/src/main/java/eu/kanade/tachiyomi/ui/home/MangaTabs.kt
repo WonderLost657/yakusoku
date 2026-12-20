@@ -255,16 +255,30 @@ internal data object MangaHomeTab : Tab {
                                 }
                             }
 
-                            // 3. Picked for Your Taste (YTIE unified recommendations)
-                            if (overview.tasteMatches.isNotEmpty()) {
+                            // 3. Picked for your taste / Recommended for you (YTIE or AniList fallback)
+                            val spotlightIds = spotlightItems.mapNotNull { it.anilistId }.toSet()
+                            val fallbackRecommendations = buildMangaFallbackRecommendations(
+                                pool = catalogue.allDistinct,
+                                excludeIds = spotlightIds,
+                                limit = 12,
+                            )
+                            val usePersonalizedMatches = !state.incognitoMode &&
+                                overview.isPersonalized &&
+                                overview.tasteMatches.isNotEmpty()
+                            val homeRecommendations = if (usePersonalizedMatches) {
+                                overview.tasteMatches
+                            } else {
+                                fallbackRecommendations
+                            }
+                            if (homeRecommendations.isNotEmpty()) {
                                 item(key = "reading_matches") {
                                     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
                                         MangaMatches(
                                             model = screenModel,
-                                            items = overview.tasteMatches,
-                                            isPersonalized = overview.isPersonalized,
+                                            items = homeRecommendations,
+                                            isPersonalized = usePersonalizedMatches,
                                             onItemClick = openCatalogue,
-                                            showReasons = showPersonalizedReasons,
+                                            showReasons = showPersonalizedReasons && usePersonalizedMatches,
                                             modifier = constrainedModifier,
                                         )
                                     }

@@ -476,8 +476,15 @@ internal class MangaExploreModel(
             return
         }
         rankingJob = screenModelScope.launch {
-            basePrefs.incognitoMode().changes().collectLatest { incognito ->
-                if (incognito || !store.hasCurrentOwner()) {
+            combine(
+                basePrefs.incognitoMode().changes(),
+                store.prefs.reading().changes(),
+                store.prefs.transfer().changes(),
+                store.prefs.rawEventRetentionDays().changes(),
+            ) { incognito, readingEnabled, transferEnabled, _ ->
+                Triple(incognito, readingEnabled, transferEnabled)
+            }.collectLatest { (incognito, readingEnabled, transferEnabled) ->
+                if (incognito || !readingEnabled || !store.hasCurrentOwner()) {
                     tasteMatches = emptyList()
                     isPersonalized = false
                     return@collectLatest
@@ -485,14 +492,12 @@ internal class MangaExploreModel(
                 val library = getLibrary.subscribe()
                 val saved = sourcePrefs.savedMangaCatalogue().changes()
                 store.revision.collectLatest {
-                    val profiles = if (store.prefs.transfer().get()) store.animeProfiles() else flowOf(null)
+                    val profiles = if (transferEnabled) store.animeProfiles() else flowOf(null)
                     combine(
                         profiles,
                         library,
                         saved,
-                        store.prefs.rawEventRetentionDays().changes(),
-                        store.prefs.reading().changes(),
-                    ) { _, works, bookmarks, _, _ ->
+                    ) { _, works, bookmarks ->
                         works.map { CanonicalMangaMatcher.normalizeTitle(it.manga.title) }.toSet() to
                             bookmarks.map { it.substringBefore(':') }.toSet()
                     }.collectLatest { (titles, ids) ->
@@ -613,21 +618,29 @@ private fun CatalogueResults(
                 }
                 val allItems = remember(feed) { feed.allDistinct.map { it.toMangaHomeItem() } }
                 val spotlightItem = remember(feed) { feed.featured?.toMangaHomeItem() }
-                val tastePicks = remember(model.tasteMatches, showPersonalizedReasons) {
-                    if (showPersonalizedReasons) {
-                        model.tasteMatches
-                    } else {
-                        model.tasteMatches.map { it.copy(explanation = null) }
+                val usePersonalized = model.isPersonalized && model.tasteMatches.isNotEmpty()
+                val fallbackPicks = remember(feed) {
+                    buildMangaFallbackRecommendations(
+                        pool = feed.allDistinct,
+                        excludeIds = setOfNotNull(feed.featured?.id),
+                        limit = 6,
+                    )
+                }
+                val recommendationItems = remember(usePersonalized, model.tasteMatches, fallbackPicks, showPersonalizedReasons) {
+                    when {
+                        usePersonalized && showPersonalizedReasons -> model.tasteMatches
+                        usePersonalized -> model.tasteMatches.map { it.copy(explanation = null) }
+                        else -> fallbackPicks
                     }
                 }
                 ExploreEditorialFeed(
                     spotlight = spotlightItem,
                     items = allItems,
-                    isPersonalized = model.isPersonalized,
+                    isPersonalized = usePersonalized,
                     onItemClick = open,
                     onGenreClick = onGenreClick,
                     genres = mangaGenres.take(6),
-                    tasteMatchesOverride = tastePicks,
+                    tasteMatchesOverride = recommendationItems,
                     curatedRails = curatedRails,
                     contentPadding = PaddingValues(
                         top = 16.dp,
@@ -652,6 +665,20 @@ private fun CatalogueResults(
             }
         }
     }
+}
+
+internal fun buildMangaFallbackRecommendations(
+    pool: List<AnilistMedia>,
+    excludeIds: Set<Int> = emptySet(),
+    limit: Int = 6,
+): List<HomeMediaItem> {
+    if (pool.isEmpty() || limit <= 0) return emptyList()
+    val filtered = if (excludeIds.isEmpty()) pool else pool.filter { it.id !in excludeIds }
+    return filtered
+        .ifEmpty { pool }
+        .distinctBy { it.id }
+        .take(limit)
+        .map { it.toMangaHomeItem(explanation = null) }
 }
 
 @Composable

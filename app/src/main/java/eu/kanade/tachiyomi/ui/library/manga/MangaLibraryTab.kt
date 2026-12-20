@@ -57,7 +57,6 @@ import tachiyomi.domain.category.model.Category
 import tachiyomi.domain.library.manga.LibraryManga
 import tachiyomi.domain.library.model.LibraryDisplayMode
 import tachiyomi.i18n.MR
-import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.util.plus
@@ -104,7 +103,7 @@ data object MangaLibraryTab : Tab {
             started
         }
 
-        val defaultTitle = stringResource(AYMR.strings.label_manga_library)
+        val defaultTitle = stringResource(MR.strings.label_library)
         val displayModeState = remember { screenModel.getDisplayMode() }
         val floatingPillPadding = LocalFloatingPillPadding.current
 
@@ -112,7 +111,7 @@ data object MangaLibraryTab : Tab {
             topBar = { scrollBehavior ->
                 val title = state.getToolbarTitle(
                     defaultTitle = defaultTitle,
-                    defaultCategoryTitle = stringResource(MR.strings.label_default),
+                    defaultCategoryTitle = defaultTitle,
                     page = screenModel.activeCategoryIndex,
                 )
                 val tabVisible = state.showCategoryTabs && state.categories.size > 1

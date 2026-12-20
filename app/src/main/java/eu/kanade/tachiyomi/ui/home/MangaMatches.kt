@@ -42,15 +42,17 @@ internal fun MangaMatches(
     showReasons: Boolean = true,
 ) {
     val state by model.state.collectAsState()
-    if (state.incognitoMode || items.isEmpty()) return
-    val displayItems = remember(items, showReasons) {
-        if (showReasons) items else items.map { it.copy(explanation = null) }
+    if (items.isEmpty()) return
+    val effectivePersonalized = isPersonalized && !state.incognitoMode
+    val effectiveShowReasons = showReasons && effectivePersonalized
+    val displayItems = remember(items, effectiveShowReasons) {
+        if (effectiveShowReasons) items else items.map { it.copy(explanation = null) }
     }
     PickedForYourTasteSection(
-        title = if (isPersonalized) "Picked for your taste" else "Recommended for you",
+        title = if (effectivePersonalized) "Picked for your taste" else "Recommended for you",
         items = displayItems,
-        showReasons = showReasons,
-        showRowReasons = showReasons,
+        showReasons = effectiveShowReasons,
+        showRowReasons = effectiveShowReasons,
         onItemClick = onItemClick,
         modifier = modifier,
     )

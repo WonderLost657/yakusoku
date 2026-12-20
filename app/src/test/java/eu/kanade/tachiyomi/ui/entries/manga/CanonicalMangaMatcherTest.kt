@@ -253,4 +253,36 @@ class CanonicalMangaMatcherTest {
         assertEquals(5, returned.size)
         assertEquals(returned.map { it.url }.toSet().size, returned.size)
     }
+
+    @Test
+    fun `subtitle prefix query and stem ratio handle real scanlation title variants`() {
+        val queries = MangaSourceSearchQueries.build(primaryTitle = "Solo Leveling: Ragnarok")
+        assertTrue(queries.contains("Solo Leveling: Ragnarok"))
+        assertTrue(queries.contains("Solo Leveling"))
+
+        val target = Manga.create().copy(title = "The Survival Academy")
+        val variant = candidate("/surv", "The Surviving Academy")
+        val outcome = CanonicalMangaMatcher.matchProviderOutcome(target, listOf(variant))
+        assertTrue(outcome is MangaMatchOutcome.Matched)
+        assertEquals("/surv", (outcome as MangaMatchOutcome.Matched).candidate.url)
+    }
+
+    @Test
+    fun `search cascade stops immediately on HTTP 429 or 403 block without spamming`() = runBlocking {
+        val target = Manga.create().copy(title = "Blocked Title Here")
+        val asked = mutableListOf<String>()
+        val source = mockk<CatalogueSource>()
+        every { source.getFilterList() } returns FilterList()
+        coEvery { source.getSearchManga(1, any(), any()) } answers {
+            asked.add(secondArg())
+            throw eu.kanade.tachiyomi.network.HttpException(429)
+        }
+        val outcome = MangaSourceSearchQueries.searchWithCascade(
+            source = source,
+            queries = listOf("q1", "q2", "q3", "q4"),
+            target = target,
+        )
+        assertEquals(listOf("q1"), asked)
+        assertTrue(outcome is MangaMatchOutcome.NotFound)
+    }
 }

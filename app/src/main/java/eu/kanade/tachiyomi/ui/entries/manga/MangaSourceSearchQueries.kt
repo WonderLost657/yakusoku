@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.ui.entries.manga
 
+import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.source.CatalogueSource
 import eu.kanade.tachiyomi.source.model.SManga
 import kotlinx.coroutines.CancellationException
@@ -21,6 +22,7 @@ internal object MangaSourceSearchQueries {
 
     private val LATIN_LETTER_REGEX = Regex("""[A-Za-z]""")
     private val CLAUSE_PREPOSITION_REGEX = Regex("""\b(?:of|in|at|from)\s+(?:the\s+)?(.+)$""", RegexOption.IGNORE_CASE)
+    private val SUBTITLE_SPLIT_REGEX = Regex("""\s*(?::|[\u2013\u2014]|\s-\s)\s*""")
     private val POSSESSIVE_REGEX = Regex("""['\u2019]s\b""", RegexOption.IGNORE_CASE)
     private val WHITESPACE_REGEX = Regex("""\s+""")
 
@@ -59,10 +61,23 @@ internal object MangaSourceSearchQueries {
         synonyms.filter(::isLatinScript).forEach(::addIfUnique)
 
         if (queries.size < maxQueries) {
+            buildSubtitlePrefix(primaryTitle)?.let(::addIfUnique)
+        }
+        if (queries.size < maxQueries) {
             buildKeywordFallback(primaryTitle)?.let(::addIfUnique)
         }
 
         return queries.take(maxQueries)
+    }
+
+    /**
+     * Strips subtitles after colons or spaced dashes (e.g. "Solo Leveling: Ragnarok" -> "Solo Leveling").
+     */
+    fun buildSubtitlePrefix(title: String): String? {
+        val parts = title.trim().split(SUBTITLE_SPLIT_REGEX, limit = 2)
+        if (parts.size < 2) return null
+        val prefix = parts[0].trim()
+        return prefix.takeIf { it.length >= 4 && it.count(Char::isLetterOrDigit) >= 3 }
     }
 
     /**
@@ -130,7 +145,15 @@ internal object MangaSourceSearchQueries {
                     }
                 } catch (e: CancellationException) {
                     throw e
-                } catch (_: Exception) {
+                } catch (e: Exception) {
+                    if (isRateLimitOrBlockError(e)) {
+                        resolved = CanonicalMangaMatcher.matchProviderOutcome(
+                            target = target,
+                            candidates = accumulated.values.toList(),
+                            verifiedAliases = verifiedAliases,
+                        )
+                        break
+                    }
                     emptyList()
                 }
                 for (candidate in results) {
@@ -166,5 +189,16 @@ internal object MangaSourceSearchQueries {
         } else {
             block()
         }
+    }
+
+    internal fun isRateLimitOrBlockError(error: Throwable): Boolean {
+        if (error is HttpException && error.code in setOf(403, 429, 503)) return true
+        val className = error::class.java.simpleName
+        val message = error.message.orEmpty()
+        return className.contains("Cloudflare", ignoreCase = true) ||
+            message.contains("cloudflare", ignoreCase = true) ||
+            message.contains("HTTP error 403", ignoreCase = true) ||
+            message.contains("HTTP error 429", ignoreCase = true) ||
+            message.contains("HTTP error 503", ignoreCase = true)
     }
 }

@@ -118,7 +118,7 @@ data object ScheduleTab : Tab {
             val icon = if (isSelected) Icons.Filled.CalendarMonth else Icons.Outlined.CalendarMonth
             return TabOptions(
                 index = 3u,
-                title = stringResource(AYMR.strings.label_schedule),
+                title = stringResource(MR.strings.label_recent_updates),
                 icon = rememberVectorPainter(icon),
             )
         }

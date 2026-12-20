@@ -49,7 +49,7 @@ internal object CanonicalMangaMatcher {
 
     private const val MIN_COMPACT_CREATOR_LEN = 4
     private const val MIN_STEM_PREFIX_LEN = 4
-    private const val MIN_STEM_PREFIX_RATIO = 0.70f
+    private const val MIN_STEM_PREFIX_RATIO = 0.62f
     private const val MIN_MATCHED_STEMS = 2
     private const val MIN_STEM_OVERLAP = 0.55f
     private const val MIN_STEM_OVERLAP_WITH_CREATOR = 0.45f

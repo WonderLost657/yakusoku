@@ -450,13 +450,19 @@ class MangaRestorationTest {
         assertTrue(mangaTabsSrc.contains("Icons.Outlined.CalendarMonth"))
         assertFalse(mangaTabsSrc.contains("Icons.Outlined.Update"))
 
-        // Verify TabOptions resolve non-null icons in both modes.
+        // Verify TabOptions resolve non-null icons and unified "Updates" label in both modes.
+        assertTrue(scheduleSrc.contains("MR.strings.label_recent_updates"))
+        assertFalse(mangaLibSrc.contains("AYMR.strings.label_manga_library"))
+        assertTrue(mangaLibSrc.contains("stringResource(MR.strings.label_library)"))
+        assertTrue(mangaLibSrc.contains("defaultCategoryTitle = defaultTitle"))
         compose.setContent {
             TabNavigator(eu.kanade.tachiyomi.ui.library.anime.AnimeLibraryTab) {
                 assertNotNull(eu.kanade.tachiyomi.ui.library.anime.AnimeLibraryTab.options.icon)
                 assertNotNull(MangaLibraryTab.options.icon)
                 assertNotNull(eu.kanade.tachiyomi.ui.schedule.ScheduleTab.options.icon)
                 assertNotNull(MangaUpdatesTab.options.icon)
+                assertEquals("Updates", eu.kanade.tachiyomi.ui.schedule.ScheduleTab.options.title)
+                assertEquals("Updates", MangaUpdatesTab.options.title)
             }
         }
     }
