@@ -78,7 +78,6 @@ _Last updated: 2026-12-20_
 - V7 retains ordered source/download warmup, drops explicit database lookups, starts widgets in process scope on Default, projects update IDs and draws the tab underline. No profile regeneration, native replacement or Android speed claim without device evidence.
 
 ## Notes
-- New feature: feat(ytie): replay Kotlin synthetic contracts in Python and compare statistical rankings (V3C) [ytie/catalogue.py]
 - V3 source 563c71d70 signed ARM64 8443. 135 app, 74 domain, 8 comparison, 4 Python and 6 Rust passed. #0114 dispatch fix. Physical JNI, upgrade, minified, #0083, #0084 and #0112 pending. See docs/project-velocity/STAGE_V3_HANDOFF.md.
 - New feature: feat(home): float the centered Cinematic Duality capsule in its existing slot (V4G.1) [app/src/main/java/eu/kanade/tachiyomi/ui/home/HomeScreen.kt]
 - V4 APK 8457 at 49795cb6f verified. App 164, domain 76, comparison 8, Python 8, Rust 6 passed. 40 unified exchanges matched. #0083 failed then passed. #0084, #0112 and physical gates remain. See docs/project-velocity/STAGE_V4_HANDOFF.md.
@@ -88,6 +87,7 @@ _Last updated: 2026-12-20_
 - V7 source 9ef34687c signed ARM64 debug 8482, 22 unchanged libs. OpenJDK 17.0.21 app 311, domain 160, Python 8, Rust 6, 40 unified matched. #0127 Temurin C2, #0128 missing benchmark client, #0084, #0112 and device gates open. docs/project-velocity/STAGE_V7_HANDOFF.md.
 - V8 source 897313028 signed ARM64 debug 8494. Final app 487, domain 160, Python 8, Rust 6, unified 40 matched. Worker cancellation, media ownership and cache fixes. #0052, #0056, #0083, #0084, physical #0102, #0112, #0127, #0128 and release gates open. See docs/project-velocity/STAGE_V8_HANDOFF.md.
 - New feature: feat(onboarding): update Yakusoku onboarding flow, strings, and gate tests [app/src/main/java/eu/kanade/tachiyomi/App.kt]
+- New feature: feat(manga): add Manga Personalization settings UI and end-to-end YTIE verification [app/src/main/java/eu/kanade/presentation/more/MoreScreen.kt]
 
 ## Key files
 - `app/src/main/java/eu/kanade/presentation/more/PersonalizationSettingsScreen.kt`
@@ -109,7 +109,7 @@ _Last updated: 2026-12-20_
 - `app/src/main/java/eu/kanade/tachiyomi/App.kt`
 - `app/build.gradle.kts`
 - `app/src/main/java/eu/kanade/tachiyomi/data/ytie/YtieBehaviouralEngine.kt`
-- `app/src/main/java/eu/kanade/presentation/more/WatchHistoryScreen.kt`
+- `app/src/main/java/eu/kanade/presentation/more/MoreScreen.kt`
 
 ## Open questions
 - None logged yet.
