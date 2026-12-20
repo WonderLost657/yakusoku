@@ -467,7 +467,7 @@ class MainActivity : BaseActivity() {
 
         LaunchedEffect(shownOnboarding, onboardingState) {
             val isFreshOrInProgress = !shownOnboarding && (onboardingState == 0 || onboardingState == 1)
-            if (isFreshOrInProgress) {
+            if (isFreshOrInProgress && navigator.items.none { it is YakusokuOnboardingScreen }) {
                 navigator.push(YakusokuOnboardingScreen())
             }
         }

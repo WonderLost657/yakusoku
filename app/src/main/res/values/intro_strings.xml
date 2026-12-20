@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="intro_progress">Step %1$d of 4</string>
+    <string name="intro_welcome">Welcome to Yakusoku</string>
+    <string name="intro_summary">Organize your anime and manga library locally on your device. Add your own sources and trackers whenever you are ready.</string>
+    <string name="intro_yours">Make it yours</string>
+    <string name="intro_taste">Pick a few manga genres you enjoy to personalize discovery, or skip this for now.</string>
+    <string name="intro_action">Action</string>
+    <string name="intro_adventure">Adventure</string>
+    <string name="intro_comedy">Comedy</string>
+    <string name="intro_fantasy">Fantasy</string>
+    <string name="intro_privacy">Privacy &amp; activity</string>
+    <string name="intro_activity">Activity recording is off by default. Choose whether Yakusoku can learn from what you watch or read on this device.</string>
+    <string name="intro_watch">Learn from anime I watch</string>
+    <string name="intro_read">Learn from manga I read</string>
+    <string name="intro_more">How your data is used</string>
+    <string name="intro_data">Your library, reading history, and taste preferences are stored locally on your device. Activity recording for anime and manga is optional and controlled independently, and you can export or delete your local data at any time in Settings.</string>
+    <string name="intro_account">Optional account</string>
+    <string name="intro_local">You can use Yakusoku completely as a guest on this device, or sign in to connect your account later.</string>
+    <string name="intro_start">Get started</string>
+    <string name="intro_next">Continue</string>
+    <string name="intro_skip">Skip for now</string>
+    <string name="intro_back">Back</string>
+    <string name="intro_guest">Continue as guest</string>
+    <string name="intro_login">Sign in</string>
+    <string name="intro_close">Close</string>
+    <string name="intro_failed">Could not save your preferences. Try again or go back to skip.</string>
+</resources>
