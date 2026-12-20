@@ -399,10 +399,11 @@ object HomeScreen : Screen() {
             label = "mediaIndicator",
         ) { if (it == MediaMode.ANIME) 0f else 1f }
         val elevation = if (vertical) 2.dp else 8.dp
+        val floatingPillColor = remember { CinematicTokens.SurfaceContainerHigh.copy(alpha = 0.94f) }
         val surfaceColor = if (vertical) {
             CinematicTokens.SurfaceContainerHigh
         } else {
-            CinematicTokens.SurfaceContainerHigh.copy(alpha = 0.94f)
+            floatingPillColor
         }
         val track = Modifier
             .shadow(elevation, CircleShape)

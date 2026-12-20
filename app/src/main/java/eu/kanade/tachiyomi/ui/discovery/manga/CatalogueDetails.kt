@@ -127,10 +127,15 @@ internal class SavedCatalogue : Screen() {
     override fun Content() {
         val navigator = LocalNavigator.currentOrThrow
         val saved by remember { Injekt.get<SourcePreferences>().savedMangaCatalogue().changes() }.collectAsState(emptySet())
+        val sortedSaved = remember(saved) { saved.sortedBy { it.substringAfter(':') } }
         Scaffold(topBar = { AppBar(title = "Saved catalogue titles", navigateUp = { navigator.pop() }) }) { padding ->
             LazyColumn(Modifier.padding(padding).padding(horizontal = 16.dp)) {
-                item { Text("Saved on this device · No reading source required") }
-                items(saved.sortedBy { it.substringAfter(':') }) { entry ->
+                item(key = "saved_header", contentType = "saved_header") { Text("Saved on this device · No reading source required") }
+                items(
+                    items = sortedSaved,
+                    key = { it },
+                    contentType = { "saved_catalogue_row" },
+                ) { entry ->
                     val id = entry.substringBefore(':').toIntOrNull() ?: return@items
                     TextButton(onClick = { navigator.push(CatalogueDetails(id)) }) { Text(entry.substringAfter(':')) }
                 }
@@ -711,11 +716,14 @@ internal fun UnifiedCatalogueDetailsContent(
     val layoutDirection = LocalLayoutDirection.current
     val isFirstItemVisible by remember { derivedStateOf { listState.firstVisibleItemIndex == 0 } }
     val isFirstItemScrolled by remember { derivedStateOf { listState.firstVisibleItemScrollOffset > 0 } }
-    val titleAlpha by animateFloatAsState(if (!isFirstItemVisible) 1f else 0f, label = "Catalogue Title")
-    val backgroundAlpha by animateFloatAsState(
+    val titleAlpha = animateFloatAsState(if (!isFirstItemVisible) 1f else 0f, label = "Catalogue Title")
+    val backgroundAlpha = animateFloatAsState(
         if (!isFirstItemVisible || isFirstItemScrolled) 1f else 0f,
         label = "Catalogue Top Bar",
     )
+    val mangaRelations = remember(media.relations) {
+        media.relations.filter { it.type == "MANGA" && it.format != "NOVEL" }
+    }
 
     Scaffold(
         containerColor = CinematicTokens.Canvas,
@@ -737,8 +745,8 @@ internal fun UnifiedCatalogueDetailsContent(
                 onCancelActionMode = {},
                 onSelectAll = {},
                 onInvertSelection = {},
-                titleAlphaProvider = { titleAlpha },
-                backgroundAlphaProvider = { backgroundAlpha },
+                titleAlphaProvider = { titleAlpha.value },
+                backgroundAlphaProvider = { backgroundAlpha.value },
                 isManga = true,
             )
         },
@@ -755,7 +763,7 @@ internal fun UnifiedCatalogueDetailsContent(
                 bottom = contentPadding.calculateBottomPadding() + 24.dp,
             ),
         ) {
-            item(key = EntryScreenItem.INFO_BOX) {
+            item(key = EntryScreenItem.INFO_BOX, contentType = EntryScreenItem.INFO_BOX) {
                 MangaInfoBox(
                     isTabletUi = isTabletUi,
                     appBarPadding = topPadding,
@@ -768,7 +776,7 @@ internal fun UnifiedCatalogueDetailsContent(
                 )
             }
 
-            item(key = EntryScreenItem.DESCRIPTION_WITH_TAG) {
+            item(key = EntryScreenItem.DESCRIPTION_WITH_TAG, contentType = EntryScreenItem.DESCRIPTION_WITH_TAG) {
                 ExpandableMangaDescription(
                     defaultExpandState = false,
                     description = media.description,
@@ -779,7 +787,7 @@ internal fun UnifiedCatalogueDetailsContent(
                 )
             }
 
-            item(key = "catalogue_primary_cta") {
+            item(key = "catalogue_primary_cta", contentType = "catalogue_primary_cta") {
                 val unmatchedCta = if (nextUnreadChapter == null && !(totalChapterCount > 0 && hasAnyReadProgress)) {
                     "Select reading source"
                 } else {
@@ -795,7 +803,7 @@ internal fun UnifiedCatalogueDetailsContent(
                 )
             }
 
-            item(key = EntryScreenItem.ACTION_ROW) {
+            item(key = EntryScreenItem.ACTION_ROW, contentType = EntryScreenItem.ACTION_ROW) {
                 MangaActionRow(
                     favorite = isFavorite,
                     trackingCount = trackingCount,
@@ -806,11 +814,11 @@ internal fun UnifiedCatalogueDetailsContent(
                 )
             }
 
-            item(key = "catalogue_source_picker") {
+            item(key = "catalogue_source_picker", contentType = "catalogue_source_picker") {
                 sourcePickerSlot()
             }
 
-            item(key = EntryScreenItem.ITEM_HEADER) {
+            item(key = EntryScreenItem.ITEM_HEADER, contentType = EntryScreenItem.ITEM_HEADER) {
                 MangaChaptersSectionHeader(
                     enabled = totalChapterCount > 0,
                     hasFilters = hasFilterActive,
@@ -821,7 +829,7 @@ internal fun UnifiedCatalogueDetailsContent(
 
             when {
                 isChaptersLoading || (isSourceResolving && chapters.isEmpty()) -> {
-                    item(key = "chapters_loading") {
+                    item(key = "chapters_loading", contentType = "chapters_loading") {
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -833,7 +841,7 @@ internal fun UnifiedCatalogueDetailsContent(
                     }
                 }
                 chaptersError != null -> {
-                    item(key = "chapters_error") {
+                    item(key = "chapters_error", contentType = "chapters_error") {
                         @OptIn(ExperimentalLayoutApi::class)
                         Column(
                             modifier = Modifier
@@ -859,7 +867,11 @@ internal fun UnifiedCatalogueDetailsContent(
                     }
                 }
                 chapters.isNotEmpty() -> {
-                    items(items = chapters, key = { "chapter-${it.id}" }) { chapter ->
+                    items(
+                        items = chapters,
+                        key = { "chapter-${it.id}" },
+                        contentType = { "catalogue_chapter_item" },
+                    ) { chapter ->
                         MangaChapterListItem(
                             title = chapter.name,
                             date = relativeDateTimeText(chapter.dateUpload),
@@ -883,7 +895,7 @@ internal fun UnifiedCatalogueDetailsContent(
                     }
                 }
                 !hasEligibleSources -> {
-                    item(key = "chapters_no_sources") {
+                    item(key = "chapters_no_sources", contentType = "chapters_no_sources") {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -900,7 +912,7 @@ internal fun UnifiedCatalogueDetailsContent(
                     }
                 }
                 else -> {
-                    item(key = "chapters_empty_prompt") {
+                    item(key = "chapters_empty_prompt", contentType = "chapters_empty_prompt") {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -917,9 +929,8 @@ internal fun UnifiedCatalogueDetailsContent(
                 }
             }
 
-            val mangaRelations = media.relations.filter { it.type == "MANGA" && it.format != "NOVEL" }
             if (mangaRelations.isNotEmpty()) {
-                item(key = "catalogue_relations_header") {
+                item(key = "catalogue_relations_header", contentType = "catalogue_relations_header") {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -940,7 +951,11 @@ internal fun UnifiedCatalogueDetailsContent(
                         )
                     }
                 }
-                items(items = mangaRelations, key = { "rel-${it.id}-${it.relationType}" }) { relation ->
+                items(
+                    items = mangaRelations,
+                    key = { "rel-${it.id}-${it.relationType}" },
+                    contentType = { "catalogue_relation_item" },
+                ) { relation ->
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()

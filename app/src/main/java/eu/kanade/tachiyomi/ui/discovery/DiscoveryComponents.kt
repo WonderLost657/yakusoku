@@ -109,7 +109,11 @@ fun <T> CinematicCategoryTabsRow(
             contentPadding = PaddingValues(horizontal = CinematicTokens.OuterMarginPhone),
             horizontalArrangement = Arrangement.spacedBy(24.dp),
         ) {
-            items(options) { option ->
+            items(
+                items = options,
+                key = { label(it) },
+                contentType = { "category_tab" },
+            ) { option ->
                 val isSelected = option == selected
                 val labelColor by animateColorAsState(
                     targetValue = if (isSelected) CinematicTokens.AccentGoldText else CinematicTokens.TextSecondary,
@@ -163,7 +167,7 @@ fun DiscoveryCategoryChipsRow(
     modifier: Modifier = Modifier,
 ) {
     CinematicCategoryTabsRow(
-        options = DiscoveryCategory.values().toList(),
+        options = DiscoveryCategory.entries,
         selected = selectedCategory,
         label = { it.displayName },
         onSelected = onCategorySelected,
@@ -192,7 +196,11 @@ fun DiscoverySubFilterRow(
                 contentPadding = PaddingValues(horizontal = CinematicTokens.OuterMarginPhone, vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                items(DiscoveryDefaults.GENRES) { genre ->
+                items(
+                    items = DiscoveryDefaults.GENRES,
+                    key = { it },
+                    contentType = { "sub_filter_chip" },
+                ) { genre ->
                     SubFilterChip(
                         label = genre,
                         selected = genre.equals(selectedGenre, ignoreCase = true),
@@ -202,15 +210,19 @@ fun DiscoverySubFilterRow(
             }
         }
         DiscoveryCategory.SEASONAL -> {
-            val currentYear = Calendar.getInstance().get(Calendar.YEAR)
-            val years = listOf(currentYear, currentYear - 1, currentYear - 2)
+            val currentYear = remember { Calendar.getInstance().get(Calendar.YEAR) }
+            val years = remember(currentYear) { listOf(currentYear, currentYear - 1, currentYear - 2) }
             Column(modifier = modifier.fillMaxWidth()) {
                 LazyRow(
                     modifier = Modifier.fillMaxWidth(),
                     contentPadding = PaddingValues(horizontal = CinematicTokens.OuterMarginPhone, vertical = 4.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    items(AnimeSeason.values()) { season ->
+                    items(
+                        items = AnimeSeason.entries,
+                        key = { it.name },
+                        contentType = { "sub_filter_chip" },
+                    ) { season ->
                         SubFilterChip(
                             label = season.displayName,
                             selected = season == selectedSeason,
@@ -223,7 +235,11 @@ fun DiscoverySubFilterRow(
                     contentPadding = PaddingValues(horizontal = CinematicTokens.OuterMarginPhone, vertical = 4.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    items(years) { year ->
+                    items(
+                        items = years,
+                        key = { it },
+                        contentType = { "sub_filter_chip" },
+                    ) { year ->
                         SubFilterChip(
                             label = year.toString(),
                             selected = year == selectedYear,
@@ -239,7 +255,11 @@ fun DiscoverySubFilterRow(
                 contentPadding = PaddingValues(horizontal = CinematicTokens.OuterMarginPhone, vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                items(DiscoveryDefaults.STUDIOS) { studio ->
+                items(
+                    items = DiscoveryDefaults.STUDIOS,
+                    key = { it },
+                    contentType = { "sub_filter_chip" },
+                ) { studio ->
                     SubFilterChip(
                         label = studio,
                         selected = studio.equals(selectedStudio, ignoreCase = true),
@@ -291,10 +311,16 @@ fun ExploreEditorialFeed(
         bottom = 24.dp,
     ),
 ) {
-    val spotlightItem = spotlight ?: items.firstOrNull()
-    val remainingItems = items.filter { it.id != spotlightItem?.id }
-    val tasteMatches = tasteMatchesOverride ?: remainingItems.take(6)
-    val additionalRecommendations = if (curatedRails.isEmpty()) remainingItems.drop(6).take(4) else emptyList()
+    val spotlightItem = remember(spotlight, items) { spotlight ?: items.firstOrNull() }
+    val remainingItems = remember(items, spotlightItem?.id) {
+        items.filter { it.id != spotlightItem?.id }
+    }
+    val tasteMatches = remember(tasteMatchesOverride, remainingItems) {
+        tasteMatchesOverride ?: remainingItems.take(6)
+    }
+    val additionalRecommendations = remember(curatedRails, remainingItems) {
+        if (curatedRails.isEmpty()) remainingItems.drop(6).take(4) else emptyList()
+    }
     val edgeToEdgeRails = curatedRails.isNotEmpty()
     val sectionInset = if (edgeToEdgeRails) {
         Modifier.padding(horizontal = CinematicTokens.OuterMarginPhone)
@@ -304,8 +330,11 @@ fun ExploreEditorialFeed(
     // Recommendation exposure is attributed to the item's position in the full ranked list so
     // impressions and selections share one denominator even though the editorial layout groups
     // items into separate visual sections.
-    val positionOf: (HomeMediaItem) -> Int = { item ->
-        items.indexOfFirst { it.id == item.id }.takeIf { it >= 0 } ?: 0
+    val positionById = remember(items) {
+        items.withIndex().associate { (index, item) -> item.id to index }
+    }
+    val positionOf: (HomeMediaItem) -> Int = remember(positionById) {
+        { item -> positionById[item.id] ?: 0 }
     }
 
     LazyColumn(
@@ -315,7 +344,7 @@ fun ExploreEditorialFeed(
     ) {
         // 1. Compact 16:9 Inset Editorial Spotlight
         if (spotlightItem != null) {
-            item(key = "explore_spotlight") {
+            item(key = "explore_spotlight", contentType = "explore_spotlight") {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -374,7 +403,7 @@ fun ExploreEditorialFeed(
 
         // 2. Genres 2-Column Typographic Grid
         if (genres.isNotEmpty()) {
-            item(key = "explore_genres") {
+            item(key = "explore_genres", contentType = "explore_genres") {
                 Column(
                     modifier = sectionInset,
                     verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -432,7 +461,7 @@ fun ExploreEditorialFeed(
 
         // 3. Taste-Matched 2:3 Poster Grid (3 columns compact, 6 columns expanded)
         if (tasteMatches.isNotEmpty()) {
-            item(key = "explore_taste_grid") {
+            item(key = "explore_taste_grid", contentType = "explore_taste_grid") {
                 val columns = if (isExpandedWidthWindow()) 6 else 3
                 val gutter = if (isExpandedWidthWindow()) CinematicTokens.GridGutterExpanded else CinematicTokens.GridGutterCompact
                 Column(
@@ -501,7 +530,7 @@ fun ExploreEditorialFeed(
         // 4a. Optional curated horizontal rails (edge-to-edge scrolling)
         curatedRails.forEach { (railTitle, railItems) ->
             if (railItems.isNotEmpty()) {
-                item(key = "explore_rail_$railTitle") {
+                item(key = "explore_rail_$railTitle", contentType = "explore_rail") {
                     AnimeContentRail(
                         title = railTitle,
                         items = railItems,
@@ -513,7 +542,7 @@ fun ExploreEditorialFeed(
 
         // 4b. Remaining ranked recommendations
         if (additionalRecommendations.isNotEmpty()) {
-            item(key = "explore_more_recommendations") {
+            item(key = "explore_more_recommendations", contentType = "explore_more_recommendations") {
                 Column(modifier = sectionInset) {
                     Text(
                         text = "More recommendations",
@@ -623,7 +652,7 @@ fun DiscoveryAdaptiveGrid(
         modifier = modifier.fillMaxSize(),
     ) {
         if (headerContent != null) {
-            item(span = { GridItemSpan(maxLineSpan) }) {
+            item(key = "grid_header", contentType = "grid_header", span = { GridItemSpan(maxLineSpan) }) {
                 headerContent()
             }
         }
@@ -631,6 +660,7 @@ fun DiscoveryAdaptiveGrid(
         items(
             items = items,
             key = { it.id },
+            contentType = { "discovery_grid_card" },
         ) { item ->
             DiscoveryGridCard(
                 item = item,
@@ -639,7 +669,7 @@ fun DiscoveryAdaptiveGrid(
         }
 
         if (isPaginating) {
-            item(span = { GridItemSpan(maxLineSpan) }) {
+            item(key = "grid_loading", contentType = "grid_loading", span = { GridItemSpan(maxLineSpan) }) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -668,7 +698,11 @@ fun DiscoveryLoadingSkeleton(
         verticalArrangement = Arrangement.spacedBy(16.dp),
         modifier = modifier.fillMaxSize(),
     ) {
-        items(9) {
+        items(
+            count = 9,
+            key = { it },
+            contentType = { "discovery_skeleton_item" },
+        ) {
             Column(modifier = Modifier.fillMaxWidth()) {
                 CinematicPosterPlaceholder(
                     modifier = Modifier

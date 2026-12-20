@@ -116,9 +116,12 @@ import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import coil3.compose.rememberAsyncImagePainter
+import coil3.compose.rememberConstraintsSizeResolver
 import coil3.decode.DataSource
 import coil3.request.ImageRequest
+import coil3.request.allowHardware
 import coil3.request.crossfade
+import coil3.size.Precision
 
 // =============================================================================
 // 1. Primary & Secondary Buttons
@@ -1703,11 +1706,13 @@ fun CinematicAsyncArtwork(
     val fallbackAspect = aspectRatio?.takeIf { it > 0f } ?: CinematicTokens.PosterAspectRatio
     val fallbackSemantics = if (contentDescription == null) Modifier.clearAndSetSemantics {} else Modifier
 
+    val sizeResolver = rememberConstraintsSizeResolver()
     Box(
         modifier = modifier
             .then(aspectModifier)
             .clip(shape)
-            .background(CinematicTokens.Surface),
+            .background(CinematicTokens.Surface)
+            .then(sizeResolver),
     ) {
         if (!hasModel) {
             CinematicArtworkFallback(
@@ -1717,8 +1722,11 @@ fun CinematicAsyncArtwork(
                 shape = shape,
             )
         } else {
-            val request = remember(model, context) {
+            val request = remember(model, context, sizeResolver) {
                 (if (model is ImageRequest) model.newBuilder() else ImageRequest.Builder(context).data(model))
+                    .size(sizeResolver)
+                    .precision(Precision.INEXACT)
+                    .allowHardware(true)
                     .crossfade(false)
                     .build()
             }

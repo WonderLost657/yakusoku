@@ -126,9 +126,11 @@ fun MangaInfoBox(
 ) {
     Box(modifier = modifier) {
         val context = LocalContext.current
-        val backdropData = anilistMedia?.bannerImageUrl?.takeIf { it.isNotBlank() }
-            ?: anilistMedia?.coverImageUrl?.takeIf { it.isNotBlank() && manga.thumbnailUrl.isNullOrBlank() }
-            ?: manga
+        val backdropData = remember(anilistMedia?.bannerImageUrl, anilistMedia?.coverImageUrl, manga) {
+            anilistMedia?.bannerImageUrl?.takeIf { it.isNotBlank() }
+                ?: anilistMedia?.coverImageUrl?.takeIf { it.isNotBlank() && manga.thumbnailUrl.isNullOrBlank() }
+                ?: manga
+        }
         val backdropImageModel = remember(backdropData, context) {
             ImageRequest.Builder(context)
                 .data(backdropData)
@@ -414,7 +416,11 @@ fun ExpandableMangaDescription(
                     contentPadding = PaddingValues(horizontal = CinematicTokens.OuterMarginPhone),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    items(items = tags) { tag ->
+                    items(
+                        items = tags,
+                        key = { it },
+                        contentType = { "genre_chip" },
+                    ) { tag ->
                         CinematicGenreChip(
                             text = tag,
                             onClick = {
@@ -441,13 +447,15 @@ fun ExpandableMangaDescription(
                     ),
                     modifier = Modifier.padding(bottom = 6.dp),
                 )
-                val infoList = buildList {
-                    anilistMedia.englishTitle?.let { add("English" to it) }
-                    anilistMedia.nativeTitle?.let { add("Native" to it) }
-                    anilistMedia.romajiTitle?.let { add("Romaji" to it) }
-                    anilistMedia.startDate?.let { date ->
-                        if (date.year != null) {
-                            add("Start date" to listOfNotNull(date.year, date.month, date.day).joinToString("-"))
+                val infoList = remember(anilistMedia) {
+                    buildList {
+                        anilistMedia.englishTitle?.let { add("English" to it) }
+                        anilistMedia.nativeTitle?.let { add("Native" to it) }
+                        anilistMedia.romajiTitle?.let { add("Romaji" to it) }
+                        anilistMedia.startDate?.let { date ->
+                            if (date.year != null) {
+                                add("Start date" to listOfNotNull(date.year, date.month, date.day).joinToString("-"))
+                            }
                         }
                     }
                 }
@@ -565,9 +573,12 @@ private fun MangaAndSourceTitlesLarge(
                 }
             },
         ) {
+            val coverRequest = remember(coverData, context) {
+                ImageRequest.Builder(context).data(coverData).crossfade(false).build()
+            }
             CinematicAsyncArtwork(
                 transitionKey = CinematicArtworkTransitionKey(-manga.id),
-                model = ImageRequest.Builder(context).data(coverData).crossfade(false).build(),
+                model = coverRequest,
                 title = manga.title,
                 aspectRatio = CinematicTokens.PosterAspectRatio,
                 shape = CinematicTokens.ShapePoster,
@@ -615,9 +626,12 @@ private fun MangaAndSourceTitlesSmall(
             aspectRatio = CinematicTokens.PosterAspectRatio,
             onClick = onCoverClick,
         ) {
+            val coverRequest = remember(coverData, context) {
+                ImageRequest.Builder(context).data(coverData).crossfade(false).build()
+            }
             CinematicAsyncArtwork(
                 transitionKey = CinematicArtworkTransitionKey(-manga.id),
-                model = ImageRequest.Builder(context).data(coverData).crossfade(false).build(),
+                model = coverRequest,
                 title = manga.title,
                 aspectRatio = CinematicTokens.PosterAspectRatio,
                 shape = CinematicTokens.ShapePoster,

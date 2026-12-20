@@ -25,6 +25,7 @@ import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
 
 internal val homeHeaderScrimStops = listOf(CinematicTokens.Canvas.copy(alpha = 0.65f), Color.Transparent)
+private val homeHeaderScrimBrush = Brush.verticalGradient(homeHeaderScrimStops)
 
 /** Cinematic Noir Home header: Yakusoku wordmark left + single Search button right. */
 @Composable
@@ -36,7 +37,7 @@ fun HomeHeader(
     val backdrop = if (solidBackground) {
         Modifier.background(CinematicTokens.Canvas)
     } else {
-        Modifier.background(Brush.verticalGradient(homeHeaderScrimStops))
+        Modifier.background(homeHeaderScrimBrush)
     }
     Row(
         modifier = modifier

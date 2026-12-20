@@ -230,7 +230,11 @@ internal fun MangaExplore(
                         ),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        items(MangaRegionFilter.entries) { option ->
+                        items(
+                            items = MangaRegionFilter.entries,
+                            key = { it.name },
+                            contentType = { "manga_region_chip" },
+                        ) { option ->
                             CinematicFilterChip(
                                 selected = option == region,
                                 onClick = { region = option },
@@ -241,6 +245,7 @@ internal fun MangaExplore(
                     }
 
                     if (category == MangaExploreCategory.GENRES) {
+                        val genreOptions = remember { listOf(null) + mangaGenres }
                         LazyRow(
                             modifier = Modifier.fillMaxWidth(),
                             contentPadding = PaddingValues(
@@ -250,7 +255,11 @@ internal fun MangaExplore(
                             ),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            items(listOf(null) + mangaGenres) { option ->
+                            items(
+                                items = genreOptions,
+                                key = { it ?: "__all__" },
+                                contentType = { "manga_genre_chip" },
+                            ) { option ->
                                 CinematicFilterChip(
                                     selected = option == genre,
                                     onClick = { genre = option },
@@ -600,8 +609,9 @@ private fun CatalogueResults(
                 )
             }
             else -> {
+                val gridItems = remember(rows) { rows.map { it.toMangaHomeItem() } }
                 DiscoveryAdaptiveGrid(
-                    items = rows.map { it.toMangaHomeItem() },
+                    items = gridItems,
                     onItemClick = open,
                     onLoadMore = { model.load() },
                     isPaginating = loading,

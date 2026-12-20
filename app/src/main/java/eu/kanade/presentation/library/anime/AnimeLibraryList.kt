@@ -6,9 +6,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.util.fastAny
 import eu.kanade.presentation.library.components.EntryListItem
 import eu.kanade.presentation.library.components.GlobalSearchItem
 import eu.kanade.presentation.library.components.LanguageBadge
@@ -31,12 +31,15 @@ internal fun AnimeLibraryList(
     searchQuery: String?,
     onGlobalSearchClicked: () -> Unit,
 ) {
+    val selectedIds = remember(selection) {
+        selection.mapTo(HashSet(selection.size)) { it.id }
+    }
     FastScrollLazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = contentPadding + PaddingValues(vertical = 8.dp),
     ) {
-        item {
-            if (!searchQuery.isNullOrEmpty()) {
+        if (!searchQuery.isNullOrEmpty()) {
+            item(key = "global_search", contentType = "global_search") {
                 GlobalSearchItem(
                     modifier = Modifier.fillMaxWidth(),
                     searchQuery = searchQuery,
@@ -52,26 +55,31 @@ internal fun AnimeLibraryList(
         ) { libraryItem ->
             val anime = libraryItem.libraryAnime.anime
             val progress = libraryItem.libraryAnime
-            val subtitle = buildList {
-                if (progress.totalCount > 0L) {
-                    add("${progress.seenCount}/${progress.totalCount}")
-                }
-                if (libraryItem.sourceLanguage.isNotBlank()) {
-                    add(libraryItem.sourceLanguage)
-                }
-            }.joinToString(" · ").ifBlank { null }
-            EntryListItem(
-                isSelected = selection.fastAny { it.id == libraryItem.libraryAnime.id },
-                inSelectionMode = selection.isNotEmpty(),
-                title = anime.title,
-                subtitle = subtitle,
-                coverData = AnimeCover(
+            val subtitle = remember(progress.seenCount, progress.totalCount, libraryItem.sourceLanguage) {
+                buildList {
+                    if (progress.totalCount > 0L) {
+                        add("${progress.seenCount}/${progress.totalCount}")
+                    }
+                    if (libraryItem.sourceLanguage.isNotBlank()) {
+                        add(libraryItem.sourceLanguage)
+                    }
+                }.joinToString(" · ").ifBlank { null }
+            }
+            val coverData = remember(anime.id, anime.source, anime.favorite, anime.thumbnailUrl, anime.coverLastModified) {
+                AnimeCover(
                     animeId = anime.id,
                     sourceId = anime.source,
                     isAnimeFavorite = anime.favorite,
                     url = anime.thumbnailUrl,
                     lastModified = anime.coverLastModified,
-                ),
+                )
+            }
+            EntryListItem(
+                isSelected = libraryItem.libraryAnime.id in selectedIds,
+                inSelectionMode = selection.isNotEmpty(),
+                title = anime.title,
+                subtitle = subtitle,
+                coverData = coverData,
                 badge = {},
                 onLongClick = { onLongClick(libraryItem.libraryAnime) },
                 onClick = { onClick(libraryItem.libraryAnime) },

@@ -101,14 +101,20 @@ data object HomeTab : Tab {
         val screenModel = rememberScreenModel { HomeScreenModel() }
         val state by screenModel.state.collectAsState()
 
-        val heroLabel: (HomeMediaItem) -> String = { item ->
-            val progress = state.continueWatching.firstOrNull { it.animeId == item.localAnimeId }
-            if (progress != null) "Resume Episode ${progress.episodeNumber.toInt()}" else "Watch"
+        val continueWatchingByAnimeId = remember(state.continueWatching) {
+            state.continueWatching.associateBy { it.animeId }
         }
-        val heroRemaining: (HomeMediaItem) -> String? = { item ->
-            val progress = state.continueWatching.firstOrNull { it.animeId == item.localAnimeId }
-            progress?.let {
-                episodeProgressPresentation(it.lastSecond, it.totalSeconds, seen = false).remainingLabel
+        val heroLabel: (HomeMediaItem) -> String = remember(continueWatchingByAnimeId) {
+            { item ->
+                val progress = item.localAnimeId?.let(continueWatchingByAnimeId::get)
+                if (progress != null) "Resume Episode ${progress.episodeNumber.toInt()}" else "Watch"
+            }
+        }
+        val heroRemaining: (HomeMediaItem) -> String? = remember(continueWatchingByAnimeId) {
+            { item ->
+                item.localAnimeId?.let(continueWatchingByAnimeId::get)?.let {
+                    episodeProgressPresentation(it.lastSecond, it.totalSeconds, seen = false).remainingLabel
+                }
             }
         }
 
@@ -193,7 +199,7 @@ data object HomeTab : Tab {
                         ) {
                             // 1. Featured Hero (Edge-to-edge under header)
                             if (state.spotlight.isNotEmpty()) {
-                                item(key = "spotlight_carousel") {
+                                item(key = "spotlight_carousel", contentType = "spotlight_carousel") {
                                     AnimeSpotlightCarousel(
                                         items = state.spotlight,
                                         playLabel = heroLabel,
@@ -207,7 +213,7 @@ data object HomeTab : Tab {
                                     )
                                 }
                             } else if (state.heroItem != null) {
-                                item(key = "hero") {
+                                item(key = "hero", contentType = "hero") {
                                     val hero = state.heroItem!!
                                     AnimeHeroBanner(
                                         item = hero,
@@ -225,7 +231,7 @@ data object HomeTab : Tab {
 
                             // 2. Continue Watching
                             if (hasResumeItems) {
-                                item(key = "continue_watching") {
+                                item(key = "continue_watching", contentType = "continue_watching") {
                                     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
                                         ContinueWatchingRail(
                                             items = state.continueWatching,
@@ -246,7 +252,7 @@ data object HomeTab : Tab {
 
                             // 3. Picked for your taste (Asymmetric editorial spotlight)
                             if (state.recommended.isNotEmpty()) {
-                                item(key = "recommended") {
+                                item(key = "recommended", contentType = "recommended") {
                                     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
                                         PickedForYourTasteSection(
                                             title = if (state.isPersonalizedRecommendation) "Picked for your taste" else "Recommended for you",
@@ -272,7 +278,7 @@ data object HomeTab : Tab {
                             // 4. Seasonal highlights (2:3 poster strip)
                             val seasonalItems = state.trending.ifEmpty { state.popular }
                             if (seasonalItems.isNotEmpty()) {
-                                item(key = "seasonal_highlights") {
+                                item(key = "seasonal_highlights", contentType = "seasonal_highlights") {
                                     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
                                         AnimeContentRail(
                                             title = "Seasonal highlights",
@@ -288,7 +294,7 @@ data object HomeTab : Tab {
 
                             // 5. New episodes (Compact #14171D rows)
                             if (state.newReleases.isNotEmpty()) {
-                                item(key = "new_episodes") {
+                                item(key = "new_episodes", contentType = "new_episodes") {
                                     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
                                         NewEpisodesSection(
                                             title = "New episodes",

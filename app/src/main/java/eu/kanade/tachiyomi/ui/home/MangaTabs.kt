@@ -149,6 +149,30 @@ internal data object MangaHomeTab : Tab {
                 .take(5)
                 .map { it.toMangaHomeItem() }
         }
+        val spotlightIds = remember(spotlightItems) {
+            spotlightItems.mapNotNull { it.anilistId }.toSet()
+        }
+        val fallbackRecommendations = remember(catalogue.allDistinct, spotlightIds) {
+            buildMangaFallbackRecommendations(
+                pool = catalogue.allDistinct,
+                excludeIds = spotlightIds,
+                limit = 12,
+            )
+        }
+        val usePersonalizedMatches = !state.incognitoMode &&
+            overview.isPersonalized &&
+            overview.tasteMatches.isNotEmpty()
+        val homeRecommendations = if (usePersonalizedMatches) {
+            overview.tasteMatches
+        } else {
+            fallbackRecommendations
+        }
+        val trendingHighlightItems = remember(catalogue.trending, catalogue.popular) {
+            catalogue.trending.ifEmpty { catalogue.popular }.map { it.toMangaHomeItem() }
+        }
+        val publishingItems = remember(catalogue.publishing) {
+            catalogue.publishing.map { it.toMangaHomeItem() }
+        }
         val hasFeatured = spotlightItems.isNotEmpty()
         var previousHasFeatured by remember { mutableStateOf(hasFeatured) }
         LaunchedEffect(hasFeatured) {
@@ -217,7 +241,7 @@ internal data object MangaHomeTab : Tab {
                         ) {
                             // 1. Full-bleed AniList Spotlight Carousel
                             if (spotlightItems.isNotEmpty()) {
-                                item(key = "manga_spotlight_carousel") {
+                                item(key = "manga_spotlight_carousel", contentType = "spotlight_carousel") {
                                     AnimeSpotlightCarousel(
                                         items = spotlightItems,
                                         eyebrowLabel = { "Featured · AniList" },
@@ -242,7 +266,7 @@ internal data object MangaHomeTab : Tab {
 
                             // 2. Continue Reading (local reading history/progress)
                             if (state.continueReading.isNotEmpty()) {
-                                item(key = "manga_continue_reading") {
+                                item(key = "manga_continue_reading", contentType = "continue_reading") {
                                     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
                                         ContinueReadingRail(
                                             items = state.continueReading,
@@ -256,22 +280,8 @@ internal data object MangaHomeTab : Tab {
                             }
 
                             // 3. Picked for your taste / Recommended for you (YTIE or AniList fallback)
-                            val spotlightIds = spotlightItems.mapNotNull { it.anilistId }.toSet()
-                            val fallbackRecommendations = buildMangaFallbackRecommendations(
-                                pool = catalogue.allDistinct,
-                                excludeIds = spotlightIds,
-                                limit = 12,
-                            )
-                            val usePersonalizedMatches = !state.incognitoMode &&
-                                overview.isPersonalized &&
-                                overview.tasteMatches.isNotEmpty()
-                            val homeRecommendations = if (usePersonalizedMatches) {
-                                overview.tasteMatches
-                            } else {
-                                fallbackRecommendations
-                            }
                             if (homeRecommendations.isNotEmpty()) {
-                                item(key = "reading_matches") {
+                                item(key = "reading_matches", contentType = "recommended") {
                                     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
                                         MangaMatches(
                                             model = screenModel,
@@ -286,13 +296,12 @@ internal data object MangaHomeTab : Tab {
                             }
 
                             // 4. Trending highlights (single 2:3 poster strip mirroring HomeTab's Seasonal highlights)
-                            val trendingHighlights = catalogue.trending.ifEmpty { catalogue.popular }
-                            if (trendingHighlights.isNotEmpty()) {
-                                item(key = "trending_highlights") {
+                            if (trendingHighlightItems.isNotEmpty()) {
+                                item(key = "trending_highlights", contentType = "trending_highlights") {
                                     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
                                         AnimeContentRail(
                                             title = "Trending highlights",
-                                            items = trendingHighlights.map { it.toMangaHomeItem() },
+                                            items = trendingHighlightItems,
                                             onItemClick = openCatalogue,
                                             modifier = constrainedModifier,
                                         )
@@ -301,12 +310,12 @@ internal data object MangaHomeTab : Tab {
                             }
 
                             // 5. Currently publishing (compact #14171D list mirroring HomeTab's New episodes)
-                            if (catalogue.publishing.isNotEmpty()) {
-                                item(key = "currently_publishing") {
+                            if (publishingItems.isNotEmpty()) {
+                                item(key = "currently_publishing", contentType = "currently_publishing") {
                                     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
                                         NewEpisodesSection(
                                             title = "Currently publishing",
-                                            items = catalogue.publishing.map { it.toMangaHomeItem() },
+                                            items = publishingItems,
                                             onItemClick = openCatalogue,
                                             modifier = constrainedModifier,
                                         )

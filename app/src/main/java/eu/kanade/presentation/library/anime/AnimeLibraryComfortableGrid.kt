@@ -4,8 +4,8 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.util.fastAny
 import eu.kanade.presentation.library.components.CinematicLibraryGridItem
 import eu.kanade.presentation.library.components.LazyLibraryGrid
 import eu.kanade.presentation.library.components.globalSearchItem
@@ -25,6 +25,9 @@ internal fun AnimeLibraryComfortableGrid(
     searchQuery: String?,
     onGlobalSearchClicked: () -> Unit,
 ) {
+    val selectedIds = remember(selection) {
+        selection.mapTo(HashSet(selection.size)) { it.id }
+    }
     LazyLibraryGrid(
         modifier = Modifier.fillMaxSize(),
         columns = columns,
@@ -44,26 +47,31 @@ internal fun AnimeLibraryComfortableGrid(
             } else {
                 null
             }
-            val subtitle = buildList {
-                if (progress.totalCount > 0L) {
-                    add("${progress.seenCount} / ${progress.totalCount}")
-                }
-                if (libraryItem.sourceLanguage.isNotBlank()) {
-                    add(libraryItem.sourceLanguage)
-                }
-            }.joinToString(", ").ifBlank { null }
-            CinematicLibraryGridItem(
-                isSelected = selection.fastAny { it.id == libraryItem.libraryAnime.id },
-                title = anime.title,
-                subtitle = subtitle,
-                progressFraction = progressFraction,
-                coverData = AnimeCover(
+            val subtitle = remember(progress.seenCount, progress.totalCount, libraryItem.sourceLanguage) {
+                buildList {
+                    if (progress.totalCount > 0L) {
+                        add("${progress.seenCount} / ${progress.totalCount}")
+                    }
+                    if (libraryItem.sourceLanguage.isNotBlank()) {
+                        add(libraryItem.sourceLanguage)
+                    }
+                }.joinToString(", ").ifBlank { null }
+            }
+            val coverData = remember(anime.id, anime.source, anime.favorite, anime.thumbnailUrl, anime.coverLastModified) {
+                AnimeCover(
                     animeId = anime.id,
                     sourceId = anime.source,
                     isAnimeFavorite = anime.favorite,
                     url = anime.thumbnailUrl,
                     lastModified = anime.coverLastModified,
-                ),
+                )
+            }
+            CinematicLibraryGridItem(
+                isSelected = libraryItem.libraryAnime.id in selectedIds,
+                title = anime.title,
+                subtitle = subtitle,
+                progressFraction = progressFraction,
+                coverData = coverData,
                 onLongClick = { onLongClick(libraryItem.libraryAnime) },
                 onClick = { onClick(libraryItem.libraryAnime) },
             )

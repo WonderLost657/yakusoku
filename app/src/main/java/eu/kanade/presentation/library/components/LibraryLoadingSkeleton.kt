@@ -44,7 +44,11 @@ fun LibraryLoadingSkeleton(
         modifier = modifier.fillMaxSize(),
         userScrollEnabled = false,
     ) {
-        items(12) {
+        items(
+            count = 12,
+            key = { it },
+            contentType = { "library_skeleton_item" },
+        ) {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 CinematicShimmerBox(
                     modifier = Modifier

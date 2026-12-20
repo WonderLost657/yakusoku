@@ -81,6 +81,15 @@ fun MangaShowcaseItem.toHomeMediaItem(explanation: String? = reason): HomeMediaI
     )
 }
 
+private val mangaHeroScrimBrush = Brush.verticalGradient(
+    0.0f to CinematicTokens.Canvas.copy(alpha = 0.55f),
+    0.22f to Color.Transparent,
+    0.48f to Color.Transparent,
+    0.74f to CinematicTokens.Canvas.copy(alpha = 0.88f),
+    1.0f to CinematicTokens.Canvas,
+)
+private val mangaWhitespaceRegex = Regex("\\s+")
+
 private fun mangaStatusLabel(status: Long): String? = when (status) {
     SManga.ONGOING.toLong() -> "Ongoing"
     SManga.COMPLETED.toLong() -> "Completed"
@@ -142,15 +151,7 @@ fun MangaHeroBanner(
         Box(
             Modifier
                 .matchParentSize()
-                .background(
-                    Brush.verticalGradient(
-                        0.0f to CinematicTokens.Canvas.copy(alpha = 0.55f),
-                        0.22f to Color.Transparent,
-                        0.48f to Color.Transparent,
-                        0.74f to CinematicTokens.Canvas.copy(alpha = 0.88f),
-                        1.0f to CinematicTokens.Canvas,
-                    ),
-                ),
+                .background(mangaHeroScrimBrush),
         )
         Column(
             modifier = Modifier
@@ -182,7 +183,7 @@ fun MangaHeroBanner(
                 )
             }
             val desc = remember(item.manga.description) {
-                item.manga.description?.replace(Regex("\\s+"), " ")?.trim()?.takeIf { it.isNotEmpty() }
+                item.manga.description?.replace(mangaWhitespaceRegex, " ")?.trim()?.takeIf { it.isNotEmpty() }
             }
             if (desc != null) {
                 Text(
@@ -246,6 +247,7 @@ fun ContinueReadingRail(
             items(
                 items = items,
                 key = { "continue-${it.mangaId}-${it.chapterId}" },
+                contentType = { "continue_reading_card" },
             ) { item ->
                 ContinueReadingCard(
                     item = item,
@@ -372,6 +374,7 @@ fun MangaShowcaseRail(
             items(
                 items = items,
                 key = { "showcase-${it.sourceId}-${it.manga.id}-${it.manga.url}" },
+                contentType = { "manga_showcase_card" },
             ) { item ->
                 MangaShowcasePosterCard(
                     modifier = if (onImpression == null) Modifier else impressionModifier(item, onImpression),
@@ -451,6 +454,7 @@ fun MangaLibraryHighlightsRail(
             items(
                 items = items,
                 key = { "library-${it.manga.id}" },
+                contentType = { "manga_library_highlight_card" },
             ) { lib ->
                 val source = remember { MutableInteractionSource() }
                 Column(

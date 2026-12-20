@@ -97,7 +97,8 @@ android {
         create("preview") {
             initWith(release)
 
-            applicationIdSuffix = ".debug"
+            // Match debug/google-services.json registered client (xyz.jmir.tachiyomi.mi.dev)
+            applicationIdSuffix = ".dev"
 
             versionNameSuffix = debug.versionNameSuffix
             signingConfig = debug.signingConfig

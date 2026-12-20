@@ -139,8 +139,10 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
 
         if (packageName == processName) {
             eu.kanade.tachiyomi.data.accountsync.observeAccountSyncMutations(this, scope)
-            eu.kanade.tachiyomi.data.feedback.FeedbackSyncJob.setup(this)
-            eu.kanade.tachiyomi.data.feedback.FeedbackSyncJob.enqueue(this)
+            scope.launch(Dispatchers.IO) {
+                eu.kanade.tachiyomi.data.feedback.FeedbackSyncJob.setup(this@App)
+                eu.kanade.tachiyomi.data.feedback.FeedbackSyncJob.enqueue(this@App)
+            }
         }
 
         // Show notification to disable Incognito Mode when it's enabled
@@ -188,11 +190,13 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
             with(AnimeWidgetManager(Injekt.get(), Injekt.get())) { init(scope) }
         }
 
-        runCatching {
-            eu.kanade.tachiyomi.data.notification.airing.EpisodeAiringNotificationJob.setupTask(this)
-            eu.kanade.tachiyomi.data.notification.smart.SmartNotificationPollWorker.setupPeriodicWork(this)
-        }.onFailure {
-            logcat(LogPriority.WARN, it) { "Skipping WorkManager notification job scheduling in secondary process" }
+        scope.launch(Dispatchers.IO) {
+            runCatching {
+                eu.kanade.tachiyomi.data.notification.airing.EpisodeAiringNotificationJob.setupTask(this@App)
+                eu.kanade.tachiyomi.data.notification.smart.SmartNotificationPollWorker.setupPeriodicWork(this@App)
+            }.onFailure {
+                logcat(LogPriority.WARN, it) { "Skipping WorkManager notification job scheduling in secondary process" }
+            }
         }
 
         if (!LogcatLogger.isInstalled && networkPreferences.verboseLogging().get()) {
@@ -268,18 +272,22 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
 
     override fun onStart(owner: LifecycleOwner) {
         SecureActivityDelegate.onApplicationStart()
-        eu.kanade.tachiyomi.data.feedback.FeedbackSyncJob.enqueue(this)
         runCatching {
             Injekt.get<eu.kanade.tachiyomi.data.ytie.YtieBehaviouralEngine>().onAppStartOrForeground()
         }
-        runCatching {
-            eu.kanade.tachiyomi.data.contentsense.ContentEnrichmentWorker.enqueue(this)
-        }
-        runCatching {
-            eu.kanade.tachiyomi.data.behavioursense.BehaviourSenseWorker.enqueue(this)
-        }
-        runCatching {
-            eu.kanade.tachiyomi.data.tastefusion.TasteFusionWorker.enqueue(this)
+        owner.lifecycle.coroutineScope.launch(Dispatchers.IO) {
+            runCatching {
+                eu.kanade.tachiyomi.data.feedback.FeedbackSyncJob.enqueue(this@App)
+            }
+            runCatching {
+                eu.kanade.tachiyomi.data.contentsense.ContentEnrichmentWorker.enqueue(this@App)
+            }
+            runCatching {
+                eu.kanade.tachiyomi.data.behavioursense.BehaviourSenseWorker.enqueue(this@App)
+            }
+            runCatching {
+                eu.kanade.tachiyomi.data.tastefusion.TasteFusionWorker.enqueue(this@App)
+            }
         }
     }
 

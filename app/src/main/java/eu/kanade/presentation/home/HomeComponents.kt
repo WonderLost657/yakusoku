@@ -92,6 +92,13 @@ import tachiyomi.presentation.core.i18n.stringResource
 
 private val htmlTagRegex = Regex("<[^>]*>")
 private val whitespaceCollapseRegex = Regex("\\s+")
+private val heroSlideScrimBrush = Brush.verticalGradient(
+    0.0f to CinematicTokens.Canvas.copy(alpha = 0.55f),
+    0.22f to Color.Transparent,
+    0.48f to Color.Transparent,
+    0.74f to CinematicTokens.Canvas.copy(alpha = 0.88f),
+    1.0f to CinematicTokens.Canvas,
+)
 
 private fun cleanSynopsis(raw: String?): String? {
     if (raw.isNullOrBlank()) return null
@@ -155,24 +162,28 @@ fun AnimeSpotlightCarousel(
     val measurer = rememberTextMeasurer()
     androidx.compose.foundation.layout.BoxWithConstraints(modifier.fillMaxWidth()) {
         val titleWidth = with(density) { (maxWidth - 40.dp).roundToPx().coerceAtLeast(1) }
-        val titleHeight = items.maxOf { item ->
-            measurer.measure(
-                AnnotatedString(item.title),
-                style = CinematicTokens.ScreenHeadingStyle,
-                constraints = Constraints(maxWidth = titleWidth),
-            ).size.height
-        }
-        val stage = if (items.all {
-                it.bannerUrl == null && it.coverUrl == null && it.localAnimeId == null && artworkModel?.invoke(it) == null
+        val titleHeight = remember(items, titleWidth, density) {
+            items.maxOf { item ->
+                measurer.measure(
+                    AnnotatedString(item.title),
+                    style = CinematicTokens.ScreenHeadingStyle,
+                    constraints = Constraints(maxWidth = titleWidth),
+                ).size.height
             }
-        ) {
-            160f
-        } else {
-            (configuration.screenHeightDp * 0.40f).coerceIn(280f, 360f)
+        }
+        val stage = remember(items, configuration.screenHeightDp) {
+            if (items.all {
+                    it.bannerUrl == null && it.coverUrl == null && it.localAnimeId == null && artworkModel?.invoke(it) == null
+                }
+            ) {
+                160f
+            } else {
+                (configuration.screenHeightDp * 0.40f).coerceIn(280f, 360f)
+            }
         }
         val fontScale = density.fontScale.coerceAtLeast(1f)
-        val hasEyebrow = items.any { !eyebrowLabel(it).isNullOrBlank() }
-        val hasPills = items.any { metaPills(it).isNotEmpty() }
+        val hasEyebrow = remember(items) { items.any { !eyebrowLabel(it).isNullOrBlank() } }
+        val hasPills = remember(items) { items.any { metaPills(it).isNotEmpty() } }
         val contentHeight = 96f +
             (if (hasEyebrow) 24f else 0f) +
             with(density) { titleHeight.toDp().value } +
@@ -287,15 +298,7 @@ fun AnimeHeroSlide(
             HeroArtwork(item, artworkModifier)
         }
         Box(
-            Modifier.matchParentSize().background(
-                Brush.verticalGradient(
-                    0.0f to CinematicTokens.Canvas.copy(alpha = 0.55f),
-                    0.22f to Color.Transparent,
-                    0.48f to Color.Transparent,
-                    0.74f to CinematicTokens.Canvas.copy(alpha = 0.88f),
-                    1.0f to CinematicTokens.Canvas,
-                ),
-            ),
+            Modifier.matchParentSize().background(heroSlideScrimBrush),
         )
         Column(
             Modifier
@@ -336,9 +339,11 @@ fun AnimeHeroSlide(
                     }
                 }
             }
-            val meta = listOfNotNull(item.studio, item.year, item.format)
-                .filter { it.isNotBlank() }
-                .joinToString(", ")
+            val meta = remember(item.studio, item.year, item.format) {
+                listOfNotNull(item.studio, item.year, item.format)
+                    .filter { it.isNotBlank() }
+                    .joinToString(", ")
+            }
             if (meta.isNotEmpty()) {
                 Text(
                     text = meta,
@@ -436,6 +441,7 @@ fun ContinueWatchingRail(
             items(
                 items = items,
                 key = { it.episodeId },
+                contentType = { "continue_watching_card" },
             ) { item ->
                 ContinueWatchingCard(
                     item = item,
@@ -738,6 +744,7 @@ fun AnimeContentRail(
             items(
                 items = items,
                 key = { it.id },
+                contentType = { "anime_poster_card" },
             ) { item ->
                 AnimePosterCard(
                     item = item,

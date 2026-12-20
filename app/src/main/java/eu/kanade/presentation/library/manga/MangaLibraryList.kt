@@ -5,9 +5,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.util.fastAny
 import eu.kanade.presentation.library.components.EntryListItem
 import eu.kanade.presentation.library.components.GlobalSearchItem
 import eu.kanade.tachiyomi.ui.library.manga.MangaLibraryItem
@@ -29,12 +29,15 @@ internal fun MangaLibraryList(
     searchQuery: String?,
     onGlobalSearchClicked: () -> Unit,
 ) {
+    val selectedIds = remember(selection) {
+        selection.mapTo(HashSet(selection.size)) { it.id }
+    }
     FastScrollLazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = contentPadding + PaddingValues(vertical = 8.dp),
     ) {
-        item {
-            if (!searchQuery.isNullOrEmpty()) {
+        if (!searchQuery.isNullOrEmpty()) {
+            item(key = "global_search", contentType = "global_search") {
                 GlobalSearchItem(
                     modifier = Modifier.fillMaxWidth(),
                     searchQuery = searchQuery,
@@ -50,18 +53,24 @@ internal fun MangaLibraryList(
         ) { libraryItem ->
             val manga = libraryItem.libraryManga.manga
             val inSelectionMode = selection.isNotEmpty()
-            EntryListItem(
-                isSelected = selection.fastAny { it.id == libraryItem.libraryManga.id },
-                inSelectionMode = inSelectionMode,
-                title = manga.title,
-                subtitle = formatMangaLibrarySubtitle(libraryItem, includeBookmarks = true),
-                coverData = MangaCover(
+            val subtitle = remember(libraryItem) {
+                formatMangaLibrarySubtitle(libraryItem, includeBookmarks = true)
+            }
+            val coverData = remember(manga.id, manga.source, manga.favorite, manga.thumbnailUrl, manga.coverLastModified) {
+                MangaCover(
                     mangaId = manga.id,
                     sourceId = manga.source,
                     isMangaFavorite = manga.favorite,
                     url = manga.thumbnailUrl,
                     lastModified = manga.coverLastModified,
-                ),
+                )
+            }
+            EntryListItem(
+                isSelected = libraryItem.libraryManga.id in selectedIds,
+                inSelectionMode = inSelectionMode,
+                title = manga.title,
+                subtitle = subtitle,
+                coverData = coverData,
                 badge = {},
                 onLongClick = { onLongClick(libraryItem.libraryManga) },
                 onClick = { onClick(libraryItem.libraryManga) },

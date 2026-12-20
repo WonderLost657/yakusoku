@@ -4,8 +4,8 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.util.fastAny
 import eu.kanade.presentation.library.components.CinematicLibraryGridItem
 import eu.kanade.presentation.library.components.LazyLibraryGrid
 import eu.kanade.presentation.library.components.globalSearchItem
@@ -25,6 +25,9 @@ internal fun MangaLibraryComfortableGrid(
     searchQuery: String?,
     onGlobalSearchClicked: () -> Unit,
 ) {
+    val selectedIds = remember(selection) {
+        selection.mapTo(HashSet(selection.size)) { it.id }
+    }
     LazyLibraryGrid(
         modifier = Modifier.fillMaxSize(),
         columns = columns,
@@ -38,18 +41,22 @@ internal fun MangaLibraryComfortableGrid(
             contentType = { "manga_library_comfortable_grid_item" },
         ) { libraryItem ->
             val manga = libraryItem.libraryManga.manga
-            CinematicLibraryGridItem(
-                isSelected = selection.fastAny { it.id == libraryItem.libraryManga.id },
-                title = manga.title,
-                subtitle = formatMangaLibrarySubtitle(libraryItem),
-                progressFraction = null,
-                coverData = MangaCover(
+            val subtitle = remember(libraryItem) { formatMangaLibrarySubtitle(libraryItem) }
+            val coverData = remember(manga.id, manga.source, manga.favorite, manga.thumbnailUrl, manga.coverLastModified) {
+                MangaCover(
                     mangaId = manga.id,
                     sourceId = manga.source,
                     isMangaFavorite = manga.favorite,
                     url = manga.thumbnailUrl,
                     lastModified = manga.coverLastModified,
-                ),
+                )
+            }
+            CinematicLibraryGridItem(
+                isSelected = libraryItem.libraryManga.id in selectedIds,
+                title = manga.title,
+                subtitle = subtitle,
+                progressFraction = null,
+                coverData = coverData,
                 onLongClick = { onLongClick(libraryItem.libraryManga) },
                 onClick = { onClick(libraryItem.libraryManga) },
             )

@@ -14,7 +14,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.components.AppBarActions
 import eu.kanade.presentation.components.AppBarTitle
@@ -59,11 +61,19 @@ fun EntryToolbar(
             if (isActionMode) {
                 AppBarTitle(actionModeCounter.toString())
             } else {
-                AppBarTitle(title, modifier = Modifier.alpha(titleAlphaProvider()))
+                AppBarTitle(
+                    title,
+                    modifier = Modifier.graphicsLayer { alpha = titleAlphaProvider() },
+                )
             }
         },
-        modifier = modifier,
-        backgroundColor = resolvedBg.copy(alpha = if (isActionMode) 1f else backgroundAlphaProvider()),
+        modifier = modifier.drawBehind {
+            val alpha = if (isActionMode) 1f else backgroundAlphaProvider()
+            if (alpha > 0f) {
+                drawRect(resolvedBg.copy(alpha = alpha))
+            }
+        },
+        backgroundColor = Color.Transparent,
         navigateUp = navigateUp,
         actions = {
             var downloadExpanded by remember { mutableStateOf(false) }

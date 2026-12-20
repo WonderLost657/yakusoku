@@ -99,6 +99,7 @@ data class HomeState(
     val recommendationRequestId: String? = null,
 )
 
+@Immutable
 data class HomeMediaItem(
     val id: String,
     val title: String,
@@ -120,6 +121,7 @@ data class HomeMediaItem(
     val sourceId: Long? = null,
 ) : java.io.Serializable
 
+@Immutable
 data class ContinueWatchingItem(
     val animeId: Long,
     val episodeId: Long,

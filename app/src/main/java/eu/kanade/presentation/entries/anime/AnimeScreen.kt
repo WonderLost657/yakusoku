@@ -430,11 +430,11 @@ private fun AnimeScreenSmallImpl(
                 val isFirstItemScrolled by remember {
                     derivedStateOf { itemListState.firstVisibleItemScrollOffset > 0 }
                 }
-                val titleAlpha by animateFloatAsState(
+                val titleAlpha = animateFloatAsState(
                     if (!isFirstItemVisible) 1f else 0f,
                     label = "Top Bar Title",
                 )
-                val backgroundAlpha by animateFloatAsState(
+                val backgroundAlpha = animateFloatAsState(
                     if (!isFirstItemVisible || isFirstItemScrolled) 1f else 0f,
                     label = "Top Bar Background",
                 )
@@ -455,8 +455,8 @@ private fun AnimeScreenSmallImpl(
                     onCancelActionMode = { onAllEpisodeSelected(false) },
                     onSelectAll = { onAllEpisodeSelected(true) },
                     onInvertSelection = { onInvertSelection() },
-                    titleAlphaProvider = { titleAlpha },
-                    backgroundAlphaProvider = { backgroundAlpha },
+                    titleAlphaProvider = { titleAlpha.value },
+                    backgroundAlphaProvider = { backgroundAlpha.value },
                     isManga = false,
                     modifier = Modifier.onSizeChanged { toolbarHeight = it.height },
                 )
@@ -1245,7 +1245,8 @@ private fun LazyGridScope.sharedSeasons(
 ) {
     items(
         items = seasons,
-        key = { season -> season.seasonAnime.anime },
+        key = { season -> season.seasonAnime.anime.id },
+        contentType = { "anime_season_item" },
         span = { GridItemSpan(if (anime.seasonDisplayGridMode == SeasonDisplayMode.List) maxLineSpan else 1) },
     ) { item ->
         AnimeSeasonListItem(
@@ -1280,7 +1281,12 @@ private fun LazyGridScope.sharedEpisodeItems(
                 is EpisodeList.Item -> "episode-${episodeItem.id}"
             }
         },
-        contentType = { EntryScreenItem.ITEM },
+        contentType = { episodeItem ->
+            when (episodeItem) {
+                is EpisodeList.MissingCount -> "missing_count"
+                is EpisodeList.Item -> EntryScreenItem.ITEM
+            }
+        },
         span = { GridItemSpan(maxLineSpan) },
     ) { episodeItem ->
         val haptic = LocalHapticFeedback.current

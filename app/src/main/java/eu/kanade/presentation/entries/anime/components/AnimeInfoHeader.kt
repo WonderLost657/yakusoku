@@ -458,7 +458,11 @@ fun ExpandableAnimeDescription(
                     contentPadding = PaddingValues(horizontal = CinematicTokens.OuterMarginPhone),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    items(items = tags) { tag ->
+                    items(
+                        items = tags,
+                        key = { it },
+                        contentType = { "genre_chip" },
+                    ) { tag ->
                         CinematicGenreChip(
                             text = tag,
                             onClick = {
