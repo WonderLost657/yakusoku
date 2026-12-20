@@ -553,10 +553,11 @@ class MangaDiscoveryStageM3Test {
         }
 
         compose.onNodeWithText("Dungeon Meshi").assertIsDisplayed()
-        compose.onNodeWithText("Ryoko Kui").assertIsDisplayed()
-        compose.onNodeWithText("Local manga").assertIsDisplayed()
+        compose.onNodeWithText("Completed · Local manga").assertIsDisplayed()
         compose.onNodeWithText("Continue reading · Ch. 3").assertIsDisplayed()
         compose.onNodeWithText("Page 7").assertIsDisplayed()
+        compose.onNodeWithText("More").assertIsDisplayed()
+        compose.onNodeWithText("More").performClick()
         compose.onNodeWithText("Fantasy").assertIsDisplayed()
     }
 }

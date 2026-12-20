@@ -1,10 +1,13 @@
 package eu.kanade.domain.feedback
 
+import eu.kanade.tachiyomi.metadata.anilist.AnilistMedia
+import eu.kanade.tachiyomi.metadata.anilist.getAnilistId as memoAnilistId
 import eu.kanade.tachiyomi.ui.home.HomeMediaItem
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import tachiyomi.domain.entries.anime.model.Anime
 import tachiyomi.domain.entries.anime.model.getAnilistId
+import tachiyomi.domain.entries.manga.model.Manga
 import tachiyomi.domain.items.episode.model.Episode
 import java.security.MessageDigest
 
@@ -23,12 +26,22 @@ data class FeedbackTarget(
     @SerialName("episode_entry") val episodeEntry: String? = null,
     val features: Map<String, List<String>> = emptyMap(),
 ) {
-    val key: String get() = if (episodeKey == null) "anime|$animeKey" else "episode|$animeKey|$episodeKey"
+    val isManga: Boolean get() = animeKey.startsWith("manga:")
+    val key: String get() = when {
+        isManga -> animeKey
+        episodeKey == null -> "anime|$animeKey"
+        else -> "episode|$animeKey|$episodeKey"
+    }
     fun isValid(): Boolean {
         if (catalogEntry.orEmpty().length > 4096 || episodeEntry.orEmpty().length > 4096 || features.any { (dimension, labels) ->
                 dimension !in setOf("genres", "tags", "themes", "formats", "studios") || labels.size > 50 || labels.any { it.length > 120 }
             }) return false
         val scoped = providerId != null && !catalogEntry.isNullOrBlank()
+        if (isManga) {
+            val expectedManga = anilistId?.takeIf { it > 0 }?.let { "manga:anilist:$it" }
+                ?: if (scoped) "manga:provider:$providerId:${digest("$providerId\n$catalogEntry")}" else return false
+            return animeKey == expectedManga && episodeKey == null && episodeEntry == null
+        }
         val expected = anilistId?.takeIf { it > 0 }?.let { "anilist:$it" }
             ?: if (scoped) "provider:$providerId:${digest("$providerId\n$catalogEntry")}" else return false
         return animeKey == expected && (episodeKey == null && episodeEntry == null ||
@@ -45,16 +58,43 @@ data class FeedbackTarget(
                 if (direct) item.id.removePrefix("animekai_").removePrefix("anidb_") else null,
                 mapOf("genres" to item.genres, "formats" to listOfNotNull(item.format), "studios" to listOfNotNull(item.studio)))
         }
+        fun manga(manga: Manga, anilistId: Int? = null): FeedbackTarget? {
+            val resolvedId = anilistId?.takeIf { it > 0 } ?: runCatching { manga.memo.memoAnilistId() }.getOrNull()
+            return create(
+                id = resolvedId,
+                source = manga.source.takeIf { it != 0L },
+                url = manga.url.takeIf { it.isNotBlank() },
+                features = mapOf("genres" to manga.genre.orEmpty()),
+                prefix = "manga:",
+            )
+        }
+        fun manga(media: AnilistMedia): FeedbackTarget? = create(
+            id = media.id.takeIf { it > 0 },
+            source = null,
+            url = null,
+            features = mapOf(
+                "genres" to media.genres,
+                "formats" to listOfNotNull(media.format),
+                "tags" to media.tags.filter { !it.isMediaSpoiler && !it.isGeneralSpoiler && !it.isAdult }.map { it.name },
+            ),
+            prefix = "manga:",
+        )
         fun episode(anime: Anime, episode: Episode): FeedbackTarget? {
             if (episode.animeId != anime.id || episode.url.isBlank()) return null
             val target = anime(anime) ?: return null
             return target.copy(episodeKey = "provider:${anime.source}:${digest("${anime.source}\n${anime.url}\n${episode.url}")}",
                 episodeEntry = episode.url).takeIf { it.isValid() }
         }
-        private fun create(id: Int?, source: Long?, url: String?, features: Map<String,List<String>>): FeedbackTarget? {
+        private fun create(
+            id: Int?,
+            source: Long?,
+            url: String?,
+            features: Map<String, List<String>>,
+            prefix: String = "",
+        ): FeedbackTarget? {
             val canonical = id?.takeIf { it > 0 }
-            val key = canonical?.let { "anilist:$it" } ?: if (source != null && !url.isNullOrBlank())
-                "provider:$source:${digest("$source\n$url")}" else return null
+            val key = canonical?.let { "${prefix}anilist:$it" } ?: if (source != null && !url.isNullOrBlank())
+                "${prefix}provider:$source:${digest("$source\n$url")}" else return null
             return FeedbackTarget(key, anilistId = canonical, providerId = source, catalogEntry = url,
                 features = features.mapValues { (_, values) -> values.map { it.trim().lowercase() }.filter { it.isNotBlank() && it.length <= 120 }.distinct().take(50) })
         }

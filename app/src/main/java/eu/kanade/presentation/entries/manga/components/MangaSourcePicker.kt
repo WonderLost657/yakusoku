@@ -72,8 +72,14 @@ fun MangaSourcePicker(
     manualSearchError: String? = null,
     onSearchManualCandidates: ((sourceId: Long, query: String) -> Unit)? = null,
     onSelectManualCandidate: ((sourceId: Long, candidate: SManga) -> Unit)? = null,
+    openRequestKey: Int = 0,
 ) {
     var sheetOpen by remember { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(openRequestKey) {
+        if (openRequestKey > 0) {
+            sheetOpen = true
+        }
+    }
     var pendingSourceId by remember(selectedSourceId) { mutableStateOf(selectedSourceId) }
     var manualPickerSourceId by remember { mutableStateOf<Long?>(null) }
     var manualQuery by remember(mangaTitle, manualPickerSourceId) { mutableStateOf(mangaTitle.orEmpty()) }

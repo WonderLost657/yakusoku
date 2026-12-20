@@ -1,6 +1,11 @@
 package eu.kanade.tachiyomi.data.reading
 
 import eu.kanade.domain.base.BasePreferences
+import eu.kanade.domain.feedback.FeedbackRecord
+import eu.kanade.domain.feedback.FeedbackRepository
+import eu.kanade.domain.feedback.FeedbackTarget
+import eu.kanade.domain.feedback.Reaction
+import eu.kanade.domain.feedback.tasteWeights
 import eu.kanade.tachiyomi.data.profile.LocalProfileStore
 import eu.kanade.tachiyomi.data.tasterank.TasteRankRecommendationCache
 import eu.kanade.tachiyomi.data.ytie.YtiePreferences
@@ -18,6 +23,7 @@ import kotlinx.serialization.json.Json
 import tachiyomi.data.handlers.anime.AnimeDatabaseHandler
 import tachiyomi.domain.behavioursense.model.ReadingObservation
 import tachiyomi.domain.behavioursense.model.readingKey
+import tachiyomi.domain.contentsense.model.ContentTaxonomyRegistry
 import tachiyomi.domain.entries.manga.model.Manga
 import tachiyomi.domain.tastefusion.model.TasteFusionProfile
 import tachiyomi.domain.tastefusion.repository.TasteFusionRepository
@@ -38,6 +44,7 @@ class ReadingStore(
     private val anime: TasteFusionRepository,
     private val incognito: eu.kanade.domain.source.manga.interactor.GetMangaIncognitoState,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val feedbackRepositoryProvider: () -> FeedbackRepository? = { null },
 ) {
     private val scope = CoroutineScope(SupervisorJob() + ioDispatcher)
     private val mutex = Mutex()
@@ -50,6 +57,11 @@ class ReadingStore(
     fun hasCurrentOwner(): Boolean = owner.isCurrent()
 
     fun active() = owner.isCurrent() && prefs.reading().get() && !base.incognitoMode().get()
+
+    fun onFeedbackChanged(target: FeedbackTarget) {
+        if (!target.isManga || !active()) return
+        changed()
+    }
 
     private fun changed(affectsAnime: Boolean = prefs.transfer().get()) {
         cachedUsageStats = null
@@ -178,7 +190,21 @@ class ReadingStore(
         val now = System.currentTimeMillis()
         val reading = readingProfile(
             events(), choices[TasteScope.MANGA].orEmpty(), choices[TasteScope.MANGA_REJECTION].orEmpty(), now,
-        )
+        ).let { baseProfile ->
+            if (!active()) {
+                baseProfile
+            } else {
+                val mangaFeedback = feedbackRepositoryProvider()
+                    ?.state
+                    ?.value
+                    ?.document
+                    ?.records
+                    ?.values
+                    ?.filter { it.target.isManga && it.reaction != Reaction.NEUTRAL && it.target.isValid() }
+                    .orEmpty()
+                baseProfile.withMangaFeedback(mangaFeedback)
+            }
+        }
         if (!prefs.transfer().get()) return@withContext MediaTaste(animeTarget ?: reading)
         val common = choices[TasteScope.SHARED].orEmpty()
         if (animeTarget != null) return@withContext animeTarget.withTransfer(reading, common)
@@ -202,3 +228,57 @@ private data class ReadingExport(
     val observations: List<ReadingObservation>,
     val choices: Map<TasteScope, Map<String, String>>,
 )
+
+internal fun TasteFusionProfile.withMangaFeedback(records: Collection<FeedbackRecord>): TasteFusionProfile {
+    if (records.isEmpty()) return this
+    val valid = records.filter { it.target.isManga && it.reaction != Reaction.NEUTRAL && it.target.isValid() }
+    if (valid.isEmpty()) return this
+    val direct = explicitPreferences
+    val likedIds = mutableSetOf<String>()
+    val dislikedIds = mutableSetOf<String>()
+    val favoriteKeys = direct.favoriteAnimeKeys.toMutableSet()
+    val notInterestedKeys = direct.notInterestedAnimeKeys.toMutableSet()
+    val reactions = direct.explicitAnimeReactions.toMutableMap()
+
+    valid.forEach { record ->
+        val canonicalKey = record.target.anilistId?.takeIf { it > 0 }?.let { "anilist_manga:$it" } ?: return@forEach
+        when (record.reaction) {
+            Reaction.LIKE -> {
+                favoriteKeys += canonicalKey
+                notInterestedKeys -= canonicalKey
+                reactions[canonicalKey] = "LIKE"
+            }
+            Reaction.DISLIKE -> {
+                notInterestedKeys += canonicalKey
+                favoriteKeys -= canonicalKey
+                reactions[canonicalKey] = "DISLIKE"
+            }
+            Reaction.NEUTRAL -> Unit
+        }
+    }
+
+    val netWeightsByFeature = mutableMapOf<String, Double>()
+    valid.tasteWeights().values.forEach { weights ->
+        weights.forEach { (label, weight) ->
+            val featureId = ContentTaxonomyRegistry.resolveTag(label)?.id ?: return@forEach
+            if (direct.polarityForFeature(featureId) != null) return@forEach
+            netWeightsByFeature[featureId] = (netWeightsByFeature[featureId] ?: 0.0) + weight
+        }
+    }
+    netWeightsByFeature.forEach { (featureId, weight) ->
+        when {
+            weight > 0.0 -> likedIds += featureId
+            weight < 0.0 -> dislikedIds += featureId
+        }
+    }
+
+    return copy(
+        explicitPreferences = direct.copy(
+            preferredFeatureIds = direct.preferredFeatureIds + likedIds,
+            dislikedFeatureIds = direct.dislikedFeatureIds + dislikedIds,
+            favoriteAnimeKeys = favoriteKeys,
+            notInterestedAnimeKeys = notInterestedKeys,
+            explicitAnimeReactions = reactions,
+        ),
+    )
+}

@@ -1,10 +1,6 @@
 package eu.kanade.presentation.entries.manga
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -24,12 +20,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material3.Icon
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -49,22 +41,26 @@ import androidx.compose.ui.util.fastAny
 import androidx.compose.ui.util.fastMap
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
+import androidx.compose.animation.core.animateFloatAsState
+import eu.kanade.domain.feedback.FeedbackTarget
 import eu.kanade.presentation.components.relativeDateTimeText
 import eu.kanade.presentation.entries.DownloadAction
 import eu.kanade.presentation.entries.EntryScreenItem
 import eu.kanade.presentation.entries.components.EntryBottomActionMenu
 import eu.kanade.presentation.entries.components.EntryToolbar
-import eu.kanade.presentation.entries.components.ItemHeader
 import eu.kanade.presentation.entries.components.MissingItemCountListItem
 import eu.kanade.presentation.entries.manga.components.ChapterDownloadAction
 import eu.kanade.presentation.entries.manga.components.ExpandableMangaDescription
 import eu.kanade.presentation.entries.manga.components.MangaActionRow
 import eu.kanade.presentation.entries.manga.components.MangaChapterListItem
+import eu.kanade.presentation.entries.manga.components.MangaChaptersSectionHeader
 import eu.kanade.presentation.entries.manga.components.MangaInfoBox
 import eu.kanade.presentation.entries.manga.components.MangaPrimaryReadActionRow
 import eu.kanade.presentation.entries.manga.components.MangaSourcePicker
+import eu.kanade.presentation.feedback.AnimeFeedbackButtons
 import eu.kanade.presentation.theme.CinematicTokens
 import eu.kanade.presentation.util.formatChapterNumber
+import eu.kanade.tachiyomi.metadata.anilist.AnilistMedia
 import eu.kanade.tachiyomi.util.chapter.getNextUnread
 import androidx.compose.foundation.background
 import eu.kanade.tachiyomi.data.download.manga.model.MangaDownload
@@ -77,17 +73,14 @@ import eu.kanade.tachiyomi.ui.entries.manga.MangaScreenModel
 import eu.kanade.tachiyomi.util.system.copyToClipboard
 import tachiyomi.domain.entries.manga.model.Manga
 import tachiyomi.domain.items.chapter.model.Chapter
-import tachiyomi.domain.items.chapter.service.missingChaptersCount
 import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.domain.source.manga.model.StubMangaSource
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.TwoPanelBox
 import tachiyomi.presentation.core.components.VerticalFastScroller
-import tachiyomi.presentation.core.components.material.ExtendedFloatingActionButton
 import tachiyomi.presentation.core.components.material.PullRefresh
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.i18n.stringResource
-import tachiyomi.presentation.core.util.shouldExpandFAB
 import tachiyomi.source.local.entries.manga.isLocal
 import java.time.Instant
 
@@ -141,6 +134,8 @@ fun MangaScreen(
     onSelectSource: (Long?) -> Unit = {},
     onSearchManualCandidates: (sourceId: Long, query: String) -> Unit = { _, _ -> },
     onSelectManualCandidate: (sourceId: Long, candidate: SManga) -> Unit = { _, _ -> },
+    anilistMedia: AnilistMedia? = null,
+    feedback: (@Composable () -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val onCopyTagToClipboard: (tag: String) -> Unit = {
@@ -192,6 +187,8 @@ fun MangaScreen(
             onSelectSource = onSelectSource,
             onSearchManualCandidates = onSearchManualCandidates,
             onSelectManualCandidate = onSelectManualCandidate,
+            anilistMedia = anilistMedia,
+            feedback = feedback,
         )
     } else {
         MangaScreenLargeImpl(
@@ -231,6 +228,8 @@ fun MangaScreen(
             onSelectSource = onSelectSource,
             onSearchManualCandidates = onSearchManualCandidates,
             onSelectManualCandidate = onSelectManualCandidate,
+            anilistMedia = anilistMedia,
+            feedback = feedback,
         )
     }
 }
@@ -286,6 +285,8 @@ private fun MangaScreenSmallImpl(
     onSelectSource: (Long?) -> Unit = {},
     onSearchManualCandidates: (sourceId: Long, query: String) -> Unit = { _, _ -> },
     onSelectManualCandidate: (sourceId: Long, candidate: SManga) -> Unit = { _, _ -> },
+    anilistMedia: AnilistMedia? = null,
+    feedback: (@Composable () -> Unit)? = null,
 ) {
     val chapterListState = rememberLazyListState()
 
@@ -306,6 +307,7 @@ private fun MangaScreenSmallImpl(
     })
 
     Scaffold(
+        containerColor = CinematicTokens.Canvas,
         topBar = {
             val selectedChapterCount: Int = remember(chapters) {
                 chapters.count { it.selected }
@@ -332,6 +334,8 @@ private fun MangaScreenSmallImpl(
                 onClickShare = onShareClicked,
                 onClickDownload = onDownloadActionClicked,
                 onClickEditCategory = onEditCategoryClicked,
+                onClickEditInterval = onEditIntervalClicked,
+                onClickWebView = onWebViewClicked,
                 onClickRefresh = onRefresh,
                 onClickMigrate = onMigrateClicked,
                 onClickSettings = onSettingsClicked,
@@ -360,36 +364,6 @@ private fun MangaScreenSmallImpl(
             )
         },
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
-        floatingActionButton = {
-            val nextUnread = remember(state.chapters, state.manga) {
-                state.chapters.getNextUnread(state.manga)
-            }
-            val isFABVisible = nextUnread != null && !isAnySelected
-            AnimatedVisibility(
-                visible = isFABVisible,
-                enter = fadeIn(),
-                exit = fadeOut(),
-            ) {
-                ExtendedFloatingActionButton(
-                    text = {
-                        val hasReadProgress = remember(state.chapters) {
-                            state.chapters.fastAny { it.chapter.read || it.chapter.lastPageRead > 0L }
-                        }
-                        val isInProgress = nextUnread != null && !nextUnread.read && nextUnread.lastPageRead > 0L
-                        Text(
-                            text = when {
-                                isInProgress -> stringResource(MR.strings.action_resume)
-                                hasReadProgress -> "Read next"
-                                else -> stringResource(MR.strings.action_start)
-                            },
-                        )
-                    },
-                    icon = { Icon(imageVector = Icons.Filled.PlayArrow, contentDescription = null) },
-                    onClick = onContinueReading,
-                    expanded = chapterListState.shouldExpandFAB(),
-                )
-            }
-        },
     ) { contentPadding ->
         val topPadding = contentPadding.calculateTopPadding()
 
@@ -428,6 +402,40 @@ private fun MangaScreenSmallImpl(
                             isStubSource = remember(state.source) { state.source is StubMangaSource },
                             onCoverClick = onCoverClicked,
                             doSearch = onSearch,
+                            anilistMedia = anilistMedia,
+                        )
+                    }
+
+                    item(
+                        key = EntryScreenItem.DESCRIPTION_WITH_TAG,
+                        contentType = EntryScreenItem.DESCRIPTION_WITH_TAG,
+                    ) {
+                        ExpandableMangaDescription(
+                            defaultExpandState = false,
+                            description = state.manga.description.takeIf { !it.isNullOrBlank() }
+                                ?: anilistMedia?.description,
+                            tagsProvider = { state.manga.genre },
+                            onTagSearch = onTagSearch,
+                            onCopyTagToClipboard = onCopyTagToClipboard,
+                            anilistMedia = anilistMedia,
+                        )
+                    }
+
+                    item(
+                        key = "manga_primary_read_action",
+                        contentType = "manga_primary_read_action",
+                    ) {
+                        val nextUnread = remember(state.chapters, state.manga) {
+                            state.chapters.getNextUnread(state.manga)
+                        }
+                        val hasAnyReadProgress = remember(state.chapters) {
+                            state.chapters.fastAny { it.chapter.read || it.chapter.lastPageRead > 0L }
+                        }
+                        MangaPrimaryReadActionRow(
+                            nextUnreadChapter = nextUnread,
+                            hasAnyReadProgress = hasAnyReadProgress,
+                            totalChapters = state.chapters.size,
+                            onContinueReading = onContinueReading,
                         )
                     }
 
@@ -438,14 +446,20 @@ private fun MangaScreenSmallImpl(
                         MangaActionRow(
                             favorite = state.manga.favorite,
                             trackingCount = state.trackingCount,
-                            nextUpdate = nextUpdate,
-                            isUserIntervalMode = state.manga.fetchInterval < 0,
                             onAddToLibraryClicked = onAddToLibraryClicked,
-                            onWebViewClicked = onWebViewClicked,
-                            onWebViewLongClicked = onWebViewLongClicked,
                             onTrackingClicked = onTrackingClicked,
-                            onEditIntervalClicked = onEditIntervalClicked,
                             onEditCategory = onEditCategoryClicked,
+                            feedback = {
+                                if (feedback != null) {
+                                    feedback()
+                                } else {
+                                    AnimeFeedbackButtons(
+                                        remember(state.manga, anilistMedia?.id) {
+                                            FeedbackTarget.manga(state.manga, anilistMedia?.id)
+                                        },
+                                    )
+                                }
+                            },
                         )
                     }
 
@@ -473,49 +487,13 @@ private fun MangaScreenSmallImpl(
                     }
 
                     item(
-                        key = "manga_primary_read_action",
-                        contentType = "manga_primary_read_action",
-                    ) {
-                        val nextUnread = remember(state.chapters, state.manga) {
-                            state.chapters.getNextUnread(state.manga)
-                        }
-                        val hasAnyReadProgress = remember(state.chapters) {
-                            state.chapters.fastAny { it.chapter.read || it.chapter.lastPageRead > 0L }
-                        }
-                        MangaPrimaryReadActionRow(
-                            nextUnreadChapter = nextUnread,
-                            hasAnyReadProgress = hasAnyReadProgress,
-                            totalChapters = state.chapters.size,
-                            onContinueReading = onContinueReading,
-                        )
-                    }
-
-                    item(
-                        key = EntryScreenItem.DESCRIPTION_WITH_TAG,
-                        contentType = EntryScreenItem.DESCRIPTION_WITH_TAG,
-                    ) {
-                        ExpandableMangaDescription(
-                            defaultExpandState = state.isFromSource,
-                            description = state.manga.description,
-                            tagsProvider = { state.manga.genre },
-                            onTagSearch = onTagSearch,
-                            onCopyTagToClipboard = onCopyTagToClipboard,
-                        )
-                    }
-
-                    item(
                         key = EntryScreenItem.ITEM_HEADER,
                         contentType = EntryScreenItem.ITEM_HEADER,
                     ) {
-                        val missingChaptersCount = remember(chapters) {
-                            chapters.map { it.chapter.chapterNumber }.missingChaptersCount()
-                        }
-                        ItemHeader(
+                        MangaChaptersSectionHeader(
                             enabled = !isAnySelected,
-                            itemCount = chapters.size,
-                            missingItemsCount = missingChaptersCount,
-                            onClick = onFilterClicked,
-                            isManga = true,
+                            hasFilters = state.filterActive,
+                            onFilterClick = onFilterClicked,
                         )
                     }
 
@@ -587,6 +565,8 @@ fun MangaScreenLargeImpl(
     onSelectSource: (Long?) -> Unit = {},
     onSearchManualCandidates: (sourceId: Long, query: String) -> Unit = { _, _ -> },
     onSelectManualCandidate: (sourceId: Long, candidate: SManga) -> Unit = { _, _ -> },
+    anilistMedia: AnilistMedia? = null,
+    feedback: (@Composable () -> Unit)? = null,
 ) {
     val layoutDirection = LocalLayoutDirection.current
     val density = LocalDensity.current
@@ -613,6 +593,7 @@ fun MangaScreenLargeImpl(
     })
 
     Scaffold(
+        containerColor = CinematicTokens.Canvas,
         topBar = {
             val selectedChapterCount = remember(chapters) {
                 chapters.count { it.selected }
@@ -626,6 +607,8 @@ fun MangaScreenLargeImpl(
                 onClickShare = onShareClicked,
                 onClickDownload = onDownloadActionClicked,
                 onClickEditCategory = onEditCategoryClicked,
+                onClickEditInterval = onEditIntervalClicked,
+                onClickWebView = onWebViewClicked,
                 onClickRefresh = onRefresh,
                 onClickMigrate = onMigrateClicked,
                 onCancelActionMode = { onAllChapterSelected(false) },
@@ -659,32 +642,6 @@ fun MangaScreenLargeImpl(
             }
         },
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
-        floatingActionButton = {
-            val isFABVisible = remember(chapters) {
-                chapters.fastAny { !it.chapter.read } && !isAnySelected
-            }
-            AnimatedVisibility(
-                visible = isFABVisible,
-                enter = fadeIn(),
-                exit = fadeOut(),
-            ) {
-                ExtendedFloatingActionButton(
-                    text = {
-                        val isReading = remember(state.chapters) {
-                            state.chapters.fastAny { it.chapter.read }
-                        }
-                        Text(
-                            text = stringResource(
-                                if (isReading) MR.strings.action_resume else MR.strings.action_start,
-                            ),
-                        )
-                    },
-                    icon = { Icon(imageVector = Icons.Filled.PlayArrow, contentDescription = null) },
-                    onClick = onContinueReading,
-                    expanded = chapterListState.shouldExpandFAB(),
-                )
-            }
-        },
     ) { contentPadding ->
         PullRefresh(
             refreshing = state.isRefreshingData,
@@ -717,18 +674,46 @@ fun MangaScreenLargeImpl(
                             isStubSource = remember(state.source) { state.source is StubMangaSource },
                             onCoverClick = onCoverClicked,
                             doSearch = onSearch,
+                            anilistMedia = anilistMedia,
+                        )
+                        ExpandableMangaDescription(
+                            defaultExpandState = true,
+                            description = state.manga.description.takeIf { !it.isNullOrBlank() }
+                                ?: anilistMedia?.description,
+                            tagsProvider = { state.manga.genre },
+                            onTagSearch = onTagSearch,
+                            onCopyTagToClipboard = onCopyTagToClipboard,
+                            anilistMedia = anilistMedia,
+                        )
+                        val nextUnread = remember(state.chapters, state.manga) {
+                            state.chapters.getNextUnread(state.manga)
+                        }
+                        val hasAnyReadProgress = remember(state.chapters) {
+                            state.chapters.fastAny { it.chapter.read || it.chapter.lastPageRead > 0L }
+                        }
+                        MangaPrimaryReadActionRow(
+                            nextUnreadChapter = nextUnread,
+                            hasAnyReadProgress = hasAnyReadProgress,
+                            totalChapters = state.chapters.size,
+                            onContinueReading = onContinueReading,
                         )
                         MangaActionRow(
                             favorite = state.manga.favorite,
                             trackingCount = state.trackingCount,
-                            nextUpdate = nextUpdate,
-                            isUserIntervalMode = state.manga.fetchInterval < 0,
                             onAddToLibraryClicked = onAddToLibraryClicked,
-                            onWebViewClicked = onWebViewClicked,
-                            onWebViewLongClicked = onWebViewLongClicked,
                             onTrackingClicked = onTrackingClicked,
-                            onEditIntervalClicked = onEditIntervalClicked,
                             onEditCategory = onEditCategoryClicked,
+                            feedback = {
+                                if (feedback != null) {
+                                    feedback()
+                                } else {
+                                    AnimeFeedbackButtons(
+                                        remember(state.manga, anilistMedia?.id) {
+                                            FeedbackTarget.manga(state.manga, anilistMedia?.id)
+                                        },
+                                    )
+                                }
+                            },
                         )
                         if (!state.manga.isLocal() && state.availableExtensionSources.isNotEmpty()) {
                             MangaSourcePicker(
@@ -747,25 +732,6 @@ fun MangaScreenLargeImpl(
                                 onSelectManualCandidate = onSelectManualCandidate,
                             )
                         }
-                        val nextUnread = remember(state.chapters, state.manga) {
-                            state.chapters.getNextUnread(state.manga)
-                        }
-                        val hasAnyReadProgress = remember(state.chapters) {
-                            state.chapters.fastAny { it.chapter.read || it.chapter.lastPageRead > 0L }
-                        }
-                        MangaPrimaryReadActionRow(
-                            nextUnreadChapter = nextUnread,
-                            hasAnyReadProgress = hasAnyReadProgress,
-                            totalChapters = state.chapters.size,
-                            onContinueReading = onContinueReading,
-                        )
-                        ExpandableMangaDescription(
-                            defaultExpandState = true,
-                            description = state.manga.description,
-                            tagsProvider = { state.manga.genre },
-                            onTagSearch = onTagSearch,
-                            onCopyTagToClipboard = onCopyTagToClipboard,
-                        )
                     }
                 },
                 endContent = {
@@ -785,15 +751,10 @@ fun MangaScreenLargeImpl(
                                 key = EntryScreenItem.ITEM_HEADER,
                                 contentType = EntryScreenItem.ITEM_HEADER,
                             ) {
-                                val missingChaptersCount = remember(chapters) {
-                                    chapters.map { it.chapter.chapterNumber }.missingChaptersCount()
-                                }
-                                ItemHeader(
+                                MangaChaptersSectionHeader(
                                     enabled = !isAnySelected,
-                                    itemCount = chapters.size,
-                                    missingItemsCount = missingChaptersCount,
-                                    onClick = onFilterButtonClicked,
-                                    isManga = true,
+                                    hasFilters = state.filterActive,
+                                    onFilterClick = onFilterButtonClicked,
                                 )
                             }
 

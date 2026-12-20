@@ -354,14 +354,15 @@ class LocalAnimeRecommendationEngine {
             model.negativeGenres.forEach { (key, weight) -> negativeGenreMap[key] = maxOf(negativeGenreMap[key] ?: 0.0, weight) }
             model.formats.forEach { (key, weight) -> formatCounts[key] = maxOf(formatCounts[key] ?: 0.0, weight) }
         }
-        val explicit = feedback.tasteWeights()
+        val animeFeedback = feedback.filterNot { it.target.isManga }
+        val explicit = animeFeedback.tasteWeights()
         explicit["genres"].orEmpty().forEach { (key, weight) ->
             if (weight > 0) positiveGenreMap[key] = (positiveGenreMap[key] ?: 0.0) + weight
             else negativeGenreMap[key] = (negativeGenreMap[key] ?: 0.0) - weight
         }
         return UserTasteProfile(
             explicitFeatures = explicit,
-            dislikedKeys = feedback.filter { it.target.episodeKey == null && it.reaction == Reaction.DISLIKE }.map { it.target.animeKey }.toSet(),
+            dislikedKeys = animeFeedback.filter { it.target.episodeKey == null && it.reaction == Reaction.DISLIKE }.map { it.target.animeKey }.toSet(),
             positiveGenreWeights = positiveGenreMap,
             negativeGenreWeights = negativeGenreMap,
             preferredFormats = formatCounts,

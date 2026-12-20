@@ -85,7 +85,11 @@ internal fun MangaMatches(
         store.revision.collectLatest {
             val transfer = store.prefs.transfer().get()
             val profiles = if (transfer) store.animeProfiles() else flowOf(null)
-            combine(profiles, store.prefs.rawEventRetentionDays().changes()) { profile, days -> profile to days }
+            combine(
+                profiles,
+                store.prefs.rawEventRetentionDays().changes(),
+                store.prefs.reading().changes(),
+            ) { profile, days, reading -> Triple(profile, days, reading) }
                 .collectLatest {
                     value = emptyList()
                     value = withContext(Dispatchers.Default) {

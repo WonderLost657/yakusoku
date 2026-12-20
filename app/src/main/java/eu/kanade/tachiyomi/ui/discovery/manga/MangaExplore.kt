@@ -491,7 +491,8 @@ internal class MangaExploreModel(
                         library,
                         saved,
                         store.prefs.rawEventRetentionDays().changes(),
-                    ) { _, works, bookmarks, _ ->
+                        store.prefs.reading().changes(),
+                    ) { _, works, bookmarks, _, _ ->
                         works.map { CanonicalMangaMatcher.normalizeTitle(it.manga.title) }.toSet() to
                             bookmarks.map { it.substringBefore(':') }.toSet()
                     }.collectLatest { (titles, ids) ->

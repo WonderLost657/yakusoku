@@ -79,7 +79,11 @@ fun AnimeFeedbackButtons(
             ) {
                 Icon(
                     if (choice == Reaction.LIKE) Icons.Default.ThumbUp else Icons.Default.ThumbDown,
-                    contentDescription = if (choice == Reaction.LIKE) "Like anime" else "Dislike anime",
+                    contentDescription = if (target.isManga) {
+                        if (choice == Reaction.LIKE) "Like manga" else "Dislike manga"
+                    } else {
+                        if (choice == Reaction.LIKE) "Like anime" else "Dislike anime"
+                    },
                     tint = tint,
                     modifier = Modifier.size(20.dp).graphicsLayer {
                         scaleX = scale

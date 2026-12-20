@@ -51,13 +51,10 @@ fun EntryToolbar(
     isManga: Boolean,
     modifier: Modifier = Modifier,
     onClickEditInterval: (() -> Unit)? = null,
+    onClickWebView: (() -> Unit)? = null,
 ) {
     val isActionMode = actionModeCounter > 0
-    val resolvedBg = if (isManga) {
-        MaterialTheme.colorScheme.surface
-    } else {
-        CinematicTokens.Canvas
-    }
+    val resolvedBg = CinematicTokens.Canvas
     AppBar(
         titleContent = {
             if (isActionMode) {
@@ -108,7 +105,7 @@ fun EntryToolbar(
                             ),
                         )
                     }
-                    if (!isManga && onClickShare != null) {
+                    if (onClickShare != null) {
                         add(
                             AppBar.Action(
                                 title = stringResource(MR.strings.action_share),
@@ -152,19 +149,19 @@ fun EntryToolbar(
                     if (onClickEditInterval != null) {
                         add(AppBar.OverflowAction(title = "Update schedule", onClick = onClickEditInterval))
                     }
+                    if (onClickWebView != null) {
+                        add(
+                            AppBar.OverflowAction(
+                                title = stringResource(MR.strings.action_web_view),
+                                onClick = onClickWebView,
+                            ),
+                        )
+                    }
                     if (onClickMigrate != null) {
                         add(
                             AppBar.OverflowAction(
                                 title = stringResource(MR.strings.action_migrate),
                                 onClick = onClickMigrate,
-                            ),
-                        )
-                    }
-                    if (isManga && onClickShare != null) {
-                        add(
-                            AppBar.OverflowAction(
-                                title = stringResource(MR.strings.action_share),
-                                onClick = onClickShare,
                             ),
                         )
                     }

@@ -493,9 +493,15 @@ class MangaRestorationTest {
 
         // Runtime verification: refreshing MangaHomeScreenModel never invokes extension endpoints.
         val catalogueSource = mockk<eu.kanade.tachiyomi.source.CatalogueSource>(relaxed = true)
-        val sourceManager = mockk<tachiyomi.domain.source.manga.service.MangaSourceManager>(relaxed = true)
-        io.mockk.every { sourceManager.get(any()) } returns catalogueSource
-        io.mockk.every { sourceManager.getCatalogueSources() } returns listOf(catalogueSource)
+        val sourceManager = object : tachiyomi.domain.source.manga.service.MangaSourceManager {
+            override val isInitialized = kotlinx.coroutines.flow.MutableStateFlow(true)
+            override val catalogueSources = kotlinx.coroutines.flow.flowOf(listOf(catalogueSource))
+            override fun get(sourceKey: Long) = catalogueSource
+            override fun getOrStub(sourceKey: Long) = catalogueSource
+            override fun getOnlineSources() = emptyList<eu.kanade.tachiyomi.source.online.HttpSource>()
+            override fun getCatalogueSources() = listOf(catalogueSource)
+            override fun getStubSources() = emptyList<tachiyomi.domain.source.manga.model.StubMangaSource>()
+        }
         val history = mockk<tachiyomi.domain.history.manga.interactor.GetMangaHistory> {
             io.mockk.every { subscribe(any()) } returns kotlinx.coroutines.flow.flowOf(emptyList())
         }

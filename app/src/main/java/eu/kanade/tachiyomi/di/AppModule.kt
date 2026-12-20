@@ -86,7 +86,18 @@ class AppModule(val app: Application, private val profile: eu.kanade.tachiyomi.d
     override fun InjektRegistrar.registerInjectables() {
         addSingleton(app)
         addSingleton(profile)
-        addSingletonFactory { eu.kanade.tachiyomi.data.reading.ReadingStore(get(), profile, get(), get(), get(), get(), get()) }
+        addSingletonFactory {
+            eu.kanade.tachiyomi.data.reading.ReadingStore(
+                get(),
+                profile,
+                get(),
+                get(),
+                get(),
+                get(),
+                get(),
+                feedbackRepositoryProvider = { runCatching { get<eu.kanade.domain.feedback.FeedbackRepository>() }.getOrNull() },
+            )
+        }
 
         val sqlDriverManga = AndroidSqliteDriver(
             schema = Database.Schema,
@@ -310,20 +321,24 @@ class AppModule(val app: Application, private val profile: eu.kanade.tachiyomi.d
                 },
                 onFeedbackToggled = { target, previous, updated ->
                     runCatching {
-                        get<eu.kanade.tachiyomi.data.ytie.YtieBehaviouralEngine>().recordExplicitFeedback(
-                            canonicalAnimeKey = target.animeKey,
-                            anilistId = target.anilistId,
-                            sourceId = target.providerId,
-                            episodeKey = target.episodeKey,
-                            previousReaction = previous.name,
-                            newReaction = updated.name,
-                        )
-                        get<eu.kanade.tachiyomi.data.tasterank.TasteRankRecommendationCache>().invalidateForAnime(target.animeKey)
-                        eu.kanade.tachiyomi.data.behavioursense.BehaviourSenseWorker.enqueue(
-                            context = app,
-                            delaySeconds = 2L,
-                            replace = true,
-                        )
+                        if (target.isManga) {
+                            get<eu.kanade.tachiyomi.data.reading.ReadingStore>().onFeedbackChanged(target)
+                        } else {
+                            get<eu.kanade.tachiyomi.data.ytie.YtieBehaviouralEngine>().recordExplicitFeedback(
+                                canonicalAnimeKey = target.animeKey,
+                                anilistId = target.anilistId,
+                                sourceId = target.providerId,
+                                episodeKey = target.episodeKey,
+                                previousReaction = previous.name,
+                                newReaction = updated.name,
+                            )
+                            get<eu.kanade.tachiyomi.data.tasterank.TasteRankRecommendationCache>().invalidateForAnime(target.animeKey)
+                            eu.kanade.tachiyomi.data.behavioursense.BehaviourSenseWorker.enqueue(
+                                context = app,
+                                delaySeconds = 2L,
+                                replace = true,
+                            )
+                        }
                     }
                 },
             )

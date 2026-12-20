@@ -44,6 +44,8 @@ import eu.kanade.presentation.entries.manga.components.ScanlatorFilterDialog
 import eu.kanade.presentation.util.AssistContentScreen
 import eu.kanade.presentation.util.Screen
 import eu.kanade.presentation.util.isTabletUi
+import eu.kanade.tachiyomi.metadata.anilist.getAnilistId
+import eu.kanade.tachiyomi.ui.discovery.manga.MangaCatalogRepository
 import eu.kanade.tachiyomi.source.MangaSource
 import eu.kanade.tachiyomi.source.manga.isLocalOrStub
 import eu.kanade.tachiyomi.source.online.HttpSource
@@ -104,6 +106,12 @@ class MangaScreen(
         }
 
         val successState = state as MangaScreenModel.State.Success
+        val cachedAnilistMedia = remember(successState.manga.memo) {
+            val anilistId = runCatching { successState.manga.memo.getAnilistId() }.getOrNull()
+            anilistId?.let { id ->
+                MangaCatalogRepository.SHARED_INSTANCE.candidatePool.value.find { it.id == id }
+            }
+        }
         val visit = androidx.compose.runtime.saveable.rememberSaveable { java.util.UUID.randomUUID().toString() }
         LaunchedEffect(visit) {
             kotlinx.coroutines.delay(600)
@@ -188,6 +196,7 @@ class MangaScreen(
             onSelectSource = screenModel::selectSource,
             onSearchManualCandidates = screenModel::searchManualCandidates,
             onSelectManualCandidate = screenModel::selectManualCandidate,
+            anilistMedia = cachedAnilistMedia,
         )
 
         var showScanlatorsDialog by remember { mutableStateOf(false) }

@@ -2,6 +2,9 @@ package eu.kanade.domain.feedback
 
 import eu.kanade.domain.recommendation.service.RecommendationPreferences
 import eu.kanade.tachiyomi.data.feedback.*
+import eu.kanade.tachiyomi.data.reading.withMangaFeedback
+import eu.kanade.tachiyomi.metadata.anilist.AnilistMedia
+import eu.kanade.tachiyomi.metadata.anilist.withAnilistId
 import eu.kanade.tachiyomi.ui.home.HomeMediaItem
 import eu.kanade.tachiyomi.ui.home.LocalAnimeRecommendationEngine
 import kotlinx.coroutines.test.runTest
@@ -12,7 +15,9 @@ import org.junit.jupiter.api.Test
 import tachiyomi.core.common.preference.InMemoryPreferenceStore
 import tachiyomi.domain.entries.anime.model.Anime
 import tachiyomi.domain.entries.anime.model.withAnilistId
+import tachiyomi.domain.entries.manga.model.Manga
 import tachiyomi.domain.items.episode.model.Episode
+import tachiyomi.domain.tastefusion.model.TasteFusionProfile
 
 class FeedbackTest {
     private val owner = "00000000-0000-0000-0000-000000000001"
@@ -207,4 +212,110 @@ class FeedbackTest {
         assertTrue(cancelled); assertTrue(repo.state.value.document.records.values.single().pending)
     }
 
+    @Test fun `manga feedback target uses manga prefix and never collides with anime`() {
+        val store = InMemoryPreferenceStore()
+        val repo = repo(store)
+        val animeTarget = target(154274)
+        val mangaMedia = AnilistMedia(
+            id = 154274,
+            idMal = null,
+            preferredTitle = "Sample Manga",
+            romajiTitle = null,
+            englishTitle = "Sample Manga",
+            nativeTitle = null,
+            synonyms = emptyList(),
+            description = "Test",
+            status = 1,
+            episodes = null,
+            seasonYear = 2024,
+            coverImageUrl = null,
+            bannerImageUrl = null,
+            genres = listOf("Fantasy", "Action"),
+            format = "MANGA",
+            averageScore = 88,
+        )
+        val mangaFromMedia = FeedbackTarget.manga(mangaMedia)!!
+        val mangaFromDb = FeedbackTarget.manga(
+            Manga.create().copy(
+                id = 10L,
+                source = 99L,
+                url = "/manga/sample",
+                title = "Sample Manga",
+                genre = listOf("Fantasy"),
+                memo = Manga.create().memo.withAnilistId(154274),
+            ),
+        )!!
+        val sourceOnlyManga = FeedbackTarget.manga(
+            Manga.create().copy(id = 11L, source = 99L, url = "/manga/source-only", title = "Localish"),
+        )!!
+
+        assertTrue(mangaFromMedia.isManga)
+        assertTrue(mangaFromMedia.isValid())
+        assertTrue(mangaFromMedia.key.startsWith("manga:"))
+        assertEquals(mangaFromMedia.key, mangaFromDb.key)
+        assertNotEquals(animeTarget.key, mangaFromMedia.key)
+        assertTrue(sourceOnlyManga.isManga && sourceOnlyManga.isValid())
+        assertTrue(sourceOnlyManga.key.startsWith("manga:provider:99:"))
+
+        repo.toggle(animeTarget, Reaction.LIKE)
+        repo.toggle(mangaFromMedia, Reaction.DISLIKE)
+        val restored = repo(store)
+        assertEquals(Reaction.LIKE, restored.state.value.document.records[animeTarget.key]?.reaction)
+        assertEquals(Reaction.DISLIKE, restored.state.value.document.records[mangaFromMedia.key]?.reaction)
+
+        // Toggle same reaction resets manga to NEUTRAL tombstone.
+        restored.toggle(mangaFromMedia, Reaction.DISLIKE)
+        assertEquals(Reaction.NEUTRAL, restored.state.value.document.records[mangaFromMedia.key]?.reaction)
+    }
+
+    @Test fun `manga feedback weights feed YTIE reading profile without leaking to anime`() {
+        val repo = repo()
+        val mangaLiked = FeedbackTarget.manga(
+            Manga.create().copy(
+                id = 1L,
+                source = 5L,
+                url = "/manga/liked",
+                genre = listOf("Fantasy"),
+                memo = Manga.create().memo.withAnilistId(101),
+            ),
+        )!!
+        val mangaDisliked = FeedbackTarget.manga(
+            Manga.create().copy(
+                id = 2L,
+                source = 5L,
+                url = "/manga/disliked",
+                genre = listOf("Horror"),
+                memo = Manga.create().memo.withAnilistId(202),
+            ),
+        )!!
+        repo.toggle(mangaLiked, Reaction.LIKE)
+        repo.toggle(mangaDisliked, Reaction.DISLIKE)
+        val records = repo.state.value.document.records.values
+
+        // FeedbackTaste produces +5.0 for LIKE and -5.0 for DISLIKE.
+        val weights = records.tasteWeights()["genres"].orEmpty()
+        assertEquals(5.0, weights["fantasy"])
+        assertEquals(-5.0, weights["horror"])
+
+        // Applied to YTIE reading profile.
+        val base = TasteFusionProfile(profileId = "manga")
+        val updated = base.withMangaFeedback(records)
+        assertTrue(updated.explicitPreferences.preferredFeatureIds.contains("genre.fantasy"))
+        assertTrue(updated.explicitPreferences.dislikedFeatureIds.contains("genre.horror"))
+        assertTrue(updated.explicitPreferences.favoriteAnimeKeys.contains("anilist_manga:101"))
+        assertTrue(updated.explicitPreferences.notInterestedAnimeKeys.contains("anilist_manga:202"))
+        assertEquals("LIKE", updated.explicitPreferences.explicitAnimeReactions["anilist_manga:101"])
+        assertEquals("DISLIKE", updated.explicitPreferences.explicitAnimeReactions["anilist_manga:202"])
+
+        // Isolated from LocalAnimeRecommendationEngine.
+        val animeTaste = LocalAnimeRecommendationEngine().buildTasteProfile(
+            emptyList(),
+            emptyList(),
+            emptyMap(),
+            feedback = records,
+        )
+        assertTrue(animeTaste.positiveGenreWeights.isEmpty())
+        assertTrue(animeTaste.negativeGenreWeights.isEmpty())
+        assertTrue(animeTaste.dislikedKeys.isEmpty())
+    }
 }
