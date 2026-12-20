@@ -13,7 +13,7 @@ class BaselineProfileGenerator {
 
     @Test
     fun generate() = baselineProfileRule.collect(
-        packageName = "xyz.jmir.tachiyomi.mi.benchmark",
+        packageName = "app.yakusoku.benchmark",
         profileBlock = {
             pressHome()
             startActivityAndWait()

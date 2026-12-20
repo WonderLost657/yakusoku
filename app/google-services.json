@@ -7,6 +7,122 @@
   "client": [
     {
       "client_info": {
+        "mobilesdk_app_id": "1:13473780593:android:b83097fee72b2962209cd0",
+        "android_client_info": {
+          "package_name": "app.yakusoku"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "13473780593-bp0itfp91cnsg1jg201g3klt52tudv04.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBrFQ1YxNCLho2-SEX4AVrBVjSoIyxI1Ss"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "13473780593-bp0itfp91cnsg1jg201g3klt52tudv04.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:13473780593:android:10e3728996b2965a209cd0",
+        "android_client_info": {
+          "package_name": "app.yakusoku.benchmark"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "13473780593-bp0itfp91cnsg1jg201g3klt52tudv04.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBrFQ1YxNCLho2-SEX4AVrBVjSoIyxI1Ss"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "13473780593-bp0itfp91cnsg1jg201g3klt52tudv04.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:13473780593:android:3ffdc47afbb282c9209cd0",
+        "android_client_info": {
+          "package_name": "app.yakusoku.debug"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "13473780593-bp0itfp91cnsg1jg201g3klt52tudv04.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBrFQ1YxNCLho2-SEX4AVrBVjSoIyxI1Ss"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "13473780593-bp0itfp91cnsg1jg201g3klt52tudv04.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:13473780593:android:2cdf65afdacdfec6209cd0",
+        "android_client_info": {
+          "package_name": "app.yakusoku.dev"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "13473780593-bp0itfp91cnsg1jg201g3klt52tudv04.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBrFQ1YxNCLho2-SEX4AVrBVjSoIyxI1Ss"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "13473780593-bp0itfp91cnsg1jg201g3klt52tudv04.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client_info": {
         "mobilesdk_app_id": "1:13473780593:android:80de7be03c9b794b209cd0",
         "android_client_info": {
           "package_name": "xyz.jmir.tachiyomi.mi"

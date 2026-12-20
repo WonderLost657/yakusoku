@@ -83,7 +83,7 @@ abstract class AbstractStartupBenchmark(private val startupMode: StartupMode) {
     fun startupFullCompilation() = startup(CompilationMode.Full())
 
     private fun startup(compilationMode: CompilationMode) = benchmarkRule.measureRepeated(
-        packageName = "xyz.jmir.tachiyomi.mi.benchmark",
+        packageName = "app.yakusoku.benchmark",
         metrics = listOf(StartupTimingMetric(), FrameTimingMetric()),
         compilationMode = compilationMode,
         iterations = 10,
@@ -121,7 +121,7 @@ class HomeFrameBenchmark {
     }
 
     private fun measure(block: MacrobenchmarkScope.() -> Unit) = benchmarkRule.measureRepeated(
-        packageName = "xyz.jmir.tachiyomi.mi.benchmark",
+        packageName = "app.yakusoku.benchmark",
         metrics = listOf(FrameTimingMetric()),
         compilationMode = CompilationMode.Full(),
         iterations = 10,

@@ -20,7 +20,7 @@ android {
     namespace = "eu.kanade.tachiyomi"
 
     defaultConfig {
-        applicationId = "xyz.jmir.tachiyomi.mi"
+        applicationId = "app.yakusoku"
 
         versionCode = 132
         versionName = "0.18.2.1"
@@ -97,8 +97,7 @@ android {
         create("preview") {
             initWith(release)
 
-            // Match debug/google-services.json registered client (xyz.jmir.tachiyomi.mi.dev)
-            applicationIdSuffix = ".dev"
+            applicationIdSuffix = ".debug"
 
             versionNameSuffix = debug.versionNameSuffix
             signingConfig = debug.signingConfig
