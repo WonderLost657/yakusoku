@@ -25,7 +25,9 @@ import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.ui.browse.anime.extension.ExtensionHubScreen
 import eu.kanade.tachiyomi.ui.entries.manga.CanonicalMangaMatcher
 import eu.kanade.tachiyomi.ui.entries.manga.MangaAdaptiveSourceSelector
+import eu.kanade.tachiyomi.ui.entries.manga.MangaMatchOutcome
 import eu.kanade.tachiyomi.ui.entries.manga.MangaScreen
+import eu.kanade.tachiyomi.ui.entries.manga.MangaSourceSearchQueries
 import kotlinx.coroutines.*
 import tachiyomi.domain.entries.manga.interactor.NetworkToLocalManga
 import tachiyomi.domain.entries.manga.model.Manga
@@ -119,18 +121,58 @@ internal class CatalogueDetails(private val id: Int) : Screen() {
     }
 }
 
+internal sealed interface CatalogueMatchResult {
+    data class Matched(val manga: SManga) : CatalogueMatchResult
+    data class Unmatched(val outcome: MangaMatchOutcome) : CatalogueMatchResult
+}
+
 internal suspend fun matchCatalogueWork(media: AnilistMedia, source: CatalogueSource): SManga? {
+    return (matchCatalogueWorkOutcome(media, source) as? CatalogueMatchResult.Matched)?.manga
+}
+
+internal suspend fun matchCatalogueWorkOutcome(
+    media: AnilistMedia,
+    source: CatalogueSource,
+    boundUrl: String? = null,
+): CatalogueMatchResult {
+    val cleanBound = boundUrl?.takeIf { it.isNotBlank() }
+    if (cleanBound != null) {
+        val seed = SManga.create().apply {
+            url = cleanBound
+            title = media.preferredTitle
+        }
+        val details = source.getMangaUpdate(seed, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return CatalogueMatchResult.Matched(details.apply { this.url = cleanBound })
+    }
+
     val target = Manga.create().copy(
         title = media.preferredTitle,
         author = media.staff.filter { it.role?.contains("Story", true) == true }.joinToString { it.name },
         artist = media.staff.filter { it.role?.contains("Art", true) == true }.joinToString { it.name },
     )
-    val page = source.getSearchManga(1, target.title, source.getFilterList())
-    val match = CanonicalMangaMatcher.matchProvider(target, page.mangas, media.allTitles()) ?: return null
-    val url = match.url.takeIf { it.isNotBlank() } ?: return null
+    val queries = MangaSourceSearchQueries.build(
+        primaryTitle = media.preferredTitle,
+        englishTitle = media.englishTitle,
+        romajiTitle = media.romajiTitle,
+        synonyms = media.synonyms,
+    )
+    val outcome = MangaSourceSearchQueries.searchWithCascade(
+        source = source,
+        queries = queries,
+        target = target,
+        verifiedAliases = media.allTitles(),
+    )
+    if (outcome !is MangaMatchOutcome.Matched) {
+        return CatalogueMatchResult.Unmatched(outcome)
+    }
+    val match = outcome.candidate
+    val url = match.url.takeIf { it.isNotBlank() }
+        ?: return CatalogueMatchResult.Unmatched(MangaMatchOutcome.NotFound(emptyList()))
     val details = source.getMangaUpdate(match, emptyList(), fetchDetails = true, fetchChapters = false).manga
-    if (!CanonicalMangaMatcher.verifyDetailsCompatible(target, details, media.allTitles())) return null
-    return details.apply { this.url = url }
+    if (!CanonicalMangaMatcher.verifyDetailsCompatible(target, details, media.allTitles())) {
+        return CatalogueMatchResult.Unmatched(MangaMatchOutcome.NotFound(listOf(match)))
+    }
+    return CatalogueMatchResult.Matched(details.apply { this.url = url })
 }
 
 @Composable
@@ -149,6 +191,7 @@ private fun ReadingSources(media: AnilistMedia) {
     val consent by remember { store.prefs.reading().changes() }.collectAsState(false)
     val manual = remember { prefs.catalogueMangaSource(media.id) }
     var choice by remember { mutableLongStateOf(manual.get()) }
+    var manualBinding by remember { mutableStateOf<Pair<Long, SManga>?>(null) }
     val eligible = remember(installed, disabled, languages) {
         MangaAdaptiveSourceSelector.eligibleSources(installed, disabled, languages, false).filterIsInstance<eu.kanade.tachiyomi.source.online.HttpSource>()
     }
@@ -157,9 +200,22 @@ private fun ReadingSources(media: AnilistMedia) {
         var result by remember { mutableStateOf<Pair<CatalogueSource, SManga>?>(null) }
         var message by remember { mutableStateOf("Choose a reading source") }
         var busy by remember { mutableStateOf(false) }
+        var manualCandidates by remember { mutableStateOf<List<SManga>>(emptyList()) }
+        var manualSourceId by remember { mutableStateOf<Long?>(null) }
+        var isManualSearching by remember { mutableStateOf(false) }
+        var manualSearchError by remember { mutableStateOf<String?>(null) }
+        var manualSearchJob by remember { mutableStateOf<Job?>(null) }
         val scope = rememberCoroutineScope()
         LaunchedEffect(Unit) {
             if (eligible.isEmpty() || !store.hasCurrentOwner()) return@LaunchedEffect
+            val activeManual = manualBinding?.takeIf { it.first == choice }
+            if (activeManual != null) {
+                val src = eligible.find { it.id == activeManual.first }
+                if (src != null) {
+                    result = src to activeManual.second
+                    return@LaunchedEffect
+                }
+            }
             busy = true
             try {
                 val candidates = when {
@@ -172,15 +228,48 @@ private fun ReadingSources(media: AnilistMedia) {
                 message = if (candidates.isEmpty()) "Selected source unavailable" else "No unambiguous match"
                 for (source in candidates) {
                     try {
-                        val match = withContext(Dispatchers.IO) { withTimeoutOrNull(8_000) { matchCatalogueWork(media, source) } }
-                        if (match != null) {
-                            result = source to match
-                            break
+                        val savedUrl = prefs.catalogueMangaProviderUrl(media.id, source.id).get().takeIf { it.isNotBlank() }
+                        val outcome = withContext(Dispatchers.IO) {
+                            withTimeoutOrNull(8_000) { matchCatalogueWorkOutcome(media, source, savedUrl) }
+                        }
+                        when (outcome) {
+                            is CatalogueMatchResult.Matched -> {
+                                result = source to outcome.manga
+                                manualCandidates = emptyList()
+                                manualSourceId = null
+                                manualSearchError = null
+                                break
+                            }
+                            is CatalogueMatchResult.Unmatched -> {
+                                if (choice != -1L) {
+                                    manualSourceId = source.id
+                                    manualCandidates = when (val inner = outcome.outcome) {
+                                        is MangaMatchOutcome.Ambiguous -> inner.candidates
+                                        is MangaMatchOutcome.NotFound -> inner.candidates
+                                        is MangaMatchOutcome.Matched -> listOf(inner.candidate)
+                                    }
+                                    message = if (outcome.outcome is MangaMatchOutcome.Ambiguous) {
+                                        "Multiple possible matches found"
+                                    } else {
+                                        "No unambiguous match"
+                                    }
+                                }
+                            }
+                            null -> {
+                                if (choice != -1L) {
+                                    manualSourceId = source.id
+                                    manualCandidates = emptyList()
+                                    message = "Search timed out"
+                                }
+                            }
                         }
                     } catch (e: CancellationException) {
                         throw e
                     } catch (_: Exception) {
                         message = "Source lookup failed"
+                        if (choice != -1L) {
+                            manualSourceId = source.id
+                        }
                     }
                 }
             } catch (e: CancellationException) {
@@ -213,6 +302,9 @@ private fun ReadingSources(media: AnilistMedia) {
                                     val local = Injekt.get<NetworkToLocalManga>().await(manga.toDomainManga(source.id))
                                     ensureActive()
                                     check(local.id > 0)
+                                    if (!incognito && manga.url.isNotBlank()) {
+                                        prefs.mangaProviderUrl(local.id, source.id).set(manga.url)
+                                    }
                                     if (store.hasCurrentOwner()) navigator.push(MangaScreen(local.id, fromSource = true))
                                 } catch (e: CancellationException) {
                                     throw e
@@ -231,13 +323,66 @@ private fun ReadingSources(media: AnilistMedia) {
                         mangaTitle = media.preferredTitle,
                         resetLabel = "Clear manual choice",
                         isLoading = busy,
+                        errorText = if (!busy && found == null && manualSourceId != null) message else null,
+                        manualCandidates = manualCandidates,
+                        manualSourceId = manualSourceId,
+                        isManualSearching = isManualSearching,
+                        manualSearchError = manualSearchError,
                         onSourceSelected = { id ->
                             if (store.hasCurrentOwner()) {
+                                manualBinding = null
                                 choice = id ?: -1L
                                 attempt++
                                 if (!incognito) {
                                     if (id == null) manual.delete() else manual.set(id)
                                 }
+                            }
+                        },
+                        onSearchManualCandidates = { srcId, query ->
+                            val source = eligible.find { it.id == srcId } ?: return@MangaSourcePicker
+                            val trimmed = query.trim()
+                            if (trimmed.isEmpty()) return@MangaSourcePicker
+                            manualSearchJob?.cancel()
+                            manualSourceId = srcId
+                            isManualSearching = true
+                            manualSearchError = null
+                            manualSearchJob = scope.launch {
+                                try {
+                                    val page = withContext(Dispatchers.IO) {
+                                        withTimeoutOrNull(8_000) {
+                                            source.getSearchManga(1, trimmed, source.getFilterList())
+                                        }
+                                    }
+                                    if (page == null) {
+                                        manualCandidates = emptyList()
+                                        manualSearchError = "Search timed out. Try another query."
+                                    } else {
+                                        manualCandidates = page.mangas
+                                            .filter { it.url.isNotBlank() && it.title.isNotBlank() }
+                                            .distinctBy { it.url }
+                                    }
+                                } catch (e: CancellationException) {
+                                    throw e
+                                } catch (_: Exception) {
+                                    manualCandidates = emptyList()
+                                    manualSearchError = "Source search failed. Try again."
+                                } finally {
+                                    isManualSearching = false
+                                }
+                            }
+                        },
+                        onSelectManualCandidate = { srcId, candidate ->
+                            if (!store.hasCurrentOwner()) return@MangaSourcePicker
+                            val source = eligible.find { it.id == srcId } ?: return@MangaSourcePicker
+                            manualBinding = srcId to candidate
+                            choice = srcId
+                            result = source to candidate
+                            manualCandidates = emptyList()
+                            manualSourceId = null
+                            manualSearchError = null
+                            if (!incognito) {
+                                manual.set(srcId)
+                                prefs.catalogueMangaProviderUrl(media.id, srcId).set(candidate.url)
                             }
                         },
                     )

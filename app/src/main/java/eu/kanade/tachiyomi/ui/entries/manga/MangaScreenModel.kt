@@ -197,6 +197,7 @@ class MangaScreenModel(
     private var adaptiveSourceJob: Job? = null
     private var sourceLoadJob: Job? = null
     private var activeSourceChaptersJob: Job? = null
+    private var manualSearchJob: Job? = null
     private var sourceOperation = 0L
     @Volatile
     private var disposed = false
@@ -323,6 +324,7 @@ class MangaScreenModel(
         adaptiveSourceJob?.cancel()
         sourceLoadJob?.cancel()
         activeSourceChaptersJob?.cancel()
+        manualSearchJob?.cancel()
         super.onDispose()
     }
 
@@ -548,19 +550,26 @@ class MangaScreenModel(
         }
     }
 
+    private sealed interface CandidateResolution {
+        data class Resolved(val manga: Manga) : CandidateResolution
+        data class Unmatched(val outcome: MangaMatchOutcome) : CandidateResolution
+    }
+
     private suspend fun resolveCandidateMangaForAutoSelect(
         primaryManga: Manga,
         candidateSource: MangaSource,
         verifiedAliases: List<String>,
         operation: Long,
-    ): Manga? = resolveCandidateManga(
-        primaryManga = primaryManga,
-        candidateSource = candidateSource,
-        verifiedAliases = verifiedAliases,
-        operation = operation,
-        searchTimeoutMs = ADAPTIVE_SEARCH_TIMEOUT_MS,
-        abortOnManualLock = true,
-    )
+    ): Manga? = (
+        resolveCandidateManga(
+            primaryManga = primaryManga,
+            candidateSource = candidateSource,
+            verifiedAliases = verifiedAliases,
+            operation = operation,
+            searchTimeoutMs = ADAPTIVE_SEARCH_TIMEOUT_MS,
+            abortOnManualLock = true,
+        ) as? CandidateResolution.Resolved
+        )?.manga
 
     private suspend fun resolveCandidateManga(
         primaryManga: Manga,
@@ -569,43 +578,48 @@ class MangaScreenModel(
         operation: Long,
         searchTimeoutMs: Long?,
         abortOnManualLock: Boolean,
-    ): Manga? {
+    ): CandidateResolution {
         val prefs = sourcePreferences
         val cachedUrl = prefs?.mangaProviderUrl(mangaId, candidateSource.id)?.get()?.takeIf { it.isNotBlank() }
         var matchedSManga: SManga? = null
         val resolvedUrl = if (cachedUrl != null) {
             cachedUrl
         } else {
-            if (candidateSource !is CatalogueSource) return null
-            val searchPage = try {
-                val block: suspend () -> eu.kanade.tachiyomi.source.model.MangasPage = {
-                    withContext(ioDispatcher) {
-                        candidateSource.getSearchManga(1, primaryManga.title, candidateSource.getFilterList())
-                    }
-                }
-                if (searchTimeoutMs != null) {
-                    withTimeoutOrNull(searchTimeoutMs) { block() } ?: return null
-                } else {
-                    block()
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                logcat(LogPriority.WARN, e) { "Manga source search failed for source ${candidateSource.id}" }
-                return null
+            if (candidateSource !is CatalogueSource) {
+                return CandidateResolution.Unmatched(MangaMatchOutcome.NotFound(emptyList()))
             }
-            if ((abortOnManualLock && manualSelectionLocked) || !isCurrentSourceOperation(operation)) return null
-            val matched = CanonicalMangaMatcher.matchProvider(
+            val queries = MangaSourceSearchQueries.build(
+                primaryTitle = primaryManga.title,
+                synonyms = verifiedAliases,
+            )
+            val outcome = MangaSourceSearchQueries.searchWithCascade(
+                source = candidateSource,
+                queries = queries,
                 target = primaryManga,
-                candidates = searchPage.mangas,
                 verifiedAliases = verifiedAliases,
-            ) ?: return null
+                timeoutMs = searchTimeoutMs,
+                shouldAbort = { (abortOnManualLock && manualSelectionLocked) || !isCurrentSourceOperation(operation) },
+                executeSearch = { src, query ->
+                    withContext(ioDispatcher) {
+                        src.getSearchManga(1, query, src.getFilterList()).mangas
+                    }
+                },
+            )
+            if ((abortOnManualLock && manualSelectionLocked) || !isCurrentSourceOperation(operation)) {
+                return CandidateResolution.Unmatched(MangaMatchOutcome.NotFound(emptyList()))
+            }
+            if (outcome !is MangaMatchOutcome.Matched) {
+                return CandidateResolution.Unmatched(outcome)
+            }
+            val matched = outcome.candidate
             matchedSManga = matched
-            if (matched.url.isBlank()) return null
+            if (matched.url.isBlank()) {
+                return CandidateResolution.Unmatched(MangaMatchOutcome.NotFound(emptyList()))
+            }
             matched.url
         }
 
-        // Verify details compatibility if creator metadata was absent during search
+        // Verify details compatibility if creator metadata was absent during search (skip for user-bound URLs)
         val initialMatch = matchedSManga
         if (initialMatch != null && initialMatch.author.isNullOrBlank() && initialMatch.artist.isNullOrBlank()) {
             val details = try {
@@ -636,7 +650,7 @@ class MangaScreenModel(
                 null
             }
             if (details != null && !CanonicalMangaMatcher.verifyDetailsCompatible(primaryManga, details, verifiedAliases)) {
-                return null
+                return CandidateResolution.Unmatched(MangaMatchOutcome.NotFound(listOf(initialMatch)))
             }
             if (details != null) {
                 matchedSManga = details.apply { url = resolvedUrl }
@@ -644,18 +658,25 @@ class MangaScreenModel(
         }
 
         synchronized(this) {
-            if ((abortOnManualLock && manualSelectionLocked) || !isCurrentSourceOperation(operation)) return null
+            if ((abortOnManualLock && manualSelectionLocked) || !isCurrentSourceOperation(operation)) {
+                return CandidateResolution.Unmatched(MangaMatchOutcome.NotFound(emptyList()))
+            }
             if (cachedUrl == null && basePreferences?.incognitoMode()?.get() != true) {
                 prefs?.mangaProviderUrl(mangaId, candidateSource.id)?.set(resolvedUrl)
             }
         }
 
-        return resolveNonDestructiveSourceManga(
+        val resolved = resolveNonDestructiveSourceManga(
             primaryManga = primaryManga,
             sourceId = candidateSource.id,
             url = resolvedUrl,
             sManga = matchedSManga,
         )
+        return if (resolved != null) {
+            CandidateResolution.Resolved(resolved)
+        } else {
+            CandidateResolution.Unmatched(MangaMatchOutcome.NotFound(emptyList()))
+        }
     }
 
     private suspend fun resolveNonDestructiveSourceManga(
@@ -739,6 +760,10 @@ class MangaScreenModel(
                 isSourceChaptersLoading = false,
                 sourceSelectionError = null,
                 isRefreshingData = false,
+                manualMatchCandidates = emptyList(),
+                manualMatchSourceId = null,
+                isManualSearching = false,
+                manualSearchError = null,
             )
         }
     }
@@ -761,6 +786,10 @@ class MangaScreenModel(
                 isSourceChaptersLoading = false,
                 sourceSelectionError = null,
                 isRefreshingData = false,
+                manualMatchCandidates = emptyList(),
+                manualMatchSourceId = null,
+                isManualSearching = false,
+                manualSearchError = null,
             )
         }
     }
@@ -864,7 +893,7 @@ class MangaScreenModel(
                     .getOrDefault(emptyList())
                     .filter { it.isNotBlank() }
 
-                val matchedManga = resolveCandidateManga(
+                val resolution = resolveCandidateManga(
                     primaryManga = primaryManga,
                     candidateSource = selectedSource,
                     verifiedAliases = trackTitles,
@@ -872,16 +901,31 @@ class MangaScreenModel(
                     searchTimeoutMs = null,
                     abortOnManualLock = false,
                 )
-                if (matchedManga == null) {
+                if (resolution !is CandidateResolution.Resolved) {
+                    val outcome = (resolution as CandidateResolution.Unmatched).outcome
+                    val candidates = when (outcome) {
+                        is MangaMatchOutcome.Ambiguous -> outcome.candidates
+                        is MangaMatchOutcome.NotFound -> outcome.candidates
+                        is MangaMatchOutcome.Matched -> listOf(outcome.candidate)
+                    }
+                    val message = if (outcome is MangaMatchOutcome.Ambiguous) {
+                        "Multiple possible matches found on ${selectedSource.name}."
+                    } else {
+                        "No unambiguous match found on ${selectedSource.name}. Original chapters preserved."
+                    }
                     updateSourceOperation(operation) {
                         it.copy(
                             selectedSourceId = it.source.id.takeIf { id -> id != LocalMangaSource.ID },
                             isSourceChaptersLoading = false,
-                            sourceSelectionError = "No unambiguous match found on ${selectedSource.name}. Original chapters preserved.",
+                            sourceSelectionError = message,
+                            manualMatchCandidates = candidates,
+                            manualMatchSourceId = selectedSource.id,
+                            manualSearchError = null,
                         )
                     }
                     return@launch
                 }
+                val matchedManga = resolution.manga
 
                 coroutineContext.ensureActive()
                 val loadedChapters = tryLoadChaptersForManga(matchedManga, selectedSource).orEmpty()
@@ -892,6 +936,134 @@ class MangaScreenModel(
                 throw e
             } catch (e: Exception) {
                 logcat(LogPriority.ERROR, e) { "Failed to switch manga source to $sourceId" }
+                updateSourceOperation(operation) {
+                    it.copy(
+                        selectedSourceId = it.source.id.takeIf { id -> id != LocalMangaSource.ID },
+                        isSourceChaptersLoading = false,
+                        sourceSelectionError = "Failed to load chapters: ${e.message}",
+                    )
+                }
+            }
+        }
+    }
+
+    fun searchManualCandidates(sourceId: Long, query: String) {
+        if (!isProfileActive()) return
+        val state = successState ?: return
+        val trimmed = query.trim()
+        if (trimmed.isEmpty()) return
+        val targetSource = (state.availableExtensionSources.find { it.id == sourceId } ?: sourceManager.get(sourceId))
+            as? CatalogueSource ?: run {
+            updateSuccessState {
+                it.copy(
+                    manualMatchSourceId = sourceId,
+                    manualMatchCandidates = emptyList(),
+                    isManualSearching = false,
+                    manualSearchError = "Source unavailable for search.",
+                )
+            }
+            return
+        }
+        manualSearchJob?.cancel()
+        updateSuccessState {
+            it.copy(
+                manualMatchSourceId = sourceId,
+                isManualSearching = true,
+                manualSearchError = null,
+            )
+        }
+        manualSearchJob = screenModelScope.launch(ioDispatcher) {
+            try {
+                val page = withTimeoutOrNull(ADAPTIVE_SEARCH_TIMEOUT_MS) {
+                    targetSource.getSearchManga(1, trimmed, targetSource.getFilterList())
+                }
+                if (!isProfileActive()) return@launch
+                if (page == null) {
+                    updateSuccessState {
+                        it.copy(
+                            manualMatchCandidates = emptyList(),
+                            isManualSearching = false,
+                            manualSearchError = "Search timed out. Try another query.",
+                        )
+                    }
+                    return@launch
+                }
+                val deduped = page.mangas
+                    .filter { it.url.isNotBlank() && it.title.isNotBlank() }
+                    .distinctBy { it.url }
+                updateSuccessState {
+                    it.copy(
+                        manualMatchSourceId = sourceId,
+                        manualMatchCandidates = deduped,
+                        isManualSearching = false,
+                        manualSearchError = null,
+                    )
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                logcat(LogPriority.WARN, e) { "Manual candidate search failed for source $sourceId" }
+                if (isProfileActive()) {
+                    updateSuccessState {
+                        it.copy(
+                            manualMatchCandidates = emptyList(),
+                            isManualSearching = false,
+                            manualSearchError = "Source search failed. Try again.",
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    @Synchronized
+    fun selectManualCandidate(sourceId: Long, candidate: SManga) {
+        if (!isProfileActive() || candidate.url.isBlank()) return
+        val state = successState ?: return
+        val selectedSource = state.availableExtensionSources.find { it.id == sourceId }
+            ?: sourceManager.get(sourceId)
+            ?: return
+        manualSelectionLocked = true
+        adaptiveSourceJob?.cancel()
+        sourceLoadJob?.cancel()
+        manualSearchJob?.cancel()
+        val operation = ++sourceOperation
+
+        if (basePreferences?.incognitoMode()?.get() != true) {
+            sourcePreferences?.mangaSelectedSourceId(mangaId)?.set(sourceId)
+            sourcePreferences?.mangaProviderUrl(mangaId, sourceId)?.set(candidate.url)
+        }
+
+        updateSourceOperation(operation) {
+            it.copy(
+                selectedSourceId = sourceId,
+                isSourceChaptersLoading = true,
+                sourceSelectionError = null,
+                manualMatchCandidates = emptyList(),
+                manualMatchSourceId = null,
+                isManualSearching = false,
+                manualSearchError = null,
+            )
+        }
+
+        sourceLoadJob = screenModelScope.launch(ioDispatcher) {
+            try {
+                val primaryManga = runCatching { getMangaAndChapters.awaitManga(mangaId) }.getOrDefault(state.manga)
+                val boundManga = resolveNonDestructiveSourceManga(
+                    primaryManga = primaryManga,
+                    sourceId = sourceId,
+                    url = candidate.url,
+                    sManga = candidate,
+                ) ?: return@launch
+                coroutineContext.ensureActive()
+                val loadedChapters = tryLoadChaptersForManga(boundManga, selectedSource).orEmpty()
+                coroutineContext.ensureActive()
+                activateAlternateSource(boundManga, selectedSource, loadedChapters, operation)
+            } catch (e: CancellationException) {
+                updateSourceOperation(operation) { it.copy(isSourceChaptersLoading = false) }
+                throw e
+            } catch (e: Exception) {
+                logcat(LogPriority.ERROR, e) { "Failed to bind manual candidate on source $sourceId" }
                 updateSourceOperation(operation) {
                     it.copy(
                         selectedSourceId = it.source.id.takeIf { id -> id != LocalMangaSource.ID },
@@ -1848,6 +2020,10 @@ class MangaScreenModel(
             val selectedSourceId: Long? = null,
             val isSourceChaptersLoading: Boolean = false,
             val sourceSelectionError: String? = null,
+            val manualMatchCandidates: List<SManga> = emptyList(),
+            val manualMatchSourceId: Long? = null,
+            val isManualSearching: Boolean = false,
+            val manualSearchError: String? = null,
         ) : State {
             val processedChapters by lazy {
                 chapters.applyFilters(manga).toList()

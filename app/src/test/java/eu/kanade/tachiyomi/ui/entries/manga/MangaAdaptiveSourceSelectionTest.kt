@@ -464,22 +464,28 @@ class MangaAdaptiveSourceSelectionTest {
         return insertedId
     }
 
-    private suspend fun awaitSuccess(model: MangaScreenModel, expectedSourceId: Long? = null): MangaScreenModel.State.Success {
+    private suspend fun awaitState(
+        model: MangaScreenModel,
+        predicate: (MangaScreenModel.State.Success) -> Boolean,
+    ): MangaScreenModel.State.Success {
         val deadline = System.currentTimeMillis() + 5_000L
         while (System.currentTimeMillis() < deadline) {
             testDispatcher.scheduler.runCurrent()
             val s = model.state.value as? MangaScreenModel.State.Success
-            if (s != null && !s.isRefreshingData && !s.isSourceChaptersLoading &&
-                (expectedSourceId == null || s.selectedSourceId == expectedSourceId)
-            ) {
-                return s
-            }
+            if (s != null && predicate(s)) return s
             kotlinx.coroutines.withContext(Dispatchers.Default) {
                 kotlinx.coroutines.delay(10)
             }
         }
         testDispatcher.scheduler.advanceUntilIdle()
         return model.state.value as MangaScreenModel.State.Success
+    }
+
+    private suspend fun awaitSuccess(model: MangaScreenModel, expectedSourceId: Long? = null): MangaScreenModel.State.Success {
+        return awaitState(model) { s ->
+            !s.isRefreshingData && !s.isSourceChaptersLoading &&
+                (expectedSourceId == null || s.selectedSourceId == expectedSourceId)
+        }
     }
 
     private suspend fun insertReadingObservation(
@@ -833,5 +839,66 @@ class MangaAdaptiveSourceSelectionTest {
         assertFalse(sourcePreferences.autoSelectPreferredMangaSource().get())
         assertFalse(ytiePreferences.reading().get())
         compose.onNodeWithText("Automatically select preferred manga source").assertIsOff()
+    }
+
+    @Test
+    fun `manual candidate selection bypasses ambiguous matcher and persists binding across reopen`() = runTest(testDispatcher) {
+        val srcOrig = fakeMangaHttpSource(801L, "Original Source")
+        val manualCandidate = SManga.create().apply {
+            url = "/series/custom-scanlation-alias"
+            title = "Completely Renamed Scanlation Title"
+            author = "Eunmilhi"
+        }
+        val altChapters = listOf(
+            SChapter.create().apply { url = "/custom/ch1"; name = "Ch. 1"; chapter_number = 1f },
+        )
+        val srcAlt = fakeMangaHttpSource(
+            802L,
+            "Asura Scans",
+            searchCandidates = emptyList(),
+            chapters = altChapters,
+        )
+        coEvery { srcAlt.getSearchManga(1, "Renamed", any()) } returns MangasPage(
+            listOf(manualCandidate, manualCandidate),
+            false,
+        )
+        installedExtensionsFlow.value = listOf(
+            installedExt("ext.orig", "Original Ext", listOf(srcOrig)),
+            installedExt("ext.alt", "Asura Ext", listOf(srcAlt)),
+        )
+
+        val primaryId = seedPrimaryManga(sourceId = 801L, title = "Blink Master of the Magic Academy", favorite = true)
+        val model = createModel(primaryId)
+        awaitSuccess(model, expectedSourceId = 801L)
+
+        // Auto-match fails with NotFound and surfaces manualSourceId without dead-ending
+        model.selectSource(802L)
+        val unmatchedState = awaitState(model) { !it.isSourceChaptersLoading && it.manualMatchSourceId == 802L }
+        assertEquals(802L, unmatchedState.manualMatchSourceId)
+        assertNotNull(unmatchedState.sourceSelectionError)
+
+        // User searches manually inside the Source Switcher and gets deduplicated candidates
+        model.searchManualCandidates(802L, "Renamed")
+        val searchedState = awaitState(model) { !it.isManualSearching && it.manualMatchCandidates.isNotEmpty() }
+        assertEquals(listOf(manualCandidate.url), searchedState.manualMatchCandidates.map { it.url })
+
+        // Selecting the candidate binds directly, bypasses CanonicalMangaMatcher, and persists
+        model.selectManualCandidate(802L, manualCandidate)
+        val boundState = awaitSuccess(model, expectedSourceId = 802L)
+        assertEquals(802L, boundState.selectedSourceId)
+        assertEquals(1, boundState.chapters.size)
+        assertEquals(802L, sourcePreferences.mangaSelectedSourceId(primaryId).get())
+        assertEquals(manualCandidate.url, sourcePreferences.mangaProviderUrl(primaryId, 802L).get())
+        assertNull(boundState.manualMatchSourceId)
+        assertNull(boundState.sourceSelectionError)
+        model.onDispose()
+
+        // Reopening restores the persisted binding directly without failing CanonicalMangaMatcher
+        val reopened = createModel(primaryId)
+        val reopenedState = awaitSuccess(reopened, expectedSourceId = 802L)
+        assertEquals(802L, reopenedState.selectedSourceId)
+        assertEquals(manualCandidate.url, reopenedState.activeSourceManga.url)
+        assertEquals(1, reopenedState.chapters.size)
+        reopened.onDispose()
     }
 }

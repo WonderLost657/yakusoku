@@ -186,6 +186,8 @@ class MangaScreen(
             onAllChapterSelected = screenModel::toggleAllSelection,
             onInvertSelection = screenModel::invertSelection,
             onSelectSource = screenModel::selectSource,
+            onSearchManualCandidates = screenModel::searchManualCandidates,
+            onSelectManualCandidate = screenModel::selectManualCandidate,
         )
 
         var showScanlatorsDialog by remember { mutableStateOf(false) }

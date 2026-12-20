@@ -70,6 +70,7 @@ import androidx.compose.foundation.background
 import eu.kanade.tachiyomi.data.download.manga.model.MangaDownload
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.manga.getNameForMangaInfo
+import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.ui.browse.manga.extension.details.MangaSourcePreferencesScreen
 import eu.kanade.tachiyomi.ui.entries.manga.ChapterList
 import eu.kanade.tachiyomi.ui.entries.manga.MangaScreenModel
@@ -138,6 +139,8 @@ fun MangaScreen(
     onAllChapterSelected: (Boolean) -> Unit,
     onInvertSelection: () -> Unit,
     onSelectSource: (Long?) -> Unit = {},
+    onSearchManualCandidates: (sourceId: Long, query: String) -> Unit = { _, _ -> },
+    onSelectManualCandidate: (sourceId: Long, candidate: SManga) -> Unit = { _, _ -> },
 ) {
     val context = LocalContext.current
     val onCopyTagToClipboard: (tag: String) -> Unit = {
@@ -187,6 +190,8 @@ fun MangaScreen(
             onInvertSelection = onInvertSelection,
             onSettingsClicked = onSettingsClicked,
             onSelectSource = onSelectSource,
+            onSearchManualCandidates = onSearchManualCandidates,
+            onSelectManualCandidate = onSelectManualCandidate,
         )
     } else {
         MangaScreenLargeImpl(
@@ -224,6 +229,8 @@ fun MangaScreen(
             onInvertSelection = onInvertSelection,
             onSettingsClicked = onSettingsClicked,
             onSelectSource = onSelectSource,
+            onSearchManualCandidates = onSearchManualCandidates,
+            onSelectManualCandidate = onSelectManualCandidate,
         )
     }
 }
@@ -277,6 +284,8 @@ private fun MangaScreenSmallImpl(
     onAllChapterSelected: (Boolean) -> Unit,
     onInvertSelection: () -> Unit,
     onSelectSource: (Long?) -> Unit = {},
+    onSearchManualCandidates: (sourceId: Long, query: String) -> Unit = { _, _ -> },
+    onSelectManualCandidate: (sourceId: Long, candidate: SManga) -> Unit = { _, _ -> },
 ) {
     val chapterListState = rememberLazyListState()
 
@@ -453,6 +462,12 @@ private fun MangaScreenSmallImpl(
                                 mangaTitle = state.manga.title,
                                 isLoading = state.isSourceChaptersLoading,
                                 errorText = state.sourceSelectionError,
+                                manualCandidates = state.manualMatchCandidates,
+                                manualSourceId = state.manualMatchSourceId,
+                                isManualSearching = state.isManualSearching,
+                                manualSearchError = state.manualSearchError,
+                                onSearchManualCandidates = onSearchManualCandidates,
+                                onSelectManualCandidate = onSelectManualCandidate,
                             )
                         }
                     }
@@ -570,6 +585,8 @@ fun MangaScreenLargeImpl(
     onAllChapterSelected: (Boolean) -> Unit,
     onInvertSelection: () -> Unit,
     onSelectSource: (Long?) -> Unit = {},
+    onSearchManualCandidates: (sourceId: Long, query: String) -> Unit = { _, _ -> },
+    onSelectManualCandidate: (sourceId: Long, candidate: SManga) -> Unit = { _, _ -> },
 ) {
     val layoutDirection = LocalLayoutDirection.current
     val density = LocalDensity.current
@@ -722,6 +739,12 @@ fun MangaScreenLargeImpl(
                                 mangaTitle = state.manga.title,
                                 isLoading = state.isSourceChaptersLoading,
                                 errorText = state.sourceSelectionError,
+                                manualCandidates = state.manualMatchCandidates,
+                                manualSourceId = state.manualMatchSourceId,
+                                isManualSearching = state.isManualSearching,
+                                manualSearchError = state.manualSearchError,
+                                onSearchManualCandidates = onSearchManualCandidates,
+                                onSelectManualCandidate = onSelectManualCandidate,
                             )
                         }
                         val nextUnread = remember(state.chapters, state.manga) {

@@ -115,6 +115,11 @@ class SourcePreferences(
 
     fun catalogueMangaSource(id: Int) = preferenceStore.getLong(Preference.appStateKey("catalogue_manga_source_$id"), -1L)
 
+    fun catalogueMangaProviderUrl(id: Int, sourceId: Long) = preferenceStore.getString(
+        Preference.appStateKey("catalogue_manga_url_${id}_$sourceId"),
+        "",
+    )
+
     fun mangaSelectedSourceId(mangaId: Long) = preferenceStore.getLong(
         Preference.appStateKey("manga_selected_source_$mangaId"),
         -1L,
