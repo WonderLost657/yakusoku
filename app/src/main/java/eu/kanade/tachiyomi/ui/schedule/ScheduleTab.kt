@@ -22,6 +22,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -101,6 +102,7 @@ import eu.kanade.presentation.theme.CinematicFilterChip
 import eu.kanade.presentation.theme.CinematicIconButton
 import eu.kanade.presentation.theme.CinematicSecondaryButton
 import eu.kanade.presentation.theme.CinematicTokens
+import eu.kanade.presentation.theme.LocalFloatingPillPadding
 import eu.kanade.presentation.util.Tab
 import eu.kanade.tachiyomi.R
 import tachiyomi.i18n.MR
@@ -299,6 +301,7 @@ data object ScheduleTab : Tab {
                         else -> {
                             LazyColumn(
                                 state = listState,
+                                contentPadding = PaddingValues(bottom = LocalFloatingPillPadding.current),
                                 modifier = Modifier.fillMaxSize(),
                             ) {
                                 // Premieres section

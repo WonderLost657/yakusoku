@@ -36,6 +36,7 @@ import eu.kanade.presentation.library.components.LibraryToolbar
 import eu.kanade.presentation.library.manga.MangaLibraryContent
 import eu.kanade.presentation.library.manga.MangaLibraryEmptyState
 import eu.kanade.presentation.library.manga.MangaLibrarySettingsDialog
+import eu.kanade.presentation.theme.LocalFloatingPillPadding
 import eu.kanade.presentation.util.Tab
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.data.library.manga.MangaLibraryUpdateJob
@@ -107,6 +108,7 @@ data object MangaLibraryTab : Tab {
 
         val defaultTitle = stringResource(AYMR.strings.label_manga_library)
         val displayModeState = remember { screenModel.getDisplayMode() }
+        val floatingPillPadding = LocalFloatingPillPadding.current
 
         Scaffold(
             topBar = { scrollBehavior ->
@@ -174,7 +176,12 @@ data object MangaLibraryTab : Tab {
                     isManga = true,
                 )
             },
-            snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+            snackbarHost = {
+                SnackbarHost(
+                    hostState = snackbarHostState,
+                    modifier = Modifier.padding(bottom = floatingPillPadding),
+                )
+            },
         ) { contentPadding ->
             when {
                 state.isLoading -> LibraryLoadingSkeleton(Modifier.padding(contentPadding))
@@ -189,7 +196,7 @@ data object MangaLibraryTab : Tab {
                         categories = state.categories,
                         searchQuery = state.searchQuery,
                         selection = state.selection,
-                        contentPadding = contentPadding + PaddingValues(bottom = 24.dp),
+                        contentPadding = contentPadding + PaddingValues(bottom = 24.dp + floatingPillPadding),
                         currentPage = { screenModel.activeCategoryIndex },
                         hasActiveFilters = state.hasActiveFilters,
                         showPageTabs = state.showCategoryTabs || !state.searchQuery.isNullOrEmpty(),

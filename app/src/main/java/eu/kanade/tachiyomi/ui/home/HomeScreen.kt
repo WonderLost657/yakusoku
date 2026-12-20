@@ -67,6 +67,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -187,6 +188,20 @@ object HomeScreen : Screen() {
             val tabs = if (mode == MediaMode.MANGA) mangaTabs else navStyle.tabs
             val useNavigationRail = isTabletUi() || isExpandedWidthWindow()
             val motionEnabled = cinematicMotionEnabled()
+            val bottomNavVisible by HomeScreen.bottomNavVisible.collectAsState()
+            val floatingPillPadding = if (!useNavigationRail && bottomNavVisible) 72.dp else 0.dp
+            val bottomChromeEnter = if (motionEnabled) {
+                slideInVertically(CinematicTokens.tabEnterTween()) { it } +
+                    fadeIn(CinematicTokens.tabEnterTween())
+            } else {
+                EnterTransition.None
+            }
+            val bottomChromeExit = if (motionEnabled) {
+                slideOutVertically(CinematicTokens.tabExitTween()) { it } +
+                    fadeOut(CinematicTokens.tabExitTween())
+            } else {
+                ExitTransition.None
+            }
             CompositionLocalProvider(LocalNavigator provides navigator) {
                 Scaffold(
                     startBar = {
@@ -219,42 +234,46 @@ object HomeScreen : Screen() {
                     ) {
                         Column(Modifier.fillMaxSize()) {
                             Box(Modifier.weight(1f)) {
-                                eu.kanade.presentation.theme.CinematicTabContent(tabNavigator, transition = destination)
+                                CompositionLocalProvider(
+                                    eu.kanade.presentation.theme.LocalFloatingPillPadding provides floatingPillPadding,
+                                ) {
+                                    eu.kanade.presentation.theme.CinematicTabContent(tabNavigator, transition = destination)
+                                }
+
+                                if (!useNavigationRail) {
+                                    androidx.compose.animation.AnimatedVisibility(
+                                        visible = bottomNavVisible,
+                                        enter = bottomChromeEnter,
+                                        exit = bottomChromeExit,
+                                        modifier = Modifier
+                                            .align(Alignment.BottomCenter)
+                                            .padding(bottom = 12.dp)
+                                            .wrapContentSize(),
+                                    ) {
+                                        MediaSelector(mode, switchTo, transition = media)
+                                    }
+                                }
                             }
 
                             if (!useNavigationRail) {
-                                val bottomNavVisible by HomeScreen.bottomNavVisible.collectAsState()
                                 AnimatedVisibility(
                                     visible = bottomNavVisible,
-                                    enter = if (motionEnabled) {
-                                        slideInVertically(CinematicTokens.tabEnterTween()) { it } +
-                                            fadeIn(CinematicTokens.tabEnterTween())
-                                    } else {
-                                        EnterTransition.None
-                                    },
-                                    exit = if (motionEnabled) {
-                                        slideOutVertically(CinematicTokens.tabExitTween()) { it } +
-                                            fadeOut(CinematicTokens.tabExitTween())
-                                    } else {
-                                        ExitTransition.None
-                                    },
+                                    enter = bottomChromeEnter,
+                                    exit = bottomChromeExit,
                                     modifier = Modifier.fillMaxWidth(),
                                 ) {
-                                    Column {
-                                        MediaSelector(mode, switchTo, transition = media)
-                                        YakusokuNavigationBar(
-                                            tabs = tabs,
-                                            media = media,
-                                            currentTab = tabNavigator.current,
-                                            onSelectTab = { tab ->
-                                                if (tabNavigator.current::class != tab::class) {
-                                                    tabNavigator.current = tab
-                                                } else {
-                                                    scope.launch { tab.onReselect(navigator) }
-                                                }
-                                            },
-                                        )
-                                    }
+                                    YakusokuNavigationBar(
+                                        tabs = tabs,
+                                        media = media,
+                                        currentTab = tabNavigator.current,
+                                        onSelectTab = { tab ->
+                                            if (tabNavigator.current::class != tab::class) {
+                                                tabNavigator.current = tab
+                                            } else {
+                                                scope.launch { tab.onReselect(navigator) }
+                                            }
+                                        },
+                                    )
                                 }
                             }
                         }
@@ -379,9 +398,15 @@ object HomeScreen : Screen() {
             transitionSpec = { if (motion) CinematicTokens.mediumTween() else snap() },
             label = "mediaIndicator",
         ) { if (it == MediaMode.ANIME) 0f else 1f }
+        val elevation = if (vertical) 2.dp else 8.dp
+        val surfaceColor = if (vertical) {
+            CinematicTokens.SurfaceContainerHigh
+        } else {
+            CinematicTokens.SurfaceContainerHigh.copy(alpha = 0.94f)
+        }
         val track = Modifier
-            .shadow(2.dp, CircleShape)
-            .background(CinematicTokens.SurfaceContainerHigh, CircleShape)
+            .shadow(elevation, CircleShape)
+            .background(surfaceColor, CircleShape)
             .border(1.dp, CinematicTokens.Divider, CircleShape)
             .selectableGroup()
             .drawBehind {
@@ -435,7 +460,7 @@ object HomeScreen : Screen() {
                 MediaMode.entries.forEach { segment(it, it == mode, Modifier.weight(1f).fillMaxWidth()) }
             }
         } else {
-            Box(Modifier.fillMaxWidth().padding(horizontal = CinematicTokens.SpacingSmall), contentAlignment = Alignment.Center) {
+            Box(Modifier.wrapContentSize().padding(horizontal = CinematicTokens.SpacingSmall), contentAlignment = Alignment.Center) {
                 Row(Modifier.width(IntrinsicSize.Max).height(IntrinsicSize.Max).then(track)) {
                     MediaMode.entries.forEach { segment(it, it == mode, Modifier.weight(1f).fillMaxHeight()) }
                 }

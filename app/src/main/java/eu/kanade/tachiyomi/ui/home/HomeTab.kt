@@ -66,6 +66,7 @@ import eu.kanade.presentation.home.HomeLoadingSkeleton
 import eu.kanade.presentation.home.NewEpisodesSection
 import eu.kanade.presentation.home.PickedForYourTasteSection
 import eu.kanade.presentation.theme.CinematicTokens
+import eu.kanade.presentation.theme.LocalFloatingPillPadding
 import eu.kanade.presentation.util.Tab
 import eu.kanade.tachiyomi.ui.search.SearchTab
 import tachiyomi.i18n.aniyomi.AYMR
@@ -187,7 +188,7 @@ data object HomeTab : Tab {
                             verticalArrangement = Arrangement.spacedBy(24.dp),
                             contentPadding = PaddingValues(
                                 top = if (!hasFeaturedAnime) 72.dp else 0.dp,
-                                bottom = 24.dp,
+                                bottom = 24.dp + LocalFloatingPillPadding.current,
                             ),
                         ) {
                             // 1. Featured Hero (Edge-to-edge under header)

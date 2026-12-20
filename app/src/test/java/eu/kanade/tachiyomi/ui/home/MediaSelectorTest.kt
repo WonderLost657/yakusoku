@@ -4,8 +4,10 @@ import androidx.compose.animation.core.createChildTransition
 import androidx.compose.animation.core.updateTransition
 import eu.kanade.presentation.theme.MediaDestination
 import android.app.Application
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -46,7 +48,7 @@ class MediaSelectorTest {
         var scale by mutableFloatStateOf(1f)
         compose.setContent {
             CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, scale)) {
-                Box(Modifier.width(width).testTag("region")) {
+                Box(Modifier.width(width).testTag("region"), contentAlignment = Alignment.Center) {
                     HomeScreen.MediaSelector(MediaMode.MANGA, {})
                 }
             }
@@ -63,6 +65,36 @@ class MediaSelectorTest {
             assertTrue(left.left > bounds.left && right.right < bounds.right)
             if (font == 1f) assertTrue((right.right - left.left).value in 215f..241f)
         }
+    }
+
+    @Test
+    fun horizontalPillWrapsContentAndLetsSideTouchesPassThrough() {
+        var behindClicks = 0
+        compose.setContent {
+            Box(Modifier.width(400.dp)) {
+                Box(
+                    Modifier
+                        .matchParentSize()
+                        .testTag("behind")
+                        .clickable { behindClicks++ },
+                )
+                Box(Modifier.align(Alignment.BottomCenter)) {
+                    HomeScreen.MediaSelector(MediaMode.ANIME, {})
+                }
+            }
+        }
+        val behind = compose.onNodeWithTag("behind")
+        val behindBounds = behind.getUnclippedBoundsInRoot()
+        val animeBounds = compose.onNodeWithText("Anime").getUnclippedBoundsInRoot()
+        val mangaBounds = compose.onNodeWithText("Manga").getUnclippedBoundsInRoot()
+        assertTrue(animeBounds.left > behindBounds.left + 32.dp)
+        assertTrue(mangaBounds.right < behindBounds.right - 32.dp)
+        // Click left and right of the floating pill; both must reach the behind layer.
+        behind.performTouchInput {
+            click(androidx.compose.ui.geometry.Offset(8f, centerY))
+            click(androidx.compose.ui.geometry.Offset(width - 8f, centerY))
+        }
+        assertEquals(2, behindClicks)
     }
 
     @OptIn(androidx.compose.animation.core.ExperimentalTransitionApi::class)

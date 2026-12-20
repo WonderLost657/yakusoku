@@ -59,6 +59,7 @@ import eu.kanade.presentation.more.settings.screen.SettingsDataScreen
 import eu.kanade.presentation.more.settings.screen.SettingsReaderScreen
 import eu.kanade.presentation.more.settings.screen.account.SettingsAccountScreen
 import eu.kanade.presentation.theme.CinematicTokens
+import eu.kanade.presentation.theme.LocalFloatingPillPadding
 import eu.kanade.tachiyomi.ui.browse.anime.extension.ExtensionHubScreen
 import eu.kanade.tachiyomi.ui.history.manga.MangaReadingHistoryScreen
 import eu.kanade.tachiyomi.ui.setting.SettingsScreen
@@ -137,7 +138,7 @@ fun MoreScreen() {
                 style = CinematicTokens.ScreenHeadingStyle.copy(color = CinematicTokens.TextPrimary),
                 modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 12.dp),
             )
-            LazyColumn(contentPadding = PaddingValues(bottom = 24.dp)) {
+            LazyColumn(contentPadding = PaddingValues(bottom = 24.dp + LocalFloatingPillPadding.current)) {
                 item(key = "profile_summary") {
                     Row(
                         modifier = Modifier

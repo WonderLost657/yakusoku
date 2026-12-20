@@ -40,6 +40,7 @@ import eu.kanade.presentation.theme.CinematicEmptyState
 import eu.kanade.presentation.theme.CinematicFilterChip
 import eu.kanade.presentation.theme.CinematicShimmerBox
 import eu.kanade.presentation.theme.CinematicTokens
+import eu.kanade.presentation.theme.LocalFloatingPillPadding
 import eu.kanade.tachiyomi.ui.updates.manga.MangaUpdatesFilter
 import eu.kanade.tachiyomi.ui.updates.manga.MangaUpdatesItem
 import eu.kanade.tachiyomi.ui.updates.manga.MangaUpdatesScreenModel
@@ -75,6 +76,7 @@ fun MangaUpdateScreen(
     BackHandler(enabled = state.selectionMode, onBack = { onSelectAll(false) })
 
     val maxWidth = recommendedContentMaxWidth()
+    val floatingPillPadding = LocalFloatingPillPadding.current
 
     Scaffold(
         containerColor = CinematicTokens.Canvas,
@@ -85,7 +87,12 @@ fun MangaUpdateScreen(
                 onMultiMarkAsReadClicked = onMultiMarkAsReadClicked,
             )
         },
-        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+        snackbarHost = {
+            SnackbarHost(
+                hostState = snackbarHostState,
+                modifier = Modifier.padding(bottom = floatingPillPadding),
+            )
+        },
     ) { innerPadding ->
         val mergedPadding = innerPadding + contentPadding
         Box(
@@ -161,7 +168,7 @@ fun MangaUpdateScreen(
                                 FastScrollLazyColumn(
                                     modifier = Modifier.fillMaxSize(),
                                     contentPadding = PaddingValues(
-                                        bottom = mergedPadding.calculateBottomPadding() + 24.dp,
+                                        bottom = mergedPadding.calculateBottomPadding() + 24.dp + floatingPillPadding,
                                     ),
                                 ) {
                                     mangaUpdatesLastUpdatedItem(lastUpdated)

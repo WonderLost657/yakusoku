@@ -35,6 +35,7 @@ import eu.kanade.presentation.library.anime.AnimeLibraryContent
 import eu.kanade.presentation.library.anime.AnimeLibraryLoadingSkeleton
 import eu.kanade.presentation.library.anime.AnimeLibrarySettingsDialog
 import eu.kanade.presentation.library.components.LibraryToolbar
+import eu.kanade.presentation.theme.LocalFloatingPillPadding
 import eu.kanade.presentation.util.Tab
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.data.library.anime.AnimeLibraryUpdateJob
@@ -110,6 +111,7 @@ data object AnimeLibraryTab : Tab {
 
         val defaultTitle = stringResource(MR.strings.label_library)
         val displayModeState = remember { screenModel.getDisplayMode() }
+        val floatingPillPadding = LocalFloatingPillPadding.current
 
         Scaffold(
             topBar = { scrollBehavior ->
@@ -174,7 +176,12 @@ data object AnimeLibraryTab : Tab {
                     isManga = false,
                 )
             },
-            snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+            snackbarHost = {
+                SnackbarHost(
+                    hostState = snackbarHostState,
+                    modifier = Modifier.padding(bottom = floatingPillPadding),
+                )
+            },
         ) { contentPadding ->
             when {
                 state.isLoading -> AnimeLibraryLoadingSkeleton(modifier = Modifier.padding(contentPadding))
@@ -189,7 +196,7 @@ data object AnimeLibraryTab : Tab {
                         categories = state.categories,
                         searchQuery = state.searchQuery,
                         selection = state.selection,
-                        contentPadding = contentPadding + PaddingValues(bottom = 24.dp),
+                        contentPadding = contentPadding + PaddingValues(bottom = 24.dp + floatingPillPadding),
                         currentPage = { screenModel.activeCategoryIndex },
                         hasActiveFilters = state.hasActiveFilters,
                         showPageTabs = state.showCategoryTabs || !state.searchQuery.isNullOrEmpty(),

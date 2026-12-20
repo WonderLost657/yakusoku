@@ -174,7 +174,10 @@ private fun CatalogueResults(model: MangaExploreModel, filter: CatalogueFilter) 
         media.isEmpty() -> Unit
         editorial -> {
             val picks = catalogueMatches(feed.allDistinct)
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(20.dp), contentPadding = PaddingValues(bottom = 32.dp)) {
+            LazyColumn(
+                verticalArrangement = Arrangement.spacedBy(20.dp),
+                contentPadding = PaddingValues(bottom = 32.dp + LocalFloatingPillPadding.current),
+            ) {
                 feed.featured?.let { item { CatalogueHero(it, open) } }
                 if (picks.isNotEmpty()) item { AnimeContentRail("Matches your taste", picks, open, showExplanation = true) }
                 listOf(
@@ -186,7 +189,17 @@ private fun CatalogueResults(model: MangaExploreModel, filter: CatalogueFilter) 
             }
         }
         else -> DiscoveryAdaptiveGrid(
-            rows.map { it.toMangaHomeItem() }, open, { model.load() }, loading, model.more && error == null,
+            rows.map { it.toMangaHomeItem() },
+            open,
+            { model.load() },
+            loading,
+            model.more && error == null,
+            contentPadding = PaddingValues(
+                start = CinematicTokens.OuterMarginPhone,
+                end = CinematicTokens.OuterMarginPhone,
+                top = 12.dp,
+                bottom = 24.dp + LocalFloatingPillPadding.current,
+            ),
         )
     }
 }

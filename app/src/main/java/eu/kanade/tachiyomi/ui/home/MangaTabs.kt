@@ -44,6 +44,7 @@ import eu.kanade.presentation.home.MangaNoOnlineSourceBanner
 import eu.kanade.presentation.home.MangaQuickAccessStrip
 import eu.kanade.presentation.home.MangaShowcaseRail
 import eu.kanade.presentation.theme.CinematicTokens
+import eu.kanade.presentation.theme.LocalFloatingPillPadding
 import eu.kanade.presentation.theme.cinematicMotionEnabled
 import eu.kanade.presentation.util.Tab
 import eu.kanade.tachiyomi.ui.browse.anime.extension.ExtensionHubScreen
@@ -167,7 +168,7 @@ internal data object MangaHomeTab : Tab {
                     verticalArrangement = Arrangement.spacedBy(24.dp),
                     contentPadding = PaddingValues(
                         top = if (!hasFeatured) 72.dp else 0.dp,
-                        bottom = 24.dp,
+                        bottom = 24.dp + LocalFloatingPillPadding.current,
                     ),
                 ) {
                     if (featuredItem == null) {

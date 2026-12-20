@@ -69,6 +69,7 @@ import eu.kanade.presentation.theme.CinematicEmptyState
 import eu.kanade.presentation.theme.CinematicErrorState
 import eu.kanade.presentation.theme.CinematicTextButton
 import eu.kanade.presentation.theme.CinematicTokens
+import eu.kanade.presentation.theme.LocalFloatingPillPadding
 import eu.kanade.presentation.theme.cinematicMotionEnabled
 import eu.kanade.presentation.util.Tab
 import eu.kanade.tachiyomi.R
@@ -203,7 +204,7 @@ data object DiscoveryTab : Tab {
                         isPersonalized = state.isPersonalized,
                     )
 
-                    val bottomDockPadding = 24.dp
+                    val bottomDockPadding = 24.dp + LocalFloatingPillPadding.current
                     val motionEnabled = cinematicMotionEnabled()
 
                     AnimatedContent(
@@ -271,6 +272,12 @@ data object DiscoveryTab : Tab {
                                             screenModel.onRecommendationItemDisplayed(item, index)
                                         }
                                     },
+                                    contentPadding = PaddingValues(
+                                        start = CinematicTokens.OuterMarginPhone,
+                                        end = CinematicTokens.OuterMarginPhone,
+                                        top = 16.dp,
+                                        bottom = bottomDockPadding,
+                                    ),
                                 )
                             }
                             else -> {

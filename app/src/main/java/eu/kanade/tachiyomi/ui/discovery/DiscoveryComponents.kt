@@ -261,6 +261,12 @@ fun ExploreEditorialFeed(
     onGenreClick: (String) -> Unit,
     modifier: Modifier = Modifier,
     onItemDisplayed: ((HomeMediaItem, Int) -> Unit)? = null,
+    contentPadding: PaddingValues = PaddingValues(
+        start = CinematicTokens.OuterMarginPhone,
+        end = CinematicTokens.OuterMarginPhone,
+        top = 16.dp,
+        bottom = 24.dp,
+    ),
 ) {
     val spotlightItem = spotlight ?: items.firstOrNull()
     val remainingItems = items.filter { it.id != spotlightItem?.id }
@@ -275,12 +281,7 @@ fun ExploreEditorialFeed(
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(
-            start = CinematicTokens.OuterMarginPhone,
-            end = CinematicTokens.OuterMarginPhone,
-            top = 16.dp,
-            bottom = 24.dp,
-        ),
+        contentPadding = contentPadding,
         verticalArrangement = Arrangement.spacedBy(28.dp),
     ) {
         // 1. Compact 16:9 Inset Editorial Spotlight
