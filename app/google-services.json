@@ -72,6 +72,14 @@
       },
       "oauth_client": [
         {
+          "client_id": "13473780593-t36mbkfs4gu2k0o1c9put4jekfna13vt.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "app.yakusoku.debug",
+            "certificate_hash": "5c84d2e43d6c734df9b421d35eed3362fdf5babe"
+          }
+        },
+        {
           "client_id": "13473780593-bp0itfp91cnsg1jg201g3klt52tudv04.apps.googleusercontent.com",
           "client_type": 3
         }
@@ -100,6 +108,14 @@
         }
       },
       "oauth_client": [
+        {
+          "client_id": "13473780593-dlj0maoqcsbps837dpfv7bf03nj4s4t8.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "app.yakusoku.dev",
+            "certificate_hash": "5c84d2e43d6c734df9b421d35eed3362fdf5babe"
+          }
+        },
         {
           "client_id": "13473780593-bp0itfp91cnsg1jg201g3klt52tudv04.apps.googleusercontent.com",
           "client_type": 3
