@@ -44,6 +44,7 @@ import eu.kanade.presentation.theme.cinematicCardAction
 import eu.kanade.presentation.theme.cinematicOutlinedTextFieldColors
 import eu.kanade.presentation.theme.cinematicSwitchColors
 import eu.kanade.tachiyomi.data.sync.SyncManager
+import eu.kanade.tachiyomi.data.sync.SyncResult
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.*
@@ -113,6 +114,14 @@ object SettingsAccountScreen : Screen() {
                     isSyncingNow = true
                     scope.launch {
                         syncManager.sync(force = true)
+                            .onSuccess { result ->
+                                when (result) {
+                                    SyncResult.Disabled -> context.toast("Library sync is disabled.")
+                                    SyncResult.GuestSkipped -> context.toast("Library sync requires an active Supabase session.")
+                                    is SyncResult.Failure -> context.toast(result.error.message ?: "Sync failed")
+                                    is SyncResult.Success -> Unit
+                                }
+                            }
                             .onFailure { e -> context.toast(e.message ?: "Sync failed") }
                         isSyncingNow = false
                     }

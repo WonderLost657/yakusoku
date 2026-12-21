@@ -140,8 +140,12 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
         if (packageName == processName) {
             eu.kanade.tachiyomi.data.accountsync.observeAccountSyncMutations(this, scope)
             scope.launch(Dispatchers.IO) {
-                eu.kanade.tachiyomi.data.feedback.FeedbackSyncJob.setup(this@App)
-                eu.kanade.tachiyomi.data.feedback.FeedbackSyncJob.enqueue(this@App)
+                runCatching {
+                    eu.kanade.tachiyomi.data.feedback.FeedbackSyncJob.setup(this@App)
+                    eu.kanade.tachiyomi.data.feedback.FeedbackSyncJob.enqueue(this@App)
+                }.onFailure {
+                    logcat(LogPriority.ERROR, it) { "Failed to schedule FeedbackSyncJob during startup" }
+                }
             }
         }
 
@@ -278,6 +282,8 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
         owner.lifecycle.coroutineScope.launch(Dispatchers.IO) {
             runCatching {
                 eu.kanade.tachiyomi.data.feedback.FeedbackSyncJob.enqueue(this@App)
+            }.onFailure {
+                logcat(LogPriority.ERROR, it) { "Failed to enqueue FeedbackSyncJob on foreground" }
             }
             runCatching {
                 eu.kanade.tachiyomi.data.contentsense.ContentEnrichmentWorker.enqueue(this@App)
@@ -287,6 +293,8 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
             }
             runCatching {
                 eu.kanade.tachiyomi.data.tastefusion.TasteFusionWorker.enqueue(this@App)
+            }.onFailure {
+                logcat(LogPriority.ERROR, it) { "Failed to enqueue TasteFusionWorker on foreground" }
             }
         }
     }

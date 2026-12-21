@@ -10,6 +10,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.*
+import logcat.LogPriority
+import tachiyomi.core.common.util.system.logcat
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -57,18 +59,31 @@ class FeedbackSyncEngine(
         val before = repository.state.value
         if (before.account == "guest") return@withLock true
         try {
-            val auth = session() ?: return@withLock false
+            val auth = session() ?: run {
+                logcat(LogPriority.WARN) { "Feedback sync skipped: no active Supabase session available" }
+                return@withLock false
+            }
             if (auth.account != before.account) return@withLock true
             val pending = before.document.records.values.filter { it.pending }.sortedBy { it.version }.take(200)
             val snapshot = before.document.snapshot.takeIf { before.document.snapshotPending }
-            if (!isAllowed(auth)) return@withLock false
+            if (!isAllowed(auth)) {
+                logcat(LogPriority.WARN) { "Feedback sync skipped: session is not allowed for current profile" }
+                return@withLock false
+            }
             val response = transport.exchange(auth.token,repository.deviceId,pending,snapshot)
-            if (!isAllowed(auth)) return@withLock false
+            if (!isAllowed(auth)) {
+                logcat(LogPriority.WARN) { "Feedback sync response dropped: session changed during upload" }
+                return@withLock false
+            }
             repository.applySync(auth.account,pending,snapshot,response)
             val after = repository.state.value
             after.account != auth.account || after.document.records.values.none { it.pending } && !after.document.snapshotPending
         } catch (e: CancellationException) { throw e }
-        catch (_: Exception) { repository.markSyncError(before.account); false }
+        catch (e: Exception) {
+            logcat(LogPriority.ERROR, e) { "Feedback sync failed: ${e.javaClass.simpleName}: ${e.message.orEmpty()}" }
+            repository.markSyncError(before.account)
+            false
+        }
     }
     companion object {
         fun account(state: AuthState): String? = when (state) {

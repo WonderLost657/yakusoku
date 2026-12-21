@@ -35,6 +35,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import eu.kanade.domain.auth.service.AuthManager
 import eu.kanade.presentation.more.settings.widget.PreferenceGroupHeader
 import eu.kanade.presentation.theme.CinematicPrimaryButton
 import eu.kanade.presentation.theme.CinematicTextButton
@@ -58,6 +59,8 @@ internal fun AccountJournalSection() {
     val preferences = remember { Injekt.get<AccountSyncPreferences>() }
     val policy = remember { Injekt.get<FirebaseAccountSyncPolicy>() }
     val journal = remember { Injekt.get<AccountSyncCoordinator>() }
+    val authManager = remember { Injekt.get<AuthManager>() }
+    val authState by authManager.state.collectAsState()
     val status by journal.status.collectAsState()
     val enabled by preferences.enabled.changes().collectAsState(preferences.enabled.get())
     val history by preferences.history.changes().collectAsState(preferences.history.get())
@@ -65,10 +68,12 @@ internal fun AccountJournalSection() {
     val unmetered by preferences.unmetered.changes().collectAsState(preferences.unmetered.get())
     val upload by preferences.lastUpload.changes().collectAsState(preferences.lastUpload.get())
     val download by preferences.lastDownload.changes().collectAsState(preferences.lastDownload.get())
+    val persistedError by preferences.lastError.changes().collectAsState(preferences.lastError.get())
     var confirmation by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     val deleting = status.deleting || status.pendingErases > 0
-    val available = policy.available()
+    val available = remember(authState, policy) { policy.available() }
+    val errorDetail = status.lastError?.takeIf { it.isNotBlank() } ?: persistedError.takeIf { it.isNotBlank() }
     val summary = when {
         !available -> "Open this account’s local profile to use synchronization."
         status.deleting -> "Deleting synchronized cloud copies."
@@ -81,6 +86,7 @@ internal fun AccountJournalSection() {
         status.failure == AccountSyncFailure.PERMISSION -> "The server denied access to synchronization."
         status.failure == AccountSyncFailure.RETRYABLE -> "Server or network unavailable. Changes are queued."
         status.failure == AccountSyncFailure.INCOMPATIBLE -> "Synchronization needs a compatible server and app version."
+        errorDetail != null -> "Last synchronization failed."
         status.conflicts != 0 -> "${status.conflicts} changes conflicted with newer cloud records."
         download != 0L -> "Synchronization ready"
         else -> "Waiting for first synchronization"
@@ -90,7 +96,8 @@ internal fun AccountJournalSection() {
         status.failedErases > 0 ||
             status.failure == AccountSyncFailure.AUTHENTICATION ||
             status.failure == AccountSyncFailure.PERMISSION ||
-            status.failure == AccountSyncFailure.INCOMPATIBLE -> Icons.Outlined.ErrorOutline to CinematicTokens.Error
+            status.failure == AccountSyncFailure.INCOMPATIBLE ||
+            (enabled && status.failure == null && errorDetail != null) -> Icons.Outlined.ErrorOutline to CinematicTokens.Error
         status.failure == AccountSyncFailure.RETRYABLE ||
             status.conflicts != 0 ||
             status.isRestoring ||
@@ -112,7 +119,16 @@ internal fun AccountJournalSection() {
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Icon(statusIcon, contentDescription = null, tint = statusTint, modifier = Modifier.size(20.dp))
-            Text(summary, color = CinematicTokens.TextPrimary, style = CinematicTokens.BodyMediumStyle, modifier = Modifier.weight(1f))
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(summary, color = CinematicTokens.TextPrimary, style = CinematicTokens.BodyMediumStyle)
+                if (available && enabled && status.active == null && !deleting && errorDetail != null) {
+                    Text(
+                        text = errorDetail,
+                        color = CinematicTokens.Error,
+                        style = CinematicTokens.BodySmallStyle,
+                    )
+                }
+            }
         }
         SettingsRowDivider()
         JournalSwitch("Sync library, progress and settings", "Portable library entries, categories, progress and settings.", enabled, available && !deleting && status.failedErases == 0L) { checked ->
@@ -156,7 +172,7 @@ internal fun AccountJournalSection() {
             JournalDetail("Queued changes", status.pending.toString())
             JournalDetail("Cloud storage", "Usage information unavailable")
             Text(
-                text = "Synchronized records stay separate from locally reconstructed statistics and taste profiles.",
+                text = "Feedback reactions and taste profiles stay local for Firebase accounts and are not uploaded to Supabase.",
                 color = CinematicTokens.TextSecondary,
                 style = CinematicTokens.BodySmallStyle,
                 modifier = Modifier.padding(top = 2.dp),
@@ -164,7 +180,7 @@ internal fun AccountJournalSection() {
             CinematicPrimaryButton(
                 text = "Sync now",
                 icon = Icons.Outlined.Sync,
-                onClick = { AccountSyncWorker.enqueue(context) },
+                onClick = { AccountSyncWorker.enqueue(context, replace = true) },
                 enabled = available && enabled && status.active == null && !deleting,
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -211,7 +227,7 @@ internal fun AccountJournalSection() {
                         else -> preferences.enabled.set(true)
                     }
                     AccountSyncWorker.configure(context)
-                    AccountSyncWorker.enqueue(context)
+                    AccountSyncWorker.enqueue(context, replace = true)
                 }
             },
             isDestructive = isErase,

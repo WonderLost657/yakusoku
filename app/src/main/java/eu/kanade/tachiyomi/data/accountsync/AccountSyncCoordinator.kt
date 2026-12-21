@@ -5,6 +5,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import logcat.LogPriority
+import tachiyomi.core.common.util.system.logcat
 import java.io.IOException
 
 internal enum class AccountSyncFailure {
@@ -21,6 +23,7 @@ internal data class AccountSyncRun(
     val pending: Long = 0,
     val conflicts: Int = 0,
     val failure: AccountSyncFailure? = null,
+    val lastError: String? = null,
 )
 
 internal interface AccountSyncPolicy {
@@ -30,6 +33,7 @@ internal interface AccountSyncPolicy {
     suspend fun token(): String?
     fun lastUpload(epochMillis: Long)
     fun lastDownload(epochMillis: Long)
+    fun lastError(message: String) {}
 }
 
 internal class AccountSyncCoordinator(
@@ -89,6 +93,7 @@ internal class AccountSyncCoordinator(
                 if (allowed()) more = pull(category, allowed, changed) || more
                 store.retryProjection(category, allowed)
             }
+            policy.lastError("")
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -102,7 +107,14 @@ internal class AccountSyncCoordinator(
                 is IOException -> AccountSyncFailure.RETRYABLE
                 else -> AccountSyncFailure.INCOMPATIBLE
             }
-            mutableStatus.value = mutableStatus.value.copy(failure = failure)
+            val detail = when (e) {
+                is AccountSyncHttpException -> "HTTP ${e.status}"
+                is AccountSyncProtocolException -> e.message?.takeIf { it.isNotBlank() } ?: "Protocol error"
+                else -> "${e.javaClass.simpleName}${e.message?.takeIf { it.isNotBlank() }?.let { ": $it" }.orEmpty()}"
+            }
+            logcat(LogPriority.ERROR, e) { "Account sync failed ($failure): $detail" }
+            policy.lastError(detail)
+            mutableStatus.value = mutableStatus.value.copy(failure = failure, lastError = detail)
             more = failure == AccountSyncFailure.RETRYABLE
         } finally {
             mutableStatus.value = mutableStatus.value.copy(active = null, isRestoring = false, deleting = false)

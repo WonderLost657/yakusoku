@@ -108,6 +108,55 @@ class AccountSyncStoreTest {
         assertEquals(0L, store.pendingCount())
     }
 
+    @Test
+    fun coordinatorPersistsExactErrorAndClearsOnSuccess() = runBlocking {
+        var failWith: Exception? = AccountSyncHttpException(404)
+        var recordedError = "stale"
+        val policy = object : AccountSyncPolicy {
+            override val deviceId = "device-1"
+            override fun allowed(category: SyncCategory) = category == SyncCategory.SETTINGS
+            override fun mayErase() = false
+            override suspend fun token() = "token"
+            override fun lastUpload(epochMillis: Long) {}
+            override fun lastDownload(epochMillis: Long) {}
+            override fun lastError(message: String) {
+                recordedError = message
+            }
+        }
+        val transport = object : AccountSyncTransport {
+            override suspend fun push(token: String, request: AccountSyncPush): AccountSyncPushResult {
+                error("unexpected push")
+            }
+            override suspend fun pull(token: String, category: SyncCategory, revision: Long): AccountSyncPage {
+                failWith?.let { throw it }
+                return AccountSyncPage(1, emptyList(), revision, false)
+            }
+            override suspend fun state(token: String): AccountSyncRemoteState = error("unexpected state")
+            override suspend fun erase(token: String, request: AccountSyncErase): SyncAcknowledgement = error("unexpected erase")
+        }
+        val coordinator = AccountSyncCoordinator(transport, store, policy) {}
+
+        val retry404 = coordinator.synchronize()
+        assertEquals(false, retry404)
+        assertEquals(AccountSyncFailure.INCOMPATIBLE, coordinator.status.value.failure)
+        assertEquals("HTTP 404", coordinator.status.value.lastError)
+        assertEquals("HTTP 404", recordedError)
+
+        failWith = java.io.IOException("Unable to resolve host")
+        val retryIo = coordinator.synchronize()
+        assertEquals(true, retryIo)
+        assertEquals(AccountSyncFailure.RETRYABLE, coordinator.status.value.failure)
+        assertTrue(coordinator.status.value.lastError!!.contains("Unable to resolve host"))
+        assertTrue(recordedError.contains("Unable to resolve host"))
+
+        failWith = null
+        val retryOk = coordinator.synchronize()
+        assertEquals(false, retryOk)
+        assertEquals(null, coordinator.status.value.failure)
+        assertEquals(null, coordinator.status.value.lastError)
+        assertEquals("", recordedError)
+    }
+
     private suspend fun initialize() {
         store.applyPage(category, 0, AccountSyncPage(1, emptyList(), 0, false), allowed)
     }

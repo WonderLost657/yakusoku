@@ -90,6 +90,36 @@
     kotlinx.serialization.KSerializer serializer(...);
 }
 
+# Keep YTIE & TasteFusion serialization models used by sync projections and local persistence
+-keep,includedescriptorclasses class tachiyomi.domain.ytie.model.**$$serializer { *; }
+-keepclassmembers class tachiyomi.domain.ytie.model.** {
+    *** Companion;
+}
+-keepclasseswithmembers class tachiyomi.domain.ytie.model.** {
+    kotlinx.serialization.KSerializer serializer(...);
+}
+-keep,includedescriptorclasses class tachiyomi.domain.tastefusion.model.**$$serializer { *; }
+-keepclassmembers class tachiyomi.domain.tastefusion.model.** {
+    *** Companion;
+}
+-keepclasseswithmembers class tachiyomi.domain.tastefusion.model.** {
+    kotlinx.serialization.KSerializer serializer(...);
+}
+
+# Keep sync and taste workers instantiated reflectively by WorkManager
+-keep class eu.kanade.tachiyomi.data.accountsync.AccountSyncWorker {
+    public <init>(android.content.Context, androidx.work.WorkerParameters);
+}
+-keep class eu.kanade.tachiyomi.data.feedback.FeedbackSyncJob {
+    public <init>(android.content.Context, androidx.work.WorkerParameters);
+}
+-keep class eu.kanade.tachiyomi.data.sync.SyncJob {
+    public <init>(android.content.Context, androidx.work.WorkerParameters);
+}
+-keep class eu.kanade.tachiyomi.data.tastefusion.TasteFusionWorker {
+    public <init>(android.content.Context, androidx.work.WorkerParameters);
+}
+
 -keep class kotlinx.serialization.**
 -keepclassmembers class kotlinx.serialization.** {
     <methods>;

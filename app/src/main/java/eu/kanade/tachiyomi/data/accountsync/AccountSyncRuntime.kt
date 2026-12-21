@@ -20,8 +20,11 @@ import eu.kanade.tachiyomi.data.profile.LocalProfileStore
 import eu.kanade.tachiyomi.data.ytie.YtieBehaviouralEngine
 import eu.kanade.tachiyomi.data.profile.localPrincipal
 import eu.kanade.tachiyomi.util.system.workManager
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.tasks.await
+import logcat.LogPriority
 import tachiyomi.core.common.preference.PreferenceStore
+import tachiyomi.core.common.util.system.logcat
 import tachiyomi.mi.data.AnimeDatabase
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
@@ -34,6 +37,7 @@ internal class AccountSyncPreferences(private val store: PreferenceStore) {
     val timeline = store.getBoolean("account_sync_timeline", false)
     val lastUpload = store.getLong("account_sync_last_upload", 0)
     val lastDownload = store.getLong("account_sync_last_download", 0)
+    val lastError = store.getString("account_sync_last_error", "")
 }
 
 internal class FirebaseAccountSyncPolicy(
@@ -70,13 +74,22 @@ internal class FirebaseAccountSyncPolicy(
         if (!available()) return null
         val before = auth.state.value as? AuthState.FirebaseAuthenticated ?: return null
         val user = FirebaseAuthService.getCurrentFirebaseUser()?.takeIf { it.uid == before.user.id } ?: return null
-        val token = user.getIdToken(false).await().token
+        val token = try {
+            user.getIdToken(false).await().token
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            logcat(LogPriority.ERROR, e) { "Account sync Firebase ID token fetch failed: ${e.javaClass.simpleName}" }
+            throw e
+        }
         return token.takeIf { auth.state.value == before && available() }
     }
 
     override fun lastUpload(epochMillis: Long) = preferences.lastUpload.set(epochMillis)
 
     override fun lastDownload(epochMillis: Long) = preferences.lastDownload.set(epochMillis)
+
+    override fun lastError(message: String) = preferences.lastError.set(message)
 }
 
 internal class AndroidAccountSyncProjection(
@@ -116,10 +129,20 @@ internal class AndroidAccountSyncProjection(
 
 internal class AccountSyncWorker(context: Context, parameters: WorkerParameters) : CoroutineWorker(context, parameters) {
     override suspend fun doWork(): Result {
-        if (!Injekt.get<FirebaseAccountSyncPolicy>().available()) return Result.success()
-        if (Injekt.get<YtieBehaviouralEngine>().hasActivePlayback()) return Result.retry()
+        if (!Injekt.get<FirebaseAccountSyncPolicy>().available()) {
+            logcat(LogPriority.WARN) { "AccountSyncWorker skipped: account sync unavailable for current profile/auth state" }
+            return Result.success()
+        }
+        if (Injekt.get<YtieBehaviouralEngine>().hasActivePlayback()) {
+            logcat(LogPriority.INFO) { "AccountSyncWorker deferred: active playback in progress" }
+            return Result.retry()
+        }
         val sync = Injekt.get<AccountSyncCoordinator>()
-        return if (sync.synchronize()) Result.retry() else Result.success()
+        val shouldRetry = sync.synchronize()
+        if (shouldRetry) {
+            logcat(LogPriority.WARN) { "AccountSyncWorker scheduling retry (failure=${sync.status.value.failure}, error=${sync.status.value.lastError})" }
+        }
+        return if (shouldRetry) Result.retry() else Result.success()
     }
 
     companion object {
@@ -144,14 +167,18 @@ internal class AccountSyncWorker(context: Context, parameters: WorkerParameters)
             workManager.enqueueUniquePeriodicWork(PERIODIC, ExistingPeriodicWorkPolicy.UPDATE, work)
         }
 
-        fun enqueue(context: Context) {
+        fun enqueue(context: Context, replace: Boolean = false) {
             val options = Injekt.get<AccountSyncPreferences>()
             if (!options.enabled.get() || !Injekt.get<FirebaseAccountSyncPolicy>().available()) return
             val work = OneTimeWorkRequestBuilder<AccountSyncWorker>()
                 .setConstraints(constraints(options))
                 .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
                 .build()
-            context.workManager.enqueueUniqueWork(IMMEDIATE, ExistingWorkPolicy.KEEP, work)
+            context.workManager.enqueueUniqueWork(
+                IMMEDIATE,
+                if (replace) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.KEEP,
+                work,
+            )
         }
 
         fun enqueueErase(context: Context) {
