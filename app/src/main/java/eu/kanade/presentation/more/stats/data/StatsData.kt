@@ -35,6 +35,7 @@ sealed interface StatsData {
         val formattedReadDuration: String = "",
         val completionPercent: Int = 0,
         val completionFraction: Float = 0f,
+        val inProgressMangaCount: Int = 0,
     ) : StatsData
 
     @Immutable
@@ -65,7 +66,6 @@ sealed interface StatsData {
     data class Chapters(
         val totalChapterCount: Int,
         val readChapterCount: Int,
-        val downloadCount: Int,
         val formattedReadCount: String = readChapterCount.toString(),
         val formattedTotalCount: String = totalChapterCount.toString(),
     ) : StatsData
@@ -74,7 +74,6 @@ sealed interface StatsData {
     data class Episodes(
         val totalEpisodeCount: Int,
         val readEpisodeCount: Int,
-        val downloadCount: Int,
         val formattedSeenCount: String = readEpisodeCount.toString(),
         val formattedTotalCount: String = totalEpisodeCount.toString(),
     ) : StatsData

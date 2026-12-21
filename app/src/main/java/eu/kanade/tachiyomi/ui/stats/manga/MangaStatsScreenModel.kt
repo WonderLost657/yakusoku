@@ -9,7 +9,6 @@ import eu.kanade.core.util.fastCountNot
 import eu.kanade.core.util.fastFilterNot
 import eu.kanade.presentation.more.stats.StatsScreenState
 import eu.kanade.presentation.more.stats.data.StatsData
-import eu.kanade.tachiyomi.data.download.manga.MangaDownloadManager
 import eu.kanade.tachiyomi.data.track.MangaTracker
 import eu.kanade.tachiyomi.data.track.TrackerManager
 import eu.kanade.tachiyomi.source.model.SManga
@@ -34,7 +33,6 @@ import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 
 class MangaStatsScreenModel(
-    private val downloadManager: MangaDownloadManager = Injekt.get(),
     private val getLibraryManga: GetLibraryManga = Injekt.get(),
     private val getTotalReadDuration: GetTotalReadDuration = Injekt.get(),
     private val getTracks: GetMangaTracks = Injekt.get(),
@@ -53,7 +51,6 @@ class MangaStatsScreenModel(
 
             val mangaTrackMap = getMangaTrackMap(distinctLibraryManga)
             val totalReadDuration = getTotalReadDuration.await()
-            val downloadCount = downloadManager.getDownloadCount()
             val trackerCount = loggedInTrackers.size
 
             val result = withContext(defaultDispatcher) {
@@ -62,7 +59,6 @@ class MangaStatsScreenModel(
                     distinctLibraryManga = distinctLibraryManga,
                     mangaTrackMap = mangaTrackMap,
                     totalReadDuration = totalReadDuration,
-                    downloadCount = downloadCount,
                     loggedInTrackerCount = trackerCount,
                 )
             }
@@ -76,7 +72,6 @@ class MangaStatsScreenModel(
         distinctLibraryManga: List<LibraryManga>,
         mangaTrackMap: Map<Long, List<MangaTrack>>,
         totalReadDuration: Long,
-        downloadCount: Int,
         loggedInTrackerCount: Int,
     ): StatsScreenState.SuccessManga {
         val scoredMangaTrackerMap = getScoredMangaTrackMap(mangaTrackMap)
@@ -112,6 +107,7 @@ class MangaStatsScreenModel(
             },
             completionPercent = completionPercent,
             completionFraction = completionFraction,
+            inProgressMangaCount = inProgressCount,
         )
 
         val titlesStatData = StatsData.MangaTitles(
@@ -123,7 +119,6 @@ class MangaStatsScreenModel(
         val chaptersStatData = StatsData.Chapters(
             totalChapterCount = totalChapters,
             readChapterCount = readChapters,
-            downloadCount = downloadCount,
             formattedReadCount = StatsCalculator.formatCount(readChapters),
             formattedTotalCount = StatsCalculator.formatCount(totalChapters),
         )
@@ -142,18 +137,12 @@ class MangaStatsScreenModel(
             notStarted = notStartedCount,
         )
 
-        val topGenres = StatsCalculator.computeTopGenres(
-            genreLists = distinctLibraryManga.map { it.manga.genre },
-            limit = 6,
-        )
-
         return StatsScreenState.SuccessManga(
             overview = overviewStatData,
             titles = titlesStatData,
             chapters = chaptersStatData,
             trackers = trackersStatData,
             breakdown = breakdown,
-            topGenres = topGenres,
         )
     }
 

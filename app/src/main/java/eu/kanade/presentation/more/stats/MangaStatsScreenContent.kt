@@ -6,11 +6,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.CollectionsBookmark
-import androidx.compose.material.icons.outlined.DownloadDone
-import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.outlined.StarOutline
+import androidx.compose.material.icons.outlined.Timelapse
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -20,7 +20,6 @@ import eu.kanade.presentation.more.stats.components.StatsEmptyStateCard
 import eu.kanade.presentation.more.stats.components.StatsHeroCard
 import eu.kanade.presentation.more.stats.components.StatsKpiItem
 import eu.kanade.presentation.more.stats.components.StatsSubMetric
-import eu.kanade.presentation.more.stats.components.StatsTopGenresCard
 import eu.kanade.presentation.more.stats.components.StatsTrackingCard
 
 @Composable
@@ -40,7 +39,7 @@ fun MangaStatsScreenContent(
             item(key = "manga_empty", contentType = "empty") {
                 StatsEmptyStateCard(
                     title = "No manga stats yet",
-                    message = "Add manga to your library and read chapters to see reading volume, completion progress, top genres, and tracking insights here.",
+                    message = "Add manga to your library and read chapters to see reading volume, completion progress, and tracking insights here.",
                     icon = Icons.AutoMirrored.Outlined.MenuBook,
                 )
             }
@@ -99,9 +98,9 @@ fun MangaStatsScreenContent(
                         label = "Completed",
                     ),
                     StatsKpiItem(
-                        icon = Icons.Outlined.DownloadDone,
-                        value = state.chapters.downloadCount.toString(),
-                        label = "Downloaded",
+                        icon = Icons.Outlined.Timelapse,
+                        value = state.overview.inProgressMangaCount.toString(),
+                        label = "In Progress",
                     ),
                     StatsKpiItem(
                         icon = Icons.Outlined.StarOutline,
@@ -120,14 +119,7 @@ fun MangaStatsScreenContent(
                 progressFraction = state.overview.completionFraction,
                 progressPercent = state.overview.completionPercent,
                 buckets = state.breakdown,
-                downloadedCountText = state.chapters.downloadCount.toString(),
             )
-        }
-
-        if (state.topGenres.isNotEmpty()) {
-            item(key = "manga_genres", contentType = "genres") {
-                StatsTopGenresCard(genres = state.topGenres)
-            }
         }
 
         if (state.trackers.trackedTitleCount > 0) {

@@ -27,8 +27,6 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AutoGraph
-import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -52,7 +50,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import eu.kanade.presentation.more.stats.data.StatsData
 import eu.kanade.presentation.theme.CinematicTokens
-import eu.kanade.presentation.theme.cinematicAction
 import eu.kanade.presentation.theme.cinematicMotionEnabled
 import kotlinx.collections.immutable.ImmutableList
 
@@ -356,7 +353,6 @@ fun StatsBreakdownCard(
     progressFraction: Float,
     progressPercent: Int,
     buckets: ImmutableList<StatsData.BreakdownBucket>,
-    downloadedCountText: String?,
     modifier: Modifier = Modifier,
 ) {
     val motionEnabled = cinematicMotionEnabled()
@@ -448,14 +444,9 @@ fun StatsBreakdownCard(
                         }
                     }
 
-                    // Compact 2-column legend (including Downloaded when available)
-                    val legendItems = buildList {
-                        buckets.forEach { bucket ->
-                            add(Triple(bucketColor(bucket.kind), bucket.label, bucket.count.toString()))
-                        }
-                        if (downloadedCountText != null) {
-                            add(Triple(CinematicTokens.Success, "Downloaded", downloadedCountText))
-                        }
+                    // Compact 2-column legend
+                    val legendItems = buckets.map { bucket ->
+                        Triple(bucketColor(bucket.kind), bucket.label, bucket.count.toString())
                     }
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         legendItems.chunked(2).forEach { pair ->
@@ -694,72 +685,6 @@ fun StatsTrackingCard(
                     }
                 }
             }
-        }
-    }
-}
-
-/**
- * Refined action link row (e.g., to open detailed Viewing Intelligence analytics).
- */
-@Composable
-fun StatsActionRow(
-    title: String,
-    subtitle: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Surface(
-        modifier = modifier
-            .fillMaxWidth()
-            .heightIn(min = CinematicTokens.SettingsRowMinHeight)
-            .clip(CinematicTokens.ShapeGroupedSurface)
-            .cinematicAction(onClick = onClick),
-        color = CinematicTokens.Surface,
-        shape = CinematicTokens.ShapeGroupedSurface,
-        border = BorderStroke(1.dp, CinematicTokens.Divider),
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(CinematicTokens.CompactIconSurface)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(CinematicTokens.ElevatedGraphite),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.AutoGraph,
-                    contentDescription = null,
-                    tint = CinematicTokens.AccentGold,
-                    modifier = Modifier.size(CinematicTokens.CompactIcon),
-                )
-            }
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    text = title,
-                    style = CinematicTokens.AnimeTitleSmallStyle.copy(fontWeight = FontWeight.SemiBold),
-                    color = CinematicTokens.TextPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    text = subtitle,
-                    style = CinematicTokens.MetadataStyle,
-                    color = CinematicTokens.TextSecondary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            Icon(
-                imageVector = Icons.Outlined.ChevronRight,
-                contentDescription = null,
-                tint = CinematicTokens.TextSecondary,
-            )
         }
     }
 }

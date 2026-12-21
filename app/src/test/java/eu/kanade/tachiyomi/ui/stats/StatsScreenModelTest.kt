@@ -3,8 +3,6 @@ package eu.kanade.tachiyomi.ui.stats
 import eu.kanade.presentation.more.stats.StatsScreenState
 import eu.kanade.presentation.more.stats.data.StatsData
 import eu.kanade.tachiyomi.animesource.model.SAnime
-import eu.kanade.tachiyomi.data.download.anime.AnimeDownloadManager
-import eu.kanade.tachiyomi.data.download.manga.MangaDownloadManager
 import eu.kanade.tachiyomi.data.track.AnimeTracker
 import eu.kanade.tachiyomi.data.track.BaseTracker
 import eu.kanade.tachiyomi.data.track.MangaTracker
@@ -139,7 +137,6 @@ class StatsScreenModelTest {
     fun `AnimeStatsScreenModel handles empty library gracefully`() = runTest(testDispatcher) {
         val prefs = mockPreferences()
         val model = AnimeStatsScreenModel(
-            downloadManager = mockk { every { getDownloadCount() } returns 0 },
             getAnimelibAnime = mockk { coEvery { await() } returns emptyList() },
             getEpisodesByAnimeId = mockk { coEvery { await(any()) } returns emptyList() },
             getTracks = mockk { coEvery { await(any()) } returns emptyList() },
@@ -243,7 +240,6 @@ class StatsScreenModelTest {
         }
 
         val model = AnimeStatsScreenModel(
-            downloadManager = mockk { every { getDownloadCount() } returns 7 },
             getAnimelibAnime = mockk { coEvery { await() } returns listOf(completedAnime, inProgressAnime, notStartedAnime) },
             getEpisodesByAnimeId = getEpisodes,
             getTracks = getTracks,
@@ -262,9 +258,9 @@ class StatsScreenModelTest {
         assertEquals(80 * 60_000L, state.overview.totalSeenDuration)
         assertEquals("1h 20m", state.overview.formattedWatchDuration)
         assertEquals(3, state.episodes.readEpisodeCount)
+        assertEquals("3", state.episodes.formattedSeenCount)
         assertEquals(6, state.episodes.totalEpisodeCount)
         assertEquals(50, state.overview.completionPercent)
-        assertEquals(7, state.episodes.downloadCount)
         assertEquals(2, state.trackers.trackedTitleCount)
         assertEquals("8.50", state.trackers.formattedMeanScore)
         assertEquals(listOf("AniList"), state.trackers.trackerNames)
@@ -283,7 +279,6 @@ class StatsScreenModelTest {
     fun `MangaStatsScreenModel handles empty library gracefully without blank state`() = runTest(testDispatcher) {
         val prefs = mockPreferences()
         val model = MangaStatsScreenModel(
-            downloadManager = mockk { every { getDownloadCount() } returns 0 },
             getLibraryManga = mockk { coEvery { await() } returns emptyList() },
             getTotalReadDuration = mockk { coEvery { await() } returns 0L },
             getTracks = mockk { coEvery { await(any()) } returns emptyList() },
@@ -297,6 +292,7 @@ class StatsScreenModelTest {
 
         val state = model.state.value as StatsScreenState.SuccessManga
         assertTrue(state.isEmpty)
+        assertEquals(0, state.overview.inProgressMangaCount)
         assertEquals("0", state.chapters.formattedReadCount)
         assertEquals("", state.overview.formattedReadDuration)
         assertEquals("—", state.trackers.formattedMeanScore)
@@ -373,7 +369,6 @@ class StatsScreenModelTest {
         }
 
         val model = MangaStatsScreenModel(
-            downloadManager = mockk { every { getDownloadCount() } returns 15 },
             getLibraryManga = mockk { coEvery { await() } returns listOf(completedManga, inProgressManga, unreadManga) },
             getTotalReadDuration = mockk { coEvery { await() } returns (2 * 24 + 5) * 60 * 60_000L },
             getTracks = getTracks,
@@ -389,16 +384,15 @@ class StatsScreenModelTest {
         assertFalse(state.isEmpty)
         assertEquals(3, state.overview.libraryMangaCount)
         assertEquals(1, state.overview.completedMangaCount)
+        assertEquals(1, state.overview.inProgressMangaCount)
         assertEquals("1,234", state.chapters.formattedReadCount)
         assertEquals("2,200", state.chapters.formattedTotalCount)
         assertEquals(56, state.overview.completionPercent)
         assertEquals("2d 5h", state.overview.formattedReadDuration)
-        assertEquals(15, state.chapters.downloadCount)
         assertEquals(2, state.trackers.trackedTitleCount)
         assertEquals("9.50", state.trackers.formattedMeanScore)
         assertEquals(listOf("MyAnimeList"), state.trackers.trackerNames)
-        assertEquals("Action", state.topGenres.first().name)
-        assertEquals(2, state.topGenres.first().count)
+        assertTrue(state.topGenres.isEmpty())
         assertEquals(1, state.breakdown.first { it.kind == StatsData.BreakdownKind.COMPLETED }.count)
         assertEquals(1, state.breakdown.first { it.kind == StatsData.BreakdownKind.IN_PROGRESS }.count)
         assertEquals(1, state.breakdown.first { it.kind == StatsData.BreakdownKind.NOT_STARTED }.count)

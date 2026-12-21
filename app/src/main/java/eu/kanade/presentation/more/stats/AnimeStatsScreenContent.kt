@@ -8,13 +8,12 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.CollectionsBookmark
-import androidx.compose.material.icons.outlined.DownloadDone
 import androidx.compose.material.icons.outlined.LiveTv
+import androidx.compose.material.icons.outlined.PlayCircle
 import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import eu.kanade.presentation.more.stats.components.StatsActionRow
 import eu.kanade.presentation.more.stats.components.StatsBentoGrid
 import eu.kanade.presentation.more.stats.components.StatsBreakdownCard
 import eu.kanade.presentation.more.stats.components.StatsEmptyStateCard
@@ -28,7 +27,6 @@ import eu.kanade.presentation.more.stats.components.StatsTrackingCard
 fun AnimeStatsScreenContent(
     state: StatsScreenState.SuccessAnime,
     paddingValues: PaddingValues,
-    onOpenDetailedAnalytics: (() -> Unit)? = null,
 ) {
     val statListState = rememberLazyListState()
 
@@ -45,15 +43,6 @@ fun AnimeStatsScreenContent(
                     message = "Add anime to your library and watch episodes to see watch time, completion progress, top genres, and tracking insights here.",
                     icon = Icons.Outlined.LiveTv,
                 )
-            }
-            if (onOpenDetailedAnalytics != null) {
-                item(key = "anime_detailed_analytics", contentType = "action") {
-                    StatsActionRow(
-                        title = "Detailed viewing analytics",
-                        subtitle = "Session cadence, playback habits, and exports",
-                        onClick = onOpenDetailedAnalytics,
-                    )
-                }
             }
             return@LazyColumn
         }
@@ -94,9 +83,9 @@ fun AnimeStatsScreenContent(
                         label = "Completed",
                     ),
                     StatsKpiItem(
-                        icon = Icons.Outlined.DownloadDone,
-                        value = state.episodes.downloadCount.toString(),
-                        label = "Downloaded",
+                        icon = Icons.Outlined.PlayCircle,
+                        value = state.episodes.formattedSeenCount,
+                        label = "Episodes Watched",
                     ),
                     StatsKpiItem(
                         icon = Icons.Outlined.StarOutline,
@@ -115,7 +104,6 @@ fun AnimeStatsScreenContent(
                 progressFraction = state.overview.completionFraction,
                 progressPercent = state.overview.completionPercent,
                 buckets = state.breakdown,
-                downloadedCountText = state.episodes.downloadCount.toString(),
             )
         }
 
@@ -128,16 +116,6 @@ fun AnimeStatsScreenContent(
         if (state.trackers.trackedTitleCount > 0) {
             item(key = "anime_tracking", contentType = "tracking") {
                 StatsTrackingCard(trackers = state.trackers)
-            }
-        }
-
-        if (onOpenDetailedAnalytics != null) {
-            item(key = "anime_detailed_analytics", contentType = "action") {
-                StatsActionRow(
-                    title = "Detailed viewing analytics",
-                    subtitle = "Session cadence, playback habits, and exports",
-                    onClick = onOpenDetailedAnalytics,
-                )
             }
         }
     }

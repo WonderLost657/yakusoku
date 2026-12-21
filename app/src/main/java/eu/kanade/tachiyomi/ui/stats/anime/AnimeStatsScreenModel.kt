@@ -10,7 +10,6 @@ import eu.kanade.core.util.fastFilterNot
 import eu.kanade.presentation.more.stats.StatsScreenState
 import eu.kanade.presentation.more.stats.data.StatsData
 import eu.kanade.tachiyomi.animesource.model.SAnime
-import eu.kanade.tachiyomi.data.download.anime.AnimeDownloadManager
 import eu.kanade.tachiyomi.data.track.AnimeTracker
 import eu.kanade.tachiyomi.data.track.TrackerManager
 import eu.kanade.tachiyomi.ui.stats.StatsCalculator
@@ -34,7 +33,6 @@ import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 
 class AnimeStatsScreenModel(
-    private val downloadManager: AnimeDownloadManager = Injekt.get(),
     private val getAnimelibAnime: GetLibraryAnime = Injekt.get(),
     private val getEpisodesByAnimeId: GetEpisodesByAnimeId = Injekt.get(),
     private val getTracks: GetAnimeTracks = Injekt.get(),
@@ -53,7 +51,6 @@ class AnimeStatsScreenModel(
 
             val animeTrackMap = getAnimeTrackMap(distinctLibraryAnime)
             val watchTimeMillis = getWatchTime(distinctLibraryAnime)
-            val downloadCount = downloadManager.getDownloadCount()
             val trackerCount = loggedInTrackers.size
 
             val result = withContext(defaultDispatcher) {
@@ -62,7 +59,6 @@ class AnimeStatsScreenModel(
                     distinctLibraryAnime = distinctLibraryAnime,
                     animeTrackMap = animeTrackMap,
                     watchTimeMillis = watchTimeMillis,
-                    downloadCount = downloadCount,
                     loggedInTrackerCount = trackerCount,
                 )
             }
@@ -76,7 +72,6 @@ class AnimeStatsScreenModel(
         distinctLibraryAnime: List<LibraryAnime>,
         animeTrackMap: Map<Long, List<AnimeTrack>>,
         watchTimeMillis: Long,
-        downloadCount: Int,
         loggedInTrackerCount: Int,
     ): StatsScreenState.SuccessAnime {
         val scoredAnimeTrackerMap = getScoredAnimeTrackMap(animeTrackMap)
@@ -119,7 +114,6 @@ class AnimeStatsScreenModel(
         val episodesStatData = StatsData.Episodes(
             totalEpisodeCount = totalEpisodes,
             readEpisodeCount = seenEpisodes,
-            downloadCount = downloadCount,
             formattedSeenCount = StatsCalculator.formatCount(seenEpisodes),
             formattedTotalCount = StatsCalculator.formatCount(totalEpisodes),
         )

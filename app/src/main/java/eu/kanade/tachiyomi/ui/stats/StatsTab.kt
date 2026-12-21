@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.ui.stats
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -92,11 +91,6 @@ data object StatsTab : Tab {
         val mangaState by mangaScreenModel.state.collectAsState()
 
         var selectedIsManga by rememberSaveable { mutableStateOf(false) }
-        var showDetailedAnalytics by rememberSaveable { mutableStateOf(false) }
-
-        BackHandler(enabled = showDetailedAnalytics) {
-            showDetailedAnalytics = false
-        }
 
         val motionEnabled = cinematicMotionEnabled()
         val maxWidth = recommendedContentMaxWidth()
@@ -109,98 +103,87 @@ data object StatsTab : Tab {
                     WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
                 ),
         ) {
-            if (showDetailedAnalytics && !selectedIsManga) {
-                ViewingIntelligenceContent(
-                    navigator = navigator,
-                    onExitRoot = { showDetailedAnalytics = false },
-                )
-            } else {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-                    Column(
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .then(if (maxWidth != Dp.Unspecified) Modifier.widthIn(max = maxWidth) else Modifier),
+                ) {
+                    Row(
                         modifier = Modifier
-                            .fillMaxSize()
-                            .then(if (maxWidth != Dp.Unspecified) Modifier.widthIn(max = maxWidth) else Modifier),
+                            .fillMaxWidth()
+                            .heightIn(min = 56.dp)
+                            .padding(horizontal = 4.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 56.dp)
-                                .padding(horizontal = 4.dp, vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
+                        IconButton(
+                            onClick = { navigator.pop() },
+                            modifier = Modifier.sizeIn(
+                                minWidth = CinematicTokens.ControlTouchTarget,
+                                minHeight = CinematicTokens.ControlTouchTarget,
+                            ),
                         ) {
-                            IconButton(
-                                onClick = { navigator.pop() },
-                                modifier = Modifier.sizeIn(
-                                    minWidth = CinematicTokens.ControlTouchTarget,
-                                    minHeight = CinematicTokens.ControlTouchTarget,
-                                ),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                                    contentDescription = "Back",
-                                    tint = CinematicTokens.TextPrimary,
-                                )
-                            }
-                            Text(
-                                text = "Statistics",
-                                style = CinematicTokens.ScreenHeadingStyle,
-                                color = CinematicTokens.TextPrimary,
-                                modifier = Modifier.padding(start = 4.dp),
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
+                                contentDescription = "Back",
+                                tint = CinematicTokens.TextPrimary,
                             )
                         }
-
-                        StatsMediaSwitcher(
-                            selectedIsManga = selectedIsManga,
-                            onSelect = { isManga ->
-                                selectedIsManga = isManga
-                                if (isManga) showDetailedAnalytics = false
-                            },
-                            modifier = Modifier.padding(
-                                start = CinematicTokens.OuterMarginPhone,
-                                end = CinematicTokens.OuterMarginPhone,
-                                top = 8.dp,
-                                bottom = 14.dp,
-                            ),
+                        Text(
+                            text = "Statistics",
+                            style = CinematicTokens.ScreenHeadingStyle,
+                            color = CinematicTokens.TextPrimary,
+                            modifier = Modifier.padding(start = 4.dp),
                         )
+                    }
 
-                        HorizontalDivider(color = CinematicTokens.Divider)
-
-                        val contentPadding = PaddingValues(
+                    StatsMediaSwitcher(
+                        selectedIsManga = selectedIsManga,
+                        onSelect = { selectedIsManga = it },
+                        modifier = Modifier.padding(
                             start = CinematicTokens.OuterMarginPhone,
                             end = CinematicTokens.OuterMarginPhone,
-                            top = 18.dp,
-                            bottom = 32.dp,
-                        )
+                            top = 8.dp,
+                            bottom = 14.dp,
+                        ),
+                    )
 
-                        AnimatedContent(
-                            targetState = selectedIsManga,
-                            transitionSpec = {
-                                if (motionEnabled) {
-                                    fadeIn(tween(CinematicTokens.DurationTabMs, easing = CinematicTokens.EasingDecelerate)) togetherWith
-                                        fadeOut(tween(CinematicTokens.DurationSelectionMs, easing = CinematicTokens.EasingAccelerate))
-                                } else {
-                                    EnterTransition.None togetherWith ExitTransition.None
-                                }
-                            },
-                            label = "statsMediaContent",
-                        ) { isManga ->
-                            if (isManga) {
-                                when (val current = mangaState) {
-                                    is StatsScreenState.SuccessManga -> MangaStatsScreenContent(
-                                        state = current,
-                                        paddingValues = contentPadding,
-                                    )
-                                    else -> StatsLoadingSkeleton(paddingValues = contentPadding)
-                                }
+                    HorizontalDivider(color = CinematicTokens.Divider)
+
+                    val contentPadding = PaddingValues(
+                        start = CinematicTokens.OuterMarginPhone,
+                        end = CinematicTokens.OuterMarginPhone,
+                        top = 18.dp,
+                        bottom = 32.dp,
+                    )
+
+                    AnimatedContent(
+                        targetState = selectedIsManga,
+                        transitionSpec = {
+                            if (motionEnabled) {
+                                fadeIn(tween(CinematicTokens.DurationTabMs, easing = CinematicTokens.EasingDecelerate)) togetherWith
+                                    fadeOut(tween(CinematicTokens.DurationSelectionMs, easing = CinematicTokens.EasingAccelerate))
                             } else {
-                                when (val current = animeState) {
-                                    is StatsScreenState.SuccessAnime -> AnimeStatsScreenContent(
-                                        state = current,
-                                        paddingValues = contentPadding,
-                                        onOpenDetailedAnalytics = { showDetailedAnalytics = true },
-                                    )
-                                    else -> StatsLoadingSkeleton(paddingValues = contentPadding)
-                                }
+                                EnterTransition.None togetherWith ExitTransition.None
+                            }
+                        },
+                        label = "statsMediaContent",
+                    ) { isManga ->
+                        if (isManga) {
+                            when (val current = mangaState) {
+                                is StatsScreenState.SuccessManga -> MangaStatsScreenContent(
+                                    state = current,
+                                    paddingValues = contentPadding,
+                                )
+                                else -> StatsLoadingSkeleton(paddingValues = contentPadding)
+                            }
+                        } else {
+                            when (val current = animeState) {
+                                is StatsScreenState.SuccessAnime -> AnimeStatsScreenContent(
+                                    state = current,
+                                    paddingValues = contentPadding,
+                                )
+                                else -> StatsLoadingSkeleton(paddingValues = contentPadding)
                             }
                         }
                     }
