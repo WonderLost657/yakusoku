@@ -300,10 +300,14 @@ class YtieMangaEndToEndTest {
         }
         compose.onNodeWithText("Recommended for you").assertIsDisplayed()
         assertTrue(fallback.all { it.explanation == null })
-        compose.onNodeWithText("Reading personalization is off").assertIsDisplayed()
-        compose.onNodeWithText("Reading personalization").assertIsOff()
-        compose.onNodeWithText("Cross-media preference transfer").assertIsNotEnabled()
+        compose.onNodeWithText("Manga Taste").assertIsDisplayed()
+        compose.onNodeWithText("Off").assertIsDisplayed()
+        compose.onNodeWithText("Learn from reading history").assertIsOff()
+        compose.onNodeWithText("Use anime taste for manga").assertIsNotEnabled()
         compose.onNodeWithText("Show personalized reasons").assertIsOn()
+        compose.onNodeWithText("Reading observations").assertDoesNotExist()
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Stored on this device only"))
+        compose.onNodeWithText("Stored on this device only").assertIsDisplayed()
     }
 
     @Test
@@ -355,16 +359,17 @@ class YtieMangaEndToEndTest {
         }
 
         compose.onNodeWithText("Recommended for you").assertIsDisplayed()
-        compose.onNodeWithText("Cross-media preference transfer").assertIsNotEnabled()
+        compose.onNodeWithText("Use anime taste for manga").assertIsNotEnabled()
 
-        compose.onNodeWithText("Reading personalization").performClick()
+        compose.onNodeWithText("Learn from reading history").performClick()
         compose.waitUntil(timeoutMillis = 15_000L) {
             shadowOf(Looper.getMainLooper()).idle()
             readingStore.prefs.reading().get() && model.isPersonalized && model.tasteMatches.isNotEmpty()
         }
 
         assertTrue(readingStore.prefs.reading().get())
-        compose.onNodeWithText("Cross-media preference transfer").assertIsEnabled()
+        compose.onNodeWithText("Active").assertIsDisplayed()
+        compose.onNodeWithText("Use anime taste for manga").assertIsEnabled()
         compose.onNodeWithText("Picked for your taste").assertIsDisplayed()
         assertEquals("Action Surge", model.tasteMatches.first().title)
         assertNotNull(model.tasteMatches.first().explanation)
@@ -545,6 +550,9 @@ class YtieMangaEndToEndTest {
                 }
             }
         }
+        // Diagnostics card starts collapsed by default.
+        compose.onNodeWithText("Reading observations").assertDoesNotExist()
+        compose.onNodeWithText("Details & Diagnostics").performClick()
         try {
             compose.waitUntil(timeoutMillis = 15_000L) {
                 shadowOf(Looper.getMainLooper()).idle()
@@ -593,7 +601,7 @@ class YtieMangaEndToEndTest {
         }
 
         // Toggle transfer ON via UI -> anime Mystery taste immediately ranks Locked Room Files first.
-        compose.onNodeWithText("Cross-media preference transfer").performClick()
+        compose.onNodeWithText("Use anime taste for manga").performClick()
         compose.waitUntil(timeoutMillis = 15_000L) {
             shadowOf(Looper.getMainLooper()).idle()
             readingStore.prefs.transfer().get() && model.isPersonalized && model.tasteMatches.firstOrNull()?.title == "Locked Room Files"
@@ -601,7 +609,7 @@ class YtieMangaEndToEndTest {
         assertEquals("Locked Room Files", model.tasteMatches.first().title)
 
         // Toggle transfer OFF via UI -> manga ranking immediately isolates again.
-        compose.onNodeWithText("Cross-media preference transfer").performClick()
+        compose.onNodeWithText("Use anime taste for manga").performClick()
         compose.waitUntil(timeoutMillis = 15_000L) {
             shadowOf(Looper.getMainLooper()).idle()
             !readingStore.prefs.transfer().get() && !model.isPersonalized
@@ -651,6 +659,7 @@ class YtieMangaEndToEndTest {
         compose.onNode(hasScrollAction()).performScrollToNode(hasText("Reset manga taste data"))
         compose.onNodeWithText("Reset manga taste data").performClick()
         compose.onNodeWithText("Reset manga taste data?").assertIsDisplayed()
+        compose.onNodeWithText("Anime taste data", substring = true).assertIsDisplayed()
         compose.onNodeWithText("Reset").performClick()
 
         compose.waitUntil(timeoutMillis = 15_000L) {

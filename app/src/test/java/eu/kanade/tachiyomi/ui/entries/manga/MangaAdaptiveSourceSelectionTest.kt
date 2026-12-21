@@ -826,6 +826,7 @@ class MangaAdaptiveSourceSelectionTest {
                 }
             }
         }
+        compose.onNodeWithText("Details & Diagnostics").performClick()
         compose.onNode(hasScrollAction()).performScrollToNode(hasText("Automatically select preferred manga source"))
         val expectedSubtitle =
             "Prefer compatible sources based on your successful reading history. Current preferred: MangaDex Ext (MangaDex)"
