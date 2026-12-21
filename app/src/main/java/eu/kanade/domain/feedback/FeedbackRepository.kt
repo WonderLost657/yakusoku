@@ -36,7 +36,7 @@ class FeedbackRepository(
         val key = account ?: "guest"
         if (key == state.value.account) return
         mutableState.value = FeedbackState(key, read(key))
-        if (key != "guest" && !key.startsWith("firebase_")) scheduleSync()
+        if (key != "guest") scheduleSync()
     }
     @Synchronized fun toggle(target: FeedbackTarget, selected: Reaction, expectedAccount: String = state.value.account) {
         require(target.isValid()) { "Feedback requires a verified or fully scoped content identity" }
@@ -48,7 +48,7 @@ class FeedbackRepository(
         val record = FeedbackRecord(target.key,target,reaction,version,deviceId,pending = true)
         persist(expectedAccount, doc.copy(clock = version, records = doc.records + (target.key to record)))
         onFeedbackToggled?.invoke(target, previous, reaction)
-        if (expectedAccount != "guest") scheduleSync()
+        if (expectedAccount != "guest" && !target.isManga) scheduleSync()
     }
     @Synchronized fun saveSnapshot(account: String, snapshot: TasteSnapshot) {
         if (state.value.account != account) return
@@ -96,7 +96,7 @@ class FeedbackRepository(
         persist(account,doc.copy(clock = clock,records = records,remoteModels = models,
             snapshot = snapshot,snapshotPending = snapshotPending))
     }
-    @Synchronized fun markSyncError(account: String) {
-        if (state.value.account == account) mutableState.value = state.value.copy(syncError = true)
+    @Synchronized fun markSyncError(account: String, error: String? = null) {
+        if (state.value.account == account) mutableState.value = state.value.copy(syncError = true, lastError = error)
     }
 }

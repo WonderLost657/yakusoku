@@ -141,7 +141,12 @@ data class FeedbackDocument(
     val remoteModels: Map<String,TasteSnapshot> = emptyMap(),
 )
 
-data class FeedbackState(val account: String = "guest", val document: FeedbackDocument = FeedbackDocument(), val syncError: Boolean = false)
+data class FeedbackState(
+    val account: String = "guest",
+    val document: FeedbackDocument = FeedbackDocument(),
+    val syncError: Boolean = false,
+    val lastError: String? = null,
+)
 
 @Serializable
 data class FeedbackSyncResponse(val records: List<FeedbackRecord> = emptyList(), val models: Map<String,TasteSnapshot> = emptyMap())

@@ -4,11 +4,14 @@ import eu.kanade.domain.feedback.*
 import eu.kanade.domain.auth.model.AuthState
 import eu.kanade.domain.auth.service.AuthManager
 import eu.kanade.domain.auth.service.AuthPreferences
+import com.google.firebase.firestore.FirebaseFirestoreException
+import eu.kanade.domain.auth.service.FirebaseAuthService
 import eu.kanade.tachiyomi.data.auth.SupabaseConfig
 import eu.kanade.tachiyomi.network.await
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.tasks.await
 import kotlinx.serialization.json.*
 import logcat.LogPriority
 import tachiyomi.core.common.util.system.logcat
@@ -46,11 +49,12 @@ class SupabaseFeedbackClient(client: OkHttpClient, private val authPreferences: 
     }
 }
 
-data class FeedbackSession(val account: String, val token: String)
+data class FeedbackSession(val account: String, val token: String, val provider: String = "supabase")
 
 class FeedbackSyncEngine(
     private val repository: FeedbackRepository,
     private val transport: FeedbackTransport,
+    private val firebaseTransport: FeedbackTransport? = null,
     private val isAllowed: (FeedbackSession) -> Boolean = { true },
     private val session: suspend () -> FeedbackSession?,
 ) {
@@ -60,28 +64,39 @@ class FeedbackSyncEngine(
         if (before.account == "guest") return@withLock true
         try {
             val auth = session() ?: run {
-                logcat(LogPriority.WARN) { "Feedback sync skipped: no active Supabase session available" }
+                logcat(LogPriority.WARN) { "Feedback sync skipped: no active session available" }
                 return@withLock false
             }
             if (auth.account != before.account) return@withLock true
-            val pending = before.document.records.values.filter { it.pending }.sortedBy { it.version }.take(200)
+            val pending = before.document.records.values
+                .filter { it.pending && !it.target.isManga && !it.targetKey.startsWith("manga:") }
+                .sortedBy { it.version }
+                .take(200)
             val snapshot = before.document.snapshot.takeIf { before.document.snapshotPending }
             if (!isAllowed(auth)) {
                 logcat(LogPriority.WARN) { "Feedback sync skipped: session is not allowed for current profile" }
                 return@withLock false
             }
-            val response = transport.exchange(auth.token,repository.deviceId,pending,snapshot)
+            val activeTransport = if (auth.provider == "firebase") firebaseTransport ?: transport else transport
+            val response = activeTransport.exchange(auth.token, repository.deviceId, pending, snapshot)
             if (!isAllowed(auth)) {
                 logcat(LogPriority.WARN) { "Feedback sync response dropped: session changed during upload" }
                 return@withLock false
             }
-            repository.applySync(auth.account,pending,snapshot,response)
+            repository.applySync(auth.account, pending, snapshot, response)
             val after = repository.state.value
-            after.account != auth.account || after.document.records.values.none { it.pending } && !after.document.snapshotPending
+            val hasPendingAnime = after.document.records.values.any {
+                it.pending && !it.target.isManga && !it.targetKey.startsWith("manga:")
+            }
+            after.account != auth.account || !hasPendingAnime && !after.document.snapshotPending
         } catch (e: CancellationException) { throw e }
         catch (e: Exception) {
-            logcat(LogPriority.ERROR, e) { "Feedback sync failed: ${e.javaClass.simpleName}: ${e.message.orEmpty()}" }
-            repository.markSyncError(before.account)
+            val detail = when (e) {
+                is FirebaseFirestoreException -> "Firestore ${e.code}: ${e.message?.takeIf { it.isNotBlank() } ?: e.code.name}"
+                else -> "${e.javaClass.simpleName}${e.message?.takeIf { it.isNotBlank() }?.let { ": $it" }.orEmpty()}"
+            }
+            logcat(LogPriority.ERROR, e) { "Feedback sync failed: $detail" }
+            repository.markSyncError(before.account, detail)
             false
         }
     }
@@ -93,14 +108,26 @@ class FeedbackSyncEngine(
             is AuthState.Error -> account(state.previousState)
             else -> null
         }
-        suspend fun session(manager: AuthManager): FeedbackSession? {
+        suspend fun session(
+            manager: AuthManager,
+            firebaseTokenProvider: suspend (String) -> String? = { uid ->
+                FirebaseAuthService.getCurrentFirebaseUser()
+                    ?.takeIf { it.uid == uid }
+                    ?.getIdToken(false)
+                    ?.await()
+                    ?.token
+            },
+        ): FeedbackSession? {
             val before = manager.state.value
             val owner = account(before) ?: return null
-            if (before is AuthState.Authenticated && !before.tokens.isExpired()) return FeedbackSession(owner,before.tokens.accessToken)
-            if (before is AuthState.FirebaseAuthenticated) return null // Firebase user cannot sync feedback via Supabase JWT
+            if (before is AuthState.FirebaseAuthenticated) {
+                val token = firebaseTokenProvider(owner)?.takeIf { it.isNotBlank() } ?: return null
+                return FeedbackSession(owner, token, provider = "firebase")
+            }
+            if (before is AuthState.Authenticated && !before.tokens.isExpired()) return FeedbackSession(owner, before.tokens.accessToken, provider = "supabase")
             manager.refreshToken().getOrNull() ?: return null
             val refreshed = manager.state.value as? AuthState.Authenticated ?: return null
-            return refreshed.takeIf { it.user.id == owner }?.let { FeedbackSession(it.user.id,it.tokens.accessToken) }
+            return refreshed.takeIf { it.user.id == owner }?.let { FeedbackSession(it.user.id, it.tokens.accessToken, provider = "supabase") }
         }
     }
 }

@@ -129,11 +129,7 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
                     eu.kanade.tachiyomi.data.accountsync.AccountSyncWorker.configure(this)
                     eu.kanade.tachiyomi.data.accountsync.AccountSyncWorker.enqueue(this)
                 }
-                if (authState is eu.kanade.domain.auth.model.AuthState.FirebaseAuthenticated) {
-                    feedback.selectAccount("guest")
-                } else {
-                    feedback.selectAccount(eu.kanade.tachiyomi.data.feedback.FeedbackSyncEngine.account(authState))
-                }
+                feedback.selectAccount(eu.kanade.tachiyomi.data.feedback.FeedbackSyncEngine.account(authState))
             }
             .launchIn(scope)
 

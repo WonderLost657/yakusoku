@@ -53,6 +53,7 @@ class AccountRouteTest {
         Injekt.addSingleton(mockk<NetworkHelper> { every { client } returns OkHttpClient() })
         Injekt.addSingleton(mockk<AnimeDatabaseHandler>())
         Injekt.addSingleton(YtieEventRepositoryImpl(Injekt.get()))
+        Injekt.addSingleton(FeedbackRepository(Injekt.get()))
         Injekt.importModule(object : InjektModule {
             override fun InjektRegistrar.registerInjectables() = registerAccountSync(app)
         })
@@ -66,7 +67,6 @@ class AccountRouteTest {
     private fun openFromYou(mode: MediaMode, entry: String) {
         state.value = if (mode == MediaMode.ANIME) AuthState.Guest else AuthState.FirebaseAuthenticated(user)
         Injekt.get<UiPreferences>().mediaMode().set(mode)
-        Injekt.addSingleton(FeedbackRepository(Injekt.get()))
         Injekt.addSingleton(mockk<GetLibraryAnime> { every { subscribe() } returns flowOf(emptyList()) })
         Injekt.addSingleton(mockk<GetAnimeHistory> { every { subscribe(any()) } returns flowOf(emptyList()) })
         Injekt.addSingleton(mockk<GetLibraryManga> { every { subscribe() } returns flowOf(emptyList()) })

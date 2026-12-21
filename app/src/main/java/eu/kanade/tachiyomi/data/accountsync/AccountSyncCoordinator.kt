@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.data.accountsync
 
+import com.google.firebase.firestore.FirebaseFirestoreException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -98,6 +99,19 @@ internal class AccountSyncCoordinator(
             throw e
         } catch (e: Exception) {
             val failure = when (e) {
+                is AccountSyncAuthException -> AccountSyncFailure.AUTHENTICATION
+                is FirebaseFirestoreException -> when (e.code) {
+                    FirebaseFirestoreException.Code.UNAUTHENTICATED -> AccountSyncFailure.AUTHENTICATION
+                    FirebaseFirestoreException.Code.PERMISSION_DENIED -> AccountSyncFailure.PERMISSION
+                    FirebaseFirestoreException.Code.UNAVAILABLE,
+                    FirebaseFirestoreException.Code.DEADLINE_EXCEEDED,
+                    FirebaseFirestoreException.Code.ABORTED,
+                    FirebaseFirestoreException.Code.RESOURCE_EXHAUSTED,
+                    FirebaseFirestoreException.Code.INTERNAL,
+                    FirebaseFirestoreException.Code.UNKNOWN,
+                    -> AccountSyncFailure.RETRYABLE
+                    else -> AccountSyncFailure.INCOMPATIBLE
+                }
                 is AccountSyncHttpException -> when (e.status) {
                     401 -> AccountSyncFailure.AUTHENTICATION
                     403 -> AccountSyncFailure.PERMISSION
@@ -108,6 +122,8 @@ internal class AccountSyncCoordinator(
                 else -> AccountSyncFailure.INCOMPATIBLE
             }
             val detail = when (e) {
+                is AccountSyncAuthException -> e.message?.takeIf { it.isNotBlank() } ?: "Not signed in to Firebase"
+                is FirebaseFirestoreException -> "Firestore ${e.code}: ${e.message?.takeIf { it.isNotBlank() } ?: e.code.name}"
                 is AccountSyncHttpException -> "HTTP ${e.status}"
                 is AccountSyncProtocolException -> e.message?.takeIf { it.isNotBlank() } ?: "Protocol error"
                 else -> "${e.javaClass.simpleName}${e.message?.takeIf { it.isNotBlank() }?.let { ": $it" }.orEmpty()}"

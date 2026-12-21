@@ -235,8 +235,10 @@ dependencies {
     // Firebase & Credential Manager
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.auth)
+    implementation(libs.firebase.firestore)
     testImplementation(platform(libs.firebase.bom))
     testImplementation(libs.firebase.auth)
+    testImplementation(libs.firebase.firestore)
     implementation(libs.cred.manager)
     implementation(libs.cred.manager.play)
     implementation(libs.googleid)

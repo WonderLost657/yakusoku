@@ -1,11 +1,9 @@
 package eu.kanade.tachiyomi.data.accountsync
 
 import android.content.Context
-import eu.kanade.domain.auth.service.AuthPreferences
 import eu.kanade.tachiyomi.data.behavioursense.BehaviourSenseWorker
 import eu.kanade.tachiyomi.data.contentsense.ContentEnrichmentWorker
 import eu.kanade.tachiyomi.data.tasterank.TasteRankRecommendationCache
-import eu.kanade.tachiyomi.network.NetworkHelper
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.debounce
@@ -13,7 +11,6 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onEach
-import okhttp3.HttpUrl.Companion.toHttpUrl
 import tachiyomi.data.handlers.anime.AnimeDatabaseHandler
 import tachiyomi.data.ytie.YtieEventRepositoryImpl
 import uy.kohesive.injekt.Injekt
@@ -30,10 +27,7 @@ internal fun InjektRegistrar.registerAccountSync(context: Context) {
         val playback = YtieSessionSyncProjection(get<YtieEventRepositoryImpl>())
         val projection = AndroidAccountSyncProjection(LibrarySyncProjection(), settings, playback)
         val store = AccountSyncStore(get(), projection)
-        val transport = AccountSyncHttpClient(
-            get<NetworkHelper>().client,
-            AuthPreferences.DEFAULT_PROD_HOST.toHttpUrl(),
-        )
+        val transport = FirestoreAccountSyncTransport()
         AccountSyncCoordinator(transport, store, get<FirebaseAccountSyncPolicy>()) { categories ->
             get<TasteRankRecommendationCache>().invalidateAll()
             if (SyncCategory.HISTORY in categories || SyncCategory.TIMELINE in categories) {

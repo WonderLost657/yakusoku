@@ -344,7 +344,10 @@ class AppModule(val app: Application, private val profile: eu.kanade.tachiyomi.d
             )
         }
         addSingletonFactory {
-            eu.kanade.tachiyomi.data.feedback.SupabaseFeedbackClient(get<NetworkHelper>().client,get())
+            eu.kanade.tachiyomi.data.feedback.SupabaseFeedbackClient(get<NetworkHelper>().client, get())
+        }
+        addSingletonFactory {
+            eu.kanade.tachiyomi.data.feedback.FirestoreFeedbackClient()
         }
         addSingletonFactory {
             eu.kanade.tachiyomi.data.prefetch.PrefetchManager(app)
@@ -353,14 +356,24 @@ class AppModule(val app: Application, private val profile: eu.kanade.tachiyomi.d
             eu.kanade.tachiyomi.data.bff.MobileBffRepository(client = get<NetworkHelper>().client, authPreferences = get())
         }
         addSingletonFactory {
-            eu.kanade.tachiyomi.data.feedback.FeedbackSyncEngine(get(),get<eu.kanade.tachiyomi.data.feedback.SupabaseFeedbackClient>(),
+            eu.kanade.tachiyomi.data.feedback.FeedbackSyncEngine(
+                repository = get(),
+                transport = get<eu.kanade.tachiyomi.data.feedback.SupabaseFeedbackClient>(),
+                firebaseTransport = get<eu.kanade.tachiyomi.data.feedback.FirestoreFeedbackClient>(),
                 session = { eu.kanade.tachiyomi.data.feedback.FeedbackSyncEngine.session(get<AuthManager>()) },
                 isAllowed = { session ->
                     val state = get<AuthManager>().state.value
                     val principal = eu.kanade.tachiyomi.data.profile.localPrincipal(state, get())
-                    state is eu.kanade.domain.auth.model.AuthState.Authenticated &&
-                        state.user.id == session.account && state.tokens.accessToken == session.token &&
-                        principal != null && profile.matches(principal)
+                    when (state) {
+                        is eu.kanade.domain.auth.model.AuthState.FirebaseAuthenticated ->
+                            session.provider == "firebase" && state.user.id == session.account &&
+                                principal != null && principal.provider == "firebase" && profile.matches(principal)
+                        is eu.kanade.domain.auth.model.AuthState.Authenticated ->
+                            session.provider == "supabase" && state.user.id == session.account &&
+                                state.tokens.accessToken == session.token &&
+                                principal != null && profile.matches(principal)
+                        else -> false
+                    }
                 },
             )
         }

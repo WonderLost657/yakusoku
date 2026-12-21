@@ -36,6 +36,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import eu.kanade.domain.auth.service.AuthManager
+import eu.kanade.domain.feedback.FeedbackRepository
 import eu.kanade.presentation.more.settings.widget.PreferenceGroupHeader
 import eu.kanade.presentation.theme.CinematicPrimaryButton
 import eu.kanade.presentation.theme.CinematicTextButton
@@ -47,6 +48,7 @@ import eu.kanade.tachiyomi.data.accountsync.AccountSyncFailure
 import eu.kanade.tachiyomi.data.accountsync.AccountSyncPreferences
 import eu.kanade.tachiyomi.data.accountsync.AccountSyncWorker
 import eu.kanade.tachiyomi.data.accountsync.FirebaseAccountSyncPolicy
+import eu.kanade.tachiyomi.data.feedback.FeedbackSyncJob
 import kotlinx.coroutines.launch
 import java.text.DateFormat
 import java.util.Date
@@ -60,7 +62,9 @@ internal fun AccountJournalSection() {
     val policy = remember { Injekt.get<FirebaseAccountSyncPolicy>() }
     val journal = remember { Injekt.get<AccountSyncCoordinator>() }
     val authManager = remember { Injekt.get<AuthManager>() }
+    val feedbackRepository = remember { Injekt.get<FeedbackRepository>() }
     val authState by authManager.state.collectAsState()
+    val feedbackState by feedbackRepository.state.collectAsState()
     val status by journal.status.collectAsState()
     val enabled by preferences.enabled.changes().collectAsState(preferences.enabled.get())
     val history by preferences.history.changes().collectAsState(preferences.history.get())
@@ -73,12 +77,14 @@ internal fun AccountJournalSection() {
     val scope = rememberCoroutineScope()
     val deleting = status.deleting || status.pendingErases > 0
     val available = remember(authState, policy) { policy.available() }
-    val errorDetail = status.lastError?.takeIf { it.isNotBlank() } ?: persistedError.takeIf { it.isNotBlank() }
+    val feedbackError = feedbackState.lastError?.takeIf { feedbackState.account != "guest" && it.isNotBlank() }
+    val errorDetail = status.lastError?.takeIf { it.isNotBlank() } ?: persistedError.takeIf { it.isNotBlank() } ?: feedbackError
     val summary = when {
         !available -> "Open this account’s local profile to use synchronization."
         status.deleting -> "Deleting synchronized cloud copies."
         status.failedErases > 0 -> "Cloud data changed before deletion could finish. Confirm deletion again to retry."
         status.pendingErases > 0 -> "Cloud deletion queued. Local data is available."
+        !enabled && feedbackError != null -> "Last taste synchronization failed."
         !enabled -> "Paused. Data stays available on this device."
         status.isRestoring -> "Restoring ${status.active?.wire.orEmpty()}. ${status.downloaded} records received."
         status.active != null -> "Synchronizing ${status.active?.wire.orEmpty()}."
@@ -97,6 +103,7 @@ internal fun AccountJournalSection() {
             status.failure == AccountSyncFailure.AUTHENTICATION ||
             status.failure == AccountSyncFailure.PERMISSION ||
             status.failure == AccountSyncFailure.INCOMPATIBLE ||
+            feedbackError != null ||
             (enabled && status.failure == null && errorDetail != null) -> Icons.Outlined.ErrorOutline to CinematicTokens.Error
         status.failure == AccountSyncFailure.RETRYABLE ||
             status.conflicts != 0 ||
@@ -121,9 +128,9 @@ internal fun AccountJournalSection() {
             Icon(statusIcon, contentDescription = null, tint = statusTint, modifier = Modifier.size(20.dp))
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(summary, color = CinematicTokens.TextPrimary, style = CinematicTokens.BodyMediumStyle)
-                if (available && enabled && status.active == null && !deleting && errorDetail != null) {
+                if (available && status.active == null && !deleting && ((enabled && errorDetail != null) || feedbackError != null)) {
                     Text(
-                        text = errorDetail,
+                        text = errorDetail ?: feedbackError.orEmpty(),
                         color = CinematicTokens.Error,
                         style = CinematicTokens.BodySmallStyle,
                     )
@@ -172,7 +179,7 @@ internal fun AccountJournalSection() {
             JournalDetail("Queued changes", status.pending.toString())
             JournalDetail("Cloud storage", "Usage information unavailable")
             Text(
-                text = "Feedback reactions and taste profiles stay local for Firebase accounts and are not uploaded to Supabase.",
+                text = "Library, progress, settings, and anime taste/feedback sync to your signed-in Firebase account. Manga reading and manga feedback stay local-only.",
                 color = CinematicTokens.TextSecondary,
                 style = CinematicTokens.BodySmallStyle,
                 modifier = Modifier.padding(top = 2.dp),
@@ -180,7 +187,10 @@ internal fun AccountJournalSection() {
             CinematicPrimaryButton(
                 text = "Sync now",
                 icon = Icons.Outlined.Sync,
-                onClick = { AccountSyncWorker.enqueue(context, replace = true) },
+                onClick = {
+                    AccountSyncWorker.enqueue(context, replace = true)
+                    FeedbackSyncJob.enqueue(context)
+                },
                 enabled = available && enabled && status.active == null && !deleting,
                 modifier = Modifier.fillMaxWidth(),
             )

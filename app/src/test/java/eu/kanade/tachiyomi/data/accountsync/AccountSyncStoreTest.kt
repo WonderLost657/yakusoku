@@ -149,6 +149,26 @@ class AccountSyncStoreTest {
         assertTrue(coordinator.status.value.lastError!!.contains("Unable to resolve host"))
         assertTrue(recordedError.contains("Unable to resolve host"))
 
+        failWith = com.google.firebase.firestore.FirebaseFirestoreException(
+            "Missing or insufficient permissions.",
+            com.google.firebase.firestore.FirebaseFirestoreException.Code.PERMISSION_DENIED,
+        )
+        val retryPerm = coordinator.synchronize()
+        assertEquals(false, retryPerm)
+        assertEquals(AccountSyncFailure.PERMISSION, coordinator.status.value.failure)
+        assertTrue(coordinator.status.value.lastError!!.contains("PERMISSION_DENIED"))
+        assertTrue(recordedError.contains("PERMISSION_DENIED"))
+
+        failWith = com.google.firebase.firestore.FirebaseFirestoreException(
+            "The service is currently unavailable.",
+            com.google.firebase.firestore.FirebaseFirestoreException.Code.UNAVAILABLE,
+        )
+        val retryUnavailable = coordinator.synchronize()
+        assertEquals(true, retryUnavailable)
+        assertEquals(AccountSyncFailure.RETRYABLE, coordinator.status.value.failure)
+        assertTrue(coordinator.status.value.lastError!!.contains("UNAVAILABLE"))
+        assertTrue(recordedError.contains("UNAVAILABLE"))
+
         failWith = null
         val retryOk = coordinator.synchronize()
         assertEquals(false, retryOk)
