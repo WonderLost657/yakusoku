@@ -1,158 +1,139 @@
 package eu.kanade.presentation.more.stats
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyItemScope
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.CollectionsBookmark
-import androidx.compose.material.icons.outlined.LocalLibrary
-import androidx.compose.material.icons.outlined.Schedule
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material.icons.outlined.DownloadDone
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
+import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
-import eu.kanade.presentation.more.stats.components.StatsItem
-import eu.kanade.presentation.more.stats.components.StatsOverviewItem
-import eu.kanade.presentation.more.stats.data.StatsData
-import eu.kanade.presentation.util.toDurationString
-import tachiyomi.i18n.MR
-import tachiyomi.presentation.core.components.SectionCard
-import tachiyomi.presentation.core.components.material.padding
-import tachiyomi.presentation.core.i18n.stringResource
-import java.util.Locale
-import kotlin.time.DurationUnit
-import kotlin.time.toDuration
+import androidx.compose.ui.unit.dp
+import eu.kanade.presentation.more.stats.components.StatsBentoGrid
+import eu.kanade.presentation.more.stats.components.StatsBreakdownCard
+import eu.kanade.presentation.more.stats.components.StatsEmptyStateCard
+import eu.kanade.presentation.more.stats.components.StatsHeroCard
+import eu.kanade.presentation.more.stats.components.StatsKpiItem
+import eu.kanade.presentation.more.stats.components.StatsSubMetric
+import eu.kanade.presentation.more.stats.components.StatsTopGenresCard
+import eu.kanade.presentation.more.stats.components.StatsTrackingCard
 
 @Composable
 fun MangaStatsScreenContent(
     state: StatsScreenState.SuccessManga,
     paddingValues: PaddingValues,
 ) {
+    val statListState = rememberLazyListState()
+
     LazyColumn(
+        state = statListState,
+        modifier = Modifier.fillMaxWidth(),
         contentPadding = paddingValues,
-        verticalArrangement = Arrangement.spacedBy(MaterialTheme.padding.small),
+        verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
-        item {
-            OverviewSection(state.overview)
+        if (state.isEmpty) {
+            item(key = "manga_empty", contentType = "empty") {
+                StatsEmptyStateCard(
+                    title = "No manga stats yet",
+                    message = "Add manga to your library and read chapters to see reading volume, completion progress, top genres, and tracking insights here.",
+                    icon = Icons.AutoMirrored.Outlined.MenuBook,
+                )
+            }
+            return@LazyColumn
         }
-        item {
-            TitlesStats(state.titles)
-        }
-        item {
-            ChapterStats(state.chapters)
-        }
-        item {
-            TrackerStats(state.trackers)
-        }
-    }
-}
 
-@Composable
-private fun LazyItemScope.OverviewSection(
-    data: StatsData.MangaOverview,
-) {
-    val none = stringResource(MR.strings.none)
-    val context = LocalContext.current
-    val readDurationString = remember(data.totalReadDuration) {
-        data.totalReadDuration
-            .toDuration(DurationUnit.MILLISECONDS)
-            .toDurationString(context, fallback = none)
-    }
-    SectionCard(MR.strings.label_overview_section) {
-        Row(
-            modifier = Modifier.height(IntrinsicSize.Min),
-        ) {
-            StatsOverviewItem(
-                title = data.libraryMangaCount.toString(),
-                subtitle = stringResource(MR.strings.in_library),
-                icon = Icons.Outlined.CollectionsBookmark,
-            )
-            StatsOverviewItem(
-                title = readDurationString,
-                subtitle = stringResource(MR.strings.label_read_duration),
-                icon = Icons.Outlined.Schedule,
-            )
-            StatsOverviewItem(
-                title = data.completedMangaCount.toString(),
-                subtitle = stringResource(MR.strings.label_completed_titles),
-                icon = Icons.Outlined.LocalLibrary,
-            )
-        }
-    }
-}
+        item(key = "manga_hero", contentType = "hero") {
+            val subMetrics = buildList {
+                add(
+                    StatsSubMetric(
+                        value = state.overview.libraryMangaCount.toString(),
+                        label = "In Library",
+                    ),
+                )
+                add(
+                    StatsSubMetric(
+                        value = state.overview.completedMangaCount.toString(),
+                        label = "Completed",
+                    ),
+                )
+                add(
+                    StatsSubMetric(
+                        value = "${state.overview.completionPercent}%",
+                        label = "Completion",
+                    ),
+                )
+                if (state.overview.formattedReadDuration.isNotEmpty()) {
+                    add(
+                        StatsSubMetric(
+                            value = state.overview.formattedReadDuration,
+                            label = "Read Time",
+                        ),
+                    )
+                }
+            }
 
-@Composable
-private fun LazyItemScope.TitlesStats(
-    data: StatsData.MangaTitles,
-) {
-    SectionCard(MR.strings.label_titles_section) {
-        Row {
-            StatsItem(
-                data.globalUpdateItemCount.toString(),
-                stringResource(MR.strings.label_titles_in_global_update),
-            )
-            StatsItem(
-                data.startedMangaCount.toString(),
-                stringResource(MR.strings.label_started),
-            )
-            StatsItem(
-                data.localMangaCount.toString(),
-                stringResource(MR.strings.label_local),
+            StatsHeroCard(
+                eyebrow = "Manga · Chapters Read",
+                headlineValue = state.chapters.formattedReadCount,
+                headlineCaption = "Total chapters read across your library",
+                subMetrics = subMetrics,
             )
         }
-    }
-}
 
-@Composable
-private fun LazyItemScope.ChapterStats(
-    data: StatsData.Chapters,
-) {
-    SectionCard(MR.strings.chapters) {
-        Row {
-            StatsItem(
-                data.totalChapterCount.toString(),
-                stringResource(MR.strings.label_total_chapters),
-            )
-            StatsItem(
-                data.readChapterCount.toString(),
-                stringResource(MR.strings.label_read_chapters),
+        item(key = "manga_bento", contentType = "kpi_grid") {
+            StatsBentoGrid(
+                items = listOf(
+                    StatsKpiItem(
+                        icon = Icons.Outlined.CollectionsBookmark,
+                        value = state.overview.libraryMangaCount.toString(),
+                        label = "In Library",
+                    ),
+                    StatsKpiItem(
+                        icon = Icons.Outlined.CheckCircle,
+                        value = state.overview.completedMangaCount.toString(),
+                        label = "Completed",
+                    ),
+                    StatsKpiItem(
+                        icon = Icons.Outlined.DownloadDone,
+                        value = state.chapters.downloadCount.toString(),
+                        label = "Downloaded",
+                    ),
+                    StatsKpiItem(
+                        icon = Icons.Outlined.StarOutline,
+                        value = state.trackers.formattedMeanScore,
+                        label = "Mean Score",
+                    ),
+                ),
             )
         }
-    }
-}
 
-@Composable
-private fun LazyItemScope.TrackerStats(
-    data: StatsData.Trackers,
-) {
-    val notApplicable = stringResource(MR.strings.not_applicable)
-    val meanScoreStr = remember(data.trackedTitleCount, data.meanScore) {
-        if (data.trackedTitleCount > 0 && !data.meanScore.isNaN()) {
-            // All other numbers are localized in English
-            "%.2f ★".format(Locale.ENGLISH, data.meanScore)
-        } else {
-            notApplicable
+        item(key = "manga_breakdown", contentType = "breakdown") {
+            StatsBreakdownCard(
+                title = "Completion & Library",
+                progressLabel = "Chapter progress",
+                progressCounts = "${state.chapters.formattedReadCount} / ${state.chapters.formattedTotalCount} chapters read",
+                progressFraction = state.overview.completionFraction,
+                progressPercent = state.overview.completionPercent,
+                buckets = state.breakdown,
+                downloadedCountText = state.chapters.downloadCount.toString(),
+            )
         }
-    }
-    SectionCard(MR.strings.label_tracker_section) {
-        Row {
-            StatsItem(
-                data.trackedTitleCount.toString(),
-                stringResource(MR.strings.label_tracked_titles),
-            )
-            StatsItem(
-                meanScoreStr,
-                stringResource(MR.strings.label_mean_score),
-            )
-            StatsItem(
-                data.trackerCount.toString(),
-                stringResource(MR.strings.label_used),
-            )
+
+        if (state.topGenres.isNotEmpty()) {
+            item(key = "manga_genres", contentType = "genres") {
+                StatsTopGenresCard(genres = state.topGenres)
+            }
+        }
+
+        if (state.trackers.trackedTitleCount > 0) {
+            item(key = "manga_tracking", contentType = "tracking") {
+                StatsTrackingCard(trackers = state.trackers)
+            }
         }
     }
 }

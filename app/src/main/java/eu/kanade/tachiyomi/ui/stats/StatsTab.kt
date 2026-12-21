@@ -1,37 +1,76 @@
 package eu.kanade.tachiyomi.ui.stats
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.BarChart
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import eu.kanade.presentation.more.SegmentedChoice
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import cafe.adriel.voyager.core.model.rememberScreenModel
+import cafe.adriel.voyager.navigator.LocalNavigator
+import cafe.adriel.voyager.navigator.currentOrThrow
+import cafe.adriel.voyager.navigator.tab.TabOptions
+import eu.kanade.presentation.more.stats.AnimeStatsScreenContent
+import eu.kanade.presentation.more.stats.MangaStatsScreenContent
+import eu.kanade.presentation.more.stats.StatsScreenState
+import eu.kanade.presentation.more.stats.components.StatsLoadingSkeleton
+import eu.kanade.presentation.more.stats.components.StatsMediaSwitcher
+import eu.kanade.presentation.theme.CinematicTokens
+import eu.kanade.presentation.theme.cinematicMotionEnabled
+import eu.kanade.presentation.util.Tab
 import eu.kanade.tachiyomi.data.reading.ReadingStore
+import eu.kanade.tachiyomi.ui.main.MainActivity
+import eu.kanade.tachiyomi.ui.stats.anime.AnimeStatsScreenModel
+import eu.kanade.tachiyomi.ui.stats.manga.MangaStatsScreenModel
+import mihon.core.designsystem.utils.recommendedContentMaxWidth
 import tachiyomi.domain.behavioursense.model.ReadingKind
 import tachiyomi.domain.behavioursense.model.ReadingObservation
 import tachiyomi.domain.tasterank.service.RecommendationQualityEvaluator
 import tachiyomi.domain.tasterank.service.readingFollowUps
 import tachiyomi.domain.tasterank.service.readingQuality
+import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.only
-import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.BarChart
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.rememberVectorPainter
-import androidx.compose.ui.platform.LocalContext
-import cafe.adriel.voyager.navigator.LocalNavigator
-import cafe.adriel.voyager.navigator.currentOrThrow
-import cafe.adriel.voyager.navigator.tab.TabOptions
-import eu.kanade.presentation.theme.CinematicTokens
-import eu.kanade.presentation.util.Tab
-import eu.kanade.tachiyomi.ui.main.MainActivity
 
 data object StatsTab : Tab {
 
@@ -47,6 +86,20 @@ data object StatsTab : Tab {
     override fun Content() {
         val context = LocalContext.current
         val navigator = LocalNavigator.currentOrThrow
+        val animeScreenModel = rememberScreenModel { AnimeStatsScreenModel() }
+        val mangaScreenModel = rememberScreenModel { MangaStatsScreenModel() }
+        val animeState by animeScreenModel.state.collectAsState()
+        val mangaState by mangaScreenModel.state.collectAsState()
+
+        var selectedIsManga by rememberSaveable { mutableStateOf(false) }
+        var showDetailedAnalytics by rememberSaveable { mutableStateOf(false) }
+
+        BackHandler(enabled = showDetailedAnalytics) {
+            showDetailedAnalytics = false
+        }
+
+        val motionEnabled = cinematicMotionEnabled()
+        val maxWidth = recommendedContentMaxWidth()
 
         Column(
             modifier = Modifier
@@ -56,9 +109,103 @@ data object StatsTab : Tab {
                     WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
                 ),
         ) {
-            val manga = androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
-            SegmentedChoice(listOf(false to "Anime", true to "Manga"), manga.value) { manga.value = it }
-            if (manga.value) ReadingOverview() else ViewingIntelligenceContent(navigator)
+            if (showDetailedAnalytics && !selectedIsManga) {
+                ViewingIntelligenceContent(
+                    navigator = navigator,
+                    onExitRoot = { showDetailedAnalytics = false },
+                )
+            } else {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .then(if (maxWidth != Dp.Unspecified) Modifier.widthIn(max = maxWidth) else Modifier),
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 56.dp)
+                                .padding(horizontal = 4.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            IconButton(
+                                onClick = { navigator.pop() },
+                                modifier = Modifier.sizeIn(
+                                    minWidth = CinematicTokens.ControlTouchTarget,
+                                    minHeight = CinematicTokens.ControlTouchTarget,
+                                ),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
+                                    contentDescription = "Back",
+                                    tint = CinematicTokens.TextPrimary,
+                                )
+                            }
+                            Text(
+                                text = "Statistics",
+                                style = CinematicTokens.ScreenHeadingStyle,
+                                color = CinematicTokens.TextPrimary,
+                                modifier = Modifier.padding(start = 4.dp),
+                            )
+                        }
+
+                        StatsMediaSwitcher(
+                            selectedIsManga = selectedIsManga,
+                            onSelect = { isManga ->
+                                selectedIsManga = isManga
+                                if (isManga) showDetailedAnalytics = false
+                            },
+                            modifier = Modifier.padding(
+                                start = CinematicTokens.OuterMarginPhone,
+                                end = CinematicTokens.OuterMarginPhone,
+                                top = 8.dp,
+                                bottom = 14.dp,
+                            ),
+                        )
+
+                        HorizontalDivider(color = CinematicTokens.Divider)
+
+                        val contentPadding = PaddingValues(
+                            start = CinematicTokens.OuterMarginPhone,
+                            end = CinematicTokens.OuterMarginPhone,
+                            top = 18.dp,
+                            bottom = 32.dp,
+                        )
+
+                        AnimatedContent(
+                            targetState = selectedIsManga,
+                            transitionSpec = {
+                                if (motionEnabled) {
+                                    fadeIn(tween(CinematicTokens.DurationTabMs, easing = CinematicTokens.EasingDecelerate)) togetherWith
+                                        fadeOut(tween(CinematicTokens.DurationSelectionMs, easing = CinematicTokens.EasingAccelerate))
+                                } else {
+                                    EnterTransition.None togetherWith ExitTransition.None
+                                }
+                            },
+                            label = "statsMediaContent",
+                        ) { isManga ->
+                            if (isManga) {
+                                when (val current = mangaState) {
+                                    is StatsScreenState.SuccessManga -> MangaStatsScreenContent(
+                                        state = current,
+                                        paddingValues = contentPadding,
+                                    )
+                                    else -> StatsLoadingSkeleton(paddingValues = contentPadding)
+                                }
+                            } else {
+                                when (val current = animeState) {
+                                    is StatsScreenState.SuccessAnime -> AnimeStatsScreenContent(
+                                        state = current,
+                                        paddingValues = contentPadding,
+                                        onOpenDetailedAnalytics = { showDetailedAnalytics = true },
+                                    )
+                                    else -> StatsLoadingSkeleton(paddingValues = contentPadding)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
 
         LaunchedEffect(Unit) {
@@ -69,16 +216,16 @@ data object StatsTab : Tab {
 
 @Composable
 internal fun ReadingOverview() {
-    val store = androidx.compose.runtime.remember { uy.kohesive.injekt.Injekt.get<ReadingStore>() }
+    val store = remember { Injekt.get<ReadingStore>() }
     val revision by store.revision.collectAsState()
-    val rows by androidx.compose.runtime.produceState(emptyList<ReadingObservation>(), revision) {
+    val rows by produceState(emptyList<ReadingObservation>(), revision) {
         value = store.events()
     }
     val active = rows.filter { it.kind == ReadingKind.ENGAGED }
-    val quality = androidx.compose.runtime.remember(rows) { RecommendationQualityEvaluator().readingQuality(rows) }
-    val followUps = androidx.compose.runtime.remember(rows) { readingFollowUps(rows) }
-    androidx.compose.foundation.lazy.LazyColumn(
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(CinematicTokens.OuterMarginPhone),
+    val quality = remember(rows) { RecommendationQualityEvaluator().readingQuality(rows) }
+    val followUps = remember(rows) { readingFollowUps(rows) }
+    LazyColumn(
+        contentPadding = PaddingValues(CinematicTokens.OuterMarginPhone),
         verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(CinematicTokens.OuterMarginPhone),
     ) {
         item {

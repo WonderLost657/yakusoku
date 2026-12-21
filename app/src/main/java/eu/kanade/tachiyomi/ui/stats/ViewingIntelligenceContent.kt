@@ -128,7 +128,10 @@ import java.time.ZoneId
 import java.time.temporal.TemporalAdjusters
 
 @Composable
-internal fun ViewingIntelligenceContent(navigator: Navigator) {
+internal fun ViewingIntelligenceContent(
+    navigator: Navigator,
+    onExitRoot: (() -> Unit)? = null,
+) {
     val intelligence = remember { ViewingIntelligence() }
     val zone = ZoneId.systemDefault()
     var today by remember(zone) { mutableStateOf(LocalDate.now(zone)) }
@@ -296,7 +299,7 @@ internal fun ViewingIntelligenceContent(navigator: Navigator) {
                 modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 4.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                IconButton(onClick = { if (!inSubDestination) navigator.pop() else goBack() }) {
+                IconButton(onClick = { if (!inSubDestination) (onExitRoot ?: navigator::pop).invoke() else goBack() }) {
                     Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back", tint = CinematicTokens.TextPrimary)
                 }
                 Column(modifier = Modifier.weight(1f).padding(start = 4.dp)) {

@@ -10,8 +10,8 @@ import cafe.adriel.voyager.navigator.currentOrThrow
 import eu.kanade.presentation.components.TabContent
 import eu.kanade.presentation.more.stats.AnimeStatsScreenContent
 import eu.kanade.presentation.more.stats.StatsScreenState
+import eu.kanade.presentation.more.stats.components.StatsLoadingSkeleton
 import tachiyomi.i18n.aniyomi.AYMR
-import tachiyomi.presentation.core.screens.LoadingScreen
 
 @Composable
 fun Screen.animeStatsTab(): TabContent {
@@ -20,21 +20,15 @@ fun Screen.animeStatsTab(): TabContent {
     val screenModel = rememberScreenModel { AnimeStatsScreenModel() }
     val state by screenModel.state.collectAsState()
 
-    if (state is StatsScreenState.Loading) {
-        LoadingScreen()
-    }
-
     return TabContent(
         titleRes = AYMR.strings.label_anime,
         content = { contentPadding, _ ->
-
-            if (state is StatsScreenState.Loading) {
-                LoadingScreen()
-            } else {
-                AnimeStatsScreenContent(
-                    state = state as StatsScreenState.SuccessAnime,
+            when (val current = state) {
+                is StatsScreenState.SuccessAnime -> AnimeStatsScreenContent(
+                    state = current,
                     paddingValues = contentPadding,
                 )
+                else -> StatsLoadingSkeleton(paddingValues = contentPadding)
             }
         },
         navigateUp = navigator::pop,
