@@ -137,4 +137,38 @@ class YakusokuUpdateScreenTest {
         compose.onNodeWithText("v1.2.3 is ready to review").assertIsDisplayed().performClick()
         assertTrue(clicked)
     }
+
+    @Test
+    fun updatePreviewGatedStrictlyOutsideReleaseBuild() {
+        assertTrue(eu.kanade.presentation.more.settings.screen.about.AboutScreen.isUpdatePreviewAvailable("debug"))
+        assertTrue(eu.kanade.presentation.more.settings.screen.about.AboutScreen.isUpdatePreviewAvailable("preview"))
+        org.junit.Assert.assertFalse(
+            eu.kanade.presentation.more.settings.screen.about.AboutScreen.isUpdatePreviewAvailable("release"),
+        )
+    }
+
+    @Test
+    fun previewModeShowsBannerWithoutForbiddenPhrase() {
+        compose.setContent {
+            TachiyomiPreviewTheme {
+                YakusokuUpdateScreen(
+                    currentVersion = "0.18.2.1",
+                    targetVersion = "v1.0.0",
+                    publishedAt = "2026-12-22T10:00:00Z",
+                    changelogInfo = "## Highlights\n- Safe preview",
+                    hasApk = true,
+                    previewMode = true,
+                    onPrimaryAction = {},
+                    onOpenInBrowser = {},
+                    onLater = {},
+                    onSkipVersion = {},
+                )
+            }
+        }
+
+        compose.onNodeWithText("Preview mode").assertIsDisplayed()
+        compose.onNodeWithText("Simulated release preview", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("v0.18.2.1 \u2192 v1.0.0").assertIsDisplayed()
+        compose.onNodeWithText("Cinematic Noir", substring = true, ignoreCase = true).assertDoesNotExist()
+    }
 }

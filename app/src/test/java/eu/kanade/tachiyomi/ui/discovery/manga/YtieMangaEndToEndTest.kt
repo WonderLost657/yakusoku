@@ -245,8 +245,14 @@ class YtieMangaEndToEndTest {
     }
 
     @Test
-    fun `scenario 1 - default privacy keeps reading consent OFF even when anime consent is ON`(): Unit = runBlocking {
+    fun `scenario 1 - local-only personalization defaults ON and toggling reading OFF isolates manga`(): Unit = runBlocking {
         assertTrue(ytiePreferences.enabled().get())
+        assertTrue(ytiePreferences.reading().get())
+        assertTrue(ytiePreferences.transfer().get())
+        assertTrue(recommendationPreferences.showPersonalizedReasons().get())
+
+        readingStore.setRecording(false)
+        readingStore.setTransfer(false)
         assertFalse(ytiePreferences.reading().get())
         assertFalse(ytiePreferences.transfer().get())
 
@@ -315,6 +321,7 @@ class YtieMangaEndToEndTest {
         tasteFusionRepo.saveExplicitPreferences(
             ExplicitTastePreferences(preferredFeatureIds = setOf("genre.action")),
         )
+        readingStore.setRecording(false)
         readingStore.setTransfer(true)
         assertFalse(readingStore.prefs.reading().get())
 

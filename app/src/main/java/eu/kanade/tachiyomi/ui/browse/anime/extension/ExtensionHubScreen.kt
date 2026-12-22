@@ -35,8 +35,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -87,6 +89,7 @@ import eu.kanade.presentation.theme.CinematicCircularProgressIndicator
 import eu.kanade.presentation.theme.CinematicPrimaryButton
 import eu.kanade.presentation.theme.CinematicSecondaryButton
 import eu.kanade.presentation.theme.CinematicSurface
+import eu.kanade.presentation.theme.CinematicTheme
 import eu.kanade.presentation.theme.CinematicTokens
 import eu.kanade.presentation.theme.KineticDialog
 import eu.kanade.presentation.theme.cinematicOutlinedTextFieldColors
@@ -134,8 +137,11 @@ class ExtensionHubScreen(private val startManga: Boolean = false) : Screen() {
         var repoToDelete by remember { mutableStateOf<AnimeExtensionStore?>(null) }
         var extensionToTrust by remember { mutableStateOf<AnimeExtension.Untrusted?>(null) }
 
+        val colors = CinematicTheme.colors
+        val shapes = CinematicTheme.shapes
+
         Scaffold(
-            containerColor = CinematicTokens.Canvas,
+            containerColor = colors.canvas,
             topBar = {
                 HubBar({ navigator.pop() }, showSearchBar, {
                     showSearchBar = !showSearchBar
@@ -146,7 +152,7 @@ class ExtensionHubScreen(private val startManga: Boolean = false) : Screen() {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(CinematicTokens.Canvas)
+                    .background(colors.canvas)
                     .padding(paddingValues),
             ) {
                 MediaTabs(false, selectMedia)
@@ -161,9 +167,9 @@ class ExtensionHubScreen(private val startManga: Boolean = false) : Screen() {
                     Surface(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 8.dp),
-                        color = CinematicTokens.Surface,
-                        shape = CinematicTokens.ShapeCard,
+                            .padding(horizontal = CinematicTokens.OuterMarginPhone, vertical = 8.dp),
+                        color = colors.surface,
+                        shape = shapes.card,
                         border = BorderStroke(1.dp, CinematicTokens.Error.copy(alpha = 0.5f)),
                     ) {
                         Row(
@@ -177,7 +183,13 @@ class ExtensionHubScreen(private val startManga: Boolean = false) : Screen() {
                                 style = CinematicTokens.BodySmallStyle.copy(color = CinematicTokens.TextPrimary),
                                 modifier = Modifier.weight(1f),
                             )
-                            IconButton(onClick = screenModel::dismissMessages) {
+                            IconButton(
+                                onClick = screenModel::dismissMessages,
+                                modifier = Modifier.sizeIn(
+                                    minWidth = CinematicTokens.ControlTouchTarget,
+                                    minHeight = CinematicTokens.ControlTouchTarget,
+                                ),
+                            ) {
                                 Icon(Icons.Default.Close, contentDescription = "Dismiss", tint = CinematicTokens.TextSecondary)
                             }
                         }
@@ -189,23 +201,29 @@ class ExtensionHubScreen(private val startManga: Boolean = false) : Screen() {
                     Surface(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 8.dp),
-                        color = CinematicTokens.Surface,
-                        shape = CinematicTokens.ShapeCard,
-                        border = BorderStroke(1.dp, CinematicTokens.AccentGold.copy(alpha = 0.45f)),
+                            .padding(horizontal = CinematicTokens.OuterMarginPhone, vertical = 8.dp),
+                        color = colors.surface,
+                        shape = shapes.card,
+                        border = BorderStroke(1.dp, colors.accent.copy(alpha = 0.45f)),
                     ) {
                         Row(
                             modifier = Modifier.padding(12.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Icon(Icons.Default.Check, contentDescription = null, tint = CinematicTokens.AccentGold)
+                            Icon(Icons.Default.Check, contentDescription = null, tint = colors.accent)
                             Spacer(Modifier.width(10.dp))
                             Text(
                                 text = state.successMessage ?: "",
                                 style = CinematicTokens.BodySmallStyle.copy(color = CinematicTokens.TextPrimary),
                                 modifier = Modifier.weight(1f),
                             )
-                            IconButton(onClick = screenModel::dismissMessages) {
+                            IconButton(
+                                onClick = screenModel::dismissMessages,
+                                modifier = Modifier.sizeIn(
+                                    minWidth = CinematicTokens.ControlTouchTarget,
+                                    minHeight = CinematicTokens.ControlTouchTarget,
+                                ),
+                            ) {
                                 Icon(Icons.Default.Close, contentDescription = "Dismiss", tint = CinematicTokens.TextSecondary)
                             }
                         }
@@ -253,15 +271,15 @@ class ExtensionHubScreen(private val startManga: Boolean = false) : Screen() {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(CinematicTokens.Canvas)
-                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                            .background(colors.canvas)
+                            .padding(horizontal = CinematicTokens.OuterMarginPhone, vertical = 14.dp),
                         horizontalArrangement = Arrangement.Center,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         CinematicCircularProgressIndicator(
                             modifier = Modifier.size(16.dp),
                             strokeWidth = 2.dp,
-                            color = CinematicTokens.AccentGold,
+                            color = colors.accent,
                         )
                         Spacer(Modifier.width(10.dp))
                         Text(
@@ -337,59 +355,19 @@ class ExtensionHubScreen(private val startManga: Boolean = false) : Screen() {
             }
         }
 
+        val colors = CinematicTheme.colors
+        val shapes = CinematicTheme.shapes
+
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+            contentPadding = PaddingValues(horizontal = CinematicTokens.OuterMarginPhone, vertical = 14.dp),
         ) {
             if (filteredUntrusted.isNotEmpty()) {
                 item(key = "untrusted_review_banner") {
-                    Surface(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(bottom = 12.dp),
-                        color = CinematicTokens.Surface,
-                        shape = CinematicTokens.ShapeCard,
-                        border = BorderStroke(1.dp, CinematicTokens.AccentGold.copy(alpha = 0.45f)),
-                        shadowElevation = 0.dp,
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 14.dp, vertical = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.GppMaybe,
-                                contentDescription = null,
-                                tint = CinematicTokens.AccentGold,
-                                modifier = Modifier.size(20.dp),
-                            )
-                            Spacer(Modifier.width(12.dp))
-                            Text(
-                                text = if (filteredUntrusted.size == 1) {
-                                    "1 untrusted extension requires signature review"
-                                } else {
-                                    "${filteredUntrusted.size} untrusted extensions require signature review"
-                                },
-                                style = CinematicTokens.BodySmallStyle.copy(
-                                    color = CinematicTokens.TextPrimary,
-                                    fontFeatureSettings = "tnum",
-                                ),
-                                modifier = Modifier.weight(1f),
-                            )
-                            Spacer(Modifier.width(8.dp))
-                            Text(
-                                text = "Review",
-                                style = CinematicTokens.BodyMediumStyle.copy(
-                                    color = CinematicTokens.AccentGold,
-                                    fontWeight = FontWeight.SemiBold,
-                                ),
-                                modifier = Modifier
-                                    .clickable { filteredUntrusted.firstOrNull()?.let(onTrust) }
-                                    .padding(horizontal = 6.dp, vertical = 4.dp),
-                            )
-                        }
-                    }
+                    HubUntrustedBanner(
+                        count = filteredUntrusted.size,
+                        onReview = { filteredUntrusted.firstOrNull()?.let(onTrust) },
+                    )
                 }
             }
 
@@ -406,19 +384,23 @@ class ExtensionHubScreen(private val startManga: Boolean = false) : Screen() {
                     }
 
                     Column(modifier = Modifier.fillMaxWidth()) {
-                        HubRow(ext.name, "v${ext.versionName}, ${ext.lang.uppercase()}, $statusSuffix", !isCompatible || ext.isObsolete) {
-
+                        HubRow(
+                            name = formatExtensionDisplayName(ext.name, ext.pkgName),
+                            subtitle = "v${ext.versionName}, ${ext.lang.uppercase()}, $statusSuffix",
+                            warning = !isCompatible || ext.isObsolete,
+                        ) {
                             if (ext.hasUpdate) {
                                 Surface(
                                     onClick = { onUpdate(ext) },
-                                    color = CinematicTokens.AccentGold,
-                                    shape = RoundedCornerShape(8.dp),
+                                    color = colors.accent,
+                                    shape = shapes.small,
                                     shadowElevation = 0.dp,
+                                    modifier = Modifier.heightIn(min = 36.dp),
                                 ) {
                                     Text(
                                         text = "Update ${ext.versionName}",
                                         style = CinematicTokens.LabelTagStyle.copy(
-                                            color = CinematicTokens.OnAccent,
+                                            color = colors.onAccent,
                                             fontWeight = FontWeight.SemiBold,
                                             fontFeatureSettings = "tnum",
                                         ),
@@ -443,7 +425,8 @@ class ExtensionHubScreen(private val startManga: Boolean = false) : Screen() {
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(start = 12.dp, bottom = 10.dp),
+                                        .heightIn(min = CinematicTokens.ControlTouchTarget)
+                                        .padding(start = 12.dp, bottom = 6.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                 ) {
@@ -469,59 +452,17 @@ class ExtensionHubScreen(private val startManga: Boolean = false) : Screen() {
                             }
                         }
 
-                        HorizontalDivider(color = CinematicTokens.Divider)
+                        HorizontalDivider(color = colors.divider)
                     }
                 }
 
                 items(filteredUntrusted, key = { "untrusted_${it.pkgName}" }) { item ->
-                    Column(modifier = Modifier.fillMaxWidth()) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 14.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = item.name,
-                                    style = CinematicTokens.AnimeTitleSmallStyle.copy(
-                                        fontSize = 16.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = CinematicTokens.TextPrimary,
-                                    ),
-                                )
-                                Spacer(Modifier.height(4.dp))
-                                Text(
-                                    text = "v${item.versionName}, Untrusted signature",
-                                    style = CinematicTokens.BodySmallStyle.copy(
-                                        color = CinematicTokens.AccentGold,
-                                        fontFeatureSettings = "tnum",
-                                    ),
-                                )
-                            }
-                            Text(
-                                text = "Trust",
-                                style = CinematicTokens.BodyMediumStyle.copy(
-                                    color = CinematicTokens.AccentGold,
-                                    fontWeight = FontWeight.SemiBold,
-                                ),
-                                modifier = Modifier
-                                    .clickable { onTrust(item) }
-                                    .padding(horizontal = 10.dp, vertical = 6.dp),
-                            )
-                            Text(
-                                text = "Uninstall",
-                                style = CinematicTokens.BodyMediumStyle.copy(
-                                    color = CinematicTokens.TextPrimary,
-                                    fontWeight = FontWeight.Medium,
-                                ),
-                                modifier = Modifier
-                                    .clickable { onUninstall(item) }
-                                    .padding(horizontal = 10.dp, vertical = 6.dp),
-                            )
-                        }
-                        HorizontalDivider(color = CinematicTokens.Divider)
-                    }
+                    HubUntrustedRow(
+                        name = formatExtensionDisplayName(item.name, item.pkgName),
+                        versionName = item.versionName,
+                        onTrust = { onTrust(item) },
+                        onUninstall = { onUninstall(item) },
+                    )
                 }
             }
         }
@@ -548,13 +489,11 @@ class ExtensionHubScreen(private val startManga: Boolean = false) : Screen() {
             }
         }
 
+        val colors = CinematicTheme.colors
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            contentPadding = PaddingValues(horizontal = CinematicTokens.OuterMarginPhone, vertical = 14.dp),
         ) {
-
-
             if (filteredAvailable.isEmpty()) {
                 item { HubEmpty(1, searchQuery.isNotBlank(), onNavigateToRepositories) }
             } else {
@@ -563,11 +502,14 @@ class ExtensionHubScreen(private val startManga: Boolean = false) : Screen() {
                     val isCompatible = AnimeExtensionLoader.supportsLibraryVersion(extension.libVersion)
 
                     Column(modifier = Modifier.fillMaxWidth()) {
-                        HubRow(extension.name, "v${extension.versionName}, ${extension.lang.uppercase()} • ${extension.store.name}") {
+                        HubRow(
+                            name = formatExtensionDisplayName(extension.name, extension.pkgName),
+                            subtitle = "v${extension.versionName}, ${extension.lang.uppercase()} • ${extension.store.name}",
+                        ) {
                             when {
                                 extension.pkgName in installed -> Text(
                                     "Installed",
-                                    style = CinematicTokens.LabelMediumStyle.copy(color = CinematicTokens.AccentGold),
+                                    style = CinematicTokens.LabelMediumStyle.copy(color = colors.accent),
                                 )
                                 !isCompatible -> Text(
                                     "Incompatible",
@@ -576,12 +518,12 @@ class ExtensionHubScreen(private val startManga: Boolean = false) : Screen() {
                                 )
                                 installStep != null && !installStep.isCompleted() -> Text(
                                     installStep.name,
-                                    style = CinematicTokens.LabelMediumStyle.copy(color = CinematicTokens.AccentGold),
+                                    style = CinematicTokens.LabelMediumStyle.copy(color = colors.accent),
                                 )
                                 else -> HubInstall("Install", false, true) { onInstall(extension) }
                             }
                         }
-                        HorizontalDivider(color = CinematicTokens.Divider)
+                        HorizontalDivider(color = colors.divider)
                     }
                 }
             }
@@ -595,9 +537,11 @@ class ExtensionHubScreen(private val startManga: Boolean = false) : Screen() {
         onDeleteClick: (AnimeExtensionStore) -> Unit,
         onAddSuggested: (String) -> Unit,
     ) {
+        val colors = CinematicTheme.colors
+        val shapes = CinematicTheme.shapes
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(16.dp),
+            contentPadding = PaddingValues(horizontal = CinematicTokens.OuterMarginPhone, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item {
@@ -618,6 +562,7 @@ class ExtensionHubScreen(private val startManga: Boolean = false) : Screen() {
                         text = "Add Repo",
                         icon = Icons.Default.Add,
                         onClick = onAddClick,
+                        modifier = Modifier.heightIn(min = CinematicTokens.ControlTouchTarget),
                     )
                 }
             }
@@ -626,7 +571,8 @@ class ExtensionHubScreen(private val startManga: Boolean = false) : Screen() {
                 item {
                     CinematicSurface(
                         modifier = Modifier.fillMaxWidth(),
-                        backgroundColor = CinematicTokens.Surface,
+                        backgroundColor = colors.surface,
+                        shape = shapes.card,
                     ) {
                         Column(modifier = Modifier.padding(16.dp)) {
                             Text(
@@ -642,6 +588,7 @@ class ExtensionHubScreen(private val startManga: Boolean = false) : Screen() {
                             Spacer(Modifier.height(12.dp))
                             CinematicSecondaryButton(
                                 text = "Add Official Aniyomi Repo",
+                                modifier = Modifier.heightIn(min = CinematicTokens.ControlTouchTarget),
                                 onClick = {
                                     onAddSuggested("https://raw.githubusercontent.com/aniyomiorg/aniyomi-extensions/repo/index.min.json")
                                 },
@@ -653,7 +600,8 @@ class ExtensionHubScreen(private val startManga: Boolean = false) : Screen() {
                 items(repositories, key = { "repo_${it.indexUrl}" }) { store ->
                     CinematicSurface(
                         modifier = Modifier.fillMaxWidth(),
-                        backgroundColor = CinematicTokens.Surface,
+                        backgroundColor = colors.surface,
+                        shape = shapes.card,
                     ) {
                         Row(
                             modifier = Modifier
@@ -675,15 +623,15 @@ class ExtensionHubScreen(private val startManga: Boolean = false) : Screen() {
                                         Box(
                                             modifier = Modifier
                                                 .background(
-                                                    CinematicTokens.AccentGold.copy(alpha = 0.16f),
-                                                    RoundedCornerShape(4.dp),
+                                                    colors.accent.copy(alpha = 0.16f),
+                                                    shapes.xSmall,
                                                 )
                                                 .padding(horizontal = 6.dp, vertical = 2.dp),
                                         ) {
                                             Text(
                                                 text = store.badgeLabel,
                                                 fontSize = 11.sp,
-                                                color = CinematicTokens.AccentGold,
+                                                color = colors.accent,
                                                 fontWeight = FontWeight.Medium,
                                             )
                                         }
@@ -697,7 +645,13 @@ class ExtensionHubScreen(private val startManga: Boolean = false) : Screen() {
                                     overflow = TextOverflow.Ellipsis,
                                 )
                             }
-                            IconButton(onClick = { onDeleteClick(store) }) {
+                            IconButton(
+                                onClick = { onDeleteClick(store) },
+                                modifier = Modifier.sizeIn(
+                                    minWidth = CinematicTokens.ControlTouchTarget,
+                                    minHeight = CinematicTokens.ControlTouchTarget,
+                                ),
+                            ) {
                                 Icon(
                                     Icons.Outlined.DeleteOutline,
                                     contentDescription = "Remove",
@@ -725,14 +679,16 @@ class ExtensionHubScreen(private val startManga: Boolean = false) : Screen() {
             }
         }
 
+        val colors = CinematicTheme.colors
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            contentPadding = PaddingValues(horizontal = CinematicTokens.OuterMarginPhone, vertical = 14.dp),
         ) {
             item {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 8.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -747,6 +703,7 @@ class ExtensionHubScreen(private val startManga: Boolean = false) : Screen() {
                     if (filteredUpdates.isNotEmpty()) {
                         CinematicPrimaryButton(
                             text = "Update All",
+                            modifier = Modifier.heightIn(min = CinematicTokens.ControlTouchTarget),
                             onClick = { filteredUpdates.forEach(onUpdate) },
                         )
                     }
@@ -758,10 +715,13 @@ class ExtensionHubScreen(private val startManga: Boolean = false) : Screen() {
             } else {
                 items(filteredUpdates, key = { "update_${it.pkgName}" }) { ext ->
                     Column(modifier = Modifier.fillMaxWidth()) {
-                        HubRow(ext.name, "v${ext.versionName} • New update available") {
+                        HubRow(
+                            name = formatExtensionDisplayName(ext.name, ext.pkgName),
+                            subtitle = "v${ext.versionName} • New update available",
+                        ) {
                             HubInstall("Update", false, true) { onUpdate(ext) }
                         }
-                        HorizontalDivider(color = CinematicTokens.Divider)
+                        HorizontalDivider(color = colors.divider)
                     }
                 }
             }
@@ -828,10 +788,22 @@ class ExtensionHubScreen(private val startManga: Boolean = false) : Screen() {
 
 @Composable
 private fun MediaTabs(manga: Boolean, select: (Boolean) -> Unit) {
+    val colors = CinematicTheme.colors
     androidx.compose.material3.TabRow(
         selectedTabIndex = if (manga) 1 else 0,
-        containerColor = CinematicTokens.Canvas,
-        contentColor = CinematicTokens.AccentGold,
+        containerColor = colors.canvas,
+        contentColor = colors.accent,
+        divider = { HorizontalDivider(color = colors.divider) },
+        indicator = { tabPositions ->
+            val index = if (manga) 1 else 0
+            if (index in tabPositions.indices) {
+                TabRowDefaults.SecondaryIndicator(
+                    modifier = Modifier.tabIndicatorOffset(tabPositions[index]),
+                    height = 2.dp,
+                    color = colors.accent,
+                )
+            }
+        },
     ) {
         Tab(selected = !manga, onClick = { select(false) }, text = { Text("Anime") })
         Tab(selected = manga, onClick = { select(true) }, text = { Text("Manga") })
@@ -840,25 +812,35 @@ private fun MediaTabs(manga: Boolean, select: (Boolean) -> Unit) {
 
 @Composable
 internal fun HubBar(navigateUp: () -> Unit, searching: Boolean, search: () -> Unit, add: () -> Unit, refresh: () -> Unit) {
+    val colors = CinematicTheme.colors
     AppBar(
         title = "Extension Hub",
         navigateUp = navigateUp,
         actions = {
-            IconButton(onClick = search) {
+            IconButton(
+                onClick = search,
+                modifier = Modifier.sizeIn(minWidth = CinematicTokens.ControlTouchTarget, minHeight = CinematicTokens.ControlTouchTarget),
+            ) {
                 Icon(
                     imageVector = Icons.Default.Search,
                     contentDescription = "Search extensions",
-                    tint = if (searching) CinematicTokens.AccentGold else CinematicTokens.TextPrimary,
+                    tint = if (searching) colors.accent else CinematicTokens.TextPrimary,
                 )
             }
-            IconButton(onClick = add) {
+            IconButton(
+                onClick = add,
+                modifier = Modifier.sizeIn(minWidth = CinematicTokens.ControlTouchTarget, minHeight = CinematicTokens.ControlTouchTarget),
+            ) {
                 Icon(
                     imageVector = Icons.Default.Add,
                     contentDescription = "Add repository",
                     tint = CinematicTokens.TextPrimary,
                 )
             }
-            IconButton(onClick = refresh) {
+            IconButton(
+                onClick = refresh,
+                modifier = Modifier.sizeIn(minWidth = CinematicTokens.ControlTouchTarget, minHeight = CinematicTokens.ControlTouchTarget),
+            ) {
                 Icon(
                     imageVector = Icons.Default.Refresh,
                     contentDescription = "Refresh",
@@ -869,27 +851,30 @@ internal fun HubBar(navigateUp: () -> Unit, searching: Boolean, search: () -> Un
     )
 }
 
+internal fun extensionHubSectionTitles(updatesCount: Int): List<String> = listOf(
+    "Installed",
+    "Available",
+    if (updatesCount > 0) "Updates ($updatesCount)" else "Updates",
+    "Add",
+)
+
 @Composable
 internal fun HubSections(selectedTab: Int, updatesCount: Int, select: (Int) -> Unit) {
-    val tabTitles = listOf(
-        "Installed",
-        "Available",
-        if (updatesCount > 0) "Updates ($updatesCount)" else "Updates",
-        "Repositories",
-    )
+    val colors = CinematicTheme.colors
+    val tabTitles = extensionHubSectionTitles(updatesCount)
 
     ScrollableTabRow(
         selectedTabIndex = selectedTab,
-        edgePadding = 16.dp,
-        containerColor = CinematicTokens.Canvas,
-        contentColor = CinematicTokens.AccentGold,
-        divider = { HorizontalDivider(color = CinematicTokens.Divider) },
+        edgePadding = CinematicTokens.OuterMarginPhone,
+        containerColor = colors.canvas,
+        contentColor = colors.accent,
+        divider = { HorizontalDivider(color = colors.divider) },
         indicator = { tabPositions ->
             if (selectedTab in tabPositions.indices) {
                 TabRowDefaults.SecondaryIndicator(
                     modifier = Modifier.tabIndicatorOffset(tabPositions[selectedTab]),
                     height = 2.dp,
-                    color = CinematicTokens.AccentGold,
+                    color = colors.accent,
                 )
             }
         },
@@ -906,7 +891,7 @@ internal fun HubSections(selectedTab: Int, updatesCount: Int, select: (Int) -> U
                             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                             fontFeatureSettings = "tnum",
                         ),
-                        color = if (selected) CinematicTokens.AccentGold else CinematicTokens.TextSecondary,
+                        color = if (selected) colors.accent else CinematicTokens.TextSecondary,
                     )
                 },
             )
@@ -916,6 +901,7 @@ internal fun HubSections(selectedTab: Int, updatesCount: Int, select: (Int) -> U
 
 @Composable
 internal fun HubSearch(showSearchBar: Boolean, searchQuery: String, change: (String) -> Unit) {
+    val shapes = CinematicTheme.shapes
     AnimatedVisibility(visible = showSearchBar) {
         OutlinedTextField(
             value = searchQuery,
@@ -941,20 +927,194 @@ internal fun HubSearch(showSearchBar: Boolean, searchQuery: String, change: (Str
             },
             singleLine = true,
             colors = cinematicOutlinedTextFieldColors(),
-            shape = RoundedCornerShape(10.dp),
+            shape = shapes.medium,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 10.dp),
+                .padding(horizontal = CinematicTokens.OuterMarginPhone, vertical = 10.dp),
         )
     }
 }
 
+private val RAW_EXTENSION_PKG_REGEX = Regex("^[a-z0-9_]+(\\.[a-z0-9_]+){2,}$")
+
+internal fun formatExtensionDisplayName(nameOrPkg: String, fallbackPkg: String = nameOrPkg): String {
+    val candidate = nameOrPkg.trim().ifBlank { fallbackPkg.trim() }
+    if (candidate.isBlank()) return "Extension"
+    val looksLikePackage = candidate.startsWith("eu.kanade.tachiyomi.extension.") ||
+        candidate.startsWith("eu.kanade.tachiyomi.animeextension.") ||
+        RAW_EXTENSION_PKG_REGEX.matches(candidate)
+    if (!looksLikePackage) return candidate
+    val stripped = candidate
+        .removePrefix("eu.kanade.tachiyomi.animeextension.")
+        .removePrefix("eu.kanade.tachiyomi.extension.")
+    val parts = stripped.split('.').filter { it.isNotBlank() }
+    val withoutLang = if (parts.size >= 2 && (parts[0].length in 2..3 || parts[0].equals("all", ignoreCase = true))) {
+        parts.drop(1)
+    } else {
+        parts
+    }
+    val rawLabel = withoutLang.lastOrNull() ?: parts.lastOrNull() ?: candidate
+    return rawLabel
+        .split('_', '-')
+        .filter { it.isNotBlank() }
+        .joinToString(" ") { word ->
+            word.replaceFirstChar { ch -> ch.uppercaseChar() }
+        }
+        .ifBlank { candidate }
+}
+
+internal fun untrustedBannerText(count: Int): String = if (count == 1) {
+    "1 untrusted extension requires signature review"
+} else {
+    "$count untrusted extensions require signature review"
+}
+
 @Composable
-internal fun HubRow(name: String, subtitle: String, warning: Boolean = false, actions: @Composable () -> Unit) {
+internal fun HubUntrustedBanner(
+    count: Int,
+    onReview: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = CinematicTheme.colors
+    val shapes = CinematicTheme.shapes
+    Surface(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(bottom = 12.dp),
+        color = colors.surface,
+        shape = shapes.card,
+        border = BorderStroke(1.dp, colors.accent.copy(alpha = 0.45f)),
+        shadowElevation = 0.dp,
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 14.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.GppMaybe,
+                contentDescription = null,
+                tint = colors.accent,
+                modifier = Modifier.size(20.dp),
+            )
+            Spacer(Modifier.width(12.dp))
+            Text(
+                text = untrustedBannerText(count),
+                style = CinematicTokens.BodySmallStyle.copy(
+                    color = CinematicTokens.TextPrimary,
+                    fontFeatureSettings = "tnum",
+                ),
+                modifier = Modifier.weight(1f),
+            )
+            Spacer(Modifier.width(8.dp))
+            Box(
+                modifier = Modifier
+                    .heightIn(min = CinematicTokens.ControlTouchTarget)
+                    .clickable(onClick = onReview)
+                    .padding(horizontal = 10.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = "Review",
+                    style = CinematicTokens.BodyMediumStyle.copy(
+                        color = colors.accent,
+                        fontWeight = FontWeight.SemiBold,
+                    ),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+internal fun HubUntrustedRow(
+    name: String,
+    versionName: String,
+    onTrust: () -> Unit,
+    onUninstall: () -> Unit,
+) {
+    val colors = CinematicTheme.colors
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 64.dp)
+                .padding(vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = name,
+                    style = CinematicTokens.AnimeTitleSmallStyle.copy(
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = CinematicTokens.TextPrimary,
+                    ),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = "v$versionName, Untrusted signature",
+                    style = CinematicTokens.BodySmallStyle.copy(
+                        color = colors.accent,
+                        fontFeatureSettings = "tnum",
+                    ),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .heightIn(min = CinematicTokens.ControlTouchTarget)
+                    .clickable(onClick = onTrust)
+                    .padding(horizontal = 10.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = "Trust",
+                    style = CinematicTokens.BodyMediumStyle.copy(
+                        color = colors.accent,
+                        fontWeight = FontWeight.SemiBold,
+                    ),
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .heightIn(min = CinematicTokens.ControlTouchTarget)
+                    .clickable(onClick = onUninstall)
+                    .padding(horizontal = 10.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = "Uninstall",
+                    style = CinematicTokens.BodyMediumStyle.copy(
+                        color = CinematicTokens.TextPrimary,
+                        fontWeight = FontWeight.Medium,
+                    ),
+                )
+            }
+        }
+        HorizontalDivider(color = colors.divider)
+    }
+}
+
+@Composable
+internal fun HubRow(
+    name: String,
+    subtitle: String,
+    warning: Boolean = false,
+    singleLineSubtitle: Boolean = false,
+    onClick: (() -> Unit)? = null,
+    actions: @Composable () -> Unit,
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 14.dp),
+            .heightIn(min = 64.dp)
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .padding(vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(modifier = Modifier.weight(1f)) {
@@ -979,7 +1139,7 @@ internal fun HubRow(name: String, subtitle: String, warning: Boolean = false, ac
                     },
                     fontFeatureSettings = "tnum",
                 ),
-                maxLines = 2,
+                maxLines = if (singleLineSubtitle) 1 else 2,
                 overflow = TextOverflow.Ellipsis,
             )
         }
@@ -991,7 +1151,10 @@ internal fun HubRow(name: String, subtitle: String, warning: Boolean = false, ac
 
 @Composable
 internal fun HubPackageActions(settings: () -> Unit, uninstall: () -> Unit) {
-    IconButton(onClick = settings) {
+    IconButton(
+        onClick = settings,
+        modifier = Modifier.sizeIn(minWidth = CinematicTokens.ControlTouchTarget, minHeight = CinematicTokens.ControlTouchTarget),
+    ) {
         Icon(
             Icons.Default.Settings,
             contentDescription = "App Details",
@@ -999,7 +1162,10 @@ internal fun HubPackageActions(settings: () -> Unit, uninstall: () -> Unit) {
             modifier = Modifier.size(20.dp),
         )
     }
-    IconButton(onClick = uninstall) {
+    IconButton(
+        onClick = uninstall,
+        modifier = Modifier.sizeIn(minWidth = CinematicTokens.ControlTouchTarget, minHeight = CinematicTokens.ControlTouchTarget),
+    ) {
         Icon(
             Icons.Outlined.DeleteOutline,
             contentDescription = "Uninstall",
@@ -1035,7 +1201,10 @@ internal fun openAppSettings(context: Context, pkgName: String) {
 @Composable
 internal fun HubLanguages(languages: List<String>, selected: String, select: (String) -> Unit) {
     if (languages.size < 2 && selected.isEmpty()) return
-    LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    LazyRow(
+        contentPadding = PaddingValues(horizontal = CinematicTokens.OuterMarginPhone, vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
         items(listOf("") + languages) { language ->
             CinematicFilterChip(selected == language, { select(language) }, language.ifBlank { "All languages" })
         }
@@ -1046,14 +1215,23 @@ internal fun HubLanguages(languages: List<String>, selected: String, select: (St
 internal fun HubInstall(label: String, busy: Boolean, enabled: Boolean, install: () -> Unit) {
     if (busy) CinematicCircularProgressIndicator(Modifier.size(20.dp))
     else CinematicPrimaryButton(
-        text = label, onClick = install, enabled = enabled,
+        text = label,
+        onClick = install,
+        enabled = enabled,
+        modifier = Modifier.heightIn(min = CinematicTokens.ControlTouchTarget),
         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
     )
 }
 
 @Composable
 internal fun HubEmpty(section: Int, filtered: Boolean, navigate: () -> Unit) {
-    CinematicSurface(modifier = Modifier.fillMaxWidth(), backgroundColor = CinematicTokens.Surface) {
+    val colors = CinematicTheme.colors
+    val shapes = CinematicTheme.shapes
+    CinematicSurface(
+        modifier = Modifier.fillMaxWidth(),
+        backgroundColor = colors.surface,
+        shape = shapes.card,
+    ) {
         Column(Modifier.padding(16.dp)) {
             Text(
                 when {
@@ -1063,12 +1241,14 @@ internal fun HubEmpty(section: Int, filtered: Boolean, navigate: () -> Unit) {
                     else -> "No pending updates"
                 },
                 style = CinematicTokens.TitleMediumStyle,
+                color = CinematicTokens.TextPrimary,
             )
             if (!filtered && section < 2) {
                 Spacer(Modifier.height(12.dp))
                 CinematicSecondaryButton(
-                    text = if (section == 0) "Browse available extensions" else "Manage repositories",
+                    text = if (section == 0) "Browse available extensions" else "Add repository",
                     onClick = navigate,
+                    modifier = Modifier.heightIn(min = CinematicTokens.ControlTouchTarget),
                 )
             }
         }

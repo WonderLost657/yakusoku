@@ -1,5 +1,6 @@
 package eu.kanade.presentation.more.updater
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,10 +24,12 @@ import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.theme.CinematicTheme
@@ -40,6 +43,7 @@ fun YakusokuUpdateScreen(
     changelogInfo: String,
     publishedAt: String? = null,
     hasApk: Boolean = true,
+    previewMode: Boolean = false,
     downloadState: YakusokuUpdateProgress = YakusokuUpdateProgress(),
     onPrimaryAction: () -> Unit,
     onCancelDownload: () -> Unit = {},
@@ -49,6 +53,7 @@ fun YakusokuUpdateScreen(
     modifier: Modifier = Modifier,
 ) {
     val colors = CinematicTheme.colors
+    val shapes = CinematicTheme.shapes
     val maxWidth = recommendedContentMaxWidth()
     val scrollState = rememberScrollState()
 
@@ -85,6 +90,22 @@ fun YakusokuUpdateScreen(
                         tint = CinematicTokens.TextPrimary,
                     )
                 }
+                if (previewMode) {
+                    Surface(
+                        shape = shapes.pill,
+                        color = colors.accent.copy(alpha = 0.14f),
+                        border = BorderStroke(1.dp, colors.accent.copy(alpha = 0.30f)),
+                        modifier = Modifier.padding(start = 4.dp),
+                    ) {
+                        Text(
+                            text = "Preview mode",
+                            style = CinematicTokens.LabelTagStyle.copy(fontWeight = FontWeight.SemiBold),
+                            color = colors.accent,
+                            maxLines = 1,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                        )
+                    }
+                }
             }
 
             Column(
@@ -98,6 +119,23 @@ fun YakusokuUpdateScreen(
                     ),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
+                if (previewMode) {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = shapes.card,
+                        color = colors.surface,
+                        border = BorderStroke(1.dp, colors.accent.copy(alpha = 0.30f)),
+                        shadowElevation = 0.dp,
+                    ) {
+                        Text(
+                            text = "Simulated release preview. No network calls or APK downloads will occur.",
+                            style = CinematicTokens.BodySmallStyle,
+                            color = CinematicTokens.TextSecondary,
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                        )
+                    }
+                }
+
                 YakusokuUpdateHeroCard(
                     currentVersion = currentVersion,
                     targetVersion = targetVersion,

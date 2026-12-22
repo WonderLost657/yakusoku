@@ -1,27 +1,23 @@
 package eu.kanade.tachiyomi.ui.more
 
 import android.app.Application
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsOff
-import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import cafe.adriel.voyager.core.screen.Screen
 import cafe.adriel.voyager.navigator.Navigator
 import eu.kanade.domain.base.BasePreferences
 import eu.kanade.presentation.more.settings.screen.account.ProfileTransferScreen
+import eu.kanade.presentation.theme.TachiyomiPreviewTheme
 import eu.kanade.tachiyomi.data.profile.LocalProfilePreferences
-import eu.kanade.tachiyomi.data.reading.ReadingStore
 import eu.kanade.tachiyomi.data.ytie.YtiePreferences
-import eu.kanade.tachiyomi.ui.home.HomeScreen
-import io.mockk.coEvery
-import io.mockk.coVerify
-import io.mockk.every
+import eu.kanade.tachiyomi.ui.browse.anime.extension.ExtensionHubScreen
 import io.mockk.mockk
-import io.mockk.verify
-import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -37,8 +33,6 @@ import org.robolectric.annotation.ConscryptMode
 import tachiyomi.core.common.preference.InMemoryPreferenceStore
 import tachiyomi.core.common.preference.Preference
 import tachiyomi.core.common.preference.PreferenceStore
-import tachiyomi.domain.tastefusion.model.ExplicitPreferencePolarity
-import tachiyomi.domain.tastefusion.service.TasteScope
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.addFactory
 
@@ -55,7 +49,7 @@ class YakusokuOnboardingGateTest {
     private lateinit var store: PreferenceStore
     private lateinit var basePreferences: BasePreferences
     private lateinit var ytiePreferences: YtiePreferences
-    private lateinit var readingStore: ReadingStore
+    private lateinit var profilePreferences: LocalProfilePreferences
 
     @Before
     fun setUp() {
@@ -64,13 +58,7 @@ class YakusokuOnboardingGateTest {
         store = InMemoryPreferenceStore()
         basePreferences = BasePreferences(context, store)
         ytiePreferences = YtiePreferences(store)
-
-        readingStore = mockk(relaxed = true)
-        coEvery { readingStore.choices() } returns emptyMap()
-        coEvery { readingStore.choose(any(), any(), any()) } returns Unit
-        every { readingStore.setRecording(any()) } answers {
-            ytiePreferences.reading().set(firstArg())
-        }
+        profilePreferences = LocalProfilePreferences(store)
 
         val uiPreferences = eu.kanade.domain.ui.UiPreferences(store).apply {
             startScreen().set(eu.kanade.domain.ui.model.StartScreen.HOME)
@@ -81,7 +69,7 @@ class YakusokuOnboardingGateTest {
             override fun uy.kohesive.injekt.api.InjektRegistrar.registerInjectables() {
                 addFactory<PreferenceStore> { store }
                 addFactory<BasePreferences> { basePreferences }
-                addFactory<ReadingStore> { readingStore }
+                addFactory<LocalProfilePreferences> { profilePreferences }
                 addFactory<eu.kanade.domain.ui.UiPreferences> { uiPreferences }
                 addFactory<eu.kanade.tachiyomi.metadata.anilist.AnilistMetadataService> { mockk(relaxed = true) }
                 addFactory<tachiyomi.domain.history.anime.interactor.GetAnimeHistory> { mockk(relaxed = true) }
@@ -91,7 +79,6 @@ class YakusokuOnboardingGateTest {
                 addFactory<tachiyomi.domain.source.anime.service.AnimeSourceManager> { mockk(relaxed = true) }
                 addFactory<eu.kanade.domain.recommendation.service.RecommendationPreferences> { mockk(relaxed = true) }
                 addFactory<tachiyomi.domain.library.service.LibraryPreferences> { tachiyomi.domain.library.service.LibraryPreferences(store) }
-                addFactory<LocalProfilePreferences> { LocalProfilePreferences(store) }
             }
         })
     }
@@ -103,28 +90,28 @@ class YakusokuOnboardingGateTest {
     }
 
     @Test
-    fun prepareIntroductionFreshInstallInitializesConsentState() {
+    fun prepareIntroductionFreshInstallKeepsLocalPersonalizationOnByDefault() {
         prepareIntroduction(store, originalProfile = true)
 
         assertEquals(1, basePreferences.onboardingState().get())
         assertFalse(basePreferences.shownOnboardingFlow().get())
         assertFalse(basePreferences.accountInvitationSeen().get())
-        assertTrue(ytiePreferences.enabled().isSet())
-        assertFalse(ytiePreferences.enabled().get())
-        assertFalse(ytiePreferences.reading().get())
+        assertTrue(ytiePreferences.enabled().get())
+        assertTrue(ytiePreferences.reading().get())
+        assertTrue(ytiePreferences.transfer().get())
     }
 
     @Test
     fun prepareIntroductionLegacyUpgradePreservesRecordingAndSkipsOnboarding() {
         store.getInt(Preference.appStateKey("last_version_code"), 0).set(100)
-        ytiePreferences.enabled().set(true)
+        ytiePreferences.enabled().set(false)
 
         prepareIntroduction(store, originalProfile = true)
 
         assertEquals(3, basePreferences.onboardingState().get())
         assertTrue(basePreferences.shownOnboardingFlow().get())
         assertTrue(basePreferences.accountInvitationSeen().get())
-        assertTrue(ytiePreferences.enabled().get())
+        assertFalse(ytiePreferences.enabled().get())
     }
 
     @Test
@@ -134,185 +121,116 @@ class YakusokuOnboardingGateTest {
         assertEquals(3, basePreferences.onboardingState().get())
         assertTrue(basePreferences.shownOnboardingFlow().get())
         assertTrue(basePreferences.accountInvitationSeen().get())
-        assertFalse(ytiePreferences.enabled().get())
     }
 
     @Test
     fun prepareIntroductionIsIdempotentWhenAlreadyInProgress() {
         basePreferences.onboardingState().set(1)
-        ytiePreferences.enabled().set(true)
 
         prepareIntroduction(store, originalProfile = true)
 
         assertEquals(1, basePreferences.onboardingState().get())
         assertFalse(basePreferences.shownOnboardingFlow().get())
-        assertTrue(ytiePreferences.enabled().get())
     }
 
     @Test
-    fun saveInterestsPersistsOnlyNewValidGenres() = runTest {
-        coEvery { readingStore.choices() } returns mapOf(
-            TasteScope.MANGA to mapOf("genre.action" to ExplicitPreferencePolarity.PREFERRED.name),
-        )
-
-        saveInterests(setOf("genre.action", "genre.fantasy", "genre.unknown"), readingStore)
-
-        coVerify(exactly = 0) { readingStore.choose(TasteScope.MANGA, "genre.action", any()) }
-        coVerify(exactly = 0) { readingStore.choose(TasteScope.MANGA, "genre.unknown", any()) }
-        coVerify(exactly = 1) {
-            readingStore.choose(TasteScope.MANGA, "genre.fantasy", ExplicitPreferencePolarity.PREFERRED.name)
-        }
+    fun validOnboardingProfileNameRejectsBlankAndWhitespace() {
+        assertFalse(isValidOnboardingProfileName(""))
+        assertFalse(isValidOnboardingProfileName("   "))
+        assertTrue(isValidOnboardingProfileName("Bhaswat"))
+        assertTrue(isValidOnboardingProfileName("  Kira  "))
     }
 
     @Test
-    fun fullWalkthroughSavesInterestsIndependentSwitchesAndGuestCompletion() {
+    fun fullFourStepWalkthroughEnforcesMandatoryNameOpensExtensionsAndExplainsLocalProfile() {
         prepareIntroduction(store, originalProfile = true)
         lateinit var navigator: Navigator
 
         compose.setContent {
-            MaterialTheme {
+            TachiyomiPreviewTheme {
                 Navigator(listOf<Screen>(StubRootScreen, YakusokuOnboardingScreen())) { nav ->
                     navigator = nav
-                    nav.lastItem.Content()
+                    if (nav.lastItem is YakusokuOnboardingScreen) {
+                        nav.lastItem.Content()
+                    }
                 }
             }
         }
         compose.waitForIdle()
 
-        // Step 1: Welcome
+        // Step 1: Intro
         compose.onNodeWithText("Step 1 of 4").assertIsDisplayed()
         compose.onNodeWithText("Welcome to Yakusoku").assertIsDisplayed()
+        compose.onNodeWithText("Import existing profile (.txt)").assertIsDisplayed()
+        compose.onNodeWithText("Cinematic Noir", substring = true, ignoreCase = true).assertDoesNotExist()
         compose.onNodeWithText("Get started").performClick()
         compose.waitForIdle()
 
-        // Step 2: Manga interests
+        // Step 2: Mandatory Profile Name
         compose.onNodeWithText("Step 2 of 4").assertIsDisplayed()
-        assertEquals(1, store.getInt(Preference.appStateKey("intro_page"), 0).get())
-        compose.onNodeWithText("Action").performClick()
-        compose.onNodeWithText("Fantasy").performClick()
+        compose.onNodeWithText("Skip").assertDoesNotExist()
+        compose.onNodeWithText("Stored only on this device to label your profile and encrypted exports.").assertIsDisplayed()
+        compose.onNodeWithText("Continue").assertIsNotEnabled()
+
+        compose.onNodeWithText("Profile name").performTextInput("   ")
         compose.waitForIdle()
-        assertEquals(
-            setOf("genre.action", "genre.fantasy"),
-            store.getStringSet(Preference.appStateKey("intro_interests"), emptySet()).get(),
-        )
-        compose.onNodeWithText("Continue").performClick()
+        compose.onNodeWithText("Continue").assertIsNotEnabled()
+
+        compose.onNodeWithText("Profile name").performTextReplacement("Bhaswat")
+        compose.waitForIdle()
+        compose.onNodeWithText("Continue").assertIsEnabled().performClick()
         compose.waitForIdle()
 
-        // Step 3: Privacy & independent recording switches
+        // Step 3: Add Extensions
         compose.onNodeWithText("Step 3 of 4").assertIsDisplayed()
-        compose.onNodeWithText("Learn from anime I watch").assertIsOff()
-        compose.onNodeWithText("Learn from manga I read").assertIsOff()
-
-        compose.onNodeWithText("Learn from manga I read").performClick()
+        compose.onNodeWithText("Open Extension Hub").assertIsDisplayed().performClick()
         compose.waitForIdle()
-        assertFalse(ytiePreferences.enabled().get())
-        assertTrue(ytiePreferences.reading().get())
-        verify(exactly = 1) { readingStore.setRecording(true) }
+        assertTrue(navigator.lastItem is ExtensionHubScreen)
 
-        compose.onNodeWithText("How your data is used").performClick()
+        navigator.pop()
         compose.waitForIdle()
-        compose.onNodeWithText("Close").performClick()
+        compose.onNodeWithText("Step 3 of 4").assertIsDisplayed()
+        compose.onNodeWithText("I'll add later").performClick()
         compose.waitForIdle()
 
-        compose.onNodeWithText("Continue").performClick()
-        compose.waitForIdle()
-
-        // Step 4: Local profile completion
+        // Step 4: Local Profile & Encrypted Transfer Explainer
         compose.onNodeWithText("Step 4 of 4").assertIsDisplayed()
-        compose.onNodeWithText("Continue").performClick()
+        compose.onNodeWithText("You → Local profile", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Finish setup").performClick()
         compose.waitForIdle()
 
-        coVerify(exactly = 1) {
-            readingStore.choose(TasteScope.MANGA, "genre.action", ExplicitPreferencePolarity.PREFERRED.name)
-        }
-        coVerify(exactly = 1) {
-            readingStore.choose(TasteScope.MANGA, "genre.fantasy", ExplicitPreferencePolarity.PREFERRED.name)
-        }
+        assertEquals("Bhaswat", profilePreferences.effectiveProfileName())
         assertTrue(basePreferences.shownOnboardingFlow().get())
         assertEquals(2, basePreferences.onboardingState().get())
         assertTrue(basePreferences.accountInvitationSeen().get())
         assertFalse(store.getInt(Preference.appStateKey("intro_page"), 0).isSet())
-        assertFalse(store.getStringSet(Preference.appStateKey("intro_interests"), emptySet()).isSet())
+        assertFalse(store.getString(Preference.appStateKey("intro_profile_name"), "").isSet())
         assertEquals(StubRootScreen, navigator.lastItem)
     }
 
     @Test
-    fun restartResumesSavedPageAndInterests() {
+    fun restartResumesSavedPageAndProfileNameDraft() {
         store.getInt(Preference.appStateKey("intro_page"), 0).set(1)
-        store.getStringSet(Preference.appStateKey("intro_interests"), emptySet()).set(setOf("genre.comedy"))
+        store.getString(Preference.appStateKey("intro_profile_name"), "").set("Akira")
 
         compose.setContent {
-            MaterialTheme {
+            TachiyomiPreviewTheme {
                 Navigator(YakusokuOnboardingScreen())
             }
         }
         compose.waitForIdle()
 
         compose.onNodeWithText("Step 2 of 4").assertIsDisplayed()
-        compose.onNodeWithText("Comedy").assertIsOn()
-        compose.onNodeWithText("Action").assertIsOff()
+        compose.onNodeWithText("Akira").assertIsDisplayed()
+        compose.onNodeWithText("Continue").assertIsEnabled()
     }
 
     @Test
-    fun skipInterestsClearsDraftAndCompletesWithoutSavingChoices() {
-        store.getInt(Preference.appStateKey("intro_page"), 0).set(1)
-        store.getStringSet(Preference.appStateKey("intro_interests"), emptySet()).set(setOf("genre.action"))
+    fun importProfileShortcutOnIntroPushesProfileTransferScreenAndCompletesGate() {
         lateinit var navigator: Navigator
 
         compose.setContent {
-            MaterialTheme {
-                Navigator(listOf<Screen>(StubRootScreen, YakusokuOnboardingScreen())) { nav ->
-                    navigator = nav
-                    nav.lastItem.Content()
-                }
-            }
-        }
-        compose.waitForIdle()
-
-        compose.onNodeWithText("Skip for now").performClick()
-        compose.waitForIdle()
-
-        compose.onNodeWithText("Step 3 of 4").assertIsDisplayed()
-        assertFalse(store.getStringSet(Preference.appStateKey("intro_interests"), emptySet()).isSet())
-
-        compose.onNodeWithText("Continue").performClick()
-        compose.waitForIdle()
-        compose.onNodeWithText("Continue").performClick()
-        compose.waitForIdle()
-
-        coVerify(exactly = 0) { readingStore.choose(any(), any(), any()) }
-        assertTrue(basePreferences.shownOnboardingFlow().get())
-        assertTrue(basePreferences.accountInvitationSeen().get())
-        assertEquals(StubRootScreen, navigator.lastItem)
-    }
-
-    @Test
-    fun saveFailureShowsErrorAndKeepsOnboardingOpen() {
-        coEvery { readingStore.choices() } throws IllegalStateException("offline")
-        store.getInt(Preference.appStateKey("intro_page"), 0).set(3)
-        store.getStringSet(Preference.appStateKey("intro_interests"), emptySet()).set(setOf("genre.action"))
-
-        compose.setContent {
-            MaterialTheme {
-                Navigator(YakusokuOnboardingScreen())
-            }
-        }
-        compose.waitForIdle()
-
-        compose.onNodeWithText("Continue").performClick()
-        compose.waitForIdle()
-
-        compose.onNodeWithText("Could not save your preferences. Try again or go back to skip.").assertIsDisplayed()
-        assertFalse(basePreferences.shownOnboardingFlow().get())
-    }
-
-    @Test
-    fun importProfileShortcutPushesProfileTransferScreenAndSetsInvitationSeen() {
-        store.getInt(Preference.appStateKey("intro_page"), 0).set(3)
-        lateinit var navigator: Navigator
-
-        compose.setContent {
-            MaterialTheme {
+            TachiyomiPreviewTheme {
                 Navigator(listOf<Screen>(StubRootScreen, YakusokuOnboardingScreen())) { nav ->
                     navigator = nav
                     if (nav.lastItem is YakusokuOnboardingScreen) {
@@ -334,13 +252,13 @@ class YakusokuOnboardingGateTest {
     }
 
     @Test
-    fun helpModeTraversesAllPagesWithoutMutatingPreferencesAndPopsOnClose() {
+    fun helpModeTraversesAllFourPagesWithoutMutatingPreferencesAndPopsOnClose() {
         store.getInt(Preference.appStateKey("intro_page"), 0).set(2)
-        store.getStringSet(Preference.appStateKey("intro_interests"), emptySet()).set(setOf("genre.action"))
+        store.getString(Preference.appStateKey("intro_profile_name"), "").set("SavedDraft")
         lateinit var navigator: Navigator
 
         compose.setContent {
-            MaterialTheme {
+            TachiyomiPreviewTheme {
                 Navigator(listOf<Screen>(StubRootScreen, YakusokuOnboardingScreen(help = true))) { nav ->
                     navigator = nav
                     nav.lastItem.Content()
@@ -350,19 +268,16 @@ class YakusokuOnboardingGateTest {
         compose.waitForIdle()
 
         compose.onNodeWithText("Step 1 of 4").assertIsDisplayed()
+        compose.onNodeWithText("Import existing profile (.txt)").assertDoesNotExist()
         compose.onNodeWithText("Get started").performClick()
         compose.waitForIdle()
 
         compose.onNodeWithText("Step 2 of 4").assertIsDisplayed()
-        compose.onNodeWithText("Action").assertDoesNotExist()
-        compose.onNodeWithText("Skip for now").assertDoesNotExist()
-        compose.onNodeWithText("Continue").performClick()
+        compose.onNodeWithText("Continue").assertIsEnabled().performClick()
         compose.waitForIdle()
 
         compose.onNodeWithText("Step 3 of 4").assertIsDisplayed()
-        compose.onNodeWithText("Learn from anime I watch").assertDoesNotExist()
-        compose.onNodeWithText("How your data is used").assertIsDisplayed()
-        compose.onNodeWithText("Continue").performClick()
+        compose.onNodeWithText("I'll add later").performClick()
         compose.waitForIdle()
 
         compose.onNodeWithText("Step 4 of 4").assertIsDisplayed()
@@ -371,13 +286,8 @@ class YakusokuOnboardingGateTest {
 
         assertEquals(StubRootScreen, navigator.lastItem)
         assertEquals(2, store.getInt(Preference.appStateKey("intro_page"), 0).get())
-        assertEquals(
-            setOf("genre.action"),
-            store.getStringSet(Preference.appStateKey("intro_interests"), emptySet()).get(),
-        )
+        assertEquals("SavedDraft", store.getString(Preference.appStateKey("intro_profile_name"), "").get())
         assertFalse(basePreferences.shownOnboardingFlow().get())
-        coVerify(exactly = 0) { readingStore.choose(any(), any(), any()) }
-        verify(exactly = 0) { readingStore.setRecording(any()) }
     }
 
     private object StubRootScreen : Screen {

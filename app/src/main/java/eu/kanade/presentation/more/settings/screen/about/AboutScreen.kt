@@ -160,6 +160,18 @@ object AboutScreen : Screen() {
                     }
                 }
 
+                if (isUpdatePreviewAvailable()) {
+                    item {
+                        TextPreferenceWidget(
+                            title = "Preview update screen",
+                            subtitle = "View sample release notes without downloading an APK",
+                            onPreferenceClick = {
+                                navigator.push(createPreviewUpdateScreen())
+                            },
+                        )
+                    }
+                }
+
                 if (!BuildConfig.DEBUG) {
                     item {
                         TextPreferenceWidget(
@@ -294,6 +306,28 @@ object AboutScreen : Screen() {
             }
         }
     }
+
+    internal fun isUpdatePreviewAvailable(buildType: String = BuildConfig.BUILD_TYPE): Boolean =
+        buildType != "release"
+
+    internal fun createPreviewUpdateScreen(): NewUpdateScreen = NewUpdateScreen(
+        versionName = "v1.0.0",
+        changelogInfo = """
+            ## Highlights
+            - Redesigned 4-step local-first onboarding with encrypted profile import
+            - Unified Extension Hub layout across Anime and Manga
+            - Live-themed GitHub Releases updater with in-app progress tracking
+
+            ## Fixes
+            - Improved reduced-motion support across screens and dialogs
+            - Better local personalization defaults with full toggle control
+        """.trimIndent(),
+        releaseLink = RELEASE_URL,
+        downloadLink = "",
+        publishedAt = "2026-12-22T10:00:00Z",
+        previewMode = true,
+        currentVersionOverride = "0.18.2.1",
+    )
 
     internal fun getFormattedBuildTime(): String {
         return try {

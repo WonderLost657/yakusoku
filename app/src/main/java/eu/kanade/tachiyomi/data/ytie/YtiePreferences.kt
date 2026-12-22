@@ -7,8 +7,8 @@ import java.util.UUID
 class YtiePreferences(
     private val preferenceStore: PreferenceStore,
 ) {
-    fun reading() = preferenceStore.getBoolean(Preference.appStateKey("ytie_reading"), false)
-    fun transfer() = preferenceStore.getBoolean(Preference.appStateKey("ytie_transfer"), false)
+    fun reading() = preferenceStore.getBoolean(Preference.appStateKey("ytie_reading"), true)
+    fun transfer() = preferenceStore.getBoolean(Preference.appStateKey("ytie_transfer"), true)
 
     fun enabled(): Preference<Boolean> = preferenceStore.getBoolean("ytie_recording_enabled", true)
 

@@ -806,9 +806,9 @@ class MangaAdaptiveSourceSelectionTest {
             insertReadingObservation(901L, "s-md", ReadingKind.ENGAGED, baseTime + 1000L)
         }
 
-        // Reading consent remains OFF by default even though autoSelectPreferredMangaSource is ON by default
+        // Reading consent and autoSelectPreferredMangaSource are both ON by default for local-only storage
         assertTrue(sourcePreferences.autoSelectPreferredMangaSource().get())
-        assertFalse(ytiePreferences.reading().get())
+        assertTrue(ytiePreferences.reading().get())
 
         val label = runBlocking {
             resolvePreferredMangaSourceLabel(mockExtensionManager, liveReadingStore, sourcePreferences)
@@ -838,7 +838,7 @@ class MangaAdaptiveSourceSelectionTest {
         compose.onNodeWithText("Automatically select preferred manga source").performClick()
         compose.waitForIdle()
         assertFalse(sourcePreferences.autoSelectPreferredMangaSource().get())
-        assertFalse(ytiePreferences.reading().get())
+        assertTrue(ytiePreferences.reading().get())
         compose.onNodeWithText("Automatically select preferred manga source").assertIsOff()
     }
 
