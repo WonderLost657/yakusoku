@@ -1,5 +1,7 @@
 <div align="center">
 
+<p align="center"><img src="app/src/main/ic_launcher-playstore.png" width="112" alt="Yakusoku" /></p>
+
 # Yakusoku
 
 **A private, local-first anime and manga app for Android, based on [Aniyomi](https://github.com/aniyomiorg/aniyomi).**
