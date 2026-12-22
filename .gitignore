@@ -31,3 +31,10 @@ __pycache__/
 .docs/
 
 .projectmem/
+node_modules/
+.agents/
+.agent
+.gemini/
+.codegraph/
+.grok/
+.agy-at-home/
