@@ -22,11 +22,11 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 
 /** Development-only fixture. It is a preview, not an application destination. */
-@Preview(name = "Cinematic Noir v2")
+@Preview(name = "Design system v2")
 @Composable
 private fun CinematicDesignSystemShowcasePreview() = CinematicDesignSystemShowcase()
 
-@Preview(name = "Cinematic Noir v2 · large text", fontScale = 1.6f)
+@Preview(name = "Design system v2 · large text", fontScale = 1.6f)
 @Composable
 private fun CinematicDesignSystemShowcaseLargeTextPreview() = CinematicDesignSystemShowcase()
 
@@ -41,7 +41,7 @@ private fun CinematicDesignSystemShowcase() {
                 .padding(CinematicTokens.ScreenInsetCompact),
             verticalArrangement = Arrangement.spacedBy(CinematicTokens.RelatedSectionSpacing),
         ) {
-            Text("Cinematic Noir", style = CinematicTokens.ScreenHeadingStyle, color = CinematicTokens.TextPrimary)
+            Text("Yakusoku", style = CinematicTokens.ScreenHeadingStyle, color = CinematicTokens.TextPrimary)
             ColorRoles()
             TypeRoles()
             Column(verticalArrangement = Arrangement.spacedBy(CinematicTokens.SpacingSmall)) {

@@ -1,7 +1,9 @@
 package eu.kanade.presentation.theme
 
 import android.app.Application
+import android.content.Context
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -14,13 +16,17 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.unit.dp
+import cafe.adriel.voyager.core.screen.Screen
+import cafe.adriel.voyager.navigator.Navigator
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.domain.ui.model.CinematicAccent
 import eu.kanade.domain.ui.model.CinematicCornerStyle
 import eu.kanade.domain.ui.model.CinematicMotionStyle
 import eu.kanade.domain.ui.model.CinematicSurfaceStyle
+import eu.kanade.presentation.more.settings.Preference
+import eu.kanade.presentation.more.settings.PreferenceScreen
 import eu.kanade.presentation.more.settings.screen.CinematicAppearanceCustomizer
+import eu.kanade.presentation.more.settings.screen.SettingsAppearanceScreen
 import eu.kanade.presentation.theme.colorscheme.TachiyomiColorScheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -32,7 +38,9 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.ConscryptMode
 import tachiyomi.core.common.preference.AndroidPreferenceStore
-import android.content.Context
+import tachiyomi.core.common.preference.InMemoryPreferenceStore
+import uy.kohesive.injekt.Injekt
+import uy.kohesive.injekt.api.addSingleton
 import kotlin.math.pow
 
 @ConscryptMode(ConscryptMode.Mode.OFF)
@@ -256,11 +264,53 @@ class CinematicAppearanceTest {
         compose.onNodeWithText("Sharp curves · Reduced motion").assertIsDisplayed()
         compose.onNodeWithTag("accent_swatch_EMERALD_JADE").assertIsSelected()
         compose.onNodeWithTag("surface_option_AMOLED_BLACK").assertIsSelected()
+        compose.onNodeWithText("Reset to defaults").assertIsDisplayed()
+        compose.onNodeWithText("Cinematic Noir", substring = true, ignoreCase = true).assertDoesNotExist()
+        compose.onNodeWithText("Cinematic Noir Studio", substring = true, ignoreCase = true).assertDoesNotExist()
+        compose.onNodeWithText("Noir", substring = true, ignoreCase = true).assertDoesNotExist()
         compose.onNodeWithTag("appearance_reset_button").assertIsDisplayed().performClick()
 
         compose.onNodeWithText("Gold · Obsidian").assertIsDisplayed()
         compose.onNodeWithText("Soft curves · Fluid motion").assertIsDisplayed()
         compose.onNodeWithTag("appearance_reset_button").assertDoesNotExist()
+    }
+
+    @Test
+    @Config(qualifiers = "w412dp-h915dp")
+    fun appearanceScreenPlacesCustomizerInsideThemeSectionWithoutNoirCopy() {
+        val prefs = UiPreferences(InMemoryPreferenceStore())
+        prefs.cinematicAccent().set(CinematicAccent.EMERALD_JADE)
+        Injekt.addSingleton(prefs)
+
+        lateinit var preferences: List<Preference>
+        val root = object : Screen {
+            override val key: String = "appearance_test_root"
+
+            @Composable
+            override fun Content() {}
+        }
+
+        compose.setContent {
+            TachiyomiPreviewTheme(isDark = true) {
+                Navigator(root) {
+                    preferences = SettingsAppearanceScreen.getPreferences()
+                    PreferenceScreen(items = preferences)
+                }
+            }
+        }
+
+        compose.runOnIdle {
+            val groups = preferences.filterIsInstance<Preference.PreferenceGroup>()
+            assertEquals(3, groups.size)
+            assertEquals("Theme", groups[0].title)
+            assertTrue(groups[0].preferenceItems.any { it.title == "Appearance customizer" })
+            assertFalse(groups.any { it.title.contains("Noir", ignoreCase = true) })
+        }
+
+        compose.onNodeWithText("Theme").assertIsDisplayed()
+        compose.onNodeWithText("Cinematic Noir Studio", substring = true, ignoreCase = true).assertDoesNotExist()
+        compose.onNodeWithText("Cinematic Noir", substring = true, ignoreCase = true).assertDoesNotExist()
+        compose.onNodeWithText("Reset to Default Noir", substring = true, ignoreCase = true).assertDoesNotExist()
     }
 
     private fun contrast(foreground: Color, background: Color): Double {

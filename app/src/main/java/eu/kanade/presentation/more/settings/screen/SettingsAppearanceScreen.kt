@@ -104,7 +104,6 @@ object SettingsAppearanceScreen : SearchableSettings {
         val uiPreferences = remember { Injekt.get<UiPreferences>() }
 
         return listOf(
-            getCustomizerGroup(uiPreferences = uiPreferences),
             getThemeGroup(uiPreferences = uiPreferences),
             getMotionGroup(uiPreferences = uiPreferences),
             getDisplayGroup(uiPreferences = uiPreferences),
@@ -112,9 +111,12 @@ object SettingsAppearanceScreen : SearchableSettings {
     }
 
     @Composable
-    private fun getCustomizerGroup(
+    private fun getThemeGroup(
         uiPreferences: UiPreferences,
     ): Preference.PreferenceGroup {
+        val themeModePref = uiPreferences.themeMode()
+        val themeMode by themeModePref.collectAsState()
+
         val accentPref = uiPreferences.cinematicAccent()
         val surfacePref = uiPreferences.cinematicSurfaceStyle()
         val cornerPref = uiPreferences.cinematicCornerStyle()
@@ -136,8 +138,19 @@ object SettingsAppearanceScreen : SearchableSettings {
         }
 
         return Preference.PreferenceGroup(
-            title = "Cinematic Noir Studio",
+            title = stringResource(MR.strings.pref_category_theme),
             preferenceItems = persistentListOf(
+                Preference.PreferenceItem.CustomPreference(
+                    title = stringResource(MR.strings.pref_app_theme),
+                ) {
+                    AppThemeModePreferenceWidget(
+                        value = themeMode,
+                        onItemClick = {
+                            themeModePref.set(it)
+                            setAppCompatDelegateThemeMode(it)
+                        },
+                    )
+                },
                 Preference.PreferenceItem.CustomPreference(
                     title = "Appearance customizer",
                 ) {
@@ -153,31 +166,6 @@ object SettingsAppearanceScreen : SearchableSettings {
                             surfacePref.set(CinematicSurfaceStyle.OBSIDIAN_NOIR)
                             cornerPref.set(CinematicCornerStyle.SOFT)
                             motionPref.set(CinematicMotionStyle.FLUID)
-                        },
-                    )
-                },
-            ),
-        )
-    }
-
-    @Composable
-    private fun getThemeGroup(
-        uiPreferences: UiPreferences,
-    ): Preference.PreferenceGroup {
-        val themeModePref = uiPreferences.themeMode()
-        val themeMode by themeModePref.collectAsState()
-
-        return Preference.PreferenceGroup(
-            title = stringResource(MR.strings.pref_category_theme),
-            preferenceItems = persistentListOf(
-                Preference.PreferenceItem.CustomPreference(
-                    title = stringResource(MR.strings.pref_app_theme),
-                ) {
-                    AppThemeModePreferenceWidget(
-                        value = themeMode,
-                        onItemClick = {
-                            themeModePref.set(it)
-                            setAppCompatDelegateThemeMode(it)
                         },
                     )
                 },
@@ -390,7 +378,7 @@ internal fun CinematicAppearanceCustomizer(
                     )
                     Spacer(Modifier.width(6.dp))
                     Text(
-                        text = "Reset to Default Noir",
+                        text = "Reset to defaults",
                         style = CinematicTokens.LabelMediumStyle.copy(fontWeight = FontWeight.SemiBold),
                         color = appearance.colors.accentText,
                     )
