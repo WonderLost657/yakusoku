@@ -36,12 +36,6 @@ internal class AppUpdateNotifier(private val context: Context) {
 
     @SuppressLint("LaunchActivityFromNotification")
     fun promptUpdate(release: Release) {
-        val updateIntent = NotificationReceiver.downloadAppUpdatePendingBroadcast(
-            context,
-            release.downloadLink,
-            release.version,
-        )
-
         val releaseIntent = Intent(Intent.ACTION_VIEW, release.releaseLink.toUri()).run {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
             PendingIntent.getActivity(
@@ -52,18 +46,32 @@ internal class AppUpdateNotifier(private val context: Context) {
             )
         }
 
+        val contentIntent = if (release.hasApk) {
+            NotificationHandler.openAppUpdatePendingActivity(context, release)
+        } else {
+            releaseIntent
+        }
+
         with(notificationBuilder) {
             setContentTitle(context.stringResource(MR.strings.update_check_notification_update_available))
             setContentText(release.version)
-            setSmallIcon(android.R.drawable.stat_sys_download_done)
-            setContentIntent(updateIntent)
+            setSmallIcon(R.drawable.ic_ani)
+            setContentIntent(contentIntent)
+            setAutoCancel(true)
 
             clearActions()
-            addAction(
-                android.R.drawable.stat_sys_download_done,
-                context.stringResource(MR.strings.action_download),
-                updateIntent,
-            )
+            if (release.hasApk) {
+                val updateIntent = NotificationReceiver.downloadAppUpdatePendingBroadcast(
+                    context,
+                    release.downloadLink,
+                    release.version,
+                )
+                addAction(
+                    android.R.drawable.stat_sys_download_done,
+                    context.stringResource(MR.strings.action_download),
+                    updateIntent,
+                )
+            }
             addAction(
                 R.drawable.ic_info_24dp,
                 context.stringResource(MR.strings.whats_new),

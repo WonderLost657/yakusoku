@@ -32,6 +32,8 @@ class BasePreferences(
 
     fun accountInvitationSeen() = preferenceStore.getBoolean(Preference.appStateKey("account_invitation_seen"), false)
 
+    fun autoCheckAppUpdates() = preferenceStore.getBoolean("pref_auto_check_app_updates", true)
+
     enum class ExtensionInstaller(val titleRes: StringResource, val requiresSystemPermission: Boolean) {
         LEGACY(MR.strings.ext_installer_legacy, true),
         PACKAGEINSTALLER(MR.strings.ext_installer_packageinstaller, true),

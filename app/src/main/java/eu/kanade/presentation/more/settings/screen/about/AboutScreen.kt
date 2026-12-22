@@ -11,6 +11,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -22,14 +23,18 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
+import eu.kanade.domain.base.BasePreferences
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.more.LogoHeader
+import eu.kanade.presentation.more.settings.widget.SwitchPreferenceWidget
 import eu.kanade.presentation.more.settings.widget.TextPreferenceWidget
 import eu.kanade.presentation.util.LocalBackPress
 import eu.kanade.presentation.util.Screen
 import eu.kanade.tachiyomi.BuildConfig
 import eu.kanade.tachiyomi.data.updater.AppUpdateChecker
+import eu.kanade.tachiyomi.data.updater.AppUpdateJob
+import eu.kanade.tachiyomi.data.updater.GITHUB_URL
 import eu.kanade.tachiyomi.data.updater.RELEASE_URL
 import eu.kanade.tachiyomi.ui.more.NewUpdateScreen
 import eu.kanade.tachiyomi.util.CrashLogUtil
@@ -68,6 +73,9 @@ object AboutScreen : Screen() {
         val handleBack = LocalBackPress.current
         val navigator = LocalNavigator.currentOrThrow
         var isCheckingUpdates by remember { mutableStateOf(false) }
+        val basePreferences = remember { Injekt.get<BasePreferences>() }
+        val autoCheckPref = remember(basePreferences) { basePreferences.autoCheckAppUpdates() }
+        val autoCheckEnabled by autoCheckPref.changes().collectAsState(initial = autoCheckPref.get())
 
         Scaffold(
             topBar = { scrollBehavior ->
@@ -125,6 +133,7 @@ object AboutScreen : Screen() {
                                                     changelogInfo = result.release.info,
                                                     releaseLink = result.release.releaseLink,
                                                     downloadLink = result.release.downloadLink,
+                                                    publishedAt = result.release.publishedAt,
                                                 )
                                                 navigator.push(updateScreen)
                                             },
@@ -134,6 +143,18 @@ object AboutScreen : Screen() {
                                         )
                                     }
                                 }
+                            },
+                        )
+                    }
+
+                    item {
+                        SwitchPreferenceWidget(
+                            title = "Check for updates automatically",
+                            subtitle = "Check GitHub Releases once a day when online",
+                            checked = autoCheckEnabled,
+                            onCheckedChanged = { enabled ->
+                                autoCheckPref.set(enabled)
+                                AppUpdateJob.setupTask(context, enabled = enabled)
                             },
                         )
                     }
@@ -193,7 +214,7 @@ object AboutScreen : Screen() {
                         LinkIcon(
                             label = "GitHub",
                             icon = CustomIcons.Github,
-                            url = "https://github.com/aniyomiorg/aniyomi",
+                            url = GITHUB_URL,
                         )
                     }
                 }
@@ -226,10 +247,12 @@ object AboutScreen : Screen() {
                     is GetApplicationRelease.Result.NoNewUpdate -> {
                         context.toast(MR.strings.update_check_no_new_updates)
                     }
+                    is GetApplicationRelease.Result.NoReleases -> {
+                        context.toast("No releases available yet")
+                    }
                     is GetApplicationRelease.Result.OsTooOld -> {
                         context.toast(MR.strings.update_check_eol)
                     }
-                    else -> {}
                 }
             } catch (e: Exception) {
                 context.toast(e.message)

@@ -190,6 +190,7 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
         scope.launch(Dispatchers.IO) {
             runCatching {
                 eu.kanade.tachiyomi.data.notification.airing.EpisodeAiringNotificationJob.setupTask(this@App)
+                eu.kanade.tachiyomi.data.updater.AppUpdateJob.setupTask(this@App)
             }.onFailure {
                 logcat(LogPriority.WARN, it) { "Skipping WorkManager notification job scheduling in secondary process" }
             }

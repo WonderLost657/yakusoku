@@ -56,6 +56,7 @@ android {
 
             proguardFiles("proguard-android-optimize.txt", "proguard-rules.pro")
 
+            buildConfigField("boolean", "UPDATER_ENABLED", "true")
             buildConfigField("String", "BUILD_TIME", "\"${getBuildTime(useLastCommitTime = true)}\"")
         }
 
@@ -71,6 +72,7 @@ android {
 
             matchingFallbacks.addAll(commonMatchingFallbacks)
 
+            buildConfigField("boolean", "UPDATER_ENABLED", "true")
             buildConfigField("String", "BUILD_TIME", "\"${getBuildTime(useLastCommitTime = false)}\"")
         }
         create("benchmark") {

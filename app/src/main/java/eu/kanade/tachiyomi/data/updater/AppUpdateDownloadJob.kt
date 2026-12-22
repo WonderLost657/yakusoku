@@ -2,6 +2,7 @@ package eu.kanade.tachiyomi.data.updater
 
 import android.content.Context
 import android.content.pm.ServiceInfo
+import android.net.Uri
 import android.os.Build
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
@@ -20,6 +21,9 @@ import eu.kanade.tachiyomi.network.newCachelessCallWithProgress
 import eu.kanade.tachiyomi.util.storage.getUriCompat
 import eu.kanade.tachiyomi.util.storage.saveTo
 import eu.kanade.tachiyomi.util.system.workManager
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import logcat.LogPriority
 import okhttp3.internal.http2.ErrorCode
 import okhttp3.internal.http2.StreamResetException
@@ -78,21 +82,45 @@ class AppUpdateDownloadJob(private val context: Context, workerParams: WorkerPar
     private suspend fun downloadApk(title: String, url: String) {
         // Show notification download starting.
         notifier.onDownloadStarted(title)
+        _downloadState.value = DownloadState(
+            isDownloading = true,
+            progress = 0,
+            isIndeterminate = true,
+            url = url,
+        )
 
         val progressListener = object : ProgressListener {
             // Progress of the download
-            var savedProgress = 0
+            var savedProgress = -1
 
             // Keep track of the last notification sent to avoid posting too many.
             var lastTick = 0L
 
             override fun update(bytesRead: Long, contentLength: Long, done: Boolean) {
-                val progress = (100 * (bytesRead.toFloat() / contentLength)).toInt()
                 val currentTime = System.currentTimeMillis()
-                if (progress > savedProgress && currentTime - 200 > lastTick) {
+                if (contentLength <= 0L) {
+                    if (currentTime - 200 > lastTick) {
+                        lastTick = currentTime
+                        _downloadState.value = DownloadState(
+                            isDownloading = true,
+                            progress = 0,
+                            isIndeterminate = true,
+                            url = url,
+                        )
+                    }
+                    return
+                }
+                val progress = ((100f * bytesRead) / contentLength).toInt().coerceIn(0, 100)
+                if (progress > savedProgress && (currentTime - 200 > lastTick || done)) {
                     savedProgress = progress
                     lastTick = currentTime
                     notifier.onProgressChange(progress)
+                    _downloadState.value = DownloadState(
+                        isDownloading = true,
+                        progress = progress,
+                        isIndeterminate = false,
+                        url = url,
+                    )
                 }
             }
         }
@@ -111,18 +139,42 @@ class AppUpdateDownloadJob(private val context: Context, workerParams: WorkerPar
                 response.close()
                 throw Exception("Unsuccessful response")
             }
+            val apkUri = apkFile.getUriCompat(context)
             notifier.cancel()
-            notifier.promptInstall(apkFile.getUriCompat(context))
+            notifier.promptInstall(apkUri)
+            _downloadState.value = DownloadState(
+                isDownloading = false,
+                progress = 100,
+                isIndeterminate = false,
+                url = url,
+                downloadedApkUri = apkUri,
+            )
         } catch (e: Exception) {
             val shouldCancel = e is CancellationException ||
                 (e is StreamResetException && e.errorCode == ErrorCode.CANCEL)
             if (shouldCancel) {
                 notifier.cancel()
+                _downloadState.value = DownloadState()
             } else {
                 notifier.onDownloadError(url)
+                _downloadState.value = DownloadState(
+                    isDownloading = false,
+                    progress = 0,
+                    url = url,
+                    error = true,
+                )
             }
         }
     }
+
+    data class DownloadState(
+        val isDownloading: Boolean = false,
+        val progress: Int = 0,
+        val isIndeterminate: Boolean = false,
+        val url: String? = null,
+        val downloadedApkUri: Uri? = null,
+        val error: Boolean = false,
+    )
 
     companion object {
         private const val TAG = "AppUpdateDownload"
@@ -130,9 +182,19 @@ class AppUpdateDownloadJob(private val context: Context, workerParams: WorkerPar
         const val EXTRA_DOWNLOAD_URL = "DOWNLOAD_URL"
         const val EXTRA_DOWNLOAD_TITLE = "DOWNLOAD_TITLE"
 
+        private val _downloadState = MutableStateFlow(DownloadState())
+        val downloadState: StateFlow<DownloadState> = _downloadState.asStateFlow()
+
         fun start(context: Context, url: String, title: String? = null) {
             val constraints = Constraints(
                 requiredNetworkType = NetworkType.CONNECTED,
+            )
+
+            _downloadState.value = DownloadState(
+                isDownloading = true,
+                progress = 0,
+                isIndeterminate = true,
+                url = url,
             )
 
             val request = OneTimeWorkRequestBuilder<AppUpdateDownloadJob>()
@@ -151,6 +213,11 @@ class AppUpdateDownloadJob(private val context: Context, workerParams: WorkerPar
 
         fun stop(context: Context) {
             context.workManager.cancelUniqueWork(TAG)
+            _downloadState.value = DownloadState()
+        }
+
+        fun resetState() {
+            _downloadState.value = DownloadState()
         }
     }
 }

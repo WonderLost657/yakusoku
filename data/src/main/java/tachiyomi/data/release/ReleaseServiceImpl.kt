@@ -2,6 +2,7 @@ package tachiyomi.data.release
 
 import android.os.Build
 import eu.kanade.tachiyomi.network.GET
+import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.network.NetworkHelper
 import eu.kanade.tachiyomi.network.awaitSuccess
 import eu.kanade.tachiyomi.network.parseAs
@@ -16,34 +17,57 @@ class ReleaseServiceImpl(
 ) : ReleaseService {
 
     override suspend fun latest(arguments: GetApplicationRelease.Arguments): Release? {
-        val release = with(json) {
+        val response = try {
             networkService.client
                 .newCall(GET("https://api.github.com/repos/${arguments.repository}/releases/latest"))
                 .awaitSuccess()
-                .parseAs<GithubRelease>()
+        } catch (e: HttpException) {
+            if (e.code == 404) {
+                return null
+            }
+            throw e
         }
-        val downloadLink = getDownloadLink(release = release) ?: return null
+
+        val release = with(json) {
+            response.parseAs<GithubRelease>()
+        }
+
+        val primaryAbi = Build.SUPPORTED_ABIS?.firstOrNull()
+        val downloadLink = selectApkDownloadLink(release.assets, primaryAbi).orEmpty()
 
         return Release(
             version = release.version,
-            info = release.info.replace(gitHubUsernameMentionRegex) { mention ->
+            info = release.info.orEmpty().replace(gitHubUsernameMentionRegex) { mention ->
                 "[${mention.value}](https://github.com/${mention.value.substring(1)})"
             },
             releaseLink = release.releaseLink,
             downloadLink = downloadLink,
+            publishedAt = release.publishedAt,
         )
-    }
-
-    private fun getDownloadLink(release: GithubRelease): String? {
-        val map = release.assets.associate { asset ->
-            BUILD_TYPES.find { "-$it" in asset.name } to asset.downloadLink
-        }
-
-        return map[Build.SUPPORTED_ABIS[0]] ?: map[null]
     }
 
     companion object {
         private val BUILD_TYPES = listOf("arm64-v8a", "armeabi-v7a", "x86_64", "x86")
+
+        fun selectApkDownloadLink(assets: List<GitHubAsset>, primaryAbi: String?): String? {
+            val apkAssets = assets.filter { it.name.endsWith(".apk", ignoreCase = true) }
+            if (apkAssets.isEmpty()) return null
+
+            if (!primaryAbi.isNullOrBlank()) {
+                apkAssets.firstOrNull { "-$primaryAbi" in it.name || "_$primaryAbi" in it.name || primaryAbi in it.name }
+                    ?.let { return it.downloadLink }
+            }
+
+            apkAssets.firstOrNull { "universal" in it.name.lowercase() }
+                ?.let { return it.downloadLink }
+
+            val untaggedApk = apkAssets.firstOrNull { asset ->
+                BUILD_TYPES.none { abi -> abi in asset.name }
+            }
+            if (untaggedApk != null) return untaggedApk.downloadLink
+
+            return apkAssets.singleOrNull()?.downloadLink
+        }
 
         /**
          * Regular expression that matches a mention to a valid GitHub username, like it's

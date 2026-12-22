@@ -71,12 +71,15 @@ import eu.kanade.presentation.more.settings.screen.account.ProfileTransferScreen
 import eu.kanade.presentation.more.settings.screen.account.SettingsActionRow
 import eu.kanade.presentation.more.settings.screen.account.SettingsGroup
 import eu.kanade.presentation.more.settings.screen.account.SettingsRowDivider
+import eu.kanade.presentation.more.updater.YakusokuUpdateBanner
 import eu.kanade.presentation.theme.CinematicTheme
 import eu.kanade.presentation.theme.CinematicTokens
 import eu.kanade.presentation.theme.LocalFloatingPillPadding
 import eu.kanade.presentation.theme.cinematicCardAction
 import eu.kanade.tachiyomi.data.profile.LocalProfilePreferences
+import eu.kanade.tachiyomi.data.updater.AppUpdateChecker
 import eu.kanade.tachiyomi.ui.browse.anime.extension.ExtensionHubScreen
+import eu.kanade.tachiyomi.ui.more.NewUpdateScreen
 import eu.kanade.tachiyomi.ui.setting.PlayerSettingsScreen
 import eu.kanade.tachiyomi.ui.stats.StatsTab
 import mihon.core.designsystem.utils.recommendedContentMaxWidth
@@ -94,6 +97,7 @@ fun MoreScreen() {
     val rawProfileName by profileNamePref.changes().collectAsState(initial = profileNamePref.get())
     val displayName = rawProfileName.trim().ifBlank { LocalProfilePreferences.DEFAULT_PROFILE_NAME }
     val mediaMode by uiPreferences.mediaMode().changes().collectAsState(initial = uiPreferences.mediaMode().get())
+    val availableUpdate by AppUpdateChecker.availableUpdate.collectAsState()
     val colors = CinematicTheme.colors
     val shapes = CinematicTheme.shapes
     val maxWidth = recommendedContentMaxWidth()
@@ -154,6 +158,25 @@ fun MoreScreen() {
                 ),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
+                availableUpdate?.let { release ->
+                    item(key = "app_update_banner") {
+                        YakusokuUpdateBanner(
+                            versionName = release.version,
+                            onClick = {
+                                navigator.push(
+                                    NewUpdateScreen(
+                                        versionName = release.version,
+                                        changelogInfo = release.info,
+                                        releaseLink = release.releaseLink,
+                                        downloadLink = release.downloadLink,
+                                        publishedAt = release.publishedAt,
+                                    ),
+                                )
+                            },
+                        )
+                    }
+                }
+
                 item(key = "profile_card") {
                     Surface(
                         shape = shapes.groupedSurface,

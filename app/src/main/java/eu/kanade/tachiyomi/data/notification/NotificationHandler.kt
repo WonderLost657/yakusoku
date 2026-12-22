@@ -66,4 +66,25 @@ object NotificationHandler {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
     }
+
+    fun openAppUpdatePendingActivity(
+        context: Context,
+        release: tachiyomi.domain.release.model.Release,
+    ): PendingIntent {
+        val intent = Intent(context, MainActivity::class.java).apply {
+            action = MainActivity.INTENT_SHOW_APP_UPDATE
+            flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+            putExtra(MainActivity.EXTRA_UPDATE_VERSION, release.version)
+            putExtra(MainActivity.EXTRA_UPDATE_CHANGELOG, release.info)
+            putExtra(MainActivity.EXTRA_UPDATE_RELEASE_LINK, release.releaseLink)
+            putExtra(MainActivity.EXTRA_UPDATE_DOWNLOAD_LINK, release.downloadLink)
+            putExtra(MainActivity.EXTRA_UPDATE_PUBLISHED_AT, release.publishedAt)
+        }
+        return PendingIntent.getActivity(
+            context,
+            release.version.hashCode(),
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+    }
 }

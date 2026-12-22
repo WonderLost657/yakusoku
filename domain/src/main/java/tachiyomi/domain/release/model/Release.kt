@@ -7,5 +7,9 @@ data class Release(
     val version: String,
     val info: String,
     val releaseLink: String,
-    val downloadLink: String,
-)
+    val downloadLink: String = "",
+    val publishedAt: String? = null,
+) {
+    val hasApk: Boolean
+        get() = downloadLink.isNotBlank()
+}

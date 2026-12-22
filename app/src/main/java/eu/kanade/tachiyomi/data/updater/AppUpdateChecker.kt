@@ -3,25 +3,28 @@ package eu.kanade.tachiyomi.data.updater
 import android.content.Context
 import eu.kanade.tachiyomi.BuildConfig
 import eu.kanade.tachiyomi.util.system.isPreviewBuildType
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import tachiyomi.core.common.util.lang.withIOContext
 import tachiyomi.domain.release.interactor.GetApplicationRelease
+import tachiyomi.domain.release.model.Release
 import uy.kohesive.injekt.injectLazy
 
 class AppUpdateChecker {
 
     private val getApplicationRelease: GetApplicationRelease by injectLazy()
 
-    suspend fun checkForUpdate(context: Context, forceCheck: Boolean = false): GetApplicationRelease.Result {
-        // Disabling app update checks for older Android versions that we're going to drop support for
-        // if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) {
-        //    return GetApplicationRelease.Result.OsTooOld
-        // }
-
+    suspend fun checkForUpdate(
+        context: Context,
+        forceCheck: Boolean = false,
+        notify: Boolean = true,
+    ): GetApplicationRelease.Result {
         return withIOContext {
             val result = getApplicationRelease.await(
                 GetApplicationRelease.Arguments(
                     isPreviewBuildType,
-                    BuildConfig.COMMIT_COUNT.toInt(),
+                    BuildConfig.COMMIT_COUNT.toIntOrNull() ?: 0,
                     BuildConfig.VERSION_NAME,
                     GITHUB_REPO,
                     forceCheck,
@@ -29,24 +32,54 @@ class AppUpdateChecker {
             )
 
             when (result) {
-                is GetApplicationRelease.Result.NewUpdate -> AppUpdateNotifier(context).promptUpdate(
-                    result.release,
-                )
+                is GetApplicationRelease.Result.NewUpdate -> {
+                    val skipped = !forceCheck && getApplicationRelease.isSkipped(result.release.version)
+                    if (!skipped) {
+                        _availableUpdate.value = result.release
+                        if (notify) {
+                            AppUpdateNotifier(context).promptUpdate(result.release)
+                        }
+                    }
+                }
+                is GetApplicationRelease.Result.NoReleases -> {
+                    _availableUpdate.value = null
+                }
+                is GetApplicationRelease.Result.NoNewUpdate -> {
+                    if (forceCheck) {
+                        _availableUpdate.value = null
+                    }
+                }
                 else -> {}
             }
 
             result
         }
     }
-}
 
-val GITHUB_REPO: String by lazy {
-    if (isPreviewBuildType) {
-        "aniyomiorg/aniyomi-preview"
-    } else {
-        "aniyomiorg/aniyomi"
+    fun skipVersion(version: String) {
+        getApplicationRelease.skipVersion(version)
+        if (_availableUpdate.value?.version == version) {
+            _availableUpdate.value = null
+        }
+    }
+
+    companion object {
+        private val _availableUpdate = MutableStateFlow<Release?>(null)
+        val availableUpdate: StateFlow<Release?> = _availableUpdate.asStateFlow()
+
+        internal fun setAvailableUpdateForTest(release: Release?) {
+            _availableUpdate.value = release
+        }
+
+        fun clearAvailableUpdate() {
+            _availableUpdate.value = null
+        }
     }
 }
+
+const val GITHUB_REPO = "bhaswatpritamk/yakusoku"
+const val GITHUB_URL = "https://github.com/$GITHUB_REPO"
+const val RELEASES_URL = "$GITHUB_URL/releases"
 
 val RELEASE_TAG: String by lazy {
     if (isPreviewBuildType) {
@@ -56,4 +89,4 @@ val RELEASE_TAG: String by lazy {
     }
 }
 
-val RELEASE_URL = "https://github.com/$GITHUB_REPO/releases/tag/$RELEASE_TAG"
+val RELEASE_URL = "$RELEASES_URL/tag/$RELEASE_TAG"

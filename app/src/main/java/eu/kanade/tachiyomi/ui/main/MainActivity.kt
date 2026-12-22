@@ -128,7 +128,6 @@ import tachiyomi.core.common.util.lang.launchIO
 import tachiyomi.core.common.util.lang.withUIContext
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.library.service.LibraryPreferences
-import tachiyomi.domain.release.interactor.GetApplicationRelease
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.util.collectAsState
@@ -407,22 +406,12 @@ class MainActivity : BaseActivity() {
     @Composable
     private fun CheckForUpdates() {
         val context = LocalContext.current
-        val navigator = LocalNavigator.currentOrThrow
 
-        // App updates
+        // App updates (non-intrusive: populates You tab banner and posts notification)
         LaunchedEffect(Unit) {
-            if (updaterEnabled) {
+            if (updaterEnabled && preferences.autoCheckAppUpdates().get()) {
                 try {
-                    val result = AppUpdateChecker().checkForUpdate(context)
-                    if (result is GetApplicationRelease.Result.NewUpdate) {
-                        val updateScreen = NewUpdateScreen(
-                            versionName = result.release.version,
-                            changelogInfo = result.release.info,
-                            releaseLink = result.release.releaseLink,
-                            downloadLink = result.release.downloadLink,
-                        )
-                        navigator.push(updateScreen)
-                    }
+                    AppUpdateChecker().checkForUpdate(context, forceCheck = false, notify = true)
                 } catch (e: Exception) {
                     logcat(LogPriority.ERROR, e)
                 }
@@ -565,6 +554,22 @@ class MainActivity : BaseActivity() {
                 }
                 null
             }
+            INTENT_SHOW_APP_UPDATE -> {
+                val versionName = intent.getStringExtra(EXTRA_UPDATE_VERSION)
+                val releaseLink = intent.getStringExtra(EXTRA_UPDATE_RELEASE_LINK)
+                if (!versionName.isNullOrBlank() && !releaseLink.isNullOrBlank()) {
+                    navigator.push(
+                        NewUpdateScreen(
+                            versionName = versionName,
+                            changelogInfo = intent.getStringExtra(EXTRA_UPDATE_CHANGELOG).orEmpty(),
+                            releaseLink = releaseLink,
+                            downloadLink = intent.getStringExtra(EXTRA_UPDATE_DOWNLOAD_LINK).orEmpty(),
+                            publishedAt = intent.getStringExtra(EXTRA_UPDATE_PUBLISHED_AT),
+                        ),
+                    )
+                }
+                null
+            }
             Intent.ACTION_VIEW -> {
                 // Handling opening of backup files
                 if (intent.data.toString().endsWith(".tachibk")) {
@@ -603,6 +608,12 @@ class MainActivity : BaseActivity() {
         const val INTENT_SEARCH_QUERY = "query"
         const val INTENT_SEARCH_FILTER = "filter"
         const val INTENT_SEARCH_TYPE = "type"
+        const val INTENT_SHOW_APP_UPDATE = "eu.kanade.tachiyomi.SHOW_APP_UPDATE"
+        const val EXTRA_UPDATE_VERSION = "update_version"
+        const val EXTRA_UPDATE_CHANGELOG = "update_changelog"
+        const val EXTRA_UPDATE_RELEASE_LINK = "update_release_link"
+        const val EXTRA_UPDATE_DOWNLOAD_LINK = "update_download_link"
+        const val EXTRA_UPDATE_PUBLISHED_AT = "update_published_at"
 
         const val SAVED_STATE_ANIME_KEY = "saved_state_anime_key"
         const val SAVED_STATE_EPISODE_KEY = "saved_state_episode_key"
