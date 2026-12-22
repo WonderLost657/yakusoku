@@ -15,6 +15,27 @@ plugins {
 
 shortcutHelper.setFilePath("./shortcuts.xml")
 
+val signingProperties = Properties().apply {
+    rootProject.file("local.properties")
+        .takeIf { it.exists() }
+        ?.inputStream()
+        ?.use { load(it) }
+}
+
+fun signingProperty(name: String): String? =
+    signingProperties.getProperty(name)?.takeIf { it.isNotBlank() }
+        ?: System.getenv(name)?.takeIf { it.isNotBlank() }
+
+val releaseKeystorePath = signingProperty("YAKUSOKU_KEYSTORE_PATH")
+val releaseKeystorePassword = signingProperty("YAKUSOKU_KEYSTORE_PASSWORD")
+val releaseKeyAlias = signingProperty("YAKUSOKU_KEY_ALIAS")
+val releaseKeyPassword = signingProperty("YAKUSOKU_KEY_PASSWORD")
+val releaseKeystoreFile = releaseKeystorePath?.let { rootProject.file(it) }
+val hasReleaseSigning = releaseKeystoreFile?.exists() == true &&
+    releaseKeystorePassword != null &&
+    releaseKeyAlias != null &&
+    releaseKeyPassword != null
+
 android {
     namespace = "eu.kanade.tachiyomi"
 
@@ -44,6 +65,20 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    signingConfigs {
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = releaseKeystoreFile
+                storePassword = releaseKeystorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+                enableV1Signing = true
+                enableV2Signing = true
+                enableV3Signing = true
+            }
+        }
+    }
+
     buildTypes {
         val debug by getting {
             applicationIdSuffix = ".dev"
@@ -58,6 +93,10 @@ android {
 
             buildConfigField("boolean", "UPDATER_ENABLED", "true")
             buildConfigField("String", "BUILD_TIME", "\"${getBuildTime(useLastCommitTime = true)}\"")
+
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            }
         }
 
         val commonMatchingFallbacks = listOf(release.name)

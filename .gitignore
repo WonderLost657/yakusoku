@@ -12,6 +12,10 @@ build
 # Configuration files
 local.properties
 
+# Signing material
+*.jks
+*.keystore
+
 # macOS specific files
 .DS_Store
 
