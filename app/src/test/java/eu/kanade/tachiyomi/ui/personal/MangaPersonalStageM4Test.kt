@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.ui.personal
 
-import android.content.Context
 import android.app.Application
+import android.content.Context
 import android.content.Intent
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.rememberScrollState
@@ -30,7 +30,6 @@ import cafe.adriel.voyager.core.screen.Screen
 import cafe.adriel.voyager.navigator.Navigator
 import data.History
 import data.Mangas
-import eu.kanade.tachiyomi.data.profile.LocalProfilePreferences
 import eu.kanade.domain.base.BasePreferences
 import eu.kanade.domain.download.manga.interactor.DeleteChapterDownload
 import eu.kanade.domain.entries.manga.interactor.UpdateManga
@@ -45,8 +44,8 @@ import eu.kanade.presentation.history.HistoryDeleteAllDialog
 import eu.kanade.presentation.history.HistoryDeleteDialog
 import eu.kanade.presentation.history.manga.MangaHistoryScreen
 import eu.kanade.presentation.history.manga.components.formatHistoryChapterIdentity
-import eu.kanade.presentation.library.manga.MangaLibraryContent
 import eu.kanade.presentation.library.components.computeLibraryProgressFraction
+import eu.kanade.presentation.library.manga.MangaLibraryContent
 import eu.kanade.presentation.library.manga.MangaLibraryQuickActionMenu
 import eu.kanade.presentation.library.manga.formatMangaLibrarySubtitle
 import eu.kanade.presentation.more.MoreScreen
@@ -64,6 +63,7 @@ import eu.kanade.tachiyomi.data.download.manga.MangaDownloadManager
 import eu.kanade.tachiyomi.data.download.manga.model.MangaDownload
 import eu.kanade.tachiyomi.data.library.manga.MangaLibraryUpdateNotifier
 import eu.kanade.tachiyomi.data.profile.LocalProfile
+import eu.kanade.tachiyomi.data.profile.LocalProfilePreferences
 import eu.kanade.tachiyomi.data.track.TrackerManager
 import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.source.model.UpdateStrategy
@@ -181,6 +181,7 @@ class MangaPersonalStageM4Test {
     }
 
     @get:Rule val compose = createComposeRule()
+
     @get:Rule val folder = TemporaryFolder()
     private val context get() = ApplicationProvider.getApplicationContext<Application>()
 
@@ -211,7 +212,11 @@ class MangaPersonalStageM4Test {
             Database(
                 driver,
                 historyAdapter = History.Adapter(DateColumnAdapter),
-                mangasAdapter = Mangas.Adapter(StringListColumnAdapter, MangaUpdateStrategyColumnAdapter, tachiyomi.data.MemoColumnAdapter),
+                mangasAdapter = Mangas.Adapter(
+                    StringListColumnAdapter,
+                    MangaUpdateStrategyColumnAdapter,
+                    tachiyomi.data.MemoColumnAdapter,
+                ),
                 chaptersAdapter = data.Chapters.Adapter(tachiyomi.data.MemoColumnAdapter),
             ),
             driver,
@@ -294,139 +299,149 @@ class MangaPersonalStageM4Test {
         Dispatchers.setMain(Dispatchers.Unconfined)
         val tick: () -> Unit = {}
         try {
-        runBlocking {
-        val db = openDb("library_m4.db")
-        val mangaRepo = MangaRepositoryImpl(db)
-        val chapterRepo = ChapterRepositoryImpl(db)
-        val catRepo = MangaCategoryRepositoryImpl(db)
-        val store = AndroidPreferenceStore(context, context.getSharedPreferences("library_m4", Context.MODE_PRIVATE))
-        val libraryPrefs = LibraryPreferences(store)
-        val basePrefs = BasePreferences(context, store)
-        val downloadPrefs = DownloadPreferences(store)
-        runCatching { Injekt.addSingleton(SourcePreferences(store)) }
-        val sourceManager = mockk<MangaSourceManager>(relaxed = true) {
-            every { getOrStub(any()) } returns StubMangaSource(100L, "en", "Controlled Source")
-        }
+            runBlocking {
+                val db = openDb("library_m4.db")
+                val mangaRepo = MangaRepositoryImpl(db)
+                val chapterRepo = ChapterRepositoryImpl(db)
+                val catRepo = MangaCategoryRepositoryImpl(db)
+                val store = AndroidPreferenceStore(
+                    context,
+                    context.getSharedPreferences("library_m4", Context.MODE_PRIVATE),
+                )
+                val libraryPrefs = LibraryPreferences(store)
+                val basePrefs = BasePreferences(context, store)
+                val downloadPrefs = DownloadPreferences(store)
+                runCatching { Injekt.addSingleton(SourcePreferences(store)) }
+                val sourceManager = mockk<MangaSourceManager>(relaxed = true) {
+                    every { getOrStub(any()) } returns StubMangaSource(100L, "en", "Controlled Source")
+                }
 
-        // Seed 2 custom categories (must NOT create Reading/Planned/Completed)
-        db.awaitSync {
-            categoriesQueries.insert(name = "Sci-Fi Picks", order = 1L, flags = 0L)
-            categoriesQueries.insert(name = "Short Reads", order = 2L, flags = 0L)
-        }
-        val categories = catRepo.getAllVisibleMangaCategories()
-        assertTrue(categories.first().isSystemCategory)
-        assertEquals(listOf("", "Sci-Fi Picks", "Short Reads"), categories.map { it.name })
-        val scifiCat = categories.first { it.name == "Sci-Fi Picks" }
-        val shortCat = categories.first { it.name == "Short Reads" }
+                // Seed 2 custom categories (must NOT create Reading/Planned/Completed)
+                db.awaitSync {
+                    categoriesQueries.insert(name = "Sci-Fi Picks", order = 1L, flags = 0L)
+                    categoriesQueries.insert(name = "Short Reads", order = 2L, flags = 0L)
+                }
+                val categories = catRepo.getAllVisibleMangaCategories()
+                assertTrue(categories.first().isSystemCategory)
+                assertEquals(listOf("", "Sci-Fi Picks", "Short Reads"), categories.map { it.name })
+                val scifiCat = categories.first { it.name == "Sci-Fi Picks" }
+                val shortCat = categories.first { it.name == "Short Reads" }
 
-        seedManga(db, url = "/m1", title = "Blame!", status = SManga.COMPLETED.toLong(), dateAdded = 100L)
-        seedManga(db, url = "/m2", title = "Akira", status = SManga.ONGOING.toLong(), dateAdded = 200L)
-        val m1 = mangaRepo.getMangaByUrlAndSourceId("/m1", 100L)!!
-        val m2 = mangaRepo.getMangaByUrlAndSourceId("/m2", 100L)!!
-        mangaRepo.setMangaCategories(m1.id, listOf(scifiCat.id))
-        mangaRepo.setMangaCategories(m2.id, listOf(shortCat.id))
+                seedManga(db, url = "/m1", title = "Blame!", status = SManga.COMPLETED.toLong(), dateAdded = 100L)
+                seedManga(db, url = "/m2", title = "Akira", status = SManga.ONGOING.toLong(), dateAdded = 200L)
+                val m1 = mangaRepo.getMangaByUrlAndSourceId("/m1", 100L)!!
+                val m2 = mangaRepo.getMangaByUrlAndSourceId("/m2", 100L)!!
+                mangaRepo.setMangaCategories(m1.id, listOf(scifiCat.id))
+                mangaRepo.setMangaCategories(m2.id, listOf(shortCat.id))
 
-        seedChapter(db, m1.id, "/m1/1", "Log 1", 1.0, read = true, bookmark = true, lastPageRead = 15L)
-        seedChapter(db, m2.id, "/m2/1", "Ch 1", 1.0, read = false, bookmark = false, lastPageRead = 4L)
-        seedChapter(db, m2.id, "/m2/2", "Ch 2", 2.0, read = false, bookmark = false, lastPageRead = 0L)
+                seedChapter(db, m1.id, "/m1/1", "Log 1", 1.0, read = true, bookmark = true, lastPageRead = 15L)
+                seedChapter(db, m2.id, "/m2/1", "Ch 1", 1.0, read = false, bookmark = false, lastPageRead = 4L)
+                seedChapter(db, m2.id, "/m2/2", "Ch 2", 2.0, read = false, bookmark = false, lastPageRead = 0L)
 
-        val trackRepo = mockk<MangaTrackRepository>(relaxed = true) {
-            every { getMangaTracksAsFlow() } returns flowOf(emptyList())
-        }
-        val trackerManager = mockk<TrackerManager>(relaxed = true) {
-            every { loggedInTrackersFlow() } returns flowOf(emptyList())
-            every { loggedInTrackers() } returns emptyList()
-        }
-        val downloadCache = mockk<MangaDownloadCache>(relaxed = true) {
-            every { changes } returns MutableSharedFlow<Unit>(replay = 1).apply { tryEmit(Unit) }
-        }
-        val downloadManager = mockk<MangaDownloadManager>(relaxed = true) {
-            every { getDownloadCount(any()) } returns 0
-        }
-        val setReadStatus = SetReadStatus(
-            downloadPreferences = downloadPrefs,
-            deleteDownload = mockk<DeleteChapterDownload>(relaxed = true),
-            mangaRepository = mangaRepo,
-            chapterRepository = chapterRepo,
-        )
+                val trackRepo = mockk<MangaTrackRepository>(relaxed = true) {
+                    every { getMangaTracksAsFlow() } returns flowOf(emptyList())
+                }
+                val trackerManager = mockk<TrackerManager>(relaxed = true) {
+                    every { loggedInTrackersFlow() } returns flowOf(emptyList())
+                    every { loggedInTrackers() } returns emptyList()
+                }
+                val downloadCache = mockk<MangaDownloadCache>(relaxed = true) {
+                    every { changes } returns MutableSharedFlow<Unit>(replay = 1).apply { tryEmit(Unit) }
+                }
+                val downloadManager = mockk<MangaDownloadManager>(relaxed = true) {
+                    every { getDownloadCount(any()) } returns 0
+                }
+                val setReadStatus = SetReadStatus(
+                    downloadPreferences = downloadPrefs,
+                    deleteDownload = mockk<DeleteChapterDownload>(relaxed = true),
+                    mangaRepository = mangaRepo,
+                    chapterRepository = chapterRepo,
+                )
 
-        val model = MangaLibraryScreenModel(
-            getLibraryManga = GetLibraryManga(mangaRepo),
-            getCategories = GetVisibleMangaCategories(catRepo),
-            getTracksPerManga = GetTracksPerManga(trackRepo),
-            getNextChapters = GetNextChapters(GetChaptersByMangaId(chapterRepo), GetManga(mangaRepo), MangaHistoryRepositoryImpl(db)),
-            getChaptersByMangaId = GetChaptersByMangaId(chapterRepo),
-            setReadStatus = setReadStatus,
-            updateManga = UpdateManga(mangaRepo, MangaFetchInterval(GetChaptersByMangaId(chapterRepo))),
-            setMangaCategories = SetMangaCategories(mangaRepo),
-            preferences = basePrefs,
-            libraryPreferences = libraryPrefs,
-            coverCache = mockk<MangaCoverCache>(relaxed = true),
-            sourceManager = sourceManager,
-            downloadManager = downloadManager,
-            downloadCache = downloadCache,
-            trackerManager = trackerManager,
-        )
+                val model = MangaLibraryScreenModel(
+                    getLibraryManga = GetLibraryManga(mangaRepo),
+                    getCategories = GetVisibleMangaCategories(catRepo),
+                    getTracksPerManga = GetTracksPerManga(trackRepo),
+                    getNextChapters = GetNextChapters(
+                        GetChaptersByMangaId(chapterRepo),
+                        GetManga(mangaRepo),
+                        MangaHistoryRepositoryImpl(db),
+                    ),
+                    getChaptersByMangaId = GetChaptersByMangaId(chapterRepo),
+                    setReadStatus = setReadStatus,
+                    updateManga = UpdateManga(mangaRepo, MangaFetchInterval(GetChaptersByMangaId(chapterRepo))),
+                    setMangaCategories = SetMangaCategories(mangaRepo),
+                    preferences = basePrefs,
+                    libraryPreferences = libraryPrefs,
+                    coverCache = mockk<MangaCoverCache>(relaxed = true),
+                    sourceManager = sourceManager,
+                    downloadManager = downloadManager,
+                    downloadCache = downloadCache,
+                    trackerManager = trackerManager,
+                )
 
-        awaitUntil(onTick = tick) { !model.state.value.isLoading }
-        val state = model.state.value
-        assertFalse(state.isLoading)
-        assertEquals(listOf(scifiCat.id, shortCat.id), state.categories.map { it.id })
-        assertEquals(1, state.getLibraryItemsByCategoryId(scifiCat.id)?.size)
-        assertEquals(1, state.getLibraryItemsByCategoryId(shortCat.id)?.size)
+                awaitUntil(onTick = tick) { !model.state.value.isLoading }
+                val state = model.state.value
+                assertFalse(state.isLoading)
+                assertEquals(listOf(scifiCat.id, shortCat.id), state.categories.map { it.id })
+                assertEquals(1, state.getLibraryItemsByCategoryId(scifiCat.id)?.size)
+                assertEquals(1, state.getLibraryItemsByCategoryId(shortCat.id)?.size)
 
-        // Display mode persistence stays independent from anime
-        model.getDisplayMode().value = LibraryDisplayMode.List
-        assertEquals(LibraryDisplayMode.List, libraryPrefs.mangaDisplayMode().get())
-        assertEquals(LibraryDisplayMode.default, libraryPrefs.displayMode().get())
+                // Display mode persistence stays independent from anime
+                model.getDisplayMode().value = LibraryDisplayMode.List
+                assertEquals(LibraryDisplayMode.List, libraryPrefs.mangaDisplayMode().get())
+                assertEquals(LibraryDisplayMode.default, libraryPrefs.displayMode().get())
 
-        // Category count reporting
-        libraryPrefs.mangaCategoryNumberOfItems().set(true)
-        awaitUntil(timeoutMs = 10_000L, onTick = tick) { model.state.value.showMangaCount }
-        assertTrue(model.state.value.showMangaCount)
-        assertEquals(1, model.state.value.getMangaCountForCategory(scifiCat))
+                // Category count reporting
+                libraryPrefs.mangaCategoryNumberOfItems().set(true)
+                awaitUntil(timeoutMs = 10_000L, onTick = tick) { model.state.value.showMangaCount }
+                assertTrue(model.state.value.showMangaCount)
+                assertEquals(1, model.state.value.getMangaCountForCategory(scifiCat))
 
-        // Selection & bulk read/category actions
-        val akiraLib = model.state.value.getLibraryItemsByCategoryId(shortCat.id)!!.single().libraryManga
-        model.toggleSelection(akiraLib)
-        assertEquals(1, model.state.value.selection.size)
-        model.markReadSelection(true)
-        awaitUntil(onTick = tick) { chapterRepo.getChapterByMangaId(m2.id).all { it.read } && model.state.value.selection.isEmpty() }
-        assertTrue(chapterRepo.getChapterByMangaId(m2.id).all { it.read })
-        assertTrue(model.state.value.selection.isEmpty())
+                // Selection & bulk read/category actions
+                val akiraLib = model.state.value.getLibraryItemsByCategoryId(shortCat.id)!!.single().libraryManga
+                model.toggleSelection(akiraLib)
+                assertEquals(1, model.state.value.selection.size)
+                model.markReadSelection(true)
+                awaitUntil(onTick = tick) {
+                    chapterRepo.getChapterByMangaId(m2.id).all { it.read } &&
+                        model.state.value.selection.isEmpty()
+                }
+                assertTrue(chapterRepo.getChapterByMangaId(m2.id).all { it.read })
+                assertTrue(model.state.value.selection.isEmpty())
 
-        // Filter unread -> both Blame! & Akira are read, then clearFilters restores
-        libraryPrefs.filterUnread().set(TriState.ENABLED_IS)
-        awaitUntil(onTick = tick) {
-            model.state.value.hasActiveFilters &&
-                model.state.value.getLibraryItemsByCategoryId(scifiCat.id)?.size == 0
-        }
-        assertTrue(model.state.value.hasActiveFilters)
-        assertEquals(0, model.state.value.getLibraryItemsByCategoryId(scifiCat.id)?.size)
-        model.clearFilters()
-        awaitUntil(onTick = tick) {
-            !model.state.value.hasActiveFilters &&
-                model.state.value.getLibraryItemsByCategoryId(scifiCat.id)?.size == 1
-        }
-        assertFalse(model.state.value.hasActiveFilters)
-        assertEquals(1, model.state.value.getLibraryItemsByCategoryId(scifiCat.id)?.size)
+                // Filter unread -> both Blame! & Akira are read, then clearFilters restores
+                libraryPrefs.filterUnread().set(TriState.ENABLED_IS)
+                awaitUntil(onTick = tick) {
+                    model.state.value.hasActiveFilters &&
+                        model.state.value.getLibraryItemsByCategoryId(scifiCat.id)?.size == 0
+                }
+                assertTrue(model.state.value.hasActiveFilters)
+                assertEquals(0, model.state.value.getLibraryItemsByCategoryId(scifiCat.id)?.size)
+                model.clearFilters()
+                awaitUntil(onTick = tick) {
+                    !model.state.value.hasActiveFilters &&
+                        model.state.value.getLibraryItemsByCategoryId(scifiCat.id)?.size == 1
+                }
+                assertFalse(model.state.value.hasActiveFilters)
+                assertEquals(1, model.state.value.getLibraryItemsByCategoryId(scifiCat.id)?.size)
 
-        // Search matching
-        val blameItem = model.state.value.getLibraryItemsByCategoryId(scifiCat.id)!!.single()
-        assertTrue(blameItem.matches("Blame"))
-        assertTrue(blameItem.matches("-Romance"))
-        assertFalse(blameItem.matches("-Drama"))
+                // Search matching
+                val blameItem = model.state.value.getLibraryItemsByCategoryId(scifiCat.id)!!.single()
+                assertTrue(blameItem.matches("Blame"))
+                assertTrue(blameItem.matches("-Romance"))
+                assertFalse(blameItem.matches("-Drama"))
 
-        // Removing from library preserves history
-        val historyRepo = MangaHistoryRepositoryImpl(db)
-        val blameCh = chapterRepo.getChapterByMangaId(m1.id).single()
-        historyRepo.upsertMangaHistory(MangaHistoryUpdate(blameCh.id, Date(5000L), 100L))
-        model.removeMangas(listOf(m1), deleteFromLibrary = true, deleteChapters = false)
-        awaitUntil(onTick = tick) { !mangaRepo.getMangaById(m1.id).favorite }
-        assertFalse(mangaRepo.getMangaById(m1.id).favorite)
-        assertEquals(1, historyRepo.getHistoryByMangaId(m1.id).size)
-        model.onDispose()
-        }
+                // Removing from library preserves history
+                val historyRepo = MangaHistoryRepositoryImpl(db)
+                val blameCh = chapterRepo.getChapterByMangaId(m1.id).single()
+                historyRepo.upsertMangaHistory(MangaHistoryUpdate(blameCh.id, Date(5000L), 100L))
+                model.removeMangas(listOf(m1), deleteFromLibrary = true, deleteChapters = false)
+                awaitUntil(onTick = tick) { !mangaRepo.getMangaById(m1.id).favorite }
+                assertFalse(mangaRepo.getMangaById(m1.id).favorite)
+                assertEquals(1, historyRepo.getHistoryByMangaId(m1.id).size)
+                model.onDispose()
+            }
         } finally {
             Dispatchers.resetMain()
         }
@@ -438,8 +453,13 @@ class MangaPersonalStageM4Test {
         val ongoingUnread = MangaLibraryItem(
             libraryManga = LibraryManga(
                 manga = Manga.create().copy(id = 1L, status = SManga.ONGOING.toLong()),
-                category = 0L, totalChapters = 10L, readCount = 4L, bookmarkCount = 1L,
-                latestUpload = 0L, chapterFetchedAt = 0L, lastRead = 0L,
+                category = 0L,
+                totalChapters = 10L,
+                readCount = 4L,
+                bookmarkCount = 1L,
+                latestUpload = 0L,
+                chapterFetchedAt = 0L,
+                lastRead = 0L,
             ),
             unreadCount = 6L,
             isLocal = false,
@@ -542,8 +562,14 @@ class MangaPersonalStageM4Test {
         val manga = Manga.create().copy(id = 77L, title = "Dorohedoro", favorite = true)
         val libItem = MangaLibraryItem(
             libraryManga = LibraryManga(
-                manga = manga, category = 1L, totalChapters = 5L, readCount = 1L,
-                bookmarkCount = 0L, latestUpload = 0L, chapterFetchedAt = 0L, lastRead = 0L,
+                manga = manga,
+                category = 1L,
+                totalChapters = 5L,
+                readCount = 1L,
+                bookmarkCount = 0L,
+                latestUpload = 0L,
+                chapterFetchedAt = 0L,
+                lastRead = 0L,
             ),
             unreadCount = 4L,
             showUnreadBadge = true,
@@ -581,8 +607,18 @@ class MangaPersonalStageM4Test {
                     onRefresh = { false },
                     onGlobalSearchClicked = {},
                     getNumberOfMangaForCategory = { 1 },
-                    getDisplayMode = { eu.kanade.core.preference.PreferenceMutableState(displayPref, kotlinx.coroutines.MainScope()) },
-                    getColumnsForOrientation = { eu.kanade.core.preference.PreferenceMutableState(colPref, kotlinx.coroutines.MainScope()) },
+                    getDisplayMode = {
+                        eu.kanade.core.preference.PreferenceMutableState(
+                            displayPref,
+                            kotlinx.coroutines.MainScope(),
+                        )
+                    },
+                    getColumnsForOrientation = {
+                        eu.kanade.core.preference.PreferenceMutableState(
+                            colPref,
+                            kotlinx.coroutines.MainScope(),
+                        )
+                    },
                     getLibraryForPage = { listOf(libItem) },
                 )
                 LibraryBottomActionMenu(
@@ -613,123 +649,143 @@ class MangaPersonalStageM4Test {
     @Test
     fun continueReadingHandlesDecimalChaptersSpecialsScanlatorsAndHistoryRemoval() {
         runBlocking {
-        val db = openDb("continue_m4.db")
-        val mangaRepo = MangaRepositoryImpl(db)
-        val chapterRepo = ChapterRepositoryImpl(db)
-        val historyRepo = MangaHistoryRepositoryImpl(db)
-        seedManga(db, url = "/m1", title = "Dungeon Meshi")
-        val manga = mangaRepo.getMangaByUrlAndSourceId("/m1", 100L)!!
-        seedChapter(db, manga.id, "/c1", "Special Prologue", -1.0, scanlator = "ScanA", read = true, lastPageRead = 5L, sourceOrder = 1L)
-        seedChapter(db, manga.id, "/c2a", "Chapter 10.5", 10.5, scanlator = "ScanA", read = false, lastPageRead = 3L, sourceOrder = 2L)
-        seedChapter(db, manga.id, "/c2b", "Chapter 10.5", 10.5, scanlator = "ScanB", read = false, lastPageRead = 0L, sourceOrder = 3L)
+            val db = openDb("continue_m4.db")
+            val mangaRepo = MangaRepositoryImpl(db)
+            val chapterRepo = ChapterRepositoryImpl(db)
+            val historyRepo = MangaHistoryRepositoryImpl(db)
+            seedManga(db, url = "/m1", title = "Dungeon Meshi")
+            val manga = mangaRepo.getMangaByUrlAndSourceId("/m1", 100L)!!
+            seedChapter(
+                db, manga.id, "/c1", "Special Prologue", -1.0, scanlator = "ScanA", read = true, lastPageRead = 5L,
+                sourceOrder = 1L,
+            )
+            seedChapter(
+                db, manga.id, "/c2a", "Chapter 10.5", 10.5, scanlator = "ScanA", read = false, lastPageRead = 3L,
+                sourceOrder = 2L,
+            )
+            seedChapter(
+                db, manga.id, "/c2b", "Chapter 10.5", 10.5, scanlator = "ScanB", read = false, lastPageRead = 0L,
+                sourceOrder = 3L,
+            )
 
-        val chapters = chapterRepo.getChapterByMangaId(manga.id)
-        assertEquals(3, chapters.size)
-        val c2a = chapters.first { it.url == "/c2a" }
-        val c2b = chapters.first { it.url == "/c2b" }
-        assertNotEquals(c2a.id, c2b.id)
-        assertEquals("ScanA", c2a.scanlator)
-        assertEquals("ScanB", c2b.scanlator)
+            val chapters = chapterRepo.getChapterByMangaId(manga.id)
+            assertEquals(3, chapters.size)
+            val c2a = chapters.first { it.url == "/c2a" }
+            val c2b = chapters.first { it.url == "/c2b" }
+            assertNotEquals(c2a.id, c2b.id)
+            assertEquals("ScanA", c2a.scanlator)
+            assertEquals("ScanB", c2b.scanlator)
 
-        historyRepo.upsertMangaHistory(MangaHistoryUpdate(c2a.id, Date(5000L), 120L))
+            historyRepo.upsertMangaHistory(MangaHistoryUpdate(c2a.id, Date(5000L), 120L))
 
-        val store = InMemoryPreferenceStore()
-        val sourcePrefs = SourcePreferences(store)
-        runCatching { Injekt.addSingleton(sourcePrefs) }
-        val sourceManager = mockk<MangaSourceManager>(relaxed = true) {
-            every { isInitialized } returns MutableStateFlow(true)
-            every { getOrStub(any()) } returns StubMangaSource(100L, "en", "Controlled Source")
-            every { get(LocalMangaSource.ID) } returns null
-        }
-        val homeModel = MangaHomeScreenModel(
-            getMangaHistory = GetMangaHistory(historyRepo),
-            getNextChapters = GetNextChapters(GetChaptersByMangaId(chapterRepo), GetManga(mangaRepo), historyRepo),
-            getChapter = GetChapter(chapterRepo),
-            getManga = GetManga(mangaRepo),
-            sourceManager = sourceManager,
-            basePreferences = BasePreferences(context, store),
-        )
+            val store = InMemoryPreferenceStore()
+            val sourcePrefs = SourcePreferences(store)
+            runCatching { Injekt.addSingleton(sourcePrefs) }
+            val sourceManager = mockk<MangaSourceManager>(relaxed = true) {
+                every { isInitialized } returns MutableStateFlow(true)
+                every { getOrStub(any()) } returns StubMangaSource(100L, "en", "Controlled Source")
+                every { get(LocalMangaSource.ID) } returns null
+            }
+            val homeModel = MangaHomeScreenModel(
+                getMangaHistory = GetMangaHistory(historyRepo),
+                getNextChapters = GetNextChapters(GetChaptersByMangaId(chapterRepo), GetManga(mangaRepo), historyRepo),
+                getChapter = GetChapter(chapterRepo),
+                getManga = GetManga(mangaRepo),
+                sourceManager = sourceManager,
+                basePreferences = BasePreferences(context, store),
+            )
 
-        val rows = listOf(
-            tachiyomi.domain.history.manga.model.MangaHistoryWithRelations(
-                id = 1L, chapterId = c2a.id, mangaId = manga.id, title = manga.title,
-                chapterNumber = c2a.chapterNumber, readAt = Date(5000L), readDuration = 120L,
-                coverData = manga.asMangaCover(),
-            ),
-        )
-        val continueItems = homeModel.buildContinueReading(rows)
-        assertEquals(1, continueItems.size)
-        assertEquals(c2a.id, continueItems[0].chapterId)
-        assertEquals("ScanA", continueItems[0].scanlator)
-        assertEquals(3L, continueItems[0].lastPageRead)
-        assertTrue(continueItems[0].isChapterInProgress)
+            val rows = listOf(
+                tachiyomi.domain.history.manga.model.MangaHistoryWithRelations(
+                    id = 1L,
+                    chapterId = c2a.id,
+                    mangaId = manga.id,
+                    title = manga.title,
+                    chapterNumber = c2a.chapterNumber,
+                    readAt = Date(5000L),
+                    readDuration = 120L,
+                    coverData = manga.asMangaCover(),
+                ),
+            )
+            val continueItems = homeModel.buildContinueReading(rows)
+            assertEquals(1, continueItems.size)
+            assertEquals(c2a.id, continueItems[0].chapterId)
+            assertEquals("ScanA", continueItems[0].scanlator)
+            assertEquals(3L, continueItems[0].lastPageRead)
+            assertTrue(continueItems[0].isChapterInProgress)
 
-        // Marking c2a read advances Continue Reading to c2b (not merged!)
-        chapterRepo.updateChapter(ChapterUpdate(id = c2a.id, read = true))
-        val afterComplete = homeModel.buildContinueReading(rows)
-        assertEquals(1, afterComplete.size)
-        assertEquals(c2b.id, afterComplete[0].chapterId)
-        assertEquals("ScanB", afterComplete[0].scanlator)
-        assertFalse(afterComplete[0].isChapterInProgress)
+            // Marking c2a read advances Continue Reading to c2b (not merged!)
+            chapterRepo.updateChapter(ChapterUpdate(id = c2a.id, read = true))
+            val afterComplete = homeModel.buildContinueReading(rows)
+            assertEquals(1, afterComplete.size)
+            assertEquals(c2b.id, afterComplete[0].chapterId)
+            assertEquals("ScanB", afterComplete[0].scanlator)
+            assertFalse(afterComplete[0].isChapterInProgress)
 
-        // Removing history clears Continue Reading without resetting chapter read state
-        historyRepo.resetMangaHistory(historyRepo.getHistoryByMangaId(manga.id).single().id)
-        assertNull(historyRepo.getLastMangaHistory())
-        assertTrue(chapterRepo.getChapterById(c2a.id)!!.read)
+            // Removing history clears Continue Reading without resetting chapter read state
+            historyRepo.resetMangaHistory(historyRepo.getHistoryByMangaId(manga.id).single().id)
+            assertNull(historyRepo.getLastMangaHistory())
+            assertTrue(chapterRepo.getChapterById(c2a.id)!!.read)
         }
     }
 
     @Test
     fun updatesGroupsByDiscoveryDateAndMangaAndDistinguishesPublicationVsDiscoveryTime() {
         runBlocking {
-        val db = openDb("updates_m4.db")
-        val now = System.currentTimeMillis()
-        val twoDaysAgo = now - 2L * 86_400_000L
-        seedManga(db, url = "/m1", title = "Witch Hat Atelier", dateAdded = 100L)
-        val manga = MangaRepositoryImpl(db).getMangaByUrlAndSourceId("/m1", 100L)!!
-        seedChapter(db, manga.id, "/c1", "Ch. 1", 1.0, scanlator = "ScanX", dateFetch = now, dateUpload = twoDaysAgo, sourceOrder = 1L)
-        seedChapter(db, manga.id, "/c2", "Ch. 2", 2.0, scanlator = "ScanX", read = true, bookmark = true, dateFetch = now, dateUpload = now, sourceOrder = 2L)
+            val db = openDb("updates_m4.db")
+            val now = System.currentTimeMillis()
+            val twoDaysAgo = now - 2L * 86_400_000L
+            seedManga(db, url = "/m1", title = "Witch Hat Atelier", dateAdded = 100L)
+            val manga = MangaRepositoryImpl(db).getMangaByUrlAndSourceId("/m1", 100L)!!
+            seedChapter(
+                db, manga.id, "/c1", "Ch. 1", 1.0, scanlator = "ScanX", dateFetch = now, dateUpload = twoDaysAgo,
+                sourceOrder = 1L,
+            )
+            seedChapter(
+                db, manga.id, "/c2", "Ch. 2", 2.0, scanlator = "ScanX", read = true, bookmark = true,
+                dateFetch = now, dateUpload = now, sourceOrder = 2L,
+            )
 
-        val updatesRepo = MangaUpdatesRepositoryImpl(db)
-        val rows = updatesRepo.awaitWithRead(read = false, after = now - 7L * 86_400_000L, limit = 50)
-        assertEquals(1, rows.size)
-        assertEquals(twoDaysAgo, rows.single().dateUpload)
+            val updatesRepo = MangaUpdatesRepositoryImpl(db)
+            val rows = updatesRepo.awaitWithRead(read = false, after = now - 7L * 86_400_000L, limit = 50)
+            assertEquals(1, rows.size)
+            assertEquals(twoDaysAgo, rows.single().dateUpload)
 
-        // State grouping: 2 chapters for same manga on same discovery date -> 1 Header + 1 MangaGroup
-        val item1 = MangaUpdatesItem(
-            update = rows.single(),
-            downloadStateProvider = { MangaDownload.State.NOT_DOWNLOADED },
-            downloadProgressProvider = { 0 },
-            sourceName = "Controlled Source",
-        )
-        val item2 = MangaUpdatesItem(
-            update = updatesRepo.awaitWithRead(read = true, after = now - 7L * 86_400_000L, limit = 50).single(),
-            downloadStateProvider = { MangaDownload.State.NOT_DOWNLOADED },
-            downloadProgressProvider = { 0 },
-            sourceName = "Controlled Source",
-        )
-        val state = MangaUpdatesScreenModel.State(
-            isLoading = false,
-            items = persistentListOf(item1, item2),
-            filter = MangaUpdatesFilter.ALL,
-        )
-        val uiModels = state.getUiModel()
-        assertEquals(2, uiModels.size)
-        assertTrue(uiModels[0] is MangaUpdatesUiModel.Header)
-        val group = uiModels[1] as MangaUpdatesUiModel.MangaGroup
-        assertEquals(2, group.items.size)
+            // State grouping: 2 chapters for same manga on same discovery date -> 1 Header + 1 MangaGroup
+            val item1 = MangaUpdatesItem(
+                update = rows.single(),
+                downloadStateProvider = { MangaDownload.State.NOT_DOWNLOADED },
+                downloadProgressProvider = { 0 },
+                sourceName = "Controlled Source",
+            )
+            val item2 = MangaUpdatesItem(
+                update = updatesRepo.awaitWithRead(read = true, after = now - 7L * 86_400_000L, limit = 50).single(),
+                downloadStateProvider = { MangaDownload.State.NOT_DOWNLOADED },
+                downloadProgressProvider = { 0 },
+                sourceName = "Controlled Source",
+            )
+            val state = MangaUpdatesScreenModel.State(
+                isLoading = false,
+                items = persistentListOf(item1, item2),
+                filter = MangaUpdatesFilter.ALL,
+            )
+            val uiModels = state.getUiModel()
+            assertEquals(2, uiModels.size)
+            assertTrue(uiModels[0] is MangaUpdatesUiModel.Header)
+            val group = uiModels[1] as MangaUpdatesUiModel.MangaGroup
+            assertEquals(2, group.items.size)
 
-        // Filter UNREAD keeps only unread chapter
-        val unreadUi = state.copy(filter = MangaUpdatesFilter.UNREAD).getUiModel()
-        assertEquals(1, (unreadUi[1] as MangaUpdatesUiModel.MangaGroup).items.size)
+            // Filter UNREAD keeps only unread chapter
+            val unreadUi = state.copy(filter = MangaUpdatesFilter.UNREAD).getUiModel()
+            assertEquals(1, (unreadUi[1] as MangaUpdatesUiModel.MangaGroup).items.size)
 
-        // Timestamp distinction
-        compose.setContent {
-            val publishedLabel = formatUpdateTimestampLabel(dateUpload = twoDaysAgo, dateFetch = now)!!
-            val discoveryFallbackLabel = formatUpdateTimestampLabel(dateUpload = now, dateFetch = now)!!
-            assertTrue(publishedLabel.startsWith("Published "))
-            assertTrue(discoveryFallbackLabel.startsWith("Discovered "))
-        }
+            // Timestamp distinction
+            compose.setContent {
+                val publishedLabel = formatUpdateTimestampLabel(dateUpload = twoDaysAgo, dateFetch = now)!!
+                val discoveryFallbackLabel = formatUpdateTimestampLabel(dateUpload = now, dateFetch = now)!!
+                assertTrue(publishedLabel.startsWith("Published "))
+                assertTrue(discoveryFallbackLabel.startsWith("Discovered "))
+            }
         }
     }
 
@@ -797,96 +853,105 @@ class MangaPersonalStageM4Test {
     @Test
     fun missingSourceStubThrowsWithoutDeletingRecordsAndUpdateNotificationUsesMangaRoute() {
         runBlocking {
-        val db = openDb("stub_source_m4.db")
-        val mangaRepo = MangaRepositoryImpl(db)
-        val chapterRepo = ChapterRepositoryImpl(db)
-        seedManga(db, source = 999L, url = "/m99", title = "Missing Source Title")
-        val manga = mangaRepo.getMangaByUrlAndSourceId("/m99", 999L)!!
-        seedChapter(db, manga.id, "/c99", "Ch 1", 1.0)
+            val db = openDb("stub_source_m4.db")
+            val mangaRepo = MangaRepositoryImpl(db)
+            val chapterRepo = ChapterRepositoryImpl(db)
+            seedManga(db, source = 999L, url = "/m99", title = "Missing Source Title")
+            val manga = mangaRepo.getMangaByUrlAndSourceId("/m99", 999L)!!
+            seedChapter(db, manga.id, "/c99", "Ch 1", 1.0)
 
-        val stub = StubMangaSource(999L, "en", "Retired Source")
-        val threw = runCatching { stub.getChapterList(SManga.create()) }.exceptionOrNull()
-        assertTrue(threw is SourceNotInstalledException)
-        assertTrue(mangaRepo.getMangaById(manga.id).favorite)
-        assertEquals(1, chapterRepo.getChapterByMangaId(manga.id).size)
+            val stub = StubMangaSource(999L, "en", "Retired Source")
+            val threw = runCatching { stub.getChapterList(SManga.create()) }.exceptionOrNull()
+            assertTrue(threw is SourceNotInstalledException)
+            assertTrue(mangaRepo.getMangaById(manga.id).favorite)
+            assertEquals(1, chapterRepo.getChapterByMangaId(manga.id).size)
 
-        // Separate notification route from anime Schedule
-        assertNotEquals(Constants.SHORTCUT_UPDATES, Constants.SHORTCUT_MANGA_UPDATES)
-        val store = InMemoryPreferenceStore()
-        val notifier = MangaLibraryUpdateNotifier(
-            context = context,
-            securityPreferences = SecurityPreferences(store),
-            sourceManager = mockk(relaxed = true),
-        )
-        assertNotNull(notifier)
-        val otherProfile = LocalProfile("profile_b", "Profile B", 2)
-        assertNotEquals("tachiyomi.db", otherProfile.mangaDatabase)
+            // Separate notification route from anime Schedule
+            assertNotEquals(Constants.SHORTCUT_UPDATES, Constants.SHORTCUT_MANGA_UPDATES)
+            val store = InMemoryPreferenceStore()
+            val notifier = MangaLibraryUpdateNotifier(
+                context = context,
+                securityPreferences = SecurityPreferences(store),
+                sourceManager = mockk(relaxed = true),
+            )
+            assertNotNull(notifier)
+            val otherProfile = LocalProfile("profile_b", "Profile B", 2)
+            assertNotEquals("tachiyomi.db", otherProfile.mangaDatabase)
         }
     }
 
     @Test
     fun historyDisplaysChapterIdentityLastPageAndAccurateDeletionCopyWithoutSessionAnalytics() {
         runBlocking {
-        val db = openDb("history_m4.db")
-        val mangaRepo = MangaRepositoryImpl(db)
-        val chapterRepo = ChapterRepositoryImpl(db)
-        val historyRepo = MangaHistoryRepositoryImpl(db)
-        seedManga(db, url = "/m1", title = "Vagabond")
-        val manga = mangaRepo.getMangaByUrlAndSourceId("/m1", 100L)!!
-        seedChapter(db, manga.id, "/c1", "Special Interlude", -1.0, scanlator = "Vagabond Scans", read = false, lastPageRead = 8L)
-        val ch = chapterRepo.getChapterByMangaId(manga.id).single()
-        historyRepo.upsertMangaHistory(MangaHistoryUpdate(ch.id, Date(), 987_654L))
+            val db = openDb("history_m4.db")
+            val mangaRepo = MangaRepositoryImpl(db)
+            val chapterRepo = ChapterRepositoryImpl(db)
+            val historyRepo = MangaHistoryRepositoryImpl(db)
+            seedManga(db, url = "/m1", title = "Vagabond")
+            val manga = mangaRepo.getMangaByUrlAndSourceId("/m1", 100L)!!
+            seedChapter(
+                db,
+                manga.id,
+                "/c1",
+                "Special Interlude",
+                -1.0,
+                scanlator = "Vagabond Scans",
+                read = false,
+                lastPageRead = 8L,
+            )
+            val ch = chapterRepo.getChapterByMangaId(manga.id).single()
+            historyRepo.upsertMangaHistory(MangaHistoryUpdate(ch.id, Date(), 987_654L))
 
-        val store = InMemoryPreferenceStore()
-        runCatching { Injekt.addSingleton(SourcePreferences(store)) }
-        runCatching { Injekt.addSingleton(UiPreferences(store)) }
-        val sourceManager = mockk<MangaSourceManager>(relaxed = true) {
-            every { getOrStub(any()) } returns StubMangaSource(100L, "en", "Controlled Source")
-        }
-        val historyModel = MangaHistoryScreenModel(
-            addTracks = mockk(relaxed = true),
-            getCategories = mockk(relaxed = true),
-            getDuplicateLibraryManga = mockk(relaxed = true),
-            getHistory = GetMangaHistory(historyRepo),
-            getManga = GetManga(mangaRepo),
-            getNextChapters = GetNextChapters(GetChaptersByMangaId(chapterRepo), GetManga(mangaRepo), historyRepo),
-            libraryPreferences = LibraryPreferences(store),
-            removeHistory = RemoveMangaHistory(historyRepo),
-            setMangaCategories = SetMangaCategories(mangaRepo),
-            updateManga = UpdateManga(mangaRepo, MangaFetchInterval(GetChaptersByMangaId(chapterRepo))),
-            sourceManager = sourceManager,
-            getChapter = GetChapter(chapterRepo),
-        )
-
-        awaitUntil { historyModel.state.value.list != null }
-        val state = historyModel.state.value
-        assertNotNull(state.list)
-
-        compose.setContent {
-            MaterialTheme {
-                MangaHistoryScreen(
-                    state = state,
-                    snackbarHostState = SnackbarHostState(),
-                    onClickCover = {},
-                    onClickResume = { _, _ -> },
-                    onClickFavorite = {},
-                    onDialogChange = {},
-                )
-                HistoryDeleteDialog(
-                    onDismissRequest = {},
-                    onDelete = {},
-                    isManga = true,
-                )
+            val store = InMemoryPreferenceStore()
+            runCatching { Injekt.addSingleton(SourcePreferences(store)) }
+            runCatching { Injekt.addSingleton(UiPreferences(store)) }
+            val sourceManager = mockk<MangaSourceManager>(relaxed = true) {
+                every { getOrStub(any()) } returns StubMangaSource(100L, "en", "Controlled Source")
             }
-        }
+            val historyModel = MangaHistoryScreenModel(
+                addTracks = mockk(relaxed = true),
+                getCategories = mockk(relaxed = true),
+                getDuplicateLibraryManga = mockk(relaxed = true),
+                getHistory = GetMangaHistory(historyRepo),
+                getManga = GetManga(mangaRepo),
+                getNextChapters = GetNextChapters(GetChaptersByMangaId(chapterRepo), GetManga(mangaRepo), historyRepo),
+                libraryPreferences = LibraryPreferences(store),
+                removeHistory = RemoveMangaHistory(historyRepo),
+                setMangaCategories = SetMangaCategories(mangaRepo),
+                updateManga = UpdateManga(mangaRepo, MangaFetchInterval(GetChaptersByMangaId(chapterRepo))),
+                sourceManager = sourceManager,
+                getChapter = GetChapter(chapterRepo),
+            )
 
-        assertEquals("Special Interlude", formatHistoryChapterIdentity(-1.0, "Special Interlude"))
-        assertEquals("Ch. 10.5 · Bonus", formatHistoryChapterIdentity(10.5, "Bonus"))
-        compose.onNodeWithText("Vagabond").assertIsDisplayed()
-        compose.onNodeWithText("Special Interlude").assertIsDisplayed()
-        compose.onNodeWithText("Page 9", substring = true).assertIsDisplayed()
-        // Must clarify history removal does NOT remove library membership or reset chapter progress
-        compose.onNodeWithText("Remove all reading history entries for this manga").assertIsDisplayed()
+            awaitUntil { historyModel.state.value.list != null }
+            val state = historyModel.state.value
+            assertNotNull(state.list)
+
+            compose.setContent {
+                MaterialTheme {
+                    MangaHistoryScreen(
+                        state = state,
+                        snackbarHostState = SnackbarHostState(),
+                        onClickCover = {},
+                        onClickResume = { _, _ -> },
+                        onClickFavorite = {},
+                        onDialogChange = {},
+                    )
+                    HistoryDeleteDialog(
+                        onDismissRequest = {},
+                        onDelete = {},
+                        isManga = true,
+                    )
+                }
+            }
+
+            assertEquals("Special Interlude", formatHistoryChapterIdentity(-1.0, "Special Interlude"))
+            assertEquals("Ch. 10.5 · Bonus", formatHistoryChapterIdentity(10.5, "Bonus"))
+            compose.onNodeWithText("Vagabond").assertIsDisplayed()
+            compose.onNodeWithText("Special Interlude").assertIsDisplayed()
+            compose.onNodeWithText("Page 9", substring = true).assertIsDisplayed()
+            // Must clarify history removal does NOT remove library membership or reset chapter progress
+            compose.onNodeWithText("Remove all reading history entries for this manga").assertIsDisplayed()
         }
     }
 
@@ -909,8 +974,13 @@ class MangaPersonalStageM4Test {
                 listOf(
                     LibraryManga(
                         manga = Manga.create().copy(id = 1L, title = "Monster"),
-                        category = 0L, totalChapters = 10L, readCount = 7L,
-                        bookmarkCount = 0L, latestUpload = 0L, chapterFetchedAt = 0L, lastRead = 0L,
+                        category = 0L,
+                        totalChapters = 10L,
+                        readCount = 7L,
+                        bookmarkCount = 0L,
+                        latestUpload = 0L,
+                        chapterFetchedAt = 0L,
+                        lastRead = 0L,
                     ),
                 ),
             )

@@ -72,8 +72,8 @@ class PrefetchManager(
     private val failedAnilistIds = ConcurrentHashMap<Int, NegativeCacheEntry>()
 
     companion object {
-        const val TEMPORARY_ERROR_TTL_MS = 15_000L      // 15s backoff for transient network issues
-        const val PERMANENT_ERROR_TTL_MS = 600_000L     // 10m TTL for 404/410/broken assets
+        const val TEMPORARY_ERROR_TTL_MS = 15_000L // 15s backoff for transient network issues
+        const val PERMANENT_ERROR_TTL_MS = 600_000L // 10m TTL for 404/410/broken assets
         const val MAX_NEGATIVE_CACHE_ENTRIES = 500
     }
 
@@ -124,7 +124,8 @@ class PrefetchManager(
         if (throwable is java.net.SocketTimeoutException ||
             throwable is java.net.ConnectException ||
             throwable is java.net.UnknownHostException ||
-            throwable is java.io.InterruptedIOException) {
+            throwable is java.io.InterruptedIOException
+        ) {
             return false
         }
         val msg = throwable.message.orEmpty()

@@ -1,18 +1,23 @@
 package eu.kanade.tachiyomi.ui.discovery.manga
 
-import eu.kanade.tachiyomi.metadata.anilist.*
-import io.mockk.*
-import kotlinx.coroutines.*
-import org.junit.Assert.*
-import org.junit.Test
-
 import android.app.Application
 import android.os.Looper
-import org.robolectric.Shadows.shadowOf
 import androidx.compose.ui.test.junit4.createComposeRule
+import eu.kanade.tachiyomi.metadata.anilist.AnilistMediaDto
+import eu.kanade.tachiyomi.metadata.anilist.AnilistTitleDto
+import eu.kanade.tachiyomi.metadata.anilist.toDomain
+import io.mockk.coEvery
+import io.mockk.coVerify
+import io.mockk.mockk
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
+import org.junit.Assert.assertEquals
 import org.junit.Rule
+import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.ConscryptMode
 
@@ -22,9 +27,15 @@ import org.robolectric.annotation.ConscryptMode
 class MangaExploreModelTest {
     @get:Rule val compose = createComposeRule()
     private val work = AnilistMediaDto(
-        id = 42, type = "MANGA", format = "MANGA", countryOfOrigin = "KR",
-        title = AnilistTitleDto(english = "Aster"), status = "NOT_YET_RELEASED", isAdult = false,
+        id = 42,
+        type = "MANGA",
+        format = "MANGA",
+        countryOfOrigin = "KR",
+        title = AnilistTitleDto(english = "Aster"),
+        status = "NOT_YET_RELEASED",
+        isAdult = false,
     ).toDomain()
+
     @Test fun exploreRetainsPagesAndRejectsLateFilterResults() {
         val repository = mockk<MangaCatalogRepository>()
         val started = CompletableDeferred<Unit>()
@@ -36,7 +47,8 @@ class MangaExploreModelTest {
         }
         coEvery { repository.getSectionPage(MangaExploreCategory.POPULAR, MangaRegionFilter.ALL, null, 1) } returns
             List(20) { work.copy(id = it) }
-        coEvery { repository.getSectionPage(MangaExploreCategory.POPULAR, MangaRegionFilter.ALL, null, 2) } returns listOf(work)
+        coEvery { repository.getSectionPage(MangaExploreCategory.POPULAR, MangaRegionFilter.ALL, null, 2) } returns
+            listOf(work)
         val model = MangaExploreModel(repository)
         val filter = CatalogueFilter("", MangaRegionFilter.ALL, MangaExploreCategory.POPULAR, null)
         coVerify(exactly = 0) { repository.getSectionPage(any(), any(), any(), any()) }

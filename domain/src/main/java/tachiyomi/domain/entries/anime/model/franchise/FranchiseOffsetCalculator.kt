@@ -34,10 +34,10 @@ package tachiyomi.domain.entries.anime.model.franchise
 object FranchiseOffsetCalculator {
 
     private val PART_REGEX = Regex(
-        """(?i)(?:Season\s+(\d+)\s+)?(?:Part|Cour)\s+(\d+)|(?:(\d+)(?:nd|rd|th|st)\s+(?:Season\s+)?(?:Part|Cour))"""
+        """(?i)(?:Season\s+(\d+)\s+)?(?:Part|Cour)\s+(\d+)|(?:(\d+)(?:nd|rd|th|st)\s+(?:Season\s+)?(?:Part|Cour))""",
     )
     private val SEASON_REGEX = Regex(
-        """(?i)(?:Season\s+(\d+)|(\d+)(?:nd|rd|th|st)\s+Season)"""
+        """(?i)(?:Season\s+(\d+)|(\d+)(?:nd|rd|th|st)\s+Season)""",
     )
 
     data class ParsedSeasonPart(
@@ -97,7 +97,9 @@ object FranchiseOffsetCalculator {
                 offsets = emptyMap(),
                 integrity = graph.integrity,
                 unverifiedInstallmentIds = graph.canonSeasons.map { it.anilistId }.toSet(),
-                diagnosticNotes = listOf("Rejected: Contradictory relationship directions in franchise graph (CONFLICTED)"),
+                diagnosticNotes = listOf(
+                    "Rejected: Contradictory relationship directions in franchise graph (CONFLICTED)",
+                ),
             )
         }
 
@@ -119,7 +121,10 @@ object FranchiseOffsetCalculator {
             val override = countOverrides[node.anilistId]
             val resolved = when {
                 override != null -> ResolvedCount(override.count, override.provenance)
-                node.episodes != null && node.episodes > 0 -> ResolvedCount(node.episodes, EpisodeCountProvenance.VERIFIED_ANILIST)
+                node.episodes != null && node.episodes > 0 -> ResolvedCount(
+                    node.episodes,
+                    EpisodeCountProvenance.VERIFIED_ANILIST,
+                )
                 else -> ResolvedCount(null, EpisodeCountProvenance.UNKNOWN)
             }
             node.anilistId to resolved
@@ -334,7 +339,10 @@ object FranchiseOffsetCalculator {
             val override = countOverrides[rel.anilistId]
             val resolved = when {
                 override != null -> ResolvedCount(override.count, override.provenance)
-                rel.episodes != null && rel.episodes > 0 -> ResolvedCount(rel.episodes, EpisodeCountProvenance.VERIFIED_ANILIST)
+                rel.episodes != null && rel.episodes > 0 -> ResolvedCount(
+                    rel.episodes,
+                    EpisodeCountProvenance.VERIFIED_ANILIST,
+                )
                 else -> ResolvedCount(null, EpisodeCountProvenance.UNKNOWN)
             }
             offsetsMap[rel.anilistId] = InstallmentOffsets(

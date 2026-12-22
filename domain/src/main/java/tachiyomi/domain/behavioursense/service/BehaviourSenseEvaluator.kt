@@ -110,7 +110,13 @@ class BehaviourSenseLinearClassifier(
             val techFail = (f?.technicalFailureCount ?: 0).coerceAtMost(10) / 10.0
             val rating = f?.explicitRatingNormalized ?: 0.5
             val drop = if (f?.hasExplicitDropSignal == true) 1.0 else 0.0
-            val searchOnly = if ((f?.searchRecurrenceSessions ?: 0) >= 2 && (f?.playbackSessionCount ?: 0) == 0) 1.0 else 0.0
+            val searchOnly = if ((f?.searchRecurrenceSessions ?: 0) >= 2 &&
+                (f?.playbackSessionCount ?: 0) == 0
+            ) {
+                1.0
+            } else {
+                0.0
+            }
             return doubleArrayOf(visits, epStarted, epCompleted, rewatch, techFail, rating, drop, searchOnly)
         }
     }
@@ -227,7 +233,10 @@ class BehaviourSenseEvaluator(
         genuineExplicitLabelCount: Int,
     ): LearnedClassifierEvalResult {
         // Chronological split (first 70% train, last 30% untouched holdout)
-        val splitIdx = ((chronologicalScenarios.size * 0.7).toInt()).coerceIn(1, (chronologicalScenarios.size - 1).coerceAtLeast(1))
+        val splitIdx = ((chronologicalScenarios.size * 0.7).toInt()).coerceIn(
+            1,
+            (chronologicalScenarios.size - 1).coerceAtLeast(1),
+        )
         val trainSet = chronologicalScenarios.take(splitIdx)
         val evalSet = chronologicalScenarios.drop(splitIdx)
 
@@ -264,7 +273,8 @@ class BehaviourSenseEvaluator(
 
         val rationale = if (genuineExplicitLabelCount < MIN_GENUINE_LABELS_FOR_ML) {
             "Insufficient genuine user-confirmed labels ($genuineExplicitLabelCount < $MIN_GENUINE_LABELS_FOR_ML). " +
-                "Synthetic scenario fixtures verify correctness only and must not justify learned preference accuracy. " +
+                "Synthetic scenario fixtures verify correctness only and must not justify learned preference " +
+                "accuracy. " +
                 "Retaining deterministic confidence-aware BehaviourSense with optional classifier contract."
         } else {
             "Chronological evaluation completed with genuine labels."
@@ -287,11 +297,16 @@ class BehaviourSenseEvaluator(
      */
     private fun classifyFixedEventWeights(input: AnimeBehaviourSenseInput): Pair<ScenarioGroundTruthPolarity, Boolean> {
         val f = input.animeFeatures
-        val score = (f?.detailsVisitCount ?: 0) * 1.0 +
-            (f?.searchRelatedVisitCount ?: 0) * 1.0 +
-            (f?.episodesCompleted ?: 0) * 2.0 +
-            (f?.rewatchCount ?: 0) * 2.0 -
-            (f?.technicalFailureCount ?: 0) * 1.5 -
+        val score = (f?.detailsVisitCount ?: 0) *
+            1.0 +
+            (f?.searchRelatedVisitCount ?: 0) *
+            1.0 +
+            (f?.episodesCompleted ?: 0) *
+            2.0 +
+            (f?.rewatchCount ?: 0) *
+            2.0 -
+            (f?.technicalFailureCount ?: 0) *
+            1.5 -
             (if (f?.hasExplicitDropSignal == true) 4.0 else 0.0)
         val pol = when {
             score >= 2.0 -> ScenarioGroundTruthPolarity.POSITIVE_PREFERENCE
@@ -304,7 +319,9 @@ class BehaviourSenseEvaluator(
     /**
      * Naive baseline 2: Isolated heuristics (checks completion vs drop without sequence/confounder context).
      */
-    private fun classifyIsolatedHeuristics(input: AnimeBehaviourSenseInput): Pair<ScenarioGroundTruthPolarity, Boolean> {
+    private fun classifyIsolatedHeuristics(
+        input: AnimeBehaviourSenseInput,
+    ): Pair<ScenarioGroundTruthPolarity, Boolean> {
         val f = input.animeFeatures
         if (f?.explicitReaction == "DISLIKE" || (f?.explicitRatingNormalized ?: 1.0) <= 0.4) {
             return ScenarioGroundTruthPolarity.NEGATIVE_PREFERENCE to false

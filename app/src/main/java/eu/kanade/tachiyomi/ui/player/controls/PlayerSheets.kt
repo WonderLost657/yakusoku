@@ -21,9 +21,6 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -31,14 +28,17 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import dev.vivvvek.seeker.Segment
@@ -174,101 +174,101 @@ fun PlayerSheets(
     }
     CompositionLocalProvider(LocalPlayerSheetTabs provides sheetTabsComposable) {
         when (sheetShown) {
-        Sheets.None -> {}
-        Sheets.SubtitleTracks -> {
-            val subtitlesPicker = rememberLauncherForActivityResult(
-                ActivityResultContracts.OpenDocument(),
-            ) {
-                if (it == null) return@rememberLauncherForActivityResult
-                onAddSubtitle(it)
+            Sheets.None -> {}
+            Sheets.SubtitleTracks -> {
+                val subtitlesPicker = rememberLauncherForActivityResult(
+                    ActivityResultContracts.OpenDocument(),
+                ) {
+                    if (it == null) return@rememberLauncherForActivityResult
+                    onAddSubtitle(it)
+                }
+                SubtitlesSheet(
+                    tracks = subtitles.toImmutableList(),
+                    selectedTracks = selectedSubtitles,
+                    onSelect = onSelectSubtitle,
+                    onAddSubtitle = { subtitlesPicker.launch(arrayOf("*/*")) },
+                    onOpenSubtitleSettings = { onOpenPanel(Panels.SubtitleSettings) },
+                    onOpenSubtitleDelay = { onOpenPanel(Panels.SubtitleDelay) },
+                    onDismissRequest = onDismissRequest,
+                )
             }
-            SubtitlesSheet(
-                tracks = subtitles.toImmutableList(),
-                selectedTracks = selectedSubtitles,
-                onSelect = onSelectSubtitle,
-                onAddSubtitle = { subtitlesPicker.launch(arrayOf("*/*")) },
-                onOpenSubtitleSettings = { onOpenPanel(Panels.SubtitleSettings) },
-                onOpenSubtitleDelay = { onOpenPanel(Panels.SubtitleDelay) },
-                onDismissRequest = onDismissRequest,
-            )
-        }
 
-        Sheets.AudioTracks -> {
-            val audioPicker = rememberLauncherForActivityResult(
-                ActivityResultContracts.OpenDocument(),
-            ) {
-                if (it == null) return@rememberLauncherForActivityResult
-                onAddAudio(it)
+            Sheets.AudioTracks -> {
+                val audioPicker = rememberLauncherForActivityResult(
+                    ActivityResultContracts.OpenDocument(),
+                ) {
+                    if (it == null) return@rememberLauncherForActivityResult
+                    onAddAudio(it)
+                }
+                AudioTracksSheet(
+                    tracks = audioTracks,
+                    selectedId = selectedAudio,
+                    onSelect = onSelectAudio,
+                    onAddAudioTrack = { audioPicker.launch(arrayOf("*/*")) },
+                    onOpenDelayPanel = { onOpenPanel(Panels.AudioDelay) },
+                    onDismissRequest = onDismissRequest,
+                )
             }
-            AudioTracksSheet(
-                tracks = audioTracks,
-                selectedId = selectedAudio,
-                onSelect = onSelectAudio,
-                onAddAudioTrack = { audioPicker.launch(arrayOf("*/*")) },
-                onOpenDelayPanel = { onOpenPanel(Panels.AudioDelay) },
-                onDismissRequest = onDismissRequest,
-            )
-        }
 
-        Sheets.QualityTracks -> {
-            QualitySheet(
-                isLoadingHosters = isLoadingHosters,
-                hosterState = hosterState,
-                expandedState = expandedState,
-                selectedVideoIndex = selectedVideoIndex,
-                onClickHoster = onClickHoster,
-                onClickVideo = onClickVideo,
-                displayHosters = displayHosters,
-                onDismissRequest = onDismissRequest,
-                dismissSheet = dismissSheet,
-            )
-        }
+            Sheets.QualityTracks -> {
+                QualitySheet(
+                    isLoadingHosters = isLoadingHosters,
+                    hosterState = hosterState,
+                    expandedState = expandedState,
+                    selectedVideoIndex = selectedVideoIndex,
+                    onClickHoster = onClickHoster,
+                    onClickVideo = onClickVideo,
+                    displayHosters = displayHosters,
+                    onDismissRequest = onDismissRequest,
+                    dismissSheet = dismissSheet,
+                )
+            }
 
-        Sheets.Chapters -> {
-            if (chapter == null) return@CompositionLocalProvider
-            ChaptersSheet(
-                chapters = chapters,
-                currentChapter = chapter,
-                onClick = { onSeekToChapter(chapters.indexOf(it)) },
-                onDismissRequest = onDismissRequest,
-                dismissSheet = dismissSheet,
-            )
-        }
+            Sheets.Chapters -> {
+                if (chapter == null) return@CompositionLocalProvider
+                ChaptersSheet(
+                    chapters = chapters,
+                    currentChapter = chapter,
+                    onClick = { onSeekToChapter(chapters.indexOf(it)) },
+                    onDismissRequest = onDismissRequest,
+                    dismissSheet = dismissSheet,
+                )
+            }
 
-        Sheets.More -> {
-            MoreSheet(
-                selectedDecoder = decoder,
-                onSelectDecoder = onUpdateDecoder,
-                remainingTime = sleepTimerTimeRemaining,
-                onStartTimer = onStartSleepTimer,
-                onDismissRequest = onDismissRequest,
-                onEnterFiltersPanel = { onOpenPanel(Panels.VideoFilters) },
-                customButtons = buttons,
-            )
-        }
+            Sheets.More -> {
+                MoreSheet(
+                    selectedDecoder = decoder,
+                    onSelectDecoder = onUpdateDecoder,
+                    remainingTime = sleepTimerTimeRemaining,
+                    onStartTimer = onStartSleepTimer,
+                    onDismissRequest = onDismissRequest,
+                    onEnterFiltersPanel = { onOpenPanel(Panels.VideoFilters) },
+                    customButtons = buttons,
+                )
+            }
 
-        Sheets.PlaybackSpeed -> {
-            PlaybackSpeedSheet(
-                speed,
-                onSpeedChange = onSpeedChange,
-                onDismissRequest = onDismissRequest,
-            )
-        }
+            Sheets.PlaybackSpeed -> {
+                PlaybackSpeedSheet(
+                    speed,
+                    onSpeedChange = onSpeedChange,
+                    onDismissRequest = onDismissRequest,
+                )
+            }
 
-        Sheets.Screenshot -> {
-            ScreenshotSheet(
-                isLocalSource = isLocalSource,
-                hasSubTracks = subtitles.isNotEmpty(),
-                showSubtitles = showSubtitles,
-                onToggleShowSubtitles = onToggleShowSubtitles,
-                cachePath = cachePath,
-                onSetAsArt = onSetAsArt,
-                onShare = onShare,
-                onSave = onSave,
-                takeScreenshot = takeScreenshot,
-                onDismissRequest = onDismissScreenshot,
-            )
-        }
+            Sheets.Screenshot -> {
+                ScreenshotSheet(
+                    isLocalSource = isLocalSource,
+                    hasSubTracks = subtitles.isNotEmpty(),
+                    showSubtitles = showSubtitles,
+                    onToggleShowSubtitles = onToggleShowSubtitles,
+                    cachePath = cachePath,
+                    onSetAsArt = onSetAsArt,
+                    onShare = onShare,
+                    onSave = onSave,
+                    takeScreenshot = takeScreenshot,
+                    onDismissRequest = onDismissScreenshot,
+                )
+            }
         }
     }
 }

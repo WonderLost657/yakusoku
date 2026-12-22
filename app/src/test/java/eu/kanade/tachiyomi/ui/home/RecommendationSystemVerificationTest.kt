@@ -63,7 +63,17 @@ class RecommendationSystemVerificationTest {
         println("-----+------------+-------+------+--------------------------------+---------------------------")
         coldResult.items.forEachIndexed { idx, item ->
             val explanation = coldResult.explanations[item.id] ?: item.explanation ?: ""
-            println(String.format("%4d | %-10s | %-5s | %-4s | %-30s | %s", idx + 1, item.id, item.score ?: "N/A", item.year ?: "N/A", item.title, explanation))
+            println(
+                String.format(
+                    "%4d | %-10s | %-5s | %-4s | %-30s | %s",
+                    idx + 1,
+                    item.id,
+                    item.score ?: "N/A",
+                    item.year ?: "N/A",
+                    item.title,
+                    explanation,
+                ),
+            )
         }
 
         // Verify cold-start scoring formula: totalScore = 0.60 * normalizedScore + 0.40 * freshness
@@ -110,14 +120,28 @@ class RecommendationSystemVerificationTest {
             println("Target genres: ${profile.targetGenres}")
             println("Dismissed tokens: ${profile.dismissedTokens}")
             println("Rank | ID         | Title                          | Score | Match Explanation")
-            println("-----+------------+--------------------------------+-------+---------------------------------------")
+            println(
+                "-----+------------+--------------------------------+-------+---------------------------------------",
+            )
             result.items.forEachIndexed { idx, item ->
-                println(String.format("%4d | %-10s | %-30s | %-5s | %s", idx + 1, item.id, item.title, item.score ?: "N/A", item.explanation ?: ""))
+                println(
+                    String.format(
+                        "%4d | %-10s | %-30s | %-5s | %s",
+                        idx + 1,
+                        item.id,
+                        item.title,
+                        item.score ?: "N/A",
+                        item.explanation ?: "",
+                    ),
+                )
             }
 
             // Excluded/dismissed candidates must NOT appear in results
             for (excludedId in profile.expectedExcludedCandidateIds) {
-                assertFalse(result.items.any { it.id == excludedId }, "Excluded candidate $excludedId appeared in ${profile.profileId}")
+                assertFalse(
+                    result.items.any { it.id == excludedId },
+                    "Excluded candidate $excludedId appeared in ${profile.profileId}",
+                )
             }
         }
     }
@@ -200,16 +224,27 @@ class RecommendationSystemVerificationTest {
 
         println(String.format("Jaccard Similarity (Profile A vs Profile B - Action vs Romance): %.4f", jaccardAB))
         println(String.format("Jaccard Similarity (Profile A vs Profile C - Action vs Psychological): %.4f", jaccardAC))
-        println(String.format("Jaccard Similarity (Profile B vs Profile C - Romance vs Psychological): %.4f", jaccardBC))
+        println(
+            String.format(
+                "Jaccard Similarity (Profile B vs Profile C - Romance vs Psychological): %.4f",
+                jaccardBC,
+            ),
+        )
         println(String.format("Jaccard Similarity (Baseline vs Profile A): %.4f", jaccardBaseA))
         println(String.format("Jaccard Similarity (Baseline vs Profile B): %.4f", jaccardBaseB))
         println(String.format("Jaccard Similarity (Baseline vs Profile C): %.4f", jaccardBaseC))
         println(String.format("Jaccard Similarity (Profile A vs Profile D - Action vs Mixed): %.4f", jaccardAD))
 
         // Profile A and Profile B have orthogonal genres (Action vs Romance). Their overlap must be very low (< 0.20)
-        assertTrue(jaccardAB <= 0.20, "Profile A (Action) and Profile B (Romance) must have low overlap (got $jaccardAB)")
+        assertTrue(
+            jaccardAB <= 0.20,
+            "Profile A (Action) and Profile B (Romance) must have low overlap (got $jaccardAB)",
+        )
         // Profile B (Romance) and Profile C (Psychological) must have very low overlap
-        assertTrue(jaccardBC <= 0.25, "Profile B (Romance) and Profile C (Psychological) must have low overlap (got $jaccardBC)")
+        assertTrue(
+            jaccardBC <= 0.25,
+            "Profile B (Romance) and Profile C (Psychological) must have low overlap (got $jaccardBC)",
+        )
 
         // Genre breakdown of top 5 items for each profile
         fun getTopGenres(items: List<HomeMediaItem>): Map<String, Int> {
@@ -226,7 +261,10 @@ class RecommendationSystemVerificationTest {
 
         assertTrue((topGenresA["action"] ?: 0) >= 3, "Profile A must feature Action prominently")
         assertTrue((topGenresB["romance"] ?: 0) >= 3, "Profile B must feature Romance prominently")
-        assertTrue((topGenresC["psychological"] ?: 0) + (topGenresC["mystery"] ?: 0) >= 3, "Profile C must feature Psychological/Mystery prominently")
+        assertTrue(
+            (topGenresC["psychological"] ?: 0) + (topGenresC["mystery"] ?: 0) >= 3,
+            "Profile C must feature Psychological/Mystery prominently",
+        )
     }
 
     // =========================================================================
@@ -239,7 +277,12 @@ class RecommendationSystemVerificationTest {
         println("VERIFY-04: Watch History and Rewatch Frequency Verification")
         println("========================================================")
 
-        val animeMecha = RecommendationTestProfiles.createAnime(991L, "Gundam Iron-Blooded", listOf("Mecha", "Sci-Fi"), favorite = false)
+        val animeMecha = RecommendationTestProfiles.createAnime(
+            991L,
+            "Gundam Iron-Blooded",
+            listOf("Mecha", "Sci-Fi"),
+            favorite = false,
+        )
         val localMap = mapOf(991L to animeMecha)
 
         // Baseline profile without Mecha history
@@ -264,14 +307,34 @@ class RecommendationSystemVerificationTest {
         assertTrue(profileRewatched.rewatchedGenres.contains("mecha"))
 
         // Candidate with Mecha
-        val mechaCandidate = RecommendationTestProfiles.createCandidate("anidb_mecha", "Gundam 00", listOf("Mecha", "Sci-Fi"), score = "80%")
+        val mechaCandidate = RecommendationTestProfiles.createCandidate(
+            "anidb_mecha",
+            "Gundam 00",
+            listOf("Mecha", "Sci-Fi"),
+            score = "80%",
+        )
         val scoreSingle = engine.scoreCandidate(mechaCandidate, profileSingle, 0.80)
         val scoreRewatched = engine.scoreCandidate(mechaCandidate, profileRewatched, 0.80)
 
-        println(String.format("Candidate totalScore single watch: %.4f (behaviorAffinity: %.4f)", scoreSingle.totalScore, scoreSingle.behaviorAffinity))
-        println(String.format("Candidate totalScore rewatched:    %.4f (behaviorAffinity: %.4f)", scoreRewatched.totalScore, scoreRewatched.behaviorAffinity))
+        println(
+            String.format(
+                "Candidate totalScore single watch: %.4f (behaviorAffinity: %.4f)",
+                scoreSingle.totalScore,
+                scoreSingle.behaviorAffinity,
+            ),
+        )
+        println(
+            String.format(
+                "Candidate totalScore rewatched:    %.4f (behaviorAffinity: %.4f)",
+                scoreRewatched.totalScore,
+                scoreRewatched.behaviorAffinity,
+            ),
+        )
 
-        assertTrue(scoreRewatched.behaviorAffinity > scoreSingle.behaviorAffinity, "Rewatching must increase behaviorAffinity")
+        assertTrue(
+            scoreRewatched.behaviorAffinity > scoreSingle.behaviorAffinity,
+            "Rewatching must increase behaviorAffinity",
+        )
         assertTrue(scoreRewatched.totalScore > scoreSingle.totalScore, "Rewatching must increase totalScore")
     }
 
@@ -285,7 +348,12 @@ class RecommendationSystemVerificationTest {
         println("VERIFY-05: Completed Anime Verification")
         println("========================================================")
 
-        val animeFrieren = RecommendationTestProfiles.createAnime(1L, "Frieren: Beyond Journey's End", listOf("Fantasy", "Adventure"), favorite = true)
+        val animeFrieren = RecommendationTestProfiles.createAnime(
+            1L,
+            "Frieren: Beyond Journey's End",
+            listOf("Fantasy", "Adventure"),
+            favorite = true,
+        )
         val libCompleted = RecommendationTestProfiles.createLibraryAnime(animeFrieren, seenCount = 28, totalCount = 28)
         val localMap = mapOf(1L to animeFrieren)
 
@@ -294,8 +362,17 @@ class RecommendationSystemVerificationTest {
         assertTrue(profile.completedAnimeIds.contains(1L))
         assertTrue(profile.completedGenres.contains("fantasy"))
 
-        val candidateFrieren = RecommendationTestProfiles.createCandidate("anidb_9019", "Frieren: Beyond Journey's End", listOf("Fantasy", "Adventure"), localAnimeId = 1L)
-        val candidateOther = RecommendationTestProfiles.createCandidate("anidb_9002", "Solo Leveling", listOf("Action", "Adventure", "Fantasy"))
+        val candidateFrieren = RecommendationTestProfiles.createCandidate(
+            "anidb_9019",
+            "Frieren: Beyond Journey's End",
+            listOf("Fantasy", "Adventure"),
+            localAnimeId = 1L,
+        )
+        val candidateOther = RecommendationTestProfiles.createCandidate(
+            "anidb_9002",
+            "Solo Leveling",
+            listOf("Action", "Adventure", "Fantasy"),
+        )
 
         // 1. With excludeCompleted = true: Frieren must be filtered out
         val resultExcluded = engine.computeRecommendations(
@@ -318,7 +395,9 @@ class RecommendationSystemVerificationTest {
             excludeLibrary = false,
         )
         assertTrue(resultIncluded.items.any { it.title == "Frieren: Beyond Journey's End" })
-        println("Successfully verified: Completed anime is excluded from recommendation rail when excludeCompleted = true")
+        println(
+            "Successfully verified: Completed anime is excluded from recommendation rail when excludeCompleted = true",
+        )
     }
 
     // =========================================================================
@@ -331,7 +410,13 @@ class RecommendationSystemVerificationTest {
         println("VERIFY-06: Incomplete Watch Progress Verification")
         println("========================================================")
 
-        val animePartial = RecommendationTestProfiles.createAnime(2L, "Steins;Gate", listOf("Sci-Fi", "Thriller"), favorite = false, status = SAnime.ONGOING.toLong())
+        val animePartial = RecommendationTestProfiles.createAnime(
+            2L,
+            "Steins;Gate",
+            listOf("Sci-Fi", "Thriller"),
+            favorite = false,
+            status = SAnime.ONGOING.toLong(),
+        )
         val libPartial = RecommendationTestProfiles.createLibraryAnime(animePartial, seenCount = 3, totalCount = 24)
         val localMap = mapOf(2L to animePartial)
 
@@ -355,8 +440,19 @@ class RecommendationSystemVerificationTest {
         println("========================================================")
 
         // Initial state: User only has Action anime (Profile A subset)
-        val animeAction = RecommendationTestProfiles.createAnime(1L, "Demon Slayer", listOf("Action", "Supernatural"), favorite = true)
-        val libraryInitial = listOf(RecommendationTestProfiles.createLibraryAnime(animeAction, seenCount = 26, totalCount = 26))
+        val animeAction = RecommendationTestProfiles.createAnime(
+            1L,
+            "Demon Slayer",
+            listOf("Action", "Supernatural"),
+            favorite = true,
+        )
+        val libraryInitial = listOf(
+            RecommendationTestProfiles.createLibraryAnime(
+                animeAction,
+                seenCount = 26,
+                totalCount = 26,
+            ),
+        )
         val historyInitial = listOf(RecommendationTestProfiles.createHistory(1L, animeAction))
         val localMapInitial = mapOf(1L to animeAction)
 
@@ -369,17 +465,29 @@ class RecommendationSystemVerificationTest {
         )
 
         // User now binging Romance: adds Toradora and Kaguya-sama, favorites them, and completes them
-        val animeRomance1 = RecommendationTestProfiles.createAnime(2L, "Toradora!", listOf("Romance", "Comedy", "Drama"), favorite = true)
-        val animeRomance2 = RecommendationTestProfiles.createAnime(3L, "Kaguya-sama: Love is War", listOf("Romance", "Comedy", "Psychological"), favorite = true)
-        val libraryAfter = libraryInitial + listOf(
-            RecommendationTestProfiles.createLibraryAnime(animeRomance1, seenCount = 25, totalCount = 25),
-            RecommendationTestProfiles.createLibraryAnime(animeRomance2, seenCount = 12, totalCount = 12),
+        val animeRomance1 = RecommendationTestProfiles.createAnime(
+            2L,
+            "Toradora!",
+            listOf("Romance", "Comedy", "Drama"),
+            favorite = true,
         )
-        val historyAfter = historyInitial + listOf(
-            RecommendationTestProfiles.createHistory(2L, animeRomance1),
-            RecommendationTestProfiles.createHistory(3L, animeRomance2),
-            RecommendationTestProfiles.createHistory(4L, animeRomance2), // Rewatch
+        val animeRomance2 = RecommendationTestProfiles.createAnime(
+            3L,
+            "Kaguya-sama: Love is War",
+            listOf("Romance", "Comedy", "Psychological"),
+            favorite = true,
         )
+        val libraryAfter = libraryInitial +
+            listOf(
+                RecommendationTestProfiles.createLibraryAnime(animeRomance1, seenCount = 25, totalCount = 25),
+                RecommendationTestProfiles.createLibraryAnime(animeRomance2, seenCount = 12, totalCount = 12),
+            )
+        val historyAfter = historyInitial +
+            listOf(
+                RecommendationTestProfiles.createHistory(2L, animeRomance1),
+                RecommendationTestProfiles.createHistory(3L, animeRomance2),
+                RecommendationTestProfiles.createHistory(4L, animeRomance2), // Rewatch
+            )
         val localMapAfter = localMapInitial + mapOf(2L to animeRomance1, 3L to animeRomance2)
         val userRatingsAfter = mapOf(2L to 10.0, 3L to 10.0)
 
@@ -411,7 +519,11 @@ class RecommendationSystemVerificationTest {
 
         assertTrue(addedTitles.isNotEmpty(), "Recommendations must shift dynamically when user activity changes")
         assertTrue(
-            addedTitles.any { it.contains("Dangers in My Heart") || it.contains("Kaguya-sama") || it.contains("Fruits Basket") },
+            addedTitles.any {
+                it.contains("Dangers in My Heart") ||
+                    it.contains("Kaguya-sama") ||
+                    it.contains("Fruits Basket")
+            },
             "New recommendations must reflect the newly added Romance preferences",
         )
     }
@@ -438,7 +550,10 @@ class RecommendationSystemVerificationTest {
             dismissedAnimeIds = emptySet(),
             limit = 5,
         )
-        assertTrue(resultBefore.items.any { it.id == candidateToDismiss }, "Chainsaw Man should be recommended before dismissal")
+        assertTrue(
+            resultBefore.items.any { it.id == candidateToDismiss },
+            "Chainsaw Man should be recommended before dismissal",
+        )
 
         // 2. With dismissal token: Chainsaw Man is immediately excluded
         val resultDismissed = engine.computeRecommendations(
@@ -449,7 +564,10 @@ class RecommendationSystemVerificationTest {
             dismissedAnimeIds = setOf(candidateToDismiss),
             limit = 5,
         )
-        assertFalse(resultDismissed.items.any { it.id == candidateToDismiss }, "Chainsaw Man must be excluded after dismissal")
+        assertFalse(
+            resultDismissed.items.any { it.id == candidateToDismiss },
+            "Chainsaw Man must be excluded after dismissal",
+        )
 
         // 3. Clear dismissal: Chainsaw Man returns
         val resultRestored = engine.computeRecommendations(
@@ -460,8 +578,15 @@ class RecommendationSystemVerificationTest {
             dismissedAnimeIds = emptySet(),
             limit = 5,
         )
-        assertTrue(resultRestored.items.any { it.id == candidateToDismiss }, "Chainsaw Man must return when dismissals are cleared")
-        assertEquals(resultBefore.items.map { it.id }, resultRestored.items.map { it.id }, "Ranked list must be identical before dismissal and after clearance")
+        assertTrue(
+            resultRestored.items.any { it.id == candidateToDismiss },
+            "Chainsaw Man must return when dismissals are cleared",
+        )
+        assertEquals(
+            resultBefore.items.map { it.id },
+            resultRestored.items.map { it.id },
+            "Ranked list must be identical before dismissal and after clearance",
+        )
     }
 
     // =========================================================================
@@ -515,12 +640,35 @@ class RecommendationSystemVerificationTest {
         println("========================================================")
 
         val brokenCandidates = listOf(
-            HomeMediaItem(id = "broken_1", title = "No Genres", coverUrl = null, bannerUrl = null, description = null, score = "80%", year = "2024", format = "TV", status = "Completed", genres = emptyList()),
-            HomeMediaItem(id = "broken_2", title = "No Score", coverUrl = null, bannerUrl = null, description = null, score = null, year = "2024", format = "TV", status = "Completed", genres = listOf("Action")),
-            HomeMediaItem(id = "broken_3", title = "No Year", coverUrl = null, bannerUrl = null, description = null, score = "85%", year = null, format = "TV", status = "Completed", genres = listOf("Action")),
-            HomeMediaItem(id = "broken_4", title = "Malformed Year", coverUrl = null, bannerUrl = null, description = null, score = "85%", year = "Invalid Season", format = "TV", status = "Completed", genres = listOf("Action")),
-            HomeMediaItem(id = "broken_5", title = "Malformed Score", coverUrl = null, bannerUrl = null, description = null, score = "N/A", year = "2024", format = "TV", status = "Completed", genres = listOf("Action")),
-            HomeMediaItem(id = "broken_6", title = "Completely Empty Metadata", coverUrl = null, bannerUrl = null, description = null, score = null, year = null, status = null, format = null, genres = emptyList()),
+            HomeMediaItem(
+                id = "broken_1", title = "No Genres", coverUrl = null, bannerUrl = null, description = null,
+                score = "80%", year = "2024", format = "TV", status = "Completed", genres = emptyList(),
+            ),
+            HomeMediaItem(
+                id = "broken_2", title = "No Score", coverUrl = null, bannerUrl = null, description = null,
+                score = null, year = "2024", format = "TV", status = "Completed", genres = listOf("Action"),
+            ),
+            HomeMediaItem(
+                id = "broken_3", title = "No Year", coverUrl = null, bannerUrl = null, description = null,
+                score = "85%", year = null, format = "TV", status = "Completed", genres = listOf("Action"),
+            ),
+            HomeMediaItem(
+                id = "broken_4", title = "Malformed Year", coverUrl = null, bannerUrl = null,
+                description = null, score = "85%", year = "Invalid Season", format = "TV",
+                status =
+                "Completed",
+                genres = listOf("Action"),
+            ),
+            HomeMediaItem(
+                id = "broken_5", title = "Malformed Score", coverUrl = null, bannerUrl = null,
+                description = null, score = "N/A", year = "2024", format = "TV", status = "Completed",
+                genres =
+                listOf("Action"),
+            ),
+            HomeMediaItem(
+                id = "broken_6", title = "Completely Empty Metadata", coverUrl = null, bannerUrl = null,
+                description = null, score = null, year = null, status = null, format = null, genres = emptyList(),
+            ),
         )
 
         val profile = RecommendationTestProfiles.profileA
@@ -534,7 +682,14 @@ class RecommendationSystemVerificationTest {
         assertEquals(6, result.items.size, "All 6 broken candidates must be scored and returned safely without crash")
         println("Scored items with missing metadata:")
         result.items.forEach { item ->
-            println(String.format("  ID: %-10s | Title: %-25s | Explanation: %s", item.id, item.title, item.explanation))
+            println(
+                String.format(
+                    "  ID: %-10s | Title: %-25s | Explanation: %s",
+                    item.id,
+                    item.title,
+                    item.explanation,
+                ),
+            )
         }
 
         // Empty candidates check

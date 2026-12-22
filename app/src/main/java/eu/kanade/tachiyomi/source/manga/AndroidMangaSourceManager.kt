@@ -6,8 +6,20 @@ import eu.kanade.tachiyomi.extension.manga.MangaExtensionManager
 import eu.kanade.tachiyomi.source.CatalogueSource
 import eu.kanade.tachiyomi.source.MangaSource
 import eu.kanade.tachiyomi.source.online.HttpSource
-import kotlinx.coroutines.*
-import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.filterIsInstance
+import kotlinx.coroutines.flow.filterNot
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import tachiyomi.domain.source.manga.model.StubMangaSource
 import tachiyomi.domain.source.manga.repository.MangaStubSourceRepository
 import tachiyomi.domain.source.manga.service.MangaSourceManager
@@ -65,8 +77,9 @@ class AndroidMangaSourceManager(
 
     override fun getCatalogueSources(): List<CatalogueSource> {
         extensionManager.start()
-        return listOf(local) + installed.value.flatMap { it.sources }.filterIsInstance<CatalogueSource>()
-            .filterNot { it.id.toString() in disabled.get() }
+        return listOf(local) +
+            installed.value.flatMap { it.sources }.filterIsInstance<CatalogueSource>()
+                .filterNot { it.id.toString() in disabled.get() }
     }
 
     override fun getStubSources() = stubs.values.filter { get(it.id) == null }

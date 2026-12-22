@@ -44,9 +44,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -56,6 +53,9 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
@@ -86,9 +86,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -103,14 +103,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import eu.kanade.presentation.more.stats.components.StatsMediaSwitcher
-import eu.kanade.presentation.theme.CinematicEmptyState
-import eu.kanade.presentation.theme.CinematicOutlinedButton
-import eu.kanade.presentation.theme.CinematicTextButton
-import eu.kanade.presentation.theme.KineticDialog
-import eu.kanade.presentation.theme.cinematicMotionEnabled
-import eu.kanade.presentation.theme.cinematicOutlinedTextFieldColors
-import mihon.core.designsystem.utils.recommendedContentMaxWidth
 import cafe.adriel.voyager.core.screen.Screen
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
@@ -120,7 +112,15 @@ import eu.kanade.domain.feedback.Reaction
 import eu.kanade.domain.recommendation.service.RecommendationPreferences
 import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.presentation.more.settings.screen.SettingsDataScreen
+import eu.kanade.presentation.more.stats.components.StatsMediaSwitcher
+import eu.kanade.presentation.theme.CinematicEmptyState
+import eu.kanade.presentation.theme.CinematicOutlinedButton
+import eu.kanade.presentation.theme.CinematicTextButton
 import eu.kanade.presentation.theme.CinematicTokens
+import eu.kanade.presentation.theme.KineticDialog
+import eu.kanade.presentation.theme.cinematicMotionEnabled
+import eu.kanade.presentation.theme.cinematicOutlinedTextFieldColors
+import eu.kanade.tachiyomi.data.reading.ReadingStore
 import eu.kanade.tachiyomi.data.tastefusion.TasteFusionPipeline
 import eu.kanade.tachiyomi.data.ytie.YtiePreferences
 import eu.kanade.tachiyomi.extension.anime.AnimeExtensionManager
@@ -138,12 +138,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import tachiyomi.domain.ytie.repository.YtieEventRepository
+import mihon.core.designsystem.utils.recommendedContentMaxWidth
 import tachiyomi.core.common.preference.Preference
+import tachiyomi.domain.behavioursense.model.readingKey
 import tachiyomi.domain.contentsense.model.ContentTaxonomyRegistry
 import tachiyomi.domain.contentsense.model.TaxonomyDimension
-import tachiyomi.domain.tasterank.model.TasteRankEngineMode
-import tachiyomi.domain.tasterank.model.UnknownLanguagePolicy
 import tachiyomi.domain.tastefusion.model.CharacterPreference
 import tachiyomi.domain.tastefusion.model.ConditionalPreference
 import tachiyomi.domain.tastefusion.model.ConfidenceCategory
@@ -153,13 +152,13 @@ import tachiyomi.domain.tastefusion.model.PlaybackLanguagePreference
 import tachiyomi.domain.tastefusion.model.PreferenceStatus
 import tachiyomi.domain.tastefusion.model.TasteFusionProfile
 import tachiyomi.domain.tastefusion.model.TemporalProfileSnapshot
-import tachiyomi.presentation.core.util.collectAsState as collectPrefAsState
-import uy.kohesive.injekt.Injekt
-import eu.kanade.tachiyomi.data.reading.ReadingStore
 import tachiyomi.domain.tastefusion.service.MediaTaste
 import tachiyomi.domain.tastefusion.service.TasteScope
 import tachiyomi.domain.tastefusion.service.transferable
-import tachiyomi.domain.behavioursense.model.readingKey
+import tachiyomi.domain.tasterank.model.TasteRankEngineMode
+import tachiyomi.domain.tasterank.model.UnknownLanguagePolicy
+import tachiyomi.domain.ytie.repository.YtieEventRepository
+import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import java.time.Instant
 import java.time.ZoneId
@@ -167,6 +166,7 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import tachiyomi.presentation.core.util.collectAsState as collectPrefAsState
 
 /**
  * Personalization settings: explicit user preferences are edited here independently
@@ -176,7 +176,6 @@ import kotlin.math.roundToInt
  * is fabricated when evidence is missing (unknown is not neutral and not a dislike).
  */
 object PersonalizationSettingsScreen : Screen {
-
 
     @Composable
     override fun Content() {
@@ -211,7 +210,10 @@ object PersonalizationSettingsScreen : Screen {
                 ) {
                     IconButton(
                         onClick = { if (page == "overview") navigator.pop() else page = "overview" },
-                        modifier = Modifier.heightIn(min = CinematicTokens.ControlTouchTarget).widthIn(min = CinematicTokens.ControlTouchTarget),
+                        modifier = Modifier.heightIn(min = CinematicTokens.ControlTouchTarget).widthIn(
+                            min =
+                            CinematicTokens.ControlTouchTarget,
+                        ),
                     ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
@@ -270,8 +272,18 @@ object PersonalizationSettingsScreen : Screen {
                             targetState = selectedIsManga,
                             transitionSpec = {
                                 if (motionEnabled) {
-                                    fadeIn(tween(CinematicTokens.DurationTabMs, easing = CinematicTokens.EasingDecelerate)) togetherWith
-                                        fadeOut(tween(CinematicTokens.DurationSelectionMs, easing = CinematicTokens.EasingAccelerate))
+                                    fadeIn(
+                                        tween(
+                                            CinematicTokens.DurationTabMs,
+                                            easing = CinematicTokens.EasingDecelerate,
+                                        ),
+                                    ) togetherWith
+                                        fadeOut(
+                                            tween(
+                                                CinematicTokens.DurationSelectionMs,
+                                                easing = CinematicTokens.EasingAccelerate,
+                                            ),
+                                        )
                                 } else {
                                     EnterTransition.None togetherWith ExitTransition.None
                                 }
@@ -323,7 +335,11 @@ internal fun deriveAnimeTasteSummary(
     val inferredNames = profile?.featurePreferences?.values.orEmpty()
         .filter {
             it.longTermAffinity > 0f &&
-                (it.status == PreferenceStatus.WEAK_POSITIVE || it.status == PreferenceStatus.STRONG_POSITIVE || it.status == PreferenceStatus.EXPLICIT) &&
+                (
+                    it.status == PreferenceStatus.WEAK_POSITIVE ||
+                        it.status == PreferenceStatus.STRONG_POSITIVE ||
+                        it.status == PreferenceStatus.EXPLICIT
+                    ) &&
                 it.confidenceCategory != ConfidenceCategory.INSUFFICIENT &&
                 !it.isSpoilerSensitive &&
                 !it.explanation.containsSpoilers
@@ -376,13 +392,19 @@ internal fun AnimePersonalizationTab(
     val showReasons by (showReasonsPref?.changes() ?: kotlinx.coroutines.flow.flowOf(true))
         .collectAsState(initial = showReasonsPref?.get() ?: true)
     val engineModePref = remember(recommendationPreferences) { recommendationPreferences?.tasteRankEngineMode() }
-    val engineMode by (engineModePref?.changes() ?: kotlinx.coroutines.flow.flowOf(TasteRankEngineMode.TASTERANK_STATISTICAL))
+    val engineMode by (
+        engineModePref?.changes()
+            ?: kotlinx.coroutines.flow.flowOf(TasteRankEngineMode.TASTERANK_STATISTICAL)
+        )
         .collectAsState(initial = engineModePref?.get() ?: TasteRankEngineMode.TASTERANK_STATISTICAL)
     val dismissedPref = remember(recommendationPreferences) { recommendationPreferences?.dismissedAnimeIds() }
     val dismissedCount by (dismissedPref?.changes() ?: kotlinx.coroutines.flow.flowOf(emptySet()))
         .collectAsState(initial = dismissedPref?.get() ?: emptySet())
     val preferredAudioPref = remember(playerPreferences) { playerPreferences?.preferredAudioLanguage() }
-    val preferredAudio by (preferredAudioPref?.changes() ?: kotlinx.coroutines.flow.flowOf(PreferredAudioLanguage.NO_PREFERENCE))
+    val preferredAudio by (
+        preferredAudioPref?.changes()
+            ?: kotlinx.coroutines.flow.flowOf(PreferredAudioLanguage.NO_PREFERENCE)
+        )
         .collectAsState(initial = preferredAudioPref?.get() ?: PreferredAudioLanguage.NO_PREFERENCE)
     val feedbackState by (feedbackRepository?.state ?: kotlinx.coroutines.flow.flowOf(null))
         .collectAsState(initial = feedbackRepository?.state?.value)
@@ -511,7 +533,9 @@ internal fun AnimePersonalizationTab(
             onDismissRequest = { confirmReset = false },
             title = "Reset anime taste data?",
             icon = Icons.Outlined.DeleteOutline,
-            message = "Clears your learned anime taste profile and explicit anime preferences. Manga taste data and watch history are unaffected.",
+            message =
+            "Clears your learned anime taste profile and explicit anime preferences. Manga taste data and watch " +
+                "history are unaffected.",
             confirmText = "Reset",
             onConfirm = {
                 confirmReset = false
@@ -556,7 +580,8 @@ internal fun ExplicitPreferencesTab(
     subtitlePreferences: SubtitlePreferences = remember { Injekt.get() },
     recommendationPreferences: RecommendationPreferences = remember { Injekt.get() },
     sourcePreferences: SourcePreferences = remember { Injekt.get() },
-    extensionManager: AnimeExtensionManager? = remember { runCatching { Injekt.get<AnimeExtensionManager>() }.getOrNull() },
+    extensionManager: AnimeExtensionManager? =
+        remember { runCatching { Injekt.get<AnimeExtensionManager>() }.getOrNull() },
     ytieRepository: YtieEventRepository? = remember { runCatching { Injekt.get<YtieEventRepository>() }.getOrNull() },
     ytiePreferences: YtiePreferences? = remember { runCatching { Injekt.get<YtiePreferences>() }.getOrNull() },
 ) {
@@ -671,7 +696,8 @@ internal fun ExplicitPreferencesTab(
                 }
                 item(key = "playback_auto_source") {
                     val autoSourceSubtitle = if (currentPreferredSourceLabel != null) {
-                        "Prefer sources you have successfully used most often when opening an anime. Current preferred: $currentPreferredSourceLabel"
+                        "Prefer sources you have successfully used most often when opening an anime. Current " +
+                            "preferred: $currentPreferredSourceLabel"
                     } else {
                         "Prefer sources you have successfully used most often when opening an anime."
                     }
@@ -723,7 +749,6 @@ internal fun ExplicitPreferencesTab(
                         },
                     )
                 }
-
             }
         }
         if (page == "discovery") {
@@ -768,7 +793,9 @@ internal fun ExplicitPreferencesTab(
                     Slider(
                         value = diversityLambda,
                         onValueChange = { recommendationPreferences.diversityLambda().set(it) },
-                        valueRange = RecommendationPreferences.MIN_DIVERSITY_LAMBDA..RecommendationPreferences.MAX_DIVERSITY_LAMBDA,
+                        valueRange =
+                        RecommendationPreferences.MIN_DIVERSITY_LAMBDA..RecommendationPreferences
+                            .MAX_DIVERSITY_LAMBDA,
                         colors = SliderDefaults.colors(
                             thumbColor = CinematicTokens.AccentGold,
                             activeTrackColor = CinematicTokens.AccentGold,
@@ -803,7 +830,6 @@ internal fun ExplicitPreferencesTab(
                     }
                 }
             }
-
         }
         if (page == "content") {
             // ---------------- Content preferences ----------------
@@ -855,7 +881,9 @@ internal fun ExplicitPreferencesTab(
                     item(key = "selected_empty") {
                         CinematicEmptyState(
                             title = "No explicit preferences yet",
-                            subtitle = "Mark traits with Like, Dislike, or Exclude to manage them here. Unmarked traits stay unknown.",
+                            subtitle =
+                            "Mark traits with Like, Dislike, or Exclude to manage them here. Unmarked traits " +
+                                "stay unknown.",
                             actionText = "Browse all traits",
                             onActionClick = { selectedOnly = false },
                             icon = Icons.Outlined.Tune,
@@ -906,19 +934,31 @@ internal fun ExplicitPreferencesTab(
                             FeaturePreferenceRow(
                                 feature = feature,
                                 polarity = explicit?.polarityForFeature(feature.id),
-                                onPolarity = { p -> scope.launch { pipeline.setExplicitFeaturePolarity(feature.id, p) } },
+                                onPolarity = { p ->
+                                    scope.launch {
+                                        pipeline.setExplicitFeaturePolarity(
+                                            feature.id,
+                                            p,
+                                        )
+                                    }
+                                },
                             )
                         }
                     }
                 }
             }
-
         }
         if (page == "advanced") {
             item("privacy_links") {
                 SectionHeader("Your data", "Review and manage saved data.")
-                PersonalizationLink("Watch history", "Export or delete recorded viewing") { navigator.push(WatchHistoryScreen) }
-                PersonalizationLink("Data settings", "Manage stored application data") { navigator.push(SettingsDataScreen) }
+                PersonalizationLink(
+                    "Watch history",
+                    "Export or delete recorded viewing",
+                ) { navigator.push(WatchHistoryScreen) }
+                PersonalizationLink(
+                    "Data settings",
+                    "Manage stored application data",
+                ) { navigator.push(SettingsDataScreen) }
             }
             // ---------------- Recommendation engine ----------------
             item(key = "engine_header") {
@@ -956,7 +996,8 @@ internal fun ExplicitPreferencesTab(
                     )
                     if (engineMode == TasteRankEngineMode.TASTERANK_LEARNED) {
                         Text(
-                            text = "Learned ranking selected, but it is not available yet. Falling back to statistical.",
+                            text =
+                            "Learned ranking selected, but it is not available yet. Falling back to statistical.",
                             style = MaterialTheme.typography.bodySmall.copy(color = CinematicTokens.Error),
                             modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
                         )
@@ -1054,7 +1095,14 @@ private fun InferredTasteTab() {
             onConfirm = { scope.launch { pipeline.confirmInferredFeature(it) } },
             onReject = { scope.launch { pipeline.rejectInferredFeature(it) } },
             onLike = { scope.launch { pipeline.setExplicitFeaturePolarity(it, ExplicitPreferencePolarity.PREFERRED) } },
-            onDislike = { scope.launch { pipeline.setExplicitFeaturePolarity(it, ExplicitPreferencePolarity.DISLIKED) } },
+            onDislike = {
+                scope.launch {
+                    pipeline.setExplicitFeaturePolarity(
+                        it,
+                        ExplicitPreferencePolarity.DISLIKED,
+                    )
+                }
+            },
             onClearCorrection = { scope.launch { pipeline.clearInferredFeatureCorrection(it) } },
             onResetFeature = { resetFeatureId = it },
             onReset = { confirmReset = true },
@@ -1066,7 +1114,9 @@ private fun InferredTasteTab() {
             onDismissRequest = { resetFeatureId = null },
             title = "Reset feature choices?",
             icon = Icons.Outlined.DeleteOutline,
-            message = "Clears your explicit preference and global inference correction for this feature. Feedback for individual anime is kept.",
+            message =
+            "Clears your explicit preference and global inference correction for this feature. Feedback for " +
+                "individual anime is kept.",
             confirmText = "Reset",
             onConfirm = {
                 resetFeatureId = null
@@ -1132,14 +1182,17 @@ private fun InferredProfileContent(
             .take(8)
     }
     val conflicted = remember(features) {
-        features.filter { it.status == PreferenceStatus.CONFLICTED }.sortedByDescending { it.contradictionLevel }.take(6)
+        features.filter { it.status == PreferenceStatus.CONFLICTED }.sortedByDescending { it.contradictionLevel }
+            .take(6)
     }
     val uncertain = remember(features) {
         features
             .filter {
                 it.status != PreferenceStatus.UNKNOWN &&
-                    (it.confidenceCategory == ConfidenceCategory.LOW ||
-                        it.confidenceCategory == ConfidenceCategory.INSUFFICIENT)
+                    (
+                        it.confidenceCategory == ConfidenceCategory.LOW ||
+                            it.confidenceCategory == ConfidenceCategory.INSUFFICIENT
+                        )
             }
             .sortedByDescending { it.latestObservedUtcMs }
             .take(6)
@@ -1154,7 +1207,10 @@ private fun InferredProfileContent(
         if (strongest.isNotEmpty()) {
             item(key = "hdr_strong") { SectionHeader("What you seem to like", "Ranked by long-term affinity.") }
             items(strongest, key = { "strong-${it.featureId}" }) { pref ->
-                InferredPreferenceRow(pref, profile, registry, pref.featureId in globalRejections, onConfirm, onReject, onLike, onDislike, onClearCorrection, onResetFeature)
+                InferredPreferenceRow(
+                    pref, profile, registry, pref.featureId in globalRejections, onConfirm, onReject,
+                    onLike, onDislike, onClearCorrection, onResetFeature,
+                )
             }
         }
         item("all_inferred") {
@@ -1171,40 +1227,69 @@ private fun InferredProfileContent(
                     val category = dimension?.name ?: "OTHER"
                     val expanded = category in expandedCategories
                     item("category-$category") {
-                        PersonalizationLink(dimension?.display() ?: "Other characteristics", "${entries.size} characteristics · ${if (expanded) "Hide" else "Show"}") {
-                            expandedCategories = if (expanded) expandedCategories - category else expandedCategories + category
+                        PersonalizationLink(
+                            dimension?.display() ?: "Other characteristics",
+                            "${entries.size} characteristics · ${if (expanded) "Hide" else "Show"}",
+                        ) {
+                            expandedCategories =
+                                if (expanded) expandedCategories - category else expandedCategories + category
                         }
                     }
                     if (expanded) {
                         items(entries, key = { "all-${it.featureId}" }) { pref ->
-                            InferredPreferenceRow(pref, profile, registry, pref.featureId in globalRejections, onConfirm, onReject, onLike, onDislike, onClearCorrection, onResetFeature)
+                            InferredPreferenceRow(
+                                pref, profile, registry, pref.featureId in globalRejections,
+                                onConfirm, onReject, onLike, onDislike, onClearCorrection, onResetFeature,
+                            )
                         }
                     }
                 }
             }
         }
         if (recentShifts.isNotEmpty()) {
-            item(key = "hdr_recent") { SectionHeader("Recent shifts", "Where your recent viewing differs most from the long term.") }
+            item(key = "hdr_recent") {
+                SectionHeader(
+                    "Recent shifts",
+                    "Where your recent viewing differs most from the long term.",
+                )
+            }
             items(recentShifts, key = { "recent-${it.featureId}" }) { pref ->
-                InferredPreferenceRow(pref, profile, registry, pref.featureId in globalRejections, onConfirm, onReject, onLike, onDislike, onClearCorrection, onResetFeature)
+                InferredPreferenceRow(
+                    pref, profile, registry, pref.featureId in globalRejections, onConfirm, onReject,
+                    onLike, onDislike, onClearCorrection, onResetFeature,
+                )
             }
         }
         if (negatives.isNotEmpty()) {
-            item(key = "hdr_neg") { SectionHeader("What you seem to avoid", "Negative affinity, never assumed from absence of data.") }
+            item(key = "hdr_neg") {
+                SectionHeader(
+                    "What you seem to avoid",
+                    "Negative affinity, never assumed from absence of data.",
+                )
+            }
             items(negatives, key = { "neg-${it.featureId}" }) { pref ->
-                InferredPreferenceRow(pref, profile, registry, pref.featureId in globalRejections, onConfirm, onReject, onLike, onDislike, onClearCorrection, onResetFeature)
+                InferredPreferenceRow(
+                    pref, profile, registry, pref.featureId in globalRejections, onConfirm, onReject,
+                    onLike, onDislike, onClearCorrection, onResetFeature,
+                )
             }
         }
         if (conflicted.isNotEmpty()) {
             item(key = "hdr_conflict") { SectionHeader("Conflicted", "Evidence pulls in both directions.") }
             items(conflicted, key = { "conf-${it.featureId}" }) { pref ->
-                InferredPreferenceRow(pref, profile, registry, pref.featureId in globalRejections, onConfirm, onReject, onLike, onDislike, onClearCorrection, onResetFeature)
+                InferredPreferenceRow(
+                    pref, profile, registry, pref.featureId in globalRejections, onConfirm, onReject,
+                    onLike, onDislike, onClearCorrection, onResetFeature,
+                )
             }
         }
         if (uncertain.isNotEmpty()) {
             item(key = "hdr_uncertain") { SectionHeader("Uncertain", "Too little independent evidence to trust yet.") }
             items(uncertain, key = { "unc-${it.featureId}" }) { pref ->
-                InferredPreferenceRow(pref, profile, registry, pref.featureId in globalRejections, onConfirm, onReject, onLike, onDislike, onClearCorrection, onResetFeature)
+                InferredPreferenceRow(
+                    pref, profile, registry, pref.featureId in globalRejections, onConfirm, onReject,
+                    onLike, onDislike, onClearCorrection, onResetFeature,
+                )
             }
         }
 
@@ -1228,7 +1313,12 @@ private fun InferredProfileContent(
         item(key = "hdr_playback") { SectionHeader("Playback preferences", "Learned from how you watch.") }
         item(key = "playback_prefs") { PlaybackPreferencesCard(profile) }
 
-        item(key = "hdr_evolution") { SectionHeader("Profile evolution", "Bounded snapshots captured as the profile changes.") }
+        item(key = "hdr_evolution") {
+            SectionHeader(
+                "Profile evolution",
+                "Bounded snapshots captured as the profile changes.",
+            )
+        }
         if (profile.historicalSnapshots.isEmpty()) {
             item(key = "evolution_empty") {
                 InlineEmptyState("Not enough history yet. Snapshots appear once your profile changes across sessions.")
@@ -1378,8 +1468,20 @@ private fun InferredPreferenceRow(
 
         AnimatedVisibility(
             visible = expanded,
-            enter = if (motion) fadeIn(tween(CinematicTokens.DurationExpandCollapseMs)) + expandVertically(tween(CinematicTokens.DurationExpandCollapseMs)) else EnterTransition.None,
-            exit = if (motion) fadeOut(tween(CinematicTokens.DurationFastMs)) + shrinkVertically(tween(CinematicTokens.DurationExpandCollapseMs)) else ExitTransition.None,
+            enter =
+            if (motion) {
+                fadeIn(tween(CinematicTokens.DurationExpandCollapseMs)) +
+                    expandVertically(tween(CinematicTokens.DurationExpandCollapseMs))
+            } else {
+                EnterTransition.None
+            },
+            exit =
+            if (motion) {
+                fadeOut(tween(CinematicTokens.DurationFastMs)) +
+                    shrinkVertically(tween(CinematicTokens.DurationExpandCollapseMs))
+            } else {
+                ExitTransition.None
+            },
         ) {
             Column(
                 modifier = Modifier.padding(top = 10.dp),
@@ -1413,7 +1515,11 @@ private fun InferredPreferenceRow(
                     )
                 }
 
-                Text("Your preference", style = CinematicTokens.AnimeTitleSmallStyle, color = CinematicTokens.TextPrimary)
+                Text(
+                    "Your preference",
+                    style = CinematicTokens.AnimeTitleSmallStyle,
+                    color = CinematicTokens.TextPrimary,
+                )
                 EvidenceGrid(
                     rows = listOf(
                         "Affinity" to signed(pref.affinity),
@@ -1429,8 +1535,20 @@ private fun InferredPreferenceRow(
                 )
                 AnimatedVisibility(
                     visible = evidenceExpanded,
-                    enter = if (motion) fadeIn(tween(CinematicTokens.DurationExpandCollapseMs)) + expandVertically(tween(CinematicTokens.DurationExpandCollapseMs)) else EnterTransition.None,
-                    exit = if (motion) fadeOut(tween(CinematicTokens.DurationFastMs)) + shrinkVertically(tween(CinematicTokens.DurationExpandCollapseMs)) else ExitTransition.None,
+                    enter =
+                    if (motion) {
+                        fadeIn(tween(CinematicTokens.DurationExpandCollapseMs)) +
+                            expandVertically(tween(CinematicTokens.DurationExpandCollapseMs))
+                    } else {
+                        EnterTransition.None
+                    },
+                    exit =
+                    if (motion) {
+                        fadeOut(tween(CinematicTokens.DurationFastMs)) +
+                            shrinkVertically(tween(CinematicTokens.DurationExpandCollapseMs))
+                    } else {
+                        ExitTransition.None
+                    },
                 ) {
                     EvidenceGrid(
                         rows = listOf(
@@ -1489,7 +1607,11 @@ private fun ConditionalRow(cond: ConditionalPreference, registry: ContentTaxonom
     var expanded by rememberSaveable(cond.conditionId) { mutableStateOf(false) }
     var spoilerRevealed by rememberSaveable(cond.conditionId) { mutableStateOf(false) }
     val motion = cinematicMotionEnabled()
-    val spoilerHidden = (cond.explanation.containsSpoilers || cond.featureIds.any { registry.getById(it)?.isSpoilerSensitive == true }) && !spoilerRevealed
+    val spoilerHidden = (
+        cond.explanation.containsSpoilers ||
+            cond.featureIds.any { registry.getById(it)?.isSpoilerSensitive == true }
+        ) &&
+        !spoilerRevealed
     val strong = cond.confidenceCategory == ConfidenceCategory.MODERATE ||
         cond.confidenceCategory == ConfidenceCategory.HIGH
     Column(
@@ -1526,8 +1648,20 @@ private fun ConditionalRow(cond: ConditionalPreference, registry: ContentTaxonom
         }
         AnimatedVisibility(
             visible = expanded,
-            enter = if (motion) fadeIn(tween(CinematicTokens.DurationExpandCollapseMs)) + expandVertically(tween(CinematicTokens.DurationExpandCollapseMs)) else EnterTransition.None,
-            exit = if (motion) fadeOut(tween(CinematicTokens.DurationFastMs)) + shrinkVertically(tween(CinematicTokens.DurationExpandCollapseMs)) else ExitTransition.None,
+            enter =
+            if (motion) {
+                fadeIn(tween(CinematicTokens.DurationExpandCollapseMs)) +
+                    expandVertically(tween(CinematicTokens.DurationExpandCollapseMs))
+            } else {
+                EnterTransition.None
+            },
+            exit =
+            if (motion) {
+                fadeOut(tween(CinematicTokens.DurationFastMs)) +
+                    shrinkVertically(tween(CinematicTokens.DurationExpandCollapseMs))
+            } else {
+                ExitTransition.None
+            },
         ) {
             if (spoilerHidden) {
                 CinematicTextButton(
@@ -1558,7 +1692,10 @@ private fun ConditionalRow(cond: ConditionalPreference, registry: ContentTaxonom
                     if (cond.explanation.limitations.isNotEmpty()) {
                         LabeledLine("Limits", cond.explanation.limitations.joinToString("; "))
                     }
-                    LabeledLine("Note", "Observed together in your history; this is not proof that one causes the other.")
+                    LabeledLine(
+                        "Note",
+                        "Observed together in your history; this is not proof that one causes the other.",
+                    )
                 }
             }
         }
@@ -1604,8 +1741,20 @@ private fun CharacterRow(char: CharacterPreference) {
         }
         AnimatedVisibility(
             visible = expanded,
-            enter = if (motion) fadeIn(tween(CinematicTokens.DurationExpandCollapseMs)) + expandVertically(tween(CinematicTokens.DurationExpandCollapseMs)) else EnterTransition.None,
-            exit = if (motion) fadeOut(tween(CinematicTokens.DurationFastMs)) + shrinkVertically(tween(CinematicTokens.DurationExpandCollapseMs)) else ExitTransition.None,
+            enter =
+            if (motion) {
+                fadeIn(tween(CinematicTokens.DurationExpandCollapseMs)) +
+                    expandVertically(tween(CinematicTokens.DurationExpandCollapseMs))
+            } else {
+                EnterTransition.None
+            },
+            exit =
+            if (motion) {
+                fadeOut(tween(CinematicTokens.DurationFastMs)) +
+                    shrinkVertically(tween(CinematicTokens.DurationExpandCollapseMs))
+            } else {
+                ExitTransition.None
+            },
         ) {
             if (spoilerHidden) {
                 CinematicTextButton(
@@ -1683,17 +1832,19 @@ private fun EvolutionRow(snapshot: TemporalProfileSnapshot, registry: ContentTax
         )
         if (snapshot.topLongTermFeatureIds.isNotEmpty()) {
             Text(
-                text = "Long-term: " + snapshot.topLongTermFeatureIds
-                    .take(5)
-                    .joinToString(", ") { registry.getById(it)?.displayName ?: it },
+                text = "Long-term: " +
+                    snapshot.topLongTermFeatureIds
+                        .take(5)
+                        .joinToString(", ") { registry.getById(it)?.displayName ?: it },
                 style = MaterialTheme.typography.bodySmall.copy(color = CinematicTokens.TextPrimary),
             )
         }
         if (snapshot.topRecentFeatureIds.isNotEmpty()) {
             Text(
-                text = "Recent: " + snapshot.topRecentFeatureIds
-                    .take(5)
-                    .joinToString(", ") { registry.getById(it)?.displayName ?: it },
+                text = "Recent: " +
+                    snapshot.topRecentFeatureIds
+                        .take(5)
+                        .joinToString(", ") { registry.getById(it)?.displayName ?: it },
                 style = MaterialTheme.typography.bodySmall.copy(color = CinematicTokens.TextSecondary),
             )
         }
@@ -1728,7 +1879,8 @@ internal fun InferredEmptyState(onReset: () -> Unit) {
         )
         Text(
             text = "There is not enough recorded activity to identify reliable patterns yet. " +
-                "Your explicit preferences are still applied to recommendations. Unknown traits stay unknown, never disliked.",
+                "Your explicit preferences are still applied to recommendations. Unknown traits stay unknown, never " +
+                "disliked.",
             style = CinematicTokens.BodyMediumStyle.copy(color = CinematicTokens.TextSecondary),
             modifier = Modifier.padding(top = 8.dp),
             textAlign = TextAlign.Center,
@@ -1863,7 +2015,14 @@ private fun SettingSwitch(
             Text(
                 text = subtitle,
                 style = CinematicTokens.BodySmallStyle.copy(
-                    color = if (enabled) CinematicTokens.TextSecondary else CinematicTokens.TextSecondary.copy(alpha = 0.7f),
+                    color = if (enabled) {
+                        CinematicTokens.TextSecondary
+                    } else {
+                        CinematicTokens.TextSecondary.copy(
+                            alpha =
+                            0.7f,
+                        )
+                    },
                 ),
                 modifier = Modifier.padding(top = 2.dp),
             )
@@ -2226,7 +2385,12 @@ private fun formatTimestamp(utcMs: Long): String {
 }
 
 @androidx.compose.ui.tooling.preview.Preview(name = "Watching preferences", widthDp = 360, heightDp = 420)
-@androidx.compose.ui.tooling.preview.Preview(name = "Watching preferences large text", widthDp = 360, heightDp = 420, fontScale = 1.6f)
+@androidx.compose.ui.tooling.preview.Preview(
+    name = "Watching preferences large text",
+    widthDp = 360,
+    heightDp = 420,
+    fontScale = 1.6f,
+)
 @Composable
 private fun WatchingPreferencesPreview() {
     MaterialTheme {
@@ -2312,7 +2476,11 @@ internal suspend fun loadMangaTasteSummary(
     val inferredNames = profile?.featurePreferences?.values.orEmpty()
         .filter {
             it.longTermAffinity > 0f &&
-                it.status in setOf(PreferenceStatus.WEAK_POSITIVE, PreferenceStatus.STRONG_POSITIVE, PreferenceStatus.EXPLICIT) &&
+                it.status in setOf(
+                    PreferenceStatus.WEAK_POSITIVE,
+                    PreferenceStatus.STRONG_POSITIVE,
+                    PreferenceStatus.EXPLICIT,
+                ) &&
                 !it.isSpoilerSensitive &&
                 !it.explanation.containsSpoilers
         }
@@ -2408,14 +2576,21 @@ internal fun ReadingPreferences(
     val export = androidx.activity.compose.rememberLauncherForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/json"),
     ) { uri ->
-        if (uri != null) scope.launch {
-            status = runCatching {
-                withContext(Dispatchers.IO) {
-                    val data = store.export()
-                    checkNotNull(context.contentResolver.openOutputStream(uri, "wt")).bufferedWriter().use { it.write(data) }
-                }
-                "Reading data exported"
-            }.getOrDefault("Export failed")
+        if (uri != null) {
+            scope.launch {
+                status = runCatching {
+                    withContext(Dispatchers.IO) {
+                        val data = store.export()
+                        checkNotNull(
+                            context.contentResolver.openOutputStream(
+                                uri,
+                                "wt",
+                            ),
+                        ).bufferedWriter().use { it.write(data) }
+                    }
+                    "Reading data exported"
+                }.getOrDefault("Export failed")
+            }
         }
     }
     LazyColumn(
@@ -2495,7 +2670,8 @@ internal fun ReadingPreferences(
                 }
                 CardHairlineDivider()
                 val mangaAutoSourceSubtitle = if (preferredMangaSourceLabel != null) {
-                    "Prefer compatible sources based on your successful reading history. Current preferred: $preferredMangaSourceLabel"
+                    "Prefer compatible sources based on your successful reading history. Current preferred: " +
+                        "$preferredMangaSourceLabel"
                 } else {
                     "Prefer compatible sources based on your successful reading history."
                 }
@@ -2540,8 +2716,13 @@ internal fun ReadingPreferences(
             } else {
                 items(works, key = { "work-$it" }, contentType = { "work_row" }) { work ->
                     val id = work.split(':')[2].toLong()
-                    val manga by androidx.compose.runtime.produceState<tachiyomi.domain.entries.manga.model.Manga?>(null, work) {
-                        value = Injekt.get<tachiyomi.domain.entries.manga.interactor.GetManga>().await(id)?.takeIf { it.readingKey() == work }
+                    val manga by androidx.compose.runtime.produceState<
+                        tachiyomi.domain.entries.manga.model
+                            .Manga?,
+                        >(null, work) {
+                        value =
+                            Injekt.get<tachiyomi.domain.entries.manga.interactor.GetManga>()
+                                .await(id)?.takeIf { it.readingKey() == work }
                     }
                     Surface(
                         color = CinematicTokens.Surface,
@@ -2588,7 +2769,12 @@ internal fun ReadingPreferences(
                         shape = CinematicTokens.ShapeCard,
                         border = BorderStroke(1.dp, CinematicTokens.Divider),
                     ) {
-                        DimensionHeader(dimension, group.size, group.count { it.id in selected }, expanded == dimension) {
+                        DimensionHeader(
+                            dimension,
+                            group.size,
+                            group.count { it.id in selected },
+                            expanded == dimension,
+                        ) {
                             expanded = if (expanded == dimension) null else dimension
                         }
                     }
@@ -2612,14 +2798,37 @@ internal fun ReadingPreferences(
                                     val evidence = taste?.profile?.featurePreferences?.get(id)
                                     if (taste != null && id in taste.shared) SettingLabel("Shared choice applies")
                                     if (taste != null && evidence != null) {
-                                        val origin = if (id in taste.transferred) "Transferred from anime" else "Manga · ${evidence.originKind.name.lowercase()}"
-                                        LabeledLine(origin, "Affinity ${evidence.affinity} · Confidence ${evidence.confidence}")
+                                        val origin =
+                                            if (id in
+                                                taste
+                                                    .transferred
+                                            ) {
+                                                "Transferred from anime"
+                                            } else {
+                                                "Manga · ${evidence.originKind.name.lowercase()}"
+                                            }
+                                        LabeledLine(
+                                            origin,
+                                            "Affinity ${evidence.affinity} · Confidence ${evidence.confidence}",
+                                        )
                                         SettingLabel("${evidence.distinctAnimeCount} supporting works")
                                     }
                                     if (id in rejected || evidence != null && evidence.distinctAnimeCount > 0) {
-                                        CorrectionAction(if (id in rejected) "Clear inferred correction" else "Reject inference", true) {
+                                        CorrectionAction(
+                                            if (id in rejected) {
+                                                "Clear inferred " +
+                                                    "correction"
+                                            } else {
+                                                "Reject inference"
+                                            },
+                                            true,
+                                        ) {
                                             scope.launch {
-                                                store.choose(TasteScope.MANGA_REJECTION, id, if (id in rejected) null else System.currentTimeMillis().toString())
+                                                store.choose(
+                                                    TasteScope.MANGA_REJECTION,
+                                                    id,
+                                                    if (id in rejected) null else System.currentTimeMillis().toString(),
+                                                )
                                             }
                                         }
                                     }
@@ -2645,7 +2854,9 @@ internal fun ReadingPreferences(
             title = if (action == "reset") "Reset manga taste data?" else "Delete reading activity?",
             icon = Icons.Outlined.DeleteOutline,
             message = when (action) {
-                "reset" -> "Remove all local reading observations, manga choices, corrections, and shared choices. Anime taste data, anime viewing history, anime consent, and anime feedback remain untouched."
+                "reset" ->
+                    "Remove all local reading observations, manga choices, corrections, and shared choices. Anime " +
+                        "taste data, anime viewing history, anime consent, and anime feedback remain untouched."
                 "activity" -> "Remove all reading observations. Choices, corrections, library and progress stay."
                 else -> "Remove this edition’s observations. Choices, corrections, library and progress stay."
             },

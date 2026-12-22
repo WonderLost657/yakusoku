@@ -18,7 +18,6 @@ package eu.kanade.tachiyomi.data.track.anilist
 
 import android.content.Context
 import eu.kanade.domain.base.BasePreferences
-import tachiyomi.domain.entries.anime.interactor.GetAnime
 import eu.kanade.domain.track.anime.interactor.TrackEpisode
 import eu.kanade.domain.track.anime.store.DelayedAnimeTrackingStore
 import eu.kanade.domain.track.service.TrackPreferences
@@ -28,18 +27,18 @@ import eu.kanade.tachiyomi.data.database.models.anime.EpisodeImpl
 import eu.kanade.tachiyomi.data.database.models.anime.isRecognizedNumber
 import eu.kanade.tachiyomi.data.track.TrackerManager
 import eu.kanade.tachiyomi.network.HttpException
+import eu.kanade.tachiyomi.util.system.isOnline
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.mockkStatic
 import io.mockk.slot
+import io.mockk.unmockkStatic
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
-import io.mockk.mockkStatic
-import io.mockk.unmockkStatic
-import eu.kanade.tachiyomi.util.system.isOnline
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertInstanceOf
@@ -50,12 +49,13 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import tachiyomi.core.common.preference.Preference
+import tachiyomi.domain.entries.anime.interactor.GetAnime
 import tachiyomi.domain.entries.anime.model.Anime
 import tachiyomi.domain.track.anime.interactor.GetAnimeTracks
 import tachiyomi.domain.track.anime.interactor.InsertAnimeTrack
-import tachiyomi.domain.track.anime.model.AnimeTrack as DomainAnimeTrack
 import java.io.IOException
 import java.net.SocketTimeoutException
+import tachiyomi.domain.track.anime.model.AnimeTrack as DomainAnimeTrack
 
 class AnilistPlaybackTrackingTest {
 
@@ -554,7 +554,10 @@ class AnilistPlaybackTrackingTest {
         )
 
         assertInstanceOf(AnilistTrackMutationResult.Error::class.java, result)
-        assertEquals("Automatic tracking update is disabled in preferences", (result as AnilistTrackMutationResult.Error).cause.message)
+        assertEquals(
+            "Automatic tracking update is disabled in preferences",
+            (result as AnilistTrackMutationResult.Error).cause.message,
+        )
 
         coVerify(exactly = 0) { mockApi.updateLibAnime(any()) }
     }
@@ -765,7 +768,12 @@ class AnilistPlaybackTrackingTest {
             },
         )
         // AniDB memo is independent of AniList tracking
-        assertEquals(17617, animeWithAnidb.memo?.get("yakusoku.anidb_id")?.let { (it as JsonPrimitive).content.toInt() })
+        assertEquals(
+            17617,
+            animeWithAnidb.memo?.get("yakusoku.anidb_id")?.let {
+                (it as JsonPrimitive).content.toInt()
+            },
+        )
     }
 
     // =========================================================================

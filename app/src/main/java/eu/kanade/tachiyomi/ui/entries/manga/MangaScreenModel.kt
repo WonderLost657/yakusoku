@@ -21,10 +21,10 @@ import eu.kanade.domain.entries.manga.interactor.UpdateManga
 import eu.kanade.domain.entries.manga.model.chaptersFiltered
 import eu.kanade.domain.entries.manga.model.downloadedFilter
 import eu.kanade.domain.entries.manga.model.toSManga
-import eu.kanade.domain.items.chapter.model.toSChapter
 import eu.kanade.domain.items.chapter.interactor.GetAvailableScanlators
 import eu.kanade.domain.items.chapter.interactor.SetReadStatus
 import eu.kanade.domain.items.chapter.interactor.SyncChaptersWithSource
+import eu.kanade.domain.items.chapter.model.toSChapter
 import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.domain.track.manga.interactor.AddMangaTracks
 import eu.kanade.domain.track.manga.interactor.RefreshMangaTracks
@@ -144,12 +144,18 @@ class MangaScreenModel(
     private val filterChaptersForDownload: FilterChaptersForDownload = Injekt.get(),
     val snackbarHostState: SnackbarHostState = SnackbarHostState(),
     private val sourceManager: MangaSourceManager = Injekt.get(),
-    private val extensionManager: MangaExtensionManager? = runCatching { Injekt.get<MangaExtensionManager>() }.getOrNull(),
+    private val extensionManager: MangaExtensionManager? = runCatching {
+        Injekt.get<MangaExtensionManager>()
+    }.getOrNull(),
     private val sourcePreferences: SourcePreferences? = runCatching { Injekt.get<SourcePreferences>() }.getOrNull(),
     private val basePreferences: BasePreferences? = runCatching { Injekt.get<BasePreferences>() }.getOrNull(),
     private val readingStore: ReadingStore? = runCatching { Injekt.get<ReadingStore>() }.getOrNull(),
-    private val networkToLocalManga: NetworkToLocalManga? = runCatching { Injekt.get<NetworkToLocalManga>() }.getOrNull(),
-    private val getMangaByUrlAndSourceId: GetMangaByUrlAndSourceId? = runCatching { Injekt.get<GetMangaByUrlAndSourceId>() }.getOrNull(),
+    private val networkToLocalManga: NetworkToLocalManga? = runCatching {
+        Injekt.get<NetworkToLocalManga>()
+    }.getOrNull(),
+    private val getMangaByUrlAndSourceId: GetMangaByUrlAndSourceId? = runCatching {
+        Injekt.get<GetMangaByUrlAndSourceId>()
+    }.getOrNull(),
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : StateScreenModel<MangaScreenModel.State>(State.Loading) {
 
@@ -175,7 +181,13 @@ class MangaScreenModel(
         get() = successState?.processedChapters
 
     private fun LibraryPreferences.ChapterSwipeAction.onlineOnly() =
-        if (this == LibraryPreferences.ChapterSwipeAction.Download) LibraryPreferences.ChapterSwipeAction.Disabled else this
+        if (this ==
+            LibraryPreferences.ChapterSwipeAction.Download
+        ) {
+            LibraryPreferences.ChapterSwipeAction.Disabled
+        } else {
+            this
+        }
 
     val chapterSwipeStartAction = libraryPreferences.swipeChapterEndAction().get().onlineOnly()
     val chapterSwipeEndAction = libraryPreferences.swipeChapterStartAction().get().onlineOnly()
@@ -197,12 +209,16 @@ class MangaScreenModel(
     private var activeSourceChaptersJob: Job? = null
     private var manualSearchJob: Job? = null
     private var sourceOperation = 0L
+
     @Volatile
     private var disposed = false
+
     @Volatile
     private var manualSelectionLocked = false
+
     @Volatile
     private var activeSourceMangaId = mangaId
+
     @Volatile
     private var lastAdaptiveSelectionKey: Set<Long>? = null
     private val sourceSwitchMutex = Mutex()
@@ -645,12 +661,16 @@ class MangaScreenModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: LinkageError) {
-                logcat(LogPriority.ERROR, e) { "Extension linkage error fetching details for source ${candidateSource.id}" }
+                logcat(LogPriority.ERROR, e) {
+                    "Extension linkage error fetching details for source ${candidateSource.id}"
+                }
                 return CandidateResolution.Unmatched(MangaMatchOutcome.NotFound(listOf(initialMatch)))
             } catch (_: Exception) {
                 null
             }
-            if (details != null && !CanonicalMangaMatcher.verifyDetailsCompatible(primaryManga, details, verifiedAliases)) {
+            if (details != null &&
+                !CanonicalMangaMatcher.verifyDetailsCompatible(primaryManga, details, verifiedAliases)
+            ) {
                 return CandidateResolution.Unmatched(MangaMatchOutcome.NotFound(listOf(initialMatch)))
             }
             if (details != null) {
@@ -738,7 +758,9 @@ class MangaScreenModel(
         } catch (e: CancellationException) {
             throw e
         } catch (e: LinkageError) {
-            logcat(LogPriority.ERROR, e) { "Adaptive manga chapter load linkage error for source ${candidateSource.id}" }
+            logcat(LogPriority.ERROR, e) {
+                "Adaptive manga chapter load linkage error for source ${candidateSource.id}"
+            }
             existing.takeIf { it.isNotEmpty() }
         } catch (e: Exception) {
             logcat(LogPriority.WARN, e) { "Adaptive manga chapter load failed for source ${candidateSource.id}" }
@@ -820,8 +842,11 @@ class MangaScreenModel(
     private suspend fun applyAdaptiveFallback(primaryManga: Manga, fallbackSourceId: Long?, operation: Long) {
         if (manualSelectionLocked || !isCurrentSourceOperation(operation)) return
         val existingChapters = getMangaAndChapters.awaitChapters(mangaId, applyScanlatorFilter = true)
-        val fallbackSource = fallbackSourceId?.let { sourceManager.getOrStub(it) } ?: sourceManager.getOrStub(primaryManga.source)
-        val finalChapters = if (existingChapters.isEmpty() && fallbackSource !is tachiyomi.domain.source.manga.model.StubMangaSource) {
+        val fallbackSource =
+            fallbackSourceId?.let { sourceManager.getOrStub(it) } ?: sourceManager.getOrStub(primaryManga.source)
+        val finalChapters = if (existingChapters.isEmpty() &&
+            fallbackSource !is tachiyomi.domain.source.manga.model.StubMangaSource
+        ) {
             tryLoadChaptersForManga(primaryManga, fallbackSource).orEmpty()
         } else {
             existingChapters
@@ -832,7 +857,8 @@ class MangaScreenModel(
     private suspend fun revertToPrimarySource(primaryManga: Manga, fallbackSourceId: Long?) {
         val operation = synchronized(this) { ++sourceOperation }
         val chapters = getMangaAndChapters.awaitChapters(mangaId, applyScanlatorFilter = true)
-        val fallbackSource = fallbackSourceId?.let { sourceManager.getOrStub(it) } ?: sourceManager.getOrStub(primaryManga.source)
+        val fallbackSource =
+            fallbackSourceId?.let { sourceManager.getOrStub(it) } ?: sourceManager.getOrStub(primaryManga.source)
         activatePrimarySource(primaryManga, fallbackSource, chapters, operation)
     }
 
@@ -857,7 +883,9 @@ class MangaScreenModel(
                 val latestPrimary = runCatching { getMangaAndChapters.awaitManga(mangaId) }.getOrDefault(state.manga)
                 val chapters = getMangaAndChapters.awaitChapters(mangaId, applyScanlatorFilter = true)
                 val targetSource = sourceManager.getOrStub(latestPrimary.source)
-                val finalChapters = if (chapters.isEmpty() && targetSource !is tachiyomi.domain.source.manga.model.StubMangaSource) {
+                val finalChapters = if (chapters.isEmpty() &&
+                    targetSource !is tachiyomi.domain.source.manga.model.StubMangaSource
+                ) {
                     tryLoadChaptersForManga(latestPrimary, targetSource).orEmpty()
                 } else {
                     chapters
@@ -1307,9 +1335,12 @@ class MangaScreenModel(
 
     private suspend fun addToLibrary(manga: Manga): Boolean {
         val added = updateManga.awaitUpdateFavorite(manga.id, true)
-        if (added) Injekt.get<eu.kanade.tachiyomi.data.reading.ReadingStore>().recordWork(
-            manga, tachiyomi.domain.behavioursense.model.ReadingKind.LIBRARY_ADD,
-        )
+        if (added) {
+            Injekt.get<eu.kanade.tachiyomi.data.reading.ReadingStore>().recordWork(
+                manga,
+                tachiyomi.domain.behavioursense.model.ReadingKind.LIBRARY_ADD,
+            )
+        }
         return added
     }
 

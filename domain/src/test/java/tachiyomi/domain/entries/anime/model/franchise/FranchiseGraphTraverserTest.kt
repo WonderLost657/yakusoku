@@ -203,8 +203,10 @@ class FranchiseGraphTraverserTest {
 
     @Test
     fun `non-prequel-sequel relations are routed to relatedMedia without expanding hops`() = runTest {
-        val sideStoryRel = AnilistRelation(id = 10, relationType = "SIDE_STORY", format = "OVA", title = "Side Story OVA")
-        val spinOffRel = AnilistRelation(id = 20, relationType = "SPIN_OFF", format = "SPECIAL", title = "Chibi Spin-off")
+        val sideStoryRel =
+            AnilistRelation(id = 10, relationType = "SIDE_STORY", format = "OVA", title = "Side Story OVA")
+        val spinOffRel =
+            AnilistRelation(id = 20, relationType = "SPIN_OFF", format = "SPECIAL", title = "Chibi Spin-off")
 
         val m1 = createMedia(1, "Main TV", format = "TV", relations = listOf(sideStoryRel, spinOffRel))
         coEvery { mockService.getAnimeById(1) } returns m1
@@ -219,7 +221,8 @@ class FranchiseGraphTraverserTest {
     fun `deduplication avoids re-querying nodes reached via multiple paths`() = runTest {
         // Diamond graph: 1 -> 2 -> 4, and 1 -> 3 -> 4
         val m1 = createMedia(
-            1, "Root",
+            1,
+            "Root",
             relations = listOf(
                 AnilistRelation(2, "SEQUEL", "TV", "Branch A"),
                 AnilistRelation(3, "SEQUEL", "TV", "Branch B"),

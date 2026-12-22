@@ -1,16 +1,11 @@
 package eu.kanade.presentation.entries.components
 
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.ui.Alignment
-import tachiyomi.domain.entries.anime.model.Anime
-import tachiyomi.domain.entries.anime.model.AnimeCover
-import eu.kanade.domain.feedback.FeedbackTarget
-import eu.kanade.presentation.feedback.FeedbackMenu
-import eu.kanade.presentation.feedback.LocalFeedbackMenu
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.FilterQuality
@@ -19,11 +14,16 @@ import androidx.compose.ui.graphics.painter.ColorPainter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import coil3.compose.AsyncImage
+import eu.kanade.domain.feedback.FeedbackTarget
+import eu.kanade.presentation.feedback.FeedbackMenu
+import eu.kanade.presentation.feedback.LocalFeedbackMenu
 import eu.kanade.presentation.theme.CinematicArtworkTransitionKey
 import eu.kanade.presentation.theme.CinematicAsyncArtwork
 import eu.kanade.presentation.theme.CinematicTokens
 import eu.kanade.presentation.util.rememberResourceBitmapPainter
 import eu.kanade.tachiyomi.R
+import tachiyomi.domain.entries.anime.model.Anime
+import tachiyomi.domain.entries.anime.model.AnimeCover
 
 enum class ItemCover(val ratio: Float) {
     Square(1f / 1f),
@@ -86,9 +86,11 @@ enum class ItemCover(val ratio: Float) {
                     )
                 }
             }
-            if (showFeedback) when (data) {
-                is Anime -> FeedbackMenu(FeedbackTarget.anime(data), Modifier.align(Alignment.TopEnd))
-                is AnimeCover -> LocalFeedbackMenu(data.animeId, modifier = Modifier.align(Alignment.TopEnd))
+            if (showFeedback) {
+                when (data) {
+                    is Anime -> FeedbackMenu(FeedbackTarget.anime(data), Modifier.align(Alignment.TopEnd))
+                    is AnimeCover -> LocalFeedbackMenu(data.animeId, modifier = Modifier.align(Alignment.TopEnd))
+                }
             }
         }
     }

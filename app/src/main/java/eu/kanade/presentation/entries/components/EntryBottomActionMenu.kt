@@ -296,11 +296,13 @@ fun LibraryBottomActionMenu(
         enter = slideInVertically(
             animationSpec = androidx.compose.animation.core.spring(dampingRatio = 0.8f, stiffness = 380f),
             initialOffsetY = { it },
-        ) + fadeIn(),
+        ) +
+            fadeIn(),
         exit = slideOutVertically(
             animationSpec = androidx.compose.animation.core.spring(dampingRatio = 0.85f, stiffness = 400f),
             targetOffsetY = { it },
-        ) + fadeOut(),
+        ) +
+            fadeOut(),
     ) {
         val scope = rememberCoroutineScope()
         Surface(

@@ -15,6 +15,7 @@ internal class ArchiveMemory(private val unmap: () -> Unit) : Closeable {
         streams++
         return object : Closeable {
             private var released = false
+
             @Synchronized
             override fun close() {
                 if (!released) {

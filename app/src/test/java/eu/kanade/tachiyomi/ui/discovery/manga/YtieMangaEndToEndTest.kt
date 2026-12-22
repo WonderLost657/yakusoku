@@ -10,13 +10,13 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
-import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.printToString
 import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
 import androidx.test.core.app.ApplicationProvider
@@ -97,6 +97,7 @@ import java.io.File
 class YtieMangaEndToEndTest {
 
     @get:Rule val compose = createComposeRule()
+
     @get:Rule val folder = TemporaryFolder()
 
     private val previousScope = Injekt
@@ -245,142 +246,152 @@ class YtieMangaEndToEndTest {
     }
 
     @Test
-    fun `scenario 1 - local-only personalization defaults ON and toggling reading OFF isolates manga`(): Unit = runBlocking {
-        assertTrue(ytiePreferences.enabled().get())
-        assertTrue(ytiePreferences.reading().get())
-        assertTrue(ytiePreferences.transfer().get())
-        assertTrue(recommendationPreferences.showPersonalizedReasons().get())
+    fun `scenario 1 - local-only personalization defaults ON and toggling reading OFF isolates manga`(): Unit =
+        runBlocking {
+            assertTrue(ytiePreferences.enabled().get())
+            assertTrue(ytiePreferences.reading().get())
+            assertTrue(ytiePreferences.transfer().get())
+            assertTrue(recommendationPreferences.showPersonalizedReasons().get())
 
-        readingStore.setRecording(false)
-        readingStore.setTransfer(false)
-        assertFalse(ytiePreferences.reading().get())
-        assertFalse(ytiePreferences.transfer().get())
+            readingStore.setRecording(false)
+            readingStore.setTransfer(false)
+            assertFalse(ytiePreferences.reading().get())
+            assertFalse(ytiePreferences.transfer().get())
 
-        val manga = Manga.create().copy(id = 10L, source = 100L, url = "/m10", title = "Silent Manga", genre = listOf("Fantasy"))
-        readingStore.recordWork(manga, ReadingKind.DETAILS)
-        recordEngaged(manga, "s1", listOf("genre.fantasy"), System.currentTimeMillis())
-        recordEngaged(manga, "s2", listOf("genre.fantasy"), System.currentTimeMillis() + 1_000L)
-        assertEquals(0, readingStore.events(-1).size)
+            val manga = Manga.create().copy(
+                id = 10L,
+                source = 100L,
+                url = "/m10",
+                title = "Silent Manga",
+                genre = listOf("Fantasy"),
+            )
+            readingStore.recordWork(manga, ReadingKind.DETAILS)
+            recordEngaged(manga, "s1", listOf("genre.fantasy"), System.currentTimeMillis())
+            recordEngaged(manga, "s2", listOf("genre.fantasy"), System.currentTimeMillis() + 1_000L)
+            assertEquals(0, readingStore.events(-1).size)
 
-        val feed = MangaExploreFeed(
-            trending = listOf(
-                mangaMedia(1, "Spotlight Work", listOf("Drama")),
-                mangaMedia(2, "Fallback Pick", listOf("Fantasy")),
-            ),
-        )
-        val model = exploreModelWith(feed)
-        awaitExploreLoaded(model)
+            val feed = MangaExploreFeed(
+                trending = listOf(
+                    mangaMedia(1, "Spotlight Work", listOf("Drama")),
+                    mangaMedia(2, "Fallback Pick", listOf("Fantasy")),
+                ),
+            )
+            val model = exploreModelWith(feed)
+            awaitExploreLoaded(model)
 
-        assertFalse(model.isPersonalized)
-        assertTrue(model.tasteMatches.isEmpty())
+            assertFalse(model.isPersonalized)
+            assertTrue(model.tasteMatches.isEmpty())
 
-        val fallback = buildMangaFallbackRecommendations(feed.allDistinct, excludeIds = setOf(1))
-        val homeState = MutableStateFlow(MangaHomeScreenModel.State(hasLoadedLocalData = true))
-        val homeModel = mockk<MangaHomeScreenModel>(relaxed = true) { every { state } returns homeState }
+            val fallback = buildMangaFallbackRecommendations(feed.allDistinct, excludeIds = setOf(1))
+            val homeState = MutableStateFlow(MangaHomeScreenModel.State(hasLoadedLocalData = true))
+            val homeModel = mockk<MangaHomeScreenModel>(relaxed = true) { every { state } returns homeState }
 
-        compose.setContent {
-            MaterialTheme {
-                Navigator(object : Screen {
-                    override val key = "scenario1"
-                    @androidx.compose.runtime.Composable
-                    override fun Content() {
-                        androidx.compose.foundation.layout.Column {
-                            MangaMatches(
-                                model = homeModel,
-                                items = fallback,
-                                isPersonalized = model.isPersonalized,
-                                showReasons = true,
-                                onItemClick = {},
-                            )
-                            ReadingPreferences(
-                                sourcePreferences = sourcePreferences,
-                                mangaExtensionManager = null,
-                                store = readingStore,
-                                recommendationPreferences = recommendationPreferences,
-                                feedbackRepository = feedbackRepository,
-                            )
+            compose.setContent {
+                MaterialTheme {
+                    Navigator(object : Screen {
+                        override val key = "scenario1"
+
+                        @androidx.compose.runtime.Composable
+                        override fun Content() {
+                            androidx.compose.foundation.layout.Column {
+                                MangaMatches(
+                                    model = homeModel,
+                                    items = fallback,
+                                    isPersonalized = model.isPersonalized,
+                                    showReasons = true,
+                                    onItemClick = {},
+                                )
+                                ReadingPreferences(
+                                    sourcePreferences = sourcePreferences,
+                                    mangaExtensionManager = null,
+                                    store = readingStore,
+                                    recommendationPreferences = recommendationPreferences,
+                                    feedbackRepository = feedbackRepository,
+                                )
+                            }
                         }
-                    }
-                })
+                    })
+                }
             }
+            compose.onNodeWithText("Recommended for you").assertIsDisplayed()
+            assertTrue(fallback.all { it.explanation == null })
+            compose.onNodeWithText("Manga Taste").assertIsDisplayed()
+            compose.onNodeWithText("Off").assertIsDisplayed()
+            compose.onNodeWithText("Learn from reading history").assertIsOff()
+            compose.onNodeWithText("Use anime taste for manga").assertIsNotEnabled()
+            compose.onNodeWithText("Show personalized reasons").assertIsOn()
+            compose.onNodeWithText("Reading observations").assertDoesNotExist()
+            compose.onNode(hasScrollAction()).performScrollToNode(hasText("Stored on this device only"))
+            compose.onNodeWithText("Stored on this device only").assertIsDisplayed()
         }
-        compose.onNodeWithText("Recommended for you").assertIsDisplayed()
-        assertTrue(fallback.all { it.explanation == null })
-        compose.onNodeWithText("Manga Taste").assertIsDisplayed()
-        compose.onNodeWithText("Off").assertIsDisplayed()
-        compose.onNodeWithText("Learn from reading history").assertIsOff()
-        compose.onNodeWithText("Use anime taste for manga").assertIsNotEnabled()
-        compose.onNodeWithText("Show personalized reasons").assertIsOn()
-        compose.onNodeWithText("Reading observations").assertDoesNotExist()
-        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Stored on this device only"))
-        compose.onNodeWithText("Stored on this device only").assertIsDisplayed()
-    }
 
     @Test
-    fun `scenario 2 - enabling reading personalization via UI immediately switches Explore and Home`(): Unit = runBlocking {
-        tasteFusionRepo.saveExplicitPreferences(
-            ExplicitTastePreferences(preferredFeatureIds = setOf("genre.action")),
-        )
-        readingStore.setRecording(false)
-        readingStore.setTransfer(true)
-        assertFalse(readingStore.prefs.reading().get())
+    fun `scenario 2 - enabling reading personalization via UI immediately switches Explore and Home`(): Unit =
+        runBlocking {
+            tasteFusionRepo.saveExplicitPreferences(
+                ExplicitTastePreferences(preferredFeatureIds = setOf("genre.action")),
+            )
+            readingStore.setRecording(false)
+            readingStore.setTransfer(true)
+            assertFalse(readingStore.prefs.reading().get())
 
-        val actionPick = mangaMedia(20, "Action Surge", listOf("Action"))
-        val dramaPick = mangaMedia(21, "Quiet Drama", listOf("Drama"))
-        val model = exploreModelWith(MangaExploreFeed(trending = listOf(dramaPick, actionPick)))
-        awaitExploreLoaded(model)
-        assertFalse(model.isPersonalized)
+            val actionPick = mangaMedia(20, "Action Surge", listOf("Action"))
+            val dramaPick = mangaMedia(21, "Quiet Drama", listOf("Drama"))
+            val model = exploreModelWith(MangaExploreFeed(trending = listOf(dramaPick, actionPick)))
+            awaitExploreLoaded(model)
+            assertFalse(model.isPersonalized)
 
-        val homeState = MutableStateFlow(MangaHomeScreenModel.State(hasLoadedLocalData = true))
-        val homeModel = mockk<MangaHomeScreenModel>(relaxed = true) { every { state } returns homeState }
+            val homeState = MutableStateFlow(MangaHomeScreenModel.State(hasLoadedLocalData = true))
+            val homeModel = mockk<MangaHomeScreenModel>(relaxed = true) { every { state } returns homeState }
 
-        compose.setContent {
-            MaterialTheme {
-                Navigator(object : Screen {
-                    override val key = "scenario2"
-                    @androidx.compose.runtime.Composable
-                    override fun Content() {
-                        androidx.compose.foundation.layout.Column {
-                            MangaMatches(
-                                model = homeModel,
-                                items = if (model.isPersonalized && model.tasteMatches.isNotEmpty()) {
-                                    model.tasteMatches
-                                } else {
-                                    buildMangaFallbackRecommendations(model.feed.allDistinct)
-                                },
-                                isPersonalized = model.isPersonalized,
-                                showReasons = true,
-                                onItemClick = {},
-                            )
-                            ReadingPreferences(
-                                sourcePreferences = sourcePreferences,
-                                mangaExtensionManager = null,
-                                store = readingStore,
-                                recommendationPreferences = recommendationPreferences,
-                                feedbackRepository = feedbackRepository,
-                            )
+            compose.setContent {
+                MaterialTheme {
+                    Navigator(object : Screen {
+                        override val key = "scenario2"
+
+                        @androidx.compose.runtime.Composable
+                        override fun Content() {
+                            androidx.compose.foundation.layout.Column {
+                                MangaMatches(
+                                    model = homeModel,
+                                    items = if (model.isPersonalized && model.tasteMatches.isNotEmpty()) {
+                                        model.tasteMatches
+                                    } else {
+                                        buildMangaFallbackRecommendations(model.feed.allDistinct)
+                                    },
+                                    isPersonalized = model.isPersonalized,
+                                    showReasons = true,
+                                    onItemClick = {},
+                                )
+                                ReadingPreferences(
+                                    sourcePreferences = sourcePreferences,
+                                    mangaExtensionManager = null,
+                                    store = readingStore,
+                                    recommendationPreferences = recommendationPreferences,
+                                    feedbackRepository = feedbackRepository,
+                                )
+                            }
                         }
-                    }
-                })
+                    })
+                }
             }
+
+            compose.onNodeWithText("Recommended for you").assertIsDisplayed()
+            compose.onNodeWithText("Use anime taste for manga").assertIsNotEnabled()
+
+            compose.onNodeWithText("Learn from reading history").performClick()
+            compose.waitUntil(timeoutMillis = 15_000L) {
+                shadowOf(Looper.getMainLooper()).idle()
+                readingStore.prefs.reading().get() && model.isPersonalized && model.tasteMatches.isNotEmpty()
+            }
+
+            assertTrue(readingStore.prefs.reading().get())
+            compose.onNodeWithText("Active").assertIsDisplayed()
+            compose.onNodeWithText("Use anime taste for manga").assertIsEnabled()
+            compose.onNodeWithText("Picked for your taste").assertIsDisplayed()
+            assertEquals("Action Surge", model.tasteMatches.first().title)
+            assertNotNull(model.tasteMatches.first().explanation)
         }
-
-        compose.onNodeWithText("Recommended for you").assertIsDisplayed()
-        compose.onNodeWithText("Use anime taste for manga").assertIsNotEnabled()
-
-        compose.onNodeWithText("Learn from reading history").performClick()
-        compose.waitUntil(timeoutMillis = 15_000L) {
-            shadowOf(Looper.getMainLooper()).idle()
-            readingStore.prefs.reading().get() && model.isPersonalized && model.tasteMatches.isNotEmpty()
-        }
-
-        assertTrue(readingStore.prefs.reading().get())
-        compose.onNodeWithText("Active").assertIsDisplayed()
-        compose.onNodeWithText("Use anime taste for manga").assertIsEnabled()
-        compose.onNodeWithText("Picked for your taste").assertIsDisplayed()
-        assertEquals("Action Surge", model.tasteMatches.first().title)
-        assertNotNull(model.tasteMatches.first().explanation)
-    }
 
     @Test
     fun `scenario 3 - manga like and dislike drive TasteRank without affecting anime ranking`(): Unit = runBlocking {
@@ -471,9 +482,27 @@ class YtieMangaEndToEndTest {
         val profile = readingStore.project().profile
         val directResult = TasteRankEngine().rankReadingCatalog(
             candidates = listOf(
-                ReadingCatalogCandidate("anilist_manga:101", 101, "Dragon Quest Tale", listOf("Fantasy", "Action"), averageScore = 76),
-                ReadingCatalogCandidate("anilist_manga:200", 200, "Disliked Slow Life", listOf("Slice of Life"), averageScore = 95),
-                ReadingCatalogCandidate("anilist_manga:201", 201, "Tea Time Diary", listOf("Slice of Life"), averageScore = 90),
+                ReadingCatalogCandidate(
+                    "anilist_manga:101",
+                    101,
+                    "Dragon Quest Tale",
+                    listOf("Fantasy", "Action"),
+                    averageScore = 76,
+                ),
+                ReadingCatalogCandidate(
+                    "anilist_manga:200",
+                    200,
+                    "Disliked Slow Life",
+                    listOf("Slice of Life"),
+                    averageScore = 95,
+                ),
+                ReadingCatalogCandidate(
+                    "anilist_manga:201",
+                    201,
+                    "Tea Time Diary",
+                    listOf("Slice of Life"),
+                    averageScore = 90,
+                ),
             ),
             profile = profile,
         )
@@ -509,73 +538,94 @@ class YtieMangaEndToEndTest {
     }
 
     @Test
-    fun `scenario 4 - genuine reading observations update ranking order, reasons, and diagnostics`(): Unit = runBlocking {
-        readingStore.setRecording(true)
-        readingStore.setTransfer(false)
+    fun `scenario 4 - genuine reading observations update ranking order, reasons, and diagnostics`(): Unit =
+        runBlocking {
+            readingStore.setRecording(true)
+            readingStore.setTransfer(false)
 
-        val readWorks = listOf(
-            Manga.create().copy(id = 55L, source = 200L, url = "/scifi-1", title = "Cyber Odyssey", genre = listOf("Sci-Fi")),
-            Manga.create().copy(id = 56L, source = 200L, url = "/scifi-2", title = "Starfall Zero", genre = listOf("Sci-Fi")),
-            Manga.create().copy(id = 57L, source = 200L, url = "/scifi-3", title = "Neon Frontier", genre = listOf("Sci-Fi")),
-        )
-        val scifiCandidate = mangaMedia(301, "Orbital Drift", listOf("Sci-Fi"), averageScore = 75)
-        val romanceCandidate = mangaMedia(302, "Spring Letters", listOf("Romance"), averageScore = 92)
-        val model = exploreModelWith(MangaExploreFeed(trending = listOf(romanceCandidate, scifiCandidate)))
-        awaitExploreLoaded(model)
-        assertFalse(model.isPersonalized)
+            val readWorks = listOf(
+                Manga.create().copy(
+                    id = 55L,
+                    source = 200L,
+                    url = "/scifi-1",
+                    title = "Cyber Odyssey",
+                    genre = listOf("Sci-Fi"),
+                ),
+                Manga.create().copy(
+                    id = 56L,
+                    source = 200L,
+                    url = "/scifi-2",
+                    title = "Starfall Zero",
+                    genre = listOf("Sci-Fi"),
+                ),
+                Manga.create().copy(
+                    id = 57L,
+                    source = 200L,
+                    url = "/scifi-3",
+                    title = "Neon Frontier",
+                    genre = listOf("Sci-Fi"),
+                ),
+            )
+            val scifiCandidate = mangaMedia(301, "Orbital Drift", listOf("Sci-Fi"), averageScore = 75)
+            val romanceCandidate = mangaMedia(302, "Spring Letters", listOf("Romance"), averageScore = 92)
+            val model = exploreModelWith(MangaExploreFeed(trending = listOf(romanceCandidate, scifiCandidate)))
+            awaitExploreLoaded(model)
+            assertFalse(model.isPersonalized)
 
-        val now = System.currentTimeMillis()
-        readWorks.forEachIndexed { idx, work ->
-            recordEngaged(work, "sess-${idx * 2 + 1}", listOf("genre.sci_fi"), now - (idx * 2 + 2) * 1_000L)
-            recordEngaged(work, "sess-${idx * 2 + 2}", listOf("genre.sci_fi"), now - (idx * 2 + 1) * 1_000L)
-        }
-        compose.waitUntil(timeoutMillis = 15_000L) {
-            runBlocking { readingStore.events(-1).size == 6 }
-        }
-
-        compose.waitUntil(timeoutMillis = 15_000L) {
-            shadowOf(Looper.getMainLooper()).idle()
-            model.isPersonalized && model.tasteMatches.firstOrNull()?.title == "Orbital Drift"
-        }
-
-        assertEquals(6, readingStore.events(-1).size)
-        assertEquals("Orbital Drift", model.tasteMatches.first().title)
-        assertTrue(
-            model.tasteMatches.first().explanation.equals("Science Fiction", ignoreCase = true),
-        )
-
-        compose.setContent {
-            MaterialTheme {
-                Navigator(PersonalizationSettingsScreen) {
-                    ReadingPreferences(
-                        sourcePreferences = sourcePreferences,
-                        mangaExtensionManager = null,
-                        store = readingStore,
-                        recommendationPreferences = recommendationPreferences,
-                        feedbackRepository = feedbackRepository,
-                    )
-                }
+            val now = System.currentTimeMillis()
+            readWorks.forEachIndexed { idx, work ->
+                recordEngaged(work, "sess-${idx * 2 + 1}", listOf("genre.sci_fi"), now - (idx * 2 + 2) * 1_000L)
+                recordEngaged(work, "sess-${idx * 2 + 2}", listOf("genre.sci_fi"), now - (idx * 2 + 1) * 1_000L)
             }
-        }
-        // Diagnostics card starts collapsed by default.
-        compose.onNodeWithText("Reading observations").assertDoesNotExist()
-        compose.onNodeWithText("Details & Diagnostics").performClick()
-        try {
+            compose.waitUntil(timeoutMillis = 15_000L) {
+                runBlocking { readingStore.events(-1).size == 6 }
+            }
+
             compose.waitUntil(timeoutMillis = 15_000L) {
                 shadowOf(Looper.getMainLooper()).idle()
-                compose.onAllNodesWithText("6").fetchSemanticsNodes().isNotEmpty()
+                model.isPersonalized && model.tasteMatches.firstOrNull()?.title == "Orbital Drift"
             }
-        } catch (e: Throwable) {
-            val tree = compose.onRoot(useUnmergedTree = true).printToString(maxDepth = Int.MAX_VALUE)
-            throw AssertionError(
-                "DEBUG recording=${readingStore.prefs.reading().get()} transfer=${readingStore.prefs.transfer().get()} events=${runBlocking { readingStore.events(-1).size }}\n$tree",
-                e,
+
+            assertEquals(6, readingStore.events(-1).size)
+            assertEquals("Orbital Drift", model.tasteMatches.first().title)
+            assertTrue(
+                model.tasteMatches.first().explanation.equals("Science Fiction", ignoreCase = true),
             )
+
+            compose.setContent {
+                MaterialTheme {
+                    Navigator(PersonalizationSettingsScreen) {
+                        ReadingPreferences(
+                            sourcePreferences = sourcePreferences,
+                            mangaExtensionManager = null,
+                            store = readingStore,
+                            recommendationPreferences = recommendationPreferences,
+                            feedbackRepository = feedbackRepository,
+                        )
+                    }
+                }
+            }
+            // Diagnostics card starts collapsed by default.
+            compose.onNodeWithText("Reading observations").assertDoesNotExist()
+            compose.onNodeWithText("Details & Diagnostics").performClick()
+            try {
+                compose.waitUntil(timeoutMillis = 15_000L) {
+                    shadowOf(Looper.getMainLooper()).idle()
+                    compose.onAllNodesWithText("6").fetchSemanticsNodes().isNotEmpty()
+                }
+            } catch (e: Throwable) {
+                val tree = compose.onRoot(useUnmergedTree = true).printToString(maxDepth = Int.MAX_VALUE)
+                throw AssertionError(
+                    "DEBUG recording=${readingStore.prefs.reading().get()} " +
+                        "transfer=${readingStore.prefs.transfer().get()} " +
+                        "events=${runBlocking { readingStore.events(-1).size }}\n$tree",
+                    e,
+                )
+            }
+            compose.onNodeWithText("Reading observations").assertIsDisplayed()
+            compose.onNodeWithText("6").assertIsDisplayed()
+            compose.onNodeWithText("Top genres & tags: Science Fiction", substring = true).assertIsDisplayed()
         }
-        compose.onNodeWithText("Reading observations").assertIsDisplayed()
-        compose.onNodeWithText("6").assertIsDisplayed()
-        compose.onNodeWithText("Top genres & tags: Science Fiction", substring = true).assertIsDisplayed()
-    }
 
     @Test
     fun `scenario 5 - cross-media transfer toggle locally blends or isolates anime taste`(): Unit = runBlocking {
@@ -611,7 +661,9 @@ class YtieMangaEndToEndTest {
         compose.onNodeWithText("Use anime taste for manga").performClick()
         compose.waitUntil(timeoutMillis = 15_000L) {
             shadowOf(Looper.getMainLooper()).idle()
-            readingStore.prefs.transfer().get() && model.isPersonalized && model.tasteMatches.firstOrNull()?.title == "Locked Room Files"
+            readingStore.prefs.transfer().get() &&
+                model.isPersonalized &&
+                model.tasteMatches.firstOrNull()?.title == "Locked Room Files"
         }
         assertEquals("Locked Room Files", model.tasteMatches.first().title)
 
@@ -639,7 +691,13 @@ class YtieMangaEndToEndTest {
         )
         feedbackRepository.toggle(animeTarget, Reaction.LIKE)
 
-        val mangaWork = Manga.create().copy(id = 77L, source = 300L, url = "/m77", title = "Horror Night", genre = listOf("Horror"))
+        val mangaWork = Manga.create().copy(
+            id = 77L,
+            source = 300L,
+            url = "/m77",
+            title = "Horror Night",
+            genre = listOf("Horror"),
+        )
         recordEngaged(mangaWork, "h1", listOf("genre.horror"), System.currentTimeMillis() - 1_000L)
         recordEngaged(mangaWork, "h2", listOf("genre.horror"), System.currentTimeMillis())
         readingStore.choose(TasteScope.MANGA, "genre.horror", "PREFERRED")

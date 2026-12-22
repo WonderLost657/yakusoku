@@ -1,6 +1,7 @@
 package eu.kanade.tachiyomi.data.track
 
 import android.content.Context
+import eu.kanade.domain.track.service.TrackPreferences
 import eu.kanade.tachiyomi.data.track.anilist.Anilist
 import eu.kanade.tachiyomi.data.track.bangumi.Bangumi
 import eu.kanade.tachiyomi.data.track.jellyfin.Jellyfin
@@ -13,8 +14,6 @@ import eu.kanade.tachiyomi.data.track.shikimori.Shikimori
 import eu.kanade.tachiyomi.data.track.simkl.Simkl
 import eu.kanade.tachiyomi.data.track.suwayomi.Suwayomi
 import kotlinx.coroutines.flow.combine
-
-import eu.kanade.domain.track.service.TrackPreferences
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 
@@ -56,10 +55,17 @@ class TrackerManager(context: Context, private val trackPreferences: TrackPrefer
         return loggedInTrackers().firstOrNull()
     }
 
-    fun activeTrackerFlow() = combine(trackPreferences.activeTrackerId().changes(), loggedInTrackersFlow()) { id, loggedIn ->
-        if (id == TRACKER_ID_DISABLED) null
-        else if (id != TRACKER_ID_NOT_CONFIGURED) get(id)
-        else loggedIn.firstOrNull()
+    fun activeTrackerFlow() = combine(trackPreferences.activeTrackerId().changes(), loggedInTrackersFlow()) {
+            id,
+            loggedIn,
+        ->
+        if (id == TRACKER_ID_DISABLED) {
+            null
+        } else if (id != TRACKER_ID_NOT_CONFIGURED) {
+            get(id)
+        } else {
+            loggedIn.firstOrNull()
+        }
     }
 
     fun loggedInTrackers() = trackers.filter { it.isLoggedIn }

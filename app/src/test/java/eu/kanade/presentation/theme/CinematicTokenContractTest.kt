@@ -65,5 +65,4 @@ class CinematicTokenContractTest {
         val pair = listOf(luminance(foreground), luminance(background)).sortedDescending()
         return (pair[0] + 0.05) / (pair[1] + 0.05)
     }
-
 }

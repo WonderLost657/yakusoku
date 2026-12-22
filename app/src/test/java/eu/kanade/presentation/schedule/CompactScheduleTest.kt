@@ -1,14 +1,34 @@
 package eu.kanade.presentation.schedule
 
 import android.app.Application
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.runtime.*
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.test.*
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertHeightIsEqualTo
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertWidthIsEqualTo
+import androidx.compose.ui.test.filter
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.unit.dp
 import eu.kanade.domain.feedback.Reaction
 import eu.kanade.presentation.feedback.FeedbackMenuControl
@@ -16,9 +36,8 @@ import eu.kanade.presentation.theme.CinematicFilterChip
 import eu.kanade.presentation.theme.CinematicIconButton
 import eu.kanade.tachiyomi.ui.schedule.ScheduleDay
 import eu.kanade.tachiyomi.ui.schedule.ScheduleEpisodeItem
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.MoreVert
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -49,10 +68,12 @@ class CompactScheduleTest {
         var selected by mutableStateOf(today)
         var unrelated by mutableIntStateOf(0)
         compose.setContent {
-            MaterialTheme { Column(Modifier.width(320.dp)) {
-                ScheduleDayTabs(days(), selected, { selected = it }, today = today)
-                androidx.compose.material3.Text("Schedule $selected / $unrelated")
-            } }
+            MaterialTheme {
+                Column(Modifier.width(320.dp)) {
+                    ScheduleDayTabs(days(), selected, { selected = it }, today = today)
+                    androidx.compose.material3.Text("Schedule $selected / $unrelated")
+                }
+            }
         }
         dateNode(today.plusDays(1)).performClick().assertIsSelected()
         compose.onNodeWithText("Schedule ${today.plusDays(1)} / 0").assertExists()
@@ -68,18 +89,26 @@ class CompactScheduleTest {
     }
 
     @Test fun horizontalStripScrollsToOffscreenDate() {
-        compose.setContent { MaterialTheme { Box(Modifier.width(320.dp)) {
-            ScheduleDayTabs(days(), today, {}, today = today, modifier = Modifier.testTag("dates"))
-        } } }
+        compose.setContent {
+            MaterialTheme {
+                Box(Modifier.width(320.dp)) {
+                    ScheduleDayTabs(days(), today, {}, today = today, modifier = Modifier.testTag("dates"))
+                }
+            }
+        }
         compose.onNodeWithTag("dates").performScrollToIndex(13)
         dateNode(today.plusDays(13)).assertIsDisplayed().performClick()
     }
 
     @Test fun calendarSelectionOutsideStripIsReachable() {
         val custom = today.plusMonths(2)
-        compose.setContent { MaterialTheme { Box(Modifier.width(320.dp)) {
-            ScheduleDayTabs(days(), custom, {}, today = today)
-        } } }
+        compose.setContent {
+            MaterialTheme {
+                Box(Modifier.width(320.dp)) {
+                    ScheduleDayTabs(days(), custom, {}, today = today)
+                }
+            }
+        }
         dateNode(custom).assertIsDisplayed().assertIsSelected()
     }
 
@@ -93,10 +122,14 @@ class CompactScheduleTest {
 
     @Test fun feedbackRetainsLikeDislikeAndDismissesMenu() {
         var chosen: Reaction? = null
-        compose.setContent { MaterialTheme {
-            FeedbackMenuControl(Reaction.NEUTRAL, false) { chosen = it }
-        } }
-        compose.onNodeWithContentDescription("anime feedback: neutral").assertWidthIsEqualTo(48.dp).assertHeightIsEqualTo(48.dp).performClick()
+        compose.setContent {
+            MaterialTheme {
+                FeedbackMenuControl(Reaction.NEUTRAL, false) { chosen = it }
+            }
+        }
+        compose.onNodeWithContentDescription(
+            "anime feedback: neutral",
+        ).assertWidthIsEqualTo(48.dp).assertHeightIsEqualTo(48.dp).performClick()
         compose.onNodeWithText("Like anime").performClick()
         assertEquals(Reaction.LIKE, chosen)
         compose.onNodeWithText("Like anime").assertDoesNotExist()
@@ -107,13 +140,16 @@ class CompactScheduleTest {
 
     @Test fun feedbackDoesNotTriggerParentCardTap() {
         var taps = 0
-        compose.setContent { MaterialTheme {
-            androidx.compose.material3.Surface(onClick = { taps++ }) {
-                Row { androidx.compose.material3.Text("Poster")
-                    FeedbackMenuControl(Reaction.LIKE, true) {}
+        compose.setContent {
+            MaterialTheme {
+                androidx.compose.material3.Surface(onClick = { taps++ }) {
+                    Row {
+                        androidx.compose.material3.Text("Poster")
+                        FeedbackMenuControl(Reaction.LIKE, true) {}
+                    }
                 }
             }
-        } }
+        }
         compose.onNodeWithContentDescription("episode feedback: like").performClick()
         assertEquals(0, taps)
         compose.onNodeWithText("Like episode").assertIsSelected()
@@ -121,11 +157,15 @@ class CompactScheduleTest {
 
     @Test fun smallScreenCardRetainsTitleEpisodeTimeAndTap() {
         var taps = 0
-        compose.setContent { MaterialTheme { Box(Modifier.width(320.dp)) {
-            ScheduleEpisodeContent(episode, { taps++ }) {
-                FeedbackMenuControl(Reaction.NEUTRAL, false) {}
+        compose.setContent {
+            MaterialTheme {
+                Box(Modifier.width(320.dp)) {
+                    ScheduleEpisodeContent(episode, { taps++ }) {
+                        FeedbackMenuControl(Reaction.NEUTRAL, false) {}
+                    }
+                }
             }
-        } } }
+        }
         compose.onNodeWithText(episode.title).assertIsDisplayed().performClick()
         compose.onNodeWithText("Episode 7").assertIsDisplayed()
         compose.onNodeWithText("10:30 AM").assertIsDisplayed()
@@ -140,10 +180,14 @@ class CompactScheduleTest {
 
     @Test fun compactIconsAndFiltersAllocateSeparateAccessibleRegions() {
         var clicked = false
-        compose.setContent { MaterialTheme { Row {
-            CinematicIconButton(Icons.Default.MoreVert, "Actions", {}, Modifier.testTag("icon"))
-            CinematicFilterChip(false, { clicked = true }, "Filter", Modifier.testTag("filter"))
-        } } }
+        compose.setContent {
+            MaterialTheme {
+                Row {
+                    CinematicIconButton(Icons.Default.MoreVert, "Actions", {}, Modifier.testTag("icon"))
+                    CinematicFilterChip(false, { clicked = true }, "Filter", Modifier.testTag("filter"))
+                }
+            }
+        }
         compose.onNodeWithTag("icon").assertWidthIsEqualTo(48.dp).assertHeightIsEqualTo(48.dp)
         compose.onNodeWithTag("filter").assertHeightIsAtLeast(48.dp).performClick()
         assertTrue(clicked)

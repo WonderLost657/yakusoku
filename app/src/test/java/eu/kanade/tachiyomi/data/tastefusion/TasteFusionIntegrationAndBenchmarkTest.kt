@@ -1,8 +1,6 @@
 package eu.kanade.tachiyomi.data.tastefusion
 
 import android.app.Application
-import tachiyomi.domain.behavioursense.repository.BehaviourSenseRepository
-import tachiyomi.domain.behavioursense.model.PreferenceEvidence
 import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
 import androidx.test.core.app.ApplicationProvider
@@ -13,18 +11,12 @@ import dataanime.Episodes
 import eu.kanade.domain.feedback.FeedbackRepository
 import eu.kanade.domain.recommendation.service.RecommendationPreferences
 import eu.kanade.tachiyomi.data.behavioursense.BehaviourSensePipeline
+import eu.kanade.tachiyomi.data.reading.ReadingStore
 import eu.kanade.tachiyomi.data.tasterank.TasteRankRecommendationCache
 import eu.kanade.tachiyomi.data.ytie.YtieBehaviouralEngine
 import eu.kanade.tachiyomi.data.ytie.YtiePreferences
-import eu.kanade.tachiyomi.data.reading.ReadingStore
-import tachiyomi.core.common.preference.Preference
-import tachiyomi.domain.behavioursense.model.ReadingObservation
-import tachiyomi.domain.behavioursense.model.ReadingKind
-import tachiyomi.domain.tastefusion.service.TasteScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
-import tachiyomi.domain.behavioursense.model.PreferenceCorrectionKind
-import tachiyomi.domain.behavioursense.model.PreferenceCorrectionRecord
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -38,6 +30,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.ConscryptMode
 import tachiyomi.core.common.preference.InMemoryPreferenceStore
+import tachiyomi.core.common.preference.Preference
 import tachiyomi.data.AnimeUpdateStrategyColumnAdapter
 import tachiyomi.data.DateColumnAdapter
 import tachiyomi.data.FetchTypeColumnAdapter
@@ -50,6 +43,12 @@ import tachiyomi.data.handlers.anime.AndroidAnimeDatabaseHandler
 import tachiyomi.data.items.episode.EpisodeRepositoryImpl
 import tachiyomi.data.tastefusion.TasteFusionRepositoryImpl
 import tachiyomi.data.ytie.YtieEventRepositoryImpl
+import tachiyomi.domain.behavioursense.model.PreferenceCorrectionKind
+import tachiyomi.domain.behavioursense.model.PreferenceCorrectionRecord
+import tachiyomi.domain.behavioursense.model.PreferenceEvidence
+import tachiyomi.domain.behavioursense.model.ReadingKind
+import tachiyomi.domain.behavioursense.model.ReadingObservation
+import tachiyomi.domain.behavioursense.repository.BehaviourSenseRepository
 import tachiyomi.domain.contentsense.model.AnimeContentProfile
 import tachiyomi.domain.contentsense.model.CanonicalAnimeIdentity
 import tachiyomi.domain.contentsense.model.ContentFeatureObservation
@@ -61,6 +60,7 @@ import tachiyomi.domain.contentsense.model.MetadataProvenance
 import tachiyomi.domain.contentsense.model.TaxonomyDimension
 import tachiyomi.domain.tastefusion.model.ExplicitPreferencePolarity
 import tachiyomi.domain.tastefusion.model.PlaybackLanguagePreference
+import tachiyomi.domain.tastefusion.service.TasteScope
 import tachiyomi.domain.ytie.model.EventOrigin
 import tachiyomi.domain.ytie.model.PlaybackSessionRecord
 import tachiyomi.domain.ytie.model.WatchedInterval
@@ -98,6 +98,7 @@ class TasteFusionIntegrationAndBenchmarkTest {
     private val rankCache = TasteRankRecommendationCache()
     private val fakeUtc = AtomicLong(1_760_000_000_000L)
     private val fakeMono = AtomicLong(10_000L)
+
     @Test
     fun readingConsentIsolationAndReopen() = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Application>()
@@ -105,7 +106,15 @@ class TasteFusionIntegrationAndBenchmarkTest {
         val base = eu.kanade.domain.base.BasePreferences(context, InMemoryPreferenceStore())
         val incognito = io.mockk.mockk<eu.kanade.domain.source.manga.interactor.GetMangaIncognitoState>()
         io.mockk.every { incognito.await(7L) } returns false
-        fun store() = ReadingStore(handler, owner, prefs, base, rankCache, TasteFusionRepositoryImpl(handler), incognito)
+        fun store() = ReadingStore(
+            handler,
+            owner,
+            prefs,
+            base,
+            rankCache,
+            TasteFusionRepositoryImpl(handler),
+            incognito,
+        )
         val first = store()
         assertTrue(first.active())
         assertTrue(prefs.transfer().get())
@@ -151,7 +160,6 @@ class TasteFusionIntegrationAndBenchmarkTest {
         assertTrue(reopened.choices().isEmpty())
     }
 
-
     @Test
     fun sameInstantRequiresUnchangedInputs() = runBlocking {
         seedAnimeRange(1, 3, "genre.action")
@@ -196,8 +204,14 @@ class TasteFusionIntegrationAndBenchmarkTest {
                 override suspend fun getAllActiveEvidences() = bsRepo.getAllActiveEvidences().also { interrupt() }
             }
             return TasteFusionPipeline(
-                ytieRepo, csRepo, source, tfRepo, AnimeRepositoryImpl(handler), prefs,
-                ytieEngine = guarded, nowUtcMs = { fakeUtc.get() },
+                ytieRepo,
+                csRepo,
+                source,
+                tfRepo,
+                AnimeRepositoryImpl(handler),
+                prefs,
+                ytieEngine = guarded,
+                nowUtcMs = { fakeUtc.get() },
             )
         }
         val failed = runCatching { pipeline { error("fixture read failure") }.runIncrementalUpdate() }
@@ -218,8 +232,14 @@ class TasteFusionIntegrationAndBenchmarkTest {
             }
         }
         val behaviour = BehaviourSensePipeline(
-            ytieRepo, csRepo, interrupted, AnimeRepositoryImpl(handler), EpisodeRepositoryImpl(handler), prefs,
-            ytieEngine = ytieEngine, nowUtcMs = { fakeUtc.get() },
+            ytieRepo,
+            csRepo,
+            interrupted,
+            AnimeRepositoryImpl(handler),
+            EpisodeRepositoryImpl(handler),
+            prefs,
+            ytieEngine = ytieEngine,
+            nowUtcMs = { fakeUtc.get() },
         )
         seedAnimeRange(3, 1, "genre.action")
         val aborted = runCatching { behaviour.runIncrementalUpdate(forceRebuild = true) }
@@ -259,7 +279,12 @@ class TasteFusionIntegrationAndBenchmarkTest {
         csRepo.saveHierarchicalContent(content.copy(anime = content.anime.copy(preferredTitle = "Edited")))
         compare("metadata")
         bsRepo.saveCorrection(
-            PreferenceCorrectionRecord("edit", PreferenceCorrectionKind.ENJOYED_ANIME, "anilist:9001", createdAtUtcMs = fakeUtc.get()),
+            PreferenceCorrectionRecord(
+                "edit",
+                PreferenceCorrectionKind.ENJOYED_ANIME,
+                "anilist:9001",
+                createdAtUtcMs = fakeUtc.get(),
+            ),
         )
         compare("correction")
         ytieEngine.deleteAnimeData("anilist:9001", 9001L)
@@ -361,14 +386,22 @@ class TasteFusionIntegrationAndBenchmarkTest {
                 callback = object : AndroidSqliteDriver.Callback(AnimeDatabase.Schema) {
                     override fun onCreate(db: SupportSQLiteDatabase) {
                         // The v139 parent of account_sync_category_key (ec42fdf87^).
-                        db.execSQL("CREATE TABLE categories(_id INTEGER NOT NULL PRIMARY KEY, name TEXT NOT NULL, sort INTEGER NOT NULL, flags INTEGER NOT NULL, hidden INTEGER NOT NULL DEFAULT 0)")
+                        db.execSQL(
+                            "CREATE TABLE categories(_id INTEGER NOT NULL PRIMARY KEY, name TEXT NOT NULL, sort " +
+                                "INTEGER NOT NULL, flags INTEGER NOT NULL, hidden INTEGER NOT NULL DEFAULT 0)",
+                        )
                         db.execSQL("INSERT INTO categories VALUES (0, '', -1, 0, 0)")
                     }
                 },
             )
             // Build the YTIE, ContentSense and BehaviourSense tables from their own migrations.
             AnimeDatabase.Schema.migrate(migDriver, 139, 143)
-            migDriver.execute(null, "INSERT INTO cs_anime_profiles(canonical_anime_key, preferred_title, last_refreshed_utc) VALUES ('anilist:1', 'Preserved Show', 1700000000000)", 0)
+            migDriver.execute(
+                null,
+                "INSERT INTO cs_anime_profiles(canonical_anime_key, preferred_title, last_refreshed_utc) VALUES " +
+                    "('anilist:1', 'Preserved Show', 1700000000000)",
+                0,
+            )
             migDriver.execute(null, "INSERT INTO bs_personal_baselines VALUES ('default', 1, 1700000000000, '{}')", 0)
             AnimeDatabase.Schema.migrate(migDriver, 143, 144)
 
@@ -402,6 +435,7 @@ class TasteFusionIntegrationAndBenchmarkTest {
     }
 
     @Test
+    @Suppress("ktlint:standard:max-line-length")
     fun `incremental update equals full rebuild, handles explicit corrections, restart persistence, deletion, and reset`() = runBlocking {
         seedAnimeRange(startIdx = 1, count = 5, featureId = "theme.political_intrigue")
         bsPipeline.runIncrementalUpdate(forceRebuild = true)
@@ -466,7 +500,12 @@ class TasteFusionIntegrationAndBenchmarkTest {
     fun `inferred corrections can be cleared without removing title-specific feedback`() = runBlocking {
         val feature = "genre.horror"
         bsRepo.saveCorrection(
-            PreferenceCorrectionRecord("title-feedback", PreferenceCorrectionKind.ENJOYED_ANIME, "anilist:99", createdAtUtcMs = fakeUtc.get()),
+            PreferenceCorrectionRecord(
+                "title-feedback",
+                PreferenceCorrectionKind.ENJOYED_ANIME,
+                "anilist:99",
+                createdAtUtcMs = fakeUtc.get(),
+            ),
         )
         tfPipeline.rejectInferredFeature(feature)
         assertTrue(feature in tfRepo.getExplicitPreferences().rejectedInferredFeatures)
@@ -506,7 +545,10 @@ class TasteFusionIntegrationAndBenchmarkTest {
 
             assertEquals(polarity, tfRepo.getExplicitPreferences().polarityForFeature(feature))
             assertEquals(polarity, profile.explicitPreferences.polarityForFeature(feature))
-            assertEquals(ExplicitPreferencePolarity.PREFERRED, profile.explicitPreferences.polarityForFeature(unrelated))
+            assertEquals(
+                ExplicitPreferencePolarity.PREFERRED,
+                profile.explicitPreferences.polarityForFeature(unrelated),
+            )
             assertFalse(feature in profile.explicitPreferences.rejectedInferredFeatures)
             assertTrue(unrelated in profile.explicitPreferences.rejectedInferredFeatures)
             assertEquals(setOf(unrelated), tfPipeline.globalRejectedFeatureIds())
@@ -528,7 +570,10 @@ class TasteFusionIntegrationAndBenchmarkTest {
 
         val explicitCleared = tfPipeline.setExplicitFeaturePolarity(feature, null)
         assertNull(explicitCleared.explicitPreferences.polarityForFeature(feature))
-        assertEquals(fakeUtc.get(), explicitCleared.explicitPreferences.rejectedInferredFeatures[feature]?.rejectedAtUtcMs)
+        assertEquals(
+            fakeUtc.get(),
+            explicitCleared.explicitPreferences.rejectedInferredFeatures[feature]?.rejectedAtUtcMs,
+        )
         assertEquals(setOf(feature), tfPipeline.globalRejectedFeatureIds())
 
         tfPipeline.setExplicitFeaturePolarity(feature, ExplicitPreferencePolarity.DISLIKED)
@@ -563,12 +608,14 @@ class TasteFusionIntegrationAndBenchmarkTest {
         val fullRebuildMs = measureNanoTime {
             val r = tfPipeline.runIncrementalUpdate(forceRebuild = true)
             assertTrue(r.updated)
-        } / 1_000_000.0
+        } /
+            1_000_000.0
 
         val noOpMs = measureNanoTime {
             val r = tfPipeline.runIncrementalUpdate(forceRebuild = false)
             assertTrue(r.skippedUnchanged)
-        } / 1_000_000.0
+        } /
+            1_000_000.0
 
         if (System.getenv("VELOCITY_BENCH") == "1") {
             println("V4 active=" + bsRepo.getAllActiveEvidences().size)
@@ -583,12 +630,14 @@ class TasteFusionIntegrationAndBenchmarkTest {
         val singleIncMs = measureNanoTime {
             val r = tfPipeline.runIncrementalUpdate(forceRebuild = false)
             assertTrue(r.updated)
-        } / 1_000_000.0
+        } /
+            1_000_000.0
 
         val readProfileMs = measureNanoTime {
             val p = tfPipeline.getProfile()
             assertNotNull(p)
-        } / 1_000_000.0
+        } /
+            1_000_000.0
 
         val consumerScoreMs = measureNanoTime {
             val consumer = tfPipeline.getTasteRankConsumer()
@@ -600,13 +649,15 @@ class TasteFusionIntegrationAndBenchmarkTest {
             repeat(500) {
                 consumer.scoreContentVector(vec)
             }
-        } / 1_000_000.0
+        } /
+            1_000_000.0
 
         val dbGrowthBytes = (tempDbFile.length() - initialDbBytes).coerceAtLeast(0L)
         println(
             "TASTEFUSION_BENCHMARK: anime=$animeCount fullRebuildMs=${"%.2f".format(fullRebuildMs)} " +
                 "noOpMs=${"%.2f".format(noOpMs)} singleIncMs=${"%.2f".format(singleIncMs)} " +
-                "readProfileMs=${"%.2f".format(readProfileMs)} score500CandidatesMs=${"%.2f".format(consumerScoreMs)} " +
+                "readProfileMs=${"%.2f".format(readProfileMs)} " +
+                "score500CandidatesMs=${"%.2f".format(consumerScoreMs)} " +
                 "dbGrowthBytes=$dbGrowthBytes",
         )
         assertTrue(noOpMs < fullRebuildMs)
@@ -614,14 +665,20 @@ class TasteFusionIntegrationAndBenchmarkTest {
 
     private suspend fun seedAnimeRange(startIdx: Int, count: Int, featureId: String?) {
         val baseUtc = fakeUtc.get()
-        val featuresCycle = listOf("theme.political_intrigue", "theme.strategic_conflict", "theme.survival", "theme.investigation")
+        val featuresCycle = listOf(
+            "theme.political_intrigue",
+            "theme.strategic_conflict",
+            "theme.survival",
+            "theme.investigation",
+        )
         for (idx in startIdx until (startIdx + count)) {
             val animeKey = "anilist:${9000 + idx}"
             val fid = featureId ?: featuresCycle[idx % featuresCycle.size]
             val events = (0 until 4).map { j ->
                 YtieEventEnvelope(
                     eventId = "tf-ev-$idx-$j-$baseUtc",
-                    eventType = if (j % 2 == 0) YtieEventType.DETAILS_VISIT_END else YtieEventType.SEARCH_RESULT_SELECTED,
+                    eventType =
+                    if (j % 2 == 0) YtieEventType.DETAILS_VISIT_END else YtieEventType.SEARCH_RESULT_SELECTED,
                     occurredAtUtcMs = baseUtc + idx * 1_000L + j * 100L,
                     timezoneOffsetMinutes = 0,
                     timezoneId = "UTC",
@@ -633,7 +690,12 @@ class TasteFusionIntegrationAndBenchmarkTest {
                     originScreen = YtieScreenContext.ANIME_DETAILS.name,
                     origin = EventOrigin.USER,
                     payload = if (j % 2 == 0) {
-                        YtieEventPayload.DetailsVisit("visit_end", "search", dwellActiveMs = 15_000L, convertedToPlayback = true)
+                        YtieEventPayload.DetailsVisit(
+                            "visit_end",
+                            "search",
+                            dwellActiveMs = 15_000L,
+                            convertedToPlayback = true,
+                        )
                     } else {
                         YtieEventPayload.Search("result_selected", selectedRank = 0)
                     },
@@ -683,14 +745,28 @@ class TasteFusionIntegrationAndBenchmarkTest {
                                 dimension = TaxonomyDimension.NARRATIVE_THEME,
                                 relevance = 0.85f,
                                 confidence = 0.88f,
-                                provenance = MetadataProvenance("tf-bench", MetadataOriginKind.PROVIDER_STRUCTURED, ExtractionMethod.STRUCTURED_TAG_MAP, lastRefreshedUtcMs = baseUtc, applicableLevel = ContentLevel.ANIME),
+                                provenance = MetadataProvenance(
+                                    "tf-bench",
+                                    MetadataOriginKind.PROVIDER_STRUCTURED,
+                                    ExtractionMethod.STRUCTURED_TAG_MAP,
+                                    lastRefreshedUtcMs = baseUtc,
+                                    applicableLevel =
+                                    ContentLevel.ANIME,
+                                ),
                             ),
                             ContentFeatureObservation(
                                 featureId = "genre.action",
                                 dimension = TaxonomyDimension.GENRE,
                                 relevance = 0.70f,
                                 confidence = 0.90f,
-                                provenance = MetadataProvenance("tf-bench", MetadataOriginKind.PROVIDER_STRUCTURED, ExtractionMethod.STRUCTURED_TAG_MAP, lastRefreshedUtcMs = baseUtc, applicableLevel = ContentLevel.ANIME),
+                                provenance = MetadataProvenance(
+                                    "tf-bench",
+                                    MetadataOriginKind.PROVIDER_STRUCTURED,
+                                    ExtractionMethod.STRUCTURED_TAG_MAP,
+                                    lastRefreshedUtcMs = baseUtc,
+                                    applicableLevel =
+                                    ContentLevel.ANIME,
+                                ),
                             ),
                         ),
                         lastRefreshedUtcMs = baseUtc,

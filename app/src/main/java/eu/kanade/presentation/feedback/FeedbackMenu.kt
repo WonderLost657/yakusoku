@@ -10,18 +10,24 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
-import androidx.compose.runtime.*
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import eu.kanade.domain.feedback.observeTarget
-import eu.kanade.domain.feedback.forTarget
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import eu.kanade.domain.feedback.FeedbackRepository
 import eu.kanade.domain.feedback.FeedbackTarget
 import eu.kanade.domain.feedback.Reaction
+import eu.kanade.domain.feedback.forTarget
+import eu.kanade.domain.feedback.observeTarget
 import tachiyomi.domain.entries.anime.interactor.GetAnime
 import tachiyomi.domain.items.episode.interactor.GetEpisode
 import uy.kohesive.injekt.Injekt
@@ -70,9 +76,23 @@ internal fun FeedbackMenuControl(
             listOf(Reaction.LIKE, Reaction.DISLIKE).forEach { choice ->
                 DropdownMenuItem(
                     text = { Text(if (choice == Reaction.LIKE) "Like $label" else "Dislike $label") },
-                    leadingIcon = { Icon(if (choice == Reaction.LIKE) Icons.Default.ThumbUp else Icons.Default.ThumbDown, null) },
+                    leadingIcon = {
+                        Icon(
+                            if (choice ==
+                                Reaction.LIKE
+                            ) {
+                                Icons.Default.ThumbUp
+                            } else {
+                                Icons.Default.ThumbDown
+                            },
+                            null,
+                        )
+                    },
                     modifier = Modifier.semantics { selected = reaction == choice },
-                    onClick = { onReaction(choice); expanded = false },
+                    onClick = {
+                        onReaction(choice)
+                        expanded = false
+                    },
                     trailingIcon = { if (reaction == choice) Text("✓") },
                 )
             }
@@ -86,7 +106,13 @@ fun LocalFeedbackMenu(animeId: Long, episodeId: Long? = null, modifier: Modifier
     val target by produceState<FeedbackTarget?>(null, animeId, episodeId) {
         value = null
         val animeLookup = runCatching { Injekt.get<GetAnime>() }.getOrNull() ?: return@produceState
-        val episode = if (episodeId != null) runCatching { Injekt.get<GetEpisode>().await(episodeId) }.getOrNull() else null
+        val episode = if (episodeId !=
+            null
+        ) {
+            runCatching { Injekt.get<GetEpisode>().await(episodeId) }.getOrNull()
+        } else {
+            null
+        }
         if (episodeId != null && episode == null) return@produceState
         animeLookup.subscribe(animeId).collect { anime ->
             value = if (episode != null) FeedbackTarget.episode(anime, episode) else FeedbackTarget.anime(anime)
@@ -98,6 +124,9 @@ fun LocalFeedbackMenu(animeId: Long, episodeId: Long? = null, modifier: Modifier
 @Composable
 fun MediaFeedbackMenu(item: eu.kanade.tachiyomi.ui.home.HomeMediaItem, modifier: Modifier = Modifier) {
     val target = remember(item) { FeedbackTarget.anime(item) }
-    if (target != null) FeedbackMenu(target, modifier)
-    else item.localAnimeId?.let { LocalFeedbackMenu(it, modifier = modifier) }
+    if (target != null) {
+        FeedbackMenu(target, modifier)
+    } else {
+        item.localAnimeId?.let { LocalFeedbackMenu(it, modifier = modifier) }
+    }
 }

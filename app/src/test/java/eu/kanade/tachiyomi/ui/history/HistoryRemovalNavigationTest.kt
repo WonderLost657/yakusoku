@@ -4,16 +4,20 @@ import android.app.Application
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.SideEffect
-import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.StateRestorationTester
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
 import cafe.adriel.voyager.navigator.tab.TabNavigator
 import eu.kanade.domain.ui.model.NavStyle
 import eu.kanade.domain.ui.model.StartScreen
 import eu.kanade.tachiyomi.ui.home.HomeScreen
 import eu.kanade.tachiyomi.ui.home.withoutLegacyHistory
 import eu.kanade.tachiyomi.ui.library.anime.AnimeLibraryTab
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -35,14 +39,22 @@ class HistoryRemovalNavigationTest {
             assertEquals(5, style.tabs.size)
         }
     }
+
     @Test fun legacyHomeTokenResolvesToSavedLibrary() {
         assertEquals(HomeScreen.Tab.AnimeLib(), HomeScreen.Tab.History.withoutLegacyHistory())
     }
+
     @Test fun unrelatedHomeRoutesKeepTheirIdentityAndArguments() {
-        val routes = listOf(HomeScreen.Tab.Home, HomeScreen.Tab.Schedule, HomeScreen.Tab.Search("query"),
-            HomeScreen.Tab.AnimeLib(42), HomeScreen.Tab.More)
+        val routes = listOf(
+            HomeScreen.Tab.Home,
+            HomeScreen.Tab.Schedule,
+            HomeScreen.Tab.Search("query"),
+            HomeScreen.Tab.AnimeLib(42),
+            HomeScreen.Tab.More,
+        )
         routes.forEach { assertSame(it, it.withoutLegacyHistory()) }
     }
+
     @Test fun restoredVoyagerHistoryDestinationNormalizesToLibrary() {
         val restore = StateRestorationTester(compose)
         var current: cafe.adriel.voyager.navigator.tab.Tab? = null
@@ -61,6 +73,7 @@ class HistoryRemovalNavigationTest {
         compose.runOnIdle { assertEquals(AnimeLibraryTab, current) }
         compose.onNodeWithText("Watch history", ignoreCase = true).assertDoesNotExist()
     }
+
     @Test fun redirectChangesTabWithoutAddingABackStackEntry() {
         var depth = 0
         var current: cafe.adriel.voyager.navigator.tab.Tab? = null
@@ -68,7 +81,10 @@ class HistoryRemovalNavigationTest {
             cafe.adriel.voyager.navigator.Navigator(Root) { parent ->
                 TabNavigator(HistoriesTab) { tabs ->
                     RedirectLegacyHistoryTab()
-                    SideEffect { depth = parent.items.size; current = tabs.current }
+                    SideEffect {
+                        depth = parent.items.size
+                        current = tabs.current
+                    }
                 }
             }
         }
@@ -77,6 +93,7 @@ class HistoryRemovalNavigationTest {
             assertEquals(AnimeLibraryTab, current)
         }
     }
+
     @Test fun generatedLauncherShortcutsDoNotAdvertiseHistory() {
         val context = org.robolectric.RuntimeEnvironment.getApplication()
         val actions = mutableListOf<String>()
@@ -94,5 +111,4 @@ class HistoryRemovalNavigationTest {
     private data object Root : cafe.adriel.voyager.core.screen.Screen {
         @androidx.compose.runtime.Composable override fun Content() = Unit
     }
-
 }

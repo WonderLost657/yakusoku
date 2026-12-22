@@ -67,15 +67,16 @@ internal fun MangaLibraryList(
             ) {
                 formatMangaLibrarySubtitle(libraryItem, includeBookmarks = true, compactProgress = true)
             }
-            val coverData = remember(manga.id, manga.source, manga.favorite, manga.thumbnailUrl, manga.coverLastModified) {
-                MangaCover(
-                    mangaId = manga.id,
-                    sourceId = manga.source,
-                    isMangaFavorite = manga.favorite,
-                    url = manga.thumbnailUrl,
-                    lastModified = manga.coverLastModified,
-                )
-            }
+            val coverData =
+                remember(manga.id, manga.source, manga.favorite, manga.thumbnailUrl, manga.coverLastModified) {
+                    MangaCover(
+                        mangaId = manga.id,
+                        sourceId = manga.source,
+                        isMangaFavorite = manga.favorite,
+                        url = manga.thumbnailUrl,
+                        lastModified = manga.coverLastModified,
+                    )
+                }
             EntryListItem(
                 isSelected = progress.id in selectedIds,
                 inSelectionMode = inSelectionMode,
@@ -94,7 +95,10 @@ internal fun MangaLibraryList(
                         onRemoveFromLibrary = onRemoveFromLibrary,
                     )
                 },
-                onClickContinueViewing = if (!inSelectionMode && onClickContinueReading != null && progress.unreadCount > 0) {
+                onClickContinueViewing = if (!inSelectionMode &&
+                    onClickContinueReading != null &&
+                    progress.unreadCount > 0
+                ) {
                     { onClickContinueReading(progress) }
                 } else {
                     null

@@ -54,6 +54,10 @@ import eu.kanade.presentation.more.settings.screen.data.RestoreBackupScreen
 import eu.kanade.presentation.more.settings.screen.data.StorageInfo
 import eu.kanade.presentation.more.settings.widget.BasePreferenceWidget
 import eu.kanade.presentation.more.settings.widget.PrefsHorizontalPadding
+import eu.kanade.presentation.theme.CinematicPrimaryButton
+import eu.kanade.presentation.theme.CinematicTextButton
+import eu.kanade.presentation.theme.CinematicTokens
+import eu.kanade.presentation.theme.KineticDialogSurface
 import eu.kanade.presentation.util.relativeTimeSpanString
 import eu.kanade.tachiyomi.data.backup.create.BackupCreateJob
 import eu.kanade.tachiyomi.data.backup.restore.BackupRestoreJob
@@ -81,10 +85,6 @@ import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.domain.storage.service.StoragePreferences
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
-import eu.kanade.presentation.theme.CinematicPrimaryButton
-import eu.kanade.presentation.theme.CinematicTextButton
-import eu.kanade.presentation.theme.CinematicTokens
-import eu.kanade.presentation.theme.KineticDialogSurface
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.util.collectAsState
 import uy.kohesive.injekt.Injekt
@@ -343,7 +343,8 @@ object SettingsDataScreen : SearchableSettings {
                     title = "Reset recommendation feedback",
                     subtitle = "Clear dismissed anime and restore all recommendations",
                     onClick = {
-                        Injekt.get<eu.kanade.domain.recommendation.service.RecommendationPreferences>().clearDismissedAnime()
+                        Injekt.get<eu.kanade.domain.recommendation.service.RecommendationPreferences>()
+                            .clearDismissedAnime()
                         context.toast("Recommendation feedback reset")
                     },
                 ),

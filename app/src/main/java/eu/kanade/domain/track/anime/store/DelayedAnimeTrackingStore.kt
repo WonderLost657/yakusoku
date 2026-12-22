@@ -22,7 +22,12 @@ class DelayedAnimeTrackingStore(
         operation: String = OPERATION_PLAYBACK_PROGRESS,
         accountId: String = "",
     ) {
-        if (trackId <= 0 || mediaId < 0 || lastEpisodeSeen <= 0.0 || lastEpisodeSeen.isNaN() || lastEpisodeSeen.isInfinite()) {
+        if (trackId <= 0 ||
+            mediaId < 0 ||
+            lastEpisodeSeen <= 0.0 ||
+            lastEpisodeSeen.isNaN() ||
+            lastEpisodeSeen.isInfinite()
+        ) {
             return
         }
         val existing = getAnimeItem(trackId)

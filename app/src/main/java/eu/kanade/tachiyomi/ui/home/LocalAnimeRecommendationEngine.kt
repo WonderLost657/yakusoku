@@ -16,8 +16,12 @@
 
 package eu.kanade.tachiyomi.ui.home
 
+import eu.kanade.domain.feedback.FeedbackRecord
+import eu.kanade.domain.feedback.FeedbackTarget
+import eu.kanade.domain.feedback.Reaction
+import eu.kanade.domain.feedback.TasteSnapshot
+import eu.kanade.domain.feedback.tasteWeights
 import eu.kanade.tachiyomi.animesource.model.SAnime
-import eu.kanade.domain.feedback.*
 import eu.kanade.tachiyomi.ui.search.AnimeSeriesGrouper
 import tachiyomi.domain.entries.anime.model.Anime
 import tachiyomi.domain.history.anime.model.AnimeHistoryWithRelations
@@ -59,7 +63,10 @@ data class UserTasteProfile(
     val totalPositiveEngagement: Double = 0.0,
 ) {
     val isEmpty: Boolean
-        get() = explicitFeatures.isEmpty() && positiveGenreWeights.isEmpty() && negativeGenreWeights.isEmpty() && totalPositiveEngagement <= 0.0
+        get() = explicitFeatures.isEmpty() &&
+            positiveGenreWeights.isEmpty() &&
+            negativeGenreWeights.isEmpty() &&
+            totalPositiveEngagement <= 0.0
 }
 
 /**
@@ -308,7 +315,9 @@ class LocalAnimeRecommendationEngine {
             for (genre in genres) {
                 val franchiseKey = franchiseRoot to genre
                 val currentFranchiseWeight = franchiseGenreCounts[franchiseKey] ?: 0.0
-                val allowedFranchiseWeight = (MAX_FRANCHISE_GENRE_CONTRIBUTION - currentFranchiseWeight).coerceAtLeast(0.0)
+                val allowedFranchiseWeight = (MAX_FRANCHISE_GENRE_CONTRIBUTION - currentFranchiseWeight).coerceAtLeast(
+                    0.0,
+                )
                 val effectiveContribution = min(cappedAnimeWeight, allowedFranchiseWeight)
 
                 if (effectiveContribution > 0.0) {
@@ -338,7 +347,9 @@ class LocalAnimeRecommendationEngine {
             for (genre in genres) {
                 val franchiseKey = franchiseRoot to genre
                 val currentFranchiseWeight = franchiseGenreCounts[franchiseKey] ?: 0.0
-                val allowedFranchiseWeight = (MAX_FRANCHISE_GENRE_CONTRIBUTION - currentFranchiseWeight).coerceAtLeast(0.0)
+                val allowedFranchiseWeight = (MAX_FRANCHISE_GENRE_CONTRIBUTION - currentFranchiseWeight).coerceAtLeast(
+                    0.0,
+                )
                 val effectiveContribution = min(cappedHistoryWeight, allowedFranchiseWeight)
 
                 if (effectiveContribution > 0.0) {
@@ -350,19 +361,30 @@ class LocalAnimeRecommendationEngine {
 
         // Max across devices avoids counting synced watch history multiple times.
         remoteModels.forEach { model ->
-            model.positiveGenres.forEach { (key, weight) -> positiveGenreMap[key] = maxOf(positiveGenreMap[key] ?: 0.0, weight) }
-            model.negativeGenres.forEach { (key, weight) -> negativeGenreMap[key] = maxOf(negativeGenreMap[key] ?: 0.0, weight) }
+            model.positiveGenres.forEach { (key, weight) ->
+                positiveGenreMap[key] =
+                    maxOf(positiveGenreMap[key] ?: 0.0, weight)
+            }
+            model.negativeGenres.forEach { (key, weight) ->
+                negativeGenreMap[key] =
+                    maxOf(negativeGenreMap[key] ?: 0.0, weight)
+            }
             model.formats.forEach { (key, weight) -> formatCounts[key] = maxOf(formatCounts[key] ?: 0.0, weight) }
         }
         val animeFeedback = feedback.filterNot { it.target.isManga }
         val explicit = animeFeedback.tasteWeights()
         explicit["genres"].orEmpty().forEach { (key, weight) ->
-            if (weight > 0) positiveGenreMap[key] = (positiveGenreMap[key] ?: 0.0) + weight
-            else negativeGenreMap[key] = (negativeGenreMap[key] ?: 0.0) - weight
+            if (weight > 0) {
+                positiveGenreMap[key] = (positiveGenreMap[key] ?: 0.0) + weight
+            } else {
+                negativeGenreMap[key] = (negativeGenreMap[key] ?: 0.0) - weight
+            }
         }
         return UserTasteProfile(
             explicitFeatures = explicit,
-            dislikedKeys = animeFeedback.filter { it.target.episodeKey == null && it.reaction == Reaction.DISLIKE }.map { it.target.animeKey }.toSet(),
+            dislikedKeys = animeFeedback.filter {
+                it.target.episodeKey == null && it.reaction == Reaction.DISLIKE
+            }.map { it.target.animeKey }.toSet(),
             positiveGenreWeights = positiveGenreMap,
             negativeGenreWeights = negativeGenreMap,
             preferredFormats = formatCounts,
@@ -511,22 +533,46 @@ class LocalAnimeRecommendationEngine {
         val parsedSeason = AnimeSeriesGrouper.parseTitleSeason(candidate.title)
         val isNextSeason = if (parsedSeason?.seasonNumber != null && (parsedSeason.seasonNumber ?: 0f) > 1f) {
             profile.completedTitles.any { it.contains(franchiseRoot) }
-        } else false
+        } else {
+            false
+        }
         val sequelBonus = if (isNextSeason) 0.35 else 0.0
 
         val baseScore = (
-            WEIGHT_TASTE_SIMILARITY * tasteSimilarity +
-                WEIGHT_GENRE_THEME * genreThemeMatch +
-                WEIGHT_BEHAVIOR_AFFINITY * behaviorAffinity +
-                WEIGHT_FRESHNESS * freshness +
-                WEIGHT_DISCOVERY * discovery
+            WEIGHT_TASTE_SIMILARITY *
+                tasteSimilarity +
+                WEIGHT_GENRE_THEME *
+                genreThemeMatch +
+                WEIGHT_BEHAVIOR_AFFINITY *
+                behaviorAffinity +
+                WEIGHT_FRESHNESS *
+                freshness +
+                WEIGHT_DISCOVERY *
+                discovery
             )
-        val metadata = mapOf("formats" to listOfNotNull(candidate.format?.lowercase()), "studios" to listOfNotNull(candidate.studio?.lowercase()))
-        val explicitMetadata = metadata.flatMap { (dimension, labels) -> labels.map { profile.explicitFeatures[dimension]?.get(it) ?: 0.0 } }.sum().coerceIn(-5.0, 5.0) / 50.0
+        val metadata = mapOf(
+            "formats" to listOfNotNull(candidate.format?.lowercase()),
+            "studios" to listOfNotNull(candidate.studio?.lowercase()),
+        )
+        val explicitMetadata =
+            metadata.flatMap { (dimension, labels) ->
+                labels.map { profile.explicitFeatures[dimension]?.get(it) ?: 0.0 }
+            }.sum().coerceIn(-5.0, 5.0) /
+                50.0
         val totalScore = (baseScore - (negPenalty * 0.20) + sequelBonus + explicitMetadata).coerceIn(0.0, 1.0)
 
         // Evidence-grounded explanation
-        val explanation = buildExplanation(candidate, candidateGenres, profile, tasteSimilarity, behaviorAffinity, freshness, discovery, isNextSeason)
+        val explanation =
+            buildExplanation(
+                candidate,
+                candidateGenres,
+                profile,
+                tasteSimilarity,
+                behaviorAffinity,
+                freshness,
+                discovery,
+                isNextSeason,
+            )
 
         return CandidateScore(
             item = candidate.copy(explanation = explanation),
@@ -685,7 +731,9 @@ class LocalAnimeRecommendationEngine {
         // 2. Candidate Deduplication & Eligibility Filtering
         val rawPool = (candidates + fallbackPool).distinctBy { it.id }
 
-        val likedKeys = feedback.filter { it.target.episodeKey == null && it.reaction == Reaction.LIKE }.map { it.target.animeKey }.toSet()
+        val likedKeys = feedback.filter {
+            it.target.episodeKey == null && it.reaction == Reaction.LIKE
+        }.map { it.target.animeKey }.toSet()
         val eligibleCandidates = rawPool.filter { item ->
             val feedbackKey = FeedbackTarget.anime(item)?.animeKey
             if (feedbackKey in profile.dislikedKeys) return@filter false
@@ -693,7 +741,9 @@ class LocalAnimeRecommendationEngine {
             val localId = item.localAnimeId
 
             // Exclude dismissed items (ID variants, local IDs, and normalized title tokens)
-            if (feedbackKey !in likedKeys && (isItemDismissed(item, profile.dismissedIds) || isItemDismissed(item, dismissedAnimeIds))) {
+            if (feedbackKey !in likedKeys &&
+                (isItemDismissed(item, profile.dismissedIds) || isItemDismissed(item, dismissedAnimeIds))
+            ) {
                 return@filter false
             }
 

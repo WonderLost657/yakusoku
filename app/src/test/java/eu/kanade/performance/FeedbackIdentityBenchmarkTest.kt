@@ -13,12 +13,21 @@ class FeedbackIdentityBenchmarkTest {
         val episode = Episode.create().copy(animeId = 1, url = "/series/example/episode/13")
         // Reflection keeps desktop-only MXBean types off the Android compile classpath.
         val api = runCatching { Class.forName("com.sun.management.ThreadMXBean") }.getOrNull()
-        val bean = runCatching { Class.forName("java.lang.management.ManagementFactory")
-            .getMethod("getThreadMXBean").invoke(null) }.getOrNull()
-        runCatching { api?.getMethod("setThreadAllocatedMemoryEnabled", Boolean::class.javaPrimitiveType)?.invoke(bean, true) }
+        val bean = runCatching {
+            Class.forName("java.lang.management.ManagementFactory")
+                .getMethod("getThreadMXBean").invoke(null)
+        }.getOrNull()
+        runCatching {
+            api?.getMethod("setThreadAllocatedMemoryEnabled", Boolean::class.javaPrimitiveType)?.invoke(
+                bean,
+                true,
+            )
+        }
         val thread = Thread.currentThread().id
-        fun allocated() = runCatching { api?.getMethod("getThreadAllocatedBytes", Long::class.javaPrimitiveType)
-            ?.invoke(bean, thread) as? Long ?: 0L }.getOrDefault(0L)
+        fun allocated() = runCatching {
+            api?.getMethod("getThreadAllocatedBytes", Long::class.javaPrimitiveType)
+                ?.invoke(bean, thread) as? Long ?: 0L
+        }.getOrDefault(0L)
         repeat(500) { assertNotNull(FeedbackTarget.episode(anime, episode)) }
         val timings = mutableListOf<Long>()
         val allocations = mutableListOf<Long>()
@@ -29,6 +38,10 @@ class FeedbackIdentityBenchmarkTest {
             timings += System.nanoTime() - before
             allocations += allocated() - beforeBytes
         }
-        println("PERF31B identity calls=200 rounds=9 warmup=500 median_ns=${timings.sorted()[4]} median_bytes=${allocations.sorted()[4]} java=${System.getProperty("java.version")} arch=${System.getProperty("os.arch")}")
+        println(
+            "PERF31B identity calls=200 rounds=9 warmup=500 median_ns=${timings.sorted()[4]} " +
+                "median_bytes=${allocations.sorted()[4]} java=${System.getProperty("java.version")} " +
+                "arch=${System.getProperty("os.arch")}",
+        )
     }
 }

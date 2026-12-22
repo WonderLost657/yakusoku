@@ -14,10 +14,13 @@ import tachiyomi.domain.tastefusion.model.TasteFusionProfile
 enum class TasteScope { ANIME, MANGA, SHARED, MANGA_REJECTION }
 
 fun transferable(id: String) = ContentTaxonomyRegistry.getById(id)?.let {
-    !it.isSpoilerSensitive && it.dimension in setOf(
-        TaxonomyDimension.GENRE, TaxonomyDimension.NARRATIVE_THEME, TaxonomyDimension.SETTING,
-        TaxonomyDimension.TONE_MOOD,
-    )
+    !it.isSpoilerSensitive &&
+        it.dimension in setOf(
+            TaxonomyDimension.GENRE,
+            TaxonomyDimension.NARRATIVE_THEME,
+            TaxonomyDimension.SETTING,
+            TaxonomyDimension.TONE_MOOD,
+        )
 } == true
 
 data class MediaTaste(
@@ -39,7 +42,9 @@ fun readingProfile(
         rejectedInferredFeatures = rejected.mapValues { (id, at) -> RejectedInferenceWatermark(id, at.toLong()) },
     )
     val ledger = BehaviourSenseEngine().readingLedger(events, now)
-    return TasteFusionEngine().buildProfile(TasteFusionInput(ledger, explicit, nowUtcMs = now)).copy(profileId = "manga")
+    return TasteFusionEngine().buildProfile(
+        TasteFusionInput(ledger, explicit, nowUtcMs = now),
+    ).copy(profileId = "manga")
 }
 
 // Project direct profiles only. Never write the result into either source profile.
@@ -57,7 +62,10 @@ fun TasteFusionProfile.withTransfer(
         hardExcludedFeatureIds = direct.hardExcludedFeatureIds + common.filterValues { it == "HARD_EXCLUDED" }.keys,
     )
     val prior = source.featurePreferences.filter { (id, pref) ->
-        available(id) && id !in common && id !in featurePreferences && id !in direct.rejectedInferredFeatures &&
+        available(id) &&
+            id !in common &&
+            id !in featurePreferences &&
+            id !in direct.rejectedInferredFeatures &&
             id !in source.explicitPreferences.hardExcludedFeatureIds &&
             pref.status !in setOf(PreferenceStatus.CONFLICTED, PreferenceStatus.UNKNOWN) &&
             (pref.status == PreferenceStatus.EXPLICIT || pref.confidence >= 0.2f)

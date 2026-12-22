@@ -1,9 +1,5 @@
 package eu.kanade.tachiyomi.data.library.manga
 
-import eu.kanade.tachiyomi.data.library.checkUpdateCancellation
-import eu.kanade.tachiyomi.data.profile.LocalProfileStore
-import kotlinx.coroutines.flow.first
-
 import android.content.Context
 import android.content.pm.ServiceInfo
 import android.os.Build
@@ -18,7 +14,9 @@ import eu.kanade.domain.entries.manga.interactor.UpdateManga
 import eu.kanade.domain.entries.manga.model.copyFrom
 import eu.kanade.domain.entries.manga.model.toSManga
 import eu.kanade.tachiyomi.data.cache.MangaCoverCache
+import eu.kanade.tachiyomi.data.library.checkUpdateCancellation
 import eu.kanade.tachiyomi.data.notification.Notifications
+import eu.kanade.tachiyomi.data.profile.LocalProfileStore
 import eu.kanade.tachiyomi.util.prepUpdateCover
 import eu.kanade.tachiyomi.util.system.isRunning
 import eu.kanade.tachiyomi.util.system.workManager
@@ -26,6 +24,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import logcat.LogPriority

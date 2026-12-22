@@ -81,7 +81,9 @@ class BehaviourSenseEngine(
             allEvents = inputs.flatMap { it.events },
             allSessions = inputs.flatMap { it.sessions },
             allTimelines = inputs.flatMap { it.timelines },
-            contentProfiles = inputs.mapNotNull { inp -> inp.content?.anime?.let { inp.canonicalAnimeKey to it } }.toMap(),
+            contentProfiles = inputs.mapNotNull { inp ->
+                inp.content?.anime?.let { inp.canonicalAnimeKey to it }
+            }.toMap(),
             updatedAtUtcMs = nowUtc,
         )
     }
@@ -171,7 +173,9 @@ class BehaviourSenseEngine(
         val lastContentTs = input.content?.anime?.lastRefreshedUtcMs ?: 0L
         val lastCorrTs = input.corrections.filter { it.canonicalAnimeKey == input.canonicalAnimeKey }
             .maxOfOrNull { it.createdAtUtcMs } ?: 0L
-        val hashRaw = generated.evidences.joinToString("|") { "${it.evidenceId}:${it.direction}:${it.confidence}:${it.lifecycleState}" }
+        val hashRaw = generated.evidences.joinToString("|") {
+            "${it.evidenceId}:${it.direction}:${it.confidence}:${it.lifecycleState}"
+        }
 
         return AnimeBehaviourSenseOutput(
             canonicalAnimeKey = input.canonicalAnimeKey,
@@ -248,7 +252,11 @@ class BehaviourSenseEngine(
                 val negScore = neg.groupBy { it.dedupGroupId }.values
                     .sumOf { g -> g.maxOf { (it.magnitude * it.confidence).toDouble() } }.toFloat()
                 val netDir = when {
-                    posScore > 0f && negScore > 0f && kotlin.math.abs(posScore - negScore) < 0.20f -> EvidenceDirection.AMBIGUOUS
+                    posScore > 0f &&
+                        negScore > 0f &&
+                        kotlin.math.abs(
+                            posScore - negScore,
+                        ) < 0.20f -> EvidenceDirection.AMBIGUOUS
                     posScore > negScore -> EvidenceDirection.POSITIVE
                     negScore > posScore -> EvidenceDirection.NEGATIVE
                     else -> EvidenceDirection.NEUTRAL_CURIOSITY
@@ -266,7 +274,13 @@ class BehaviourSenseEngine(
                     distinctAnimeCount = group.map { it.canonicalAnimeKey }.distinct().size,
                     independentGroupCount = group.map { it.dedupGroupId }.distinct().size,
                     explicitSupportCount = group.count { it.isExplicit },
-                    conflictingEvidenceCount = if (pos.isNotEmpty() && neg.isNotEmpty()) minOf(pos.size, neg.size) else 0,
+                    conflictingEvidenceCount = if (pos.isNotEmpty() &&
+                        neg.isNotEmpty()
+                    ) {
+                        minOf(pos.size, neg.size)
+                    } else {
+                        0
+                    },
                     dominantTemporalPattern = dominantPattern,
                 )
             }
@@ -274,9 +288,18 @@ class BehaviourSenseEngine(
         val animeSummaries = active
             .groupBy { it.canonicalAnimeKey }
             .mapValues { (animeKey, group) ->
-                val pos = group.filter { it.direction == EvidenceDirection.POSITIVE && it.granularity != EvidenceGranularity.PLAYBACK_SOURCE }
-                val neg = group.filter { it.direction == EvidenceDirection.NEGATIVE && it.granularity != EvidenceGranularity.PLAYBACK_SOURCE }
-                val amb = group.count { it.direction == EvidenceDirection.AMBIGUOUS || it.direction == EvidenceDirection.INSUFFICIENT }
+                val pos = group.filter {
+                    it.direction == EvidenceDirection.POSITIVE &&
+                        it.granularity != EvidenceGranularity.PLAYBACK_SOURCE
+                }
+                val neg = group.filter {
+                    it.direction == EvidenceDirection.NEGATIVE &&
+                        it.granularity != EvidenceGranularity.PLAYBACK_SOURCE
+                }
+                val amb = group.count {
+                    it.direction == EvidenceDirection.AMBIGUOUS ||
+                        it.direction == EvidenceDirection.INSUFFICIENT
+                }
                 val explicit = group.any { it.isExplicit }
                 val corrected = group.any { it.correctionStatus != CorrectionStatus.NONE }
                 val netDir = when {
@@ -285,11 +308,14 @@ class BehaviourSenseEngine(
                     pos.isNotEmpty() && neg.isNotEmpty() -> EvidenceDirection.AMBIGUOUS
                     pos.isNotEmpty() -> EvidenceDirection.POSITIVE
                     neg.isNotEmpty() -> EvidenceDirection.NEGATIVE
-                    group.any { it.direction == EvidenceDirection.NEUTRAL_CURIOSITY } -> EvidenceDirection.NEUTRAL_CURIOSITY
+                    group.any {
+                        it.direction == EvidenceDirection.NEUTRAL_CURIOSITY
+                    } -> EvidenceDirection.NEUTRAL_CURIOSITY
                     else -> EvidenceDirection.INSUFFICIENT
                 }
-                val completeness = group.minByOrNull { it.behaviouralDataCompleteness.ordinal }?.behaviouralDataCompleteness
-                    ?: BehaviouralDataCompleteness.COMPLETE
+                val completeness =
+                    group.minByOrNull { it.behaviouralDataCompleteness.ordinal }?.behaviouralDataCompleteness
+                        ?: BehaviouralDataCompleteness.COMPLETE
                 val primary = group.maxByOrNull { (if (it.isExplicit) 2f else 1f) * it.confidence }
                 AnimeEvidenceSummary(
                     canonicalAnimeKey = animeKey,

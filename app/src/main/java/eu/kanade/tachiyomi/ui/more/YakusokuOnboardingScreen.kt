@@ -194,14 +194,30 @@ class YakusokuOnboardingScreen(private val help: Boolean = false) : Screen() {
                     transitionSpec = {
                         if (motionEnabled) {
                             val forward = targetState >= initialState
-                            val enter = fadeIn(tween(CinematicTokens.DurationTabMs, easing = CinematicTokens.EasingDecelerate)) +
-                                slideInHorizontally(tween(CinematicTokens.DurationTabMs, easing = CinematicTokens.EasingDecelerate)) { width ->
-                                    if (forward) width / 8 else -width / 8
-                                }
-                            val exit = fadeOut(tween(CinematicTokens.DurationSelectionMs, easing = CinematicTokens.EasingAccelerate)) +
-                                slideOutHorizontally(tween(CinematicTokens.DurationSelectionMs, easing = CinematicTokens.EasingAccelerate)) { width ->
-                                    if (forward) -width / 8 else width / 8
-                                }
+                            val enter =
+                                fadeIn(
+                                    tween(CinematicTokens.DurationTabMs, easing = CinematicTokens.EasingDecelerate),
+                                ) +
+                                    slideInHorizontally(
+                                        tween(CinematicTokens.DurationTabMs, easing = CinematicTokens.EasingDecelerate),
+                                    ) { width ->
+                                        if (forward) width / 8 else -width / 8
+                                    }
+                            val exit =
+                                fadeOut(
+                                    tween(
+                                        CinematicTokens.DurationSelectionMs,
+                                        easing = CinematicTokens.EasingAccelerate,
+                                    ),
+                                ) +
+                                    slideOutHorizontally(
+                                        tween(
+                                            CinematicTokens.DurationSelectionMs,
+                                            easing = CinematicTokens.EasingAccelerate,
+                                        ),
+                                    ) { width ->
+                                        if (forward) -width / 8 else width / 8
+                                    }
                             enter togetherWith exit
                         } else {
                             EnterTransition.None togetherWith ExitTransition.None
@@ -381,12 +397,24 @@ private fun StepIndicatorRow(
                 val isActive = index == currentStep
                 val dotWidth by animateDpAsState(
                     targetValue = if (isActive) 24.dp else 8.dp,
-                    animationSpec = if (motionEnabled) tween(durationMillis = CinematicTokens.DurationSelectionMs) else snap(),
+                    animationSpec = if (motionEnabled) {
+                        tween(
+                            durationMillis = CinematicTokens.DurationSelectionMs,
+                        )
+                    } else {
+                        snap()
+                    },
                     label = "stepDotWidth",
                 )
                 val dotColor by animateColorAsState(
                     targetValue = if (isActive) colors.accent else colors.divider,
-                    animationSpec = if (motionEnabled) tween(durationMillis = CinematicTokens.DurationSelectionMs) else snap(),
+                    animationSpec = if (motionEnabled) {
+                        tween(
+                            durationMillis = CinematicTokens.DurationSelectionMs,
+                        )
+                    } else {
+                        snap()
+                    },
                     label = "stepDotColor",
                 )
                 Box(

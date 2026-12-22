@@ -104,11 +104,15 @@ object EpisodeReconciler {
                 if (otherSrcs.size == 1) {
                     recordMatch(src, db)
                 } else {
-                    logcat(LogPriority.WARN) { "Ambiguous Kitsu ID match for anime ${anime.title}: Kitsu ID $srcKitsuId matches multiple source episodes" }
+                    logcat(LogPriority.WARN) {
+                        "Ambiguous Kitsu ID match for anime ${anime.title}: Kitsu ID $srcKitsuId matches multiple source episodes"
+                    }
                     ambiguousSourceUrls.add(src.url)
                 }
             } else if (matchingDbs.size > 1) {
-                logcat(LogPriority.WARN) { "Ambiguous Kitsu ID match for anime ${anime.title}: Kitsu ID $srcKitsuId matches multiple DB episodes" }
+                logcat(LogPriority.WARN) {
+                    "Ambiguous Kitsu ID match for anime ${anime.title}: Kitsu ID $srcKitsuId matches multiple DB episodes"
+                }
                 ambiguousSourceUrls.add(src.url)
             }
         }
@@ -119,24 +123,32 @@ object EpisodeReconciler {
             val srcProvider = extractProviderIdentity(src.memo) ?: continue
             val matchingDbs = remainingDb.filter { db ->
                 val dbProvider = extractProviderIdentity(db.memo)
-                dbProvider != null && dbProvider.first == srcProvider.first && dbProvider.second == srcProvider.second &&
+                dbProvider != null &&
+                    dbProvider.first == srcProvider.first &&
+                    dbProvider.second == srcProvider.second &&
                     isSeasonCompatible(src, db, anime)
             }
             if (matchingDbs.size == 1) {
                 val db = matchingDbs.first()
                 val otherSrcs = remainingSource.filter {
                     val p = extractProviderIdentity(it.memo)
-                    p != null && p.first == srcProvider.first && p.second == srcProvider.second &&
+                    p != null &&
+                        p.first == srcProvider.first &&
+                        p.second == srcProvider.second &&
                         isSeasonCompatible(it, db, anime)
                 }
                 if (otherSrcs.size == 1) {
                     recordMatch(src, db)
                 } else {
-                    logcat(LogPriority.WARN) { "Ambiguous provider identity match for anime ${anime.title}: ${srcProvider.first}=${srcProvider.second}" }
+                    logcat(LogPriority.WARN) {
+                        "Ambiguous provider identity match for anime ${anime.title}: ${srcProvider.first}=${srcProvider.second}"
+                    }
                     ambiguousSourceUrls.add(src.url)
                 }
             } else if (matchingDbs.size > 1) {
-                logcat(LogPriority.WARN) { "Ambiguous provider identity match in DB for anime ${anime.title}: ${srcProvider.first}=${srcProvider.second}" }
+                logcat(LogPriority.WARN) {
+                    "Ambiguous provider identity match in DB for anime ${anime.title}: ${srcProvider.first}=${srcProvider.second}"
+                }
                 ambiguousSourceUrls.add(src.url)
             }
         }
@@ -163,11 +175,15 @@ object EpisodeReconciler {
                 if (otherSrcs.size == 1) {
                     recordMatch(src, db)
                 } else {
-                    logcat(LogPriority.WARN) { "Ambiguous Season+Episode match for anime ${anime.title}: Season $srcSeason Ep ${db.episodeNumber}" }
+                    logcat(LogPriority.WARN) {
+                        "Ambiguous Season+Episode match for anime ${anime.title}: Season $srcSeason Ep ${db.episodeNumber}"
+                    }
                     ambiguousSourceUrls.add(src.url)
                 }
             } else if (matchingDbs.size > 1) {
-                logcat(LogPriority.WARN) { "Ambiguous Season+Episode match in DB for anime ${anime.title}: Season $srcSeason Ep $srcEpNum" }
+                logcat(LogPriority.WARN) {
+                    "Ambiguous Season+Episode match in DB for anime ${anime.title}: Season $srcSeason Ep $srcEpNum"
+                }
                 ambiguousSourceUrls.add(src.url)
             }
         }
@@ -191,7 +207,10 @@ object EpisodeReconciler {
             val srcSeason = confirmedSeason(src, anime)
 
             // Reject cross-season: if source explicitly specifies season > 1 and anime has no matching season
-            if (srcSeason != null && srcSeason > 1 && (anime.seasonNumber <= 0 || anime.seasonNumber.toInt() != srcSeason)) {
+            if (srcSeason != null &&
+                srcSeason > 1 &&
+                (anime.seasonNumber <= 0 || anime.seasonNumber.toInt() != srcSeason)
+            ) {
                 continue
             }
 
@@ -216,11 +235,15 @@ object EpisodeReconciler {
                 if (allDbWithSameNumber.size == 1) {
                     recordMatch(src, db)
                 } else {
-                    logcat(LogPriority.WARN) { "Ambiguous episode number match in DB for anime ${anime.title}: duplicate DB episode number ${db.episodeNumber}" }
+                    logcat(LogPriority.WARN) {
+                        "Ambiguous episode number match in DB for anime ${anime.title}: duplicate DB episode number ${db.episodeNumber}"
+                    }
                     ambiguousSourceUrls.add(src.url)
                 }
             } else if (matchingDbs.size > 1) {
-                logcat(LogPriority.WARN) { "Ambiguous episode number match for anime ${anime.title}: multiple DB candidates for episode ${src.episodeNumber}" }
+                logcat(LogPriority.WARN) {
+                    "Ambiguous episode number match for anime ${anime.title}: multiple DB candidates for episode ${src.episodeNumber}"
+                }
                 ambiguousSourceUrls.add(src.url)
             }
         }
@@ -232,7 +255,9 @@ object EpisodeReconciler {
         if (episode.url.startsWith("kitsu:episode:")) {
             return episode.url.removePrefix("kitsu:episode:").trim().takeIf { it.isNotEmpty() }
         }
-        return episode.memo["yakusoku.kitsu_episode_id"]?.jsonPrimitive?.contentOrNull?.trim()?.takeIf { it.isNotEmpty() }
+        return episode.memo["yakusoku.kitsu_episode_id"]?.jsonPrimitive?.contentOrNull?.trim()?.takeIf {
+            it.isNotEmpty()
+        }
             ?: episode.memo["kitsu_episode_id"]?.jsonPrimitive?.contentOrNull?.trim()?.takeIf { it.isNotEmpty() }
     }
 
@@ -247,7 +272,8 @@ object EpisodeReconciler {
     }
 
     private val EXPLICIT_SEASON_REGEX = Regex("""(?i)\b(?:Season\s+(\d+)|(\d+)(?:nd|rd|th|st)\s+Season)\b""")
-    private val ORDINAL_SEASON_REGEX = Regex("""(?i)\b(first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|final)\s+Season\b""")
+    private val ORDINAL_SEASON_REGEX =
+        Regex("""(?i)\b(first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|final)\s+Season\b""")
     private val ROMAN_NUMERAL_SEASON_REGEX = Regex("""(?i)(?:^|[\s:\-–])(II|III|IV|V|VI|VII|VIII|IX|X)(?:[\s:\-–]|$)""")
     private val PART_COUR_REGEX = Regex("""(?i)\b(?:Part|Cour)\s+(\d+)\b""")
     private val UNNUMBERED_SUBTITLE_REGEX = Regex("""(?i)[:\-–]\s*(.+)$""")
@@ -325,7 +351,9 @@ object EpisodeReconciler {
 
         val lower = title.lowercase()
         if (eu.kanade.tachiyomi.ui.search.AnimeSeriesGrouper.EXCLUDED_FORMAT_KEYWORDS.any { lower.contains(it) } ||
-            lower.contains("arc") || lower.contains("chapter") || lower.contains("hen")
+            lower.contains("arc") ||
+            lower.contains("chapter") ||
+            lower.contains("hen")
         ) {
             return null
         }

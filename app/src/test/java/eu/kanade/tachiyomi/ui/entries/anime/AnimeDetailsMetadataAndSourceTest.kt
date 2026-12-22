@@ -48,23 +48,23 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
-import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import mihon.domain.source.interactor.UpdateAnimeFromRemote
 import mihon.domain.source.models.RemoteAnimeEpisodeUpdate
 import org.junit.After
@@ -421,7 +421,9 @@ class AnimeDetailsMetadataAndSourceTest {
     }
 
     @Test
-    fun `Disabled, untrusted, or incompatible extensions are excluded from available sources`() = runTest(testDispatcher) {
+    fun `Disabled, untrusted, or incompatible extensions are excluded from available sources`() = runTest(
+        testDispatcher,
+    ) {
         val anime = mockk<Anime>(relaxed = true)
         every { anime.id } returns 200L
         every { anime.title } returns "Test Anime 200"
@@ -678,7 +680,7 @@ class AnimeDetailsMetadataAndSourceTest {
         val anime = mockk<Anime>(relaxed = true)
         every { anime.id } returns 500L
         every { anime.memo } returns kotlinx.serialization.json.JsonObject(
-            mapOf("yakusoku.selected_source_id" to kotlinx.serialization.json.JsonPrimitive("8888"))
+            mapOf("yakusoku.selected_source_id" to kotlinx.serialization.json.JsonPrimitive("8888")),
         )
         coEvery { mockGetAnimeAndEpisodesAndSeasons.awaitAnime(500L) } returns anime
 
@@ -742,10 +744,11 @@ class AnimeDetailsMetadataAndSourceTest {
             title = "Jujutsu Kaisen"
             url = "/anime/jjk"
         }
-        coEvery { validSource.getSearchAnime(1, "Jujutsu Kaisen", any()) } returns eu.kanade.tachiyomi.animesource.model.AnimesPage(
-            listOf(candidate),
-            false,
-        )
+        coEvery { validSource.getSearchAnime(1, "Jujutsu Kaisen", any()) } returns
+            eu.kanade.tachiyomi.animesource.model.AnimesPage(
+                listOf(candidate),
+                false,
+            )
 
         val installedExt = AnimeExtension.Installed(
             name = "Auto Match Ext",
@@ -772,7 +775,16 @@ class AnimeDetailsMetadataAndSourceTest {
         every { anime.memo } returns kotlinx.serialization.json.JsonObject(emptyMap())
         coEvery { mockGetAnimeAndEpisodesAndSeasons.awaitAnime(600L) } returns anime
         coEvery { mockGetAnimeAndEpisodesAndSeasons.awaitEpisodes(600L) } returns listOf(mockk(relaxed = true))
-        coEvery { mockUpdateAnimeFromRemote.awaitEpisodesUpdate(any<eu.kanade.tachiyomi.animesource.AnimeSource>(), any<Anime>(), any(), any(), any(), any()) } returns Result.success(mockk(relaxed = true))
+        coEvery {
+            mockUpdateAnimeFromRemote.awaitEpisodesUpdate(
+                any<eu.kanade.tachiyomi.animesource.AnimeSource>(),
+                any<Anime>(),
+                any(),
+                any(),
+                any(),
+                any(),
+            )
+        } returns Result.success(mockk(relaxed = true))
 
         val model = AnimeScreenModel(
             context = mockContext,
@@ -830,7 +842,16 @@ class AnimeDetailsMetadataAndSourceTest {
 
         val oldRequest = CompletableDeferred<Unit>()
         var requests = 0
-        coEvery { mockUpdateAnimeFromRemote.awaitEpisodesUpdate(any<eu.kanade.tachiyomi.animesource.AnimeSource>(), any<Anime>(), any(), any(), any(), any()) } coAnswers {
+        coEvery {
+            mockUpdateAnimeFromRemote.awaitEpisodesUpdate(
+                any<eu.kanade.tachiyomi.animesource.AnimeSource>(),
+                any<Anime>(),
+                any(),
+                any(),
+                any(),
+                any(),
+            )
+        } coAnswers {
             if (++requests == 1) {
                 withContext(NonCancellable) { oldRequest.await() }
                 Result.failure(IllegalStateException("old failure"))
@@ -856,7 +877,16 @@ class AnimeDetailsMetadataAndSourceTest {
         assertTrue(latest.episodes.isNotEmpty())
 
         val cancelledRequest = CompletableDeferred<Unit>()
-        coEvery { mockUpdateAnimeFromRemote.awaitEpisodesUpdate(any<eu.kanade.tachiyomi.animesource.AnimeSource>(), any<Anime>(), any(), any(), any(), any()) } coAnswers {
+        coEvery {
+            mockUpdateAnimeFromRemote.awaitEpisodesUpdate(
+                any<eu.kanade.tachiyomi.animesource.AnimeSource>(),
+                any<Anime>(),
+                any(),
+                any(),
+                any(),
+                any(),
+            )
+        } coAnswers {
             withContext(NonCancellable) { cancelledRequest.await() }
             Result.failure(IllegalStateException("cancelled failure"))
         }
@@ -874,7 +904,9 @@ class AnimeDetailsMetadataAndSourceTest {
     }
 
     @Test
-    fun `selectSource with ambiguous title candidates fails safely without arbitrary selection`() = runTest(testDispatcher) {
+    fun `selectSource with ambiguous title candidates fails safely without arbitrary selection`() = runTest(
+        testDispatcher,
+    ) {
         val validSource = mockk<AnimeHttpSource>(relaxed = true)
         every { validSource.id } returns 6666L
         every { validSource.name } returns "Ambiguous Source"
@@ -888,10 +920,11 @@ class AnimeDetailsMetadataAndSourceTest {
             title = "Different Title 2"
             url = "/anime/diff2"
         }
-        coEvery { validSource.getSearchAnime(1, "Ambiguous Anime", any()) } returns eu.kanade.tachiyomi.animesource.model.AnimesPage(
-            listOf(cand1, cand2),
-            false,
-        )
+        coEvery { validSource.getSearchAnime(1, "Ambiguous Anime", any()) } returns
+            eu.kanade.tachiyomi.animesource.model.AnimesPage(
+                listOf(cand1, cand2),
+                false,
+            )
 
         val installedExt = AnimeExtension.Installed(
             name = "Ambiguous Ext",
@@ -967,6 +1000,9 @@ class AnimeDetailsMetadataAndSourceTest {
         val success = model.state.value as AnimeScreenModel.State.Success
         assertEquals(6666L, success.selectedSourceId)
         assertEquals(AnimeScreenModel.MatchingStatus.Failed, success.matchingStatus)
-        assertEquals("No unambiguous provider identity found for Ambiguous Anime. Matching failed safely.", success.episodesError)
+        assertEquals(
+            "No unambiguous provider identity found for Ambiguous Anime. Matching failed safely.",
+            success.episodesError,
+        )
     }
 }

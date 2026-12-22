@@ -5,11 +5,15 @@ import android.graphics.BitmapFactory
 import android.graphics.drawable.AdaptiveIconDrawable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.ui.test.*
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
 import eu.kanade.presentation.more.LogoHeader
 import eu.kanade.tachiyomi.R
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -88,7 +92,14 @@ class BrandResourcesTest {
     }
 
     @Test fun homeAndAboutExposeTheSameCanonicalLockup() {
-        compose.setContent { MaterialTheme { Column { HomeHeader({}); LogoHeader() } } }
+        compose.setContent {
+            MaterialTheme {
+                Column {
+                    HomeHeader({})
+                    LogoHeader()
+                }
+            }
+        }
         compose.onAllNodesWithContentDescription("Yakusoku").assertCountEquals(2)
         compose.onAllNodesWithText("Yakusoku", useUnmergedTree = true).assertCountEquals(2)
     }
@@ -195,7 +206,10 @@ class BrandResourcesTest {
             "presentation-core/src/main/res/values-night/colors.xml",
         )) {
             val colors = File(root, relative).readText()
-            assertTrue("$relative must define splash as #121317", colors.contains("""<color name="splash">#121317</color>"""))
+            assertTrue(
+                "$relative must define splash as #121317",
+                colors.contains("""<color name="splash">#121317</color>"""),
+            )
             assertFalse("$relative must not keep legacy #0B0B0D splash", colors.contains("#0B0B0D"))
         }
 
@@ -229,8 +243,10 @@ class BrandResourcesTest {
         assertEquals("24", attr(doc.documentElement, "android:viewportHeight"))
         assertStrokeMark(doc, "#FFFFFFFF", 2.6, 12.0, 12.0, 12.0)
         val paths = pathElements(doc).map { attr(it, "android:pathData") }
-        assertTrue("Notification ribbons should be simplified rather than scaled from the 108dp raster",
-            paths.any { it.contains("5.2,4.4") })
+        assertTrue(
+            "Notification ribbons should be simplified rather than scaled from the 108dp raster",
+            paths.any { it.contains("5.2,4.4") },
+        )
     }
 
     @Test fun legacyMasterArtworkIsRemovedAndExportsStayCurrent() {

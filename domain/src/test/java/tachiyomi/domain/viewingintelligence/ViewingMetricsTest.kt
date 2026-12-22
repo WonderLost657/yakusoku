@@ -50,8 +50,14 @@ class ViewingMetricsTest {
         playback.onSeek(4_000, 15_000, 8_000, 18_000)
         playback.onPositionCheckpoint(17_000, 9_000)
         playback.onStopped(17_000, 9_000)
-        assertEquals(listOf(ActiveViewingWindow(10_000, 11_000), ActiveViewingWindow(14_000, 15_000), ActiveViewingWindow(18_000, 19_000)),
-            playback.snapshotActiveViewingWindows(10_000, 0))
+        assertEquals(
+            listOf(
+                ActiveViewingWindow(10_000, 11_000),
+                ActiveViewingWindow(14_000, 15_000),
+                ActiveViewingWindow(18_000, 19_000),
+            ),
+            playback.snapshotActiveViewingWindows(10_000, 0),
+        )
         assertEquals(3_000L, playback.totalActiveWatchMs)
         assertEquals(6_000L, playback.totalMediaConsumedMs)
         assertEquals(3_000L, playback.totalPausedMs)

@@ -63,7 +63,10 @@ class PlaybackEngineCapabilityTest {
         assertTrue(demuxerOpts != null && demuxerOpts.contains("reconnect=1"))
         assertTrue(demuxerOpts != null && demuxerOpts.contains("reconnect_streamed=1"))
         assertTrue(demuxerOpts != null && demuxerOpts.contains("reconnect_delay_max=5"))
-        assertFalse(demuxerOpts != null && demuxerOpts.contains("http_persistent"), "Invalid AVOption http_persistent must be absent")
+        assertFalse(
+            demuxerOpts != null && demuxerOpts.contains("http_persistent"),
+            "Invalid AVOption http_persistent must be absent",
+        )
 
         // Demuxer buffer bounds
         assertEquals("${32 * 1024 * 1024}", options["demuxer-max-bytes"])

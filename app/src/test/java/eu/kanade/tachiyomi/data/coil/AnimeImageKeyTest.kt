@@ -59,7 +59,10 @@ class AnimeImageKeyTest {
     @Test
     fun `different source variants have different keys`() {
         val keyer = AnimeKeyer(covers, backgrounds)
-        assertNotEquals(keyer.key(anime, options), keyer.key(anime.copy(thumbnailUrl = "https://example.com/extraLarge.jpg"), options))
+        assertNotEquals(
+            keyer.key(anime, options),
+            keyer.key(anime.copy(thumbnailUrl = "https://example.com/extraLarge.jpg"), options),
+        )
     }
 
     @Test

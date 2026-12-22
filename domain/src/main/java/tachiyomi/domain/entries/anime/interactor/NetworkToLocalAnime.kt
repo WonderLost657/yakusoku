@@ -33,10 +33,14 @@ class NetworkToLocalAnime(
                     try {
                         val success = animeRepository.updateAnime(AnimeUpdate(id = merged.id, memo = merged.memo))
                         if (!success) {
-                            logcat(LogPriority.WARN) { "Failed to durably save inherited AniList ID $incomingAnilistId to database for anime ${merged.id}" }
+                            logcat(LogPriority.WARN) {
+                                "Failed to durably save inherited AniList ID $incomingAnilistId to database for anime ${merged.id}"
+                            }
                         }
                     } catch (e: Exception) {
-                        logcat(LogPriority.ERROR, e) { "Error persisting inherited AniList ID $incomingAnilistId for anime ${merged.id}" }
+                        logcat(LogPriority.ERROR, e) {
+                            "Error persisting inherited AniList ID $incomingAnilistId for anime ${merged.id}"
+                        }
                     }
                     merged
                 } else {

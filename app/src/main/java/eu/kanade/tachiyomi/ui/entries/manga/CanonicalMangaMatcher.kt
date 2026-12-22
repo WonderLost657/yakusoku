@@ -228,10 +228,12 @@ internal object CanonicalMangaMatcher {
             val bracketPrimary = !exactPrimary &&
                 candidateBracketStripped == primaryNorm &&
                 editionsCompatible(target.title, candidate.title)
-            val exactVerifiedAlias = !exactPrimary && !bracketPrimary && verifiedNorms.any { (rawAlias, normAlias) ->
-                (candidateNorm == normAlias || candidateBracketStripped == normAlias) &&
-                    editionsCompatible(rawAlias, candidate.title)
-            }
+            val exactVerifiedAlias = !exactPrimary &&
+                !bracketPrimary &&
+                verifiedNorms.any { (rawAlias, normAlias) ->
+                    (candidateNorm == normAlias || candidateBracketStripped == normAlias) &&
+                        editionsCompatible(rawAlias, candidate.title)
+                }
 
             if (exactPrimary || bracketPrimary || exactVerifiedAlias) {
                 var score = when {

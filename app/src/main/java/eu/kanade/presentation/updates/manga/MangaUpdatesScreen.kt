@@ -22,7 +22,6 @@ import androidx.compose.material.icons.outlined.FilterAltOff
 import androidx.compose.material.icons.outlined.Update
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -132,7 +131,9 @@ fun MangaUpdateScreen(
                                 if (state.items.isEmpty()) {
                                     CinematicEmptyState(
                                         title = "No recent chapter updates",
-                                        subtitle = "Refresh your library to check enabled sources for newly discovered chapters.",
+                                        subtitle =
+                                        "Refresh your library to check enabled sources for newly discovered " +
+                                            "chapters.",
                                         icon = Icons.Outlined.Update,
                                         actionText = "Refresh library",
                                         onActionClick = { onUpdateLibrary() },

@@ -19,17 +19,9 @@ package eu.kanade.tachiyomi.ui.discovery
 import android.content.Context
 import cafe.adriel.voyager.navigator.Navigator
 import eu.kanade.domain.recommendation.service.RecommendationPreferences
-import eu.kanade.tachiyomi.animesource.online.AnimeHttpSource
 import eu.kanade.tachiyomi.animesource.model.AnimesPage
 import eu.kanade.tachiyomi.animesource.model.SAnime
-import kotlinx.coroutines.flow.flowOf
-import tachiyomi.domain.entries.anime.interactor.GetLibraryAnime
-import tachiyomi.domain.entries.anime.interactor.NetworkToLocalAnime
-import tachiyomi.domain.entries.anime.model.Anime
-import tachiyomi.domain.history.anime.interactor.GetAnimeHistory
-import tachiyomi.domain.history.anime.model.AnimeHistory
-import tachiyomi.domain.history.anime.model.AnimeHistoryWithRelations
-import tachiyomi.domain.library.anime.LibraryAnime
+import eu.kanade.tachiyomi.animesource.online.AnimeHttpSource
 import eu.kanade.tachiyomi.metadata.anilist.AnilistMedia
 import eu.kanade.tachiyomi.metadata.anilist.AnilistMetadataService
 import eu.kanade.tachiyomi.ui.entries.anime.AnimeScreen
@@ -46,11 +38,12 @@ import io.mockk.mockkObject
 import io.mockk.slot
 import io.mockk.unmockkObject
 import io.mockk.verify
-import kotlinx.coroutines.cancelChildren
-import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancelChildren
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
@@ -62,6 +55,13 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import tachiyomi.core.common.preference.Preference
+import tachiyomi.domain.entries.anime.interactor.GetLibraryAnime
+import tachiyomi.domain.entries.anime.interactor.NetworkToLocalAnime
+import tachiyomi.domain.entries.anime.model.Anime
+import tachiyomi.domain.history.anime.interactor.GetAnimeHistory
+import tachiyomi.domain.history.anime.model.AnimeHistory
+import tachiyomi.domain.history.anime.model.AnimeHistoryWithRelations
+import tachiyomi.domain.library.anime.LibraryAnime
 import tachiyomi.domain.source.anime.service.AnimeSourceManager
 import java.io.IOException
 
@@ -324,9 +324,11 @@ class DiscoveryScreenModelTest {
                 status = "Completed",
             ),
         )
-        repository.addCandidates(franchiseCandidates.map { item ->
-            item.copy(relatedIds = franchiseCandidates.filterNot { it.id == item.id }.map { it.id })
-        })
+        repository.addCandidates(
+            franchiseCandidates.map { item ->
+                item.copy(relatedIds = franchiseCandidates.filterNot { it.id == item.id }.map { it.id })
+            },
+        )
 
         screenModel.selectCategory(DiscoveryCategory.FRANCHISES)
 
@@ -386,47 +388,48 @@ class DiscoveryScreenModelTest {
     }
 
     @Test
-    fun `M25-08 candidate catalog repository deduplicates by canonical identity and merges richer metadata`() = runTest {
-        repository.clear()
-        val itemA = HomeMediaItem(
-            id = "anilist_1",
-            anilistId = 16498,
-            title = "Attack on Titan",
-            coverUrl = "https://example.com/cover1.jpg",
-            bannerUrl = null,
-            description = null,
-            score = "85%",
-            format = "Anime",
-            year = null,
-            status = null,
-            genres = listOf("Action"),
-        )
-        val itemB = HomeMediaItem(
-            id = "animekai_aot",
-            anilistId = 16498,
-            title = "Attack on Titan!",
-            coverUrl = "https://example.com/cover1.jpg",
-            bannerUrl = "https://example.com/banner.jpg",
-            description = "Humanity behind walls",
-            score = null,
-            format = "TV",
-            year = "2013",
-            status = "Completed",
-            genres = listOf("Action", "Drama", "Fantasy"),
-            studio = "Wit Studio",
-        )
+    fun `M25-08 candidate catalog repository deduplicates by canonical identity and merges richer metadata`() =
+        runTest {
+            repository.clear()
+            val itemA = HomeMediaItem(
+                id = "anilist_1",
+                anilistId = 16498,
+                title = "Attack on Titan",
+                coverUrl = "https://example.com/cover1.jpg",
+                bannerUrl = null,
+                description = null,
+                score = "85%",
+                format = "Anime",
+                year = null,
+                status = null,
+                genres = listOf("Action"),
+            )
+            val itemB = HomeMediaItem(
+                id = "animekai_aot",
+                anilistId = 16498,
+                title = "Attack on Titan!",
+                coverUrl = "https://example.com/cover1.jpg",
+                bannerUrl = "https://example.com/banner.jpg",
+                description = "Humanity behind walls",
+                score = null,
+                format = "TV",
+                year = "2013",
+                status = "Completed",
+                genres = listOf("Action", "Drama", "Fantasy"),
+                studio = "Wit Studio",
+            )
 
-        repository.addCandidates(listOf(itemA, itemB))
+            repository.addCandidates(listOf(itemA, itemB))
 
-        assertEquals(1, repository.getCandidatesCount())
-        val merged = repository.getCandidates().first()
-        assertEquals("Attack on Titan", merged.title)
-        assertEquals("85%", merged.score)
-        assertEquals("Humanity behind walls", merged.description)
-        assertEquals("https://example.com/banner.jpg", merged.bannerUrl)
-        assertEquals("Wit Studio", merged.studio)
-        assertEquals(listOf("Action", "Drama", "Fantasy"), merged.genres)
-    }
+            assertEquals(1, repository.getCandidatesCount())
+            val merged = repository.getCandidates().first()
+            assertEquals("Attack on Titan", merged.title)
+            assertEquals("85%", merged.score)
+            assertEquals("Humanity behind walls", merged.description)
+            assertEquals("https://example.com/banner.jpg", merged.bannerUrl)
+            assertEquals("Wit Studio", merged.studio)
+            assertEquals(listOf("Action", "Drama", "Fantasy"), merged.genres)
+        }
 
     @Test
     fun `M25-09 TTL query cache serves cached query without redundant network call`() = runTest {
@@ -512,6 +515,7 @@ class DiscoveryScreenModelTest {
         coVerify(exactly = 1) { mockNavigator.push(capture(screenSlot)) }
         assertTrue(screenSlot.captured is AnimeScreen)
     }
+
     @Test
     fun `M25-13 recommendation impressions are recorded for displayed Explore items`() = runTest {
         val engine = mockk<eu.kanade.tachiyomi.data.ytie.YtieBehaviouralEngine>(relaxed = true)
@@ -573,7 +577,8 @@ class DiscoveryScreenModelTest {
 
     @Test
     fun `feedback refreshes Discovery from cached candidates without new network requests`() = runTest {
-        val feedback = eu.kanade.domain.feedback.FeedbackRepository(tachiyomi.core.common.preference.InMemoryPreferenceStore())
+        val feedback =
+            eu.kanade.domain.feedback.FeedbackRepository(tachiyomi.core.common.preference.InMemoryPreferenceStore())
         feedback.selectAccount("00000000-0000-0000-0000-000000000001")
         val model = DiscoveryScreenModel(
             candidateCatalogRepository = repository, recommendationEngine = LocalAnimeRecommendationEngine(),
@@ -588,9 +593,13 @@ class DiscoveryScreenModelTest {
         io.mockk.clearMocks(mockMetadataService, answers = false, recordedCalls = true)
         feedback.toggle(target, eu.kanade.domain.feedback.Reaction.DISLIKE)
         advanceUntilIdle()
-        assertFalse(model.state.value.items.any { eu.kanade.domain.feedback.FeedbackTarget.anime(it)?.animeKey == target.animeKey })
+        assertFalse(
+            model.state.value.items.any {
+                eu.kanade.domain.feedback.FeedbackTarget.anime(it)?.animeKey == target
+                    .animeKey
+            },
+        )
         coVerify(exactly = 0) { mockMetadataService.getCuratedAnime(any(), any(), any()) }
         coroutineContext.cancelChildren()
     }
-
 }

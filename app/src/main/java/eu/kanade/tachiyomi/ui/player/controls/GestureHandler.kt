@@ -23,17 +23,15 @@ import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeGestures
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.FastForward
 import androidx.compose.material.icons.filled.FastRewind
 import androidx.compose.material3.Icon
-import androidx.compose.ui.unit.dp
-import eu.kanade.presentation.theme.CinematicTokens
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.safeGestures
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -48,6 +46,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.unit.dp
+import eu.kanade.presentation.theme.CinematicTokens
 import eu.kanade.tachiyomi.ui.player.Panels
 import eu.kanade.tachiyomi.ui.player.PlayerUpdates
 import eu.kanade.tachiyomi.ui.player.PlayerViewModel
@@ -315,7 +315,13 @@ internal fun DoubleTapSeekFeedback(amount: Int, text: String?) {
                     tint = CinematicTokens.TextPrimary,
                 )
                 Text(
-                    text = text ?: pluralStringResource(AYMR.plurals.seconds, kotlin.math.abs(amount), kotlin.math.abs(amount)),
+                    text =
+                    text
+                        ?: pluralStringResource(
+                            AYMR.plurals.seconds,
+                            kotlin.math.abs(amount),
+                            kotlin.math.abs(amount),
+                        ),
                     style = CinematicTokens.LabelMediumStyle,
                     color = CinematicTokens.TextPrimary,
                 )

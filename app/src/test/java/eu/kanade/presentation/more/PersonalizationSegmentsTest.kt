@@ -159,7 +159,9 @@ class PersonalizationSegmentsTest {
         }
         compose.onNodeWithText("Manga Taste").assertIsDisplayed()
         compose.onNodeWithText("Off").assertIsDisplayed()
-        compose.onNodeWithText("Like or dislike titles as you browse to shape your recommendations.").assertIsDisplayed()
+        compose.onNodeWithText(
+            "Like or dislike titles as you browse to shape your recommendations.",
+        ).assertIsDisplayed()
     }
 
     @Test fun diagnosticsCardStartsCollapsedAndExpandsOnClick() {
@@ -253,8 +255,12 @@ class PersonalizationSegmentsTest {
         compose.onNodeWithText("Anime Taste").assertIsDisplayed()
         compose.onNodeWithText("Active").assertIsDisplayed()
         compose.onNodeWithText("Viewing observations").assertDoesNotExist()
-        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Stored locally on this device · Included in encrypted profile export"))
-        compose.onNodeWithText("Stored locally on this device · Included in encrypted profile export").assertIsDisplayed()
+        compose.onNode(
+            hasScrollAction(),
+        ).performScrollToNode(hasText("Stored locally on this device · Included in encrypted profile export"))
+        compose.onNodeWithText(
+            "Stored locally on this device · Included in encrypted profile export",
+        ).assertIsDisplayed()
         compose.onNode(hasScrollAction()).performScrollToNode(hasText("Details & Diagnostics"))
         compose.onNodeWithText("Details & Diagnostics").performClick()
         compose.onNode(hasScrollAction()).performScrollToNode(hasText("Viewing observations"))

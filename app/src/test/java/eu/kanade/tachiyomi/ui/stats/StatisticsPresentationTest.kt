@@ -18,7 +18,10 @@ class StatisticsPresentationTest {
     fun `activity preview includes gaps and limits span to 28 days`() {
         val last = LocalDate.of(2026, 12, 31)
         assertTrue(activityPreviewDates(emptySet()).isEmpty())
-        assertEquals(listOf(last.minusDays(2), last.minusDays(1), last), activityPreviewDates(setOf(last.minusDays(2), last)))
+        assertEquals(
+            listOf(last.minusDays(2), last.minusDays(1), last),
+            activityPreviewDates(setOf(last.minusDays(2), last)),
+        )
         assertEquals(28, activityPreviewDates(setOf(last.minusDays(100), last)).size)
     }
 

@@ -204,7 +204,10 @@ fun SEpisode.toProviderEpisode(): ProviderEpisode {
         episodeId = url,
         episodeNumber = episode_number.toDouble(),
         name = name.takeIf { it.isNotBlank() },
-        isSpecial = episode_number < 0f || name.contains("Special", ignoreCase = true) || name.contains("OVA", ignoreCase = true),
+        isSpecial =
+        episode_number < 0f ||
+            name.contains("Special", ignoreCase = true) ||
+            name.contains("OVA", ignoreCase = true),
         relativeNumber = null,
     )
 }
@@ -214,7 +217,10 @@ fun Episode.toProviderEpisode(): ProviderEpisode {
         episodeId = url,
         episodeNumber = episodeNumber,
         name = name.takeIf { it.isNotBlank() },
-        isSpecial = !isRecognizedNumber || name.contains("Special", ignoreCase = true) || name.contains("OVA", ignoreCase = true),
+        isSpecial =
+        !isRecognizedNumber ||
+            name.contains("Special", ignoreCase = true) ||
+            name.contains("OVA", ignoreCase = true),
         relativeNumber = null,
     )
 }

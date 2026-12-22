@@ -20,12 +20,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Dp
-import mihon.core.designsystem.utils.recommendedContentMaxWidth
 import eu.kanade.core.preference.PreferenceMutableState
 import eu.kanade.presentation.library.components.LibraryTabs
 import eu.kanade.tachiyomi.ui.library.anime.AnimeLibraryItem
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import mihon.core.designsystem.utils.recommendedContentMaxWidth
 import tachiyomi.domain.category.model.Category
 import tachiyomi.domain.library.anime.LibraryAnime
 import tachiyomi.domain.library.model.LibraryDisplayMode
@@ -64,72 +64,72 @@ fun AnimeLibraryContent(
             ),
         contentAlignment = Alignment.TopCenter,
     ) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .then(if (maxWidth != Dp.Unspecified) Modifier.widthIn(max = maxWidth) else Modifier),
-    ) {
-        val coercedCurrentPage = remember { currentPage().coerceAtMost(categories.lastIndex) }
-        val pagerState = rememberPagerState(coercedCurrentPage) { categories.size }
-
-        val scope = rememberCoroutineScope()
-        var isRefreshing by remember(pagerState.currentPage) { mutableStateOf(false) }
-
-        if (showPageTabs && categories.size > 1) {
-            LaunchedEffect(categories) {
-                if (categories.size <= pagerState.currentPage) {
-                    pagerState.scrollToPage(categories.size - 1)
-                }
-            }
-            LibraryTabs(
-                categories = categories,
-                pagerState = pagerState,
-                getNumberOfItemsForCategory = getNumberOfAnimeForCategory,
-            ) { scope.launch { pagerState.animateScrollToPage(it) } }
-        }
-
-        val notSelectionMode = selection.isEmpty()
-        val onClickAnime = { anime: LibraryAnime ->
-            if (notSelectionMode) {
-                onAnimeClicked(anime.anime.id)
-            } else {
-                onToggleSelection(anime)
-            }
-        }
-
-        PullRefresh(
-            refreshing = isRefreshing,
-            onRefresh = {
-                val started = onRefresh(categories[currentPage()])
-                if (!started) return@PullRefresh
-                scope.launch {
-                    // Fake refresh status but hide it after a second as it's a long running task
-                    isRefreshing = true
-                    delay(1.seconds)
-                    isRefreshing = false
-                }
-            },
-            enabled = notSelectionMode,
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .then(if (maxWidth != Dp.Unspecified) Modifier.widthIn(max = maxWidth) else Modifier),
         ) {
-            AnimeLibraryPager(
-                state = pagerState,
-                contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding()),
-                hasActiveFilters = hasActiveFilters,
-                selectedAnime = selection,
-                searchQuery = searchQuery,
-                onGlobalSearchClicked = onGlobalSearchClicked,
-                getDisplayMode = getDisplayMode,
-                getColumnsForOrientation = getColumnsForOrientation,
-                getLibraryForPage = getAnimeLibraryForPage,
-                onClickAnime = onClickAnime,
-                onLongClickAnime = onToggleRangeSelection,
-                onClickContinueWatching = onContinueWatchingClicked,
-            )
-        }
+            val coercedCurrentPage = remember { currentPage().coerceAtMost(categories.lastIndex) }
+            val pagerState = rememberPagerState(coercedCurrentPage) { categories.size }
 
-        LaunchedEffect(pagerState.currentPage) {
-            onChangeCurrentPage(pagerState.currentPage)
+            val scope = rememberCoroutineScope()
+            var isRefreshing by remember(pagerState.currentPage) { mutableStateOf(false) }
+
+            if (showPageTabs && categories.size > 1) {
+                LaunchedEffect(categories) {
+                    if (categories.size <= pagerState.currentPage) {
+                        pagerState.scrollToPage(categories.size - 1)
+                    }
+                }
+                LibraryTabs(
+                    categories = categories,
+                    pagerState = pagerState,
+                    getNumberOfItemsForCategory = getNumberOfAnimeForCategory,
+                ) { scope.launch { pagerState.animateScrollToPage(it) } }
+            }
+
+            val notSelectionMode = selection.isEmpty()
+            val onClickAnime = { anime: LibraryAnime ->
+                if (notSelectionMode) {
+                    onAnimeClicked(anime.anime.id)
+                } else {
+                    onToggleSelection(anime)
+                }
+            }
+
+            PullRefresh(
+                refreshing = isRefreshing,
+                onRefresh = {
+                    val started = onRefresh(categories[currentPage()])
+                    if (!started) return@PullRefresh
+                    scope.launch {
+                        // Fake refresh status but hide it after a second as it's a long running task
+                        isRefreshing = true
+                        delay(1.seconds)
+                        isRefreshing = false
+                    }
+                },
+                enabled = notSelectionMode,
+            ) {
+                AnimeLibraryPager(
+                    state = pagerState,
+                    contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding()),
+                    hasActiveFilters = hasActiveFilters,
+                    selectedAnime = selection,
+                    searchQuery = searchQuery,
+                    onGlobalSearchClicked = onGlobalSearchClicked,
+                    getDisplayMode = getDisplayMode,
+                    getColumnsForOrientation = getColumnsForOrientation,
+                    getLibraryForPage = getAnimeLibraryForPage,
+                    onClickAnime = onClickAnime,
+                    onLongClickAnime = onToggleRangeSelection,
+                    onClickContinueWatching = onContinueWatchingClicked,
+                )
+            }
+
+            LaunchedEffect(pagerState.currentPage) {
+                onChangeCurrentPage(pagerState.currentPage)
+            }
         }
-    }
     }
 }

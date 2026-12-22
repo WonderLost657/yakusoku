@@ -275,7 +275,9 @@ fun resolveCinematicAppearance(
     dynamicPrimary: Color? = null,
     sdkInt: Int = Build.VERSION.SDK_INT,
 ): CinematicAppearance {
-    val effectiveAccent = if (accent == CinematicAccent.DYNAMIC && (sdkInt < Build.VERSION_CODES.S || dynamicPrimary == null)) {
+    val effectiveAccent = if (accent == CinematicAccent.DYNAMIC &&
+        (sdkInt < Build.VERSION_CODES.S || dynamicPrimary == null)
+    ) {
         CinematicAccent.CHAMPAGNE_GOLD
     } else {
         accent

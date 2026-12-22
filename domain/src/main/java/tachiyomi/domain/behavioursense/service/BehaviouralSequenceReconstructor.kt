@@ -44,7 +44,9 @@ class BehaviouralSequenceReconstructor {
 
         // 0. Mark imported/sync/automatic events separately so they never inflate user intent
         val nonUserEvents = ordered.filter {
-            it.isImported || it.origin == EventOrigin.IMPORTED || it.origin == EventOrigin.SYNC ||
+            it.isImported ||
+                it.origin == EventOrigin.IMPORTED ||
+                it.origin == EventOrigin.SYNC ||
                 (it.payload as? YtieEventPayload.LibraryFeedback)?.isImportedOrSync == true
         }
         if (nonUserEvents.isNotEmpty()) {
@@ -79,7 +81,10 @@ class BehaviouralSequenceReconstructor {
             val linkedPlaybacks = genuineUserSessions.filter { s ->
                 searchSelects.any { se ->
                     se.appSessionId == s.appSessionId ||
-                        (s.startedAtUtcMs >= se.occurredAtUtcMs && s.startedAtUtcMs - se.occurredAtUtcMs <= SAME_INTENT_WINDOW_MS)
+                        (
+                            s.startedAtUtcMs >= se.occurredAtUtcMs &&
+                                s.startedAtUtcMs - se.occurredAtUtcMs <= SAME_INTENT_WINDOW_MS
+                            )
                 }
             }
             if (linkedPlaybacks.isNotEmpty()) {
@@ -89,7 +94,8 @@ class BehaviouralSequenceReconstructor {
                     it.occurredAtUtcMs in firstSearch.occurredAtUtcMs..firstPb.startedAtUtcMs
                 }
                 val evIds = (searchSelects.map { it.eventId } + linkedDetails.map { it.eventId }).distinct()
-                val appIds = (searchSelects.map { it.appSessionId } + linkedPlaybacks.map { it.appSessionId }).distinct()
+                val appIds =
+                    (searchSelects.map { it.appSessionId } + linkedPlaybacks.map { it.appSessionId }).distinct()
                 sequences.add(
                     buildSequence(
                         canonicalAnimeKey = canonicalAnimeKey,
@@ -117,7 +123,8 @@ class BehaviouralSequenceReconstructor {
                         startedAt = searchSelects.first().occurredAtUtcMs,
                         endedAt = searchSelects.last().occurredAtUtcMs,
                         confidence = 0.80f,
-                        summary = "Searched across ${distinctSearchAppSessions.size} sessions without initiating playback.",
+                        summary =
+                        "Searched across ${distinctSearchAppSessions.size} sessions without initiating playback.",
                     ),
                 )
             }
@@ -140,7 +147,13 @@ class BehaviouralSequenceReconstructor {
                     buildSequence(
                         canonicalAnimeKey = canonicalAnimeKey,
                         pattern = ReconstructedSequencePattern.RECOMMENDATION_DETAILS_LIBRARY,
-                        eventIds = (listOf(firstRec.eventId, matchingLib.eventId) + midDetails.map { it.eventId }).distinct(),
+                        eventIds = (
+                            listOf(
+                                firstRec.eventId,
+                                matchingLib.eventId,
+                            ) +
+                                midDetails.map { it.eventId }
+                            ).distinct(),
                         appSessionIds = listOf(firstRec.appSessionId, matchingLib.appSessionId).distinct(),
                         originScreen = firstRec.originScreen,
                         isUserInitiated = true,
@@ -230,8 +243,10 @@ class BehaviouralSequenceReconstructor {
                         summary = "Playback retried after ${prev.errorCategory.name.lowercase()} failure.",
                     ),
                 )
-            } else if (!prevFailed && prev.episodeKey == curr.episodeKey &&
-                prev.completionState != "COMPLETED" && curr.initialPositionMs > 0L
+            } else if (!prevFailed &&
+                prev.episodeKey == curr.episodeKey &&
+                prev.completionState != "COMPLETED" &&
+                curr.initialPositionMs > 0L
             ) {
                 sequences.add(
                     buildSequence(
@@ -324,7 +339,8 @@ class BehaviouralSequenceReconstructor {
                     pattern = ReconstructedSequencePattern.STARTED_EXPLICIT_DROPPED,
                     eventIds = dropEvents.map { it.eventId },
                     playbackSessionIds = genuineUserSessions.map { it.playbackSessionId },
-                    appSessionIds = (genuineUserSessions.map { it.appSessionId } + dropEvents.map { it.appSessionId }).distinct(),
+                    appSessionIds =
+                    (genuineUserSessions.map { it.appSessionId } + dropEvents.map { it.appSessionId }).distinct(),
                     originScreen = dropEvents.last().originScreen,
                     isUserInitiated = true,
                     startedAt = genuineUserSessions.first().startedAtUtcMs,
@@ -354,12 +370,20 @@ class BehaviouralSequenceReconstructor {
         val hasCompletion = timelines.any { !it.isImported && it.completed }
         val hasRewatch = timelines.any { !it.isImported && it.rewatchCount > 0 }
         val hasLibAdd = events.any { !it.isImported && it.eventType == YtieEventType.LIBRARY_ANIME_ADDED }
-        val hasRelatedComparison = events.any { !it.isImported && it.eventType == YtieEventType.DETAILS_RELATED_ANIME_SELECTED }
+        val hasRelatedComparison = events.any {
+            !it.isImported &&
+                it.eventType == YtieEventType.DETAILS_RELATED_ANIME_SELECTED
+        }
         val hasRetry = sequences.any { it.pattern == ReconstructedSequencePattern.PLAYBACK_FAILURE_RETRY }
-        val hasExtendedReturn = sequences.any { it.pattern == ReconstructedSequencePattern.STARTED_EXTENDED_GAP_RESUMPTION }
-        val hasSearchNeverWatched = sequences.any { it.pattern == ReconstructedSequencePattern.FREQUENTLY_SEARCHED_NEVER_WATCHED }
+        val hasExtendedReturn =
+            sequences.any { it.pattern == ReconstructedSequencePattern.STARTED_EXTENDED_GAP_RESUMPTION }
+        val hasSearchNeverWatched =
+            sequences.any { it.pattern == ReconstructedSequencePattern.FREQUENTLY_SEARCHED_NEVER_WATCHED }
         val hasDetailsRevisit = sequences.any { it.pattern == ReconstructedSequencePattern.DETAILS_EXIT_REVISIT }
-        val visitCount = events.count { it.eventType == YtieEventType.DETAILS_VISIT_START || it.eventType == YtieEventType.DETAILS_VISIT_END }
+        val visitCount = events.count {
+            it.eventType == YtieEventType.DETAILS_VISIT_START ||
+                it.eventType == YtieEventType.DETAILS_VISIT_END
+        }
 
         if (hasRewatch) scores[InteractionIntentKind.GENUINE_REWATCH] = 0.85f
         if (hasExtendedReturn) scores[InteractionIntentKind.RETURNING_INTEREST] = 0.78f
@@ -404,8 +428,11 @@ class BehaviouralSequenceReconstructor {
             InteractionIntentKind.GENUINE_REWATCH -> "Subsequent viewing repeated previously completed episodes."
             InteractionIntentKind.DELIBERATE_VIEWING -> "Interactions converted into sustained playback."
             InteractionIntentKind.RETURNING_INTEREST -> "Viewing resumed after a substantial inactivity gap."
-            InteractionIntentKind.SUSTAINED_DISCOVERY_INTEREST -> "Repeated searches or details visits without playback indicate sustained curiosity, not confirmed enjoyment."
-            InteractionIntentKind.ACTIVE_CONSIDERATION -> "Details visits and inspections indicate active consideration."
+            InteractionIntentKind.SUSTAINED_DISCOVERY_INTEREST ->
+                "Repeated searches or details visits without playback indicate sustained curiosity, not confirmed " +
+                    "enjoyment."
+            InteractionIntentKind.ACTIVE_CONSIDERATION ->
+                "Details visits and inspections indicate active consideration."
             InteractionIntentKind.LIBRARY_ORGANIZATION -> "Added to library without playback yet."
             InteractionIntentKind.TECHNICAL_RETRY -> "Repeated playback attempts followed technical errors."
             InteractionIntentKind.CONTENT_COMPARISON -> "Related entries were inspected during details browsing."
@@ -437,7 +464,9 @@ class BehaviouralSequenceReconstructor {
         confidence: Float,
         summary: String,
     ): ReconstructedBehaviouralSequence {
-        val rawId = "$canonicalAnimeKey|${pattern.name}|$startedAt|${eventIds.firstOrNull().orEmpty()}|${playbackSessionIds.firstOrNull().orEmpty()}"
+        val rawId =
+            "$canonicalAnimeKey|${pattern.name}|$startedAt|${eventIds.firstOrNull().orEmpty()}|" +
+                "${playbackSessionIds.firstOrNull().orEmpty()}"
         return ReconstructedBehaviouralSequence(
             sequenceId = "seq:${YtieContentRef.sha256(rawId).take(24)}",
             canonicalAnimeKey = canonicalAnimeKey,

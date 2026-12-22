@@ -76,7 +76,10 @@ class AniZipEpisodeServiceTest {
         assertEquals("api.ani.zip", request.url.host)
         assertEquals("/v1/episodes", request.url.encodedPath)
         assertEquals("527", request.url.queryParameter("anilist_id"))
-        assertFalse(request.url.encodedPath.contains("mappings"), "Must never request /mappings when querying episode metadata")
+        assertFalse(
+            request.url.encodedPath.contains("mappings"),
+            "Must never request /mappings when querying episode metadata",
+        )
     }
 
     @Test
@@ -139,9 +142,18 @@ class AniZipEpisodeServiceTest {
         assertFalse(parsedData.episodes.containsKey("3"), "Missing record for episode 3 must remain absent")
 
         val sourceEpisodes = listOf(
-            SEpisode.create().apply { episode_number = 1f; name = "Episode 1" },
-            SEpisode.create().apply { episode_number = 2f; name = "Episode 2" },
-            SEpisode.create().apply { episode_number = 4f; name = "Episode 4" },
+            SEpisode.create().apply {
+                episode_number = 1f
+                name = "Episode 1"
+            },
+            SEpisode.create().apply {
+                episode_number = 2f
+                name = "Episode 2"
+            },
+            SEpisode.create().apply {
+                episode_number = 4f
+                name = "Episode 4"
+            },
         )
 
         val enriched = service.enrichEpisodes(sourceEpisodes, parsedData)

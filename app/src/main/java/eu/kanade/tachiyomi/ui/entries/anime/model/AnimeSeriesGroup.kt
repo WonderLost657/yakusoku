@@ -37,8 +37,13 @@ data class AnimeSeriesGroup(
 ) : Serializable {
 
     val seasonCountLabel: String
-        get() = if (confidence == GroupingConfidence.TITLE_INFERRED) "${installments.size} Catalog Entries"
-        else "${installments.map { it.seasonNumber ?: it.id }.distinct().size} ${if (isComplete) "Seasons" else "Known Seasons"}"
+        get() = if (confidence == GroupingConfidence.TITLE_INFERRED) {
+            "${installments.size} Catalog Entries"
+        } else {
+            "${installments.map {
+                it.seasonNumber ?: it.id
+            }.distinct().size} ${if (isComplete) "Seasons" else "Known Seasons"}"
+        }
 
     val defaultInstallment: AnimeSeriesInstallment?
         get() = installments.firstOrNull { it.id == defaultInstallmentId }
@@ -95,10 +100,10 @@ enum class GroupingConfidence {
     TITLE_INFERRED,
     HIGH,
     MEDIUM,
-    LOW;
+    LOW,
+    ;
 
     val isHigh: Boolean get() = this == HIGH || this == VERIFIED
     val isMedium: Boolean get() = this == MEDIUM || this == TITLE_INFERRED
     val isLow: Boolean get() = this == LOW
 }
-

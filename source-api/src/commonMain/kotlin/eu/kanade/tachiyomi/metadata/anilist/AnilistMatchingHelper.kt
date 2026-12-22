@@ -69,13 +69,19 @@ object AnilistMatchingHelper {
         Regex("""(?i)\b([1-9]\d*)(?:st|nd|rd|th)\s+cour"""),
         Regex("""(?i)\bpart\s*([1-9]\d*)\b"""),
         // Roman numerals II..IX at word boundary
-        Regex("""(?i)\b(II|III|IV|V|VI|VII|VIII|IX)\b""")
+        Regex("""(?i)\b(II|III|IV|V|VI|VII|VIII|IX)\b"""),
     )
 
     /** Roman numeral → int for season ordinal detection. */
     private val ROMAN = mapOf(
-        "II" to 2, "III" to 3, "IV" to 4, "V" to 5,
-        "VI" to 6, "VII" to 7, "VIII" to 8, "IX" to 9
+        "II" to 2,
+        "III" to 3,
+        "IV" to 4,
+        "V" to 5,
+        "VI" to 6,
+        "VII" to 7,
+        "VIII" to 8,
+        "IX" to 9,
     )
 
     // ── Confidence weights ────────────────────────────────────────────────────
@@ -90,9 +96,9 @@ object AnilistMatchingHelper {
     // These thresholds govern auto‑accept and ambiguous handling.
     // Values are tuned to prefer high‑confidence exact matches while avoiding
     // premature auto‑selection on borderline cases.
-    private const val THRESHOLD_AUTO = 0.85f          // confidence required for unconditional auto‑accept
-    private const val THRESHOLD_GAP = 0.70f           // minimum confidence for candidate to be considered
-    private const val THRESHOLD_GAP_DELTA = 0.15f    // confidence must exceed the next best by at least this margin
+    private const val THRESHOLD_AUTO = 0.85f // confidence required for unconditional auto‑accept
+    private const val THRESHOLD_GAP = 0.70f // minimum confidence for candidate to be considered
+    private const val THRESHOLD_GAP_DELTA = 0.15f // confidence must exceed the next best by at least this margin
     private const val THRESHOLD_AMBIGUOUS_MIN = 0.40f // lowest confidence to keep a candidate in the list
 
     /**
@@ -103,7 +109,9 @@ object AnilistMatchingHelper {
         // Single high‑confidence hit
         if (best.confidence >= THRESHOLD_AUTO && second == null) return true
         // Best clearly ahead of the pack
-        if (best.confidence >= THRESHOLD_GAP && (second == null || best.confidence - second.confidence >= THRESHOLD_GAP_DELTA)) {
+        if (best.confidence >= THRESHOLD_GAP &&
+            (second == null || best.confidence - second.confidence >= THRESHOLD_GAP_DELTA)
+        ) {
             return true
         }
         return false
@@ -269,7 +277,13 @@ object AnilistMatchingHelper {
     private fun computeFormatScore(queryLower: String, candidate: AnilistMedia): Float {
         val expectedFormat = inferQueryFormat(queryLower) ?: return 0.5f
         val candidateFormat = candidate.format?.uppercase() ?: return 0.5f
-        return if (candidateFormat == expectedFormat || isCompatibleFormat(expectedFormat, candidateFormat)) 1.0f else 0.0f
+        return if (candidateFormat == expectedFormat ||
+            isCompatibleFormat(expectedFormat, candidateFormat)
+        ) {
+            1.0f
+        } else {
+            0.0f
+        }
     }
 
     /**
@@ -308,7 +322,8 @@ object AnilistMatchingHelper {
         val queryOrdinal = extractSeasonOrdinal(queryLower) ?: extractSeasonOrdinal(normalizedQuery) ?: return 0.5f
         for (title in candidate.allTitles()) {
             val normTitle = normalizeTitle(title)
-            val candidateOrdinal = extractSeasonOrdinal(title.lowercase()) ?: extractSeasonOrdinal(normTitle) ?: continue
+            val candidateOrdinal =
+                extractSeasonOrdinal(title.lowercase()) ?: extractSeasonOrdinal(normTitle) ?: continue
             return if (candidateOrdinal == queryOrdinal) 1.0f else 0.0f
         }
         return 0.2f

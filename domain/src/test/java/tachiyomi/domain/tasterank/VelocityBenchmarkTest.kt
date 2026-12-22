@@ -11,7 +11,14 @@ import tachiyomi.domain.tastefusion.service.readingProfile
 import tachiyomi.domain.tastefusion.service.withTransfer
 import tachiyomi.domain.tasterank.model.EligibilityDecision
 import tachiyomi.domain.tasterank.model.TasteRankRequest
-import tachiyomi.domain.tasterank.service.*
+import tachiyomi.domain.tasterank.service.HierarchicalTaxonomyDeduplicator
+import tachiyomi.domain.tasterank.service.MultiChannelCandidateRetriever
+import tachiyomi.domain.tasterank.service.ReadingCatalogCandidate
+import tachiyomi.domain.tasterank.service.TasteRankEngine
+import tachiyomi.domain.tasterank.service.TasteRankReranker
+import tachiyomi.domain.tasterank.service.TasteRankStatisticalScorer
+import tachiyomi.domain.tasterank.service.rankReadingCatalog
+import tachiyomi.domain.tasterank.service.toReadingCandidateInput
 import tachiyomi.domain.viewingintelligence.ViewingActivity
 import tachiyomi.domain.viewingintelligence.ViewingDateRange
 import tachiyomi.domain.viewingintelligence.editionCoverage
@@ -53,7 +60,9 @@ class VelocityBenchmarkTest {
             check(result == expected)
         }
         fun LongArray.median() = sorted().let { (it[19] + it[20]) / 2 }
-        println("V1 $name $cold ${wall.median()} ${wall.sorted()[37]} ${thread.median()} ${bytes.median()} ${gc() - before} $expected")
+        println(
+            "V1 $name $cold ${wall.median()} ${wall.sorted()[37]} ${thread.median()} ${bytes.median()} ${gc() - before} $expected",
+        )
     }
 
     @Test fun localCompute() {
@@ -86,7 +95,15 @@ class VelocityBenchmarkTest {
         }
         probe("validation") { batch.count { it.validate().isSuccess }.also { check(it == batch.size) } }
         val events = List(1000) {
-            ReadingObservation("manga:${it % 100}", 1, "s$it", ReadingKind.ENGAGED, now - it, 1, features = listOf("genre.action"))
+            ReadingObservation(
+                "manga:${it % 100}",
+                1,
+                "s$it",
+                ReadingKind.ENGAGED,
+                now - it,
+                1,
+                features = listOf("genre.action"),
+            )
         }
         val choices = mapOf("genre.drama" to "PREFERRED")
         val sense = BehaviourSenseEngine()
@@ -94,7 +111,9 @@ class VelocityBenchmarkTest {
         val profile = readingProfile(events, choices, emptyMap(), now)
         probe("fusion") { readingProfile(events, choices, emptyMap(), now).featurePreferences.size }
         val retained = events.filterNot { it.work == "manga:0" }
-        probe("correct") { readingProfile(retained, choices, mapOf("genre.action" to "$now"), now).featurePreferences.size }
+        probe("correct") {
+            readingProfile(retained, choices, mapOf("genre.action" to "$now"), now).featurePreferences.size
+        }
         val target = readingProfile(emptyList(), emptyMap(), emptyMap(), now)
         probe("transfer") { target.withTransfer(profile, choices).shared.size.also { check(it == 1) } }
         val engine = TasteRankEngine()
@@ -105,8 +124,12 @@ class VelocityBenchmarkTest {
         for (n in listOf(100, 240, 500, 1000, 5000)) {
             val catalog = (1..n).map {
                 ReadingCatalogCandidate(
-                    "m$it", it, "Volume $it", listOf(if (it % 3 == 0) "Action" else "Drama", "Fantasy"),
-                    averageScore = 50 + it % 45, isInLibrary = it % 10 == 0,
+                    "m$it",
+                    it,
+                    "Volume $it",
+                    listOf(if (it % 3 == 0) "Action" else "Drama", "Fantasy"),
+                    averageScore = 50 + it % 45,
+                    isInLibrary = it % 10 == 0,
                 )
             }
             val pool = catalog.map { it.toReadingCandidateInput(nowUtcMs = now) }
@@ -120,14 +143,26 @@ class VelocityBenchmarkTest {
             probe("dedup$n") { retriever.deduplicatePreservingInstallments(duplicates).size.also { check(it == n) } }
             probe("retrieve$n") { retriever.retrieve(pool, profile, request).candidates.size }
             fun scores() = pool.map { it to scorer.score(it, profile, request, emptyMap(), emptySet()) }
-            probe("score$n") { scores().count { it.second.eligibility == EligibilityDecision.ELIGIBLE }.also { check(it == n * 9 / 10) } }
+            probe("score$n") {
+                scores().count {
+                    it.second.eligibility == EligibilityDecision.ELIGIBLE
+                }.also { check(it == n * 9 / 10) }
+            }
             val eligible = scores().filter { it.second.eligibility == EligibilityDecision.ELIGIBLE }
             probe("mmr$n") { reranker.rerank(eligible, request).size.also { check(it == 20) } }
             val reference = engine.rank(pool, profile, request).ranked.map { it.candidate.content.candidateId }
             check(engine.rankReadingCatalog(catalog, profile, 20, now) == engine.rank(pool, profile, request))
             check(reference.distinct().size == 20)
-            probe("rank$n") { engine.rank(pool, profile, request).ranked.map { it.candidate.content.candidateId }.also { check(it == reference) }.hashCode() }
-            probe("catalog$n") { engine.rankReadingCatalog(catalog, profile, 20, now).ranked.map { it.candidate.content.candidateId }.also { check(it == reference) }.hashCode() }
+            probe("rank$n") {
+                engine.rank(pool, profile, request).ranked.map {
+                    it.candidate.content.candidateId
+                }.also { check(it == reference) }.hashCode()
+            }
+            probe("catalog$n") {
+                engine.rankReadingCatalog(catalog, profile, 20, now).ranked.map {
+                    it.candidate.content.candidateId
+                }.also { check(it == reference) }.hashCode()
+            }
         }
     }
 
@@ -151,8 +186,15 @@ class VelocityBenchmarkTest {
                 labels.sumOf { extractor.extractFromStructuredGenres(it, "fixture").size }
             }
             val rows = List(n) {
-                ReadingObservation("manga:${it % 4}", 1, "s$it", ReadingKind.ENGAGED, now - it, 1,
-                    features = listOf("genre.action", "genre.action", "genre.drama"))
+                ReadingObservation(
+                    "manga:${it % 4}",
+                    1,
+                    "s$it",
+                    ReadingKind.ENGAGED,
+                    now - it,
+                    1,
+                    features = listOf("genre.action", "genre.action", "genre.drama"),
+                )
             }
             val mixed = (rows + rows.take(n / 2)).reversed()
             probe("duplicates$n") { engine.readingLedger(mixed, now).evidences.size }

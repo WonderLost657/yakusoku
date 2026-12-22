@@ -322,9 +322,15 @@ internal data class CatalogueFilter(
 internal class MangaExploreModel(
     private val repository: MangaCatalogRepository = MangaCatalogRepository.SHARED_INSTANCE,
     private val readingStoreProvider: () -> ReadingStore? = { runCatching { Injekt.get<ReadingStore>() }.getOrNull() },
-    private val basePreferencesProvider: () -> BasePreferences? = { runCatching { Injekt.get<BasePreferences>() }.getOrNull() },
-    private val getLibraryMangaProvider: () -> GetLibraryManga? = { runCatching { Injekt.get<GetLibraryManga>() }.getOrNull() },
-    private val sourcePreferencesProvider: () -> SourcePreferences? = { runCatching { Injekt.get<SourcePreferences>() }.getOrNull() },
+    private val basePreferencesProvider: () -> BasePreferences? = {
+        runCatching { Injekt.get<BasePreferences>() }.getOrNull()
+    },
+    private val getLibraryMangaProvider: () -> GetLibraryManga? = {
+        runCatching { Injekt.get<GetLibraryManga>() }.getOrNull()
+    },
+    private val sourcePreferencesProvider: () -> SourcePreferences? = {
+        runCatching { Injekt.get<SourcePreferences>() }.getOrNull()
+    },
 ) : ScreenModel {
     var filter by mutableStateOf<CatalogueFilter?>(null)
         private set
@@ -394,7 +400,13 @@ internal class MangaExploreModel(
                         if (query.isEmpty()) {
                             repository.getSectionPage(category, region, genre, page)
                         } else {
-                            val sort = if (category == MangaExploreCategory.FOR_YOU) listOf("SEARCH_MATCH") else category.apiSort
+                            val sort = if (category ==
+                                MangaExploreCategory.FOR_YOU
+                            ) {
+                                listOf("SEARCH_MATCH")
+                            } else {
+                                category.apiSort
+                            }
                             repository.searchCatalogue(query, region, genre, category.apiStatus, page, sort = sort)
                         }
                     }
@@ -581,15 +593,22 @@ private fun CatalogueResults(
                         limit = 6,
                     )
                 }
-                val recommendationItems = remember(usePersonalized, model.tasteMatches, fallbackPicks, spotlightItem, showPersonalizedReasons) {
-                    when {
-                        usePersonalized -> {
-                            val filtered = model.tasteMatches.filterNot { it.id == spotlightItem?.id }.take(6)
-                            if (showPersonalizedReasons) filtered else filtered.map { it.copy(explanation = null) }
+                val recommendationItems =
+                    remember(
+                        usePersonalized,
+                        model.tasteMatches,
+                        fallbackPicks,
+                        spotlightItem,
+                        showPersonalizedReasons,
+                    ) {
+                        when {
+                            usePersonalized -> {
+                                val filtered = model.tasteMatches.filterNot { it.id == spotlightItem?.id }.take(6)
+                                if (showPersonalizedReasons) filtered else filtered.map { it.copy(explanation = null) }
+                            }
+                            else -> fallbackPicks
                         }
-                        else -> fallbackPicks
                     }
-                }
                 val orderedEditorialItems = remember(spotlightItem, recommendationItems, allItems) {
                     (listOfNotNull(spotlightItem) + recommendationItems + allItems).distinctBy { it.id }
                 }

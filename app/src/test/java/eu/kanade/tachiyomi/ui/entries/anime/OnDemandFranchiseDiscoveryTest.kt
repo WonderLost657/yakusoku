@@ -92,10 +92,12 @@ class OnDemandFranchiseDiscoveryTest {
     fun `opening Classroom of the Elite triggers discovery only for that franchise`() = runTest {
         val cote1 = media(98659, "Classroom of the Elite", year = 2017)
         val cote2 = media(145545, "Classroom of the Elite II", english = "Classroom of the Elite Season 2", year = 2022)
-        val cote3 = media(146066, "Classroom of the Elite III", english = "Classroom of the Elite Season 3", year = 2024)
+        val cote3 =
+            media(146066, "Classroom of the Elite III", english = "Classroom of the Elite Season 3", year = 2024)
 
         val service = mockk<AnilistMetadataService>()
-        coEvery { service.searchAnime("Classroom of the Elite", page = 1, perPage = 30) } returns listOf(cote1, cote2, cote3)
+        coEvery { service.searchAnime("Classroom of the Elite", page = 1, perPage = 30) } returns
+            listOf(cote1, cote2, cote3)
 
         val graph = TitleBasedFranchiseEngine.discoverFranchiseGraph(
             seedAnilistId = 98659,
@@ -106,7 +108,9 @@ class OnDemandFranchiseDiscoveryTest {
         assertEquals("title:classroom of the elite", graph.franchiseId)
         assertEquals(listOf(98659, 145545, 146066), graph.canonSeasons.map { it.anilistId })
         // Verify unrelated anime (e.g. Bleach, Naruto) were never queried
-        coVerify(exactly = 0) { service.searchAnime(match { it.contains("Bleach") || it.contains("Naruto") }, any(), any()) }
+        coVerify(exactly = 0) {
+            service.searchAnime(match { it.contains("Bleach") || it.contains("Naruto") }, any(), any())
+        }
     }
 
     // 2. Opening an unrelated anime does not reuse Classroom of the Elite result
@@ -152,7 +156,8 @@ class OnDemandFranchiseDiscoveryTest {
         val cote3 = media(146066, "Classroom of the Elite Season 3", year = 2024)
 
         val service = mockk<AnilistMetadataService>()
-        coEvery { service.searchAnime("Classroom of the Elite", page = 1, perPage = 30) } returns listOf(cote1, cote2, cote3)
+        coEvery { service.searchAnime("Classroom of the Elite", page = 1, perPage = 30) } returns
+            listOf(cote1, cote2, cote3)
 
         // User selected Season 2 (seed: 145545)
         val graph = TitleBasedFranchiseEngine.discoverFranchiseGraph(
@@ -276,8 +281,16 @@ class OnDemandFranchiseDiscoveryTest {
         val s2p1 = media(116793, "That Time I Got Reincarnated as a Slime Season 2 Part 1", year = 2021, month = 1)
         val s2p2 = media(132316, "That Time I Got Reincarnated as a Slime Season 2 Part 2", year = 2021, month = 7)
 
-        val parsed1 = TitleBasedFranchiseEngine.parseInstallment(s2p1, listOf("That Time I Got Reincarnated as a Slime"), "Slime")
-        val parsed2 = TitleBasedFranchiseEngine.parseInstallment(s2p2, listOf("That Time I Got Reincarnated as a Slime"), "Slime")
+        val parsed1 = TitleBasedFranchiseEngine.parseInstallment(
+            s2p1,
+            listOf("That Time I Got Reincarnated as a Slime"),
+            "Slime",
+        )
+        val parsed2 = TitleBasedFranchiseEngine.parseInstallment(
+            s2p2,
+            listOf("That Time I Got Reincarnated as a Slime"),
+            "Slime",
+        )
 
         assertEquals(1, parsed1.part)
         assertEquals(2, parsed2.part)
@@ -288,7 +301,8 @@ class OnDemandFranchiseDiscoveryTest {
     @Test
     fun `movies and specials remain separate from TV seasons`() {
         val tv1 = media(8001, "Demon Slayer: Kimetsu no Yaiba", format = "TV", year = 2019)
-        val movie = media(8002, "Demon Slayer: Kimetsu no Yaiba - The Movie: Mugen Train", format = "MOVIE", year = 2020)
+        val movie =
+            media(8002, "Demon Slayer: Kimetsu no Yaiba - The Movie: Mugen Train", format = "MOVIE", year = 2020)
         val tv2 = media(8003, "Demon Slayer: Kimetsu no Yaiba Entertainment District Arc", format = "TV", year = 2021)
 
         val graph = TitleBasedFranchiseEngine.buildFranchiseGraph(8001, tv1, listOf(tv1, movie, tv2))

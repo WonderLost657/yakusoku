@@ -430,7 +430,8 @@ open class AnilistMetadataService(
         page: Int = 1,
         perPage: Int = 20,
     ): Boolean {
-        val cacheKey = mangaSearchCacheKey(query, genre, status, countryOfOrigin, includeNovels, includeAdult, page, perPage)
+        val cacheKey =
+            mangaSearchCacheKey(query, genre, status, countryOfOrigin, includeNovels, includeAdult, page, perPage)
         return mangaSearchCache["$cacheKey:SEARCH_MATCH"] != null
     }
 
@@ -478,8 +479,16 @@ open class AnilistMetadataService(
         val normGenre = genre?.trim()?.takeIf { it.isNotEmpty() }
         val normStatus = status?.trim()?.uppercase()?.takeIf { it.isNotEmpty() }
         val normCountry = countryOfOrigin?.trim()?.uppercase()?.takeIf { it.isNotEmpty() }
-        val cacheKey = "manga:explore:${sort.joinToString(",")}:$normGenre:$normStatus:$normCountry:$includeNovels:$includeAdult:$page:$perPage"
-        mangaCuratedCache[cacheKey]?.let { (time, items) -> if (System.currentTimeMillis() - time < 900_000) return items }
+        val cacheKey = "manga:explore:${sort.joinToString(
+            ",",
+        )}:$normGenre:$normStatus:$normCountry:$includeNovels:$includeAdult:$page:$perPage"
+        mangaCuratedCache[cacheKey]?.let { (time, items) ->
+            if (System.currentTimeMillis() - time <
+                900_000
+            ) {
+                return items
+            }
+        }
 
         val variables = buildJsonObject {
             put("sort", kotlinx.serialization.json.JsonArray(sort.map { JsonPrimitive(it) }))
@@ -519,8 +528,26 @@ open class AnilistMetadataService(
         val normGenre = genre?.trim()?.takeIf { it.isNotEmpty() }
         val normStatus = status?.trim()?.uppercase()?.takeIf { it.isNotEmpty() }
         val normCountry = countryOfOrigin?.trim()?.uppercase()?.takeIf { it.isNotEmpty() }
-        val cacheKey = mangaSearchCacheKey(cleanQuery, normGenre, normStatus, normCountry, includeNovels, includeAdult, page, perPage) + ":" + sort.joinToString(",")
-        mangaSearchCache[cacheKey]?.let { (time, items) -> if (System.currentTimeMillis() - time < 900_000) return items }
+        val cacheKey =
+            mangaSearchCacheKey(
+                cleanQuery,
+                normGenre,
+                normStatus,
+                normCountry,
+                includeNovels,
+                includeAdult,
+                page,
+                perPage,
+            ) +
+                ":" +
+                sort.joinToString(",")
+        mangaSearchCache[cacheKey]?.let { (time, items) ->
+            if (System.currentTimeMillis() - time <
+                900_000
+            ) {
+                return items
+            }
+        }
 
         val variables = buildJsonObject {
             put("sort", kotlinx.serialization.json.JsonArray(sort.map { JsonPrimitive(it) }))
@@ -609,7 +636,9 @@ open class AnilistMetadataService(
         if (!pageResponse.errors.isNullOrEmpty()) {
             throw AnilistGraphQLException(pageResponse.errors)
         }
-        return pageResponse.data?.Page?.media.orEmpty().filter { it.type == "MANGA" && it.isAdult != null }.map { it.toDomain() }
+        return pageResponse.data?.Page?.media.orEmpty().filter {
+            it.type == "MANGA" && it.isAdult != null
+        }.map { it.toDomain() }
     }
 
     private suspend fun executeMediaQuery(

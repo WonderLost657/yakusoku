@@ -78,7 +78,10 @@ class NetworkToLocalAnimeTest {
             source = 1L,
         ).withAnilistId(5678)
 
-        coEvery { animeRepository.getAnimeByUrlAndSourceId(incomingNetworkAnime.url, incomingNetworkAnime.source) } returns existingLocal
+        coEvery {
+            animeRepository.getAnimeByUrlAndSourceId(incomingNetworkAnime.url, incomingNetworkAnime.source)
+        } returns
+            existingLocal
 
         org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException::class.java) {
             kotlinx.coroutines.runBlocking { networkToLocalAnime.await(incomingNetworkAnime) }
@@ -102,7 +105,10 @@ class NetworkToLocalAnimeTest {
             source = 1L,
         ).withAnilistId(4321)
 
-        coEvery { animeRepository.getAnimeByUrlAndSourceId(incomingNetworkAnime.url, incomingNetworkAnime.source) } returns existingLocalWithoutId
+        coEvery {
+            animeRepository.getAnimeByUrlAndSourceId(incomingNetworkAnime.url, incomingNetworkAnime.source)
+        } returns
+            existingLocalWithoutId
         coEvery { animeRepository.updateAnime(any()) } returns true
 
         val result = networkToLocalAnime.await(incomingNetworkAnime)
@@ -130,7 +136,10 @@ class NetworkToLocalAnimeTest {
             source = 1L,
         ).withAnilistId(8888)
 
-        coEvery { animeRepository.getAnimeByUrlAndSourceId(incomingNetworkAnime.url, incomingNetworkAnime.source) } returns existingLocalWithoutId
+        coEvery {
+            animeRepository.getAnimeByUrlAndSourceId(incomingNetworkAnime.url, incomingNetworkAnime.source)
+        } returns
+            existingLocalWithoutId
         coEvery { animeRepository.updateAnime(any()) } returns false // DB write failed
 
         val result = networkToLocalAnime.await(incomingNetworkAnime)

@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.ui.entries.anime
 
-
 import android.content.Context
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
@@ -40,18 +39,20 @@ import eu.kanade.tachiyomi.data.download.anime.AnimeDownloadManager
 import eu.kanade.tachiyomi.data.torrent.service.TorrentServerService
 import eu.kanade.tachiyomi.data.track.EnhancedAnimeTracker
 import eu.kanade.tachiyomi.data.track.TrackerManager
+import eu.kanade.tachiyomi.data.track.anilist.Anilist
+import eu.kanade.tachiyomi.data.track.anilist.AnilistTrackMutationResult
+import eu.kanade.tachiyomi.data.track.anilist.AnilistTrackRefreshResult
+import eu.kanade.tachiyomi.extension.anime.AnimeExtensionManager
 import eu.kanade.tachiyomi.extension.anime.model.AnimeExtension
+import eu.kanade.tachiyomi.extension.anime.util.AnimeExtensionLoader
+import eu.kanade.tachiyomi.metadata.anilist.AnilistMedia
+import eu.kanade.tachiyomi.metadata.anilist.AnilistMetadataService
+import eu.kanade.tachiyomi.metadata.anilist.withAnilistId
+import eu.kanade.tachiyomi.source.anime.isLocalOrStub
 import eu.kanade.tachiyomi.source.anime.isSourceForTorrents
 import eu.kanade.tachiyomi.ui.entries.anime.track.AnimeTrackItem
 import eu.kanade.tachiyomi.ui.player.settings.GesturePreferences
 import eu.kanade.tachiyomi.ui.player.settings.PlayerPreferences
-import eu.kanade.tachiyomi.data.track.anilist.Anilist
-import eu.kanade.tachiyomi.data.track.anilist.AnilistTrackMutationResult
-import eu.kanade.tachiyomi.data.track.anilist.AnilistTrackRefreshResult
-import eu.kanade.tachiyomi.metadata.anilist.AnilistMedia
-import eu.kanade.tachiyomi.metadata.anilist.AnilistMetadataService
-import eu.kanade.tachiyomi.metadata.anilist.withAnilistId
-import tachiyomi.domain.entries.anime.model.withAnilistId
 import eu.kanade.tachiyomi.util.AniChartApi
 import eu.kanade.tachiyomi.util.episode.getNextUnseen
 import eu.kanade.tachiyomi.util.removeCovers
@@ -59,15 +60,14 @@ import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
@@ -79,6 +79,11 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonPrimitive
 import logcat.LogPriority
 import mihon.domain.source.interactor.UpdateAnimeFromRemote
 import tachiyomi.core.common.i18n.stringResource
@@ -98,9 +103,11 @@ import tachiyomi.domain.entries.anime.interactor.GetRelatedAnime
 import tachiyomi.domain.entries.anime.interactor.SetAnimeEpisodeFlags
 import tachiyomi.domain.entries.anime.interactor.SetAnimeSeasonFlags
 import tachiyomi.domain.entries.anime.model.Anime
-import tachiyomi.domain.entries.anime.model.AnimeUpdate
 import tachiyomi.domain.entries.anime.model.AnimeRelationGroup
+import tachiyomi.domain.entries.anime.model.AnimeUpdate
 import tachiyomi.domain.entries.anime.model.NoSeasonsException
+import tachiyomi.domain.entries.anime.model.getAnilistId
+import tachiyomi.domain.entries.anime.model.withAnilistId
 import tachiyomi.domain.entries.anime.repository.AnimeRepository
 import tachiyomi.domain.entries.applyFilter
 import tachiyomi.domain.items.episode.interactor.GetEpisodesByAnimeId
@@ -116,24 +123,16 @@ import tachiyomi.domain.items.season.service.getSeasonSortComparator
 import tachiyomi.domain.items.season.service.seasonSortAlphabetically
 import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.domain.source.anime.service.AnimeSourceManager
-import tachiyomi.domain.entries.anime.model.getAnilistId
 import tachiyomi.domain.track.anime.interactor.GetAnimeTracks
 import tachiyomi.domain.track.anime.interactor.InsertAnimeTrack
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
+import tachiyomi.source.local.entries.anime.LocalAnimeSource
 import tachiyomi.source.local.entries.anime.isLocal
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import java.util.Calendar
-import eu.kanade.tachiyomi.extension.anime.AnimeExtensionManager
-import eu.kanade.tachiyomi.extension.anime.util.AnimeExtensionLoader
-import eu.kanade.tachiyomi.source.anime.isLocalOrStub
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.jsonPrimitive
-import tachiyomi.source.local.entries.anime.LocalAnimeSource
 import kotlin.math.floor
-import kotlinx.coroutines.flow.MutableStateFlow
 
 class AnimeScreenModel(
     private val context: Context,
@@ -267,7 +266,6 @@ class AnimeScreenModel(
                     }
                 }
         }
-
 
         screenModelScope.launch(ioDispatcher) {
             val anime = getAnimeAndEpisodesAndSeasons.awaitAnime(animeId)
@@ -420,7 +418,8 @@ class AnimeScreenModel(
                     updateSuccessState { success ->
                         success.copy(
                             availableExtensionSources = sources,
-                            selectedSourceId = if (currentSelectedStillValid) success.selectedSourceId else existingFallbackId,
+                            selectedSourceId =
+                            if (currentSelectedStillValid) success.selectedSourceId else existingFallbackId,
                         )
                     }
                     startAdaptiveSourceSelection(
@@ -438,7 +437,8 @@ class AnimeScreenModel(
                         )
                     }
                     val state = successState ?: return@collectLatest
-                    val needsProviderSync = existingFallbackId != null && existingFallbackId != state.anime.source &&
+                    val needsProviderSync = existingFallbackId != null &&
+                        existingFallbackId != state.anime.source &&
                         state.anime.memo.containsKey("yakusoku.provider_url_$existingFallbackId") &&
                         state.episodes.none { it.episode.playbackSourceId(state.anime.source) == existingFallbackId }
                     if (existingFallbackId != null && (state.episodes.isEmpty() || needsProviderSync)) {
@@ -466,8 +466,10 @@ class AnimeScreenModel(
     private var adaptiveSourceJob: Job? = null
     private var observeSourcesJob: Job? = null
     private var sourceOperation = 0L
+
     @Volatile
     private var manualSelectionLocked = false
+
     @Volatile
     private var lastAdaptiveSelectionKey: Set<Long>? = null
     private val sourceMemoMutex = Mutex()
@@ -533,7 +535,12 @@ class AnimeScreenModel(
             ?: sourceManager.get(sourceId)
             ?: run {
                 updateSuccessState {
-                    it.copy(isEpisodesLoading = false, providerCandidates = null, matchingStatus = MatchingStatus.Failed, episodesError = "Source unavailable.")
+                    it.copy(
+                        isEpisodesLoading = false,
+                        providerCandidates = null,
+                        matchingStatus = MatchingStatus.Failed,
+                        episodesError = "Source unavailable.",
+                    )
                 }
                 return
             }
@@ -582,7 +589,9 @@ class AnimeScreenModel(
                         withContext(ioDispatcher) {
                             selectedSource.getSearchAnime(1, anime.title, selectedSource.getFilterList()).animes
                         }
-                    } else emptyList()
+                    } else {
+                        emptyList()
+                    }
 
                     coroutineContext.ensureActive()
 
@@ -612,7 +621,9 @@ class AnimeScreenModel(
                         updateSourceOperation(operation) {
                             it.copy(
                                 isEpisodesLoading = false,
-                                episodesError = "No unambiguous provider identity found for ${anime.title}. Matching failed safely.",
+                                episodesError =
+                                "No unambiguous provider identity found for ${anime.title}. Matching failed " +
+                                    "safely.",
                                 matchingStatus = MatchingStatus.Failed,
                             )
                         }
@@ -693,7 +704,8 @@ class AnimeScreenModel(
                 coroutineContext.ensureActive()
                 if (manualSelectionLocked || !isCurrentSourceOperation(operation)) return@launch
 
-                val enabledLanguages = runCatching { sourcePreferences.enabledLanguages().get() }.getOrDefault(emptySet())
+                val enabledLanguages =
+                    runCatching { sourcePreferences.enabledLanguages().get() }.getOrDefault(emptySet())
                 val showNsfw = runCatching { sourcePreferences.showNsfwSource().get() }.getOrDefault(true)
                 val ranked = AdaptiveSourceSelector.rankCandidates(
                     installedExtensions = installed,
@@ -706,7 +718,10 @@ class AnimeScreenModel(
                 val currentAnime = runCatching {
                     getAnimeAndEpisodesAndSeasons.awaitAnime(anime.id)
                 }.getOrDefault(anime)
-                if (getSavedSelectedSourceId(currentAnime) != null || manualSelectionLocked || !isCurrentSourceOperation(operation)) {
+                if (getSavedSelectedSourceId(currentAnime) != null ||
+                    manualSelectionLocked ||
+                    !isCurrentSourceOperation(operation)
+                ) {
                     return@launch
                 }
 
@@ -864,9 +879,11 @@ class AnimeScreenModel(
             return
         }
         val needsSync = state.episodes.isEmpty() ||
-            (fallbackSourceId != state.anime.source &&
-                anime.memo.containsKey("yakusoku.provider_url_$fallbackSourceId") &&
-                state.episodes.none { it.episode.playbackSourceId(state.anime.source) == fallbackSourceId })
+            (
+                fallbackSourceId != state.anime.source &&
+                    anime.memo.containsKey("yakusoku.provider_url_$fallbackSourceId") &&
+                    state.episodes.none { it.episode.playbackSourceId(state.anime.source) == fallbackSourceId }
+                )
         if (needsSync) {
             applySelectedSource(
                 sourceId = fallbackSourceId,
@@ -923,7 +940,8 @@ class AnimeScreenModel(
     private suspend fun saveSelectedSourceId(anime: Anime, sourceId: Long?) {
         val currentMemoMap = anime.memo.toMutableMap()
         if (sourceId != null) {
-            currentMemoMap["yakusoku.selected_source_id"] = kotlinx.serialization.json.JsonPrimitive(sourceId.toString())
+            currentMemoMap["yakusoku.selected_source_id"] =
+                kotlinx.serialization.json.JsonPrimitive(sourceId.toString())
         } else {
             currentMemoMap.remove("yakusoku.selected_source_id")
         }
@@ -938,7 +956,6 @@ class AnimeScreenModel(
             }
         }
     }
-
 
     fun fetchAllFromSource(manualFetch: Boolean = true) {
         val state = successState ?: return
@@ -987,7 +1004,6 @@ class AnimeScreenModel(
                             manualFetch = manualFetch,
                         )
                             .getOrThrow()
-
                     }
                     FetchType.Seasons -> {
                         val update = updateAnimeFromRemote.awaitSeasonsUpdate(
@@ -2132,7 +2148,6 @@ class AnimeScreenModel(
         }
     }
 
-
     private var anilistTrackingJob: Job? = null
     private var anilistTrackingRequestId: Long = 0L
 
@@ -2168,7 +2183,9 @@ class AnimeScreenModel(
             )
             if (requestId == anilistTrackingRequestId && successState?.anime?.id == targetAnime.id) {
                 updateSuccessState { currentState ->
-                    if (result is AnilistTrackRefreshResult.Error && currentState.anilistTrackingState is AnilistTrackRefreshResult.Tracked) {
+                    if (result is AnilistTrackRefreshResult.Error &&
+                        currentState.anilistTrackingState is AnilistTrackRefreshResult.Tracked
+                    ) {
                         currentState
                     } else {
                         currentState.copy(anilistTrackingState = result)

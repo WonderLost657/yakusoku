@@ -180,12 +180,16 @@ class PlayerViewModel @JvmOverloads constructor(
 ) : ViewModel() {
 
     private val streamSelectionMemory = StreamSelectionMemory(playerPreferences)
+
     @Volatile
     private var ytiePlaybackSessionId: String? = null
+
     @Volatile
     private var ytieSeekOriginMs: Long? = null
+
     @Volatile
     private var ytieMediaLoadedSent: Boolean = false
+
     @Volatile
     private var ytiePlaybackStartedSent: Boolean = false
 
@@ -1182,7 +1186,6 @@ class PlayerViewModel @JvmOverloads constructor(
             field = value
         }
 
-
     private fun filterEpisodeList(episodes: List<Episode>): List<Episode> {
         val anime = currentAnime.value ?: return episodes
         val selectedEpisode = episodes.find { it.id == episodeId }
@@ -1497,7 +1500,6 @@ class PlayerViewModel @JvmOverloads constructor(
                                     AYMR.strings.no_available_videos,
                                 )
                             }
-
                         }
                     }
                 }
@@ -1613,7 +1615,10 @@ class PlayerViewModel @JvmOverloads constructor(
     }
 
     private suspend fun loadVideo(
-        source: AnimeSource?, video: Video, hosterIndex: Int, videoIndex: Int,
+        source: AnimeSource?,
+        video: Video,
+        hosterIndex: Int,
+        videoIndex: Int,
         identity: StreamSelectionIdentity? = null,
     ): Boolean {
         val selectedHosterState = (_hosterState.value[hosterIndex] as? HosterState.Ready) ?: return false
@@ -1698,7 +1703,13 @@ class PlayerViewModel @JvmOverloads constructor(
                 ytieEngine?.onStreamSelected(
                     sid,
                     edition,
-                    origin = if (identity != null) tachiyomi.domain.ytie.model.EventOrigin.USER else tachiyomi.domain.ytie.model.EventOrigin.SYSTEM,
+                    origin = if (identity !=
+                        null
+                    ) {
+                        tachiyomi.domain.ytie.model.EventOrigin.USER
+                    } else {
+                        tachiyomi.domain.ytie.model.EventOrigin.SYSTEM
+                    },
                 )
             }
         }
@@ -1739,7 +1750,13 @@ class PlayerViewModel @JvmOverloads constructor(
             val source = currentSource.value
             val identity = currentEpisode.value?.id?.let { episodeId ->
                 source?.let {
-                    StreamSelector.identityOf(hosterState.name, hosterIndex, video, episodeId, it.id).takeIf { identity ->
+                    StreamSelector.identityOf(
+                        hosterState.name,
+                        hosterIndex,
+                        video,
+                        episodeId,
+                        it.id,
+                    ).takeIf { identity ->
                         StreamSelector.matchRemembered(collectStreamVariants(), identity) != null
                     }
                 }
@@ -1883,7 +1900,6 @@ class PlayerViewModel @JvmOverloads constructor(
         }
 
         saveWatchingProgress(currentEp)
-
     }
 
     private suspend fun updateEpisodeProgressOnComplete(currentEp: Episode) {
@@ -2112,7 +2128,9 @@ class PlayerViewModel @JvmOverloads constructor(
         if (basePreferences.incognitoMode().get() || incognitoMode || !hasTrackers) return
         if (!trackPreferences.autoUpdateTrack().get()) return
         if (!episode.isRecognizedNumber || episode.episode_number <= 0f) {
-            logcat(LogPriority.INFO) { "Skipping automatic tracking update: invalid episode number ${episode.episode_number}" }
+            logcat(LogPriority.INFO) {
+                "Skipping automatic tracking update: invalid episode number ${episode.episode_number}"
+            }
             return
         }
 

@@ -195,7 +195,12 @@ class AnimeDetailsTabRegressionTest {
             every { id } returns LocalAnimeSource.ID
             every { name } returns "Local anime source"
         }
-        val fixture = Episode.create().copy(id = 1L, animeId = 100L, name = "Local fixture episode", episodeNumber = 1.0)
+        val fixture = Episode.create().copy(
+            id = 1L,
+            animeId = 100L,
+            name = "Local fixture episode",
+            episodeNumber = 1.0,
+        )
         val state = createDummyState(episodes = listOf(EpisodeList.Item(fixture, isDownloaded = true))).let {
             it.copy(anime = it.anime.copy(source = LocalAnimeSource.ID), source = source)
         }
@@ -268,6 +273,7 @@ class AnimeDetailsTabRegressionTest {
         compose.waitForIdle()
         compose.onAllNodesWithText("Tokyo Ghoul").onFirst().assertExists()
     }
+
     @Test
     fun matchingConfirmationOnlyAppearsForMatchedStatus() {
         val status = mutableStateOf(AnimeScreenModel.MatchingStatus.Matched)
@@ -280,5 +286,4 @@ class AnimeDetailsTabRegressionTest {
         compose.runOnIdle { status.value = AnimeScreenModel.MatchingStatus.Failed }
         compose.onNodeWithText("Correct entry selected ✓").assertDoesNotExist()
     }
-
 }

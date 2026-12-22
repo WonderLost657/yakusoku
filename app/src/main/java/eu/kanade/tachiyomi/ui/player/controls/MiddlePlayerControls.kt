@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.ui.player.controls
 
-import eu.kanade.presentation.theme.cinematicPressFeedback
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -38,16 +37,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.theme.CinematicCircularProgressIndicator
 import eu.kanade.presentation.theme.CinematicIconButton
 import eu.kanade.presentation.theme.CinematicTokens
+import eu.kanade.presentation.theme.cinematicPressFeedback
 import `is`.xyz.mpv.Utils
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.semantics
 import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.presentation.core.i18n.stringResource
 import kotlin.math.abs
@@ -200,7 +200,13 @@ fun MiddlePlayerControls(
 
             CinematicIconButton(
                 icon = if (paused) Icons.Filled.PlayArrow else Icons.Filled.Pause,
-                contentDescription = if (paused) stringResource(AYMR.strings.action_play) else stringResource(tachiyomi.i18n.MR.strings.action_pause),
+                contentDescription = if (paused) {
+                    stringResource(
+                        AYMR.strings.action_play,
+                    )
+                } else {
+                    stringResource(tachiyomi.i18n.MR.strings.action_pause)
+                },
                 onClick = {
                     clickEvent()
                     onPlayPauseClick()

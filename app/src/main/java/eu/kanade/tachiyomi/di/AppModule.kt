@@ -71,7 +71,11 @@ import uy.kohesive.injekt.api.addSingleton
 import uy.kohesive.injekt.api.addSingletonFactory
 import uy.kohesive.injekt.api.get
 
-class AppModule(val app: Application, private val profile: eu.kanade.tachiyomi.data.profile.LocalProfileStore = eu.kanade.tachiyomi.data.profile.LocalProfileStore(app)) : InjektModule {
+class AppModule(
+    val app: Application,
+    private val profile: eu.kanade.tachiyomi.data.profile.LocalProfileStore =
+        eu.kanade.tachiyomi.data.profile.LocalProfileStore(app),
+) : InjektModule {
 
     override fun InjektRegistrar.registerInjectables() {
         addSingleton(app)
@@ -85,7 +89,8 @@ class AppModule(val app: Application, private val profile: eu.kanade.tachiyomi.d
                 get(),
                 get(),
                 get(),
-                feedbackRepositoryProvider = { runCatching { get<eu.kanade.domain.feedback.FeedbackRepository>() }.getOrNull() },
+                feedbackRepositoryProvider =
+                { runCatching { get<eu.kanade.domain.feedback.FeedbackRepository>() }.getOrNull() },
             )
         }
 
@@ -217,8 +222,20 @@ class AppModule(val app: Application, private val profile: eu.kanade.tachiyomi.d
 
         addSingletonFactory { NetworkHelper(app, get()) }
         addSingletonFactory { AnilistMetadataService(client = get<NetworkHelper>().client, json = get()) }
-        addSingletonFactory { eu.kanade.tachiyomi.metadata.anizip.AniZipEpisodeService(client = get<NetworkHelper>().client, json = get()) }
-        addSingletonFactory { eu.kanade.tachiyomi.metadata.kitsu.KitsuEpisodeService(client = get<NetworkHelper>().client, json = get()) }
+        addSingletonFactory {
+            eu.kanade.tachiyomi.metadata.anizip.AniZipEpisodeService(
+                client =
+                get<NetworkHelper>().client,
+                json = get(),
+            )
+        }
+        addSingletonFactory {
+            eu.kanade.tachiyomi.metadata.kitsu.KitsuEpisodeService(
+                client =
+                get<NetworkHelper>().client,
+                json = get(),
+            )
+        }
         addSingletonFactory { JavaScriptEngine(app) }
 
         addSingletonFactory<MangaSourceManager> { AndroidMangaSourceManager(app, get(), get()) }
@@ -275,7 +292,8 @@ class AppModule(val app: Application, private val profile: eu.kanade.tachiyomi.d
                                 previousReaction = previous.name,
                                 newReaction = updated.name,
                             )
-                            get<eu.kanade.tachiyomi.data.tasterank.TasteRankRecommendationCache>().invalidateForAnime(target.animeKey)
+                            get<eu.kanade.tachiyomi.data.tasterank.TasteRankRecommendationCache>()
+                                .invalidateForAnime(target.animeKey)
                             eu.kanade.tachiyomi.data.behavioursense.BehaviourSenseWorker.enqueue(
                                 context = app,
                                 delaySeconds = 2L,
@@ -296,7 +314,10 @@ class AppModule(val app: Application, private val profile: eu.kanade.tachiyomi.d
                 ytiePreferences = get(),
                 playerPreferences = get(),
                 onRestored = {
-                    runCatching { get<eu.kanade.tachiyomi.data.tasterank.TasteRankRecommendationCache>().invalidateAll() }
+                    runCatching {
+                        get<eu.kanade.tachiyomi.data.tasterank.TasteRankRecommendationCache>()
+                            .invalidateAll()
+                    }
                     runCatching { get<eu.kanade.tachiyomi.data.reading.ReadingStore>().revision.value++ }
                     runCatching {
                         eu.kanade.tachiyomi.data.behavioursense.BehaviourSenseWorker.enqueue(
@@ -345,11 +366,20 @@ class AppModule(val app: Application, private val profile: eu.kanade.tachiyomi.d
                 isIncognito = { get<eu.kanade.domain.base.BasePreferences>().incognitoMode().get() },
                 onDataCleared = {
                     get<eu.kanade.tachiyomi.data.reading.ReadingStore>().delete()
-                    runCatching { get<eu.kanade.tachiyomi.data.tasterank.TasteRankCoordinator>().setOptionalModelArtifact(null) }
-                    runCatching { get<eu.kanade.tachiyomi.data.tasterank.TasteRankRecommendationCache>().invalidateAll() }
+                    runCatching {
+                        get<eu.kanade.tachiyomi.data.tasterank.TasteRankCoordinator>()
+                            .setOptionalModelArtifact(null)
+                    }
+                    runCatching {
+                        get<eu.kanade.tachiyomi.data.tasterank.TasteRankRecommendationCache>()
+                            .invalidateAll()
+                    }
                 },
                 onAnimeDataDeleted = { key ->
-                    runCatching { get<eu.kanade.tachiyomi.data.tasterank.TasteRankRecommendationCache>().invalidateForAnime(key) }
+                    runCatching {
+                        get<eu.kanade.tachiyomi.data.tasterank.TasteRankRecommendationCache>()
+                            .invalidateForAnime(key)
+                    }
                     runCatching {
                         eu.kanade.tachiyomi.data.behavioursense.BehaviourSenseWorker.enqueue(
                             context = app,
@@ -413,7 +443,13 @@ class AppModule(val app: Application, private val profile: eu.kanade.tachiyomi.d
                 recommendationPreferences = get(),
                 ytieEngine = get(),
                 engine = get(),
-                onProfileUpdated = { runCatching { get<eu.kanade.tachiyomi.data.tasterank.TasteRankRecommendationCache>().invalidateAll() } },
+                onProfileUpdated =
+                {
+                    runCatching {
+                        get<eu.kanade.tachiyomi.data.tasterank.TasteRankRecommendationCache>()
+                            .invalidateAll()
+                    }
+                },
             )
         }
         addSingletonFactory { eu.kanade.tachiyomi.data.tasterank.TasteRankRecommendationCache() }

@@ -1,19 +1,39 @@
 package eu.kanade.tachiyomi.ui.discovery.manga
 
-import eu.kanade.tachiyomi.metadata.anilist.*
+import eu.kanade.tachiyomi.metadata.anilist.AnilistMediaDto
+import eu.kanade.tachiyomi.metadata.anilist.AnilistMetadataService
+import eu.kanade.tachiyomi.metadata.anilist.AnilistRateLimitException
+import eu.kanade.tachiyomi.metadata.anilist.AnilistTitleDto
+import eu.kanade.tachiyomi.metadata.anilist.toDomain
 import eu.kanade.tachiyomi.source.CatalogueSource
-import eu.kanade.tachiyomi.source.model.*
-import io.mockk.*
-import kotlinx.coroutines.*
-import org.junit.Assert.*
+import eu.kanade.tachiyomi.source.model.FilterList
+import eu.kanade.tachiyomi.source.model.MangasPage
+import eu.kanade.tachiyomi.source.model.SManga
+import eu.kanade.tachiyomi.source.model.SMangaUpdate
+import io.mockk.coEvery
+import io.mockk.coVerify
+import io.mockk.every
+import io.mockk.mockk
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.IOException
 import java.util.concurrent.atomic.AtomicInteger
 
 class MangaCatalogueTest {
     private val work = AnilistMediaDto(
-        id = 42, type = "MANGA", format = "MANGA", countryOfOrigin = "KR",
-        title = AnilistTitleDto(english = "Aster"), status = "NOT_YET_RELEASED", isAdult = false,
+        id = 42,
+        type = "MANGA",
+        format = "MANGA",
+        countryOfOrigin = "KR",
+        title = AnilistTitleDto(english = "Aster"),
+        status = "NOT_YET_RELEASED",
+        isAdult = false,
     ).toDomain()
 
     @Test fun independentFeedAndStaleFallback() = runBlocking {
@@ -57,7 +77,10 @@ class MangaCatalogueTest {
 
     @Test fun rejectAmbiguityAndResolveWithoutWritingChapters() = runBlocking {
         val source = mockk<CatalogueSource>()
-        val manga = SManga.create().apply { title = "Aster"; url = "/one" }
+        val manga = SManga.create().apply {
+            title = "Aster"
+            url = "/one"
+        }
         every { source.getFilterList() } returns FilterList()
         coEvery { source.getSearchManga(1, "Aster", any()) } returnsMany listOf(
             MangasPage(listOf(manga, manga.copy().apply { url = "/two" }), false),

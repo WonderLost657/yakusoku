@@ -48,12 +48,15 @@ fun OnboardingCompleteStep(
     val getAnimeExtensionStores = remember { Injekt.get<GetAnimeExtensionStores>() }
     val extensionManager = remember { Injekt.get<AnimeExtensionManager>() }
 
-    val activeTrackerId by trackPreferences.activeTrackerId().changes().collectAsState(trackPreferences.activeTrackerId().get())
+    val activeTrackerId by trackPreferences.activeTrackerId().changes()
+        .collectAsState(trackPreferences.activeTrackerId().get())
     val stores by getAnimeExtensionStores.subscribe().collectAsState(emptyList())
     val installedExtensions by extensionManager.installedExtensionsFlow.collectAsState()
 
     val trackerName = remember(activeTrackerId) {
-        if (activeTrackerId == TrackerManager.TRACKER_ID_DISABLED || activeTrackerId == TrackerManager.TRACKER_ID_NOT_CONFIGURED) {
+        if (activeTrackerId == TrackerManager.TRACKER_ID_DISABLED ||
+            activeTrackerId == TrackerManager.TRACKER_ID_NOT_CONFIGURED
+        ) {
             "Tracking skipped"
         } else {
             trackerManager.get(activeTrackerId)?.name ?: "Tracker connected"
@@ -161,7 +164,8 @@ fun OnboardingCompleteStep(
                                 color = CinematicTokens.TextSecondary,
                             )
                             Text(
-                                text = if (stores.isEmpty()) "None configured" else "${stores.size} store(s) configured",
+                                text =
+                                if (stores.isEmpty()) "None configured" else "${stores.size} store(s) configured",
                                 style = CinematicTokens.BodyMediumStyle.copy(fontFeatureSettings = "tnum"),
                                 fontWeight = FontWeight.SemiBold,
                                 color = CinematicTokens.TextPrimary,
@@ -189,7 +193,15 @@ fun OnboardingCompleteStep(
                                 color = CinematicTokens.TextSecondary,
                             )
                             Text(
-                                text = if (installedExtensions.isEmpty()) "None installed" else "${installedExtensions.size} extension(s) installed",
+                                text =
+                                if (installedExtensions
+                                        .isEmpty()
+                                ) {
+                                    "None installed"
+                                } else {
+                                    "${installedExtensions.size} extension(s) " +
+                                        "installed"
+                                },
                                 style = CinematicTokens.BodyMediumStyle.copy(fontFeatureSettings = "tnum"),
                                 fontWeight = FontWeight.SemiBold,
                                 color = CinematicTokens.TextPrimary,

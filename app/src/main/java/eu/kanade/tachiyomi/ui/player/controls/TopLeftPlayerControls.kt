@@ -36,7 +36,6 @@ import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.theme.CinematicIconButton
 import eu.kanade.presentation.theme.CinematicTokens
 
-
 @Composable
 fun TopLeftPlayerControls(
     animeTitle: String,

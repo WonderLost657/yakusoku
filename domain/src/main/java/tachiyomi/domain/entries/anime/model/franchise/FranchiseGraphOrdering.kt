@@ -26,7 +26,14 @@ object FranchiseGraphOrdering {
 
     private val EXCLUDED_FORMATS = setOf("MOVIE", "OVA", "SPECIAL", "MUSIC")
     private val EXCLUDED_TITLE_KEYWORDS = listOf(
-        "movie", "gekijouban", "film", "special", "spin-off", "spinoff", "recap", "digest"
+        "movie",
+        "gekijouban",
+        "film",
+        "special",
+        "spin-off",
+        "spinoff",
+        "recap",
+        "digest",
     )
 
     /**
@@ -77,9 +84,11 @@ object FranchiseGraphOrdering {
             val id = pending.removeFirst()
             if (!reachable.add(id)) continue
             val node = nodeMap[id] ?: continue
-            val neighbors = node.prequels + node.sequels + nodeMap.values.filter {
-                id in it.prequels || id in it.sequels
-            }.map { it.anilistId }
+            val neighbors = node.prequels +
+                node.sequels +
+                nodeMap.values.filter {
+                    id in it.prequels || id in it.sequels
+                }.map { it.anilistId }
             neighbors.forEach(pending::add)
         }
         var missingReference = isIncomplete
@@ -231,7 +240,9 @@ object FranchiseGraphOrdering {
         var isCyclic = false
         if (sortedCanon.size < canonNodes.size) {
             isCyclic = true
-            notes.add("Directed cycle detected among canon nodes (${canonNodes.size - sortedCanon.size} unranked nodes)")
+            notes.add(
+                "Directed cycle detected among canon nodes (${canonNodes.size - sortedCanon.size} unranked nodes)",
+            )
             val remaining = canonNodes.filter { it !in sortedCanon }.sortedWith(tieBreaker)
             sortedCanon.addAll(remaining)
         }

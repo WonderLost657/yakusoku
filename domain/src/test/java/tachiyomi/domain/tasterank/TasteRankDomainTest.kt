@@ -92,9 +92,17 @@ class TasteRankDomainTest {
             ),
         )
 
-        val excludedByFeature = candidate("anilist:10", "Survival Action", features = listOf("genre.action" to 0.9f, "theme.survival" to 0.9f))
+        val excludedByFeature = candidate(
+            "anilist:10",
+            "Survival Action",
+            features = listOf(
+                "genre.action" to 0.9f,
+                "theme.survival" to 0.9f,
+            ),
+        )
         val excludedByKey = candidate("anilist:20", "Not Interested Action", features = listOf("genre.action" to 0.9f))
-        val dramaExplicit = candidate("anilist:30", "Drama Pick", features = listOf("genre.drama" to 0.85f), score = 0.70f)
+        val dramaExplicit =
+            candidate("anilist:30", "Drama Pick", features = listOf("genre.drama" to 0.85f), score = 0.70f)
 
         val res = engine.rank(listOf(excludedByFeature, excludedByKey, dramaExplicit), profile)
         val keys = res.ranked.map { it.candidate.content.canonicalAnimeKey }
@@ -127,15 +135,21 @@ class TasteRankDomainTest {
             features = listOf(fp("genre.mystery", TaxonomyDimension.GENRE, 0.85f, 0.85f)),
         )
         val dubConfirmed = candidate(
-            "anilist:1", "Mystery Dub", features = listOf("genre.mystery" to 0.9f),
+            "anilist:1",
+            "Mystery Dub",
+            features = listOf("genre.mystery" to 0.9f),
             lang = CandidateLanguageMetadata(confirmedDubAvailable = true, confirmedSubAvailable = true),
         )
         val unknownLang = candidate(
-            "anilist:2", "Mystery Unknown Lang", features = listOf("genre.mystery" to 0.9f),
+            "anilist:2",
+            "Mystery Unknown Lang",
+            features = listOf("genre.mystery" to 0.9f),
             lang = CandidateLanguageMetadata(),
         )
         val subOnly = candidate(
-            "anilist:3", "Mystery Sub Only", features = listOf("genre.mystery" to 0.9f),
+            "anilist:3",
+            "Mystery Sub Only",
+            features = listOf("genre.mystery" to 0.9f),
             lang = CandidateLanguageMetadata(confirmedDubAvailable = false, confirmedSubAvailable = true),
         )
 
@@ -160,7 +174,12 @@ class TasteRankDomainTest {
                 unknownLanguagePolicy = UnknownLanguagePolicy.ALLOW_UNKNOWN_EXCLUDE_CONFIRMED_MISMATCH,
             ),
         )
-        assertEquals(listOf("anilist:1", "anilist:2"), strictExcludeMismatch.ranked.map { it.candidate.content.canonicalAnimeKey })
+        assertEquals(
+            listOf("anilist:1", "anilist:2"),
+            strictExcludeMismatch.ranked.map {
+                it.candidate.content.canonicalAnimeKey
+            },
+        )
 
         // STRICT_DUB_ONLY with REQUIRE_CONFIRMED_MATCH keeps only dubConfirmed
         val strictConfirmed = engine.rank(
@@ -178,15 +197,38 @@ class TasteRankDomainTest {
     fun `long term vs recent interests shift ranking by context`() {
         val profile = profileWithFeatures(
             features = listOf(
-                fp("genre.sci_fi", TaxonomyDimension.GENRE, longAffinity = 0.90f, recentAffinity = 0.10f, conf = 0.90f, recentConf = 0.80f),
-                fp("genre.romance", TaxonomyDimension.GENRE, longAffinity = 0.15f, recentAffinity = 0.92f, conf = 0.85f, recentConf = 0.90f),
+                fp(
+                    "genre.sci_fi",
+                    TaxonomyDimension.GENRE,
+                    longAffinity = 0.90f,
+                    recentAffinity = 0.10f,
+                    conf = 0.90f,
+                    recentConf = 0.80f,
+                ),
+                fp(
+                    "genre.romance",
+                    TaxonomyDimension.GENRE,
+                    longAffinity = 0.15f,
+                    recentAffinity = 0.92f,
+                    conf = 0.85f,
+                    recentConf = 0.90f,
+                ),
             ),
         )
         val sciFi = candidate("anilist:1", "Classic Sci-Fi", features = listOf("genre.sci_fi" to 0.9f), score = 0.80f)
-        val romance = candidate("anilist:2", "Recent Romance", features = listOf("genre.romance" to 0.9f), score = 0.80f)
+        val romance =
+            candidate("anilist:2", "Recent Romance", features = listOf("genre.romance" to 0.9f), score = 0.80f)
 
-        val discovery = engine.rank(listOf(romance, sciFi), profile, TasteRankRequest(context = RecommendationContext.PERSONALIZED_DISCOVERY))
-        val recent = engine.rank(listOf(sciFi, romance), profile, TasteRankRequest(context = RecommendationContext.RECENT_INTERESTS))
+        val discovery = engine.rank(
+            listOf(romance, sciFi),
+            profile,
+            TasteRankRequest(context = RecommendationContext.PERSONALIZED_DISCOVERY),
+        )
+        val recent = engine.rank(
+            listOf(sciFi, romance),
+            profile,
+            TasteRankRequest(context = RecommendationContext.RECENT_INTERESTS),
+        )
 
         assertEquals("anilist:1", discovery.ranked.first().candidate.content.canonicalAnimeKey)
         assertEquals("anilist:2", recent.ranked.first().candidate.content.canonicalAnimeKey)
@@ -196,12 +238,36 @@ class TasteRankDomainTest {
     fun `high affinity low confidence does not beat strong confident preference`() {
         val profile = profileWithFeatures(
             features = listOf(
-                fp("theme.time_manipulation", TaxonomyDimension.NARRATIVE_THEME, 0.95f, 0.12f, status = PreferenceStatus.WEAK_POSITIVE),
-                fp("theme.political_intrigue", TaxonomyDimension.NARRATIVE_THEME, 0.82f, 0.92f, status = PreferenceStatus.STRONG_POSITIVE),
+                fp(
+                    "theme.time_manipulation",
+                    TaxonomyDimension.NARRATIVE_THEME,
+                    0.95f,
+                    0.12f,
+                    status = PreferenceStatus.WEAK_POSITIVE,
+                ),
+                fp(
+                    "theme.political_intrigue",
+                    TaxonomyDimension.NARRATIVE_THEME,
+                    0.82f,
+                    0.92f,
+                    status = PreferenceStatus.STRONG_POSITIVE,
+                ),
             ),
         )
-        val lowConf = candidate("anilist:1", "Time Loop Speculative", features = listOf("theme.time_manipulation" to 0.9f), score = 0.8f)
-        val highConf = candidate("anilist:2", "Court Politics", features = listOf("theme.political_intrigue" to 0.9f), score = 0.8f)
+        val lowConf =
+            candidate(
+                "anilist:1",
+                "Time Loop Speculative",
+                features = listOf("theme.time_manipulation" to 0.9f),
+                score = 0.8f,
+            )
+        val highConf =
+            candidate(
+                "anilist:2",
+                "Court Politics",
+                features = listOf("theme.political_intrigue" to 0.9f),
+                score = 0.8f,
+            )
 
         val res = engine.rank(listOf(lowConf, highConf), profile)
         assertEquals("anilist:2", res.ranked.first().candidate.content.canonicalAnimeKey)
@@ -212,13 +278,25 @@ class TasteRankDomainTest {
     fun `unknown preferences are not negative evidence and contradictory evidence stays bounded`() {
         val profile = profileWithFeatures(
             features = listOf(
-                fp("genre.action", TaxonomyDimension.GENRE, 0.10f, 0.50f, status = PreferenceStatus.CONFLICTED, contradiction = 0.85f),
+                fp(
+                    "genre.action",
+                    TaxonomyDimension.GENRE,
+                    0.10f,
+                    0.50f,
+                    status = PreferenceStatus.CONFLICTED,
+                    contradiction = 0.85f,
+                ),
                 fp("genre.fantasy", TaxonomyDimension.GENRE, 0.80f, 0.85f),
             ),
         )
         val withUnknowns = candidate(
-            "anilist:1", "Fantasy + Unknowns",
-            features = listOf("genre.fantasy" to 0.9f, "theme.economics_trade" to 0.8f, "setting.alternate_world" to 0.8f),
+            "anilist:1",
+            "Fantasy + Unknowns",
+            features = listOf(
+                "genre.fantasy" to 0.9f,
+                "theme.economics_trade" to 0.8f,
+                "setting.alternate_world" to 0.8f,
+            ),
         )
         val scorer = TasteRankStatisticalScorer()
         val bd = scorer.score(withUnknowns, profile, TasteRankRequest(), mapOf("genre.fantasy" to 1f), emptySet())
@@ -240,7 +318,10 @@ class TasteRankDomainTest {
         assertTrue(parentSig.wasParentAttenuated)
         assertTrue(parentSig.clusterSize >= 2)
         assertTrue(parentSig.normalizedWeight < 0.35f)
-        assertTrue(signals.sumOf { it.normalizedWeight.toDouble() } <= HierarchicalTaxonomyDeduplicator.MAX_EFFECTIVE_CANDIDATE_MASS + 1e-4)
+        assertTrue(
+            signals.sumOf { it.normalizedWeight.toDouble() } <=
+                HierarchicalTaxonomyDeduplicator.MAX_EFFECTIVE_CANDIDATE_MASS + 1e-4,
+        )
     }
 
     @Test
@@ -252,12 +333,14 @@ class TasteRankDomainTest {
             ),
         )
         val sparseMatch = candidate(
-            "anilist:1", "Sparse Exact",
+            "anilist:1",
+            "Sparse Exact",
             features = listOf("theme.political_intrigue" to 0.95f, "genre.drama" to 0.85f),
             score = 0.80f,
         )
         val tagBloated = candidate(
-            "anilist:2", "Tag Bloated",
+            "anilist:2",
+            "Tag Bloated",
             features = listOf("theme.political_intrigue" to 0.60f) +
                 (1..20).map { i -> "story.f$i" to 0.65f },
             score = 0.80f,
@@ -325,13 +408,15 @@ class TasteRankDomainTest {
             ),
         )
         val crossGenreFantasy = candidate(
-            "anilist:1", "Fantasy Politics",
+            "anilist:1",
+            "Fantasy Politics",
             features = listOf("genre.fantasy" to 0.6f, "theme.political_intrigue" to 0.95f),
             characterIds = listOf("char:reinhard"),
             score = 0.78f,
         )
         val genericSciFi = candidate(
-            "anilist:2", "Generic Sci-Fi",
+            "anilist:2",
+            "Generic Sci-Fi",
             features = listOf("genre.sci_fi" to 0.8f),
             score = 0.82f,
         )
@@ -344,11 +429,53 @@ class TasteRankDomainTest {
     @Test
     fun `distinct seasons movies ovas and remakes are preserved while clones are deduplicated`() {
         val profile = profileWithFeatures(features = listOf(fp("genre.action", TaxonomyDimension.GENRE, 0.85f, 0.85f)))
-        val s1 = candidate("anilist:100", "Titan Saga", features = listOf("genre.action" to 0.9f), format = "TV", seasonOrdinal = 1, adaptation = SeasonAdaptationType.TV, anilistId = 100)
-        val s1Clone = candidate("anilist:100", "Titan Saga (Clone)", features = listOf("genre.action" to 0.9f), format = "TV", seasonOrdinal = 1, adaptation = SeasonAdaptationType.TV, anilistId = 100)
-        val movie = candidate("anilist:101", "Titan Saga: Movie", features = listOf("genre.action" to 0.9f), format = "MOVIE", adaptation = SeasonAdaptationType.MOVIE, anilistId = 101)
-        val ova = candidate("anilist:102", "Titan Saga OVA", features = listOf("genre.action" to 0.9f), format = "OVA", adaptation = SeasonAdaptationType.OVA, anilistId = 102)
-        val remake = candidate("anilist:103", "Titan Saga Brotherhood", features = listOf("genre.action" to 0.9f), format = "TV", adaptation = SeasonAdaptationType.REMAKE, anilistId = 103)
+        val s1 =
+            candidate(
+                "anilist:100",
+                "Titan Saga",
+                features = listOf("genre.action" to 0.9f),
+                format = "TV",
+                seasonOrdinal = 1,
+                adaptation = SeasonAdaptationType.TV,
+                anilistId = 100,
+            )
+        val s1Clone =
+            candidate(
+                "anilist:100",
+                "Titan Saga (Clone)",
+                features = listOf("genre.action" to 0.9f),
+                format = "TV",
+                seasonOrdinal = 1,
+                adaptation = SeasonAdaptationType.TV,
+                anilistId = 100,
+            )
+        val movie =
+            candidate(
+                "anilist:101",
+                "Titan Saga: Movie",
+                features = listOf("genre.action" to 0.9f),
+                format = "MOVIE",
+                adaptation = SeasonAdaptationType.MOVIE,
+                anilistId = 101,
+            )
+        val ova =
+            candidate(
+                "anilist:102",
+                "Titan Saga OVA",
+                features = listOf("genre.action" to 0.9f),
+                format = "OVA",
+                adaptation = SeasonAdaptationType.OVA,
+                anilistId = 102,
+            )
+        val remake =
+            candidate(
+                "anilist:103",
+                "Titan Saga Brotherhood",
+                features = listOf("genre.action" to 0.9f),
+                format = "TV",
+                adaptation = SeasonAdaptationType.REMAKE,
+                anilistId = 103,
+            )
 
         val res = engine.rank(
             listOf(s1, s1Clone, movie, ova, remake),
@@ -356,7 +483,12 @@ class TasteRankDomainTest {
             TasteRankRequest(maxPerFranchise = 5, limit = 10),
         )
         assertEquals(4, res.ranked.size)
-        assertEquals(setOf("anilist:100", "anilist:101", "anilist:102", "anilist:103"), res.ranked.map { it.candidate.content.canonicalAnimeKey }.toSet())
+        assertEquals(
+            setOf("anilist:100", "anilist:101", "anilist:102", "anilist:103"),
+            res.ranked.map {
+                it.candidate.content.canonicalAnimeKey
+            }.toSet(),
+        )
     }
 
     @Test
@@ -367,10 +499,39 @@ class TasteRankDomainTest {
                 fp("genre.mystery", TaxonomyDimension.GENRE, 0.85f, 0.85f),
             ),
         )
-        val f1a = candidate("anilist:1", "Hero Chronicles", features = listOf("genre.action" to 0.9f), score = 0.90f, anilistId = 1)
-        val f1b = candidate("anilist:2", "Hero Chronicles Movie", features = listOf("genre.action" to 0.9f), format = "MOVIE", score = 0.89f, anilistId = 2)
-        val mystery = candidate("anilist:3", "Detective Case", features = listOf("genre.mystery" to 0.9f), score = 0.82f, anilistId = 3)
-        val irrelevant = candidate("anilist:4", "Unrelated Idol", features = listOf("genre.music" to 0.9f), score = 0.50f, anilistId = 4)
+        val f1a =
+            candidate(
+                "anilist:1",
+                "Hero Chronicles",
+                features = listOf("genre.action" to 0.9f),
+                score = 0.90f,
+                anilistId = 1,
+            )
+        val f1b =
+            candidate(
+                "anilist:2",
+                "Hero Chronicles Movie",
+                features = listOf("genre.action" to 0.9f),
+                format = "MOVIE",
+                score = 0.89f,
+                anilistId = 2,
+            )
+        val mystery =
+            candidate(
+                "anilist:3",
+                "Detective Case",
+                features = listOf("genre.mystery" to 0.9f),
+                score = 0.82f,
+                anilistId = 3,
+            )
+        val irrelevant =
+            candidate(
+                "anilist:4",
+                "Unrelated Idol",
+                features = listOf("genre.music" to 0.9f),
+                score = 0.50f,
+                anilistId = 4,
+            )
 
         val res = engine.rank(
             listOf(f1a, f1b, mystery, irrelevant),
@@ -384,23 +545,57 @@ class TasteRankDomainTest {
     @Test
     fun `completed anime are excluded from personalized discoveries but eligible for rewatch suggestions`() {
         val profile = profileWithFeatures(features = listOf(fp("genre.drama", TaxonomyDimension.GENRE, 0.85f, 0.90f)))
-        val completed = candidate("anilist:1", "Completed Drama", features = listOf("genre.drama" to 0.9f), isCompleted = true, isFavorite = true, isRewatched = true, isInLibrary = true)
-        val planned = candidate("anilist:2", "Planned Drama", features = listOf("genre.drama" to 0.9f), watchStatus = CandidateWatchStatus.IN_LIBRARY_PLANNED, isInLibrary = true)
+        val completed =
+            candidate(
+                "anilist:1",
+                "Completed Drama",
+                features = listOf("genre.drama" to 0.9f),
+                isCompleted = true,
+                isFavorite = true,
+                isRewatched = true,
+                isInLibrary = true,
+            )
+        val planned =
+            candidate(
+                "anilist:2",
+                "Planned Drama",
+                features = listOf("genre.drama" to 0.9f),
+                watchStatus = CandidateWatchStatus.IN_LIBRARY_PLANNED,
+                isInLibrary = true,
+            )
 
-        val discovery = engine.rank(listOf(completed, planned), profile, TasteRankRequest(context = RecommendationContext.PERSONALIZED_DISCOVERY))
+        val discovery = engine.rank(
+            listOf(completed, planned),
+            profile,
+            TasteRankRequest(context = RecommendationContext.PERSONALIZED_DISCOVERY),
+        )
         assertTrue(discovery.ranked.isEmpty())
 
-        val plannedRes = engine.rank(listOf(completed, planned), profile, TasteRankRequest(context = RecommendationContext.PLANNED_LIBRARY))
+        val plannedRes = engine.rank(
+            listOf(completed, planned),
+            profile,
+            TasteRankRequest(context = RecommendationContext.PLANNED_LIBRARY),
+        )
         assertEquals(listOf("anilist:2"), plannedRes.ranked.map { it.candidate.content.canonicalAnimeKey })
 
-        val rewatchRes = engine.rank(listOf(completed, planned), profile, TasteRankRequest(context = RecommendationContext.REWATCH_SUGGESTIONS))
+        val rewatchRes = engine.rank(
+            listOf(completed, planned),
+            profile,
+            TasteRankRequest(context = RecommendationContext.REWATCH_SUGGESTIONS),
+        )
         assertEquals(listOf("anilist:1"), rewatchRes.ranked.map { it.candidate.content.canonicalAnimeKey })
     }
 
     @Test
     fun `technical failure and missing scene metadata are never penalized or fabricated`() {
         val profile = profileWithFeatures(features = listOf(fp("genre.sci_fi", TaxonomyDimension.GENRE, 0.85f, 0.90f)))
-        val failedTech = candidate("anilist:1", "Sci-Fi Stream Error", features = listOf("genre.sci_fi" to 0.9f), hasTechFailOnly = true)
+        val failedTech =
+            candidate(
+                "anilist:1",
+                "Sci-Fi Stream Error",
+                features = listOf("genre.sci_fi" to 0.9f),
+                hasTechFailOnly = true,
+            )
         val res = engine.rank(listOf(failedTech), profile)
         assertEquals(1, res.ranked.size)
         assertEquals(0f, res.ranked.first().breakdown.negativePenalty)
@@ -411,7 +606,12 @@ class TasteRankDomainTest {
     fun `deterministic ranking yields identical results across runs`() {
         val profile = profileWithFeatures(features = listOf(fp("genre.fantasy", TaxonomyDimension.GENRE, 0.85f, 0.90f)))
         val pool = (1..20).map { i ->
-            candidate("anilist:$i", "Show $i", features = listOf("genre.fantasy" to (0.5f + (i % 5) * 0.1f)), score = 0.7f)
+            candidate(
+                "anilist:$i",
+                "Show $i",
+                features = listOf("genre.fantasy" to (0.5f + (i % 5) * 0.1f)),
+                score = 0.7f,
+            )
         }
         val r1 = engine.rank(pool, profile)
         val r2 = engine.rank(pool.reversed(), profile)
@@ -438,8 +638,14 @@ class TasteRankDomainTest {
         val weights = List(TasteRankFeatureSchemaV1.FEATURE_DIM) { 0.01f }
         val biases = listOf(0.0f)
         val checksum = SerializedModelArtifact.computeChecksum(
-            "LINEAR", "m1", TasteRankFeatureSchemaV1.FEATURE_SCHEMA_VERSION, TasteRankFeatureSchemaV1.SCHEMA_HASH,
-            TasteRankFeatureSchemaV1.FEATURE_DIM, 0, weights, biases,
+            "LINEAR",
+            "m1",
+            TasteRankFeatureSchemaV1.FEATURE_SCHEMA_VERSION,
+            TasteRankFeatureSchemaV1.SCHEMA_HASH,
+            TasteRankFeatureSchemaV1.FEATURE_DIM,
+            0,
+            weights,
+            biases,
         )
         val validArtifact = SerializedModelArtifact(
             modelKind = "LINEAR",
@@ -455,10 +661,25 @@ class TasteRankDomainTest {
             holdoutPairwiseGain = 0.04f,
             isValidatedForProduction = true,
         )
-        assertTrue(ModelArtifactValidator.validate(validArtifact, requireProductionGate = true) is ArtifactValidationResult.Valid)
-        assertTrue(ModelArtifactValidator.validate(validArtifact.copy(checksumSha256 = "tampered")) is ArtifactValidationResult.Invalid)
-        assertTrue(ModelArtifactValidator.validate(validArtifact.copy(schemaVersion = 99)) is ArtifactValidationResult.Invalid)
-        assertTrue(ModelArtifactValidator.validate(validArtifact.copy(genuineLabelCount = 10)) is ArtifactValidationResult.Invalid)
+        assertTrue(
+            ModelArtifactValidator.validate(
+                validArtifact,
+                requireProductionGate = true,
+            ) is ArtifactValidationResult.Valid,
+        )
+        assertTrue(
+            ModelArtifactValidator.validate(
+                validArtifact.copy(checksumSha256 = "tampered"),
+            ) is ArtifactValidationResult.Invalid,
+        )
+        assertTrue(
+            ModelArtifactValidator.validate(validArtifact.copy(schemaVersion = 99)) is ArtifactValidationResult.Invalid,
+        )
+        assertTrue(
+            ModelArtifactValidator.validate(
+                validArtifact.copy(genuineLabelCount = 10),
+            ) is ArtifactValidationResult.Invalid,
+        )
 
         // Engine safely falls back to statistical when corrupt/unvalidated artifact supplied
         val fallbackRes = engine.rank(
@@ -529,7 +750,15 @@ class TasteRankDomainTest {
             ),
             explicit = ExplicitTastePreferences(hardExcludedFeatureIds = setOf("genre.horror")),
         )
-        val pos = candidate("anilist:1", "Politics Drama", features = listOf("theme.political_intrigue" to 0.95f, "genre.drama" to 0.85f), score = 0.76f)
+        val pos = candidate(
+            "anilist:1",
+            "Politics Drama",
+            features = listOf(
+                "theme.political_intrigue" to 0.95f,
+                "genre.drama" to 0.85f,
+            ),
+            score = 0.76f,
+        )
         val unobs = candidate("anilist:2", "Action Popular", features = listOf("genre.action" to 0.90f), score = 0.95f)
         val neg = candidate("anilist:3", "Horror Popular", features = listOf("genre.horror" to 0.95f), score = 0.98f)
 
@@ -620,7 +849,13 @@ class TasteRankDomainTest {
                     features = listOf(
                         fp("theme.political_intrigue", TaxonomyDimension.NARRATIVE_THEME, 0.90f, 0.92f),
                         fp("genre.drama", TaxonomyDimension.GENRE, 0.72f, 0.85f),
-                        fp("genre.horror", TaxonomyDimension.GENRE, -0.85f, 0.90f, status = PreferenceStatus.STRONG_NEGATIVE),
+                        fp(
+                            "genre.horror",
+                            TaxonomyDimension.GENRE,
+                            -0.85f,
+                            0.90f,
+                            status = PreferenceStatus.STRONG_NEGATIVE,
+                        ),
                     ),
                     explicit = ExplicitTastePreferences(hardExcludedFeatureIds = setOf("genre.horror")),
                 ).copy(
@@ -644,10 +879,39 @@ class TasteRankDomainTest {
                     ),
                 ),
                 candidates = listOf(
-                    candidate("anilist:11", "Court Tactics", features = listOf("theme.political_intrigue" to 0.92f, "genre.drama" to 0.88f), score = 0.78f),
-                    candidate("anilist:12", "Sports Star", features = listOf("genre.sports" to 0.90f, "genre.action" to 0.85f), score = 0.94f),
-                    candidate("anilist:13", "Nightmare Gore", features = listOf("genre.horror" to 0.95f), score = 0.97f),
-                    candidate("anilist:14", "Drama Slice", features = listOf("genre.drama" to 0.75f, "genre.slice_of_life" to 0.70f), score = 0.75f),
+                    candidate(
+                        "anilist:11",
+                        "Court Tactics",
+                        features = listOf(
+                            "theme.political_intrigue" to 0.92f,
+                            "genre.drama" to 0.88f,
+                        ),
+                        score = 0.78f,
+                    ),
+                    candidate(
+                        "anilist:12",
+                        "Sports Star",
+                        features = listOf(
+                            "genre.sports" to 0.90f,
+                            "genre.action" to 0.85f,
+                        ),
+                        score = 0.94f,
+                    ),
+                    candidate(
+                        "anilist:13",
+                        "Nightmare Gore",
+                        features = listOf("genre.horror" to 0.95f),
+                        score = 0.97f,
+                    ),
+                    candidate(
+                        "anilist:14",
+                        "Drama Slice",
+                        features = listOf(
+                            "genre.drama" to 0.75f,
+                            "genre.slice_of_life" to 0.70f,
+                        ),
+                        score = 0.75f,
+                    ),
                 ),
                 request = TasteRankRequest(limit = 4),
                 relevantPositiveKeys = setOf("anilist:11", "anilist:14"),
@@ -659,12 +923,31 @@ class TasteRankDomainTest {
                 id = "recent_interest_shift",
                 profile = profileWithFeatures(
                     features = listOf(
-                        fp("genre.sci_fi", TaxonomyDimension.GENRE, longAffinity = 0.80f, conf = 0.90f, recentAffinity = 0.15f, recentConf = 0.85f),
-                        fp("genre.mystery", TaxonomyDimension.GENRE, longAffinity = 0.25f, conf = 0.85f, recentAffinity = 0.94f, recentConf = 0.90f),
+                        fp(
+                            "genre.sci_fi",
+                            TaxonomyDimension.GENRE,
+                            longAffinity = 0.80f,
+                            conf = 0.90f,
+                            recentAffinity = 0.15f,
+                            recentConf = 0.85f,
+                        ),
+                        fp(
+                            "genre.mystery",
+                            TaxonomyDimension.GENRE,
+                            longAffinity = 0.25f,
+                            conf = 0.85f,
+                            recentAffinity = 0.94f,
+                            recentConf = 0.90f,
+                        ),
                     ),
                 ),
                 candidates = listOf(
-                    candidate("anilist:21", "Detective Case", features = listOf("genre.mystery" to 0.95f), score = 0.77f),
+                    candidate(
+                        "anilist:21",
+                        "Detective Case",
+                        features = listOf("genre.mystery" to 0.95f),
+                        score = 0.77f,
+                    ),
                     candidate("anilist:22", "Space Fleet", features = listOf("genre.sci_fi" to 0.95f), score = 0.85f),
                     candidate("anilist:23", "Idol Pop", features = listOf("genre.music" to 0.90f), score = 0.92f),
                 ),
@@ -678,7 +961,13 @@ class TasteRankDomainTest {
                 id = "character_and_confidence",
                 profile = profileWithFeatures(
                     features = listOf(
-                        fp("theme.time_manipulation", TaxonomyDimension.NARRATIVE_THEME, 0.95f, 0.12f, status = PreferenceStatus.WEAK_POSITIVE),
+                        fp(
+                            "theme.time_manipulation",
+                            TaxonomyDimension.NARRATIVE_THEME,
+                            0.95f,
+                            0.12f,
+                            status = PreferenceStatus.WEAK_POSITIVE,
+                        ),
                         fp("genre.thriller", TaxonomyDimension.GENRE, 0.84f, 0.92f),
                     ),
                     chars = mapOf(
@@ -700,9 +989,25 @@ class TasteRankDomainTest {
                     ),
                 ),
                 candidates = listOf(
-                    candidate("anilist:31", "Mind Thriller", features = listOf("genre.thriller" to 0.90f), score = 0.79f, characterIds = listOf("char:tactician_1")),
-                    candidate("anilist:32", "Speculative Loop", features = listOf("theme.time_manipulation" to 0.90f), score = 0.80f),
-                    candidate("anilist:33", "Generic Comedy", features = listOf("genre.comedy" to 0.90f), score = 0.93f),
+                    candidate(
+                        "anilist:31",
+                        "Mind Thriller",
+                        features = listOf("genre.thriller" to 0.90f),
+                        score = 0.79f,
+                        characterIds = listOf("char:tactician_1"),
+                    ),
+                    candidate(
+                        "anilist:32",
+                        "Speculative Loop",
+                        features = listOf("theme.time_manipulation" to 0.90f),
+                        score = 0.80f,
+                    ),
+                    candidate(
+                        "anilist:33",
+                        "Generic Comedy",
+                        features = listOf("genre.comedy" to 0.90f),
+                        score = 0.93f,
+                    ),
                 ),
                 request = TasteRankRequest(limit = 3),
                 relevantPositiveKeys = setOf("anilist:31"),
@@ -716,11 +1021,25 @@ class TasteRankDomainTest {
                     features = listOf(
                         fp("theme.political_intrigue", TaxonomyDimension.NARRATIVE_THEME, 0.88f, 0.90f),
                         fp("genre.drama", TaxonomyDimension.GENRE, 0.78f, 0.88f),
-                        fp("genre.ecchi", TaxonomyDimension.GENRE, -0.75f, 0.88f, status = PreferenceStatus.STRONG_NEGATIVE),
+                        fp(
+                            "genre.ecchi",
+                            TaxonomyDimension.GENRE,
+                            -0.75f,
+                            0.88f,
+                            status = PreferenceStatus.STRONG_NEGATIVE,
+                        ),
                     ),
                 ),
                 candidates = listOf(
-                    candidate("anilist:41", "Clean Politics", features = listOf("theme.political_intrigue" to 0.90f, "genre.drama" to 0.85f), score = 0.78f),
+                    candidate(
+                        "anilist:41",
+                        "Clean Politics",
+                        features = listOf(
+                            "theme.political_intrigue" to 0.90f,
+                            "genre.drama" to 0.85f,
+                        ),
+                        score = 0.78f,
+                    ),
                     candidate(
                         "anilist:42",
                         "Bloated Mixed",
@@ -764,7 +1083,15 @@ class TasteRankDomainTest {
                     ),
                 ),
                 candidates = listOf(
-                    candidate("anilist:51", "Dark Romance", features = listOf("genre.romance" to 0.85f, "tone.dark_serious" to 0.85f), score = 0.86f),
+                    candidate(
+                        "anilist:51",
+                        "Dark Romance",
+                        features = listOf(
+                            "genre.romance" to 0.85f,
+                            "tone.dark_serious" to 0.85f,
+                        ),
+                        score = 0.86f,
+                    ),
                     candidate("anilist:52", "Plain Comedy", features = listOf("genre.comedy" to 0.85f), score = 0.52f),
                 ),
                 request = TasteRankRequest(limit = 2),
@@ -782,8 +1109,20 @@ class TasteRankDomainTest {
                 ),
                 candidates = listOf(
                     candidate("anilist:61", "Dragon Saga", features = listOf("genre.fantasy" to 0.95f), score = 0.88f),
-                    candidate("anilist:62", "Dragon Saga Movie", format = "MOVIE", adaptation = SeasonAdaptationType.MOVIE, features = listOf("genre.fantasy" to 0.94f), score = 0.87f),
-                    candidate("anilist:63", "Realm Chronicles", features = listOf("genre.fantasy" to 0.90f), score = 0.85f),
+                    candidate(
+                        "anilist:62",
+                        "Dragon Saga Movie",
+                        format = "MOVIE",
+                        adaptation = SeasonAdaptationType.MOVIE,
+                        features = listOf("genre.fantasy" to 0.94f),
+                        score = 0.87f,
+                    ),
+                    candidate(
+                        "anilist:63",
+                        "Realm Chronicles",
+                        features = listOf("genre.fantasy" to 0.90f),
+                        score = 0.85f,
+                    ),
                 ),
                 request = TasteRankRequest(limit = 2, maxPerFranchise = 1),
                 relevantPositiveKeys = setOf("anilist:61", "anilist:63"),
@@ -845,7 +1184,13 @@ class TasteRankDomainTest {
         conf: Float,
         recentAffinity: Float = longAffinity,
         recentConf: Float = conf,
-        status: PreferenceStatus = if (longAffinity >= 0f) PreferenceStatus.STRONG_POSITIVE else PreferenceStatus.STRONG_NEGATIVE,
+        status: PreferenceStatus = if (longAffinity >=
+            0f
+        ) {
+            PreferenceStatus.STRONG_POSITIVE
+        } else {
+            PreferenceStatus.STRONG_NEGATIVE
+        },
         contradiction: Float = 0f,
     ) = FeaturePreference(
         featureId = id,
@@ -881,7 +1226,11 @@ class TasteRankDomainTest {
         explicitPreferences = explicit,
         featurePreferences = features.associateBy { it.featureId },
         characterPreferences = chars,
-        stats = TasteProfileStats(totalFeatureCount = features.size, supportingAnimeCount = 10, totalActiveEvidenceCount = 20),
+        stats = TasteProfileStats(
+            totalFeatureCount = features.size,
+            supportingAnimeCount = 10,
+            totalActiveEvidenceCount = 20,
+        ),
         isColdStart = false,
     )
 

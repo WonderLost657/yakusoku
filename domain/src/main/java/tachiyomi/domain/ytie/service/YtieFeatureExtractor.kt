@@ -130,7 +130,10 @@ class YtieFeatureExtractor(
         ).maxOrNull()
 
         val firstPlaybackUtc = sessionStartTimes.firstOrNull()
-        val timeFromDiscoveryToPlayback = if (firstInteraction != null && firstPlaybackUtc != null && firstPlaybackUtc >= firstInteraction) {
+        val timeFromDiscoveryToPlayback = if (firstInteraction != null &&
+            firstPlaybackUtc != null &&
+            firstPlaybackUtc >= firstInteraction
+        ) {
             firstPlaybackUtc - firstInteraction
         } else {
             null
@@ -138,7 +141,10 @@ class YtieFeatureExtractor(
         val libAddUtc = sortedEvents.firstOrNull {
             it.eventType == YtieEventType.LIBRARY_ANIME_ADDED && it.occurredAtUtcMs > 0L
         }?.occurredAtUtcMs
-        val timeFromLibraryToPlayback = if (libAddUtc != null && firstPlaybackUtc != null && firstPlaybackUtc >= libAddUtc) {
+        val timeFromLibraryToPlayback = if (libAddUtc != null &&
+            firstPlaybackUtc != null &&
+            firstPlaybackUtc >= libAddUtc
+        ) {
             firstPlaybackUtc - libAddUtc
         } else {
             null
@@ -149,8 +155,10 @@ class YtieFeatureExtractor(
         } else {
             1.0
         }
-        val activeDays = (sortedEvents.map { it.occurredAtUtcMs / 86_400_000L } +
-            sessionStartTimes.map { it / 86_400_000L }).filter { it > 0L }.distinct().size
+        val activeDays = (
+            sortedEvents.map { it.occurredAtUtcMs / 86_400_000L } +
+                sessionStartTimes.map { it / 86_400_000L }
+            ).filter { it > 0L }.distinct().size
         val returnFreqPerWeek = (activeDays.toDouble() / spanWeeks).toFloat()
 
         val technicalFailures = maxOf(
@@ -158,7 +166,8 @@ class YtieFeatureExtractor(
             sortedEvents.count {
                 it.eventType == YtieEventType.PLAYBACK_ERROR ||
                     it.eventType == YtieEventType.STREAM_RESOLUTION_FAILED
-            } + sessions.count { it.errorCategory != TechnicalErrorCategory.NONE },
+            } +
+                sessions.count { it.errorCategory != TechnicalErrorCategory.NONE },
         )
         val interruptedSessions = sessions.count {
             it.completionState == "INTERRUPTED" || it.interruptionReason != null
@@ -181,9 +190,17 @@ class YtieFeatureExtractor(
         }
 
         val hasImported = sortedEvents.any { it.isImported || it.origin == EventOrigin.IMPORTED } ||
-            sessions.any { it.isImported } || timelines.any { it.isImported }
+            sessions.any { it.isImported } ||
+            timelines.any { it.isImported }
         val incompleteTimelines = timelines.count { it.isIncomplete } +
-            sessions.count { it.isIncomplete && timelines.none { t -> t.editionKey == it.editionKey && t.episodeKey == it.episodeKey && t.isIncomplete } }
+            sessions.count {
+                it.isIncomplete &&
+                    timelines.none { t ->
+                        t.editionKey == it.editionKey &&
+                            t.episodeKey == it.episodeKey &&
+                            t.isIncomplete
+                    }
+            }
 
         val lifecycleState = deriveWatchLifecycleState(
             explicitDropSignal = explicitDropSignal,
@@ -279,7 +296,8 @@ class YtieFeatureExtractor(
         val hasImported = sortedSessions.any { it.isImported } || timelines.any { it.isImported }
         val hasIncomplete = timelines.any { it.isIncomplete } || sortedSessions.any { it.isIncomplete }
         val quality = when {
-            sortedSessions.isNotEmpty() && techFailures > sortedSessions.size / 2 -> EvidenceQuality.CONFOUNDED_TECHNICAL
+            sortedSessions.isNotEmpty() &&
+                techFailures > sortedSessions.size / 2 -> EvidenceQuality.CONFOUNDED_TECHNICAL
             hasReal -> if (hasIncomplete) EvidenceQuality.PARTIAL_RECORDED else EvidenceQuality.CONFIRMED_RECORDED
             hasImported -> EvidenceQuality.LEGACY_IMPORTED
             else -> EvidenceQuality.NO_EVIDENCE
@@ -387,7 +405,8 @@ class YtieFeatureExtractor(
         if (totalKnownEpisodes > 0 && episodesCompleted >= totalKnownEpisodes) return WatchLifecycleState.COMPLETED
         if (episodesStarted > 0 || episodesCompleted > 0) {
             val inactivityWindowMs = 30L * 86_400_000L
-            val inactiveLongTime = lastInteractionUtcMs != null && (nowUtcMs() - lastInteractionUtcMs) > inactivityWindowMs
+            val inactiveLongTime = lastInteractionUtcMs != null &&
+                (nowUtcMs() - lastInteractionUtcMs) > inactivityWindowMs
             return if (inactiveLongTime) WatchLifecycleState.INACTIVE_UNFINISHED else WatchLifecycleState.IN_PROGRESS
         }
         if (explicitTrackerStatus == TRACKER_STATUS_PLANNING || isFavorite) return WatchLifecycleState.PLAN_TO_WATCH

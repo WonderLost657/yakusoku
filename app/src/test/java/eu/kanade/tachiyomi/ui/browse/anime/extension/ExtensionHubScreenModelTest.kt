@@ -173,7 +173,9 @@ class ExtensionHubScreenModelTest {
     }
 
     @Test
-    fun `toggleExtension disables all sources of the installed extension in source preferences`() = runTest(testDispatcher) {
+    fun `toggleExtension disables all sources of the installed extension in source preferences`() = runTest(
+        testDispatcher,
+    ) {
         val mockSource1 = mockk<AnimeSource>(relaxed = true)
         every { mockSource1.id } returns 201L
         val mockSource2 = mockk<AnimeSource>(relaxed = true)

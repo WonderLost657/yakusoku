@@ -152,7 +152,8 @@ class MangaHomeScreenModel(
                 chapterNumber = targetChapter.chapterNumber,
                 scanlator = targetChapter.scanlator?.takeIf { it.isNotBlank() },
                 lastPageRead = targetChapter.lastPageRead.coerceAtLeast(0L),
-                isChapterInProgress = !targetChapter.read && (targetChapter.id == lastChapter?.id || targetChapter.lastPageRead > 0L),
+                isChapterInProgress =
+                !targetChapter.read && (targetChapter.id == lastChapter?.id || targetChapter.lastPageRead > 0L),
                 sourceId = manga.source,
                 sourceName = sourceName,
                 author = manga.author,

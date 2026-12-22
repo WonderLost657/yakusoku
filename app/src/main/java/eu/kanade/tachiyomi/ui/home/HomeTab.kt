@@ -26,12 +26,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.unit.Dp
-import mihon.core.designsystem.utils.recommendedContentMaxWidth
-import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.flow.receiveAsFlow
-import eu.kanade.presentation.theme.cinematicMotionEnabled
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.outlined.Home
@@ -43,12 +37,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import uy.kohesive.injekt.Injekt
-import uy.kohesive.injekt.api.get
 import cafe.adriel.voyager.core.model.rememberScreenModel
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.Navigator
@@ -67,11 +61,17 @@ import eu.kanade.presentation.home.NewEpisodesSection
 import eu.kanade.presentation.home.PickedForYourTasteSection
 import eu.kanade.presentation.theme.CinematicTokens
 import eu.kanade.presentation.theme.LocalFloatingPillPadding
+import eu.kanade.presentation.theme.cinematicMotionEnabled
 import eu.kanade.presentation.util.Tab
 import eu.kanade.tachiyomi.ui.search.SearchTab
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.receiveAsFlow
+import mihon.core.designsystem.utils.recommendedContentMaxWidth
 import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.presentation.core.components.material.PullRefresh
 import tachiyomi.presentation.core.i18n.stringResource
+import uy.kohesive.injekt.Injekt
+import uy.kohesive.injekt.api.get
 
 data object HomeTab : Tab {
 
@@ -118,7 +118,11 @@ data object HomeTab : Tab {
             }
         }
 
-        val recPrefs = remember { runCatching { Injekt.get<eu.kanade.domain.recommendation.service.RecommendationPreferences>() }.getOrNull() }
+        val recPrefs =
+            remember {
+                runCatching { Injekt.get<eu.kanade.domain.recommendation.service.RecommendationPreferences>() }
+                    .getOrNull()
+            }
         val showReasonsPref = remember(recPrefs) { recPrefs?.showPersonalizedReasons() }
         var showPersonalizedReasons by remember(showReasonsPref) {
             mutableStateOf(runCatching { (showReasonsPref?.get() as Any?) as? Boolean }.getOrNull() ?: true)
@@ -160,7 +164,9 @@ data object HomeTab : Tab {
         }
         val headerOpaque by remember(scrollState, hasFeaturedAnime) {
             derivedStateOf {
-                !hasFeaturedAnime || scrollState.firstVisibleItemIndex > 0 || scrollState.firstVisibleItemScrollOffset > 140
+                !hasFeaturedAnime ||
+                    scrollState.firstVisibleItemIndex > 0 ||
+                    scrollState.firstVisibleItemScrollOffset > 140
             }
         }
 
@@ -255,7 +261,14 @@ data object HomeTab : Tab {
                                 item(key = "recommended", contentType = "recommended") {
                                     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
                                         PickedForYourTasteSection(
-                                            title = if (state.isPersonalizedRecommendation) "Picked for your taste" else "Recommended for you",
+                                            title =
+                                            if (state
+                                                    .isPersonalizedRecommendation
+                                            ) {
+                                                "Picked for your taste"
+                                            } else {
+                                                "Recommended for you"
+                                            },
                                             items = state.recommended,
                                             showReasons = showPersonalizedReasons,
                                             onItemClick = { item ->

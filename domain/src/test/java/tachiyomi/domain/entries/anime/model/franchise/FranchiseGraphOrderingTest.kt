@@ -303,7 +303,8 @@ class FranchiseGraphOrderingTest {
 
     @Test
     fun `same target as both prequel and sequel flags CONFLICTED integrity`() {
-        val nodeA = FranchiseNode(anilistId = 1, title = "Node A", format = "TV", prequels = listOf(2), sequels = listOf(2))
+        val nodeA =
+            FranchiseNode(anilistId = 1, title = "Node A", format = "TV", prequels = listOf(2), sequels = listOf(2))
         val nodeB = FranchiseNode(anilistId = 2, title = "Node B", format = "TV")
 
         val graph = FranchiseGraphOrdering.orderAndValidate(listOf(nodeA, nodeB), primaryAnilistId = 1)

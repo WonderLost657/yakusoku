@@ -27,8 +27,11 @@ import java.util.concurrent.TimeUnit
 internal fun repoBase(index: String): String? {
     val url = index.trim().toHttpUrlOrNull() ?: return null
     val last = url.pathSegments.lastOrNull()
-    if (!url.isHttps || url.username.isNotEmpty() || url.password.isNotEmpty() ||
-        url.query != null || url.fragment != null ||
+    if (!url.isHttps ||
+        url.username.isNotEmpty() ||
+        url.password.isNotEmpty() ||
+        url.query != null ||
+        url.fragment != null ||
         (last != "index.min.json" && last != "repo.json")
     ) {
         return null
@@ -192,7 +195,8 @@ internal class MangaExtensionApi(
     internal fun parseStoreV2(bytes: ByteArray, repoUrl: String): RepoIndexResult {
         val decompressed = decompressIfGzippedBounded(bytes)
         val store = decodeStore(decompressed)
-        val list = store.extensionList ?: return RepoIndexResult(emptyList(), RepoCatalogDiagnostic(format = "index_v2"))
+        val list =
+            store.extensionList ?: return RepoIndexResult(emptyList(), RepoCatalogDiagnostic(format = "index_v2"))
         return parseStoreExtensionsWithDiagnostics(list, repoUrl)
     }
 

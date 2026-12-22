@@ -23,18 +23,12 @@ import cafe.adriel.voyager.navigator.Navigator
 import eu.kanade.domain.entries.anime.interactor.UpdateAnime
 import eu.kanade.domain.entries.anime.model.toDomainAnime
 import eu.kanade.tachiyomi.animesource.model.SAnime
-import eu.kanade.tachiyomi.metadata.anilist.getAnilistId as getSourceAnilistId
+import eu.kanade.tachiyomi.data.prefetch.PrefetchManager
 import eu.kanade.tachiyomi.metadata.anilist.AnilistMedia
 import eu.kanade.tachiyomi.metadata.anilist.AnilistMetadataService
 import eu.kanade.tachiyomi.metadata.anilist.withAnilistId
 import eu.kanade.tachiyomi.ui.entries.anime.AnimeScreen
 import eu.kanade.tachiyomi.ui.home.HomeMediaItem
-import tachiyomi.domain.entries.anime.model.AnimeUpdate
-import tachiyomi.domain.entries.anime.model.getAnilistId
-import tachiyomi.domain.entries.anime.model.withAnilistId
-import tachiyomi.source.local.entries.anime.LocalAnimeSource
-import eu.kanade.tachiyomi.data.prefetch.PrefetchManager
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -44,6 +38,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
@@ -56,9 +51,14 @@ import kotlinx.serialization.json.jsonPrimitive
 import logcat.LogPriority
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.entries.anime.interactor.NetworkToLocalAnime
+import tachiyomi.domain.entries.anime.model.AnimeUpdate
+import tachiyomi.domain.entries.anime.model.getAnilistId
+import tachiyomi.domain.entries.anime.model.withAnilistId
 import tachiyomi.domain.source.anime.service.AnimeSourceManager
+import tachiyomi.source.local.entries.anime.LocalAnimeSource
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
+import eu.kanade.tachiyomi.metadata.anilist.getAnilistId as getSourceAnilistId
 
 @Immutable
 data class SearchState(
@@ -79,7 +79,13 @@ class SearchScreenModel(
     private val updateAnime: UpdateAnime? = runCatching { Injekt.get<UpdateAnime>() }.getOrNull(),
     private val prefetchManager: PrefetchManager? = runCatching { Injekt.get<PrefetchManager>() }.getOrNull(),
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
-    private val defaultDispatcher: CoroutineDispatcher = if (ioDispatcher == Dispatchers.IO) Dispatchers.Default else ioDispatcher,
+    private val defaultDispatcher: CoroutineDispatcher = if (ioDispatcher ==
+        Dispatchers.IO
+    ) {
+        Dispatchers.Default
+    } else {
+        ioDispatcher
+    },
     scope: CoroutineScope? = null,
     private val ytieEngine: eu.kanade.tachiyomi.data.ytie.YtieBehaviouralEngine? = runCatching {
         Injekt.get<eu.kanade.tachiyomi.data.ytie.YtieBehaviouralEngine>()
@@ -206,7 +212,11 @@ class SearchScreenModel(
     private suspend fun performSearch(query: String, force: Boolean = false) {
         val currentFilters = state.value.filters
         val generation = searchGeneration
-        if (!force && query == lastExecutedQuery && currentFilters == lastExecutedFilters && state.value.results.isNotEmpty()) {
+        if (!force &&
+            query == lastExecutedQuery &&
+            currentFilters == lastExecutedFilters &&
+            state.value.results.isNotEmpty()
+        ) {
             return
         }
         lastExecutedQuery = query
@@ -240,13 +250,16 @@ class SearchScreenModel(
                 Pair(sourceDeferred.await(), anilistDeferred.await())
             }
 
-            var groupedResults = withContext(defaultDispatcher) { projectSearchResults(query, sourceResults, anilistResults) }
+            var groupedResults =
+                withContext(defaultDispatcher) { projectSearchResults(query, sourceResults, anilistResults) }
             if (generation != searchGeneration) return
             kotlinx.coroutines.currentCoroutineContext().ensureActive()
             mutableState.update { it.copy(results = groupedResults) }
 
             val expanded = anilistResults.associateBy { it.id }.toMutableMap()
-            val missingIds = sourceResults.mapNotNull { it.getSourceAnilistId() }.distinct().filterNot { it in expanded }
+            val missingIds = sourceResults.mapNotNull {
+                it.getSourceAnilistId()
+            }.distinct().filterNot { it in expanded }
             if (missingIds.isNotEmpty()) {
                 val enrichmentSemaphore = Semaphore(MAX_CONCURRENT_ENRICHMENT_REQUESTS)
                 val inFlightIds = mutableSetOf<Int>()
@@ -279,12 +292,18 @@ class SearchScreenModel(
             kotlinx.coroutines.currentCoroutineContext().ensureActive()
             if (generation != searchGeneration) return
             if (expanded.size != anilistResults.size) {
-                groupedResults = withContext(defaultDispatcher) { projectSearchResults(query, sourceResults, expanded.values.toList()) }
+                groupedResults =
+                    withContext(defaultDispatcher) {
+                        projectSearchResults(query, sourceResults, expanded.values.toList())
+                    }
             }
             if (expanded.isEmpty()) lastExecutedQuery = null
 
             // Guard against stale results overwriting a newer query
-            if (generation == searchGeneration && state.value.query.trim() == query && state.value.filters == currentFilters) {
+            if (generation == searchGeneration &&
+                state.value.query.trim() == query &&
+                state.value.filters == currentFilters
+            ) {
                 mutableState.update {
                     it.copy(
                         isLoading = false,
@@ -306,7 +325,10 @@ class SearchScreenModel(
         } catch (e: Exception) {
             if (e is CancellationException) throw e
             logcat(LogPriority.ERROR, e) { "Failed searching anime" }
-            if (generation == searchGeneration && state.value.query.trim() == query && state.value.filters == currentFilters) {
+            if (generation == searchGeneration &&
+                state.value.query.trim() == query &&
+                state.value.filters == currentFilters
+            ) {
                 mutableState.update {
                     it.copy(
                         isLoading = false,
@@ -322,9 +344,13 @@ class SearchScreenModel(
         sourceResults: List<SAnime>,
         anilistResults: List<AnilistMedia>,
     ): List<HomeMediaItem> {
-        val titleCandidates = anilistResults.flatMap { m -> m.allTitles().map { searchRanker.normalizeCompact(it) to m } }
+        val titleCandidates = anilistResults.flatMap { m ->
+            m.allTitles().map { searchRanker.normalizeCompact(it) to m }
+        }
         val anilistByNormTitle = titleCandidates.filter { it.first.isNotEmpty() }.groupBy { it.first }
-            .mapNotNull { (key, values) -> values.map { it.second }.distinctBy { it.id }.singleOrNull()?.let { key to it } }.toMap()
+            .mapNotNull { (key, values) ->
+                values.map { it.second }.distinctBy { it.id }.singleOrNull()?.let { key to it }
+            }.toMap()
 
         val combined = mutableListOf<HomeMediaItem>()
         val seenCanonicalTitles = mutableSetOf<String>()
@@ -339,8 +365,9 @@ class SearchScreenModel(
             if (seenIds.add(id)) {
                 seenCanonicalTitles.add(norm)
 
-                val matchedAnilist = sAnime.getSourceAnilistId()?.let { aid -> anilistResults.singleOrNull { it.id == aid } }
-                    ?: anilistByNormTitle[norm]
+                val matchedAnilist =
+                    sAnime.getSourceAnilistId()?.let { aid -> anilistResults.singleOrNull { it.id == aid } }
+                        ?: anilistByNormTitle[norm]
                 if (matchedAnilist != null) {
                     seenAnilistIds.add(matchedAnilist.id)
                     matchedAnilist.allTitles().forEach { t ->
@@ -360,7 +387,9 @@ class SearchScreenModel(
                         coverUrl = matchedAnilist?.coverImageUrl ?: sAnime.thumbnail_url,
                         bannerUrl = matchedAnilist?.bannerImageUrl,
                         description = sAnime.description ?: matchedAnilist?.description,
-                        score = extractScoreFromDescription(sAnime.description) ?: matchedAnilist?.averageScore?.let { "$it%" },
+                        score =
+                        extractScoreFromDescription(sAnime.description)
+                            ?: matchedAnilist?.averageScore?.let { "$it%" },
                         format = extractTypeFromDescription(sAnime.description) ?: matchedAnilist?.format ?: "Anime",
                         year = extractYearFromDescription(sAnime.description) ?: matchedAnilist?.seasonYear?.toString(),
                         status = when (sAnime.status) {
@@ -371,7 +400,9 @@ class SearchScreenModel(
                         alternateTitles = altTitles,
                         relatedIds = relIds,
                         anilistId = matchedAnilist?.id,
-                        genres = sAnime.genre?.split(",")?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty().ifEmpty { matchedAnilist?.genres.orEmpty() },
+                        genres = sAnime.genre?.split(",")?.map {
+                            it.trim()
+                        }?.filter { it.isNotEmpty() }.orEmpty().ifEmpty { matchedAnilist?.genres.orEmpty() },
                         studio = sAnime.author?.takeIf { it.isNotBlank() },
                     ),
                 )
@@ -392,7 +423,6 @@ class SearchScreenModel(
         return searchRanker.rankAndFilter(query, combined)
     }
 
-
     private fun loadSuggestions() {
         val generation = ++searchGeneration
         lastExecutedQuery = null
@@ -404,7 +434,8 @@ class SearchScreenModel(
                 // Load suggestions primarily from first online source or trending / popular
                 val onlineSuggestions = withContext(ioDispatcher) {
                     runCatching {
-                        val onlineSource = sourceManager.getOnlineSources().firstOrNull() ?: return@runCatching emptyList()
+                        val onlineSource =
+                            sourceManager.getOnlineSources().firstOrNull() ?: return@runCatching emptyList()
                         val popular = onlineSource.getPopularAnime(1).animes
                         val latest = runCatching { onlineSource.getLatestUpdates(1).animes }.getOrDefault(emptyList())
                         (popular + latest).distinctBy { it.url }.map { sAnime ->
@@ -516,7 +547,9 @@ class SearchScreenModel(
                         try {
                             updateAnime?.await(AnimeUpdate(id = created.id, memo = updated.memo))
                         } catch (e: Exception) {
-                            logcat(LogPriority.ERROR, e) { "Failed to persist confirmed identity for anime ${created.id}" }
+                            logcat(LogPriority.ERROR, e) {
+                                "Failed to persist confirmed identity for anime ${created.id}"
+                            }
                         }
                     }
                     updated

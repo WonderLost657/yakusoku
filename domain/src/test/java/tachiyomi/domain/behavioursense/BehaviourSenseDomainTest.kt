@@ -110,14 +110,22 @@ class BehaviourSenseDomainTest {
         )
         val inpAfk = AnimeBehaviourSenseInput(
             canonicalAnimeKey = key,
-            animeFeatures = AnimeBehaviouralFeatures(canonicalAnimeKey = key, detailsVisitCount = 1, activeDetailsDwellMs = 25L * 60_000L),
+            animeFeatures = AnimeBehaviouralFeatures(
+                canonicalAnimeKey = key,
+                detailsVisitCount = 1,
+                activeDetailsDwellMs = 25L * 60_000L,
+            ),
             events = listOf(afkDwell),
             sessions = emptyList(),
             timelines = emptyList(),
         )
         val inpNorm = AnimeBehaviourSenseInput(
             canonicalAnimeKey = "anilist:103",
-            animeFeatures = AnimeBehaviouralFeatures(canonicalAnimeKey = "anilist:103", detailsVisitCount = 1, activeDetailsDwellMs = 14_000L),
+            animeFeatures = AnimeBehaviouralFeatures(
+                canonicalAnimeKey = "anilist:103",
+                detailsVisitCount = 1,
+                activeDetailsDwellMs = 14_000L,
+            ),
             events = listOf(normalDwell),
             sessions = emptyList(),
             timelines = emptyList(),
@@ -183,7 +191,10 @@ class BehaviourSenseDomainTest {
             ),
             sessions = listOf(failedSession, retrySession),
             timelines = listOf(
-                EpisodeTimeline(key, 104L, "ep:1", 1L, "ed:1", 99L, 1_440_000L, activeWatchMs = 45_000L, sessionCount = 2),
+                EpisodeTimeline(
+                    key, 104L, "ep:1", 1L, "ed:1", 99L, 1_440_000L, activeWatchMs = 45_000L,
+                    sessionCount = 2,
+                ),
             ),
             content = sampleContent(key, listOf("genre.drama")),
         )
@@ -213,8 +224,22 @@ class BehaviourSenseDomainTest {
                 evidenceQuality = EvidenceQuality.CONFIRMED_RECORDED,
             ),
             events = emptyList(),
-            sessions = listOf(session("s-p", keyInactive, "ep:1", now - 50L * 86_400_000L, activeMs = 600_000L, completion = "PARTIAL")),
-            timelines = listOf(EpisodeTimeline(keyInactive, 105L, "ep:1", 1L, "ed:1", 17L, 1_440_000L, activeWatchMs = 600_000L, sessionCount = 1)),
+            sessions = listOf(
+                session(
+                    "s-p",
+                    keyInactive,
+                    "ep:1",
+                    now - 50L * 86_400_000L,
+                    activeMs = 600_000L,
+                    completion = "PARTIAL",
+                ),
+            ),
+            timelines = listOf(
+                EpisodeTimeline(
+                    keyInactive, 105L, "ep:1", 1L, "ed:1", 17L, 1_440_000L,
+                    activeWatchMs = 600_000L, sessionCount = 1,
+                ),
+            ),
         )
         val partialOut = engine.analyzeAnime(partialInput, engine.computeBaseline(emptyList()))
         partialOut.evidences.none { it.direction == EvidenceDirection.NEGATIVE } shouldBe true
@@ -245,8 +270,22 @@ class BehaviourSenseDomainTest {
                     payload = YtieEventPayload.LibraryFeedback("watch_status", "WATCHING", "DROPPED"),
                 ),
             ),
-            sessions = listOf(session("s-d1", keyDropped, "ep:1", now - 100_000L, activeMs = 1_400_000L, completion = "COMPLETED")),
-            timelines = listOf(EpisodeTimeline(keyDropped, 106L, "ep:1", 1L, "ed:1", 17L, 1_440_000L, activeWatchMs = 1_400_000L, sessionCount = 1, completed = true)),
+            sessions = listOf(
+                session(
+                    "s-d1",
+                    keyDropped,
+                    "ep:1",
+                    now - 100_000L,
+                    activeMs = 1_400_000L,
+                    completion = "COMPLETED",
+                ),
+            ),
+            timelines = listOf(
+                EpisodeTimeline(
+                    keyDropped, 106L, "ep:1", 1L, "ed:1", 17L, 1_440_000L,
+                    activeWatchMs = 1_400_000L, sessionCount = 1, completed = true,
+                ),
+            ),
         )
         val droppedOut = engine.analyzeAnime(droppedInput, engine.computeBaseline(emptyList()))
         droppedOut.evidences.any { it.direction == EvidenceDirection.NEGATIVE } shouldBe true
@@ -268,8 +307,14 @@ class BehaviourSenseDomainTest {
             events = emptyList(),
             sessions = listOf(s1, s2),
             timelines = listOf(
-                EpisodeTimeline(key, 107L, "ep:1", 1L, "ed:1", 17L, 1_440_000L, activeWatchMs = 1_400_000L, sessionCount = 1, completed = true),
-                EpisodeTimeline(key, 107L, "ep:2", 2L, "ed:1", 17L, 1_440_000L, activeWatchMs = 1_400_000L, sessionCount = 1, completed = true),
+                EpisodeTimeline(
+                    key, 107L, "ep:1", 1L, "ed:1", 17L, 1_440_000L, activeWatchMs = 1_400_000L,
+                    sessionCount = 1, completed = true,
+                ),
+                EpisodeTimeline(
+                    key, 107L, "ep:2", 2L, "ed:1", 17L, 1_440_000L, activeWatchMs = 1_400_000L,
+                    sessionCount = 1, completed = true,
+                ),
             ),
             content = sampleContent(key, listOf("genre.mystery"), totalEpisodes = 24),
             isCurrentlyAiring = true,
@@ -279,7 +324,8 @@ class BehaviourSenseDomainTest {
         out.continuity.returnedAfterProlongedInactivity shouldBe true
         out.continuity.completionFractionOfAvailable shouldBe 1.0f
         out.evidences.any {
-            it.evidenceType == PreferenceEvidenceType.CONTINUITY_ENGAGEMENT && it.direction == EvidenceDirection.POSITIVE
+            it.evidenceType == PreferenceEvidenceType.CONTINUITY_ENGAGEMENT &&
+                it.direction == EvidenceDirection.POSITIVE
         } shouldBe true
     }
 
@@ -340,7 +386,14 @@ class BehaviourSenseDomainTest {
                     startPositionMs = 700_000L,
                     endPositionMs = 800_000L,
                     sceneType = SceneType.COMEDIC_SEQUENCE,
-                    features = listOf(obs("scene.comedic_sequence", TaxonomyDimension.SCENE_CHARACTERISTIC, 0.85f, 0.85f)),
+                    features = listOf(
+                        obs(
+                            "scene.comedic_sequence",
+                            TaxonomyDimension.SCENE_CHARACTERISTIC,
+                            0.85f,
+                            0.85f,
+                        ),
+                    ),
                     annotationConfidence = 0.85f,
                     timestampAlignmentConfidence = 1.0f,
                 ),
@@ -357,9 +410,19 @@ class BehaviourSenseDomainTest {
             episodeDurationMs = 1_440_000L,
             intervals = listOf(
                 WatchedInterval(90_000L, 400_000L, visitCount = 1, editionKey = edKey),
-                WatchedInterval(400_000L, 520_000L, visitCount = 3, editionKey = edKey), // Deliberate replay of negotiation scene
+                WatchedInterval(
+                    400_000L,
+                    520_000L,
+                    visitCount = 3,
+                    editionKey = edKey,
+                ), // Deliberate replay of negotiation scene
                 WatchedInterval(520_000L, 620_000L, visitCount = 1, editionKey = edKey),
-                WatchedInterval(620_000L, 632_000L, visitCount = 2, editionKey = edKey), // Short 12s dialogue recovery rewind
+                WatchedInterval(
+                    620_000L,
+                    632_000L,
+                    visitCount = 2,
+                    editionKey = edKey,
+                ), // Short 12s dialogue recovery rewind
                 WatchedInterval(632_000L, 700_000L, visitCount = 1, editionKey = edKey),
                 // Skipped [0..90s] OP AND skipped [700s..800s] comedic scene!
                 WatchedInterval(800_000L, 1_440_000L, visitCount = 1, editionKey = edKey),
@@ -445,7 +508,10 @@ class BehaviourSenseDomainTest {
         )
         val out = engine.analyzeAnime(input, engine.computeBaseline(emptyList()))
         // OP skip must NEVER produce negative evidence
-        out.evidences.none { it.contentFeatureId == "scene.opening_ending_recap" && it.direction == EvidenceDirection.NEGATIVE } shouldBe true
+        out.evidences.none {
+            it.contentFeatureId == "scene.opening_ending_recap" &&
+                it.direction == EvidenceDirection.NEGATIVE
+        } shouldBe true
         // Within-anime contrastive dislike for selectively skipped comedic scene
         out.evidences.any {
             it.evidenceType == PreferenceEvidenceType.CONTRASTIVE_FEATURE_SIGNAL &&
@@ -453,14 +519,28 @@ class BehaviourSenseDomainTest {
                 it.direction == EvidenceDirection.NEGATIVE
         } shouldBe true
         // Unknown scene on ep2 must be preserved without fabricating scene tags
-        out.unresolvedObservations.any { it.episodeKey == ep2Key && it.reason == "MISSING_SCENE_METADATA" } shouldBe true
-        out.evidences.any { it.needsContentBackfill && it.evidenceType == PreferenceEvidenceType.UNRESOLVED_OBSERVATION } shouldBe true
+        out.unresolvedObservations.any {
+            it.episodeKey == ep2Key &&
+                it.reason == "MISSING_SCENE_METADATA"
+        } shouldBe true
+        out.evidences.any {
+            it.needsContentBackfill &&
+                it.evidenceType == PreferenceEvidenceType.UNRESOLVED_OBSERVATION
+        } shouldBe true
     }
 
     @Test
+    @Suppress("ktlint:standard:max-line-length")
     fun `process death incomplete session caps confidence despite high magnitude and explicit correction overrides inference`() {
         val key = "anilist:109"
-        val incompleteSession = session("s-inc", key, "ep:1", now - 50_000L, activeMs = 1_200_000L, completion = "INTERRUPTED")
+        val incompleteSession = session(
+            "s-inc",
+            key,
+            "ep:1",
+            now - 50_000L,
+            activeMs = 1_200_000L,
+            completion = "INTERRUPTED",
+        )
             .copy(isIncomplete = true, errorCategory = TechnicalErrorCategory.PROCESS_INTERRUPTION)
         val incompleteTl = EpisodeTimeline(
             canonicalAnimeKey = key,
@@ -511,7 +591,9 @@ class BehaviourSenseDomainTest {
             engine.computeBaseline(emptyList()),
         )
         correctedOut.evidences.any {
-            it.isExplicit && it.direction == EvidenceDirection.NEGATIVE && it.correctionStatus == CorrectionStatus.USER_CORRECTED
+            it.isExplicit &&
+                it.direction == EvidenceDirection.NEGATIVE &&
+                it.correctionStatus == CorrectionStatus.USER_CORRECTED
         } shouldBe true
         correctedOut.evidences.first { it.evidenceType == PreferenceEvidenceType.CONTINUITY_ENGAGEMENT }
             .lifecycleState shouldBe EvidenceLifecycleState.SUPERSEDED
@@ -532,8 +614,20 @@ class BehaviourSenseDomainTest {
                 ),
                 events = emptyList(),
                 sessions = listOf(session("s201", "anilist:201", "ep:201:1", now - 20_000L, 1_400_000L, "COMPLETED")),
-                timelines = listOf(EpisodeTimeline("anilist:201", 201L, "ep:201:1", 1L, "ed:1", 17L, 1_440_000L, activeWatchMs = 1_400_000L, sessionCount = 1, completed = true)),
-                content = sampleContent("anilist:201", listOf("genre.fantasy", "theme.strategic_conflict", "theme.political_intrigue")),
+                timelines = listOf(
+                    EpisodeTimeline(
+                        "anilist:201", 201L, "ep:201:1", 1L, "ed:1", 17L, 1_440_000L,
+                        activeWatchMs = 1_400_000L, sessionCount = 1, completed = true,
+                    ),
+                ),
+                content = sampleContent(
+                    "anilist:201",
+                    listOf(
+                        "genre.fantasy",
+                        "theme.strategic_conflict",
+                        "theme.political_intrigue",
+                    ),
+                ),
             ),
             // Positive anime 2 sharing fantasy + strategic conflict
             AnimeBehaviourSenseInput(
@@ -547,7 +641,12 @@ class BehaviourSenseDomainTest {
                 ),
                 events = emptyList(),
                 sessions = listOf(session("s202", "anilist:202", "ep:202:1", now - 10_000L, 1_400_000L, "COMPLETED")),
-                timelines = listOf(EpisodeTimeline("anilist:202", 202L, "ep:202:1", 1L, "ed:1", 17L, 1_440_000L, activeWatchMs = 1_400_000L, sessionCount = 1, completed = true)),
+                timelines = listOf(
+                    EpisodeTimeline(
+                        "anilist:202", 202L, "ep:202:1", 1L, "ed:1", 17L, 1_440_000L,
+                        activeWatchMs = 1_400_000L, sessionCount = 1, completed = true,
+                    ),
+                ),
                 content = sampleContent("anilist:202", listOf("genre.fantasy", "theme.strategic_conflict")),
             ),
             // Negative exposed anime sharing genre.fantasy (without strategic_conflict!)
@@ -564,7 +663,12 @@ class BehaviourSenseDomainTest {
                 ),
                 events = emptyList(),
                 sessions = listOf(session("s203", "anilist:203", "ep:203:1", now - 5_000L, 1_400_000L, "COMPLETED")),
-                timelines = listOf(EpisodeTimeline("anilist:203", 203L, "ep:203:1", 1L, "ed:1", 17L, 1_440_000L, activeWatchMs = 1_400_000L, sessionCount = 1, completed = true)),
+                timelines = listOf(
+                    EpisodeTimeline(
+                        "anilist:203", 203L, "ep:203:1", 1L, "ed:1", 17L, 1_440_000L,
+                        activeWatchMs = 1_400_000L, sessionCount = 1, completed = true,
+                    ),
+                ),
                 content = sampleContent("anilist:203", listOf("genre.fantasy", "scene.comedic_sequence")),
             ),
         )
@@ -587,6 +691,7 @@ class BehaviourSenseDomainTest {
     }
 
     @Test
+    @Suppress("ktlint:standard:max-line-length")
     fun `evaluation suite shows sequence and baseline-aware BehaviourSense outperform naive fixed-weight and isolated heuristics`() {
         val scenarios = buildEvaluationSuite()
         val evaluator = BehaviourSenseEvaluator(engine)
@@ -594,8 +699,10 @@ class BehaviourSenseDomainTest {
 
         println(
             "BEHAVIOURSENSE_EVAL_REPORT: " +
-                "fixedAcc=${report.fixedWeightMetrics.accuracy} fixedFP=${report.fixedWeightMetrics.falsePositivePreferenceRate} " +
-                "isolatedAcc=${report.isolatedHeuristicMetrics.accuracy} isolatedFN=${report.isolatedHeuristicMetrics.falseNegativePreferenceRate} " +
+                "fixedAcc=${report.fixedWeightMetrics.accuracy} " +
+                "fixedFP=${report.fixedWeightMetrics.falsePositivePreferenceRate} " +
+                "isolatedAcc=${report.isolatedHeuristicMetrics.accuracy} " +
+                "isolatedFN=${report.isolatedHeuristicMetrics.falseNegativePreferenceRate} " +
                 "seqAcc=${report.sequenceAwareMetrics.accuracy} " +
                 "baselineAcc=${report.baselineAwareMetrics.accuracy} " +
                 "ambigRate=${report.baselineAwareMetrics.ambiguityPreservationRate} " +
@@ -611,6 +718,7 @@ class BehaviourSenseDomainTest {
     }
 
     @Test
+    @Suppress("ktlint:standard:max-line-length")
     fun `uncertain edition alignment, cold start, format baselines, conflicting signals, and out-of-order dedup events`() {
         val key = "anilist:401"
         val epKey = "ep:401:1"
@@ -645,7 +753,15 @@ class BehaviourSenseDomainTest {
         val pb = session("pb-401", key, epKey, now - 15_000L, activeMs = 180_000L, completion = "COMPLETED").copy(
             editionKey = "ed:web-stream",
             lastSpeed = 1.5f,
-            intervals = listOf(WatchedInterval(50_000L, 100_000L, visitCount = 3, realWorldWatchMs = 100_000L, editionKey = "ed:web-stream")),
+            intervals = listOf(
+                WatchedInterval(
+                    50_000L,
+                    100_000L,
+                    visitCount = 3,
+                    realWorldWatchMs = 100_000L,
+                    editionKey = "ed:web-stream",
+                ),
+            ),
         )
         val tl = EpisodeTimeline(
             canonicalAnimeKey = key,
@@ -688,7 +804,11 @@ class BehaviourSenseDomainTest {
         val seqEvents = out.sequences.flatMap { it.eventIds }
         seqEvents.distinct().size shouldBe seqEvents.size
         // Conflicting favorite + DISLIKE remains AMBIGUOUS
-        out.evidences.any { it.isExplicit && it.direction == EvidenceDirection.AMBIGUOUS && it.contradictoryObservationCount > 0 } shouldBe true
+        out.evidences.any {
+            it.isExplicit &&
+                it.direction == EvidenceDirection.AMBIGUOUS &&
+                it.contradictoryObservationCount > 0
+        } shouldBe true
         // Unaligned edition replay is NOT attached to sc-other-ed, preserved as UNKNOWN_ALIGNMENT
         out.evidences.none { it.sceneId == "sc-other-ed" } shouldBe true
         out.unresolvedObservations.any { it.episodeKey == epKey && it.reason == "UNKNOWN_ALIGNMENT" } shouldBe true
@@ -703,7 +823,12 @@ class BehaviourSenseDomainTest {
                 "Searched 3x, never watched",
                 AnimeBehaviourSenseInput(
                     "anilist:301",
-                    AnimeBehaviouralFeatures("anilist:301", detailsVisitCount = 3, searchRelatedVisitCount = 3, searchRecurrenceSessions = 3),
+                    AnimeBehaviouralFeatures(
+                        "anilist:301",
+                        detailsVisitCount = 3,
+                        searchRelatedVisitCount = 3,
+                        searchRecurrenceSessions = 3,
+                    ),
                     listOf(
                         searchEvent("s1", "anilist:301", "a1", t0),
                         searchEvent("s2", "anilist:301", "a2", t0 + 86_400_000L),
@@ -721,10 +846,28 @@ class BehaviourSenseDomainTest {
                 "Abandoned due to buffering",
                 AnimeBehaviourSenseInput(
                     "anilist:302",
-                    AnimeBehaviouralFeatures("anilist:302", playbackSessionCount = 1, episodesStarted = 1, technicalFailureCount = 2, hasExplicitDropSignal = true, watchLifecycleState = WatchLifecycleState.EXPLICIT_DROPPED),
+                    AnimeBehaviouralFeatures(
+                        "anilist:302",
+                        playbackSessionCount = 1,
+                        episodesStarted = 1,
+                        technicalFailureCount = 2,
+                        hasExplicitDropSignal = true,
+                        watchLifecycleState =
+                        WatchLifecycleState.EXPLICIT_DROPPED,
+                    ),
                     emptyList(),
-                    listOf(session("pb302", "anilist:302", "ep:1", t0 + 10_000L, 15_000L, bufferingMs = 45_000L, bufferCount = 5, completion = "ERROR", err = TechnicalErrorCategory.NETWORK_TIMEOUT)),
-                    listOf(EpisodeTimeline("anilist:302", 302L, "ep:1", 1L, "ed:1", 17L, 1_440_000L, activeWatchMs = 15_000L, sessionCount = 1)),
+                    listOf(
+                        session(
+                            "pb302", "anilist:302", "ep:1", t0 + 10_000L, 15_000L, bufferingMs = 45_000L,
+                            bufferCount = 5, completion = "ERROR", err = TechnicalErrorCategory.NETWORK_TIMEOUT,
+                        ),
+                    ),
+                    listOf(
+                        EpisodeTimeline(
+                            "anilist:302", 302L, "ep:1", 1L, "ed:1", 17L, 1_440_000L,
+                            activeWatchMs = 15_000L, sessionCount = 1,
+                        ),
+                    ),
                 ),
                 ScenarioGroundTruthPolarity.AMBIGUOUS_OR_CONFOUNDED,
                 expectedIsTechnicalConfounder = true,
@@ -736,10 +879,20 @@ class BehaviourSenseDomainTest {
                 "Watched 1 partial episode, paused months",
                 AnimeBehaviourSenseInput(
                     "anilist:303",
-                    AnimeBehaviouralFeatures("anilist:303", episodesStarted = 1, episodesCompleted = 0, watchLifecycleState = WatchLifecycleState.INACTIVE_UNFINISHED),
+                    AnimeBehaviouralFeatures(
+                        "anilist:303",
+                        episodesStarted = 1,
+                        episodesCompleted = 0,
+                        watchLifecycleState = WatchLifecycleState.INACTIVE_UNFINISHED,
+                    ),
                     emptyList(),
                     listOf(session("pb303", "anilist:303", "ep:1", t0 + 20_000L, 600_000L, completion = "PARTIAL")),
-                    listOf(EpisodeTimeline("anilist:303", 303L, "ep:1", 1L, "ed:1", 17L, 1_440_000L, activeWatchMs = 600_000L, sessionCount = 1)),
+                    listOf(
+                        EpisodeTimeline(
+                            "anilist:303", 303L, "ep:1", 1L, "ed:1", 17L, 1_440_000L,
+                            activeWatchMs = 600_000L, sessionCount = 1,
+                        ),
+                    ),
                 ),
                 ScenarioGroundTruthPolarity.AMBIGUOUS_OR_CONFOUNDED,
                 timestampUtcMs = t0 + 20_000L,
@@ -750,7 +903,13 @@ class BehaviourSenseDomainTest {
                 "Completed & rewatched",
                 AnimeBehaviourSenseInput(
                     "anilist:304",
-                    AnimeBehaviouralFeatures("anilist:304", episodesStarted = 2, episodesCompleted = 2, rewatchCount = 1, evidenceQuality = EvidenceQuality.CONFIRMED_RECORDED),
+                    AnimeBehaviouralFeatures(
+                        "anilist:304",
+                        episodesStarted = 2,
+                        episodesCompleted = 2,
+                        rewatchCount = 1,
+                        evidenceQuality = EvidenceQuality.CONFIRMED_RECORDED,
+                    ),
                     emptyList(),
                     listOf(
                         session("pb304a", "anilist:304", "ep:1", t0 + 30_000L, 1_400_000L, "COMPLETED"),
@@ -758,8 +917,14 @@ class BehaviourSenseDomainTest {
                         session("pb304c", "anilist:304", "ep:1", t0 + 50_000L, 1_000_000L, "COMPLETED"),
                     ),
                     listOf(
-                        EpisodeTimeline("anilist:304", 304L, "ep:1", 1L, "ed:1", 17L, 1_440_000L, activeWatchMs = 2_400_000L, sessionCount = 2, rewatchCount = 1, completed = true),
-                        EpisodeTimeline("anilist:304", 304L, "ep:2", 2L, "ed:1", 17L, 1_440_000L, activeWatchMs = 1_400_000L, sessionCount = 1, completed = true),
+                        EpisodeTimeline(
+                            "anilist:304", 304L, "ep:1", 1L, "ed:1", 17L, 1_440_000L,
+                            activeWatchMs = 2_400_000L, sessionCount = 2, rewatchCount = 1, completed = true,
+                        ),
+                        EpisodeTimeline(
+                            "anilist:304", 304L, "ep:2", 2L, "ed:1", 17L, 1_440_000L,
+                            activeWatchMs = 1_400_000L, sessionCount = 1, completed = true,
+                        ),
                     ),
                 ),
                 ScenarioGroundTruthPolarity.POSITIVE_PREFERENCE,
@@ -771,10 +936,24 @@ class BehaviourSenseDomainTest {
                 "Explicitly dropped without errors",
                 AnimeBehaviourSenseInput(
                     "anilist:305",
-                    AnimeBehaviouralFeatures("anilist:305", detailsVisitCount = 4, episodesStarted = 2, episodesCompleted = 1, hasExplicitDropSignal = true, watchLifecycleState = WatchLifecycleState.EXPLICIT_DROPPED, evidenceQuality = EvidenceQuality.CONFIRMED_RECORDED),
+                    AnimeBehaviouralFeatures(
+                        "anilist:305",
+                        detailsVisitCount = 4,
+                        episodesStarted = 2,
+                        episodesCompleted = 1,
+                        hasExplicitDropSignal = true,
+                        watchLifecycleState =
+                        WatchLifecycleState.EXPLICIT_DROPPED,
+                        evidenceQuality = EvidenceQuality.CONFIRMED_RECORDED,
+                    ),
                     emptyList(),
                     listOf(session("pb305", "anilist:305", "ep:1", t0 + 60_000L, 1_400_000L, "COMPLETED")),
-                    listOf(EpisodeTimeline("anilist:305", 305L, "ep:1", 1L, "ed:1", 17L, 1_440_000L, activeWatchMs = 1_400_000L, sessionCount = 1, completed = true)),
+                    listOf(
+                        EpisodeTimeline(
+                            "anilist:305", 305L, "ep:1", 1L, "ed:1", 17L, 1_440_000L,
+                            activeWatchMs = 1_400_000L, sessionCount = 1, completed = true,
+                        ),
+                    ),
                 ),
                 ScenarioGroundTruthPolarity.NEGATIVE_PREFERENCE,
                 timestampUtcMs = t0 + 60_000L,
@@ -785,15 +964,26 @@ class BehaviourSenseDomainTest {
                 "Completed all 2 available episodes of airing show",
                 AnimeBehaviourSenseInput(
                     "anilist:306",
-                    AnimeBehaviouralFeatures("anilist:306", episodesStarted = 2, episodesCompleted = 2, evidenceQuality = EvidenceQuality.CONFIRMED_RECORDED),
+                    AnimeBehaviouralFeatures(
+                        "anilist:306",
+                        episodesStarted = 2,
+                        episodesCompleted = 2,
+                        evidenceQuality = EvidenceQuality.CONFIRMED_RECORDED,
+                    ),
                     emptyList(),
                     listOf(
                         session("pb306a", "anilist:306", "ep:1", t0 + 70_000L, 1_400_000L, "COMPLETED"),
                         session("pb306b", "anilist:306", "ep:2", t0 + 80_000L, 1_400_000L, "COMPLETED"),
                     ),
                     listOf(
-                        EpisodeTimeline("anilist:306", 306L, "ep:1", 1L, "ed:1", 17L, 1_440_000L, activeWatchMs = 1_400_000L, sessionCount = 1, completed = true),
-                        EpisodeTimeline("anilist:306", 306L, "ep:2", 2L, "ed:1", 17L, 1_440_000L, activeWatchMs = 1_400_000L, sessionCount = 1, completed = true),
+                        EpisodeTimeline(
+                            "anilist:306", 306L, "ep:1", 1L, "ed:1", 17L, 1_440_000L,
+                            activeWatchMs = 1_400_000L, sessionCount = 1, completed = true,
+                        ),
+                        EpisodeTimeline(
+                            "anilist:306", 306L, "ep:2", 2L, "ed:1", 17L, 1_440_000L,
+                            activeWatchMs = 1_400_000L, sessionCount = 1, completed = true,
+                        ),
                     ),
                     isCurrentlyAiring = true,
                     availableEpisodesCount = 2,
@@ -807,7 +997,11 @@ class BehaviourSenseDomainTest {
                 "High explicit score 90%",
                 AnimeBehaviourSenseInput(
                     "anilist:307",
-                    AnimeBehaviouralFeatures("anilist:307", explicitRatingNormalized = 0.90, evidenceQuality = EvidenceQuality.CONFIRMED_RECORDED),
+                    AnimeBehaviouralFeatures(
+                        "anilist:307",
+                        explicitRatingNormalized = 0.90,
+                        evidenceQuality = EvidenceQuality.CONFIRMED_RECORDED,
+                    ),
                     emptyList(),
                     emptyList(),
                     emptyList(),
@@ -821,7 +1015,11 @@ class BehaviourSenseDomainTest {
                 "Low explicit score 20%",
                 AnimeBehaviourSenseInput(
                     "anilist:308",
-                    AnimeBehaviouralFeatures("anilist:308", explicitRatingNormalized = 0.20, evidenceQuality = EvidenceQuality.CONFIRMED_RECORDED),
+                    AnimeBehaviouralFeatures(
+                        "anilist:308",
+                        explicitRatingNormalized = 0.20,
+                        evidenceQuality = EvidenceQuality.CONFIRMED_RECORDED,
+                    ),
                     emptyList(),
                     emptyList(),
                     emptyList(),
@@ -835,7 +1033,12 @@ class BehaviourSenseDomainTest {
                 "Visited details 4 times without playback",
                 AnimeBehaviourSenseInput(
                     "anilist:309",
-                    AnimeBehaviouralFeatures("anilist:309", detailsVisitCount = 4, activeDetailsDwellMs = 60_000L, visitsWithoutPlayback = 4),
+                    AnimeBehaviouralFeatures(
+                        "anilist:309",
+                        detailsVisitCount = 4,
+                        activeDetailsDwellMs = 60_000L,
+                        visitsWithoutPlayback = 4,
+                    ),
                     listOf(
                         detailsEndEvent("d1", "anilist:309", "a1", t0 + 110_000L, 15_000L, false),
                         detailsEndEvent("d2", "anilist:309", "a2", t0 + 120_000L, 15_000L, false),
@@ -856,8 +1059,23 @@ class BehaviourSenseDomainTest {
                     "anilist:310",
                     AnimeBehaviouralFeatures("anilist:310", episodesStarted = 1, technicalFailureCount = 1),
                     emptyList(),
-                    listOf(session("pb310", "anilist:310", "ep:1", t0 + 150_000L, 5_000L, completion = "ERROR", err = TechnicalErrorCategory.DECODER_ERROR)),
-                    listOf(EpisodeTimeline("anilist:310", 310L, "ep:1", 1L, "ed:1", 17L, 1_440_000L, activeWatchMs = 5_000L, sessionCount = 1)),
+                    listOf(
+                        session(
+                            "pb310",
+                            "anilist:310",
+                            "ep:1",
+                            t0 + 150_000L,
+                            5_000L,
+                            completion = "ERROR",
+                            err = TechnicalErrorCategory.DECODER_ERROR,
+                        ),
+                    ),
+                    listOf(
+                        EpisodeTimeline(
+                            "anilist:310", 310L, "ep:1", 1L, "ed:1", 17L, 1_440_000L,
+                            activeWatchMs = 5_000L, sessionCount = 1,
+                        ),
+                    ),
                 ),
                 ScenarioGroundTruthPolarity.AMBIGUOUS_OR_CONFOUNDED,
                 expectedIsTechnicalConfounder = true,
@@ -962,7 +1180,11 @@ class BehaviourSenseDomainTest {
         ),
     )
 
-    private fun sampleContent(key: String, featureIds: List<String>, totalEpisodes: Int = 12): HierarchicalAnimeContent {
+    private fun sampleContent(
+        key: String,
+        featureIds: List<String>,
+        totalEpisodes: Int = 12,
+    ): HierarchicalAnimeContent {
         val features = featureIds.map { fid ->
             val dim = when {
                 fid.startsWith("genre.") -> TaxonomyDimension.GENRE

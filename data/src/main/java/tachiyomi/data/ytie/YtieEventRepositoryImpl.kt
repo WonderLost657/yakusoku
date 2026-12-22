@@ -254,7 +254,9 @@ class YtieEventRepositoryImpl(
                 isImported = if (session.isImported) 1L else 0L,
                 isIncomplete = if (session.isIncomplete) 1L else 0L,
                 incompleteReason = session.incompleteReason,
-                activeWindowsJson = session.activeViewingWindows.takeIf { it.isNotEmpty() }?.let { json.encodeToString(it) },
+                activeWindowsJson = session.activeViewingWindows.takeIf {
+                    it.isNotEmpty()
+                }?.let { json.encodeToString(it) },
             )
 
             val existingTimeline = queries.getEpisodeTimelineByKeyAndEdition(
@@ -342,17 +344,36 @@ class YtieEventRepositoryImpl(
                 val mediaDelta = (session.mediaConsumedMs - (prevSession?.mediaConsumedMs ?: 0L)).coerceAtLeast(0L)
                 val newlyStarted = if (existingTimeline == null) 1L else 0L
                 val newlyCompleted = if (existingTimeline?.completed != true && finalTimeline.completed) 1L else 0L
-                val rewatchDelta = (finalTimeline.rewatchCount - (existingTimeline?.rewatchCount ?: 0)).coerceAtLeast(0).toLong()
+                val rewatchDelta = (finalTimeline.rewatchCount - (existingTimeline?.rewatchCount ?: 0)).coerceAtLeast(
+                    0,
+                ).toLong()
                 val hadPrevFailure = prevSession != null && prevSession.errorCategory != TechnicalErrorCategory.NONE
-                val failureDelta = if (!hadPrevFailure && session.errorCategory != TechnicalErrorCategory.NONE) 1L else 0L
+                val failureDelta = if (!hadPrevFailure &&
+                    session.errorCategory != TechnicalErrorCategory.NONE
+                ) {
+                    1L
+                } else {
+                    0L
+                }
                 val sessionEndUtc = session.endedAtUtcMs ?: session.startedAtUtcMs
 
                 queries.upsertAnimeAggregate(
                     canonicalAnimeKey = animeKey,
                     localAnimeId = session.localAnimeId ?: prevAgg?.local_anime_id,
                     anilistId = session.anilistId?.toLong() ?: prevAgg?.anilist_id,
-                    firstInteractionUtc = listOfNotNull(prevAgg?.first_interaction_utc, session.startedAtUtcMs.takeIf { it > 0L }).minOrNull(),
-                    lastInteractionUtc = listOfNotNull(prevAgg?.last_interaction_utc, sessionEndUtc.takeIf { it > 0L }).maxOrNull(),
+                    firstInteractionUtc = listOfNotNull(
+                        prevAgg?.first_interaction_utc,
+                        session.startedAtUtcMs.takeIf {
+                            it >
+                                0L
+                        },
+                    ).minOrNull(),
+                    lastInteractionUtc = listOfNotNull(
+                        prevAgg?.last_interaction_utc,
+                        sessionEndUtc.takeIf {
+                            it > 0L
+                        },
+                    ).maxOrNull(),
                     detailsVisitCount = prevAgg?.details_visit_count ?: 0L,
                     detailsDwellMs = prevAgg?.details_dwell_ms ?: 0L,
                     detailsVisitsWithoutPlayback = prevAgg?.details_visits_without_playback ?: 0L,
@@ -773,7 +794,11 @@ class YtieEventRepositoryImpl(
                     .associateBy { it.episode_id }
                 val tracks = allTracks[anime._id].orEmpty()
 
-                val watchedEps = episodes.filter { it.seen || it.last_second_seen > 0L || historyByEp.containsKey(it._id) }
+                val watchedEps = episodes.filter {
+                    it.seen ||
+                        it.last_second_seen > 0L ||
+                        historyByEp.containsKey(it._id)
+                }
                 if (!anime.favorite && watchedEps.isEmpty() && tracks.isEmpty()) continue
 
                 val observedDates = buildList {
@@ -939,7 +964,8 @@ class YtieEventRepositoryImpl(
         val localId = agg?.localAnimeId ?: events.firstNotNullOfOrNull { it.localAnimeId }
         val localAnime = localId?.let { id -> handler.awaitOneOrNull { animesQueries.getAnimeById(id) } }
         val tracks = localId?.let { id -> handler.awaitList { anime_syncQueries.getTracksByAnimeId(id) } }.orEmpty()
-        val totalEpisodes = localId?.let { id -> handler.awaitList { episodesQueries.getEpisodesByAnimeId(id) }.size } ?: 0
+        val totalEpisodes =
+            localId?.let { id -> handler.awaitList { episodesQueries.getEpisodesByAnimeId(id) }.size } ?: 0
 
         val latestTrack = tracks.maxByOrNull { it.score }
         val ratingNorm = latestTrack?.score?.takeIf { it > 0.0 }?.let { (it / 100.0).coerceIn(0.0, 1.0) }
@@ -1029,7 +1055,9 @@ class YtieEventRepositoryImpl(
                     isImported = if (updated.isImported) 1L else 0L,
                     isIncomplete = 1L,
                     incompleteReason = updated.incompleteReason,
-                    activeWindowsJson = updated.activeViewingWindows.takeIf { it.isNotEmpty() }?.let { json.encodeToString(it) },
+                    activeWindowsJson = updated.activeViewingWindows.takeIf {
+                        it.isNotEmpty()
+                    }?.let { json.encodeToString(it) },
                 )
                 affectedEditions.add(updated.episodeKey to updated.editionKey)
             }
@@ -1189,8 +1217,12 @@ class YtieEventRepositoryImpl(
             seekCount = seek_count.toInt(),
             pauseCount = pause_count.toInt(),
             bufferCount = buffer_count.toInt(),
-            intervals = runCatching { json.decodeFromString<List<WatchedInterval>>(intervals_json) }.getOrDefault(emptyList()),
-            pauses = runCatching { json.decodeFromString<List<PauseObservation>>(pauses_json) }.getOrDefault(emptyList()),
+            intervals = runCatching {
+                json.decodeFromString<List<WatchedInterval>>(intervals_json)
+            }.getOrDefault(emptyList()),
+            pauses = runCatching {
+                json.decodeFromString<List<PauseObservation>>(pauses_json)
+            }.getOrDefault(emptyList()),
             seeks = runCatching { json.decodeFromString<List<SeekObservation>>(seeks_json) }.getOrDefault(emptyList()),
             isImported = is_imported != 0L,
             isIncomplete = is_incomplete != 0L,
@@ -1210,8 +1242,12 @@ class YtieEventRepositoryImpl(
             editionKey = edition_key,
             sourceId = source_id,
             episodeDurationMs = episode_duration_ms,
-            intervals = runCatching { json.decodeFromString<List<WatchedInterval>>(intervals_json) }.getOrDefault(emptyList()),
-            pauses = runCatching { json.decodeFromString<List<PauseObservation>>(pauses_json) }.getOrDefault(emptyList()),
+            intervals = runCatching {
+                json.decodeFromString<List<WatchedInterval>>(intervals_json)
+            }.getOrDefault(emptyList()),
+            pauses = runCatching {
+                json.decodeFromString<List<PauseObservation>>(pauses_json)
+            }.getOrDefault(emptyList()),
             seeks = runCatching { json.decodeFromString<List<SeekObservation>>(seeks_json) }.getOrDefault(emptyList()),
             uniqueCoverageMs = unique_coverage_ms,
             totalMediaConsumedMs = total_media_consumed_ms,
@@ -1302,7 +1338,10 @@ class YtieEventRepositoryImpl(
                 lastInteractionUtcMs = listOfNotNull(existing?.last_interaction_utc, lastUtc).maxOrNull(),
                 detailsVisitCount = ((existing?.details_visit_count ?: 0L) + detailsVisits).toInt(),
                 detailsDwellMs = (existing?.details_dwell_ms ?: 0L) + detailsDwellMs,
-                detailsVisitsWithoutPlayback = ((existing?.details_visits_without_playback ?: 0L) + detailsWithoutPlayback).toInt(),
+                detailsVisitsWithoutPlayback = (
+                    (existing?.details_visits_without_playback ?: 0L) +
+                        detailsWithoutPlayback
+                    ).toInt(),
                 searchVisitCount = ((existing?.search_visit_count ?: 0L) + searchVisits).toInt(),
                 recommendationImpressions = ((existing?.recommendation_impressions ?: 0L) + recImpressions).toInt(),
                 recommendationSelections = ((existing?.recommendation_selections ?: 0L) + recSelections).toInt(),

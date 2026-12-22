@@ -28,12 +28,12 @@ import tachiyomi.domain.viewingintelligence.editionCoverage
 import tachiyomi.domain.viewingintelligence.median
 import tachiyomi.domain.viewingintelligence.observedRatio
 import tachiyomi.domain.ytie.model.ActiveViewingWindow
-import tachiyomi.domain.ytie.model.YtieEventPayload
-import tachiyomi.domain.ytie.model.YtieEventType
-import tachiyomi.domain.ytie.repository.YtieEventRepository
 import tachiyomi.domain.ytie.model.PauseObservation
 import tachiyomi.domain.ytie.model.SeekObservation
 import tachiyomi.domain.ytie.model.WatchedInterval
+import tachiyomi.domain.ytie.model.YtieEventPayload
+import tachiyomi.domain.ytie.model.YtieEventType
+import tachiyomi.domain.ytie.repository.YtieEventRepository
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import java.time.Instant
@@ -54,7 +54,9 @@ internal enum class ViewingSection(val title: String, val description: String) {
 }
 
 internal enum class ContentWeight(val label: String) {
-    TITLES("Titles"), EPISODES("Episodes"), ACTIVE_TIME("Active time"),
+    TITLES("Titles"),
+    EPISODES("Episodes"),
+    ACTIVE_TIME("Active time"),
     ;
 
     fun value(row: AnimeRows): Long? = when (this) {
@@ -156,7 +158,16 @@ internal class ViewingIntelligence(
         val n = row.duration_samples + crossingSamples
         val activeMs = row.active_ms?.plus(crossingActiveMs) ?: crossingActiveMs.takeIf { it > 0 }
         val median = if (crossingSamples == 0L) {
-            if (row.duration_samples == 0L) null else queries.medianActive(start, end, 2 - row.duration_samples % 2, (row.duration_samples - 1) / 2).executeAsOne().avg
+            if (row.duration_samples == 0L) {
+                null
+            } else {
+                queries.medianActive(
+                    start,
+                    end,
+                    2 - row.duration_samples % 2,
+                    (row.duration_samples - 1) / 2,
+                ).executeAsOne().avg
+            }
         } else {
             median(queries.containedActiveSamples(start, end).executeAsList() + crossingDurations)
         }
@@ -179,16 +190,17 @@ internal class ViewingIntelligence(
                 ViewingMetric.MEDIAN to median,
                 ViewingMetric.LEGACY to queries.legacyOnly().executeAsOne(),
                 ViewingMetric.LIBRARY to queries.currentLibrary().executeAsOne(),
-            ) + if (start == 0L && end == Long.MAX_VALUE) {
-                val coverage = queries.storedEditionCoverage().executeAsOne()
-                mapOf(
-                    ViewingMetric.STORED_COVERAGE to coverage.coverage_ms,
-                    ViewingMetric.MEAN_COVERAGE to coverage.mean_coverage,
-                    ViewingMetric.COVERAGE_SAMPLES to coverage.duration_samples,
-                )
-            } else {
-                emptyMap()
-            },
+            ) +
+                if (start == 0L && end == Long.MAX_VALUE) {
+                    val coverage = queries.storedEditionCoverage().executeAsOne()
+                    mapOf(
+                        ViewingMetric.STORED_COVERAGE to coverage.coverage_ms,
+                        ViewingMetric.MEAN_COVERAGE to coverage.mean_coverage,
+                        ViewingMetric.COVERAGE_SAMPLES to coverage.duration_samples,
+                    )
+                } else {
+                    emptyMap()
+                },
         )
     }
 
@@ -199,7 +211,12 @@ internal class ViewingIntelligence(
         while (cursor < end) {
             currentCoroutineContext().ensureActive()
             val page = db.awaitList {
-                viewing_intelligenceQueries.sessionStartsPage(afterUtc = cursor, afterId = sessionCursor, endUtc = end, pageSize = 512)
+                viewing_intelligenceQueries.sessionStartsPage(
+                    afterUtc = cursor,
+                    afterId = sessionCursor,
+                    endUtc = end,
+                    pageSize = 512,
+                )
             }
             if (page.isEmpty()) break
             page.forEach { activity.addStart(it.started_at_utc) }
@@ -213,7 +230,11 @@ internal class ViewingIntelligence(
             currentCoroutineContext().ensureActive()
             val page = db.awaitList {
                 viewing_intelligenceQueries.timedSessionPage(
-                    startUtc = start, endUtc = end, afterUtc = afterUtc, afterId = afterId, pageSize = 256,
+                    startUtc = start,
+                    endUtc = end,
+                    afterUtc = afterUtc,
+                    afterId = afterId,
+                    pageSize = 256,
                 )
             }
             if (page.isEmpty()) break
@@ -227,15 +248,27 @@ internal class ViewingIntelligence(
         return ViewingPanel(activity = activity)
     }
 
-    private suspend fun anime(start: Long, end: Long) = db.awaitList { viewing_intelligenceQueries.animeRows(end, start) }
+    private suspend fun anime(start: Long, end: Long) = db.awaitList {
+        viewing_intelligenceQueries.animeRows(
+            end,
+            start,
+        )
+    }
 
     suspend fun animeDetail(animeKey: String, range: ViewingDateRange?, zone: ZoneId): AnimeViewingReport {
         val episodes = db.awaitList {
-            viewing_intelligenceQueries.episodeRows(range?.startUtcMs ?: 0L, range?.endExclusiveUtcMs ?: Long.MAX_VALUE, animeKey)
+            viewing_intelligenceQueries.episodeRows(
+                range?.startUtcMs ?: 0L,
+                range?.endExclusiveUtcMs ?: Long.MAX_VALUE,
+                animeKey,
+            )
         }
         val localId = animeKey.takeIf { it.startsWith("local_anime:") }?.substringAfter(':')?.toLongOrNull()
-        val retained = if (localId == null) observations.getEventsForAnime(animeKey, limit = 2_000)
-        else observations.getEventsForLocalAnime(localId, limit = 2_000)
+        val retained = if (localId == null) {
+            observations.getEventsForAnime(animeKey, limit = 2_000)
+        } else {
+            observations.getEventsForLocalAnime(localId, limit = 2_000)
+        }
         val events = retained.filter { !it.isImported && range?.contains(it.occurredAtUtcMs) != false }
         val visitStarts = events.filter { it.eventType == YtieEventType.DETAILS_VISIT_START }
             .map { it.occurredAtUtcMs }.sorted()
@@ -246,34 +279,87 @@ internal class ViewingIntelligence(
         val rating = events.filter { it.eventType == YtieEventType.RATING_CHANGED }
             .maxByOrNull { it.occurredAtUtcMs }?.payload as? YtieEventPayload.LibraryFeedback
         val counts = events.groupingBy { it.eventType }.eachCount()
-        return AnimeViewingReport(episodes, ViewingGroup("Recorded interactions", listOf(
-            ViewingRow("First retained interaction", timestamp(events.minOfOrNull { it.occurredAtUtcMs }, zone)),
-            ViewingRow("Latest retained interaction", timestamp(events.maxOfOrNull { it.occurredAtUtcMs }, zone)),
-            countRow("Details visits", visitStarts.size.toLong()),
-            countRow("Details visits from search", visitEnds.count { it.navigationOrigin.equals("search", ignoreCase = true) }.toLong()),
-            ViewingRow("Active details dwell", visitEnds.takeIf { it.isNotEmpty() }?.sumOf { it.dwellActiveMs }?.let(::durationText) ?: "Unavailable"),
-            ViewingRow("Median time between details visits", medianGap?.let(::durationText) ?: "Unavailable"),
-            countRow("Details-to-playback events", (counts[YtieEventType.DETAILS_PLAYBACK_CONVERTED] ?: 0).toLong()),
-            countRow("Playback errors", (counts[YtieEventType.PLAYBACK_ERROR] ?: 0).toLong()),
-            ViewingRow("Latest recorded rating", rating?.scoreNormalized?.let(::percent) ?: "Unavailable"),
-        ), "Selected dates across up to 2,000 most recent retained events for this title."))
+        return AnimeViewingReport(
+            episodes,
+            ViewingGroup(
+                "Recorded interactions",
+                listOf(
+                    ViewingRow(
+                        "First retained interaction",
+                        timestamp(events.minOfOrNull { it.occurredAtUtcMs }, zone),
+                    ),
+                    ViewingRow(
+                        "Latest retained interaction",
+                        timestamp(events.maxOfOrNull { it.occurredAtUtcMs }, zone),
+                    ),
+                    countRow("Details visits", visitStarts.size.toLong()),
+                    countRow(
+                        "Details visits from search",
+                        visitEnds.count {
+                            it.navigationOrigin.equals("search", ignoreCase = true)
+                        }.toLong(),
+                    ),
+                    ViewingRow(
+                        "Active details dwell",
+                        visitEnds.takeIf { it.isNotEmpty() }
+                            ?.sumOf { it.dwellActiveMs }
+                            ?.let(::durationText) ?: "Unavailable",
+                    ),
+                    ViewingRow(
+                        "Median time between details visits",
+                        medianGap?.let(::durationText) ?: "Unavailable",
+                    ),
+                    countRow(
+                        "Details-to-playback events",
+                        (counts[YtieEventType.DETAILS_PLAYBACK_CONVERTED] ?: 0).toLong(),
+                    ),
+                    countRow(
+                        "Playback errors",
+                        (counts[YtieEventType.PLAYBACK_ERROR] ?: 0).toLong(),
+                    ),
+                    ViewingRow(
+                        "Latest recorded rating",
+                        rating?.scoreNormalized?.let(::percent) ?: "Unavailable",
+                    ),
+                ),
+                "Selected dates across up to 2,000 most recent retained events for this title.",
+            ),
+        )
     }
 
     suspend fun edition(animeKey: String, episode: EpisodeRows, range: ViewingDateRange?): EditionReport {
         val records = db.awaitList {
             viewing_intelligenceQueries.episodeSessions(
-                episode.episode_key, episode.edition_key, range?.startUtcMs ?: 0L,
-                range?.endExclusiveUtcMs ?: Long.MAX_VALUE, animeKey, 501, 0,
+                episode.episode_key,
+                episode.edition_key,
+                range?.startUtcMs ?: 0L,
+                range?.endExclusiveUtcMs ?: Long.MAX_VALUE,
+                animeKey,
+                501,
+                0,
             )
         }
         val sessions = records.take(500)
         val durations = sessions.mapNotNull { it.episode_duration_ms?.takeIf { duration -> duration > 0 } }
         val duration = durations.maxOrNull()
-        val contained = sessions.filter { it.ended_at_utc?.let { end -> end < (range?.endExclusiveUtcMs ?: Long.MAX_VALUE) } == true }
+        val contained = sessions.filter {
+            it.ended_at_utc?.let { end ->
+                end < (
+                    range?.endExclusiveUtcMs
+                        ?: Long.MAX_VALUE
+                    )
+            } == true
+        }
         val intervals = contained.flatMap { json.decodeFromString<List<WatchedInterval>>(it.intervals_json) }
         val seeks = contained.flatMap { json.decodeFromString<List<SeekObservation>>(it.seeks_json) }
         val pauses = contained.flatMap { json.decodeFromString<List<PauseObservation>>(it.pauses_json) }
-        return EditionReport(sessions, editionCoverage(duration, intervals, seeks), pauses, duration, records.size > 500)
+        return EditionReport(
+            sessions,
+            editionCoverage(duration, intervals, seeks),
+            pauses,
+            duration,
+            records.size > 500,
+        )
     }
 
     private suspend fun facets(titles: List<AnimeRows>): Map<String, Set<String>> = buildMap {
@@ -339,19 +425,31 @@ internal class ViewingIntelligence(
         }
         return ViewingPanel(
             groups = listOf(
-                ViewingGroup("Metadata coverage", listOf(ViewingRow("Known anime with ContentSense profiles", "$profiles / ${titles.size}"))),
+                ViewingGroup(
+                    "Metadata coverage",
+                    listOf(ViewingRow("Known anime with ContentSense profiles", "$profiles / ${titles.size}")),
+                ),
             ),
             contentBreakdowns = weights.associateWith { weight ->
                 groupSums.getValue(weight).map { (name, labels) ->
                     val denominator = denominators.getValue(weight).getValue(name)
                     val coverage = "${annotated.getValue(name)} / ${titles.size} watched titles annotated."
-                    val sample = if (weight == ContentWeight.ACTIVE_TIME) " ${measured[name] ?: 0} annotated titles have measured time." else ""
+                    val sample =
+                        if (weight == ContentWeight
+                                .ACTIVE_TIME
+                        ) {
+                            " ${measured[name] ?: 0} annotated titles have measured time."
+                        } else {
+                            ""
+                        }
                     ViewingGroup(
-                        name, labels.entries.sortedByDescending { it.value }.map {
+                        name,
+                        labels.entries.sortedByDescending { it.value }.map {
                             val share = observedRatio(it.value, denominator)?.let(::percent) ?: "Unavailable"
                             ViewingRow(it.key, "${weight.format(it.value)} · $share", it.value)
                         },
-                        "$coverage$sample Denominator: ${weight.format(denominator)} across eligible annotated titles. Labels can overlap.",
+                        "$coverage$sample Denominator: ${weight.format(denominator)} across eligible annotated " +
+                            "titles. Labels can overlap.",
                     )
                 }
             },
@@ -365,27 +463,55 @@ internal class ViewingIntelligence(
     private suspend fun behavioural(start: Long, end: Long): ViewingPanel {
         val counts = eventCounts(start, end)
         val types = mapOf(
-            "Details visits" to "DETAILS_VISIT_START", "Details-to-playback events" to "DETAILS_PLAYBACK_CONVERTED",
-            "Submitted searches" to "SEARCH_SUBMITTED", "Search result selections" to "SEARCH_RESULT_SELECTED",
-            "Library additions" to "LIBRARY_ANIME_ADDED", "Library removals" to "LIBRARY_ANIME_REMOVED",
-            "Feedback changes" to "EXPLICIT_FEEDBACK_SET", "Playback resumes" to "PLAYBACK_RESUMED",
+            "Details visits" to "DETAILS_VISIT_START",
+            "Details-to-playback events" to "DETAILS_PLAYBACK_CONVERTED",
+            "Submitted searches" to "SEARCH_SUBMITTED",
+            "Search result selections" to "SEARCH_RESULT_SELECTED",
+            "Library additions" to "LIBRARY_ANIME_ADDED",
+            "Library removals" to "LIBRARY_ANIME_REMOVED",
+            "Feedback changes" to "EXPLICIT_FEEDBACK_SET",
+            "Playback resumes" to "PLAYBACK_RESUMED",
         )
         val details = detailsDwell(start, end)
         return ViewingPanel(
-            metrics = mapOf(ViewingMetric.APP_SESSIONS to db.awaitOne { viewing_intelligenceQueries.appSessionStarts(start, end) }),
+            metrics =
+            mapOf(
+                ViewingMetric.APP_SESSIONS to db.awaitOne {
+                    viewing_intelligenceQueries.appSessionStarts(
+                        start,
+                        end,
+                    )
+                },
+            ),
             groups = listOf(
-                ViewingGroup("Recorded activity", types.map { (label, type) -> countRow(label, counts[type] ?: 0) }, RETAINED),
-                ViewingGroup("Observed details visits", listOf(
-                    countRow("Recorded revisit visits", details.revisits),
-                    countRow("Visits from search", details.fromSearch),
-                    ViewingRow("Recorded active dwell", details.total.takeIf { details.samples > 0 }?.let(::durationText) ?: "Unavailable"),
-                    countRow("Dwell samples", details.samples),
-                ), "Dwell covers visits that ended in the selected dates."),
+                ViewingGroup(
+                    "Recorded activity",
+                    types.map { (label, type) -> countRow(label, counts[type] ?: 0) },
+                    RETAINED,
+                ),
+                ViewingGroup(
+                    "Observed details visits",
+                    listOf(
+                        countRow("Recorded revisit visits", details.revisits),
+                        countRow("Visits from search", details.fromSearch),
+                        ViewingRow(
+                            "Recorded active dwell",
+                            details.total.takeIf { details.samples > 0 }?.let(::durationText) ?: "Unavailable",
+                        ),
+                        countRow("Dwell samples", details.samples),
+                    ),
+                    "Dwell covers visits that ended in the selected dates.",
+                ),
             ),
         )
     }
 
-    private data class DetailsDwell(var samples: Long = 0, var total: Long = 0, var revisits: Long = 0, var fromSearch: Long = 0)
+    private data class DetailsDwell(
+        var samples: Long = 0,
+        var total: Long = 0,
+        var revisits: Long = 0,
+        var fromSearch: Long = 0,
+    )
 
     private suspend fun detailsDwell(start: Long, end: Long): DetailsDwell {
         val result = DetailsDwell()
@@ -416,19 +542,25 @@ internal class ViewingIntelligence(
             "One final recorded value per session with active viewing.",
         )
         val changes = eventCounts(start, end)
-        return ViewingPanel(groups = listOf(
-            distribution("Stream language") { it.selected_language },
-            distribution("Selected quality label") { it.selected_quality },
-            distribution("Last recorded speed") { "${it.last_speed}×" },
-            distribution("Source") { it.source_id?.let { id -> "Source $id" } },
-            ViewingGroup("Recorded changes", listOf(
-                countRow("Quality", changes["PLAYBACK_QUALITY_CHANGED"] ?: 0),
-                countRow("Audio track", changes["PLAYBACK_AUDIO_TRACK_CHANGED"] ?: 0),
-                countRow("Subtitle track", changes["PLAYBACK_SUBTITLE_TRACK_CHANGED"] ?: 0),
-                countRow("Speed", changes["PLAYBACK_SPEED_CHANGED"] ?: 0),
-                countRow("Stream selections", changes["STREAM_SELECTED"] ?: 0),
-            ), RETAINED),
-        ))
+        return ViewingPanel(
+            groups = listOf(
+                distribution("Stream language") { it.selected_language },
+                distribution("Selected quality label") { it.selected_quality },
+                distribution("Last recorded speed") { "${it.last_speed}×" },
+                distribution("Source") { it.source_id?.let { id -> "Source $id" } },
+                ViewingGroup(
+                    "Recorded changes",
+                    listOf(
+                        countRow("Quality", changes["PLAYBACK_QUALITY_CHANGED"] ?: 0),
+                        countRow("Audio track", changes["PLAYBACK_AUDIO_TRACK_CHANGED"] ?: 0),
+                        countRow("Subtitle track", changes["PLAYBACK_SUBTITLE_TRACK_CHANGED"] ?: 0),
+                        countRow("Speed", changes["PLAYBACK_SPEED_CHANGED"] ?: 0),
+                        countRow("Stream selections", changes["STREAM_SELECTED"] ?: 0),
+                    ),
+                    RETAINED,
+                ),
+            ),
+        )
     }
 
     private suspend fun reliability(start: Long, end: Long): ViewingPanel {
@@ -438,7 +570,12 @@ internal class ViewingIntelligence(
         val buffer = overview.viewed_buffering_ms ?: 0
         suspend fun latency(label: String, from: String, to: String): ViewingGroup {
             val matched = db.awaitList {
-                viewing_intelligenceQueries.timedOutcomes(startType = from, endType = to, startUtc = start, endUtc = end)
+                viewing_intelligenceQueries.timedOutcomes(
+                    startType = from,
+                    endType = to,
+                    startUtc = start,
+                    endUtc = end,
+                )
             }
             val samples = matched.take(10_000).mapNotNull { row ->
                 val fromMs = row.from_ms ?: return@mapNotNull null
@@ -448,26 +585,55 @@ internal class ViewingIntelligence(
             val n = samples.size
             val middle = median(samples)
             val p95 = if (n >= 10) samples[(kotlin.math.ceil(n * .95).toInt() - 1)] else null
-            return ViewingGroup(label, listOf(
-                countRow("Matched observations", n.toLong()),
-                ViewingRow("Median", middle?.let(::durationText) ?: "Unavailable"),
-                ViewingRow("p95", p95?.let(::durationText) ?: "Insufficient observations"),
-            ), "Exactly one start and one success of the corresponding kind within the range. ${if (matched.size > 10_000) "Latest 10,000 pairs." else ""}")
+            return ViewingGroup(
+                label,
+                listOf(
+                    countRow("Matched observations", n.toLong()),
+                    ViewingRow("Median", middle?.let(::durationText) ?: "Unavailable"),
+                    ViewingRow("p95", p95?.let(::durationText) ?: "Insufficient observations"),
+                ),
+                "Exactly one start and one success of the corresponding kind within the range. " +
+                    "${if (matched.size > 10_000) "Latest 10,000 pairs." else ""}",
+            )
         }
         return ViewingPanel(
             metrics = mapOf(ViewingMetric.BUFFER_RATIO to observedRatio(buffer, buffer + (overview.active_ms ?: 0))),
             groups = listOf(
                 latency("Time to confirmed playback start", "PLAYBACK_REQUESTED", "PLAYBACK_STARTED"),
-                latency("Time to successful stream resolution", "STREAM_RESOLUTION_STARTED", "STREAM_RESOLUTION_SUCCEEDED"),
-                ViewingGroup("Recorded technical events", listOf(
-                    "PLAYBACK_REQUESTED", "STREAM_RESOLUTION_STARTED", "STREAM_RESOLUTION_SUCCEEDED",
-                    "STREAM_RESOLUTION_FAILED", "PLAYBACK_STARTED", "PLAYBACK_ERROR", "PLAYBACK_INTERRUPTED",
-                ).map { countRow(it.humanize(), events[it] ?: 0) }, RETAINED),
-                ViewingGroup("Resolution outcomes by source", rows.groupBy { it.source_id }.map { (id, outcomes) ->
-                    val good = outcomes.firstOrNull { it.event_type == "STREAM_RESOLUTION_SUCCEEDED" }?.observations ?: 0
-                    val total = outcomes.sumOf { it.observations }
-                    ViewingRow(id?.let { "Source $it" } ?: "Unknown source", "$good / $total · ${observedRatio(good, total, 10)?.let(::percent) ?: "Small sample"}")
-                }, "Share of recorded terminal results. Unresolved attempts and cancellations are outside this denominator."),
+                latency(
+                    "Time to successful stream resolution",
+                    "STREAM_RESOLUTION_STARTED",
+                    "STREAM_RESOLUTION_SUCCEEDED",
+                ),
+                ViewingGroup(
+                    "Recorded technical events",
+                    listOf(
+                        "PLAYBACK_REQUESTED",
+                        "STREAM_RESOLUTION_STARTED",
+                        "STREAM_RESOLUTION_SUCCEEDED",
+                        "STREAM_RESOLUTION_FAILED",
+                        "PLAYBACK_STARTED",
+                        "PLAYBACK_ERROR",
+                        "PLAYBACK_INTERRUPTED",
+                    ).map { countRow(it.humanize(), events[it] ?: 0) },
+                    RETAINED,
+                ),
+                ViewingGroup(
+                    "Resolution outcomes by source",
+                    rows.groupBy { it.source_id }.map { (id, outcomes) ->
+                        val good = outcomes
+                            .firstOrNull { it.event_type == "STREAM_RESOLUTION_SUCCEEDED" }
+                            ?.observations
+                            ?: 0
+                        val total = outcomes.sumOf { it.observations }
+                        ViewingRow(
+                            id?.let { "Source $it" } ?: "Unknown source",
+                            "$good / $total · ${observedRatio(good, total, 10)?.let(::percent) ?: "Small sample"}",
+                        )
+                    },
+                    "Share of recorded terminal results. Unresolved attempts and cancellations are outside this " +
+                        "denominator.",
+                ),
             ),
         )
     }
@@ -475,58 +641,150 @@ internal class ViewingIntelligence(
     private suspend fun taste(range: ViewingDateRange?, zone: ZoneId): ViewingPanel {
         val profile = taste.getProfile() ?: return ViewingPanel()
         val visible = profile.featurePreferences.values.filter { !it.isSpoilerSensitive }
-        fun top(name: String, values: List<tachiyomi.domain.tastefusion.model.FeaturePreference>, score: (tachiyomi.domain.tastefusion.model.FeaturePreference) -> Float) =
-            ViewingGroup(name, values.take(12).map {
-                val label = ContentTaxonomyRegistry.getById(it.featureId)?.displayName ?: it.featureId
-                ViewingRow(label, "${decimal(score(it).toDouble())} affinity · ${it.confidenceCategory.name.humanize()} · ${it.distinctAnimeCount} anime")
-            }, "Current profile. Confidence is an evidence category.")
-        return ViewingPanel(groups = listOf(
-            ViewingGroup("Current profile", listOf(
-                countRow("Revision", profile.profileRevision),
-                countRow("Explicit preferences", profile.stats.explicitPreferenceCount.toLong()),
-                countRow("Conflicted features", profile.stats.conflictedFeatureCount.toLong()),
-                countRow("Conditional preferences", profile.stats.conditionalPreferenceCount.toLong()),
-                countRow("Character preferences", profile.stats.characterPreferenceCount.toLong()),
-                countRow("Supporting anime", profile.stats.supportingAnimeCount.toLong()),
-            )),
-            top("Long-term affinities", visible.filter { it.longTermAffinity > 0 }.sortedByDescending { it.longTermAffinity }) { it.longTermAffinity },
-            top("Recent increases", visible.filter { it.recentAffinity > it.longTermAffinity }.sortedByDescending { it.recentAffinity - it.longTermAffinity }) { it.recentAffinity - it.longTermAffinity },
-            top("Negative affinities", visible.filter { it.affinity < 0 }.sortedBy { it.affinity }) { it.affinity },
-            ViewingGroup("Saved profile snapshots", profile.historicalSnapshots.asReversed().filter {
-                range?.contains(it.capturedAtUtcMs) != false
-            }.map {
-                ViewingRow(timestamp(it.capturedAtUtcMs, zone), "Revision ${it.profileRevision} · ${it.activeAnimeCount} anime · ${it.activeEvidenceCount} evidence")
-            }),
-        ))
+        fun top(
+            name: String,
+            values: List<tachiyomi.domain.tastefusion.model.FeaturePreference>,
+            score: (tachiyomi.domain.tastefusion.model.FeaturePreference) -> Float,
+        ) =
+            ViewingGroup(
+                name,
+                values.take(12).map {
+                    val label = ContentTaxonomyRegistry.getById(it.featureId)?.displayName ?: it.featureId
+                    ViewingRow(
+                        label,
+                        "${decimal(score(it).toDouble())} affinity · ${it.confidenceCategory.name.humanize()} · " +
+                            "${it.distinctAnimeCount} anime",
+                    )
+                },
+                "Current profile. Confidence is an evidence category.",
+            )
+        return ViewingPanel(
+            groups = listOf(
+                ViewingGroup(
+                    "Current profile",
+                    listOf(
+                        countRow("Revision", profile.profileRevision),
+                        countRow("Explicit preferences", profile.stats.explicitPreferenceCount.toLong()),
+                        countRow("Conflicted features", profile.stats.conflictedFeatureCount.toLong()),
+                        countRow("Conditional preferences", profile.stats.conditionalPreferenceCount.toLong()),
+                        countRow("Character preferences", profile.stats.characterPreferenceCount.toLong()),
+                        countRow("Supporting anime", profile.stats.supportingAnimeCount.toLong()),
+                    ),
+                ),
+                top(
+                    "Long-term affinities",
+                    visible.filter { it.longTermAffinity > 0 }
+                        .sortedByDescending { it.longTermAffinity },
+                ) { it.longTermAffinity },
+                top(
+                    "Recent increases",
+                    visible.filter { it.recentAffinity > it.longTermAffinity }
+                        .sortedByDescending { it.recentAffinity - it.longTermAffinity },
+                ) {
+                    it.recentAffinity -
+                        it
+                            .longTermAffinity
+                },
+                top("Negative affinities", visible.filter { it.affinity < 0 }.sortedBy { it.affinity }) { it.affinity },
+                ViewingGroup(
+                    "Saved profile snapshots",
+                    profile.historicalSnapshots.asReversed().filter {
+                        range?.contains(it.capturedAtUtcMs) != false
+                    }.map {
+                        ViewingRow(
+                            timestamp(it.capturedAtUtcMs, zone),
+                            "Revision ${it.profileRevision} · ${it.activeAnimeCount} anime · " +
+                                "${it.activeEvidenceCount} evidence",
+                        )
+                    },
+                ),
+            ),
+        )
     }
 
     private suspend fun recommendations(start: Long, end: Long): ViewingPanel {
         val events = eventCounts(start, end)
-        val lastMatureExposure = minOf(end - 1, System.currentTimeMillis() - RecommendationQualityEvaluator.DEFAULT_ATTRIBUTION_WINDOW_MS)
-        val snapshots = if (lastMatureExposure >= start) quality.report(start, lastMatureExposure).snapshots else emptyList()
+        val lastMatureExposure = minOf(
+            end - 1,
+            System.currentTimeMillis() - RecommendationQualityEvaluator.DEFAULT_ATTRIBUTION_WINDOW_MS,
+        )
+        val snapshots = if (lastMatureExposure >= start) {
+            quality.report(
+                start,
+                lastMatureExposure,
+            ).snapshots
+        } else {
+            emptyList()
+        }
         val rows = snapshots.map { snapshot ->
             val adequateSelections = snapshot.selections >= snapshot.minCellSamples
-            ViewingGroup("Mature exposure outcomes", listOf(
-                countRow("Attributed impressions", snapshot.impressions.toLong()),
-                countRow("Unique exposed anime", snapshot.uniqueItems.toLong()),
-                countRow("Repeated item exposures", (snapshot.impressions - snapshot.uniqueItems).toLong()),
-                countRow("Selections", snapshot.selections.toLong()),
-                countRow("Dismissals", snapshot.dismissals.toLong()),
-                ViewingRow("Selection rate", snapshot.selectionRate?.takeIf { snapshot.isInterpretable }?.toDouble()?.let(::percent) ?: "Insufficient observations"),
-                ViewingRow("Selection followed by playback", snapshot.selectedPlaybackRate?.takeIf { adequateSelections }?.toDouble()?.let(::percent) ?: "Insufficient observations"),
-                ViewingRow("Selection followed by completion", snapshot.selectedCompletionRate?.takeIf { adequateSelections }?.toDouble()?.let(::percent) ?: "Insufficient observations"),
-                ViewingRow("Selection attribution coverage", snapshot.attributionCoverage?.toDouble()?.let(::percent) ?: "Unavailable"),
-            ), "Retained impressions with a full 24-hour follow-up window. The evaluator reads up to 2,000 recent events of each type.")
+            ViewingGroup(
+                "Mature exposure outcomes",
+                listOf(
+                    countRow("Attributed impressions", snapshot.impressions.toLong()),
+                    countRow("Unique exposed anime", snapshot.uniqueItems.toLong()),
+                    countRow("Repeated item exposures", (snapshot.impressions - snapshot.uniqueItems).toLong()),
+                    countRow("Selections", snapshot.selections.toLong()),
+                    countRow("Dismissals", snapshot.dismissals.toLong()),
+                    ViewingRow(
+                        "Selection rate",
+                        snapshot.selectionRate?.takeIf { snapshot.isInterpretable }
+                            ?.toDouble()?.let(::percent) ?: "Insufficient observations",
+                    ),
+                    ViewingRow(
+                        "Selection followed by playback",
+                        snapshot.selectedPlaybackRate?.takeIf { adequateSelections }
+                            ?.toDouble()?.let(::percent) ?: "Insufficient observations",
+                    ),
+                    ViewingRow(
+                        "Selection followed by completion",
+                        snapshot.selectedCompletionRate?.takeIf { adequateSelections }
+                            ?.toDouble()?.let(::percent) ?: "Insufficient observations",
+                    ),
+                    ViewingRow(
+                        "Selection attribution coverage",
+                        snapshot.attributionCoverage?.toDouble()?.let(::percent) ?: "Unavailable",
+                    ),
+                ),
+                "Retained impressions with a full 24-hour follow-up window. The evaluator reads up to 2,000 recent " +
+                    "events of each type.",
+            )
         }
-        return ViewingPanel(groups = listOf(
-            ViewingGroup("Recorded exposure", listOf(
-                countRow("Recommendation lists generated", events["RECOMMENDATION_LIST_GENERATED"] ?: 0),
-                countRow("Impression events", events["RECOMMENDATION_IMPRESSION"] ?: 0),
-                countRow("Selection events", events["RECOMMENDATION_SELECTED"] ?: 0),
-                countRow("Feedback events", events["RECOMMENDATION_FEEDBACK"] ?: 0),
-            ), RETAINED),
-        ) + rows.ifEmpty { listOf(ViewingGroup("Mature exposure outcomes", emptyList(), "No exposure in this date range has a full follow-up window.")) } +
-            ViewingGroup("Label coverage", listOf(ViewingRow("Relevance evaluation", "Independent exposure and relevance labels unavailable"))))
+        return ViewingPanel(
+            groups = listOf(
+                ViewingGroup(
+                    "Recorded exposure",
+                    listOf(
+                        countRow(
+                            "Recommendation lists generated",
+                            events["RECOMMENDATION_LIST_GENERATED"] ?: 0,
+                        ),
+                        countRow("Impression events", events["RECOMMENDATION_IMPRESSION"] ?: 0),
+                        countRow("Selection events", events["RECOMMENDATION_SELECTED"] ?: 0),
+                        countRow("Feedback events", events["RECOMMENDATION_FEEDBACK"] ?: 0),
+                    ),
+                    RETAINED,
+                ),
+            ) +
+                rows.ifEmpty {
+                    listOf(
+                        ViewingGroup(
+                            "Mature exposure outcomes",
+                            emptyList(),
+                            "No exposure in this date range has a full follow-up window.",
+                        ),
+                    )
+                } +
+                ViewingGroup(
+                    "Label coverage",
+                    listOf(
+                        ViewingRow(
+                            "Relevance evaluation",
+                            "Independent exposure and relevance labels unavailable",
+                        ),
+                    ),
+                ),
+        )
     }
 
     private suspend fun health(zone: ZoneId): ViewingPanel {
@@ -543,33 +801,73 @@ internal class ViewingIntelligence(
                 ViewingMetric.TIMELINES to db.awaitOne { viewing_intelligenceQueries.timelineCount() },
             ),
             groups = listOf(
-                ViewingGroup("Recording and storage", listOf(
-                    ViewingRow("Recording active", if (ytie.isRecordingActive()) "Yes" else "No"),
-                    ViewingRow("Raw event retention", if (retention == 0) "Indefinite" else "$retention days"),
-                    ViewingRow("Oldest retained event", timestamp(events.first_event, zone)),
-                    ViewingRow("Newest retained event", timestamp(events.last_event, zone)),
-                    ViewingRow("Active profile evidence", profile?.stats?.totalActiveEvidenceCount?.toString() ?: "Unavailable"),
-                    countRow("Stored playback sessions", sessions.all_sessions),
-                    countRow("Incomplete stored sessions", sessions.incomplete_sessions),
-                    countRow("Dropped events", reliability.droppedStandardEvents + reliability.droppedCriticalEvents),
-                    countRow("Persistence failures", reliability.persistenceFailures + reliability.playbackPersistenceFailures),
-                    countRow("Pending playback checkpoints", reliability.pendingPlaybackCheckpoints.toLong()),
-                ), "Recorder counters cover the current app process. Storage counts are current."),
-                ViewingGroup("ContentSense coverage", listOf(
-                    countRow("Anime profiles", coverage.animeProfileCount), countRow("Characters", coverage.characterCount),
-                    countRow("Story arcs", coverage.storyArcCount), countRow("Episodes", coverage.episodeCount),
-                    countRow("Enriched episodes", coverage.enrichedEpisodeCount), countRow("Scene annotations", coverage.sceneCount),
-                    countRow("Episodes with scene annotations", coverage.annotatedSceneEpisodeCount),
-                    countRow("Edition alignments", coverage.alignmentCount),
-                )),
-                ViewingGroup("Learned ranking diagnostics", listOf(
-                    ViewingRow("Configured engine mode", recommendationPrefs.tasteRankEngineMode().get().name.humanize()),
-                    ViewingRow("Architectures", "Linear ranker · compact MLP"),
-                    ViewingRow("Feature schema", "v${TasteRankFeatureSchemaV1.FEATURE_SCHEMA_VERSION} · ${TasteRankFeatureSchemaV1.FEATURE_DIM} inputs"),
-                    ViewingRow("Minimum genuine examples", "${ModelArtifactValidator.MIN_GENUINE_SAMPLES_LINEAR} linear · ${ModelArtifactValidator.MIN_GENUINE_SAMPLES_MLP} MLP"),
-                    ViewingRow("Model artifact", artifactStatus),
-                    ViewingRow("Artifact genuine examples", labels?.toString() ?: "Unavailable"),
-                ), "Deployment also requires chronological holdout gains and a validated compatible artifact."),
+                ViewingGroup(
+                    "Recording and storage",
+                    listOf(
+                        ViewingRow("Recording active", if (ytie.isRecordingActive()) "Yes" else "No"),
+                        ViewingRow("Raw event retention", if (retention == 0) "Indefinite" else "$retention days"),
+                        ViewingRow("Oldest retained event", timestamp(events.first_event, zone)),
+                        ViewingRow("Newest retained event", timestamp(events.last_event, zone)),
+                        ViewingRow(
+                            "Active profile evidence",
+                            profile?.stats?.totalActiveEvidenceCount?.toString() ?: "Unavailable",
+                        ),
+                        countRow("Stored playback sessions", sessions.all_sessions),
+                        countRow("Incomplete stored sessions", sessions.incomplete_sessions),
+                        countRow(
+                            "Dropped events",
+                            reliability.droppedStandardEvents + reliability.droppedCriticalEvents,
+                        ),
+                        countRow(
+                            "Persistence failures",
+                            reliability.persistenceFailures + reliability.playbackPersistenceFailures,
+                        ),
+                        countRow("Pending playback checkpoints", reliability.pendingPlaybackCheckpoints.toLong()),
+                    ),
+                    "Recorder counters cover the current app process. Storage counts are current.",
+                ),
+                ViewingGroup(
+                    "ContentSense coverage",
+                    listOf(
+                        countRow("Anime profiles", coverage.animeProfileCount),
+                        countRow(
+                            "Characters",
+                            coverage.characterCount,
+                        ),
+                        countRow("Story arcs", coverage.storyArcCount),
+                        countRow("Episodes", coverage.episodeCount),
+                        countRow("Enriched episodes", coverage.enrichedEpisodeCount),
+                        countRow(
+                            "Scene annotations",
+                            coverage.sceneCount,
+                        ),
+                        countRow("Episodes with scene annotations", coverage.annotatedSceneEpisodeCount),
+                        countRow("Edition alignments", coverage.alignmentCount),
+                    ),
+                ),
+                ViewingGroup(
+                    "Learned ranking diagnostics",
+                    listOf(
+                        ViewingRow(
+                            "Configured engine mode",
+                            recommendationPrefs.tasteRankEngineMode().get().name.humanize(),
+                        ),
+                        ViewingRow("Architectures", "Linear ranker · compact MLP"),
+                        ViewingRow(
+                            "Feature schema",
+                            "v${TasteRankFeatureSchemaV1.FEATURE_SCHEMA_VERSION} · " +
+                                "${TasteRankFeatureSchemaV1.FEATURE_DIM} inputs",
+                        ),
+                        ViewingRow(
+                            "Minimum genuine examples",
+                            "${ModelArtifactValidator.MIN_GENUINE_SAMPLES_LINEAR} linear · " +
+                                "${ModelArtifactValidator.MIN_GENUINE_SAMPLES_MLP} MLP",
+                        ),
+                        ViewingRow("Model artifact", artifactStatus),
+                        ViewingRow("Artifact genuine examples", labels?.toString() ?: "Unavailable"),
+                    ),
+                    "Deployment also requires chronological holdout gains and a validated compatible artifact.",
+                ),
             ),
         )
     }

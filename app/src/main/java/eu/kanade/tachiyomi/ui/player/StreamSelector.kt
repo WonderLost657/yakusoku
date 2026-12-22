@@ -337,7 +337,8 @@ object StreamSelector {
         if (variants.isEmpty()) return null
 
         return variants.filter {
-            it.hosterName.isNotBlank() && it.video.videoTitle.isNotBlank() &&
+            it.hosterName.isNotBlank() &&
+                it.video.videoTitle.isNotBlank() &&
                 fingerprint(it.hosterName) == identity.hosterName &&
                 it.group == identity.group &&
                 it.resolutionHeight == identity.resolutionHeight &&

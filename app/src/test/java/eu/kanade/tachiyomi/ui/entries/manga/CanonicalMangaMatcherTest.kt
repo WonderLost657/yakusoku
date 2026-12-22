@@ -228,31 +228,32 @@ class CanonicalMangaMatcherTest {
     }
 
     @Test
-    fun `search cascade caps at 4 queries and returns accumulated deduplicated candidates when unmatched`() = runBlocking {
-        val target = Manga.create().copy(title = "Unique Unmatched Title Here")
-        val asked = mutableListOf<String>()
-        val source = mockk<CatalogueSource>()
-        every { source.getFilterList() } returns FilterList()
-        coEvery { source.getSearchManga(1, any(), any()) } answers {
-            val q = secondArg<String>()
-            asked.add(q)
-            MangasPage(
-                listOf(
-                    candidate("/shared", "Different Comic"),
-                    candidate("/$q", "Another Comic $q"),
-                ),
-                false,
-            )
-        }
+    fun `search cascade caps at 4 queries and returns accumulated deduplicated candidates when unmatched`() =
+        runBlocking {
+            val target = Manga.create().copy(title = "Unique Unmatched Title Here")
+            val asked = mutableListOf<String>()
+            val source = mockk<CatalogueSource>()
+            every { source.getFilterList() } returns FilterList()
+            coEvery { source.getSearchManga(1, any(), any()) } answers {
+                val q = secondArg<String>()
+                asked.add(q)
+                MangasPage(
+                    listOf(
+                        candidate("/shared", "Different Comic"),
+                        candidate("/$q", "Another Comic $q"),
+                    ),
+                    false,
+                )
+            }
 
-        val queries = listOf("q1", "q2", "q3", "q4", "q5", "q6")
-        val outcome = MangaSourceSearchQueries.searchWithCascade(source, queries, target)
-        assertEquals(listOf("q1", "q2", "q3", "q4"), asked)
-        assertTrue(outcome is MangaMatchOutcome.NotFound)
-        val returned = (outcome as MangaMatchOutcome.NotFound).candidates
-        assertEquals(5, returned.size)
-        assertEquals(returned.map { it.url }.toSet().size, returned.size)
-    }
+            val queries = listOf("q1", "q2", "q3", "q4", "q5", "q6")
+            val outcome = MangaSourceSearchQueries.searchWithCascade(source, queries, target)
+            assertEquals(listOf("q1", "q2", "q3", "q4"), asked)
+            assertTrue(outcome is MangaMatchOutcome.NotFound)
+            val returned = (outcome as MangaMatchOutcome.NotFound).candidates
+            assertEquals(5, returned.size)
+            assertEquals(returned.map { it.url }.toSet().size, returned.size)
+        }
 
     @Test
     fun `subtitle prefix query and stem ratio handle real scanlation title variants`() {

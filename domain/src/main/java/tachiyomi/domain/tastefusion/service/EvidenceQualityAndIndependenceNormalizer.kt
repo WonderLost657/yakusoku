@@ -113,7 +113,8 @@ class EvidenceQualityAndIndependenceNormalizer(
             )
         }
 
-        // Secondary deduplication: collapse units from the same anime+feature+direction that share the exact same non-empty source observation set
+        // Secondary deduplication: collapse units from the same anime+feature+direction that share the exact same
+        // non-empty source observation set
         val result = mutableListOf<NormalizedEvidenceUnit>()
         val seenSourceBuckets = mutableMapOf<String, NormalizedEvidenceUnit>()
         for (unit in dedupedUnits) {
@@ -121,7 +122,9 @@ class EvidenceQualityAndIndependenceNormalizer(
                 result.add(unit)
                 continue
             }
-            val obsSig = "${unit.canonicalAnimeKey}|${unit.featureId}|${unit.direction}|${unit.sourceObservationIds.sorted().joinToString(",")}"
+            val obsSig =
+                "${unit.canonicalAnimeKey}|${unit.featureId}|${unit.direction}|" +
+                    "${unit.sourceObservationIds.sorted().joinToString(",")}"
             val prev = seenSourceBuckets[obsSig]
             if (prev == null || unit.qualityAdjustedWeight > prev.qualityAdjustedWeight) {
                 seenSourceBuckets[obsSig] = unit
@@ -154,7 +157,10 @@ class EvidenceQualityAndIndependenceNormalizer(
                 val effectiveIndep = when {
                     animeUnits.any { it.isExplicit } -> 1.15
                     animeUnits.all { it.isLegacyOnly } -> 0.50
-                    else -> (primary.baseConfidence.toDouble() + 0.25 * ln(1.0 + sorted.drop(1).size)).coerceIn(0.15, 1.25)
+                    else -> (primary.baseConfidence.toDouble() + 0.25 * ln(1.0 + sorted.drop(1).size)).coerceIn(
+                        0.15,
+                        1.25,
+                    )
                 }
                 val epOrSceneKeys = animeUnits.mapNotNull { it.episodeOrSceneKey }.distinct().size
                 AnimeFeatureAggregate(
@@ -200,7 +206,8 @@ class EvidenceQualityAndIndependenceNormalizer(
         // We combine magnitude and confidence without re-multiplying the same penalties.
         val base = (ev.magnitude.toDouble() * ev.confidence.toDouble()).coerceIn(0.0, 1.0)
         val explicitMultiplier = if (ev.isExplicit) 1.35 else 1.0
-        val legacyCap = if (ev.behaviouralDataCompleteness == BehaviouralDataCompleteness.LEGACY_ONLY) 0.55 else Double.MAX_VALUE
+        val legacyCap =
+            if (ev.behaviouralDataCompleteness == BehaviouralDataCompleteness.LEGACY_ONLY) 0.55 else Double.MAX_VALUE
         val sceneBonus = if (ev.granularity == EvidenceGranularity.SCENE) 1.05 else 1.0
         return (base * explicitMultiplier * sceneBonus).coerceAtMost(legacyCap)
     }

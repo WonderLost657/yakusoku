@@ -2,7 +2,6 @@ package eu.kanade.tachiyomi.ui.browse.manga.source
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Extension
-import eu.kanade.tachiyomi.ui.browse.anime.extension.ExtensionHubScreen
 import androidx.compose.material.icons.outlined.FilterList
 import androidx.compose.material.icons.outlined.TravelExplore
 import androidx.compose.runtime.Composable
@@ -15,13 +14,14 @@ import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import eu.kanade.presentation.browse.manga.MangaSourceOptionsDialog
 import eu.kanade.presentation.browse.manga.MangaSourcesScreen
-import eu.kanade.tachiyomi.ui.home.MangaHomeTab
-import eu.kanade.tachiyomi.ui.home.MangaHomeScreenModel
-import eu.kanade.tachiyomi.ui.home.MangaMatches
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.components.TabContent
+import eu.kanade.tachiyomi.ui.browse.anime.extension.ExtensionHubScreen
 import eu.kanade.tachiyomi.ui.browse.manga.source.browse.BrowseMangaSourceScreen
 import eu.kanade.tachiyomi.ui.browse.manga.source.globalsearch.GlobalMangaSearchScreen
+import eu.kanade.tachiyomi.ui.home.MangaHomeScreenModel
+import eu.kanade.tachiyomi.ui.home.MangaHomeTab
+import eu.kanade.tachiyomi.ui.home.MangaMatches
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch

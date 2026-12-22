@@ -75,44 +75,45 @@ class RecommendationRealWorldPersonalizationTest {
     private val candidateCatalog = RecommendationTestProfiles.candidateCatalog
 
     // Additional test candidate catalog containing sequels, airing titles, and classic back-catalog
-    private val extendedCandidateCatalog: List<HomeMediaItem> = candidateCatalog + listOf(
-        RecommendationTestProfiles.createCandidate(
-            id = "anidb_9030",
-            title = "Attack on Titan Season 3",
-            genres = listOf("Action", "Drama", "Fantasy", "Mystery", "Shounen"),
-            score = "91%",
-            year = "2018",
-            status = "Completed",
-            format = "TV",
-        ),
-        RecommendationTestProfiles.createCandidate(
-            id = "anidb_9031",
-            title = "Attack on Titan The Final Season",
-            genres = listOf("Action", "Drama", "Fantasy", "Mystery", "Shounen"),
-            score = "90%",
-            year = "2021",
-            status = "Completed",
-            format = "TV",
-        ),
-        RecommendationTestProfiles.createCandidate(
-            id = "anidb_9032",
-            title = "Spy x Family Season 2",
-            genres = listOf("Action", "Comedy", "Slice of Life"),
-            score = "83%",
-            year = "2023",
-            status = "Completed",
-            format = "TV",
-        ),
-        RecommendationTestProfiles.createCandidate(
-            id = "anidb_9033",
-            title = "Steins;Gate 0",
-            genres = listOf("Drama", "Sci-Fi", "Thriller"),
-            score = "85%",
-            year = "2018",
-            status = "Completed",
-            format = "TV",
-        ),
-    )
+    private val extendedCandidateCatalog: List<HomeMediaItem> = candidateCatalog +
+        listOf(
+            RecommendationTestProfiles.createCandidate(
+                id = "anidb_9030",
+                title = "Attack on Titan Season 3",
+                genres = listOf("Action", "Drama", "Fantasy", "Mystery", "Shounen"),
+                score = "91%",
+                year = "2018",
+                status = "Completed",
+                format = "TV",
+            ),
+            RecommendationTestProfiles.createCandidate(
+                id = "anidb_9031",
+                title = "Attack on Titan The Final Season",
+                genres = listOf("Action", "Drama", "Fantasy", "Mystery", "Shounen"),
+                score = "90%",
+                year = "2021",
+                status = "Completed",
+                format = "TV",
+            ),
+            RecommendationTestProfiles.createCandidate(
+                id = "anidb_9032",
+                title = "Spy x Family Season 2",
+                genres = listOf("Action", "Comedy", "Slice of Life"),
+                score = "83%",
+                year = "2023",
+                status = "Completed",
+                format = "TV",
+            ),
+            RecommendationTestProfiles.createCandidate(
+                id = "anidb_9033",
+                title = "Steins;Gate 0",
+                genres = listOf("Drama", "Sci-Fi", "Thriller"),
+                score = "85%",
+                year = "2018",
+                status = "Completed",
+                format = "TV",
+            ),
+        )
 
     // =========================================================================
     // Statistical Utilities
@@ -191,16 +192,56 @@ class RecommendationRealWorldPersonalizationTest {
 
         // Construct 12 completed series spanning Action, Fantasy, Shounen, Supernatural with multiple re-watches
         val animes = listOf(
-            RecommendationTestProfiles.createAnime(1001L, "Fullmetal Alchemist: Brotherhood", listOf("Action", "Adventure", "Drama", "Fantasy", "Shounen")),
-            RecommendationTestProfiles.createAnime(1002L, "Hunter x Hunter (2011)", listOf("Action", "Adventure", "Fantasy", "Shounen")),
-            RecommendationTestProfiles.createAnime(1003L, "Naruto", listOf("Action", "Adventure", "Fantasy", "Shounen")),
-            RecommendationTestProfiles.createAnime(1004L, "Naruto: Shippuden", listOf("Action", "Adventure", "Fantasy", "Shounen")),
-            RecommendationTestProfiles.createAnime(1005L, "Bleach", listOf("Action", "Adventure", "Supernatural", "Shounen")),
-            RecommendationTestProfiles.createAnime(1006L, "Demon Slayer: Kimetsu no Yaiba", listOf("Action", "Fantasy", "Shounen", "Supernatural")),
-            RecommendationTestProfiles.createAnime(1007L, "Jujutsu Kaisen", listOf("Action", "Fantasy", "Supernatural", "Shounen")),
-            RecommendationTestProfiles.createAnime(1008L, "Attack on Titan", listOf("Action", "Drama", "Fantasy", "Mystery", "Shounen")),
-            RecommendationTestProfiles.createAnime(1009L, "Death Note", listOf("Mystery", "Psychological", "Supernatural", "Thriller")),
-            RecommendationTestProfiles.createAnime(1010L, "Steins;Gate", listOf("Drama", "Mystery", "Psychological", "Sci-Fi", "Thriller")),
+            RecommendationTestProfiles.createAnime(
+                1001L,
+                "Fullmetal Alchemist: Brotherhood",
+                listOf("Action", "Adventure", "Drama", "Fantasy", "Shounen"),
+            ),
+            RecommendationTestProfiles.createAnime(
+                1002L,
+                "Hunter x Hunter (2011)",
+                listOf("Action", "Adventure", "Fantasy", "Shounen"),
+            ),
+            RecommendationTestProfiles.createAnime(
+                1003L,
+                "Naruto",
+                listOf("Action", "Adventure", "Fantasy", "Shounen"),
+            ),
+            RecommendationTestProfiles.createAnime(
+                1004L,
+                "Naruto: Shippuden",
+                listOf("Action", "Adventure", "Fantasy", "Shounen"),
+            ),
+            RecommendationTestProfiles.createAnime(
+                1005L,
+                "Bleach",
+                listOf("Action", "Adventure", "Supernatural", "Shounen"),
+            ),
+            RecommendationTestProfiles.createAnime(
+                1006L,
+                "Demon Slayer: Kimetsu no Yaiba",
+                listOf("Action", "Fantasy", "Shounen", "Supernatural"),
+            ),
+            RecommendationTestProfiles.createAnime(
+                1007L,
+                "Jujutsu Kaisen",
+                listOf("Action", "Fantasy", "Supernatural", "Shounen"),
+            ),
+            RecommendationTestProfiles.createAnime(
+                1008L,
+                "Attack on Titan",
+                listOf("Action", "Drama", "Fantasy", "Mystery", "Shounen"),
+            ),
+            RecommendationTestProfiles.createAnime(
+                1009L,
+                "Death Note",
+                listOf("Mystery", "Psychological", "Supernatural", "Thriller"),
+            ),
+            RecommendationTestProfiles.createAnime(
+                1010L,
+                "Steins;Gate",
+                listOf("Drama", "Mystery", "Psychological", "Sci-Fi", "Thriller"),
+            ),
             RecommendationTestProfiles.createAnime(1011L, "Mob Psycho 100", listOf("Action", "Comedy", "Supernatural")),
             RecommendationTestProfiles.createAnime(1012L, "Cowboy Bebop", listOf("Action", "Sci-Fi", "Space")),
         )
@@ -218,8 +259,22 @@ class RecommendationRealWorldPersonalizationTest {
             history.add(RecommendationTestProfiles.createHistory(histId++, anime, episodeNumber = 12.0))
             // Re-watch for top favorites
             if (anime.id in listOf(1001L, 1003L, 1007L, 1010L)) {
-                history.add(RecommendationTestProfiles.createHistory(histId++, anime, episodeNumber = 1.0, seenAt = Date(System.currentTimeMillis() - 86400000L)))
-                history.add(RecommendationTestProfiles.createHistory(histId++, anime, episodeNumber = 24.0, seenAt = Date(System.currentTimeMillis() - 43200000L)))
+                history.add(
+                    RecommendationTestProfiles.createHistory(
+                        histId++,
+                        anime,
+                        episodeNumber = 1.0,
+                        seenAt = Date(System.currentTimeMillis() - 86400000L),
+                    ),
+                )
+                history.add(
+                    RecommendationTestProfiles.createHistory(
+                        histId++,
+                        anime,
+                        episodeNumber = 24.0,
+                        seenAt = Date(System.currentTimeMillis() - 43200000L),
+                    ),
+                )
             }
         }
 
@@ -232,7 +287,10 @@ class RecommendationRealWorldPersonalizationTest {
         )
 
         val profile = engine.buildTasteProfile(library, history, localMap, userRatings)
-        assertTrue(profile.totalPositiveEngagement > 40.0, "Mature history should build high positive engagement (actual: ${profile.totalPositiveEngagement})")
+        assertTrue(
+            profile.totalPositiveEngagement > 40.0,
+            "Mature history should build high positive engagement (actual: ${profile.totalPositiveEngagement})",
+        )
         assertTrue(profile.completedGenres.contains("action"))
         assertTrue(profile.completedGenres.contains("shounen"))
         assertTrue(profile.rewatchedGenres.contains("action"))
@@ -261,17 +319,29 @@ class RecommendationRealWorldPersonalizationTest {
         assertTrue(topGenres.any { it in listOf("action", "shounen", "supernatural", "fantasy", "sci-fi") })
 
         // Explanations must be personalized
-        assertTrue(result.explanations.values.any { it.contains("Matches your") || it.contains("Similar themes") || it.contains("Next season") })
+        assertTrue(
+            result.explanations.values.any {
+                it.contains("Matches your") ||
+                    it.contains("Similar themes") ||
+                    it.contains("Next season")
+            },
+        )
     }
 
     @Test
+    @Suppress("ktlint:standard:max-line-length")
     fun `PROFILE 02 - Casual user with limited history gets personalized recommendations without monotheme collapse or engine failure`() {
         println("\n=================================================================================")
         println("PROFILE 02: Casual / Limited History User")
         println("=================================================================================")
 
         // Only 1 anime in library, watched 3 episodes
-        val anime2001 = RecommendationTestProfiles.createAnime(2001L, "Solo Leveling", listOf("Action", "Adventure", "Fantasy"), favorite = false)
+        val anime2001 = RecommendationTestProfiles.createAnime(
+            2001L,
+            "Solo Leveling",
+            listOf("Action", "Adventure", "Fantasy"),
+            favorite = false,
+        )
         val localMap = mapOf(anime2001.id to anime2001)
         val library = listOf(
             RecommendationTestProfiles.createLibraryAnime(anime2001, seenCount = 3L, totalCount = 12L),
@@ -283,7 +353,10 @@ class RecommendationRealWorldPersonalizationTest {
         )
 
         val profile = engine.buildTasteProfile(library, history, localMap)
-        assertTrue(profile.totalPositiveEngagement in 1.0..10.0, "Casual user should have modest positive engagement (actual: ${profile.totalPositiveEngagement})")
+        assertTrue(
+            profile.totalPositiveEngagement in 1.0..10.0,
+            "Casual user should have modest positive engagement (actual: ${profile.totalPositiveEngagement})",
+        )
         assertFalse(profile.isEmpty, "Casual profile with 3 episodes watched should not be empty")
 
         val result = engine.computeRecommendations(
@@ -294,7 +367,10 @@ class RecommendationRealWorldPersonalizationTest {
             limit = 10,
         )
 
-        assertTrue(result.isPersonalized, "Even 1 anime with 3 watched episodes must produce personalized recommendations")
+        assertTrue(
+            result.isPersonalized,
+            "Even 1 anime with 3 watched episodes must produce personalized recommendations",
+        )
         assertEquals(10, result.items.size)
 
         println("Profile 2 Top Recommendations (Single Watch: Solo Leveling):")
@@ -306,13 +382,19 @@ class RecommendationRealWorldPersonalizationTest {
         // Action/Fantasy candidates should be prioritized above unrelated Romance
         val topItem = result.items[0]
         val topItemGenres = topItem.genres.map { it.lowercase() }
-        assertTrue(topItemGenres.contains("action") || topItemGenres.contains("fantasy"), "Top item must match user's only watched genres")
+        assertTrue(
+            topItemGenres.contains("action") || topItemGenres.contains("fantasy"),
+            "Top item must match user's only watched genres",
+        )
 
         // Unrelated Romance item should not displace top matching action/fantasy
         val dangersIdx = result.items.indexOfFirst { it.title.contains("Dangers in My Heart") }
         val chainsawIdx = result.items.indexOfFirst { it.title.contains("Chainsaw Man") }
         if (dangersIdx != -1 && chainsawIdx != -1) {
-            assertTrue(chainsawIdx < dangersIdx, "Chainsaw Man (Action/Fantasy) must outrank Dangers in My Heart (Romance) for an Action viewer")
+            assertTrue(
+                chainsawIdx < dangersIdx,
+                "Chainsaw Man (Action/Fantasy) must outrank Dangers in My Heart (Romance) for an Action viewer",
+            )
         }
     }
 
@@ -322,9 +404,21 @@ class RecommendationRealWorldPersonalizationTest {
         println("PROFILE 03: Multi-Genre Enthusiast (Romance + Sci-Fi + Action)")
         println("=================================================================================")
 
-        val romanceAnime = RecommendationTestProfiles.createAnime(3001L, "Toradora!", listOf("Romance", "Drama", "Slice of Life", "School"))
-        val sciFiAnime = RecommendationTestProfiles.createAnime(3002L, "Steins;Gate", listOf("Drama", "Mystery", "Psychological", "Sci-Fi"))
-        val actionAnime = RecommendationTestProfiles.createAnime(3003L, "Jujutsu Kaisen", listOf("Action", "Fantasy", "Supernatural"))
+        val romanceAnime = RecommendationTestProfiles.createAnime(
+            3001L,
+            "Toradora!",
+            listOf("Romance", "Drama", "Slice of Life", "School"),
+        )
+        val sciFiAnime = RecommendationTestProfiles.createAnime(
+            3002L,
+            "Steins;Gate",
+            listOf("Drama", "Mystery", "Psychological", "Sci-Fi"),
+        )
+        val actionAnime = RecommendationTestProfiles.createAnime(
+            3003L,
+            "Jujutsu Kaisen",
+            listOf("Action", "Fantasy", "Supernatural"),
+        )
 
         val localMap = listOf(romanceAnime, sciFiAnime, actionAnime).associateBy { it.id }
         val library = listOf(
@@ -364,8 +458,14 @@ class RecommendationRealWorldPersonalizationTest {
         // Verify multi-genre representation in top 10 (no monotheme collapse)
         val allTopGenres = result.items.flatMap { it.genres.map { g -> g.lowercase() } }.toSet()
         assertTrue(allTopGenres.contains("action"), "Top 10 must contain Action recommendations")
-        assertTrue(allTopGenres.contains("romance") || allTopGenres.contains("slice of life"), "Top 10 must contain Romance/SoL recommendations")
-        assertTrue(allTopGenres.contains("sci-fi") || allTopGenres.contains("mystery"), "Top 10 must contain Sci-Fi/Mystery recommendations")
+        assertTrue(
+            allTopGenres.contains("romance") || allTopGenres.contains("slice of life"),
+            "Top 10 must contain Romance/SoL recommendations",
+        )
+        assertTrue(
+            allTopGenres.contains("sci-fi") || allTopGenres.contains("mystery"),
+            "Top 10 must contain Sci-Fi/Mystery recommendations",
+        )
 
         val entropy = computeGenreEntropy(result.items)
         println("Multi-Genre Recommendation Shannon Entropy: $entropy")
@@ -373,19 +473,43 @@ class RecommendationRealWorldPersonalizationTest {
     }
 
     @Test
+    @Suppress("ktlint:standard:max-line-length")
     fun `PROFILE 04 - Taste switcher drifter shifts recommendations to Romance without being locked out by older Shounen history`() {
         println("\n=================================================================================")
         println("PROFILE 04: Taste Switcher / Genre Drifter (Shounen -> Romance)")
         println("=================================================================================")
 
         // Historic: 2 Shounen anime completed long ago
-        val shounen1 = RecommendationTestProfiles.createAnime(4001L, "Naruto", listOf("Action", "Adventure", "Fantasy", "Shounen"))
-        val shounen2 = RecommendationTestProfiles.createAnime(4002L, "Bleach", listOf("Action", "Adventure", "Supernatural", "Shounen"))
+        val shounen1 = RecommendationTestProfiles.createAnime(
+            4001L,
+            "Naruto",
+            listOf("Action", "Adventure", "Fantasy", "Shounen"),
+        )
+        val shounen2 = RecommendationTestProfiles.createAnime(
+            4002L,
+            "Bleach",
+            listOf("Action", "Adventure", "Supernatural", "Shounen"),
+        )
 
         // Current / Active: 3 Romance anime recently added and watched
-        val romance1 = RecommendationTestProfiles.createAnime(4003L, "Toradora!", listOf("Romance", "Drama", "Slice of Life", "School"), favorite = true)
-        val romance2 = RecommendationTestProfiles.createAnime(4004L, "Kimi ni Todoke", listOf("Drama", "Romance", "School", "Slice of Life"), favorite = true)
-        val romance3 = RecommendationTestProfiles.createAnime(4005L, "The Dangers in My Heart", listOf("Comedy", "Romance", "School", "Slice of Life"), favorite = true)
+        val romance1 = RecommendationTestProfiles.createAnime(
+            4003L,
+            "Toradora!",
+            listOf("Romance", "Drama", "Slice of Life", "School"),
+            favorite = true,
+        )
+        val romance2 = RecommendationTestProfiles.createAnime(
+            4004L,
+            "Kimi ni Todoke",
+            listOf("Drama", "Romance", "School", "Slice of Life"),
+            favorite = true,
+        )
+        val romance3 = RecommendationTestProfiles.createAnime(
+            4005L,
+            "The Dangers in My Heart",
+            listOf("Comedy", "Romance", "School", "Slice of Life"),
+            favorite = true,
+        )
 
         val localMap = listOf(shounen1, shounen2, romance1, romance2, romance3).associateBy { it.id }
 
@@ -415,7 +539,10 @@ class RecommendationRealWorldPersonalizationTest {
         val romanceWeight = profile.positiveGenreWeights["romance"] ?: 0.0
         val actionWeight = profile.positiveGenreWeights["action"] ?: 0.0
         println("Taste Switcher Weights - Romance: $romanceWeight, Action: $actionWeight")
-        assertTrue(romanceWeight >= 10.0, "Active Romance engagement must accumulate high genre weight (actual: $romanceWeight)")
+        assertTrue(
+            romanceWeight >= 10.0,
+            "Active Romance engagement must accumulate high genre weight (actual: $romanceWeight)",
+        )
 
         val result = engine.computeRecommendations(
             candidates = candidateCatalog,
@@ -433,12 +560,18 @@ class RecommendationRealWorldPersonalizationTest {
 
         // Romance anime must be prominently represented in top 3
         val top3Genres = result.items.take(3).flatMap { it.genres.map { g -> g.lowercase() } }
-        assertTrue(top3Genres.contains("romance") || top3Genres.contains("slice of life"), "Top 3 must include newly drifted Romance preferences")
+        assertTrue(
+            top3Genres.contains("romance") || top3Genres.contains("slice of life"),
+            "Top 3 must include newly drifted Romance preferences",
+        )
 
         // Neither genre permanently locks out the other
         val allGenres = result.items.flatMap { it.genres.map { g -> g.lowercase() } }.toSet()
         assertTrue(allGenres.contains("romance"), "Recommendations must reflect new taste (Romance)")
-        assertTrue(allGenres.contains("action") || allGenres.contains("fantasy"), "Recommendations must also remember historical taste (Action)")
+        assertTrue(
+            allGenres.contains("action") || allGenres.contains("fantasy"),
+            "Recommendations must also remember historical taste (Action)",
+        )
     }
 
     @Test
@@ -448,7 +581,12 @@ class RecommendationRealWorldPersonalizationTest {
         println("=================================================================================")
 
         // User actively watches airing Action / Shounen / Sci-Fi
-        val anime5001 = RecommendationTestProfiles.createAnime(5001L, "Jujutsu Kaisen", listOf("Action", "Fantasy", "Shounen"), status = SAnime.ONGOING.toLong())
+        val anime5001 = RecommendationTestProfiles.createAnime(
+            5001L,
+            "Jujutsu Kaisen",
+            listOf("Action", "Fantasy", "Shounen"),
+            status = SAnime.ONGOING.toLong(),
+        )
         val localMap = mapOf(anime5001.id to anime5001)
         val library = listOf(
             RecommendationTestProfiles.createLibraryAnime(anime5001, seenCount = 10L, totalCount = 24L),
@@ -497,8 +635,16 @@ class RecommendationRealWorldPersonalizationTest {
         println("=================================================================================")
 
         // User completed "Kaguya-sama: Love is War" (Season 1) and "Mob Psycho 100" (Season 1)
-        val kaguyaS1 = RecommendationTestProfiles.createAnime(6001L, "Kaguya-sama: Love is War", listOf("Comedy", "Romance", "School", "Psychological"))
-        val mobS1 = RecommendationTestProfiles.createAnime(6002L, "Mob Psycho 100", listOf("Action", "Comedy", "Supernatural"))
+        val kaguyaS1 = RecommendationTestProfiles.createAnime(
+            6001L,
+            "Kaguya-sama: Love is War",
+            listOf("Comedy", "Romance", "School", "Psychological"),
+        )
+        val mobS1 = RecommendationTestProfiles.createAnime(
+            6002L,
+            "Mob Psycho 100",
+            listOf("Action", "Comedy", "Supernatural"),
+        )
 
         val localMap = listOf(kaguyaS1, mobS1).associateBy { it.id }
         val library = listOf(
@@ -535,22 +681,44 @@ class RecommendationRealWorldPersonalizationTest {
 
         // Attack on Titan Season 3 should be GATED and EXCLUDED because user has not watched Attack on Titan Season 1!
         val aotS3 = result.items.firstOrNull { it.title.contains("Attack on Titan Season 3") }
-        assertTrue(aotS3 == null, "Attack on Titan Season 3 must be gated and excluded because Season 1 was never watched")
+        assertTrue(
+            aotS3 == null,
+            "Attack on Titan Season 3 must be gated and excluded because Season 1 was never watched",
+        )
     }
 
     @Test
+    @Suppress("ktlint:standard:max-line-length")
     fun `PROFILE 07 - Heavy negative feedback user has dismissed and low-rated titles strictly excluded with negative genre penalties`() {
         println("\n=================================================================================")
         println("PROFILE 07: Heavy Negative-Feedback User")
         println("=================================================================================")
 
         // User completed 2 good series
-        val good1 = RecommendationTestProfiles.createAnime(7001L, "Demon Slayer: Kimetsu no Yaiba", listOf("Action", "Fantasy", "Shounen"))
-        val good2 = RecommendationTestProfiles.createAnime(7002L, "Toradora!", listOf("Romance", "Drama", "Slice of Life"))
+        val good1 = RecommendationTestProfiles.createAnime(
+            7001L,
+            "Demon Slayer: Kimetsu no Yaiba",
+            listOf("Action", "Fantasy", "Shounen"),
+        )
+        val good2 = RecommendationTestProfiles.createAnime(
+            7002L,
+            "Toradora!",
+            listOf("Romance", "Drama", "Slice of Life"),
+        )
 
         // User rated 2 series poorly (score <= 4.0)
-        val badAction = RecommendationTestProfiles.createAnime(7003L, "Boruto: Naruto Next Generations", listOf("Action", "Adventure", "Shounen"), favorite = false)
-        val badHorror = RecommendationTestProfiles.createAnime(7004L, "Future Diary", listOf("Action", "Mystery", "Psychological", "Supernatural", "Thriller"), favorite = false)
+        val badAction = RecommendationTestProfiles.createAnime(
+            7003L,
+            "Boruto: Naruto Next Generations",
+            listOf("Action", "Adventure", "Shounen"),
+            favorite = false,
+        )
+        val badHorror = RecommendationTestProfiles.createAnime(
+            7004L,
+            "Future Diary",
+            listOf("Action", "Mystery", "Psychological", "Supernatural", "Thriller"),
+            favorite = false,
+        )
 
         val localMap = listOf(good1, good2, badAction, badHorror).associateBy { it.id }
         val library = listOf(
@@ -625,15 +793,32 @@ class RecommendationRealWorldPersonalizationTest {
     // =========================================================================
 
     @Test
+    @Suppress("ktlint:standard:max-line-length")
     fun `SIMULATION 01 - Chronological viewing simulation over 4 distinct sessions adapts dynamically without chaotic inversions`() {
         println("\n=================================================================================")
         println("SIMULATION 01: Chronological Viewing Simulation Across 4 Sessions")
         println("=================================================================================")
 
-        val baseAnime1 = RecommendationTestProfiles.createAnime(8001L, "Chainsaw Man", listOf("Action", "Fantasy", "Supernatural"))
-        val baseAnime2 = RecommendationTestProfiles.createAnime(8002L, "Solo Leveling", listOf("Action", "Adventure", "Fantasy"))
-        val baseAnime3 = RecommendationTestProfiles.createAnime(8003L, "Cowboy Bebop", listOf("Action", "Sci-Fi", "Space"))
-        val baseAnime4 = RecommendationTestProfiles.createAnime(8004L, "Toradora!", listOf("Romance", "Drama", "Slice of Life"))
+        val baseAnime1 = RecommendationTestProfiles.createAnime(
+            8001L,
+            "Chainsaw Man",
+            listOf("Action", "Fantasy", "Supernatural"),
+        )
+        val baseAnime2 = RecommendationTestProfiles.createAnime(
+            8002L,
+            "Solo Leveling",
+            listOf("Action", "Adventure", "Fantasy"),
+        )
+        val baseAnime3 = RecommendationTestProfiles.createAnime(
+            8003L,
+            "Cowboy Bebop",
+            listOf("Action", "Sci-Fi", "Space"),
+        )
+        val baseAnime4 = RecommendationTestProfiles.createAnime(
+            8004L,
+            "Toradora!",
+            listOf("Romance", "Drama", "Slice of Life"),
+        )
 
         val localMap = listOf(baseAnime1, baseAnime2, baseAnime3, baseAnime4).associateBy { it.id }
 
@@ -659,10 +844,11 @@ class RecommendationRealWorldPersonalizationTest {
             RecommendationTestProfiles.createLibraryAnime(baseAnime1, seenCount = 12L, totalCount = 12L),
             RecommendationTestProfiles.createLibraryAnime(baseAnime3, seenCount = 5L, totalCount = 26L),
         )
-        val histS2 = histS1 + listOf(
-            RecommendationTestProfiles.createHistory(2L, baseAnime1, episodeNumber = 12.0),
-            RecommendationTestProfiles.createHistory(3L, baseAnime3, episodeNumber = 5.0),
-        )
+        val histS2 = histS1 +
+            listOf(
+                RecommendationTestProfiles.createHistory(2L, baseAnime1, episodeNumber = 12.0),
+                RecommendationTestProfiles.createHistory(3L, baseAnime3, episodeNumber = 5.0),
+            )
 
         val resultS2 = engine.computeRecommendations(
             candidates = candidateCatalog,
@@ -680,12 +866,14 @@ class RecommendationRealWorldPersonalizationTest {
 
         // --- SESSION 3: Drifts to Romance (Watches Toradora) ---
         println("\n--- SESSION 3: Drifts to Romance, watches Toradora ---")
-        val libS3 = libS2 + listOf(
-            RecommendationTestProfiles.createLibraryAnime(baseAnime4, seenCount = 25L, totalCount = 25L),
-        )
-        val histS3 = histS2 + listOf(
-            RecommendationTestProfiles.createHistory(4L, baseAnime4, episodeNumber = 25.0),
-        )
+        val libS3 = libS2 +
+            listOf(
+                RecommendationTestProfiles.createLibraryAnime(baseAnime4, seenCount = 25L, totalCount = 25L),
+            )
+        val histS3 = histS2 +
+            listOf(
+                RecommendationTestProfiles.createHistory(4L, baseAnime4, episodeNumber = 25.0),
+            )
 
         val resultS3 = engine.computeRecommendations(
             candidates = candidateCatalog,
@@ -699,7 +887,10 @@ class RecommendationRealWorldPersonalizationTest {
 
         // Romance now appears in top recommendations alongside Action & Sci-Fi
         val s3TopGenres = resultS3.items.take(5).flatMap { it.genres.map { g -> g.lowercase() } }.toSet()
-        assertTrue(s3TopGenres.contains("romance") || s3TopGenres.contains("slice of life"), "Session 3 must incorporate newly completed Romance")
+        assertTrue(
+            s3TopGenres.contains("romance") || s3TopGenres.contains("slice of life"),
+            "Session 3 must incorporate newly completed Romance",
+        )
 
         // --- SESSION 4: Negative Feedback & Dismissals ---
         println("\n--- SESSION 4: Dismisses 2 candidates and rates poorly ---")
@@ -724,21 +915,38 @@ class RecommendationRealWorldPersonalizationTest {
         // Measure rank stability between S2 and S3: reasonable evolutionary shift, not random noise
         val corrS2S3 = computeSpearmanRankCorrelation(rankS2, rankS3)
         println("Spearman Correlation between Session 2 & Session 3: $corrS2S3")
-        assertTrue(corrS2S3 > 0.0, "Progressive sessions should show positive rank correlation, not complete inversion (actual: $corrS2S3)")
+        assertTrue(
+            corrS2S3 > 0.0,
+            "Progressive sessions should show positive rank correlation, not complete inversion (actual: $corrS2S3)",
+        )
     }
 
     @Test
+    @Suppress("ktlint:standard:max-line-length")
     fun `SIMULATION 02 - Bounded contribution caps guarantee older history does not permanently lock out new preferences`() {
         println("\n=================================================================================")
         println("SIMULATION 02: Verification of Bounded Contribution Caps")
         println("=================================================================================")
 
         // Massive old Shounen history: 50 episodes watched across 2 anime
-        val oldShounen1 = RecommendationTestProfiles.createAnime(9001L, "One Piece", listOf("Action", "Adventure", "Fantasy", "Shounen"))
-        val oldShounen2 = RecommendationTestProfiles.createAnime(9002L, "Naruto", listOf("Action", "Adventure", "Fantasy", "Shounen"))
+        val oldShounen1 = RecommendationTestProfiles.createAnime(
+            9001L,
+            "One Piece",
+            listOf("Action", "Adventure", "Fantasy", "Shounen"),
+        )
+        val oldShounen2 = RecommendationTestProfiles.createAnime(
+            9002L,
+            "Naruto",
+            listOf("Action", "Adventure", "Fantasy", "Shounen"),
+        )
 
         // Single new Romance anime added recently
-        val newRomance = RecommendationTestProfiles.createAnime(9003L, "Horimiya", listOf("Romance", "Slice of Life", "School", "Comedy"), favorite = true)
+        val newRomance = RecommendationTestProfiles.createAnime(
+            9003L,
+            "Horimiya",
+            listOf("Romance", "Slice of Life", "School", "Comedy"),
+            favorite = true,
+        )
 
         val localMap = listOf(oldShounen1, oldShounen2, newRomance).associateBy { it.id }
         val library = listOf(
@@ -763,13 +971,20 @@ class RecommendationRealWorldPersonalizationTest {
         }
 
         // Action and Shounen contributions should be strictly capped by MAX_ANIME_GENRE_CONTRIBUTION (5.0)
-        // and MAX_FRANCHISE_GENRE_CONTRIBUTION (10.0), preventing thousands of episodes from generating an unassailable 1000.0 weight.
+        // and MAX_FRANCHISE_GENRE_CONTRIBUTION (10.0), preventing thousands of episodes from generating an unassailable
+        // 1000.0 weight.
         val actionWeight = profile.positiveGenreWeights["action"] ?: 0.0
         val romanceWeight = profile.positiveGenreWeights["romance"] ?: 0.0
 
         println("Capped Action Weight: $actionWeight, Romance Weight: $newRomance")
-        assertTrue(actionWeight <= 20.0, "Action weight must be bounded by franchise/anime caps (actual: $actionWeight)")
-        assertTrue(romanceWeight >= 6.0, "Romance weight must be significant despite huge historical episode counts (actual: $romanceWeight)")
+        assertTrue(
+            actionWeight <= 20.0,
+            "Action weight must be bounded by franchise/anime caps (actual: $actionWeight)",
+        )
+        assertTrue(
+            romanceWeight >= 6.0,
+            "Romance weight must be significant despite huge historical episode counts (actual: $romanceWeight)",
+        )
 
         val result = engine.computeRecommendations(
             candidates = candidateCatalog,
@@ -792,6 +1007,7 @@ class RecommendationRealWorldPersonalizationTest {
     }
 
     @Test
+    @Suppress("ktlint:standard:max-line-length")
     fun `SIMULATION 03 - Ranking stability after minor history update preserves ranking order without chaotic jitter`() {
         println("\n=================================================================================")
         println("SIMULATION 03: Ranking Stability on Minor History Update")
@@ -812,14 +1028,15 @@ class RecommendationRealWorldPersonalizationTest {
         val initialIds = initialResult.items.map { it.id }
 
         // Minor update: User watched just 1 more episode of Hunter x Hunter (already watching)
-        val updatedHistory = profile.history + listOf(
-            RecommendationTestProfiles.createHistory(
-                id = 999L,
-                anime = profile.localAnimeById[105L]!!,
-                episodeNumber = 76.0,
-                seenAt = Date(),
-            ),
-        )
+        val updatedHistory = profile.history +
+            listOf(
+                RecommendationTestProfiles.createHistory(
+                    id = 999L,
+                    anime = profile.localAnimeById[105L]!!,
+                    episodeNumber = 76.0,
+                    seenAt = Date(),
+                ),
+            )
 
         val updatedResult = engine.computeRecommendations(
             candidates = candidateCatalog,
@@ -838,11 +1055,19 @@ class RecommendationRealWorldPersonalizationTest {
         println("Updated Top 5: ${updatedResult.items.take(5).map { it.title }}")
 
         // Must exhibit extreme stability (rho >= 0.85) without chaotic reordering
-        assertTrue(spearman >= 0.85, "Minor progress should preserve ranking stability with rho >= 0.85 (actual: $spearman)")
-        assertEquals(initialIds[0], updatedIds[0], "Rank 1 item should remain unchanged after a single minor episode increment")
+        assertTrue(
+            spearman >= 0.85,
+            "Minor progress should preserve ranking stability with rho >= 0.85 (actual: $spearman)",
+        )
+        assertEquals(
+            initialIds[0],
+            updatedIds[0],
+            "Rank 1 item should remain unchanged after a single minor episode increment",
+        )
     }
 
     @Test
+    @Suppress("ktlint:standard:max-line-length")
     fun `SIMULATION 04 - Strict determinism across repeated invocations produces bitwise identical rankings and explanations`() {
         println("\n=================================================================================")
         println("SIMULATION 04: Determinism Across Repeated Invocations")
@@ -871,18 +1096,27 @@ class RecommendationRealWorldPersonalizationTest {
                 limit = 10,
             )
 
-            assertEquals(baseline.items.map { it.id }, repeat.items.map { it.id }, "Run $run produced different candidate order")
+            assertEquals(
+                baseline.items.map { it.id },
+                repeat.items.map { it.id },
+                "Run $run produced different candidate order",
+            )
             for (i in baseline.items.indices) {
                 val bItem = baseline.items[i]
                 val rItem = repeat.items[i]
                 assertEquals(bItem.title, rItem.title)
-                assertEquals(baseline.explanations[bItem.id], repeat.explanations[rItem.id], "Run $run produced different explanation for ${bItem.id}")
+                assertEquals(
+                    baseline.explanations[bItem.id],
+                    repeat.explanations[rItem.id],
+                    "Run $run produced different explanation for ${bItem.id}",
+                )
             }
         }
         println("Verified 100% bitwise determinism across 5 consecutive engine runs (0 variance).")
     }
 
     @Test
+    @Suppress("ktlint:standard:max-line-length")
     fun `SIMULATION 05 - Clearing recommendation feedback instantly restores candidate eligibility with zero residual bias`() {
         println("\n=================================================================================")
         println("SIMULATION 05: Feedback Reset & Candidate Restoration")
@@ -912,7 +1146,10 @@ class RecommendationRealWorldPersonalizationTest {
             dismissedAnimeIds = prefs.dismissedAnimeIds().get(),
             limit = 10,
         )
-        assertFalse(dismissedResult.items.any { it.id == targetItem.id }, "Target item must be excluded after dismissal")
+        assertFalse(
+            dismissedResult.items.any { it.id == targetItem.id },
+            "Target item must be excluded after dismissal",
+        )
 
         // 3. Clear dismissals
         prefs.clearDismissedAnime()
@@ -928,11 +1165,19 @@ class RecommendationRealWorldPersonalizationTest {
         )
 
         // 4. Verification: restored result must match initial result exactly
-        assertTrue(restoredResult.items.any { it.id == targetItem.id }, "Target item must be restored after clearing dismissals")
-        assertEquals(initialResult.items.map { it.id }, restoredResult.items.map { it.id }, "Clearing feedback must restore initial order exactly with zero residual bias")
+        assertTrue(
+            restoredResult.items.any { it.id == targetItem.id },
+            "Target item must be restored after clearing dismissals",
+        )
+        assertEquals(
+            initialResult.items.map { it.id },
+            restoredResult.items.map { it.id },
+            "Clearing feedback must restore initial order exactly with zero residual bias",
+        )
     }
 
     @Test
+    @Suppress("ktlint:standard:max-line-length")
     fun `SIMULATION 06 - Temporal decay investigation - analyzes benefits of half-life decay and proves why bounded contribution is safer for Milestone 24D`() {
         println("\n=================================================================================")
         println("SIMULATION 06: Temporal Decay Investigation & Architectural Trade-off Analysis")
@@ -948,8 +1193,10 @@ class RecommendationRealWorldPersonalizationTest {
          *
          * Consequence of half-life decay in offline anime app:
          * 1. Breaks sequel season gating: The user watched Season 1, but decayed weight treats it as unstarted.
-         * 2. Erases franchise affinity: When Attack on Titan Final Season airs 2 years later, the engine treats it as cold-start.
-         * 3. Fragile offline timestamps: Offline devices with altered system clocks can accidentally wipe user profiles.
+         * 2. Erases franchise affinity: When Attack on Titan Final Season airs 2 years later, the engine treats it as
+         * cold-start.
+         * 3. Fragile offline timestamps: Offline devices with altered system clocks can accidentally wipe user
+         * profiles.
          *
          * In contrast, Yakusoku's Bounded Contribution Architecture:
          * 1. Bounds max genre contribution per anime (MAX_ANIME_GENRE_CONTRIBUTION = 5.0).
@@ -965,13 +1212,27 @@ class RecommendationRealWorldPersonalizationTest {
         val decayFactor = Math.pow(0.5, deltaMs.toDouble() / tHalfMs.toDouble())
 
         println("Half-Life Decay Factor after 730 days (t_half = 90d): $decayFactor")
-        assertTrue(decayFactor < 0.01, "Half-life decay after 2 years would virtually erase historical engagement (< 1% remaining)")
+        assertTrue(
+            decayFactor < 0.01,
+            "Half-life decay after 2 years would virtually erase historical engagement (< 1% remaining)",
+        )
 
         // Demonstrate Yakusoku's bounded preservation:
-        val aotAnime = RecommendationTestProfiles.createAnime(9999L, "Attack on Titan", listOf("Action", "Drama", "Fantasy", "Mystery", "Shounen"))
+        val aotAnime = RecommendationTestProfiles.createAnime(
+            9999L,
+            "Attack on Titan",
+            listOf("Action", "Drama", "Fantasy", "Mystery", "Shounen"),
+        )
         val localMap = mapOf(aotAnime.id to aotAnime)
         val library = listOf(RecommendationTestProfiles.createLibraryAnime(aotAnime, seenCount = 25L, totalCount = 25L))
-        val history = listOf(RecommendationTestProfiles.createHistory(1L, aotAnime, episodeNumber = 25.0, seenAt = Date(oldTimestamp)))
+        val history = listOf(
+            RecommendationTestProfiles.createHistory(
+                1L,
+                aotAnime,
+                episodeNumber = 25.0,
+                seenAt = Date(oldTimestamp),
+            ),
+        )
 
         val tasteProfile = engine.buildTasteProfile(library, history, localMap)
 
@@ -979,7 +1240,10 @@ class RecommendationRealWorldPersonalizationTest {
         val actionWeight = tasteProfile.positiveGenreWeights["action"] ?: 0.0
         println("Yakusoku Preserved Action Weight: $actionWeight")
         assertTrue(actionWeight in 4.0..10.0, "Yakusoku must preserve completed series knowledge safely")
-        assertTrue(tasteProfile.completedTitles.contains("attackontitan"), "Completed title must remain registered for sequel gating")
+        assertTrue(
+            tasteProfile.completedTitles.contains("attackontitan"),
+            "Completed title must remain registered for sequel gating",
+        )
 
         // Result: Attack on Titan Season 3 can still be safely recommended and granted sequel bonus
         val recResult = engine.computeRecommendations(
@@ -1018,15 +1282,24 @@ class RecommendationRealWorldPersonalizationTest {
         val chainsawCandidate = candidateCatalog.first { it.id == "anidb_9001" }
 
         // Test engine dismissal matching
-        assertTrue(engine.isItemDismissed(chainsawCandidate, tokens), "Engine must identify candidate by ID or title token")
-        assertFalse(engine.isItemDismissed(candidateCatalog.first { it.id == "anidb_9002" }, tokens), "Unrelated item must not be dismissed")
+        assertTrue(
+            engine.isItemDismissed(chainsawCandidate, tokens),
+            "Engine must identify candidate by ID or title token",
+        )
+        assertFalse(
+            engine.isItemDismissed(candidateCatalog.first { it.id == "anidb_9002" }, tokens),
+            "Unrelated item must not be dismissed",
+        )
 
         // Test restoration
         prefs.restoreAnime("anidb_9001", "Chainsaw Man")
         val restoredTokens = prefs.dismissedAnimeIds().get()
         assertFalse(restoredTokens.contains("anidb_9001"))
         assertFalse(restoredTokens.contains("title:chainsawman"))
-        assertFalse(engine.isItemDismissed(chainsawCandidate, restoredTokens), "Engine must un-dismiss after restoration")
+        assertFalse(
+            engine.isItemDismissed(chainsawCandidate, restoredTokens),
+            "Engine must un-dismiss after restoration",
+        )
     }
 
     @Test
@@ -1058,7 +1331,10 @@ class RecommendationRealWorldPersonalizationTest {
 
         // Verify positive and negative weights
         assertTrue((profile.positiveGenreWeights["action"] ?: 0.0) > 0.0, "High rated action must have positive weight")
-        assertTrue((profile.negativeGenreWeights["horror"] ?: 0.0) >= 3.5, "Low rated horror must receive +3.5 negative penalty")
+        assertTrue(
+            (profile.negativeGenreWeights["horror"] ?: 0.0) >= 3.5,
+            "Low rated horror must receive +3.5 negative penalty",
+        )
         assertTrue(profile.negativeAnimeIds.contains(103L), "Anime 103 must be registered in negativeAnimeIds")
         assertFalse(profile.negativeAnimeIds.contains(101L), "Anime 101 must not be in negativeAnimeIds")
     }
@@ -1082,8 +1358,21 @@ class RecommendationRealWorldPersonalizationTest {
         // 2. Playback Occurs: Episode 1 watched in PlayerActivity
         val anime = RecommendationTestProfiles.createAnime(localAnimeId, recItem.title, recItem.genres)
         val localMap = mapOf(localAnimeId to anime)
-        val episode1 = RecommendationTestProfiles.createEpisode(1L, localAnimeId, "Episode 1", 1.0, seen = true, lastSecondSeen = 1420L, totalSeconds = 1420L)
-        val historyEntry = RecommendationTestProfiles.createHistory(1L, anime, episodeId = episode1.id, episodeNumber = 1.0)
+        val episode1 = RecommendationTestProfiles.createEpisode(
+            1L,
+            localAnimeId,
+            "Episode 1",
+            1.0,
+            seen = true,
+            lastSecondSeen = 1420L,
+            totalSeconds = 1420L,
+        )
+        val historyEntry = RecommendationTestProfiles.createHistory(
+            1L,
+            anime,
+            episodeId = episode1.id,
+            episodeNumber = 1.0,
+        )
         val libEntry = RecommendationTestProfiles.createLibraryAnime(anime, seenCount = 1L, totalCount = 12L)
 
         // 3. Recommendation Engine Recomputes: Now incorporates newly watched item
@@ -1131,23 +1420,35 @@ class RecommendationRealWorldPersonalizationTest {
             "AnimeTrack.status" to "Persisted in SQLite (anime_sync table)",
 
             // SharedPreferences Persisted Signals
-            "RecommendationPreferences.dismissedAnimeIds" to "Persisted in SharedPreferences (JSON String Set pref_recommendation_dismissed_ids)",
+            "RecommendationPreferences.dismissedAnimeIds" to "Persisted in SharedPreferences (JSON String Set " +
+                "pref_recommendation_dismissed_ids)",
 
             // Runtime-Inferred Signals (LocalAnimeRecommendationEngine)
-            "UserTasteProfile.positiveGenreWeights" to "Runtime-inferred on-device (LocalAnimeRecommendationEngine.buildTasteProfile)",
-            "UserTasteProfile.negativeGenreWeights" to "Runtime-inferred on-device (LocalAnimeRecommendationEngine.buildTasteProfile)",
-            "UserTasteProfile.completedGenres" to "Runtime-inferred on-device (LocalAnimeRecommendationEngine.buildTasteProfile)",
-            "UserTasteProfile.favoritedGenres" to "Runtime-inferred on-device (LocalAnimeRecommendationEngine.buildTasteProfile)",
-            "UserTasteProfile.rewatchedGenres" to "Runtime-inferred on-device (LocalAnimeRecommendationEngine.buildTasteProfile)",
-            "CandidateScore.tasteSimilarity" to "Runtime-inferred on-device (LocalAnimeRecommendationEngine.scoreCandidate)",
-            "CandidateScore.genreThemeMatch" to "Runtime-inferred on-device (LocalAnimeRecommendationEngine.scoreCandidate)",
-            "CandidateScore.behaviorAffinity" to "Runtime-inferred on-device (LocalAnimeRecommendationEngine.scoreCandidate)",
+            "UserTasteProfile.positiveGenreWeights" to "Runtime-inferred on-device " +
+                "(LocalAnimeRecommendationEngine.buildTasteProfile)",
+            "UserTasteProfile.negativeGenreWeights" to "Runtime-inferred on-device " +
+                "(LocalAnimeRecommendationEngine.buildTasteProfile)",
+            "UserTasteProfile.completedGenres" to "Runtime-inferred on-device " +
+                "(LocalAnimeRecommendationEngine.buildTasteProfile)",
+            "UserTasteProfile.favoritedGenres" to "Runtime-inferred on-device " +
+                "(LocalAnimeRecommendationEngine.buildTasteProfile)",
+            "UserTasteProfile.rewatchedGenres" to "Runtime-inferred on-device " +
+                "(LocalAnimeRecommendationEngine.buildTasteProfile)",
+            "CandidateScore.tasteSimilarity" to "Runtime-inferred on-device " +
+                "(LocalAnimeRecommendationEngine.scoreCandidate)",
+            "CandidateScore.genreThemeMatch" to "Runtime-inferred on-device " +
+                "(LocalAnimeRecommendationEngine.scoreCandidate)",
+            "CandidateScore.behaviorAffinity" to "Runtime-inferred on-device " +
+                "(LocalAnimeRecommendationEngine.scoreCandidate)",
             "CandidateScore.freshness" to "Runtime-inferred on-device (LocalAnimeRecommendationEngine.scoreCandidate)",
             "CandidateScore.discovery" to "Runtime-inferred on-device (LocalAnimeRecommendationEngine.scoreCandidate)",
-            "CandidateScore.sequelBonus" to "Runtime-inferred on-device (LocalAnimeRecommendationEngine.scoreCandidate)",
+            "CandidateScore.sequelBonus" to "Runtime-inferred on-device " +
+                "(LocalAnimeRecommendationEngine.scoreCandidate)",
             "CandidateScore.totalScore" to "Runtime-inferred on-device (LocalAnimeRecommendationEngine.scoreCandidate)",
-            "RecommendationResult.isPersonalized" to "Runtime-inferred on-device (LocalAnimeRecommendationEngine.computeRecommendations)",
-            "ContinueWatchingItem.progressPercent" to "Runtime-inferred in ViewModel (HomeScreenModel.observeContinueWatching)",
+            "RecommendationResult.isPersonalized" to "Runtime-inferred on-device " +
+                "(LocalAnimeRecommendationEngine.computeRecommendations)",
+            "ContinueWatchingItem.progressPercent" to "Runtime-inferred in ViewModel " +
+                "(HomeScreenModel.observeContinueWatching)",
         )
 
         signalClassification.forEach { (signal, storage) ->

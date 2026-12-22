@@ -89,7 +89,12 @@ fun MangaHistoryScreen(
                         ) {
                             CinematicEmptyState(
                                 title = stringResource(
-                                    if (hasQuery) MR.strings.no_results_found else MR.strings.information_no_recent_manga,
+                                    if (hasQuery) {
+                                        MR.strings.no_results_found
+                                    } else {
+                                        MR.strings
+                                            .information_no_recent_manga
+                                    },
                                 ),
                                 subtitle = if (hasQuery) {
                                     "No reading history entries matched \"$searchQuery\"."

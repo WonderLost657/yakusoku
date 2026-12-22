@@ -49,7 +49,13 @@ data class SearchFilterState(
 ) {
     val activeFilterCount: Int
         get() = (if (sort != "default" && sort.isNotBlank()) 1 else 0) +
-            genres.size + types.size + seasons.size + years.size + statuses.size + languages.size + ratings.size
+            genres.size +
+            types.size +
+            seasons.size +
+            years.size +
+            statuses.size +
+            languages.size +
+            ratings.size
 
     val isEmpty: Boolean
         get() = activeFilterCount == 0
@@ -157,7 +163,15 @@ data class SearchFilterState(
             FilterCategory.SEASON -> copy(seasons = if (value in seasons) seasons - value else seasons + value)
             FilterCategory.YEAR -> copy(years = if (value in years) years - value else years + value)
             FilterCategory.STATUS -> copy(statuses = if (value in statuses) statuses - value else statuses + value)
-            FilterCategory.LANGUAGE -> copy(languages = if (value in languages) languages - value else languages + value)
+            FilterCategory.LANGUAGE -> copy(
+                languages = if (value in
+                    languages
+                ) {
+                    languages - value
+                } else {
+                    languages + value
+                },
+            )
             FilterCategory.RATING -> copy(ratings = if (value in ratings) ratings - value else ratings + value)
         }
     }

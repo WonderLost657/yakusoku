@@ -54,7 +54,9 @@ class MultiChannelCandidateRetriever {
 
         val topRecent = profile.featurePreferences.values
             .asSequence()
-            .filter { it.status != PreferenceStatus.UNKNOWN && it.recentAffinity > 0.15f && it.recentConfidence >= 0.20f }
+            .filter {
+                it.status != PreferenceStatus.UNKNOWN && it.recentAffinity > 0.15f && it.recentConfidence >= 0.20f
+            }
             .sortedByDescending { it.recentAffinity * it.recentConfidence }
             .take(10)
             .mapTo(HashSet()) { it.featureId }
@@ -73,7 +75,9 @@ class MultiChannelCandidateRetriever {
             .mapTo(HashSet()) { it.featureId }
 
         // Channel buckets (bounded per channel)
-        val channelLists = RetrievalChannel.entries.associateWith { mutableListOf<Pair<TasteRankCandidateInput, Double>>() }
+        val channelLists = RetrievalChannel.entries.associateWith {
+            mutableListOf<Pair<TasteRankCandidateInput, Double>>()
+        }
 
         for (candidate in dedupedPool) {
             val content = candidate.content
@@ -85,7 +89,8 @@ class MultiChannelCandidateRetriever {
             val fids = content.deduplicatedFeatures.mapTo(HashSet()) { it.featureId }
             val hasHardExclude = content.deduplicatedFeatures.any {
                 it.normalizedWeight >= 0.25f &&
-                    profile.explicitPreferences.polarityForFeature(it.featureId) == ExplicitPreferencePolarity.HARD_EXCLUDED
+                    profile.explicitPreferences.polarityForFeature(it.featureId) ==
+                    ExplicitPreferencePolarity.HARD_EXCLUDED
             }
             if (hasHardExclude) continue
 
@@ -147,7 +152,9 @@ class MultiChannelCandidateRetriever {
             if (candidate.watchStatus == CandidateWatchStatus.IN_LIBRARY_PLANNED) {
                 channelLists[RetrievalChannel.PLANNED_LIBRARY]!!.add(candidate to 1.0)
             }
-            if (candidate.isCompleted && (candidate.isFavorite || candidate.isRewatched || (candidate.userRatingNormalized ?: 0f) >= 0.75f)) {
+            if (candidate.isCompleted &&
+                (candidate.isFavorite || candidate.isRewatched || (candidate.userRatingNormalized ?: 0f) >= 0.75f)
+            ) {
                 channelLists[RetrievalChannel.REWATCH_CANDIDATE]!!.add(
                     candidate to (if (candidate.isRewatched) 1.5 else 1.0),
                 )
@@ -161,7 +168,9 @@ class MultiChannelCandidateRetriever {
             }
             val quality = content.communityScoreNormalized ?: 0.5f
             if (unfamiliarHighConf > 0 && quality >= 0.65f) {
-                channelLists[RetrievalChannel.EXPLORATION_NOVEL]!!.add(candidate to (quality + 0.1 * unfamiliarHighConf))
+                channelLists[RetrievalChannel.EXPLORATION_NOVEL]!!.add(
+                    candidate to (quality + 0.1 * unfamiliarHighConf),
+                )
             }
 
             // Channel 11: General catalog / fallback
@@ -258,7 +267,8 @@ class MultiChannelCandidateRetriever {
             val isExplicitSeed = seedAnimeKey != null && c.canonicalAnimeKey == seedAnimeKey
             val isFavOrRewatch = cand.isFavorite || cand.isRewatched || (cand.userRatingNormalized ?: 0f) >= 0.75f
             val animeSummary = profile.animePreferences[c.canonicalAnimeKey]
-            val isPosSummary = animeSummary != null && (animeSummary.isExplicitlyLiked || animeSummary.affinity >= 0.35f)
+            val isPosSummary =
+                animeSummary != null && (animeSummary.isExplicitlyLiked || animeSummary.affinity >= 0.35f)
             if (!isExplicitSeed && !isFavOrRewatch && !isPosSummary) continue
 
             val weight = when {
@@ -369,10 +379,18 @@ class MultiChannelCandidateRetriever {
         var score = min(channels.size, 5)
         when (context) {
             RecommendationContext.RECENT_INTERESTS -> if (RetrievalChannel.RECENT_INTEREST in channels) score += 10
-            RecommendationContext.SIMILAR_ANIME -> if (RetrievalChannel.FAVORITE_AND_REWATCH_SIMILAR in channels) score += 10
+            RecommendationContext.SIMILAR_ANIME -> if (RetrievalChannel.FAVORITE_AND_REWATCH_SIMILAR in
+                channels
+            ) {
+                score += 10
+            }
             RecommendationContext.SEASONAL -> if (RetrievalChannel.SEASONAL_FRESH in channels) score += 10
             RecommendationContext.RELATED_FRANCHISE -> if (RetrievalChannel.FRANCHISE_RELATED in channels) score += 10
-            RecommendationContext.PREVIOUSLY_CONSIDERED -> if (RetrievalChannel.PREVIOUSLY_CONSIDERED in channels) score += 10
+            RecommendationContext.PREVIOUSLY_CONSIDERED -> if (RetrievalChannel.PREVIOUSLY_CONSIDERED in
+                channels
+            ) {
+                score += 10
+            }
             RecommendationContext.PLANNED_LIBRARY -> if (RetrievalChannel.PLANNED_LIBRARY in channels) score += 10
             RecommendationContext.REWATCH_SUGGESTIONS -> if (RetrievalChannel.REWATCH_CANDIDATE in channels) score += 10
             RecommendationContext.PERSONALIZED_DISCOVERY -> {

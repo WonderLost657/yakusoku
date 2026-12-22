@@ -134,19 +134,27 @@ class PlaybackRoutingRegressionTest {
 
         override suspend fun getHosterList(episode: eu.kanade.tachiyomi.animesource.model.SEpisode): List<Hoster> {
             getHosterListCallCount++
-            throw java.net.UnknownHostException("Unable to resolve host \"play.anidb.app\": No address associated with hostname")
+            throw java.net.UnknownHostException(
+                "Unable to resolve host \"play.anidb.app\": No address associated with hostname",
+            )
         }
 
         override suspend fun getVideoList(hoster: Hoster): List<Video> {
             getVideoListCallCount++
-            throw java.net.UnknownHostException("Unable to resolve host \"play.anidb.app\": No address associated with hostname")
+            throw java.net.UnknownHostException(
+                "Unable to resolve host \"play.anidb.app\": No address associated with hostname",
+            )
         }
 
         override fun popularAnimeRequest(page: Int): Request = throw UnsupportedOperationException()
         override fun popularAnimeParse(response: Response) = throw UnsupportedOperationException()
         override fun latestUpdatesRequest(page: Int): Request = throw UnsupportedOperationException()
         override fun latestUpdatesParse(response: Response) = throw UnsupportedOperationException()
-        override fun searchAnimeRequest(page: Int, query: String, filters: eu.kanade.tachiyomi.animesource.model.AnimeFilterList): Request = throw UnsupportedOperationException()
+        override fun searchAnimeRequest(
+            page: Int,
+            query: String,
+            filters: eu.kanade.tachiyomi.animesource.model.AnimeFilterList,
+        ): Request = throw UnsupportedOperationException()
         override fun searchAnimeParse(response: Response) = throw UnsupportedOperationException()
         override fun animeDetailsParse(response: Response) = throw UnsupportedOperationException()
         override fun episodeListParse(response: Response) = throw UnsupportedOperationException()
@@ -230,7 +238,11 @@ class PlaybackRoutingRegressionTest {
         }
 
         assertTrue(error.message!!.contains("Unable to reach Jellyfin server"))
-        assertEquals(0, mockAniDbSource.getHosterListCallCount, "Must not silently fall back to AniDB on connection failure")
+        assertEquals(
+            0,
+            mockAniDbSource.getHosterListCallCount,
+            "Must not silently fall back to AniDB on connection failure",
+        )
     }
 
     @Test
@@ -262,7 +274,11 @@ class PlaybackRoutingRegressionTest {
         }
 
         assertTrue(error.message!!.contains("No matching media found on Jellyfin"))
-        assertEquals(0, mockAniDbSource.getHosterListCallCount, "Must not silently fall back to AniDB when media is missing")
+        assertEquals(
+            0,
+            mockAniDbSource.getHosterListCallCount,
+            "Must not silently fall back to AniDB when media is missing",
+        )
     }
 
     @Test
@@ -277,8 +293,15 @@ class PlaybackRoutingRegressionTest {
         }
 
         assertTrue(error.message!!.contains("not configured"), "Error must indicate unconfigured state")
-        assertTrue(error.message!!.contains("Settings > Player > Playback Providers"), "Error must point user to Settings")
-        assertEquals(0, mockAniDbSource.getHosterListCallCount, "Must not attempt legacy AniDB endpoint when Jellyfin is unconfigured")
+        assertTrue(
+            error.message!!.contains("Settings > Player > Playback Providers"),
+            "Error must point user to Settings",
+        )
+        assertEquals(
+            0,
+            mockAniDbSource.getHosterListCallCount,
+            "Must not attempt legacy AniDB endpoint when Jellyfin is unconfigured",
+        )
     }
 
     open class FakeExtensionSource : AnimeHttpSource() {
@@ -299,7 +322,11 @@ class PlaybackRoutingRegressionTest {
         override fun popularAnimeParse(response: Response) = throw UnsupportedOperationException()
         override fun latestUpdatesRequest(page: Int): Request = throw UnsupportedOperationException()
         override fun latestUpdatesParse(response: Response) = throw UnsupportedOperationException()
-        override fun searchAnimeRequest(page: Int, query: String, filters: eu.kanade.tachiyomi.animesource.model.AnimeFilterList): Request = throw UnsupportedOperationException()
+        override fun searchAnimeRequest(
+            page: Int,
+            query: String,
+            filters: eu.kanade.tachiyomi.animesource.model.AnimeFilterList,
+        ): Request = throw UnsupportedOperationException()
         override fun searchAnimeParse(response: Response) = throw UnsupportedOperationException()
         override fun animeDetailsParse(response: Response) = throw UnsupportedOperationException()
         override fun episodeListParse(response: Response) = throw UnsupportedOperationException()
@@ -363,7 +390,11 @@ class PlaybackRoutingRegressionTest {
         override fun popularAnimeParse(response: Response) = throw UnsupportedOperationException()
         override fun latestUpdatesRequest(page: Int): Request = throw UnsupportedOperationException()
         override fun latestUpdatesParse(response: Response) = throw UnsupportedOperationException()
-        override fun searchAnimeRequest(page: Int, query: String, filters: eu.kanade.tachiyomi.animesource.model.AnimeFilterList): Request = throw UnsupportedOperationException()
+        override fun searchAnimeRequest(
+            page: Int,
+            query: String,
+            filters: eu.kanade.tachiyomi.animesource.model.AnimeFilterList,
+        ): Request = throw UnsupportedOperationException()
         override fun searchAnimeParse(response: Response) = throw UnsupportedOperationException()
         override fun animeDetailsParse(response: Response) = throw UnsupportedOperationException()
         override fun episodeListParse(response: Response) = throw UnsupportedOperationException()

@@ -1,11 +1,12 @@
 package eu.kanade.domain.track.anime.interactor
 
 import android.content.Context
-import tachiyomi.domain.entries.anime.interactor.GetAnime
+import eu.kanade.domain.base.BasePreferences
 import eu.kanade.domain.track.anime.model.toDbTrack
 import eu.kanade.domain.track.anime.model.toDomainTrack
 import eu.kanade.domain.track.anime.service.DelayedAnimeTrackingUpdateJob
 import eu.kanade.domain.track.anime.store.DelayedAnimeTrackingStore
+import eu.kanade.domain.track.service.TrackPreferences
 import eu.kanade.tachiyomi.data.track.TrackerManager
 import eu.kanade.tachiyomi.data.track.anilist.Anilist
 import eu.kanade.tachiyomi.data.track.anilist.AnilistTrackMutationResult
@@ -15,17 +16,15 @@ import kotlinx.coroutines.awaitAll
 import logcat.LogPriority
 import tachiyomi.core.common.util.lang.withNonCancellableContext
 import tachiyomi.core.common.util.system.logcat
-import tachiyomi.domain.track.anime.interactor.GetAnimeTracks
-import tachiyomi.domain.track.anime.interactor.InsertAnimeTrack
-import eu.kanade.domain.base.BasePreferences
-import eu.kanade.domain.track.service.TrackPreferences
-import uy.kohesive.injekt.Injekt
-import uy.kohesive.injekt.api.get
-
-import tachiyomi.domain.entries.anime.model.getAnilistId
+import tachiyomi.domain.entries.anime.interactor.GetAnime
 import tachiyomi.domain.entries.anime.model.franchise.CachedCatalogLayout
 import tachiyomi.domain.entries.anime.model.franchise.CatalogLayout
 import tachiyomi.domain.entries.anime.model.franchise.getCachedCatalogLayout
+import tachiyomi.domain.entries.anime.model.getAnilistId
+import tachiyomi.domain.track.anime.interactor.GetAnimeTracks
+import tachiyomi.domain.track.anime.interactor.InsertAnimeTrack
+import uy.kohesive.injekt.Injekt
+import uy.kohesive.injekt.api.get
 
 class TrackEpisode(
     private val getTracks: GetAnimeTracks,
@@ -124,7 +123,9 @@ class TrackEpisode(
                             }
                         } else {
                             if (service.id == TrackerManager.ANILIST) {
-                                if (basePreferences.incognitoMode().get() || !trackPreferences.autoUpdateTrack().get()) {
+                                if (basePreferences.incognitoMode().get() ||
+                                    !trackPreferences.autoUpdateTrack().get()
+                                ) {
                                     return@runCatching
                                 }
                                 val anime = getAnime.await(animeId)
@@ -143,7 +144,11 @@ class TrackEpisode(
                                     targetAnilistId = anilistId,
                                 )
 
-                                if (anilistId != null && anilistId > 0 && track.remoteId > 0 && canonicalEpisodeNumber > 0) {
+                                if (anilistId != null &&
+                                    anilistId > 0 &&
+                                    track.remoteId > 0 &&
+                                    canonicalEpisodeNumber > 0
+                                ) {
                                     delayedTrackingStore.addAnime(
                                         trackId = track.id,
                                         lastEpisodeSeen = canonicalEpisodeNumber,

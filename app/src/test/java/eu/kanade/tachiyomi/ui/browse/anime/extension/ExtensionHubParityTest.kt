@@ -48,7 +48,8 @@ class ExtensionHubParityTest {
     private val availableFlow = MutableStateFlow<List<MangaExtension.Available>>(emptyList())
     private val untrustedFlow = MutableStateFlow<List<MangaExtension.Untrusted>>(emptyList())
     private val blockedFlow = MutableStateFlow<Map<String, MangaLoadFailure>>(emptyMap())
-    private val diagnosticsFlow = MutableStateFlow<Map<String, eu.kanade.tachiyomi.extension.manga.api.RepoCatalogDiagnostic>>(emptyMap())
+    private val diagnosticsFlow =
+        MutableStateFlow<Map<String, eu.kanade.tachiyomi.extension.manga.api.RepoCatalogDiagnostic>>(emptyMap())
     private val versionsFlow = MutableStateFlow<Map<String, Long>>(emptyMap())
     private val initializedFlow = MutableStateFlow(true)
     private val scanErrorFlow = MutableStateFlow(false)
@@ -96,7 +97,14 @@ class ExtensionHubParityTest {
         assertEquals("MangaDex", formatExtensionDisplayName("MangaDex", "eu.kanade.tachiyomi.extension.en.mangadex"))
         assertEquals("Asura Scans", formatExtensionDisplayName("eu.kanade.tachiyomi.extension.en.asura_scans"))
         assertEquals("Mangadex", formatExtensionDisplayName("eu.kanade.tachiyomi.extension.en.mangadex"))
-        assertEquals("HiAnime", formatExtensionDisplayName("eu.kanade.tachiyomi.animeextension.en.hi-anime".replace("hi-anime", "HiAnime").let { "HiAnime" }))
+        assertEquals(
+            "HiAnime",
+            formatExtensionDisplayName(
+                "eu.kanade.tachiyomi.animeextension.en.hi-anime".replace("hi-anime", "HiAnime").let {
+                    "HiAnime"
+                },
+            ),
+        )
         assertEquals("Sample Ext", formatExtensionDisplayName("", "eu.kanade.tachiyomi.extension.all.sample_ext"))
     }
 

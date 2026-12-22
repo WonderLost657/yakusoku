@@ -63,8 +63,14 @@ class PagingConfigVerificationTest {
 
         assertTrue(screensUsingPaging3.contains("BrowseAnimeSourceScreen"))
         assertTrue(screensUsingPaging3.contains("BrowseMangaSourceScreen"))
-        assertFalse(screensUsingPaging3.contains("HomeScreen"), "HomeScreen uses multi-rail section state, not Paging 3")
-        assertFalse(screensUsingPaging3.contains("SearchScreen"), "SearchScreen uses franchise graph traverser and ranking, not Paging 3")
+        assertFalse(
+            screensUsingPaging3.contains("HomeScreen"),
+            "HomeScreen uses multi-rail section state, not Paging 3",
+        )
+        assertFalse(
+            screensUsingPaging3.contains("SearchScreen"),
+            "SearchScreen uses franchise graph traverser and ranking, not Paging 3",
+        )
 
         assertTrue(screensNotUsingPaging3.contains("HomeScreen"))
         assertTrue(screensNotUsingPaging3.contains("SearchScreen"))

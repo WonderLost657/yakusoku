@@ -18,7 +18,18 @@ internal fun interface VectorKernel {
 
 internal val reference = VectorKernel { batch, _ -> batch.map(SemanticFeatureExtractor()::buildSparseVector) }
 
-internal enum class Status { DISABLED, MISSING, INCOMPATIBLE, FAILED, BUSY, REJECTED, INVALID_OUTPUT, INVALID_INPUT, MATCH, MISMATCH }
+internal enum class Status {
+    DISABLED,
+    MISSING,
+    INCOMPATIBLE,
+    FAILED,
+    BUSY,
+    REJECTED,
+    INVALID_OUTPUT,
+    INVALID_INPUT,
+    MATCH,
+    MISMATCH,
+}
 
 internal class NativeFailure(val status: Status) : Exception()
 
@@ -49,7 +60,9 @@ internal class NativeSession(
             disabled = Status.MISSING
             return Status.MISSING
         } ?: return Status.REJECTED
-        if (actual.size != expected.size || actual.indices.any { actual[it].entries.toList() != expected[it].entries.toList() }) {
+        if (actual.size != expected.size ||
+            actual.indices.any { actual[it].entries.toList() != expected[it].entries.toList() }
+        ) {
             disabled = Status.MISMATCH
             return Status.MISMATCH
         }

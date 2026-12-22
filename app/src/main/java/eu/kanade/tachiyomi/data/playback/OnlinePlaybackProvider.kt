@@ -32,7 +32,8 @@ enum class PlaybackFormat {
     HLS,
     PROGRESSIVE_MP4,
     DASH,
-    UNKNOWN;
+    UNKNOWN,
+    ;
 
     companion object {
         fun fromUrl(url: String): PlaybackFormat {
@@ -61,7 +62,9 @@ data class PlaybackSource(
 ) {
     fun toVideo(providerId: String): Video {
         if (isDrmProtected) {
-            throw PlaybackDrmUnsupportedException("DRM-protected streams cannot be played without authorized DRM CDM module.")
+            throw PlaybackDrmUnsupportedException(
+                "DRM-protected streams cannot be played without authorized DRM CDM module.",
+            )
         }
         return Video(
             videoUrl = url,
@@ -175,7 +178,9 @@ interface OnlinePlaybackProvider : PlaybackResolver {
             throw PlaybackConfigurationException("$displayName is not configured or currently unavailable.")
         }
         if (!isAuthorized) {
-            throw PlaybackAuthorizationException("$displayName does not have an authorized, documented API or licensing agreement.")
+            throw PlaybackAuthorizationException(
+                "$displayName does not have an authorized, documented API or licensing agreement.",
+            )
         }
 
         val animeQuery = OnlineAnimeQuery.fromAnime(anime)
@@ -184,7 +189,9 @@ interface OnlinePlaybackProvider : PlaybackResolver {
 
         val episodeQuery = OnlineEpisodeQuery.fromEpisode(episode, anime)
         val episodeMatch = matchEpisode(animeMatch, episodeQuery)
-            ?: throw PlaybackNotFoundException("No matching episode ${episode.episodeNumber} found on $displayName for '${anime.title}'.")
+            ?: throw PlaybackNotFoundException(
+                "No matching episode ${episode.episodeNumber} found on $displayName for '${anime.title}'.",
+            )
 
         return listOf(
             Hoster(

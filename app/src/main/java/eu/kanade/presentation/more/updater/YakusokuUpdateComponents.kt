@@ -76,7 +76,10 @@ internal fun formatDisplayVersion(raw: String): String {
     if (trimmed.isEmpty()) return ""
     return when {
         trimmed.startsWith("v", ignoreCase = true) -> "v${trimmed.substring(1)}"
-        trimmed.startsWith("r", ignoreCase = true) && trimmed.substring(1).all { it.isDigit() } -> "r${trimmed.substring(1)}"
+        trimmed.startsWith("r", ignoreCase = true) &&
+            trimmed.substring(1).all {
+                it.isDigit()
+            } -> "r${trimmed.substring(1)}"
         else -> "v$trimmed"
     }
 }

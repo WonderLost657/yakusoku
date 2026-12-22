@@ -159,8 +159,17 @@ class AnilistDetailsIntegrationTest {
     @Test
     fun `2 Multiple candidates trigger selection rather than silent association`() = runBlocking {
         val anime = createAnime(title = "Fullmetal Alchemist")
-        val c1 = sampleExactMedia.copy(id = 1, preferredTitle = "Fullmetal Alchemist", englishTitle = "Fullmetal Alchemist")
-        val c2 = sampleExactMedia.copy(id = 2, preferredTitle = "Fullmetal Alchemist", englishTitle = "Fullmetal Alchemist", seasonYear = 2009)
+        val c1 = sampleExactMedia.copy(
+            id = 1,
+            preferredTitle = "Fullmetal Alchemist",
+            englishTitle = "Fullmetal Alchemist",
+        )
+        val c2 = sampleExactMedia.copy(
+            id = 2,
+            preferredTitle = "Fullmetal Alchemist",
+            englishTitle = "Fullmetal Alchemist",
+            seasonYear = 2009,
+        )
 
         coEvery { mockMetadataService.searchAnime("Fullmetal Alchemist") } returns listOf(c1, c2)
 
@@ -207,8 +216,16 @@ class AnilistDetailsIntegrationTest {
     @Test
     fun `4 Dismissing the picker persists nothing`() = runBlocking {
         val anime = createAnime(title = "Ambiguous Title")
-        val c1 = sampleExactMedia.copy(id = 1, preferredTitle = "Ambiguous Title (2020)", englishTitle = "Ambiguous Title (2020)")
-        val c2 = sampleCandidate2.copy(id = 2, preferredTitle = "Ambiguous Title (2022)", englishTitle = "Ambiguous Title (2022)")
+        val c1 = sampleExactMedia.copy(
+            id = 1,
+            preferredTitle = "Ambiguous Title (2020)",
+            englishTitle = "Ambiguous Title (2020)",
+        )
+        val c2 = sampleCandidate2.copy(
+            id = 2,
+            preferredTitle = "Ambiguous Title (2022)",
+            englishTitle = "Ambiguous Title (2022)",
+        )
         coEvery { mockMetadataService.searchAnime("Ambiguous Title") } returns listOf(c1, c2)
 
         var pickerShown = false
@@ -250,25 +267,26 @@ class AnilistDetailsIntegrationTest {
     }
 
     @Test
-    fun `5b Irrelevant search candidates without title evidence return NoMatch instead of prompting Ambiguous`() = runBlocking {
-        val anime = createAnime(title = "Naruto")
-        // AniList search returned Bleach due to fuzzy search artifact
-        coEvery { mockMetadataService.searchAnime("Naruto") } returns listOf(sampleExactMedia)
+    fun `5b Irrelevant search candidates without title evidence return NoMatch instead of prompting Ambiguous`() =
+        runBlocking {
+            val anime = createAnime(title = "Naruto")
+            // AniList search returned Bleach due to fuzzy search artifact
+            coEvery { mockMetadataService.searchAnime("Naruto") } returns listOf(sampleExactMedia)
 
-        var noMatchCalled = false
-        var ambiguousCalled = false
+            var noMatchCalled = false
+            var ambiguousCalled = false
 
-        coordinator.loadOrMatch(
-            anime = anime,
-            onExactMatch = { _, _ -> },
-            onAmbiguous = { ambiguousCalled = true },
-            onNoMatch = { noMatchCalled = true },
-        )
+            coordinator.loadOrMatch(
+                anime = anime,
+                onExactMatch = { _, _ -> },
+                onAmbiguous = { ambiguousCalled = true },
+                onNoMatch = { noMatchCalled = true },
+            )
 
-        assertTrue(noMatchCalled)
-        assertFalse(ambiguousCalled)
-        coVerify(exactly = 0) { mockUpdateAnime.await(any()) }
-    }
+            assertTrue(noMatchCalled)
+            assertFalse(ambiguousCalled)
+            coVerify(exactly = 0) { mockUpdateAnime.await(any()) }
+        }
 
     // =========================================================================
     // Requirement 6: Network or GraphQL errors do not create an association
@@ -445,40 +463,41 @@ class AnilistDetailsIntegrationTest {
     }
 
     @Test
-    fun `9b Forced follow-up call during active in-flight lookup is not dropped and executes successfully`() = runBlocking {
-        val anime = createAnime(title = "Bleach")
-        coEvery { mockMetadataService.searchAnime("Bleach") } coAnswers {
-            delay(50)
-            listOf(sampleExactMedia)
+    fun `9b Forced follow-up call during active in-flight lookup is not dropped and executes successfully`() =
+        runBlocking {
+            val anime = createAnime(title = "Bleach")
+            coEvery { mockMetadataService.searchAnime("Bleach") } coAnswers {
+                delay(50)
+                listOf(sampleExactMedia)
+            }
+            coEvery { mockUpdateAnime.await(any()) } returns true
+
+            var forcedExactCount = 0
+
+            val job1 = async {
+                coordinator.loadOrMatch(
+                    anime = anime,
+                    force = false,
+                    onExactMatch = { _, _ -> },
+                    onAmbiguous = {},
+                )
+            }
+            val job2 = async {
+                delay(10) // arrives while job1 is in-flight
+                coordinator.loadOrMatch(
+                    anime = anime,
+                    force = true,
+                    onExactMatch = { _, _ -> forcedExactCount++ },
+                    onAmbiguous = {},
+                )
+            }
+
+            job1.await()
+            job2.await()
+
+            assertEquals(1, forcedExactCount)
+            coVerify(exactly = 2) { mockMetadataService.searchAnime("Bleach") }
         }
-        coEvery { mockUpdateAnime.await(any()) } returns true
-
-        var forcedExactCount = 0
-
-        val job1 = async {
-            coordinator.loadOrMatch(
-                anime = anime,
-                force = false,
-                onExactMatch = { _, _ -> },
-                onAmbiguous = {},
-            )
-        }
-        val job2 = async {
-            delay(10) // arrives while job1 is in-flight
-            coordinator.loadOrMatch(
-                anime = anime,
-                force = true,
-                onExactMatch = { _, _ -> forcedExactCount++ },
-                onAmbiguous = {},
-            )
-        }
-
-        job1.await()
-        job2.await()
-
-        assertEquals(1, forcedExactCount)
-        coVerify(exactly = 2) { mockMetadataService.searchAnime("Bleach") }
-    }
 
     // =========================================================================
     // Requirement 10: UI state and cancellation behave correctly according to the existing lifecycle architecture
@@ -560,4 +579,3 @@ class AnilistDetailsIntegrationTest {
         assertTrue(dialogState.isLoadingAnilist)
     }
 }
-

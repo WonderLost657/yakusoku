@@ -100,8 +100,18 @@ fun TrackStatusSelector(
                     }
                 }
             }
-            if (state.canScrollBackward) HorizontalDivider(modifier = Modifier.align(Alignment.TopCenter), color = CinematicTokens.Divider)
-            if (state.canScrollForward) HorizontalDivider(modifier = Modifier.align(Alignment.BottomCenter), color = CinematicTokens.Divider)
+            if (state.canScrollBackward) {
+                HorizontalDivider(
+                    modifier = Modifier.align(Alignment.TopCenter),
+                    color = CinematicTokens.Divider,
+                )
+            }
+            if (state.canScrollForward) {
+                HorizontalDivider(
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                    color = CinematicTokens.Divider,
+                )
+            }
         },
         onConfirm = onConfirm,
         onDismissRequest = onDismissRequest,

@@ -312,7 +312,10 @@ class ProfileTransferScreen(
                                     color = colors.accent,
                                 )
                                 Text(
-                                    text = "Move your anime and manga library, progress, trackers, history, taste profile, and appearance preferences between devices with one encrypted .txt file.",
+                                    text =
+                                    "Move your anime and manga library, progress, trackers, history, taste " +
+                                        "profile, and appearance preferences between devices with one encrypted " +
+                                        ".txt file.",
                                     style = CinematicTokens.BodySmallStyle,
                                     color = CinematicTokens.TextSecondary,
                                 )
@@ -364,7 +367,11 @@ class ProfileTransferScreen(
                                         color = CinematicTokens.TextPrimary,
                                     )
                                     Text(
-                                        text = "Your profile never leaves your device unless you export it. Exported files are Gzip-compressed and encrypted with AES-256-GCM using PBKDF2-SHA256 (310,000 iterations) with metadata tampering protection.",
+                                        text =
+                                        "Your profile never leaves your device unless you export it. Exported " +
+                                            "files are Gzip-compressed and encrypted with AES-256-GCM using " +
+                                            "PBKDF2-SHA256 (310,000 iterations) with metadata tampering " +
+                                            "protection.",
                                         style = CinematicTokens.BodySmallStyle,
                                         color = CinematicTokens.TextSecondary,
                                     )
@@ -518,7 +525,9 @@ private fun ExportPassphraseDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
-                    text = "Choose a passphrase (at least ${YakusokuProfileCodec.MIN_PASSPHRASE_LENGTH} characters). Yakusoku cannot recover forgotten passphrases.",
+                    text =
+                    "Choose a passphrase (at least ${YakusokuProfileCodec.MIN_PASSPHRASE_LENGTH} characters). " +
+                        "Yakusoku cannot recover forgotten passphrases.",
                     style = CinematicTokens.BodySmallStyle,
                     color = CinematicTokens.TextSecondary,
                 )

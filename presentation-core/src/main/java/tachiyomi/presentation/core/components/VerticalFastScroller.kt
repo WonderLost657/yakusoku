@@ -157,7 +157,8 @@ fun VerticalFastScroller(
                                 val scrollRatio = (newOffsetY - thumbTopPadding) / trackHeightPx
                                 val scrollItem = layoutInfo.totalItemsCount * scrollRatio
                                 val scrollItemRounded = scrollItem.roundToInt()
-                                val scrollItemSize = layoutInfo.visibleItemsInfo.find { it.index == scrollItemRounded }?.size ?: 0
+                                val scrollItemSize =
+                                    layoutInfo.visibleItemsInfo.find { it.index == scrollItemRounded }?.size ?: 0
                                 val scrollItemOffset = scrollItemSize * (scrollItem - scrollItemRounded)
                                 scrollJob[0]?.cancel()
                                 scrollJob[0] = coroutineScope.launch {
@@ -333,9 +334,16 @@ fun VerticalGridFastScroller(
                                 // I can't think of anything else rn but this'll do
                                 val scrollItemWhole = scrollItem.toInt()
                                 val columnNum = ((scrollItemWhole + 1) % columnCount).takeIf { it != 0 } ?: columnCount
-                                val scrollItemFraction = if (scrollItemWhole == 0) scrollItem else scrollItem % scrollItemWhole
+                                val scrollItemFraction = if (scrollItemWhole ==
+                                    0
+                                ) {
+                                    scrollItem
+                                } else {
+                                    scrollItem % scrollItemWhole
+                                }
                                 val offsetPerItem = 1f / columnCount
-                                val offsetRatio = (offsetPerItem * scrollItemFraction) + (offsetPerItem * (columnNum - 1))
+                                val offsetRatio =
+                                    (offsetPerItem * scrollItemFraction) + (offsetPerItem * (columnNum - 1))
 
                                 // TODO: Sometimes item height is not available when scrolling up
                                 val scrollItemSize = (1..columnCount).maxOf { num ->

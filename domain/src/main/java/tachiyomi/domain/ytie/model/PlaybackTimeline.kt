@@ -283,7 +283,8 @@ class EpisodeTimelineReconstructor(
 
         if (mediaDelta > 0L) {
             val realDelta = computeBoundedRealDelta(mediaDelta, monoDelta)
-            if (monoDelta in 1L..5_000L && realDelta == monoDelta &&
+            if (monoDelta in 1L..5_000L &&
+                realDelta == monoDelta &&
                 mediaDelta <= monoDelta * currentSpeed + duplicateCallbackJitterMs
             ) {
                 val previous = activeMonoWindows.lastOrNull()
@@ -333,7 +334,9 @@ class EpisodeTimelineReconstructor(
         val clampedTo = clampPosition(toMs)
         // Advance current segment only up to fromMs if close to current tracking
         val segLast = activeSegmentLastMediaMs
-        if (isActuallyWatching && segLast != null && clampedFrom > segLast &&
+        if (isActuallyWatching &&
+            segLast != null &&
+            clampedFrom > segLast &&
             (clampedFrom - segLast) <= maxReasonableJumpWithoutSeekMs
         ) {
             onPositionCheckpoint(clampedFrom, monotonicMs)
@@ -648,10 +651,11 @@ class EpisodeTimelineReconstructor(
 
             // Genuine rewatch: already completed previously AND a new session watched >= 20% or >= 60s
             val prevCompleted = existing?.completed == true
-            val isGenuineRewatch = prevCompleted && (
-                session.mediaConsumedMs >= 60_000L ||
-                    (duration != null && duration > 0L && session.mediaConsumedMs >= duration * 0.20)
-                )
+            val isGenuineRewatch = prevCompleted &&
+                (
+                    session.mediaConsumedMs >= 60_000L ||
+                        (duration != null && duration > 0L && session.mediaConsumedMs >= duration * 0.20)
+                    )
             val newRewatchCount = (existing?.rewatchCount ?: 0) + if (isGenuineRewatch) 1 else 0
 
             return EpisodeTimeline(
@@ -673,7 +677,10 @@ class EpisodeTimelineReconstructor(
                 lastPositionMs = session.finalPositionMs.takeIf { it > 0L } ?: (existing?.lastPositionMs ?: 0L),
                 completed = completed,
                 firstWatchedUtcMs = listOfNotNull(existing?.firstWatchedUtcMs, session.startedAtUtcMs).minOrNull(),
-                lastWatchedUtcMs = listOfNotNull(existing?.lastWatchedUtcMs, session.endedAtUtcMs ?: session.startedAtUtcMs).maxOrNull(),
+                lastWatchedUtcMs = listOfNotNull(
+                    existing?.lastWatchedUtcMs,
+                    session.endedAtUtcMs ?: session.startedAtUtcMs,
+                ).maxOrNull(),
                 isImported = (existing?.isImported ?: false) && session.isImported,
                 isIncomplete = (existing?.isIncomplete ?: false) || session.isIncomplete,
                 incompleteReason = session.incompleteReason ?: existing?.incompleteReason,

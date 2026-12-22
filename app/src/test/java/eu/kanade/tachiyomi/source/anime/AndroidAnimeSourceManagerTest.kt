@@ -25,14 +25,14 @@ import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
-import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -80,7 +80,10 @@ class AndroidAnimeSourceManagerTest {
             sourceRepository = stubSourceRepository,
         )
 
-        assertTrue(manager.isInitialized.value, "Source manager must be initialized immediately without waiting for extensions")
+        assertTrue(
+            manager.isInitialized.value,
+            "Source manager must be initialized immediately without waiting for extensions",
+        )
 
         val localSource = manager.get(LocalAnimeSource.ID)
         assertNotNull(localSource, "LocalAnimeSource must be registered")
@@ -144,9 +147,12 @@ class AndroidAnimeSourceManagerTest {
             listOf(
                 installedExtension("a.first", firstSource),
                 installedExtension("b.duplicate", duplicateSource),
-                installedExtension("c.builtin-collision", mockk<AnimeSource>().also {
-                    every { it.id } returns LocalAnimeSource.ID
-                }),
+                installedExtension(
+                    "c.builtin-collision",
+                    mockk<AnimeSource>().also {
+                        every { it.id } returns LocalAnimeSource.ID
+                    },
+                ),
             ),
         )
         every { extensionManager.installedExtensionsFlow } returns installed

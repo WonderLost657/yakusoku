@@ -175,7 +175,9 @@ class PrefetchManagerTest {
     }
 
     @Test
-    fun `M31D27-P5-05 Negative caching distinguishes permanent 404 from temporary timeout and expires`() = runTest(testDispatcher) {
+    fun `M31D27-P5-05 Negative caching distinguishes permanent 404 from temporary timeout and expires`() = runTest(
+        testDispatcher,
+    ) {
         var fakeTime = 1_000_000L
         val manager = PrefetchManager(
             context = mockContext,
@@ -221,4 +223,3 @@ class PrefetchManagerTest {
         coVerify(exactly = 2) { mockMetadataService.getAnimeById(9001) }
     }
 }
-

@@ -92,13 +92,15 @@ class ConditionalPreferenceRefiner {
             // Correlated / same-dimension discount
             val tax1 = ContentTaxonomyRegistry.getById(f1)
             val tax2 = ContentTaxonomyRegistry.getById(f2)
-            val isCorrelated = tax1 != null && tax2 != null && (
-                tax1.dimension == tax2.dimension ||
-                    tax1.parentId == f2 ||
-                    tax2.parentId == f1 ||
-                    f2 in tax1.relatedIds ||
-                    f1 in tax2.relatedIds
-                )
+            val isCorrelated = tax1 != null &&
+                tax2 != null &&
+                (
+                    tax1.dimension == tax2.dimension ||
+                        tax1.parentId == f2 ||
+                        tax2.parentId == f1 ||
+                        f2 in tax1.relatedIds ||
+                        f1 in tax2.relatedIds
+                    )
             val correlationControl = if (isCorrelated) 0.45f else 1.0f
 
             val sampleCap = if (cp.distinctAnimeCount <= 2) MAX_TWO_ANIME_CONFIDENCE else MAX_MULTI_ANIME_CONFIDENCE

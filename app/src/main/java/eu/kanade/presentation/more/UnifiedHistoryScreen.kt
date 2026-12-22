@@ -264,8 +264,12 @@ internal fun UnifiedHistoryScaffold(
                 targetState = selectedIsManga,
                 transitionSpec = {
                     if (motionEnabled) {
-                        fadeIn(tween(CinematicTokens.DurationTabMs, easing = CinematicTokens.EasingDecelerate)) togetherWith
-                            fadeOut(tween(CinematicTokens.DurationSelectionMs, easing = CinematicTokens.EasingAccelerate))
+                        fadeIn(
+                            tween(CinematicTokens.DurationTabMs, easing = CinematicTokens.EasingDecelerate),
+                        ) togetherWith
+                            fadeOut(
+                                tween(CinematicTokens.DurationSelectionMs, easing = CinematicTokens.EasingAccelerate),
+                            )
                     } else {
                         EnterTransition.None togetherWith ExitTransition.None
                     }

@@ -40,7 +40,9 @@ fun AnimeStatsScreenContent(
             item(key = "anime_empty", contentType = "empty") {
                 StatsEmptyStateCard(
                     title = "No anime stats yet",
-                    message = "Add anime to your library and watch episodes to see watch time, completion progress, top genres, and tracking insights here.",
+                    message =
+                    "Add anime to your library and watch episodes to see watch time, completion progress, top " +
+                        "genres, and tracking insights here.",
                     icon = Icons.Outlined.LiveTv,
                 )
             }
@@ -100,7 +102,8 @@ fun AnimeStatsScreenContent(
             StatsBreakdownCard(
                 title = "Completion & Library",
                 progressLabel = "Episode progress",
-                progressCounts = "${state.episodes.formattedSeenCount} / ${state.episodes.formattedTotalCount} episodes watched",
+                progressCounts =
+                "${state.episodes.formattedSeenCount} / ${state.episodes.formattedTotalCount} episodes watched",
                 progressFraction = state.overview.completionFraction,
                 progressPercent = state.overview.completionPercent,
                 buckets = state.breakdown,

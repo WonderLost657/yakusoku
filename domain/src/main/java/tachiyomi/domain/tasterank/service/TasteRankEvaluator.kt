@@ -70,7 +70,11 @@ class TasteRankEvaluator(
             baselines.add(evalMethod("legacy_local_recommendation_engine", scenarios, k) { sc -> rankByLegacyKeys(sc) })
         }
         baselines.add(evalMethod("basic_genre_similarity", scenarios, k) { sc -> rankByBasicGenreSimilarity(sc) })
-        baselines.add(evalMethod("contentsense_similarity_only", scenarios, k) { sc -> rankByContentSenseSimilarity(sc) })
+        baselines.add(
+            evalMethod("contentsense_similarity_only", scenarios, k) { sc ->
+                rankByContentSenseSimilarity(sc)
+            },
+        )
         baselines.add(
             evalMethod("tastefusion_raw_adapter_only", scenarios, k) { sc ->
                 rankByRawTasteFusionAdapter(sc)
@@ -105,22 +109,34 @@ class TasteRankEvaluator(
         )
         val ablations = listOf(
             evalMethod("ablation_no_long_term_preferences", scenarios, k) { sc ->
-                engineWith(ScoringCalibrationConfig(useLongTermPreferences = false)).rank(sc.candidates, sc.profile, sc.request).ranked
+                engineWith(
+                    ScoringCalibrationConfig(useLongTermPreferences = false),
+                ).rank(sc.candidates, sc.profile, sc.request).ranked
             },
             evalMethod("ablation_no_recent_interest", scenarios, k) { sc ->
-                engineWith(ScoringCalibrationConfig(useRecentPreferences = false)).rank(sc.candidates, sc.profile, sc.request).ranked
+                engineWith(
+                    ScoringCalibrationConfig(useRecentPreferences = false),
+                ).rank(sc.candidates, sc.profile, sc.request).ranked
             },
             evalMethod("ablation_no_character_preferences", scenarios, k) { sc ->
-                engineWith(ScoringCalibrationConfig(useCharacterPreferences = false)).rank(sc.candidates, sc.profile, sc.request).ranked
+                engineWith(
+                    ScoringCalibrationConfig(useCharacterPreferences = false),
+                ).rank(sc.candidates, sc.profile, sc.request).ranked
             },
             evalMethod("ablation_no_narrative_features", scenarios, k) { sc ->
-                engineWith(ScoringCalibrationConfig(useNarrativeFeatures = false)).rank(sc.candidates, sc.profile, sc.request).ranked
+                engineWith(
+                    ScoringCalibrationConfig(useNarrativeFeatures = false),
+                ).rank(sc.candidates, sc.profile, sc.request).ranked
             },
             evalMethod("ablation_no_conditional_refinement", scenarios, k) { sc ->
-                engineWith(ScoringCalibrationConfig(useConditionalPreferences = false)).rank(sc.candidates, sc.profile, sc.request).ranked
+                engineWith(
+                    ScoringCalibrationConfig(useConditionalPreferences = false),
+                ).rank(sc.candidates, sc.profile, sc.request).ranked
             },
             evalMethod("ablation_no_negative_penalties", scenarios, k) { sc ->
-                engineWith(ScoringCalibrationConfig(useNegativePenalties = false)).rank(sc.candidates, sc.profile, sc.request).ranked
+                engineWith(
+                    ScoringCalibrationConfig(useNegativePenalties = false),
+                ).rank(sc.candidates, sc.profile, sc.request).ranked
             },
             evalMethod("ablation_no_hierarchical_dedup", scenarios, k) { sc ->
                 val rawCandidates = sc.candidates.map { c ->
@@ -141,10 +157,14 @@ class TasteRankEvaluator(
                 engine.rank(rawCandidates, sc.profile, sc.request).ranked
             },
             evalMethod("ablation_no_confidence_weighting", scenarios, k) { sc ->
-                engineWith(ScoringCalibrationConfig(useConfidenceWeighting = false)).rank(sc.candidates, sc.profile, sc.request).ranked
+                engineWith(
+                    ScoringCalibrationConfig(useConfidenceWeighting = false),
+                ).rank(sc.candidates, sc.profile, sc.request).ranked
             },
             evalMethod("ablation_no_quality_priors", scenarios, k) { sc ->
-                engineWith(ScoringCalibrationConfig(useQualityPriors = false)).rank(sc.candidates, sc.profile, sc.request).ranked
+                engineWith(
+                    ScoringCalibrationConfig(useQualityPriors = false),
+                ).rank(sc.candidates, sc.profile, sc.request).ranked
             },
             evalMethod("ablation_no_mmr_diversity", scenarios, k) { sc ->
                 noMmrEngine.rank(sc.candidates, sc.profile, sc.request.copy(diversityLambda = 0.95f)).ranked
@@ -196,7 +216,8 @@ class TasteRankEvaluator(
 
             // Stability (deterministic)
             val unionSize = (topKeys.toSet() + secondKeys.toSet()).size
-            stabSum += if (unionSize > 0) topKeys.toSet().intersect(secondKeys.toSet()).size.toDouble() / unionSize else 1.0
+            stabSum +=
+                if (unionSize > 0) topKeys.toSet().intersect(secondKeys.toSet()).size.toDouble() / unionSize else 1.0
 
             // Precision / Recall / MRR / NDCG using explicit positive judgments (NOT treating unobserved as negative)
             val hits = topKeys.count { it in sc.relevantPositiveKeys }
@@ -237,7 +258,8 @@ class TasteRankEvaluator(
                 for (i in topK.indices) {
                     for (j in i + 1 until topK.size) {
                         pairs++
-                        simSum += cosine(topK[i].candidate.content.sparseL2Vector, topK[j].candidate.content.sparseL2Vector)
+                        simSum +=
+                            cosine(topK[i].candidate.content.sparseL2Vector, topK[j].candidate.content.sparseL2Vector)
                     }
                 }
                 divSum += 1.0 - (simSum / pairs)
@@ -259,7 +281,8 @@ class TasteRankEvaluator(
                 kId in sc.profile.explicitPreferences.notInterestedAnimeKeys ||
                     item.candidate.content.deduplicatedFeatures.any {
                         it.normalizedWeight >= 0.25f &&
-                            sc.profile.explicitPreferences.polarityForFeature(it.featureId) == ExplicitPreferencePolarity.HARD_EXCLUDED
+                            sc.profile.explicitPreferences.polarityForFeature(it.featureId) ==
+                            ExplicitPreferencePolarity.HARD_EXCLUDED
                     }
             }
             if (!violated) expOk++
@@ -269,7 +292,8 @@ class TasteRankEvaluator(
                 groundTot++
                 val exp = item.explanation
                 val evidenceBacked = when (exp.primaryReasonTag) {
-                    "explicit_match" -> exp.supportingFeatures.isNotEmpty() && item.breakdown.explicitEffectsApplied.any { it.startsWith("Preferred:") }
+                    "explicit_match" -> exp.supportingFeatures.isNotEmpty() &&
+                        item.breakdown.explicitEffectsApplied.any { it.startsWith("Preferred:") }
                     "conditional_combination" -> exp.conditionalNotes.isNotEmpty()
                     "multi_feature_match", "single_feature_match" -> exp.supportingFeatures.isNotEmpty()
                     else -> true
@@ -302,7 +326,9 @@ class TasteRankEvaluator(
         return sc.candidates
             .sortedByDescending { it.content.communityScoreNormalized ?: 0.5f }
             .take(sc.request.limit)
-            .mapIndexed { idx, c -> wrapSimple(c, sc.profile, c.content.communityScoreNormalized ?: 0.5f, idx, "popularity") }
+            .mapIndexed { idx, c ->
+                wrapSimple(c, sc.profile, c.content.communityScoreNormalized ?: 0.5f, idx, "popularity")
+            }
     }
 
     private fun rankByLegacyKeys(sc: TasteRankEvalScenario): List<RankedTasteCandidate> {

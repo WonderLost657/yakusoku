@@ -53,9 +53,9 @@ import eu.kanade.tachiyomi.util.system.animatorDurationScale
 import eu.kanade.tachiyomi.util.system.cancelNotification
 import eu.kanade.tachiyomi.util.system.notify
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.launch
 import logcat.AndroidLogcatLogger
 import logcat.LogPriority
 import logcat.LogcatLogger
@@ -108,7 +108,8 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
         val profile = eu.kanade.tachiyomi.data.profile.LocalProfileStore(this)
         Injekt.importModule(PreferenceModule(this, profile))
         eu.kanade.tachiyomi.ui.more.prepareIntroduction(
-            Injekt.get(), profile.active.preferenceName == null,
+            Injekt.get(),
+            profile.active.preferenceName == null,
         )
         Injekt.importModule(AppModule(this, profile))
         Injekt.importModule(DomainModule())
@@ -229,10 +230,12 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
             }
             diskCache {
                 DiskCache.Builder()
-                    .directory(cacheDir.resolve(
-                        Injekt.get<eu.kanade.tachiyomi.data.profile.LocalProfileStore>().active.slot
-                            .let { if (it == "legacy") "image_cache" else "image_cache_$it" },
-                    ))
+                    .directory(
+                        cacheDir.resolve(
+                            Injekt.get<eu.kanade.tachiyomi.data.profile.LocalProfileStore>().active.slot
+                                .let { if (it == "legacy") "image_cache" else "image_cache_$it" },
+                        ),
+                    )
                     .maxSizeBytes(150L * 1024 * 1024)
                     .build()
             }

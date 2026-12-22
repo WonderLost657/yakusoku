@@ -186,7 +186,13 @@ class TasteRankStatisticalScorer(
             val contrib = (blendedAff * fpConf * wc).toFloat()
             if (contrib > 0.03f) {
                 posMatches.add(sig.displayName to contrib)
-            } else if (calibration.useNegativePenalties && (contrib < -0.03f || fp.status == PreferenceStatus.WEAK_NEGATIVE || fp.status == PreferenceStatus.STRONG_NEGATIVE)) {
+            } else if (calibration.useNegativePenalties &&
+                (
+                    contrib < -0.03f ||
+                        fp.status == PreferenceStatus.WEAK_NEGATIVE ||
+                        fp.status == PreferenceStatus.STRONG_NEGATIVE
+                    )
+            ) {
                 val negAmt = abs(blendedAff) * fpConf * wc
                 if (blendedAff < 0.0) {
                     negativePenaltySum += negAmt
@@ -196,10 +202,28 @@ class TasteRankStatisticalScorer(
         }
 
         // Bayesian shrinkage denominator avoids inflated +/-1.0 from a single weak feature
-        val shrunkLong = if (weightNorm > 0.0) (longSum / (weightNorm + FEATURE_SHRINKAGE_PRIOR)).toFloat().coerceIn(-1f, 1f) else 0f
-        val shrunkRecent = if (weightNorm > 0.0) (recentSum / (weightNorm + FEATURE_SHRINKAGE_PRIOR)).toFloat().coerceIn(-1f, 1f) else 0f
-        val narrativeScore = if (narrativeWeight > 0.0) (narrativeSum / (narrativeWeight + 0.35)).toFloat().coerceIn(-1f, 1f) else 0f
-        val storytellingScore = if (storytellingWeight > 0.0) (storytellingSum / (storytellingWeight + 0.35)).toFloat().coerceIn(-1f, 1f) else 0f
+        val shrunkLong =
+            if (weightNorm > 0.0) (longSum / (weightNorm + FEATURE_SHRINKAGE_PRIOR)).toFloat().coerceIn(-1f, 1f) else 0f
+        val shrunkRecent =
+            if (weightNorm > 0.0) {
+                (recentSum / (weightNorm + FEATURE_SHRINKAGE_PRIOR)).toFloat().coerceIn(
+                    -1f,
+                    1f,
+                )
+            } else {
+                0f
+            }
+        val narrativeScore =
+            if (narrativeWeight > 0.0) (narrativeSum / (narrativeWeight + 0.35)).toFloat().coerceIn(-1f, 1f) else 0f
+        val storytellingScore =
+            if (storytellingWeight > 0.0) {
+                (storytellingSum / (storytellingWeight + 0.35)).toFloat().coerceIn(
+                    -1f,
+                    1f,
+                )
+            } else {
+                0f
+            }
 
         // 2. Character-specific & archetype compatibility
         val charScore = if (calibration.useCharacterPreferences) {
@@ -214,7 +238,8 @@ class TasteRankStatisticalScorer(
                 candidateFeatureWeights = featureWeights,
                 conditionalPreferences = profile.conditionalPreferences,
                 individualPreferences = profile.featurePreferences,
-                totalExposedAnimeCount = profile.stats.supportingAnimeCount.coerceAtLeast(profile.animePreferences.size),
+                totalExposedAnimeCount =
+                profile.stats.supportingAnimeCount.coerceAtLeast(profile.animePreferences.size),
             )
         } else {
             ConditionalEvaluationSummary(0f, emptyList())
@@ -263,41 +288,65 @@ class TasteRankStatisticalScorer(
 
         val statisticalScore = if (isColdStartProfile) {
             // Conservative cold-start: community quality + freshness + explicit/seed similarity + language
-            (0.45f * priorBlend + 0.25f * semanticSim + 0.15f * langNorm + 0.15f * candidate.seedSimilarityScore + contextBonus)
+            (
+                0.45f *
+                    priorBlend +
+                    0.25f *
+                    semanticSim +
+                    0.15f *
+                    langNorm +
+                    0.15f *
+                    candidate.seedSimilarityScore +
+                    contextBonus
+                )
                 .coerceIn(0f, 1f)
         } else {
             val blendedCore = ((1.0 - recentBlend) * shrunkLong + recentBlend * shrunkRecent).toFloat()
             val signedNet = blendedCore +
-                0.22f * narrativeScore +
-                0.14f * storytellingScore +
-                0.12f * charScore +
+                0.22f *
+                narrativeScore +
+                0.14f *
+                storytellingScore +
+                0.12f *
+                charScore +
                 condEval.totalResidualBonus +
                 explicitEffect -
-                0.30f * negPenalty
+                0.30f *
+                negPenalty
             val relevance01 = (0.5 + 0.5 * tanh(1.35 * signedNet)).toFloat().coerceIn(0f, 1f)
 
             val priorWeight = if (request.context == RecommendationContext.SEASONAL) 0.16f else 0.10f
             val relWeight = if (request.context == RecommendationContext.SEASONAL) 0.62f else 0.68f
             (
-                relWeight * relevance01 +
-                    0.14f * semanticSim +
-                    0.08f * langNorm +
-                    priorWeight * priorBlend +
+                relWeight *
+                    relevance01 +
+                    0.14f *
+                    semanticSim +
+                    0.08f *
+                    langNorm +
+                    priorWeight *
+                    priorBlend +
                     contextBonus -
                     repetitionPenalty
                 ).coerceIn(0f, 1f)
         }
 
         val avgProfileConf = if (knownFeatureMass > 0.0) (confSum / knownFeatureMass).toFloat().coerceIn(0f, 1f) else 0f
-        val overallConf = (avgProfileConf * (0.35f + 0.65f * knownCov) * (0.50f + 0.50f * content.meanFeatureConfidence))
-            .coerceIn(0f, 1f)
+        val overallConf =
+            (avgProfileConf * (0.35f + 0.65f * knownCov) * (0.50f + 0.50f * content.meanFeatureConfidence))
+                .coerceIn(0f, 1f)
 
         // Record honest confidence & metadata limitations
-        if (profile.isColdStart) confidenceNotes.add("Limited personal viewing history available")
-        else if (overallConf < 0.35f) confidenceNotes.add("Low preference confidence for matched features")
+        if (profile.isColdStart) {
+            confidenceNotes.add("Limited personal viewing history available")
+        } else if (overallConf < 0.35f) {
+            confidenceNotes.add("Low preference confidence for matched features")
+        }
         if (content.metadataCoverage < 0.35f) metadataNotes.add("Limited content metadata available")
         if (content.verifiedSceneCount == 0) metadataNotes.add("No verified scene-level annotations")
-        if (request.languageMode != LanguageCompatibilityMode.NO_PREFERENCE && langStatus == LanguageAvailabilityStatus.UNKNOWN) {
+        if (request.languageMode != LanguageCompatibilityMode.NO_PREFERENCE &&
+            langStatus == LanguageAvailabilityStatus.UNKNOWN
+        ) {
             metadataNotes.add("Audio/subtitle language availability unknown")
         }
 
@@ -370,7 +419,8 @@ class TasteRankStatisticalScorer(
 
         // Context-specific library status gates
         if (request.context == RecommendationContext.REWATCH_SUGGESTIONS &&
-            !candidate.isCompleted && !candidate.isRewatched
+            !candidate.isCompleted &&
+            !candidate.isRewatched
         ) {
             return EligibilityDecision.EXCLUDED_LIBRARY
         }
@@ -445,7 +495,10 @@ class TasteRankStatisticalScorer(
             -> when (meta.confirmedSubAvailable) {
                 true -> LanguageAvailabilityStatus.CONFIRMED_COMPATIBLE
                 false -> LanguageAvailabilityStatus.CONFIRMED_INCOMPATIBLE
-                null -> if ("ja" in meta.knownAudioLanguages || "japanese" in meta.knownAudioLanguages || meta.knownSubtitleLanguages.isNotEmpty()) {
+                null -> if ("ja" in meta.knownAudioLanguages ||
+                    "japanese" in meta.knownAudioLanguages ||
+                    meta.knownSubtitleLanguages.isNotEmpty()
+                ) {
                     LanguageAvailabilityStatus.CONFIRMED_COMPATIBLE
                 } else {
                     LanguageAvailabilityStatus.UNKNOWN
@@ -531,7 +584,8 @@ class TasteRankStatisticalScorer(
         if (features.isEmpty()) return 0f
         val unfamiliarCount = features.count { sig ->
             val fp = profile.featurePreferences[sig.featureId]
-            (fp == null || fp.status == PreferenceStatus.UNKNOWN || fp.distinctAnimeCount <= 1) && sig.confidence >= 0.60f
+            (fp == null || fp.status == PreferenceStatus.UNKNOWN || fp.distinctAnimeCount <= 1) &&
+                sig.confidence >= 0.60f
         }
         val ratio = unfamiliarCount.toFloat() / features.size.toFloat()
         // Controlled exploration: highest when candidate bridges known taste (knownCov ~ 0.3..0.7) with novel traits
@@ -561,7 +615,12 @@ class TasteRankStatisticalScorer(
             }
             RecommendationContext.SEASONAL -> {
                 if (c.isAiring) bonus += 0.10f
-                if (request.currentSeasonName != null && c.seasonName.equals(request.currentSeasonName, ignoreCase = true)) {
+                if (request.currentSeasonName != null &&
+                    c.seasonName.equals(
+                        request.currentSeasonName,
+                        ignoreCase = true,
+                    )
+                ) {
                     bonus += 0.06f
                 }
             }

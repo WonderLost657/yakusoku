@@ -290,7 +290,9 @@ internal object MangaExtensionLoader {
                 }
             }
         } catch (e: UnsupportedInterfaceException) {
-            return MangaLoadResult.Error(MangaLoadFailure.UnsupportedSourceInterface(e.message ?: "Unsupported source interface."))
+            return MangaLoadResult.Error(
+                MangaLoadFailure.UnsupportedSourceInterface(e.message ?: "Unsupported source interface."),
+            )
         } catch (e: Throwable) {
             if (e is VirtualMachineError) throw e
             logcat(LogPriority.ERROR) { "Extension instantiation error: $pkgName (${e.javaClass.simpleName})" }
@@ -300,9 +302,11 @@ internal object MangaExtensionLoader {
         }
 
         if (libVersion == 1.6 && sources.any { it !is eu.kanade.tachiyomi.source.online.HttpSource }) {
-            return MangaLoadResult.Error(MangaLoadFailure.UnsupportedSourceInterface(
-                "This API 1.6 source requires a page loader that Yakusoku does not support.",
-            ))
+            return MangaLoadResult.Error(
+                MangaLoadFailure.UnsupportedSourceInterface(
+                    "This API 1.6 source requires a page loader that Yakusoku does not support.",
+                ),
+            )
         }
         if (sources.isEmpty()) {
             return MangaLoadResult.Error(

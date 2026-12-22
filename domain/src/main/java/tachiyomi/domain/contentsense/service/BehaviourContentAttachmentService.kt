@@ -131,9 +131,10 @@ class BehaviourContentAttachmentService(
                     ObservedInteractionKind.ACTIVE_WATCH
                 }
                 Triple(interval.startMs, interval.endMs, interaction)
-            } + timeline.skippedIntervals().map { skip ->
-                Triple(skip.startMs, skip.endMs, ObservedInteractionKind.SKIPPED_INTERVAL)
-            }
+            } +
+                timeline.skippedIntervals().map { skip ->
+                    Triple(skip.startMs, skip.endMs, ObservedInteractionKind.SKIPPED_INTERVAL)
+                }
 
             if (scenes.isEmpty()) {
                 for ((startMs, endMs, interaction) in intervalsToAnalyze) {
@@ -172,7 +173,10 @@ class BehaviourContentAttachmentService(
                         alignment = alignmentRecord,
                         observedDurationMs = timeline.episodeDurationMs,
                     )
-                    if (!aligned.canAttachToScene || aligned.referenceStartMs == null || aligned.referenceEndMs == null) {
+                    if (!aligned.canAttachToScene ||
+                        aligned.referenceStartMs == null ||
+                        aligned.referenceEndMs == null
+                    ) {
                         if (aligned.strategy == AlignmentStrategy.INCOMPATIBLE_EDITION) {
                             sawIncompatible = true
                         } else {
@@ -185,7 +189,10 @@ class BehaviourContentAttachmentService(
                     matchedAnyScene = true
 
                     val sceneFeatures = (scene.features + scene.dialogueDerivedFeatures)
-                        .filter { it.presenceState == FeaturePresenceState.PRESENT && (includeSpoilers || !it.isSpoilerSensitive) }
+                        .filter {
+                            it.presenceState == FeaturePresenceState.PRESENT &&
+                                (includeSpoilers || !it.isSpoilerSensitive)
+                        }
                         .distinctBy { it.featureId }
 
                     if (sceneFeatures.isEmpty()) {
@@ -302,8 +309,10 @@ class BehaviourContentAttachmentService(
     ): List<FeatureAttachmentSummary> {
         val repeated = attachments.filter {
             it.contentLevel == ContentLevel.EPISODE &&
-                (it.observedInteraction == ObservedInteractionKind.REWATCHED_EPISODE ||
-                    it.observedInteraction == ObservedInteractionKind.REPLAYED_INTERVAL)
+                (
+                    it.observedInteraction == ObservedInteractionKind.REWATCHED_EPISODE ||
+                        it.observedInteraction == ObservedInteractionKind.REPLAYED_INTERVAL
+                    )
         }
         return summarizeFeatures(repeated, includeSpoilers, limit)
     }
@@ -410,7 +419,8 @@ class BehaviourContentAttachmentService(
         return when (sceneType) {
             tachiyomi.domain.contentsense.model.SceneType.STRATEGIC_REVELATION -> "scene.strategic_revelation"
             tachiyomi.domain.contentsense.model.SceneType.NEGOTIATION -> "scene.negotiation"
-            tachiyomi.domain.contentsense.model.SceneType.PSYCHOLOGICAL_CONFRONTATION -> "scene.psychological_confrontation"
+            tachiyomi.domain.contentsense.model.SceneType.PSYCHOLOGICAL_CONFRONTATION ->
+                "scene.psychological_confrontation"
             tachiyomi.domain.contentsense.model.SceneType.INTELLECTUAL_COMPETITION -> "scene.intellectual_competition"
             tachiyomi.domain.contentsense.model.SceneType.CHARACTER_DEVELOPMENT -> "scene.character_development"
             tachiyomi.domain.contentsense.model.SceneType.EMOTIONAL_RECONCILIATION -> "scene.emotional_reconciliation"
@@ -442,7 +452,9 @@ class BehaviourContentAttachmentService(
         evidenceQuality: EvidenceQuality,
         createdAtUtcMs: Long,
     ): BehaviourContentEvidenceAttachment {
-        val rawId = "$canonicalAnimeKey|${episodeKey.orEmpty()}|${sceneId.orEmpty()}|$behaviouralEvidenceId|$featureId|${interaction.name}"
+        val rawId =
+            "$canonicalAnimeKey|${episodeKey.orEmpty()}|${sceneId.orEmpty()}|$behaviouralEvidenceId|$featureId|" +
+                "${interaction.name}"
         return BehaviourContentEvidenceAttachment(
             attachmentId = "att:${YtieContentRef.sha256(rawId).take(24)}",
             canonicalAnimeKey = canonicalAnimeKey,

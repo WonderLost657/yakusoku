@@ -21,10 +21,30 @@ import eu.kanade.tachiyomi.extension.manga.model.MangaExtension
 import eu.kanade.tachiyomi.extension.manga.model.MangaLoadFailure
 import eu.kanade.tachiyomi.extension.manga.model.MangaLoadResult
 import eu.kanade.tachiyomi.extension.manga.util.MangaExtensionLoader
-import kotlinx.coroutines.*
-import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.all
+import kotlinx.coroutines.flow.any
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.filterIsInstance
+import kotlinx.coroutines.flow.filterNot
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapNotNull
+import kotlinx.coroutines.flow.scan
+import kotlinx.coroutines.flow.singleOrNull
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import mihon.domain.extensionrepo.manga.repository.MangaExtensionRepoRepository
 import mihon.domain.extensionrepo.model.ExtensionRepo
 import tachiyomi.core.common.preference.getAndSet
@@ -78,19 +98,24 @@ class MangaExtensionManager(
             addAction(Intent.ACTION_PACKAGE_REPLACED)
             addDataScheme("package")
         }
-        ContextCompat.registerReceiver(context, object : BroadcastReceiver() {
-            override fun onReceive(context: Context, intent: Intent) {
-                val pkg = intent.data?.schemeSpecificPart ?: return
-                if (pkg in versions.value || !ready.value) {
-                    if (intent.action == Intent.ACTION_PACKAGE_REMOVED) trustExtension.revoke(pkg)
-                    refresh(pkg)
-                } else if (intent.action != Intent.ACTION_PACKAGE_REMOVED) {
-                    scope.launch {
-                        if (packageInfo(pkg)?.let(MangaExtensionLoader::isPackageAnExtension) == true) refresh(pkg)
+        ContextCompat.registerReceiver(
+            context,
+            object : BroadcastReceiver() {
+                override fun onReceive(context: Context, intent: Intent) {
+                    val pkg = intent.data?.schemeSpecificPart ?: return
+                    if (pkg in versions.value || !ready.value) {
+                        if (intent.action == Intent.ACTION_PACKAGE_REMOVED) trustExtension.revoke(pkg)
+                        refresh(pkg)
+                    } else if (intent.action != Intent.ACTION_PACKAGE_REMOVED) {
+                        scope.launch {
+                            if (packageInfo(pkg)?.let(MangaExtensionLoader::isPackageAnExtension) == true) refresh(pkg)
+                        }
                     }
                 }
-            }
-        }, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+            },
+            filter,
+            ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
         refresh()
     }
 
@@ -171,7 +196,12 @@ class MangaExtensionManager(
                     pkg in preferences.disabledMangaExtensions().get() ->
                         diagnostics[pkg] = MangaLoadFailure.ExtensionDisabled(bySystem = false)
                     else -> {
-                        val result = MangaExtensionLoader.loadMangaExtension(context, info, trustExtension, createLoader)
+                        val result = MangaExtensionLoader.loadMangaExtension(
+                            context,
+                            info,
+                            trustExtension,
+                            createLoader,
+                        )
                         when (result) {
                             is MangaLoadResult.Error -> diagnostics[pkg] = result.failure
                             is MangaLoadResult.Success, is MangaLoadResult.Untrusted -> {
@@ -301,12 +331,20 @@ internal fun validArchive(
     repo: ExtensionRepo,
 ): Boolean {
     val signer = MangaExtensionLoader.signer(archive) ?: return false
-    val check = MangaExtensionLoader.inspectCompatibility(archive) as? MangaExtensionLoader.CompatibilityCheck.Compatible
-        ?: return false
-    return check.libVersion == extension.libVersion && archive.packageName == extension.pkgName &&
-        archive.versionName == extension.versionName && PackageInfoCompat.getLongVersionCode(archive) == extension.versionCode &&
-        repo.baseUrl == extension.repoUrl && signer.equals(repo.signingKeyFingerprint, ignoreCase = true) &&
-        (existing == null || existing.packageName == archive.packageName &&
-            MangaExtensionLoader.isPackageAnExtension(existing) && MangaExtensionLoader.signer(existing) == signer &&
-            extension.versionCode > PackageInfoCompat.getLongVersionCode(existing))
+    val check =
+        MangaExtensionLoader.inspectCompatibility(archive) as? MangaExtensionLoader.CompatibilityCheck.Compatible
+            ?: return false
+    return check.libVersion == extension.libVersion &&
+        archive.packageName == extension.pkgName &&
+        archive.versionName == extension.versionName &&
+        PackageInfoCompat.getLongVersionCode(archive) == extension.versionCode &&
+        repo.baseUrl == extension.repoUrl &&
+        signer.equals(repo.signingKeyFingerprint, ignoreCase = true) &&
+        (
+            existing == null ||
+                existing.packageName == archive.packageName &&
+                MangaExtensionLoader.isPackageAnExtension(existing) &&
+                MangaExtensionLoader.signer(existing) == signer &&
+                extension.versionCode > PackageInfoCompat.getLongVersionCode(existing)
+            )
 }

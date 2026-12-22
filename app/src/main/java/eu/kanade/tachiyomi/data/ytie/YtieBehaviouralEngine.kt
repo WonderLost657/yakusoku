@@ -81,8 +81,10 @@ class YtieBehaviouralEngine(
     private val playbackPersistenceFailures = AtomicLong(0L)
     private val recoveredUncleanAppSessions = AtomicLong(0L)
     private val recoveredUncleanPlaybackSessions = AtomicLong(0L)
+
     @Volatile
     private var lastPersistenceError: String? = null
+
     @Volatile
     private var lastPersistenceFailureUtcMs: Long? = null
 
@@ -492,7 +494,12 @@ class YtieBehaviouralEngine(
         )
     }
 
-    fun markDetailsSourceChanged(interactionSessionId: String?, anime: Anime, previousSourceId: Long?, newSourceId: Long?) {
+    fun markDetailsSourceChanged(
+        interactionSessionId: String?,
+        anime: Anime,
+        previousSourceId: Long?,
+        newSourceId: Long?,
+    ) {
         val visit = interactionSessionId?.let { detailsVisits[it] }
         if (visit != null) visit.sourceChanged = true
         if (!isRecordingActive()) return
@@ -616,7 +623,13 @@ class YtieBehaviouralEngine(
                 dedupKey = "search_sub:$searchSessionId:${trimmed.lowercase()}:$resultCount:${elapsedMonoMs() / 1000L}",
                 payload = YtieEventPayload.Search(
                     action = "submitted",
-                    queryStored = if (storeText && trimmed.isNotEmpty()) trimmed.take(YtieSchema.MAX_STRING_LEN) else null,
+                    queryStored = if (storeText &&
+                        trimmed.isNotEmpty()
+                    ) {
+                        trimmed.take(YtieSchema.MAX_STRING_LEN)
+                    } else {
+                        null
+                    },
                     queryPresent = trimmed.isNotEmpty(),
                     queryLength = trimmed.length,
                     resultCount = resultCount,
@@ -1336,7 +1349,8 @@ class YtieBehaviouralEngine(
         if (!isRecordingActive()) return
         enqueue(
             buildEnvelope(
-                eventType = if (buffering) YtieEventType.PLAYBACK_BUFFERING_START else YtieEventType.PLAYBACK_BUFFERING_END,
+                eventType =
+                if (buffering) YtieEventType.PLAYBACK_BUFFERING_START else YtieEventType.PLAYBACK_BUFFERING_END,
                 originScreen = YtieScreenContext.PLAYER.name,
                 origin = EventOrigin.SYSTEM,
                 playbackSessionId = playbackSessionId,
@@ -1924,7 +1938,8 @@ class YtieBehaviouralEngine(
     private suspend fun recoverPriorUncleanSession(nowUtc: Long) {
         runCatching {
             val latest = repository.getLatestAppSession()
-            if (latest != null && latest.sessionId != currentAppSessionId() &&
+            if (latest != null &&
+                latest.sessionId != currentAppSessionId() &&
                 latest.terminationState == SessionTerminationState.ACTIVE
             ) {
                 // Never fabricate endedAtUtcMs for an unobserved crash/process death!
@@ -2103,7 +2118,8 @@ class YtieBehaviouralEngine(
             isImported = false,
             isIncomplete = rec.hasIncompleteObservation,
             incompleteReason = rec.incompleteReason,
-            activeViewingWindows = if (kotlin.math.abs(nowUtcMs() - (s.startedUtcMs + mono - s.startedMonoMs)) <= 5_000L) {
+            activeViewingWindows =
+            if (kotlin.math.abs(nowUtcMs() - (s.startedUtcMs + mono - s.startedMonoMs)) <= 5_000L) {
                 rec.snapshotActiveViewingWindows(s.startedUtcMs, s.startedMonoMs)
             } else {
                 emptyList()

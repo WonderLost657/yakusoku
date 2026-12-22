@@ -114,7 +114,9 @@ class MetadataCacheInterceptor(
         // Augment eligible responses with cache hints if upstream omitted them
         if (response.isSuccessful && isEligibleMetadataRequest(request)) {
             val existingCacheControl = response.header("Cache-Control")
-            if (existingCacheControl.isNullOrBlank() || (!upstreamCc.noStore && !upstreamCc.isPrivate && upstreamCc.noCache)) {
+            if (existingCacheControl.isNullOrBlank() ||
+                (!upstreamCc.noStore && !upstreamCc.isPrivate && upstreamCc.noCache)
+            ) {
                 return@Interceptor response.newBuilder()
                     .header(
                         "Cache-Control",

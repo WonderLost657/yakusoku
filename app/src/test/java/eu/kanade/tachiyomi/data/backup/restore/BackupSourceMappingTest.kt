@@ -1,16 +1,16 @@
 package eu.kanade.tachiyomi.data.backup.restore
 
-import eu.kanade.tachiyomi.data.backup.models.BackupAnimeSource
-import eu.kanade.tachiyomi.data.backup.models.BackupSource
 import eu.kanade.domain.source.service.SourcePreferences
+import eu.kanade.tachiyomi.data.backup.models.BackupAnimeSource
 import eu.kanade.tachiyomi.data.backup.models.BackupPreference
+import eu.kanade.tachiyomi.data.backup.models.BackupSource
 import eu.kanade.tachiyomi.data.backup.models.StringSetPreferenceValue
 import eu.kanade.tachiyomi.data.backup.restore.restorers.PreferenceRestorer
-import kotlinx.coroutines.runBlocking
-import tachiyomi.core.common.preference.InMemoryPreferenceStore
 import io.mockk.mockk
+import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
+import tachiyomi.core.common.preference.InMemoryPreferenceStore
 
 class BackupSourceMappingTest {
     @Test fun `backup cannot approve executable code or repository keys`() = runBlocking {
@@ -32,7 +32,10 @@ class BackupSourceMappingTest {
             mangaExtensionRepoRestorer = mockk(), customButtonRestorer = mockk(),
             animeRestorer = mockk(), mangaRestorer = mockk(), extensionsRestorer = mockk(),
         )
-        restorer.storeSourceMappings(listOf(BackupAnimeSource("Anime provider", 7)), listOf(BackupSource("Manga provider", 7)))
+        restorer.storeSourceMappings(
+            listOf(BackupAnimeSource("Anime provider", 7)),
+            listOf(BackupSource("Manga provider", 7)),
+        )
         assertEquals("Anime provider", restorer.animeSourceMapping[7])
         assertEquals("Manga provider", restorer.mangaSourceMapping[7])
     }

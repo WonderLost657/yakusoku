@@ -10,43 +10,45 @@ import eu.kanade.tachiyomi.animesource.AnimeSource
 import eu.kanade.tachiyomi.animesource.model.SAnime
 import eu.kanade.tachiyomi.data.cache.AnimeBackgroundCache
 import eu.kanade.tachiyomi.data.cache.AnimeCoverCache
+import eu.kanade.tachiyomi.metadata.anilist.getAnilistId
 import eu.kanade.tachiyomi.metadata.kitsu.getKitsuId
+import kotlinx.coroutines.CancellationException
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.decodeFromJsonElement
+import kotlinx.serialization.json.jsonPrimitive
 import logcat.LogPriority
 import mihon.domain.source.models.RemoteAnimeEpisodeUpdate
 import mihon.domain.source.models.RemoteAnimeSeasonUpdate
-import kotlinx.coroutines.CancellationException
-import kotlinx.serialization.json.JsonObject
 import tachiyomi.core.common.util.lang.withIOContext
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.entries.anime.model.Anime
 import tachiyomi.domain.entries.anime.model.AnimeUpdate
+import tachiyomi.domain.entries.anime.model.franchise.CachedCatalogLayout
+import tachiyomi.domain.entries.anime.model.franchise.CatalogLayout
+import tachiyomi.domain.entries.anime.model.franchise.FranchiseOffsetCalculator
+import tachiyomi.domain.entries.anime.model.franchise.LayoutConfidence
+import tachiyomi.domain.entries.anime.model.franchise.PROVIDER_URL_KEY
+import tachiyomi.domain.entries.anime.model.franchise.ProviderCatalogEntry
+import tachiyomi.domain.entries.anime.model.franchise.ProviderCatalogLayoutResolver
+import tachiyomi.domain.entries.anime.model.franchise.ProviderEpisode
+import tachiyomi.domain.entries.anime.model.franchise.getFranchiseGraph
+import tachiyomi.domain.entries.anime.model.franchise.projectSeasonEpisodes
+import tachiyomi.domain.entries.anime.model.franchise.withCachedCatalogLayout
+import tachiyomi.domain.entries.anime.model.getAnilistId
 import tachiyomi.domain.entries.anime.model.getKitsuId
 import tachiyomi.domain.entries.anime.model.withKitsuId
 import tachiyomi.domain.entries.anime.repository.AnimeRepository
 import tachiyomi.domain.items.episode.model.Episode
 import tachiyomi.domain.items.episode.repository.EpisodeRepository
+import tachiyomi.domain.items.episode.service.EpisodeRecognition
 import tachiyomi.domain.source.anime.service.AnimeSourceManager
 import tachiyomi.source.local.entries.anime.isLocal
-import tachiyomi.domain.entries.anime.model.getAnilistId
-import eu.kanade.tachiyomi.metadata.anilist.getAnilistId
-import kotlinx.serialization.json.jsonPrimitive
-import tachiyomi.domain.entries.anime.model.franchise.projectSeasonEpisodes
-import tachiyomi.domain.entries.anime.model.franchise.PROVIDER_URL_KEY
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.decodeFromJsonElement
-import tachiyomi.domain.entries.anime.model.franchise.CachedCatalogLayout
-import tachiyomi.domain.entries.anime.model.franchise.CatalogLayout
-import tachiyomi.domain.entries.anime.model.franchise.FranchiseOffsetCalculator
-import tachiyomi.domain.entries.anime.model.franchise.LayoutConfidence
-import tachiyomi.domain.entries.anime.model.franchise.ProviderCatalogEntry
-import tachiyomi.domain.entries.anime.model.franchise.ProviderCatalogLayoutResolver
-import tachiyomi.domain.entries.anime.model.franchise.ProviderEpisode
-import tachiyomi.domain.entries.anime.model.franchise.getFranchiseGraph
-import tachiyomi.domain.entries.anime.model.franchise.withCachedCatalogLayout
-import tachiyomi.domain.items.episode.service.EpisodeRecognition
 import java.time.Instant
 
-private class ProviderIdentityConflict : IllegalStateException("Provider details conflict with the confirmed AniList identity")
+private class ProviderIdentityConflict : IllegalStateException(
+    "Provider details conflict with the confirmed AniList identity",
+)
 
 class UpdateAnimeFromRemote(
     private val sourceManager: AnimeSourceManager,
@@ -125,9 +127,15 @@ class UpdateAnimeFromRemote(
                         Json.decodeFromJsonElement<ProviderCatalogEntry>(it)
                     }
                     val canonicalEpisodes = if (storedCatalog != null && currentAnime.getAnilistId() != null) {
-                        projectSeasonEpisodes(requireNotNull(currentAnime.getFranchiseGraph()), requireNotNull(currentAnime.getAnilistId()),
-                            storedCatalog, rawSourceEpisodes)
-                    } else rawSourceEpisodes
+                        projectSeasonEpisodes(
+                            requireNotNull(currentAnime.getFranchiseGraph()),
+                            requireNotNull(currentAnime.getAnilistId()),
+                            storedCatalog,
+                            rawSourceEpisodes,
+                        )
+                    } else {
+                        rawSourceEpisodes
+                    }
                     newEpisodes = syncEpisodesWithSource.await(
                         rawSourceEpisodes = canonicalEpisodes,
                         anime = currentAnime,
@@ -138,7 +146,11 @@ class UpdateAnimeFromRemote(
 
                     val anilistId = currentAnime.getAnilistId()
                     val franchiseGraph = currentAnime.getFranchiseGraph()
-                    if (storedCatalog == null && anilistId != null && franchiseGraph != null && rawSourceEpisodes.isNotEmpty()) {
+                    if (storedCatalog == null &&
+                        anilistId != null &&
+                        franchiseGraph != null &&
+                        rawSourceEpisodes.isNotEmpty()
+                    ) {
                         val offsetTable = FranchiseOffsetCalculator.calculateOffsets(franchiseGraph)
                         val catalogEntry = ProviderCatalogEntry(
                             providerId = source.id.toString(),
@@ -167,9 +179,18 @@ class UpdateAnimeFromRemote(
                             layoutResult.confidence == LayoutConfidence.MEDIUM_CONFIDENCE
                         val isVerifiedForLayout = when (layoutResult.layout) {
                             CatalogLayout.EXACT_PART -> layoutResult.isOffsetVerified
-                            CatalogLayout.CONTINUOUS_PART -> layoutResult.isOffsetVerified && layoutResult.appliedCourOffset != null
-                            CatalogLayout.MERGED_SEASON -> layoutResult.isOffsetVerified && (layoutResult.appliedMergedSeasonOffset > 0 || layoutResult.appliedAbsoluteOffset != null)
-                            CatalogLayout.ABSOLUTE_ROOT -> layoutResult.isOffsetVerified && layoutResult.appliedAbsoluteOffset != null
+                            CatalogLayout.CONTINUOUS_PART ->
+                                layoutResult.isOffsetVerified &&
+                                    layoutResult.appliedCourOffset != null
+                            CatalogLayout.MERGED_SEASON ->
+                                layoutResult.isOffsetVerified &&
+                                    (
+                                        layoutResult.appliedMergedSeasonOffset > 0 ||
+                                            layoutResult.appliedAbsoluteOffset != null
+                                        )
+                            CatalogLayout.ABSOLUTE_ROOT ->
+                                layoutResult.isOffsetVerified &&
+                                    layoutResult.appliedAbsoluteOffset != null
                             null -> false
                         }
 
@@ -187,7 +208,9 @@ class UpdateAnimeFromRemote(
                                 else -> null
                             }
                             val absoluteOffsetToPersist = when (layoutResult.layout) {
-                                CatalogLayout.ABSOLUTE_ROOT -> layoutResult.appliedAbsoluteOffset ?: offsets?.absoluteOffset
+                                CatalogLayout.ABSOLUTE_ROOT ->
+                                    layoutResult.appliedAbsoluteOffset
+                                        ?: offsets?.absoluteOffset
                                 else -> null
                             }
 
@@ -315,15 +338,30 @@ class UpdateAnimeFromRemote(
         manualFetch: Boolean,
     ): Boolean {
         val remoteId = remoteAnime.memo.getAnilistId()
-        val catalog = localAnime.memo["yakusoku.season_catalog"]?.let { Json.decodeFromJsonElement<ProviderCatalogEntry>(it) }
+        val catalog = localAnime.memo["yakusoku.season_catalog"]?.let {
+            Json.decodeFromJsonElement<ProviderCatalogEntry>(it)
+        }
         val rawUrl = localAnime.memo[PROVIDER_URL_KEY]?.jsonPrimitive?.content
-        val isScopedView = rawUrl != null && localAnime.getAnilistId()?.let {
-            tachiyomi.domain.entries.anime.model.franchise.scopedSeasonUrl(rawUrl, it) == localAnime.url
-        } == true
-        val sharedIdentity = isScopedView && catalog != null &&
-            (catalog.isFranchiseRoot || Regex("""(?i)Seasons?\s*\d+\s*[-–&+]\s*\d+""").containsMatchIn(catalog.title)) &&
+        val isScopedView = rawUrl != null &&
+            localAnime.getAnilistId()?.let {
+                tachiyomi.domain.entries.anime.model.franchise.scopedSeasonUrl(rawUrl, it) == localAnime.url
+            } == true
+        val sharedIdentity = isScopedView &&
+            catalog != null &&
+            (
+                catalog.isFranchiseRoot ||
+                    Regex(
+                        """(?i)Seasons?\s*\d+\s*[-–&+]\s*\d+""",
+                    ).containsMatchIn(catalog.title)
+                ) &&
             localAnime.getFranchiseGraph()?.canonSeasons?.any { it.anilistId == remoteId } == true
-        if (remoteId != null && localAnime.getAnilistId() != null && remoteId != localAnime.getAnilistId() && !sharedIdentity) throw ProviderIdentityConflict()
+        if (remoteId != null &&
+            localAnime.getAnilistId() != null &&
+            remoteId != localAnime.getAnilistId() &&
+            !sharedIdentity
+        ) {
+            throw ProviderIdentityConflict()
+        }
         val remoteTitle = try {
             remoteAnime.title
         } catch (_: UninitializedPropertyAccessException) {
@@ -371,7 +409,11 @@ class UpdateAnimeFromRemote(
             }
 
         val latest = animeRepository.getAnimeById(localAnime.id)
-        if (localAnime.getAnilistId() != null && latest.getAnilistId() != localAnime.getAnilistId()) throw ProviderIdentityConflict()
+        if (localAnime.getAnilistId() != null &&
+            latest.getAnilistId() != localAnime.getAnilistId()
+        ) {
+            throw ProviderIdentityConflict()
+        }
 
         val thumbnailUrl = remoteAnime.thumbnail_url?.takeIf { it.isNotEmpty() }
         val backgroundUrl = remoteAnime.background_url?.takeIf { it.isNotEmpty() }
@@ -391,12 +433,14 @@ class UpdateAnimeFromRemote(
                 status = remoteAnime.status.toLong(),
                 updateStrategy = remoteAnime.update_strategy,
                 initialized = true,
-                memo = JsonObject(latest.memo.toMutableMap().apply {
-                    putAll(remoteAnime.memo)
-                    // Source parsers return fresh SAnime objects. App-confirmed identity, graph,
-                    // feedback/cache scope and user mappings must survive a details refresh.
-                    putAll(latest.memo.filterKeys { it.startsWith("yakusoku.") })
-                }),
+                memo = JsonObject(
+                    latest.memo.toMutableMap().apply {
+                        putAll(remoteAnime.memo)
+                        // Source parsers return fresh SAnime objects. App-confirmed identity, graph,
+                        // feedback/cache scope and user mappings must survive a details refresh.
+                        putAll(latest.memo.filterKeys { it.startsWith("yakusoku.") })
+                    },
+                ),
             ),
         )
     }

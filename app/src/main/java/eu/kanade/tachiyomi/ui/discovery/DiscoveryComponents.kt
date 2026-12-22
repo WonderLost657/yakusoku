@@ -24,9 +24,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -50,6 +47,9 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material3.HorizontalDivider
@@ -80,9 +80,9 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import eu.kanade.presentation.home.AnimeCatalogCard
 import eu.kanade.presentation.home.AnimeContentRail
+import eu.kanade.presentation.theme.CinematicArtworkFallback
 import eu.kanade.presentation.theme.CinematicAsyncArtwork
 import eu.kanade.presentation.theme.CinematicCircularProgressIndicator
-import eu.kanade.presentation.theme.CinematicArtworkFallback
 import eu.kanade.presentation.theme.CinematicFilterChip
 import eu.kanade.presentation.theme.CinematicPosterPlaceholder
 import eu.kanade.presentation.theme.CinematicShimmerBox
@@ -361,7 +361,11 @@ fun ExploreEditorialFeed(
                         ) { onItemClick(spotlightItem) },
                 ) {
                     CinematicAsyncArtwork(
-                        transitionKey = canonicalAnimeTransitionKey(spotlightItem.localAnimeId, spotlightItem.anilistId?.toLong(), spotlightItem.id),
+                        transitionKey = canonicalAnimeTransitionKey(
+                            spotlightItem.localAnimeId,
+                            spotlightItem.anilistId?.toLong(),
+                            spotlightItem.id,
+                        ),
                         model = spotlightItem.bannerUrl ?: spotlightItem.coverUrl,
                         title = spotlightItem.title,
                         aspectRatio = 16f / 9f,
@@ -476,7 +480,13 @@ fun ExploreEditorialFeed(
         if (tasteMatches.isNotEmpty()) {
             item(key = "explore_taste_grid", contentType = "explore_taste_grid") {
                 val columns = if (isExpandedWidthWindow()) 6 else 3
-                val gutter = if (isExpandedWidthWindow()) CinematicTokens.GridGutterExpanded else CinematicTokens.GridGutterCompact
+                val gutter =
+                    if (isExpandedWidthWindow()) {
+                        CinematicTokens.GridGutterExpanded
+                    } else {
+                        CinematicTokens
+                            .GridGutterCompact
+                    }
                 Column(
                     modifier = sectionInset,
                     verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -499,7 +509,11 @@ fun ExploreEditorialFeed(
                                         .clickable { onItemClick(item) },
                                 ) {
                                     CinematicAsyncArtwork(
-                                        transitionKey = canonicalAnimeTransitionKey(item.localAnimeId, item.anilistId?.toLong(), item.id),
+                                        transitionKey = canonicalAnimeTransitionKey(
+                                            item.localAnimeId,
+                                            item.anilistId?.toLong(),
+                                            item.id,
+                                        ),
                                         model = item.coverUrl,
                                         title = item.title,
                                         aspectRatio = CinematicTokens.PosterAspectRatio,
@@ -577,12 +591,17 @@ fun ExploreEditorialFeed(
                             Text(
                                 text = "${index + 8}",
                                 style = CinematicTokens.SectionHeadingStyle.copy(fontFeatureSettings = "tnum"),
-                                color = if (index == 0) CinematicTokens.AccentGoldText else CinematicTokens.TextSecondary,
+                                color =
+                                if (index == 0) CinematicTokens.AccentGoldText else CinematicTokens.TextSecondary,
                                 textAlign = TextAlign.Center,
                                 modifier = Modifier.width(20.dp),
                             )
                             CinematicAsyncArtwork(
-                                transitionKey = canonicalAnimeTransitionKey(item.localAnimeId, item.anilistId?.toLong(), item.id),
+                                transitionKey = canonicalAnimeTransitionKey(
+                                    item.localAnimeId,
+                                    item.anilistId?.toLong(),
+                                    item.id,
+                                ),
                                 model = item.coverUrl,
                                 title = item.title,
                                 aspectRatio = 3f / 4f,

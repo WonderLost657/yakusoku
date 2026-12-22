@@ -2,7 +2,8 @@ package eu.kanade.tachiyomi.ui.setting.track
 
 import android.app.Application
 import android.net.Uri
-import org.junit.Assert.*
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -27,10 +28,19 @@ class TrackerLoginSessionTest {
         assertTrue(TrackerLoginSession.consume(context, callback))
         assertFalse(TrackerLoginSession.consume(context, callback))
     }
+
     @Test fun newerLoginInvalidatesOlderPendingSession() {
         val context = RuntimeEnvironment.getApplication()
-        val old = TrackerLoginSession.begin(context, Uri.parse("https://example.invalid/oauth"), "simkl-auth").getQueryParameter("state")
-        val current = TrackerLoginSession.begin(context, Uri.parse("https://example.invalid/oauth"), "simkl-auth").getQueryParameter("state")
+        val old = TrackerLoginSession.begin(
+            context,
+            Uri.parse("https://example.invalid/oauth"),
+            "simkl-auth",
+        ).getQueryParameter("state")
+        val current = TrackerLoginSession.begin(
+            context,
+            Uri.parse("https://example.invalid/oauth"),
+            "simkl-auth",
+        ).getQueryParameter("state")
         assertFalse(TrackerLoginSession.consume(context, Uri.parse("aniyomi://simkl-auth?state=$old")))
         assertTrue(TrackerLoginSession.consume(context, Uri.parse("aniyomi://simkl-auth?state=$current")))
     }

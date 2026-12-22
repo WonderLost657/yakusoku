@@ -205,7 +205,14 @@ class LocalAnimeRecommendationEngineTest {
         // User watched 3 of 12 episodes of Steins;Gate (incomplete progress)
         val anime1 = createAnime(1L, "Steins;Gate", listOf("Sci-Fi"), status = SAnime.ONGOING.toLong())
         val library = listOf(
-            createLibraryAnime(1L, "Steins;Gate", listOf("Sci-Fi"), seenCount = 3, totalCount = 12, status = SAnime.ONGOING.toLong()),
+            createLibraryAnime(
+                1L,
+                "Steins;Gate",
+                listOf("Sci-Fi"),
+                seenCount = 3,
+                totalCount = 12,
+                status = SAnime.ONGOING.toLong(),
+            ),
         )
         val localMap = mapOf(1L to anime1)
 
@@ -228,10 +235,17 @@ class LocalAnimeRecommendationEngineTest {
     // 5. Completed Anime Excluded From Recommendations
     // =========================================================================
     @Test
+    @Suppress("ktlint:standard:max-line-length")
     fun `5 A completed anime is not recommended again when existing app semantics say completed titles should be excluded`() {
         val anime1 = createAnime(1L, "Fullmetal Alchemist", listOf("Action", "Adventure"))
         val library = listOf(
-            createLibraryAnime(1L, "Fullmetal Alchemist", listOf("Action", "Adventure"), seenCount = 64, totalCount = 64),
+            createLibraryAnime(
+                1L,
+                "Fullmetal Alchemist",
+                listOf("Action", "Adventure"),
+                seenCount = 64,
+                totalCount = 64,
+            ),
         )
         val localMap = mapOf(1L to anime1)
 
@@ -259,7 +273,14 @@ class LocalAnimeRecommendationEngineTest {
     fun `6 Library titles are handled correctly according to their existing statuses`() {
         val animeWatching = createAnime(1L, "Bleach", listOf("Action"), status = SAnime.ONGOING.toLong())
         val library = listOf(
-            createLibraryAnime(1L, "Bleach", listOf("Action"), seenCount = 10, totalCount = 366, status = SAnime.ONGOING.toLong()),
+            createLibraryAnime(
+                1L,
+                "Bleach",
+                listOf("Action"),
+                seenCount = 10,
+                totalCount = 366,
+                status = SAnime.ONGOING.toLong(),
+            ),
         )
         val localMap = mapOf(1L to animeWatching)
 
@@ -470,7 +491,15 @@ class LocalAnimeRecommendationEngineTest {
     @Test
     fun `14 Recommendation explanations match the actual scoring reasons`() {
         val anime1 = createAnime(1L, "Solo Leveling", listOf("Action", "Fantasy"))
-        val library = listOf(createLibraryAnime(1L, "Solo Leveling", listOf("Action", "Fantasy"), seenCount = 12, totalCount = 12))
+        val library = listOf(
+            createLibraryAnime(
+                1L,
+                "Solo Leveling",
+                listOf("Action", "Fantasy"),
+                seenCount = 12,
+                totalCount = 12,
+            ),
+        )
         val localMap = mapOf(1L to anime1)
 
         val candidates = listOf(
@@ -621,7 +650,15 @@ class LocalAnimeRecommendationEngineTest {
     @Test
     fun `M7B-06 Dismissal does not delete library entries or watch history`() {
         val anime1 = createAnime(1L, "Attack on Titan", listOf("Action"))
-        val library = listOf(createLibraryAnime(1L, "Attack on Titan", listOf("Action"), seenCount = 20, totalCount = 25))
+        val library = listOf(
+            createLibraryAnime(
+                1L,
+                "Attack on Titan",
+                listOf("Action"),
+                seenCount = 20,
+                totalCount = 25,
+            ),
+        )
         val history = listOf(createHistory(1L, "Attack on Titan"))
         val localMap = mapOf(1L to anime1)
 
@@ -692,15 +729,37 @@ class LocalAnimeRecommendationEngineTest {
     fun `M7B-09 One matching genre receives a sensible score with multiple preferred genres`() {
         // User profile contains 5 genres: Action, Fantasy, Sci-Fi, Adventure, Comedy
         val anime1 = createAnime(1L, "Mega Show", listOf("Action", "Fantasy", "Sci-Fi", "Adventure", "Comedy"))
-        val library = listOf(createLibraryAnime(1L, "Mega Show", listOf("Action", "Fantasy", "Sci-Fi", "Adventure", "Comedy")))
+        val library = listOf(
+            createLibraryAnime(
+                1L,
+                "Mega Show",
+                listOf(
+                    "Action",
+                    "Fantasy",
+                    "Sci-Fi",
+                    "Adventure",
+                    "Comedy",
+                ),
+            ),
+        )
         val profile = engine.buildTasteProfile(library, emptyList(), mapOf(1L to anime1))
 
         // Candidate 1: only 1 matching genre (Fantasy) alongside 2 neutral genres
-        val candidateOneMatch = createMediaItem("901", "Solo Fantasy", listOf("Fantasy", "Drama", "Mystery"), score = "80%")
+        val candidateOneMatch = createMediaItem(
+            "901",
+            "Solo Fantasy",
+            listOf("Fantasy", "Drama", "Mystery"),
+            score = "80%",
+        )
         // Candidate 2: 0 matching genres
         val candidateZeroMatch = createMediaItem("902", "No Match", listOf("Sports", "Music", "Cars"), score = "80%")
         // Candidate 3: 3 matching genres
-        val candidateThreeMatch = createMediaItem("903", "Multi Match", listOf("Action", "Fantasy", "Adventure"), score = "80%")
+        val candidateThreeMatch = createMediaItem(
+            "903",
+            "Multi Match",
+            listOf("Action", "Fantasy", "Adventure"),
+            score = "80%",
+        )
 
         val scoreOne = engine.scoreCandidate(candidateOneMatch, profile, 0.80)
         val scoreZero = engine.scoreCandidate(candidateZeroMatch, profile, 0.80)

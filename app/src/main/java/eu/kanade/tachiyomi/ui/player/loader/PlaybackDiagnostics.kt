@@ -13,7 +13,9 @@ internal fun logPlaybackResolution(stage: String, sourceId: Long?, outcome: Stri
 
 internal fun extensionPlaybackFailure(stage: String, sourceId: Long?, failure: Throwable): PlaybackException {
     val (outcome, message) = when (failure) {
-        is SerializationException -> "unexpected_response_schema" to "The playback extension received an unexpected response format."
+        is SerializationException ->
+            "unexpected_response_schema" to
+                "The playback extension received an unexpected response format."
         is HttpException -> "http_${failure.code}" to "The playback provider returned HTTP ${failure.code}."
         is IOException -> "network_error" to "The playback extension could not reach the provider."
         is LinkageError -> "incompatible_extension" to "The playback extension is incompatible with this app version."

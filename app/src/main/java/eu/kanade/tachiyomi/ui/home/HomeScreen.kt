@@ -1,59 +1,38 @@
 package eu.kanade.tachiyomi.ui.home
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.Crossfade
-import androidx.compose.animation.core.createChildTransition
-import androidx.compose.animation.core.tween
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import eu.kanade.presentation.theme.MediaDestination
-import androidx.compose.animation.animateColor
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.Transition
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.updateTransition
-import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.MenuBook
-import androidx.compose.material.icons.outlined.VideoLibrary
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import cafe.adriel.voyager.navigator.tab.Tab as VoyagerTab
-import eu.kanade.domain.ui.MediaMode
-import eu.kanade.tachiyomi.ui.entries.manga.MangaScreen
-import eu.kanade.tachiyomi.ui.library.manga.MangaLibraryTab
-import tachiyomi.i18n.aniyomi.AYMR
-import tachiyomi.presentation.core.i18n.stringResource
-import androidx.compose.runtime.collectAsState
-import eu.kanade.presentation.theme.cinematicPressFeedback
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.animateColor
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.Transition
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.createChildTransition
 import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.updateTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -73,11 +52,13 @@ import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentSize
-import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.border
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
+import androidx.compose.material.icons.outlined.VideoLibrary
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
@@ -90,16 +71,26 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
@@ -107,6 +98,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.fastForEach
@@ -114,15 +106,19 @@ import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import cafe.adriel.voyager.navigator.tab.LocalTabNavigator
 import cafe.adriel.voyager.navigator.tab.TabNavigator
+import eu.kanade.domain.ui.MediaMode
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.presentation.theme.CinematicTokens
+import eu.kanade.presentation.theme.MediaDestination
 import eu.kanade.presentation.theme.cinematicMotionEnabled
+import eu.kanade.presentation.theme.cinematicPressFeedback
 import eu.kanade.presentation.util.Screen
 import eu.kanade.presentation.util.isTabletUi
-import mihon.core.designsystem.utils.isExpandedWidthWindow
 import eu.kanade.tachiyomi.ui.discovery.DiscoveryTab
 import eu.kanade.tachiyomi.ui.entries.anime.AnimeScreen
+import eu.kanade.tachiyomi.ui.entries.manga.MangaScreen
 import eu.kanade.tachiyomi.ui.library.anime.AnimeLibraryTab
+import eu.kanade.tachiyomi.ui.library.manga.MangaLibraryTab
 import eu.kanade.tachiyomi.ui.more.MoreTab
 import eu.kanade.tachiyomi.ui.schedule.ScheduleTab
 import eu.kanade.tachiyomi.ui.search.SearchTab
@@ -131,17 +127,21 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
+import mihon.core.designsystem.utils.isExpandedWidthWindow
 import soup.compose.material.motion.animation.materialFadeThroughIn
 import soup.compose.material.motion.animation.materialFadeThroughOut
 import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.i18n.MR
+import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.presentation.core.components.material.NavigationRail
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.i18n.pluralStringResource
+import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.util.collectAsState
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import uy.kohesive.injekt.injectLazy
+import cafe.adriel.voyager.navigator.tab.Tab as VoyagerTab
 
 object HomeScreen : Screen() {
 
@@ -326,8 +326,16 @@ object HomeScreen : Screen() {
                 }
             }
             BackHandler(
-                enabled = tabNavigator.current is SearchTab || (tabNavigator.current != defaultTab && tabNavigator.current != HomeTab),
-                onBack = { if (tabNavigator.current is SearchTab) tabNavigator.current = DiscoveryTab else goToStartScreen() },
+                enabled = tabNavigator.current is SearchTab ||
+                    (tabNavigator.current != defaultTab && tabNavigator.current != HomeTab),
+                onBack = {
+                    if (tabNavigator.current is SearchTab) {
+                        tabNavigator.current =
+                            DiscoveryTab
+                    } else {
+                        goToStartScreen()
+                    }
+                },
             )
 
             LaunchedEffect(Unit) {
@@ -459,11 +467,15 @@ object HomeScreen : Screen() {
                 val height = if (vertical) size.height / 2 else size.height
                 drawRoundRect(
                     themeColors.accent,
-                    Offset(inset + if (vertical) 0f else width * fraction, inset + if (vertical) height * fraction else 0f),
+                    Offset(
+                        inset + if (vertical) 0f else width * fraction,
+                        inset + if (vertical) height * fraction else 0f,
+                    ),
                     Size(width - inset * 2, height - inset * 2),
                     CornerRadius(minOf(width, height) / 2 - inset),
                 )
             }
+
         @Composable
         fun segment(choice: MediaMode, selected: Boolean, modifier: Modifier) {
             val anime = choice == MediaMode.ANIME
@@ -502,16 +514,26 @@ object HomeScreen : Screen() {
             val label = @Composable {
                 Text(
                     stringResource(if (anime) AYMR.strings.label_anime else AYMR.strings.label_manga),
-                    style = CinematicTokens.MetadataStyle, fontWeight = FontWeight.SemiBold, color = color,
+                    style = CinematicTokens.MetadataStyle,
+                    fontWeight = FontWeight.SemiBold,
+                    color = color,
                 )
             }
             if (vertical) {
-                Column(target, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                Column(
+                    target,
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
                     icon()
                     label()
                 }
             } else {
-                Row(target, Arrangement.spacedBy(CinematicTokens.SpacingSmall, Alignment.CenterHorizontally), Alignment.CenterVertically) {
+                Row(
+                    target,
+                    Arrangement.spacedBy(CinematicTokens.SpacingSmall, Alignment.CenterHorizontally),
+                    Alignment.CenterVertically,
+                ) {
                     icon()
                     label()
                 }
@@ -522,7 +544,10 @@ object HomeScreen : Screen() {
                 MediaMode.entries.forEach { segment(it, it == mode, Modifier.weight(1f).fillMaxWidth()) }
             }
         } else {
-            Box(Modifier.wrapContentSize().padding(horizontal = CinematicTokens.SpacingSmall), contentAlignment = Alignment.Center) {
+            Box(
+                Modifier.wrapContentSize().padding(horizontal = CinematicTokens.SpacingSmall),
+                contentAlignment = Alignment.Center,
+            ) {
                 Row(Modifier.width(IntrinsicSize.Max).height(IntrinsicSize.Max).then(track)) {
                     MediaMode.entries.forEach { segment(it, it == mode, Modifier.weight(1f).fillMaxHeight()) }
                 }
@@ -530,7 +555,10 @@ object HomeScreen : Screen() {
         }
     }
 
-    private fun isSelectedTab(tab: eu.kanade.presentation.util.Tab, current: cafe.adriel.voyager.navigator.tab.Tab): Boolean =
+    private fun isSelectedTab(
+        tab: eu.kanade.presentation.util.Tab,
+        current: cafe.adriel.voyager.navigator.tab.Tab,
+    ): Boolean =
         tab::class == current::class || (tab == DiscoveryTab && current is SearchTab)
 
     @Composable
@@ -798,6 +826,7 @@ object HomeScreen : Screen() {
         data class AnimeLib(val animeIdToOpen: Long? = null) : Tab
         data class Library(val mangaIdToOpen: Long? = null) : Tab
         data object Updates : Tab
+
         // Keep the serialized legacy token; normalization redirects it to saved Library.
         data object History : Tab
         data object Discovery : Tab

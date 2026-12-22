@@ -181,6 +181,7 @@ class Stage6MangaRecommendationsAndChaptersTest {
     }
 
     @Test
+    @Suppress("ktlint:standard:max-line-length")
     fun `ExploreEditorialFeed shows Recommended for you when not personalized and Matches your taste when personalized`() {
         val spotlight = media(1, "Hero Manga").toMangaHomeItem()
         val pick = media(2, "Pick Manga").toMangaHomeItem(explanation = "Because you liked Action")
@@ -231,15 +232,41 @@ class Stage6MangaRecommendationsAndChaptersTest {
     @Test
     fun `loadAndSyncCatalogueChapters recovers from stale persisted URL and propagates cancellation`() = runBlocking {
         val work = media(77, "Solo Leveling")
-        val stale = SManga.create().apply { url = "/series/old-slug"; title = "Solo Leveling"; initialized = true }
-        val fresh = SManga.create().apply { url = "/series/new-slug"; title = "Solo Leveling"; initialized = true }
-        val chapter = SChapter.create().apply { url = "/ch/1"; name = "Chapter 1"; chapter_number = 1f }
+        val stale = SManga.create().apply {
+            url = "/series/old-slug"
+            title = "Solo Leveling"
+            initialized = true
+        }
+        val fresh = SManga.create().apply {
+            url = "/series/new-slug"
+            title = "Solo Leveling"
+            initialized = true
+        }
+        val chapter = SChapter.create().apply {
+            url = "/ch/1"
+            name = "Chapter 1"
+            chapter_number = 1f
+        }
         val source = mockk<CatalogueSource> {
             every { id } returns 99L
             every { name } returns "Asura Scans"
         }
-        coEvery { source.getMangaUpdate(match { it.url == "/series/old-slug" }, emptyList(), false, true) } throws HttpException(404)
-        coEvery { source.getMangaUpdate(match { it.url == "/series/new-slug" }, emptyList(), false, true) } returns SMangaUpdate(fresh, listOf(chapter))
+        coEvery {
+            source.getMangaUpdate(
+                match { it.url == "/series/old-slug" },
+                emptyList(),
+                false,
+                true,
+            )
+        } throws HttpException(404)
+        coEvery {
+            source.getMangaUpdate(
+                match { it.url == "/series/new-slug" },
+                emptyList(),
+                false,
+                true,
+            )
+        } returns SMangaUpdate(fresh, listOf(chapter))
 
         val savedUrls = mutableListOf<String>()
         val synced = mutableListOf<String>()
@@ -248,7 +275,9 @@ class Stage6MangaRecommendationsAndChaptersTest {
             source = source,
             remoteManga = stale,
             usedPersistedBoundUrl = true,
-            networkToLocal = { candidate -> candidate.copy(id = if (candidate.url == "/series/new-slug") 20L else 10L) },
+            networkToLocal = { candidate ->
+                candidate.copy(id = if (candidate.url == "/series/new-slug") 20L else 10L)
+            },
             updateMemo = { _, _ -> },
             syncChapters = { raw, _, _ -> synced.addAll(raw.map { it.url }) },
             persistProviderUrl = { _, url -> savedUrls.add(url) },
@@ -267,7 +296,14 @@ class Stage6MangaRecommendationsAndChaptersTest {
             every { id } returns 100L
             every { name } returns "CancelSrc"
         }
-        coEvery { cancelSource.getMangaUpdate(any(), emptyList(), false, true) } throws CancellationException("tab closed")
+        coEvery {
+            cancelSource.getMangaUpdate(
+                any(),
+                emptyList(),
+                false,
+                true,
+            )
+        } throws CancellationException("tab closed")
         val cancelled = try {
             loadAndSyncCatalogueChapters(
                 media = work,
@@ -290,7 +326,11 @@ class Stage6MangaRecommendationsAndChaptersTest {
     @Test
     fun `loadAndSyncCatalogueChapters distinguishes Cloudflare block and NoChaptersException`() = runBlocking {
         val work = media(88, "Omniscient Reader")
-        val remote = SManga.create().apply { url = "/orv"; title = "Omniscient Reader"; initialized = true }
+        val remote = SManga.create().apply {
+            url = "/orv"
+            title = "Omniscient Reader"
+            initialized = true
+        }
         val source = mockk<CatalogueSource> {
             every { id } returns 55L
             every { name } returns "Flame Scans"

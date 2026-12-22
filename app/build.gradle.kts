@@ -1,9 +1,9 @@
-import java.util.zip.ZipFile
-import java.util.Properties
 import mihon.buildlogic.Config
 import mihon.buildlogic.getBuildTime
 import mihon.buildlogic.getCommitCount
 import mihon.buildlogic.getGitSha
+import java.util.Properties
+import java.util.zip.ZipFile
 
 plugins {
     id("mihon.android.application")
@@ -379,7 +379,12 @@ if (providers.gradleProperty("velocityNative").orNull?.toBooleanStrict() == true
                 for (apk in files) {
                     ZipFile(apk).use { zip ->
                         val targets = abis.filter { zip.getEntry("lib/$it/libmpv.so") != null }
-                        check(targets.isNotEmpty() && targets.all { zip.getEntry("lib/$it/libyakusoku_core.so") != null }) {
+                        check(
+                            targets.isNotEmpty() &&
+                                targets.all {
+                                    zip.getEntry("lib/$it/libyakusoku_core.so") != null
+                                },
+                        ) {
                             "Incomplete Velocity packaging in ${apk.name}"
                         }
                     }

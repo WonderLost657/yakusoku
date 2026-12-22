@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.ui.player.loader
 
+import eu.kanade.domain.entries.anime.interactor.UpdateAnime
 import eu.kanade.domain.items.episode.model.playbackSourceId
 import eu.kanade.domain.items.episode.model.toSEpisode
 import eu.kanade.tachiyomi.animesource.AnimeSource
@@ -13,17 +14,13 @@ import eu.kanade.tachiyomi.data.playback.PlaybackException
 import eu.kanade.tachiyomi.data.playback.PlaybackManager
 import eu.kanade.tachiyomi.data.playback.PlaybackNotFoundException
 import eu.kanade.tachiyomi.ui.player.controls.components.sheets.HosterState
-import kotlinx.serialization.json.jsonPrimitive
-import kotlinx.serialization.json.intOrNull
-import kotlinx.serialization.json.JsonPrimitive
-import tachiyomi.domain.entries.anime.model.franchise.CANONICAL_EPISODE_KEY
 import kotlinx.coroutines.CancellationException
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonPrimitive
 import tachiyomi.domain.entries.anime.model.Anime
-import tachiyomi.domain.items.episode.model.Episode
-import tachiyomi.source.local.entries.anime.LocalAnimeSource
-import tachiyomi.source.local.io.anime.LocalAnimeSourceFileSystem
 import tachiyomi.domain.entries.anime.model.AnimeUpdate
-import tachiyomi.domain.entries.anime.model.getAnilistId
+import tachiyomi.domain.entries.anime.model.franchise.CANONICAL_EPISODE_KEY
 import tachiyomi.domain.entries.anime.model.franchise.CachedCatalogLayout
 import tachiyomi.domain.entries.anime.model.franchise.CatalogLayout
 import tachiyomi.domain.entries.anime.model.franchise.EpisodeResolutionEngine
@@ -35,8 +32,11 @@ import tachiyomi.domain.entries.anime.model.franchise.ResolutionStatus
 import tachiyomi.domain.entries.anime.model.franchise.getCachedCatalogLayout
 import tachiyomi.domain.entries.anime.model.franchise.getFranchiseGraph
 import tachiyomi.domain.entries.anime.model.franchise.withCachedCatalogLayout
+import tachiyomi.domain.entries.anime.model.getAnilistId
 import tachiyomi.domain.items.episode.interactor.GetEpisodesByAnimeId
-import eu.kanade.domain.entries.anime.interactor.UpdateAnime
+import tachiyomi.domain.items.episode.model.Episode
+import tachiyomi.source.local.entries.anime.LocalAnimeSource
+import tachiyomi.source.local.io.anime.LocalAnimeSourceFileSystem
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 
@@ -88,7 +88,8 @@ class EpisodeLoader {
             anime: Anime,
             source: AnimeSource,
         ): Episode {
-            val getEpisodesByAnimeId: GetEpisodesByAnimeId = runCatching { Injekt.get<GetEpisodesByAnimeId>() }.getOrNull() ?: return episode
+            val getEpisodesByAnimeId: GetEpisodesByAnimeId =
+                runCatching { Injekt.get<GetEpisodesByAnimeId>() }.getOrNull() ?: return episode
             val localEpisodes = runCatching { getEpisodesByAnimeId.await(anime.id) }.getOrNull() ?: return episode
             val updateAnime: UpdateAnime? = runCatching { Injekt.get<UpdateAnime>() }.getOrNull()
             val providerUrl = if (source.id == anime.source) {
@@ -118,16 +119,29 @@ class EpisodeLoader {
             val anilistId = anime.getAnilistId() ?: return episode
             val franchiseGraph = anime.getFranchiseGraph() ?: return episode
             if (localEpisodes.isEmpty()) return episode
-            val targetNode = (franchiseGraph.canonSeasons + franchiseGraph.relatedMedia).singleOrNull { it.anilistId == anilistId }
-                ?: error("Playback installment is outside the active franchise")
-            require(tachiyomi.domain.entries.anime.model.franchise.FranchiseIdentity.sameFranchiseTitle(
-                anime.title, listOfNotNull(targetNode.title, targetNode.englishTitle, targetNode.romajiTitle, targetNode.nativeTitle) + targetNode.synonyms,
-            )) { "Stored provider catalog conflicts with confirmed AniList identity" }
+            val targetNode =
+                (franchiseGraph.canonSeasons + franchiseGraph.relatedMedia).singleOrNull { it.anilistId == anilistId }
+                    ?: error("Playback installment is outside the active franchise")
+            require(
+                tachiyomi.domain.entries.anime.model.franchise.FranchiseIdentity.sameFranchiseTitle(
+                    anime.title,
+                    listOfNotNull(
+                        targetNode.title,
+                        targetNode.englishTitle,
+                        targetNode.romajiTitle,
+                        targetNode.nativeTitle,
+                    ) +
+                        targetNode.synonyms,
+                ),
+            ) { "Stored provider catalog conflicts with confirmed AniList identity" }
 
             // A switching/refresh projection already selected this canonical episode's provider URL.
             // Reapplying an offset to its now-relative number can silently select another episode.
             if (episode.memo[CANONICAL_EPISODE_KEY]?.jsonPrimitive?.intOrNull == anilistId &&
-                localEpisodes.any { it.id == episode.id && it.url == episode.url }) return episode
+                localEpisodes.any { it.id == episode.id && it.url == episode.url }
+            ) {
+                return episode
+            }
 
             val cachedLayout = anime.getCachedCatalogLayout(sourceId, expectedProviderEntryId = anime.url)
             if (cachedLayout != null && cachedLayout.anilistId == anilistId) {
@@ -185,7 +199,9 @@ class EpisodeLoader {
             val isVerifiedForLayout = when (resolution.detectedLayout) {
                 CatalogLayout.EXACT_PART -> true
                 CatalogLayout.CONTINUOUS_PART -> resolution.appliedCourOffset != null
-                CatalogLayout.MERGED_SEASON -> resolution.appliedAbsoluteOffset != null || offsetTable.getOffsets(anilistId)?.absoluteOffset != null
+                CatalogLayout.MERGED_SEASON ->
+                    resolution.appliedAbsoluteOffset != null ||
+                        offsetTable.getOffsets(anilistId)?.absoluteOffset != null
                 CatalogLayout.ABSOLUTE_ROOT -> resolution.appliedAbsoluteOffset != null
                 null -> false
             }
@@ -386,7 +402,9 @@ class EpisodeLoader {
                 val videos = getVideos(source, hoster)
                 when {
                     videos.isEmpty() -> logPlaybackResolution("empty_video_list", source.id)
-                    videos.any { it.initialized && !it.hasStreamUrl() } -> logPlaybackResolution("invalid_stream_url", source.id)
+                    videos.any {
+                        it.initialized && !it.hasStreamUrl()
+                    } -> logPlaybackResolution("invalid_stream_url", source.id)
                 }
                 HosterState.Ready(hoster.hosterName, videos, List(videos.size) { Video.State.QUEUE })
             } catch (e: CancellationException) {

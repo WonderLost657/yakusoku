@@ -302,7 +302,8 @@ class ScheduleScreenModelTest {
 
     @Test
     fun `schedule network failure sets error in state and retry triggers refresh`() = runTest {
-        coEvery { mockMetadataService.getAiringSchedule(any(), any(), any(), any()) } throws IOException("Network unreachable")
+        coEvery { mockMetadataService.getAiringSchedule(any(), any(), any(), any()) } throws
+            IOException("Network unreachable")
 
         val screenModel = createScreenModel()
         advanceUntilIdle()

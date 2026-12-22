@@ -23,9 +23,6 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.zIndex
-import eu.kanade.presentation.theme.CinematicContentTransforms
-import eu.kanade.presentation.theme.CinematicTokens
-import eu.kanade.presentation.theme.cinematicMotionEnabled
 import cafe.adriel.voyager.core.model.ScreenModel
 import cafe.adriel.voyager.core.model.ScreenModelStore
 import cafe.adriel.voyager.core.screen.Screen
@@ -36,6 +33,9 @@ import cafe.adriel.voyager.navigator.Navigator
 import cafe.adriel.voyager.transitions.ScreenTransitionContent
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.domain.ui.model.NavStyle
+import eu.kanade.presentation.theme.CinematicContentTransforms
+import eu.kanade.presentation.theme.CinematicTokens
+import eu.kanade.presentation.theme.cinematicMotionEnabled
 import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -94,10 +94,14 @@ fun DefaultNavigatorScreenTransition(
         transition = {
             val direction = if (navigator.lastEvent != StackEvent.Pop) 1 else -1
             val transform = if (motionEnabled) {
-                (fadeIn(CinematicTokens.screenEnterTween()) +
-                    slideInHorizontally(CinematicTokens.screenEnterTween()) { direction * (it / 20) }) togetherWith
-                    (fadeOut(CinematicTokens.screenExitTween()) +
-                        slideOutHorizontally(CinematicTokens.screenEnterTween()) { -direction * (it / 32) })
+                (
+                    fadeIn(CinematicTokens.screenEnterTween()) +
+                        slideInHorizontally(CinematicTokens.screenEnterTween()) { direction * (it / 20) }
+                    ) togetherWith
+                    (
+                        fadeOut(CinematicTokens.screenExitTween()) +
+                            slideOutHorizontally(CinematicTokens.screenEnterTween()) { -direction * (it / 32) }
+                        )
             } else {
                 EnterTransition.None togetherWith ExitTransition.None
             }

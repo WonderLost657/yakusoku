@@ -235,7 +235,10 @@ fun SearchGenreFilterRow(
     modifier: Modifier = Modifier,
 ) {
     val genres = remember {
-        listOf("All", "Action", "Romance", "Fantasy", "Sci-Fi", "Comedy", "Shonen", "Slice of Life", "Drama", "Mystery", "Supernatural")
+        listOf(
+            "All", "Action", "Romance", "Fantasy", "Sci-Fi", "Comedy", "Shonen", "Slice of Life", "Drama", "Mystery",
+            "Supernatural",
+        )
     }
 
     LazyRow(

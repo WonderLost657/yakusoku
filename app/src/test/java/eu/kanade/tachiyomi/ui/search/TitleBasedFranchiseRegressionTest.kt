@@ -19,8 +19,8 @@ package eu.kanade.tachiyomi.ui.search
 import eu.kanade.tachiyomi.animesource.model.SAnime
 import eu.kanade.tachiyomi.metadata.anilist.AnilistDateDto
 import eu.kanade.tachiyomi.metadata.anilist.AnilistMedia
-import eu.kanade.tachiyomi.ui.home.HomeMediaItem
 import eu.kanade.tachiyomi.ui.entries.anime.model.RelationshipType
+import eu.kanade.tachiyomi.ui.home.HomeMediaItem
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotEquals
@@ -71,16 +71,38 @@ class TitleBasedFranchiseRegressionTest {
 
     @Test
     fun `extracts base franchise titles correctly across common patterns`() {
-        assertEquals("Bleach", TitleBasedFranchiseEngine.extractBaseFranchiseTitle("Bleach: Thousand-Year Blood War Part 2"))
-        assertEquals("Ace of Diamond", TitleBasedFranchiseEngine.extractBaseFranchiseTitle("Ace of Diamond: Act II Second Season"))
-        assertEquals("Attack on Titan", TitleBasedFranchiseEngine.extractBaseFranchiseTitle("Attack on Titan Season 3 Part 2"))
-        assertEquals("Re:Zero", TitleBasedFranchiseEngine.extractBaseFranchiseTitle("Re:Zero - Starting Life in Another World - Season 2 Part 2"))
+        assertEquals(
+            "Bleach",
+            TitleBasedFranchiseEngine.extractBaseFranchiseTitle("Bleach: Thousand-Year Blood War Part 2"),
+        )
+        assertEquals(
+            "Ace of Diamond",
+            TitleBasedFranchiseEngine.extractBaseFranchiseTitle("Ace of Diamond: Act II Second Season"),
+        )
+        assertEquals(
+            "Attack on Titan",
+            TitleBasedFranchiseEngine.extractBaseFranchiseTitle("Attack on Titan Season 3 Part 2"),
+        )
+        assertEquals(
+            "Re:Zero",
+            TitleBasedFranchiseEngine
+                .extractBaseFranchiseTitle("Re:Zero - Starting Life in Another World - Season 2 Part 2"),
+        )
         assertEquals("Mob Psycho 100", TitleBasedFranchiseEngine.extractBaseFranchiseTitle("Mob Psycho 100 II"))
         assertEquals("86", TitleBasedFranchiseEngine.extractBaseFranchiseTitle("86 Part 2"))
         assertEquals("Tokyo 24th Ward", TitleBasedFranchiseEngine.extractBaseFranchiseTitle("Tokyo 24th Ward"))
-        assertEquals("Level 1 Demon Lord and One Room Hero", TitleBasedFranchiseEngine.extractBaseFranchiseTitle("Level 1 Demon Lord and One Room Hero"))
-        assertEquals("Shingeki no Kyojin", TitleBasedFranchiseEngine.extractBaseFranchiseTitle("Shingeki no Kyojin: The Final Season Part 3"))
-        assertEquals("Kimetsu no Yaiba", TitleBasedFranchiseEngine.extractBaseFranchiseTitle("Kimetsu no Yaiba: Yuukaku-hen"))
+        assertEquals(
+            "Level 1 Demon Lord and One Room Hero",
+            TitleBasedFranchiseEngine.extractBaseFranchiseTitle("Level 1 Demon Lord and One Room Hero"),
+        )
+        assertEquals(
+            "Shingeki no Kyojin",
+            TitleBasedFranchiseEngine.extractBaseFranchiseTitle("Shingeki no Kyojin: The Final Season Part 3"),
+        )
+        assertEquals(
+            "Kimetsu no Yaiba",
+            TitleBasedFranchiseEngine.extractBaseFranchiseTitle("Kimetsu no Yaiba: Yuukaku-hen"),
+        )
         assertEquals("Jujutsu Kaisen", TitleBasedFranchiseEngine.extractBaseFranchiseTitle("Jujutsu Kaisen 2nd Season"))
     }
 
@@ -148,7 +170,13 @@ class TitleBasedFranchiseRegressionTest {
         val s1 = media(101, "Ace of Diamond", year = 2013, episodes = 75)
         val s2 = media(102, "Ace of Diamond: Second Season", year = 2015, episodes = 51)
         val act2S1 = media(103, "Ace of Diamond Act II", year = 2019, episodes = 52)
-        val act2S2 = media(104, "Ace of Diamond Act II Second Season", year = 2024, episodes = 24, status = SAnime.UPCOMING)
+        val act2S2 = media(
+            104,
+            "Ace of Diamond Act II Second Season",
+            year = 2024,
+            episodes = 24,
+            status = SAnime.UPCOMING,
+        )
 
         val graph = TitleBasedFranchiseEngine.buildFranchiseGraph(
             seedAnilistId = s1.id,
@@ -305,16 +333,54 @@ class TitleBasedFranchiseRegressionTest {
 
     @Test
     fun `clusterFranchiseMedia isolates distinct franchises and clusters cross-language installments`() {
-        val slime1 = media(1001, "That Time I Got Reincarnated as a Slime", english = "That Time I Got Reincarnated as a Slime", romaji = "Tensei Shitara Slime Datta Ken", year = 2018)
-        val slime2 = media(1002, "That Time I Got Reincarnated as a Slime Season 2", english = "That Time I Got Reincarnated as a Slime Season 2", romaji = "Tensei Shitara Slime Datta Ken 2nd Season", year = 2021)
-        val slime4p3 = media(1003, "Tensei Shitara Slime Datta Ken 4th Season Part 3", english = "Tensei Shitara Slime Datta Ken 4th Season Part 3", romaji = "Tensei Shitara Slime Datta Ken 4th Season Part 3", year = 2025).copy(englishTitle = null)
+        val slime1 = media(
+            1001,
+            "That Time I Got Reincarnated as a Slime",
+            english = "That Time I Got Reincarnated as a Slime",
+            romaji = "Tensei Shitara Slime Datta Ken",
+            year = 2018,
+        )
+        val slime2 = media(
+            1002,
+            "That Time I Got Reincarnated as a Slime Season 2",
+            english = "That Time I Got Reincarnated as a Slime Season 2",
+            romaji =
+            "Tensei Shitara Slime Datta Ken 2nd Season",
+            year = 2021,
+        )
+        val slime4p3 = media(
+            1003,
+            "Tensei Shitara Slime Datta Ken 4th Season Part 3",
+            english = "Tensei Shitara Slime Datta Ken 4th Season Part 3",
+            romaji =
+            "Tensei Shitara Slime Datta Ken 4th Season Part 3",
+            year = 2025,
+        ).copy(englishTitle = null)
 
         val stone1 = media(2001, "Dr. STONE", english = "Dr. STONE", romaji = "Dr. STONE", year = 2019)
-        val stone2 = media(2002, "Dr. STONE: STONE WARS", english = "Dr. STONE: STONE WARS", romaji = "Dr. STONE: STONE WARS", year = 2021)
-        val stone3 = media(2003, "Dr. STONE New World", english = "Dr. STONE New World", romaji = "Dr. STONE: NEW WORLD", year = 2023)
+        val stone2 = media(
+            2002,
+            "Dr. STONE: STONE WARS",
+            english = "Dr. STONE: STONE WARS",
+            romaji = "Dr. STONE: STONE WARS",
+            year = 2021,
+        )
+        val stone3 = media(
+            2003,
+            "Dr. STONE New World",
+            english = "Dr. STONE New World",
+            romaji = "Dr. STONE: NEW WORLD",
+            year = 2023,
+        )
 
         val spy1 = media(3001, "SPY x FAMILY", english = "SPY x FAMILY", romaji = "SPY×FAMILY", year = 2022)
-        val spy4 = media(3002, "SPY×FAMILY Season 4", english = "SPY×FAMILY Season 4", romaji = "SPY×FAMILY Season 4", year = 2025).copy(englishTitle = null)
+        val spy4 = media(
+            3002,
+            "SPY×FAMILY Season 4",
+            english = "SPY×FAMILY Season 4",
+            romaji = "SPY×FAMILY Season 4",
+            year = 2025,
+        ).copy(englishTitle = null)
 
         val specialA = media(4001, "Special A", english = "Special A", romaji = "Special A", year = 2008)
 
@@ -335,17 +401,30 @@ class TitleBasedFranchiseRegressionTest {
         val titan1 = media(5001, "Attack on Titan", year = 2013)
         val titan2 = media(5002, "Attack on Titan Season 2", year = 2017)
         val titanOva = media(5003, "Attack on Titan: No Regrets", year = 2014, format = "OVA")
-        val titanSpecial = media(5004, "Attack on Titan Final Season THE FINAL CHAPTERS Special 1", year = 2023, format = "SPECIAL")
+        val titanSpecial = media(
+            5004,
+            "Attack on Titan Final Season THE FINAL CHAPTERS Special 1",
+            year = 2023,
+            format = "SPECIAL",
+        )
 
         val kaguya1 = media(6001, "Kaguya-sama: Love is War", year = 2019)
         val kaguya2 = media(6002, "Kaguya-sama: Love is War?", year = 2020)
-        val kaguyaMovie = media(6003, "Kaguya-sama: Love Is War -First Kiss That Never Ends-", year = 2022, format = "MOVIE")
+        val kaguyaMovie = media(
+            6003,
+            "Kaguya-sama: Love Is War -First Kiss That Never Ends-",
+            year = 2022,
+            format = "MOVIE",
+        )
 
         val jujutsu1 = media(7001, "JUJUTSU KAISEN", year = 2020)
         val jujutsu2 = media(7002, "JUJUTSU KAISEN 2nd Season", year = 2023)
         val jujutsuMovie = media(7003, "JUJUTSU KAISEN 0", year = 2021, format = "MOVIE")
 
-        val allMedia = listOf(titan1, titan2, titanOva, titanSpecial, kaguya1, kaguya2, kaguyaMovie, jujutsu1, jujutsu2, jujutsuMovie)
+        val allMedia = listOf(
+            titan1, titan2, titanOva, titanSpecial, kaguya1, kaguya2, kaguyaMovie, jujutsu1, jujutsu2,
+            jujutsuMovie,
+        )
 
         val forwardClusters = TitleBasedFranchiseEngine.clusterFranchiseMedia(allMedia)
         val reverseClusters = TitleBasedFranchiseEngine.clusterFranchiseMedia(allMedia.reversed())
@@ -369,7 +448,10 @@ class TitleBasedFranchiseRegressionTest {
             val primaryRows = rows.filter { it.seriesGroup != null }
             assertEquals(3, primaryRows.size)
             assertEquals(setOf("5001", "6001", "7001"), primaryRows.map { it.id }.toSet())
-            assertEquals(setOf("anilist_5001", "anilist_6001", "anilist_7001"), primaryRows.map { it.seriesGroup?.primaryEntryId }.toSet())
+            assertEquals(
+                setOf("anilist_5001", "anilist_6001", "anilist_7001"),
+                primaryRows.map { it.seriesGroup?.primaryEntryId }.toSet(),
+            )
 
             val standaloneRows = rows.filter { it.seriesGroup == null }
             assertEquals(4, standaloneRows.size)
@@ -380,23 +462,72 @@ class TitleBasedFranchiseRegressionTest {
             assertEquals(listOf(5001, 5002, 6001, 6002, 7001, 7002), allGroupedCanon.sorted())
 
             val titanRow = rows.single { it.id == "5001" }
-            assertEquals(listOf(5001, 5002), titanRow.seriesGroup?.installments?.map { requireNotNull(it.canonicalAnilistId) { "Titan installment null" } })
-            assertEquals(listOf(5003, 5004), titanRow.seriesGroup?.relatedMedia?.map { requireNotNull(it.canonicalAnilistId) { "Titan related null" } })
+            assertEquals(
+                listOf(5001, 5002),
+                titanRow
+                    .seriesGroup?.installments?.map {
+                        requireNotNull(
+                            it
+                                .canonicalAnilistId,
+                        ) { "Titan installment null" }
+                    },
+            )
+            assertEquals(
+                listOf(5003, 5004),
+                titanRow
+                    .seriesGroup?.relatedMedia?.map { requireNotNull(it.canonicalAnilistId) { "Titan related null" } },
+            )
 
             val kaguyaRow = rows.single { it.id == "6001" }
-            assertEquals(listOf(6001, 6002), kaguyaRow.seriesGroup?.installments?.map { requireNotNull(it.canonicalAnilistId) { "Kaguya installment null" } })
-            assertEquals(listOf(6003), kaguyaRow.seriesGroup?.relatedMedia?.map { requireNotNull(it.canonicalAnilistId) { "Kaguya related null" } })
+            assertEquals(
+                listOf(6001, 6002),
+                kaguyaRow
+                    .seriesGroup?.installments?.map {
+                        requireNotNull(
+                            it
+                                .canonicalAnilistId,
+                        ) { "Kaguya installment null" }
+                    },
+            )
+            assertEquals(
+                listOf(6003),
+                kaguyaRow
+                    .seriesGroup?.relatedMedia?.map { requireNotNull(it.canonicalAnilistId) { "Kaguya related null" } },
+            )
 
             val jujutsuRow = rows.single { it.id == "7001" }
-            assertEquals(listOf(7001, 7002), jujutsuRow.seriesGroup?.installments?.map { requireNotNull(it.canonicalAnilistId) { "Jujutsu installment null" } })
-            assertEquals(listOf(7003), jujutsuRow.seriesGroup?.relatedMedia?.map { requireNotNull(it.canonicalAnilistId) { "Jujutsu related null" } })
+            assertEquals(
+                listOf(7001, 7002),
+                jujutsuRow
+                    .seriesGroup?.installments?.map {
+                        requireNotNull(
+                            it
+                                .canonicalAnilistId,
+                        ) { "Jujutsu installment null" }
+                    },
+            )
+            assertEquals(
+                listOf(7003),
+                jujutsuRow
+                    .seriesGroup?.relatedMedia?.map {
+                        requireNotNull(
+                            it
+                                .canonicalAnilistId,
+                        ) { "Jujutsu related null" }
+                    },
+            )
         }
     }
 
     @Test
     fun `demon slayer and fruits basket handle same year releases and movies without duplicate rows`() {
         val demon1 = media(8001, "Demon Slayer: Kimetsu no Yaiba", year = 2019)
-        val demonMovie = media(8002, "Demon Slayer -Kimetsu no Yaiba- The Movie: Mugen Train", year = 2020, format = "MOVIE")
+        val demonMovie = media(
+            8002,
+            "Demon Slayer -Kimetsu no Yaiba- The Movie: Mugen Train",
+            year = 2020,
+            format = "MOVIE",
+        )
         val demon2 = media(8003, "Demon Slayer: Kimetsu no Yaiba Mugen Train Arc", year = 2021)
         val demon3 = media(8004, "Demon Slayer: Kimetsu no Yaiba Entertainment District Arc", year = 2021)
 
@@ -425,11 +556,47 @@ class TitleBasedFranchiseRegressionTest {
         assertEquals(setOf("8002", "9004"), standaloneRows.map { it.id }.toSet())
 
         val demonRow = rows.single { it.id == "8001" }
-        assertEquals(listOf(8001, 8003, 8004), demonRow.seriesGroup?.installments?.map { requireNotNull(it.canonicalAnilistId) { "Installment ${it.id} has null canonicalAnilistId" } })
-        assertEquals(listOf(8002), demonRow.seriesGroup?.relatedMedia?.map { requireNotNull(it.canonicalAnilistId) { "Related media ${it.id} has null canonicalAnilistId" } })
+        assertEquals(
+            listOf(8001, 8003, 8004),
+            demonRow
+                .seriesGroup?.installments?.map {
+                    requireNotNull(
+                        it
+                            .canonicalAnilistId,
+                    ) { "Installment ${it.id} has null canonicalAnilistId" }
+                },
+        )
+        assertEquals(
+            listOf(8002),
+            demonRow
+                .seriesGroup?.relatedMedia?.map {
+                    requireNotNull(
+                        it
+                            .canonicalAnilistId,
+                    ) { "Related media ${it.id} has null canonicalAnilistId" }
+                },
+        )
 
         val fruitsRow = rows.single { it.id == "9001" }
-        assertEquals(listOf(9001, 9002, 9003), fruitsRow.seriesGroup?.installments?.map { requireNotNull(it.canonicalAnilistId) { "Installment ${it.id} has null canonicalAnilistId" } })
-        assertEquals(listOf(9004), fruitsRow.seriesGroup?.relatedMedia?.map { requireNotNull(it.canonicalAnilistId) { "Related media ${it.id} has null canonicalAnilistId" } })
+        assertEquals(
+            listOf(9001, 9002, 9003),
+            fruitsRow
+                .seriesGroup?.installments?.map {
+                    requireNotNull(
+                        it
+                            .canonicalAnilistId,
+                    ) { "Installment ${it.id} has null canonicalAnilistId" }
+                },
+        )
+        assertEquals(
+            listOf(9004),
+            fruitsRow
+                .seriesGroup?.relatedMedia?.map {
+                    requireNotNull(
+                        it
+                            .canonicalAnilistId,
+                    ) { "Related media ${it.id} has null canonicalAnilistId" }
+                },
+        )
     }
 }

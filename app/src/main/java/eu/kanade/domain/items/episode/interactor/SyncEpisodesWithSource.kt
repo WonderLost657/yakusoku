@@ -157,10 +157,11 @@ class SyncEpisodesWithSource(
                     if (kId.isNotEmpty()) {
                         toAddEpisode = toAddEpisode.copy(
                             memo = JsonObject(
-                                toAddEpisode.memo + mapOf(
-                                    "yakusoku.kitsu_episode_id" to JsonPrimitive(kId),
-                                    "kitsu_episode_id" to JsonPrimitive(kId),
-                                ),
+                                toAddEpisode.memo +
+                                    mapOf(
+                                        "yakusoku.kitsu_episode_id" to JsonPrimitive(kId),
+                                        "kitsu_episode_id" to JsonPrimitive(kId),
+                                    ),
                             ),
                         )
                     }
@@ -190,15 +191,21 @@ class SyncEpisodesWithSource(
                     "Fading Red Conflict",
                     "Pure White Embrace",
                 )
-                val isDbContaminated = !isAquarianAnime && (
-                    dbEpisode.name in contaminatedAquarianTitles ||
-                        dbEpisode.previewUrl?.contains("/episodes/thumbnails/2089") == true ||
-                        dbEpisode.previewUrl?.contains("/episodes/thumbnails/2090") == true ||
-                        dbEpisode.memo["yakusoku.kitsu_episode_id"]?.jsonPrimitive?.contentOrNull?.toLongOrNull() in 20896L..20908L ||
-                        dbEpisode.memo["kitsu_episode_id"]?.jsonPrimitive?.contentOrNull?.toLongOrNull() in 20896L..20908L
-                )
+                val isDbContaminated = !isAquarianAnime &&
+                    (
+                        dbEpisode.name in contaminatedAquarianTitles ||
+                            dbEpisode.previewUrl?.contains("/episodes/thumbnails/2089") == true ||
+                            dbEpisode.previewUrl?.contains("/episodes/thumbnails/2090") == true ||
+                            dbEpisode.memo["yakusoku.kitsu_episode_id"]?.jsonPrimitive?.contentOrNull?.toLongOrNull() in
+                            20896L..20908L ||
+                            dbEpisode.memo["kitsu_episode_id"]?.jsonPrimitive?.contentOrNull?.toLongOrNull() in
+                            20896L..20908L
+                        )
 
-                if (isDbContaminated || dbEpisode.url != resolvedUrl || shouldUpdateDbEpisode.await(dbEpisode, episode)) {
+                if (isDbContaminated ||
+                    dbEpisode.url != resolvedUrl ||
+                    shouldUpdateDbEpisode.await(dbEpisode, episode)
+                ) {
                     val shouldRenameEpisode = downloadProvider.isEpisodeDirNameChanged(
                         dbEpisode,
                         episode,
@@ -227,12 +234,16 @@ class SyncEpisodesWithSource(
                     val mergedMemo = JsonObject(existingMemo + episode.memo)
                     val incomingKitsuId = if (episode.url.startsWith("kitsu:episode:")) {
                         episode.url.removePrefix("kitsu:episode:").trim()
-                    } else null
+                    } else {
+                        null
+                    }
 
                     val legacyDbKitsuId = if (dbEpisode.url.startsWith("kitsu:episode:")) {
                         val legacyId = dbEpisode.url.removePrefix("kitsu:episode:").trim()
                         if (isDbContaminated && legacyId.toLongOrNull() in 20896L..20908L) null else legacyId
-                    } else null
+                    } else {
+                        null
+                    }
 
                     val kitsuIdToStore = incomingKitsuId?.takeIf { it.isNotEmpty() }
                         ?: legacyDbKitsuId?.takeIf { it.isNotEmpty() }
@@ -241,10 +252,11 @@ class SyncEpisodesWithSource(
                         !mergedMemo.containsKey("yakusoku.kitsu_episode_id")
                     ) {
                         JsonObject(
-                            mergedMemo + mapOf(
-                                "yakusoku.kitsu_episode_id" to JsonPrimitive(kitsuIdToStore),
-                                "kitsu_episode_id" to JsonPrimitive(kitsuIdToStore),
-                            ),
+                            mergedMemo +
+                                mapOf(
+                                    "yakusoku.kitsu_episode_id" to JsonPrimitive(kitsuIdToStore),
+                                    "kitsu_episode_id" to JsonPrimitive(kitsuIdToStore),
+                                ),
                         )
                     } else {
                         mergedMemo
@@ -312,8 +324,9 @@ class SyncEpisodesWithSource(
         val deletedEpisodeNumberDateFetchMap = removedEpisodes.sortedByDescending { it.dateFetch }
             .associate { it.episodeNumber to it.dateFetch }
 
-        val markDuplicateAsRead = !isKitsuSync && libraryPreferences.markDuplicateSeenEpisodeAsSeen().get()
-            .contains(LibraryPreferences.MARK_DUPLICATE_EPISODE_SEEN_NEW)
+        val markDuplicateAsRead = !isKitsuSync &&
+            libraryPreferences.markDuplicateSeenEpisodeAsSeen().get()
+                .contains(LibraryPreferences.MARK_DUPLICATE_EPISODE_SEEN_NEW)
 
         // Date fetch is set in such a way that the upper ones will have bigger value than the lower ones
         // Sources MUST return the episodes from most to less recent, which is common.

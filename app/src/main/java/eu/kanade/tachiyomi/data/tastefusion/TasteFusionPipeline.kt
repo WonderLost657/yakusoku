@@ -105,10 +105,13 @@ class TasteFusionPipeline(
             playerPreferences?.preferredStreamLanguage()?.get(), playerPreferences?.preferredStreamQuality()?.get(),
             audioPreferences?.preferredAudioLanguages()?.get(), subtitlePreferences?.preferredSubLanguages()?.get(),
             TasteFusionSchema.ALGORITHM_VERSION, TasteFusionSchema.TAXONOMY_VERSION,
-        ) + recommendationPreferences?.dismissedAnimeIds()?.get().orEmpty().sorted()
-        return YtieContentRef.sha256(fields.joinToString("") { value ->
-            value?.toString()?.let { "${it.length}:$it" } ?: "-1:"
-        })
+        ) +
+            recommendationPreferences?.dismissedAnimeIds()?.get().orEmpty().sorted()
+        return YtieContentRef.sha256(
+            fields.joinToString("") { value ->
+                value?.toString()?.let { "${it.length}:$it" } ?: "-1:"
+            },
+        )
     }
 
     suspend fun runIncrementalUpdate(
@@ -138,11 +141,16 @@ class TasteFusionPipeline(
                 fbState?.document === feedbackRepository?.state?.value?.document &&
                 key == fingerprint(now, includeSpoilers)
             val previous = checkpoint
-            if (!forceRebuild && previous?.key == key && previous.generation == generation &&
-                previous.feedback.get() === fbState?.document && generation == tasteFusionRepository.inputGeneration
+            if (!forceRebuild &&
+                previous?.key == key &&
+                previous.generation == generation &&
+                previous.feedback.get() === fbState?.document &&
+                generation == tasteFusionRepository.inputGeneration
             ) {
                 return@withLock previous.report.copy(
-                    updated = false, skippedUnchanged = true, elapsedMs = (System.nanoTime() - started) / 1_000_000L,
+                    updated = false,
+                    skippedUnchanged = true,
+                    elapsedMs = (System.nanoTime() - started) / 1_000_000L,
                 )
             }
             checkpoint = null
@@ -170,7 +178,10 @@ class TasteFusionPipeline(
                 val coldStartRecords = buildColdStartRecords(libraryAnime)
                 val observed = activeEvidences.mapTo(HashSet()) { it.canonicalAnimeKey }
                 val charAnimeKeys = activeEvidences
-                    .filter { it.characterId != null || it.granularity == tachiyomi.domain.behavioursense.model.EvidenceGranularity.CHARACTER }
+                    .filter {
+                        it.characterId != null ||
+                            it.granularity == tachiyomi.domain.behavioursense.model.EvidenceGranularity.CHARACTER
+                    }
                     .mapTo(HashSet()) { it.canonicalAnimeKey }
                 val coldKeys = coldStartRecords.map { it.canonicalAnimeKey }.filterNot { it in observed }
                 val allProfiles = contentSenseRepository.getAnimeProfiles(coldKeys)
@@ -254,7 +265,8 @@ class TasteFusionPipeline(
                 val context = currentCoroutineContext()
                 val saved = tasteFusionRepository.saveProfile(profile, state) {
                     context.ensureActive()
-                    resetEpoch.get() == epochAtStart && generation == tasteFusionRepository.inputGeneration &&
+                    resetEpoch.get() == epochAtStart &&
+                        generation == tasteFusionRepository.inputGeneration &&
                         settingsCurrent()
                 }
                 if (saved) {
@@ -352,9 +364,11 @@ class TasteFusionPipeline(
         updateExplicitAndRebuild { cur, now ->
             deactivateFeatureRejections(featureId)
             cur.copy(
-                preferredFeatureIds = if (clearExplicit) cur.preferredFeatureIds - featureId else cur.preferredFeatureIds,
+                preferredFeatureIds =
+                if (clearExplicit) cur.preferredFeatureIds - featureId else cur.preferredFeatureIds,
                 dislikedFeatureIds = if (clearExplicit) cur.dislikedFeatureIds - featureId else cur.dislikedFeatureIds,
-                hardExcludedFeatureIds = if (clearExplicit) cur.hardExcludedFeatureIds - featureId else cur.hardExcludedFeatureIds,
+                hardExcludedFeatureIds =
+                if (clearExplicit) cur.hardExcludedFeatureIds - featureId else cur.hardExcludedFeatureIds,
                 confirmedInferredFeatureIds = cur.confirmedInferredFeatureIds - featureId,
                 rejectedInferredFeatures = cur.rejectedInferredFeatures - featureId,
                 updatedAtUtcMs = now,
@@ -454,7 +468,8 @@ class TasteFusionPipeline(
             tasteFusionRepository.saveExplicitPreferences(updated)
         }
         runIncrementalUpdate(forceRebuild = true)
-        tasteFusionRepository.getProfile() ?: TasteFusionProfile(explicitPreferences = tasteFusionRepository.getExplicitPreferences())
+        tasteFusionRepository.getProfile()
+            ?: TasteFusionProfile(explicitPreferences = tasteFusionRepository.getExplicitPreferences())
     }
 
     private fun enrichExplicitFromExistingRepos(

@@ -78,7 +78,9 @@ class YakusokuOnboardingGateTest {
                 addFactory<tachiyomi.domain.entries.anime.interactor.NetworkToLocalAnime> { mockk(relaxed = true) }
                 addFactory<tachiyomi.domain.source.anime.service.AnimeSourceManager> { mockk(relaxed = true) }
                 addFactory<eu.kanade.domain.recommendation.service.RecommendationPreferences> { mockk(relaxed = true) }
-                addFactory<tachiyomi.domain.library.service.LibraryPreferences> { tachiyomi.domain.library.service.LibraryPreferences(store) }
+                addFactory<tachiyomi.domain.library.service.LibraryPreferences> {
+                    tachiyomi.domain.library.service.LibraryPreferences(store)
+                }
             }
         })
     }
@@ -169,7 +171,9 @@ class YakusokuOnboardingGateTest {
         // Step 2: Mandatory Profile Name
         compose.onNodeWithText("Step 2 of 4").assertIsDisplayed()
         compose.onNodeWithText("Skip").assertDoesNotExist()
-        compose.onNodeWithText("Stored only on this device to label your profile and encrypted exports.").assertIsDisplayed()
+        compose.onNodeWithText(
+            "Stored only on this device to label your profile and encrypted exports.",
+        ).assertIsDisplayed()
         compose.onNodeWithText("Continue").assertIsNotEnabled()
 
         compose.onNodeWithText("Profile name").performTextInput("   ")

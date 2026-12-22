@@ -28,26 +28,28 @@ class KitsuMappingService(
     private val json: Json,
     private val baseUrl: String = "https://kitsu.io/api/edge",
     private val headers: Headers = Headers.headersOf(
-        "Accept", "application/vnd.api+json",
-        "User-Agent", "Yakusoku/1.0 (Android)",
+        "Accept",
+        "application/vnd.api+json",
+        "User-Agent",
+        "Yakusoku/1.0 (Android)",
     ),
 ) {
 
     // Verified cross-reference mappings (from Fribb anime-lists and official indices)
     private val anidbToKitsu = mutableMapOf<Long, Long>(
-        239L to 11L,      // Naruto
-        69L to 12L,       // One Piece
-        9541L to 7442L,   // Attack on Titan
+        239L to 11L, // Naruto
+        69L to 12L, // One Piece
+        9541L to 7442L, // Attack on Titan
         12252L to 12230L, // Violet Evergarden
-        7702L to 5646L,   // Steins;Gate
+        7702L to 5646L, // Steins;Gate
     )
 
     private val anilistToKitsu = mutableMapOf<Int, Long>(
-        20 to 11L,        // Naruto
-        21 to 12L,        // One Piece
-        16498 to 7442L,   // Attack on Titan
-        98444 to 12230L,  // Violet Evergarden
-        9253 to 5646L,    // Steins;Gate
+        20 to 11L, // Naruto
+        21 to 12L, // One Piece
+        16498 to 7442L, // Attack on Titan
+        98444 to 12230L, // Violet Evergarden
+        9253 to 5646L, // Steins;Gate
     )
 
     fun registerAnidbMapping(anidbId: Long, kitsuId: Long) {

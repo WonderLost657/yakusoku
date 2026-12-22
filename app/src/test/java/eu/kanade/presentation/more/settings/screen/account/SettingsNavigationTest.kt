@@ -3,15 +3,24 @@ package eu.kanade.presentation.more.settings.screen.account
 import android.app.Application
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.runtime.*
-import androidx.compose.ui.test.*
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import cafe.adriel.voyager.core.screen.Screen
 import cafe.adriel.voyager.navigator.Navigator
-import eu.kanade.presentation.more.settings.screen.*
+import eu.kanade.presentation.more.settings.screen.SettingsAppearanceScreen
+import eu.kanade.presentation.more.settings.screen.SettingsMainScreen
+import eu.kanade.presentation.more.settings.screen.SettingsSearchScreen
+import eu.kanade.presentation.more.settings.screen.SettingsSecurityScreen
+import eu.kanade.presentation.more.settings.screen.SettingsTrackingScreen
 import eu.kanade.presentation.more.settings.screen.about.AboutScreen
 import eu.kanade.tachiyomi.data.profile.LocalProfilePreferences
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -27,36 +36,60 @@ import uy.kohesive.injekt.api.addSingleton
 @Config(sdk = [28], application = Application::class)
 class SettingsNavigationTest {
     @get:Rule val compose = createComposeRule()
-    private object Root : Screen { @Composable override fun Content() {} }
+    private object Root : Screen {
+        @Composable override fun Content() {}
+    }
     private fun check(label: String, expected: Class<*>) {
         Injekt.addSingleton(LocalProfilePreferences(InMemoryPreferenceStore()))
         lateinit var navigator: Navigator
-        compose.setContent { MaterialTheme {
-            Navigator(Root) { nav ->
-                navigator = nav
-                if (nav.lastItem == Root) SettingsMainScreen.Content(false) else Text("Destination")
+        compose.setContent {
+            MaterialTheme {
+                Navigator(Root) { nav ->
+                    navigator = nav
+                    if (nav.lastItem == Root) SettingsMainScreen.Content(false) else Text("Destination")
+                }
             }
-        } }
+        }
         compose.onNodeWithText(label).performScrollTo().performClick()
-        compose.runOnIdle { assertTrue(expected.isInstance(navigator.lastItem)); assertEquals(2, navigator.items.size) }
+        compose.runOnIdle {
+            assertTrue(expected.isInstance(navigator.lastItem))
+            assertEquals(2, navigator.items.size)
+        }
     }
 
-    @Test fun animeTrackingOpensSettingsTrackingScreenRoute() = check("Anime tracking", SettingsTrackingScreen::class.java)
+    @Test fun animeTrackingOpensSettingsTrackingScreenRoute() = check(
+        "Anime tracking",
+        SettingsTrackingScreen::class.java,
+    )
+
     @Test fun profileCardOpensProfileTransferRoute() = check("Yakusoku Profile", ProfileTransferScreen::class.java)
-    @Test fun extensionsOpensExtensionHubRoute() = check("Extensions", eu.kanade.tachiyomi.ui.browse.anime.extension.ExtensionHubScreen::class.java)
+
+    @Test fun extensionsOpensExtensionHubRoute() = check(
+        "Extensions",
+        eu.kanade.tachiyomi.ui.browse.anime.extension.ExtensionHubScreen::class.java,
+    )
+
     @Test fun appearanceOpensExistingRoute() = check("Appearance", SettingsAppearanceScreen::class.java)
+
     @Test fun securityOpensExistingRoute() = check("Security and privacy", SettingsSecurityScreen::class.java)
+
     @Test fun aboutOpensExistingRoute() = check("About", AboutScreen::class.java)
+
     @Test fun searchIsAnExistingFunctionalRoute() {
         Injekt.addSingleton(LocalProfilePreferences(InMemoryPreferenceStore()))
         lateinit var navigator: Navigator
-        compose.setContent { MaterialTheme { Navigator(Root) { nav ->
-            navigator = nav
-            if (nav.lastItem == Root) SettingsMainScreen.Content(false) else Text("Destination")
-        } } }
+        compose.setContent {
+            MaterialTheme {
+                Navigator(Root) { nav ->
+                    navigator = nav
+                    if (nav.lastItem == Root) SettingsMainScreen.Content(false) else Text("Destination")
+                }
+            }
+        }
         compose.onNodeWithContentDescription("Search").performClick()
         compose.runOnIdle { assertTrue(navigator.lastItem is SettingsSearchScreen) }
     }
+
     @Test fun settingsScreenRendersCorrectSectionsAndNoLegacyMenus() {
         Injekt.addSingleton(LocalProfilePreferences(InMemoryPreferenceStore()))
         compose.setContent { MaterialTheme { Navigator(Root) { SettingsMainScreen.Content(false) } } }
@@ -77,6 +110,7 @@ class SettingsNavigationTest {
             compose.onNodeWithText(legacy, substring = true, ignoreCase = true).assertDoesNotExist()
         }
     }
+
     @Test fun localProfileCardRendersWithoutCloudSignInPrompt() {
         Injekt.addSingleton(LocalProfilePreferences(InMemoryPreferenceStore()))
         compose.setContent { MaterialTheme { Navigator(Root) { SettingsMainScreen.Content(false) } } }

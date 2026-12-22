@@ -117,7 +117,12 @@ fun BrowseSourceContent(
                             message = getErrorMessage(errorState),
                             onRetry = if (source is LocalMangaSource) onLocalSourceHelpClick else mangaList::refresh,
                             retryText = stringResource(
-                                if (source is LocalMangaSource) MR.strings.local_source_help_guide else MR.strings.action_retry,
+                                if (source is LocalMangaSource) {
+                                    MR.strings.local_source_help_guide
+                                } else {
+                                    MR.strings
+                                        .action_retry
+                                },
                             ),
                         )
                         if (source !is LocalMangaSource) {

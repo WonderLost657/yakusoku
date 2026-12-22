@@ -1,8 +1,18 @@
 package org.yakusoku.fixture.manga
 
-import eu.kanade.tachiyomi.source.model.*
+import eu.kanade.tachiyomi.source.model.Filter
+import eu.kanade.tachiyomi.source.model.FilterList
+import eu.kanade.tachiyomi.source.model.MangasPage
+import eu.kanade.tachiyomi.source.model.Page
+import eu.kanade.tachiyomi.source.model.SChapter
+import eu.kanade.tachiyomi.source.model.SManga
+import eu.kanade.tachiyomi.source.model.SMangaUpdate
 import eu.kanade.tachiyomi.source.online.HttpSource
-import okhttp3.*
+import okhttp3.Headers
+import okhttp3.OkHttpClient
+import okhttp3.Protocol
+import okhttp3.Request
+import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
 import okio.ByteString.Companion.decodeBase64
 
@@ -17,7 +27,8 @@ open class Catalogue : HttpSource() {
     override val client = OkHttpClient.Builder().addInterceptor { chain ->
         val request = chain.request()
         val bytes = if (request.url.encodedPath.endsWith(".png")) {
-            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=".decodeBase64()!!.toByteArray()
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+                .decodeBase64()!!.toByteArray()
         } else {
             request.url.encodedPath.toByteArray()
         }
@@ -31,11 +42,13 @@ open class Catalogue : HttpSource() {
     override fun latestUpdatesRequest(page: Int) = request("/${3 - page}")
     override fun searchMangaRequest(page: Int, query: String, filters: FilterList): Request {
         val selected = filters.firstOrNull()?.state == true
-        return request(when {
-            !("Orbit".contains(query, true)) -> "/0"
-            selected -> "/2"
-            else -> "/$page"
-        })
+        return request(
+            when {
+                !("Orbit".contains(query, true)) -> "/0"
+                selected -> "/2"
+                else -> "/$page"
+            },
+        )
     }
     private fun work(path: String) = SManga.create().apply {
         url = path

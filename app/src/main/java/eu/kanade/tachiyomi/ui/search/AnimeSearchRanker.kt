@@ -172,14 +172,28 @@ class AnimeSearchRanker {
         // 5. Strong Title-Token Match
         val canonicalTokenScore = computeTokenMatchScore(qTokens, canonicalTokens)
         if (canonicalTokenScore > 0.0) {
-            return ScoredCandidate(item, MatchTier.STRONG_TOKEN, item.title, canonicalTokenScore, formatScore, qualityScore)
+            return ScoredCandidate(
+                item,
+                MatchTier.STRONG_TOKEN,
+                item.title,
+                canonicalTokenScore,
+                formatScore,
+                qualityScore,
+            )
         }
 
         for (alt in altTitles) {
             val altTokens = tokenize(alt)
             val altTokenScore = computeTokenMatchScore(qTokens, altTokens)
             if (altTokenScore > 0.0) {
-                return ScoredCandidate(item, MatchTier.STRONG_TOKEN, alt, altTokenScore * 0.95, formatScore, qualityScore)
+                return ScoredCandidate(
+                    item,
+                    MatchTier.STRONG_TOKEN,
+                    alt,
+                    altTokenScore * 0.95,
+                    formatScore,
+                    qualityScore,
+                )
             }
         }
 
@@ -188,7 +202,14 @@ class AnimeSearchRanker {
             // Check full title similarity
             val titleSim = computeSimilarity(qCompact, canonicalCompact)
             if (titleSim >= 0.75) {
-                return ScoredCandidate(item, MatchTier.HIGH_CONFIDENCE_FUZZY, item.title, titleSim, formatScore, qualityScore)
+                return ScoredCandidate(
+                    item,
+                    MatchTier.HIGH_CONFIDENCE_FUZZY,
+                    item.title,
+                    titleSim,
+                    formatScore,
+                    qualityScore,
+                )
             }
 
             // Check single-token queries against individual title/alternate words
@@ -197,7 +218,14 @@ class AnimeSearchRanker {
                 for (targetToken in canonicalTokens) {
                     val sim = computeSimilarity(singleQuery, targetToken)
                     if (sim >= 0.80) {
-                        return ScoredCandidate(item, MatchTier.HIGH_CONFIDENCE_FUZZY, item.title, sim * 0.9, formatScore, qualityScore)
+                        return ScoredCandidate(
+                            item,
+                            MatchTier.HIGH_CONFIDENCE_FUZZY,
+                            item.title,
+                            sim * 0.9,
+                            formatScore,
+                            qualityScore,
+                        )
                     }
                 }
 
@@ -205,16 +233,37 @@ class AnimeSearchRanker {
                     for (targetToken in tokenize(alt)) {
                         val sim = computeSimilarity(singleQuery, targetToken)
                         if (sim >= 0.80) {
-                            return ScoredCandidate(item, MatchTier.HIGH_CONFIDENCE_FUZZY, alt, sim * 0.85, formatScore, qualityScore)
+                            return ScoredCandidate(
+                                item,
+                                MatchTier.HIGH_CONFIDENCE_FUZZY,
+                                alt,
+                                sim * 0.85,
+                                formatScore,
+                                qualityScore,
+                            )
                         }
                     }
                 }
             } else {
                 // Multi-word query with minor typos across tokens
-                val substantive = if (qTokens.any { it !in STOP_WORDS }) qTokens.filter { it !in STOP_WORDS } else qTokens
+                val substantive = if (qTokens.any {
+                        it !in STOP_WORDS
+                    }
+                ) {
+                    qTokens.filter { it !in STOP_WORDS }
+                } else {
+                    qTokens
+                }
                 val multiWordSim = computeMultiWordFuzzy(substantive, canonicalTokens)
                 if (multiWordSim >= 0.75) {
-                    return ScoredCandidate(item, MatchTier.HIGH_CONFIDENCE_FUZZY, item.title, multiWordSim, formatScore, qualityScore)
+                    return ScoredCandidate(
+                        item,
+                        MatchTier.HIGH_CONFIDENCE_FUZZY,
+                        item.title,
+                        multiWordSim,
+                        formatScore,
+                        qualityScore,
+                    )
                 }
             }
         }
@@ -343,8 +392,8 @@ class AnimeSearchRanker {
             for (j in 1..len2) {
                 val cost = if (s1[i - 1] == s2[j - 1]) 0 else 1
                 d[i][j] = minOf(
-                    d[i - 1][j] + 1,       // deletion
-                    d[i][j - 1] + 1,       // insertion
+                    d[i - 1][j] + 1, // deletion
+                    d[i][j - 1] + 1, // insertion
                     d[i - 1][j - 1] + cost, // substitution
                 )
                 // Transposition

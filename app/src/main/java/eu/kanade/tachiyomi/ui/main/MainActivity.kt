@@ -53,10 +53,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import eu.kanade.presentation.theme.CinematicPrimaryButton
-import eu.kanade.presentation.theme.CinematicTextButton
-import eu.kanade.presentation.theme.CinematicTokens
-import eu.kanade.presentation.theme.KineticDialogSurface
 import androidx.core.animation.doOnEnd
 import androidx.core.net.toUri
 import androidx.core.splashscreen.SplashScreen
@@ -70,14 +66,15 @@ import cafe.adriel.voyager.navigator.Navigator
 import cafe.adriel.voyager.navigator.NavigatorDisposeBehavior
 import cafe.adriel.voyager.navigator.currentOrThrow
 import eu.kanade.domain.base.BasePreferences
-import uy.kohesive.injekt.Injekt
-import uy.kohesive.injekt.api.get
 import eu.kanade.domain.source.anime.interactor.GetAnimeIncognitoState
 import eu.kanade.domain.source.manga.interactor.GetMangaIncognitoState
 import eu.kanade.presentation.components.AppStateBanners
 import eu.kanade.presentation.components.IncognitoModeBannerBackgroundColor
-
 import eu.kanade.presentation.more.settings.screen.data.RestoreBackupScreen
+import eu.kanade.presentation.theme.CinematicPrimaryButton
+import eu.kanade.presentation.theme.CinematicTextButton
+import eu.kanade.presentation.theme.CinematicTokens
+import eu.kanade.presentation.theme.KineticDialogSurface
 import eu.kanade.presentation.util.AssistContentScreen
 import eu.kanade.presentation.util.DefaultNavigatorScreenTransition
 import eu.kanade.tachiyomi.BuildConfig
@@ -89,7 +86,6 @@ import eu.kanade.tachiyomi.data.notification.NotificationReceiver
 import eu.kanade.tachiyomi.data.player.service.HttpServerService
 import eu.kanade.tachiyomi.data.updater.AppUpdateChecker
 import eu.kanade.tachiyomi.data.updater.RELEASE_URL
-
 import eu.kanade.tachiyomi.ui.base.activity.BaseActivity
 import eu.kanade.tachiyomi.ui.browse.anime.source.browse.BrowseAnimeSourceScreen
 import eu.kanade.tachiyomi.ui.browse.anime.source.globalsearch.GlobalAnimeSearchScreen
@@ -521,7 +517,10 @@ class MainActivity : BaseActivity() {
 
                     val screenType = intent.getStringExtra(INTENT_SEARCH_TYPE).orEmpty()
                         .ifBlank { "ANIME" }
-                        .let { type -> DeepLinkScreenType.entries.firstOrNull { it.name == type } ?: DeepLinkScreenType.ANIME }
+                        .let { type ->
+                            DeepLinkScreenType.entries.firstOrNull { it.name == type }
+                                ?: DeepLinkScreenType.ANIME
+                        }
 
                     when (screenType) {
                         DeepLinkScreenType.MANGA -> {
@@ -599,8 +598,6 @@ class MainActivity : BaseActivity() {
             outState.putLong(SAVED_STATE_EPISODE_KEY, it)
         }
     }
-
-
 
     companion object {
         const val INTENT_SEARCH = "eu.kanade.tachiyomi.SEARCH"

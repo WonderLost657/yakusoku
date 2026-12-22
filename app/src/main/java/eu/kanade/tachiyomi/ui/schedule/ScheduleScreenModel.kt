@@ -297,7 +297,9 @@ class ScheduleScreenModel(
                         try {
                             updateAnime?.await(AnimeUpdate(id = created.id, memo = updated.memo))
                         } catch (e: Exception) {
-                            logcat(LogPriority.ERROR, e) { "Failed to persist AniList ID for schedule item ${created.id}" }
+                            logcat(LogPriority.ERROR, e) {
+                                "Failed to persist AniList ID for schedule item ${created.id}"
+                            }
                         }
                         updated
                     } else {

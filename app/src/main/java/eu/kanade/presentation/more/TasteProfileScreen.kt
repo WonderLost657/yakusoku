@@ -60,9 +60,9 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
 import tachiyomi.domain.entries.anime.interactor.GetLibraryAnime
 import tachiyomi.domain.history.anime.interactor.GetAnimeHistory
-import tachiyomi.presentation.core.util.collectAsState as collectPrefAsState
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
+import tachiyomi.presentation.core.util.collectAsState as collectPrefAsState
 
 private data class TasteProfileSummary(
     val topGenres: List<Pair<String, Float>>,
@@ -207,7 +207,13 @@ object TasteProfileScreen : Screen {
                                         text = label,
                                         style = MaterialTheme.typography.labelMedium.copy(
                                             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                                            color = if (selected) CinematicTokens.OnAccent else CinematicTokens.TextSecondary,
+                                            color =
+                                            if (selected) {
+                                                CinematicTokens.OnAccent
+                                            } else {
+                                                CinematicTokens
+                                                    .TextSecondary
+                                            },
                                         ),
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
@@ -273,7 +279,11 @@ object TasteProfileScreen : Screen {
                                     ) {
                                         Text(
                                             text = genre,
-                                            style = MaterialTheme.typography.bodyMedium.copy(color = CinematicTokens.TextPrimary),
+                                            style =
+                                            MaterialTheme.typography.bodyMedium.copy(
+                                                color =
+                                                CinematicTokens.TextPrimary,
+                                            ),
                                         )
                                         Text(
                                             text = "${(fraction * 100).toInt()}%",
@@ -302,12 +312,15 @@ object TasteProfileScreen : Screen {
                             if (currentSummary.preferredFormats.isNotEmpty()) {
                                 Text(
                                     text = "Preferred formats: ${currentSummary.preferredFormats.joinToString(", ")}",
-                                    style = MaterialTheme.typography.bodyMedium.copy(color = CinematicTokens.TextSecondary),
+                                    style =
+                                    MaterialTheme.typography.bodyMedium.copy(color = CinematicTokens.TextSecondary),
                                     modifier = Modifier.padding(top = 4.dp),
                                 )
                             }
                             Text(
-                                text = "${currentSummary.completedCount} completed, ${currentSummary.libraryCount} in library, ${currentSummary.likedCount} liked",
+                                text =
+                                "${currentSummary.completedCount} completed, ${currentSummary.libraryCount} in " +
+                                    "library, ${currentSummary.likedCount} liked",
                                 style = MaterialTheme.typography.bodyMedium.copy(
                                     color = CinematicTokens.TextSecondary,
                                     fontFeatureSettings = "tnum",

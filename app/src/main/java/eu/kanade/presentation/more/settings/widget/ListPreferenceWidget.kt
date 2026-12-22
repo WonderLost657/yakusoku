@@ -107,7 +107,10 @@ fun <T> ListPreferenceWidget(
                         }
                     }
                     Spacer(Modifier.height(16.dp))
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.End) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.End,
+                    ) {
                         CinematicTextButton(
                             text = stringResource(MR.strings.action_cancel),
                             onClick = { isDialogShown = false },

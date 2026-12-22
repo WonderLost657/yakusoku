@@ -53,8 +53,8 @@ import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
-private const val SheetDurationMs = 260
-private val sheetAnimationSpec = tween<Float>(durationMillis = SheetDurationMs, easing = FastOutSlowInEasing)
+private const val SHEET_DURATION_MS = 260
+private val sheetAnimationSpec = tween<Float>(durationMillis = SHEET_DURATION_MS, easing = FastOutSlowInEasing)
 
 @Composable
 fun AdaptiveSheet(

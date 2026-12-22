@@ -7,9 +7,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
@@ -125,11 +125,15 @@ internal class SavedCatalogue : Screen() {
     @Composable
     override fun Content() {
         val navigator = LocalNavigator.currentOrThrow
-        val saved by remember { Injekt.get<SourcePreferences>().savedMangaCatalogue().changes() }.collectAsState(emptySet())
+        val saved by remember {
+            Injekt.get<SourcePreferences>().savedMangaCatalogue().changes()
+        }.collectAsState(emptySet())
         val sortedSaved = remember(saved) { saved.sortedBy { it.substringAfter(':') } }
         Scaffold(topBar = { AppBar(title = "Saved catalogue titles", navigateUp = { navigator.pop() }) }) { padding ->
             LazyColumn(Modifier.padding(padding).padding(horizontal = 16.dp)) {
-                item(key = "saved_header", contentType = "saved_header") { Text("Saved on this device · No reading source required") }
+                item(key = "saved_header", contentType = "saved_header") {
+                    Text("Saved on this device · No reading source required")
+                }
                 items(
                     items = sortedSaved,
                     key = { it },
@@ -202,7 +206,9 @@ internal class CatalogueDetails(private val id: Int) : Screen() {
         val saved by remember { bookmarks.changes() }.collectAsState(bookmarks.get())
         val installed by manager.installedExtensionsFlow.collectAsState()
         val ready by manager.isInitialized.collectAsState()
-        val disabled by remember { prefs.disabledMangaSources().changes() }.collectAsState(prefs.disabledMangaSources().get())
+        val disabled by remember {
+            prefs.disabledMangaSources().changes()
+        }.collectAsState(prefs.disabledMangaSources().get())
         val languages by remember { prefs.mangaLanguages().changes() }.collectAsState(prefs.mangaLanguages().get())
         val automatic by remember { prefs.autoSelectPreferredMangaSource().changes() }.collectAsState(false)
         val incognito by remember { Injekt.get<BasePreferences>().incognitoMode().changes() }.collectAsState(true)
@@ -277,7 +283,9 @@ internal class CatalogueDetails(private val id: Int) : Screen() {
                     message = if (candidates.isEmpty()) "Selected source unavailable" else "No unambiguous match"
                     for (source in candidates) {
                         try {
-                            val savedUrl = prefs.catalogueMangaProviderUrl(media.id, source.id).get().takeIf { it.isNotBlank() }
+                            val savedUrl = prefs.catalogueMangaProviderUrl(media.id, source.id).get().takeIf {
+                                it.isNotBlank()
+                            }
                             val outcome = withContext(Dispatchers.IO) {
                                 withTimeoutOrNull(15_000) { matchCatalogueWorkOutcome(media, source, savedUrl) }
                             }
@@ -285,7 +293,11 @@ internal class CatalogueDetails(private val id: Int) : Screen() {
                                 is CatalogueMatchResult.Matched -> {
                                     matched = source to outcome.manga
                                     matchedIsPersistedBound = outcome.usedBoundUrl
-                                    if (!incognito && savedUrl != null && outcome.manga.url.isNotBlank() && outcome.manga.url != savedUrl) {
+                                    if (!incognito &&
+                                        savedUrl != null &&
+                                        outcome.manga.url.isNotBlank() &&
+                                        outcome.manga.url != savedUrl
+                                    ) {
                                         prefs.catalogueMangaProviderUrl(media.id, source.id).set(outcome.manga.url)
                                     }
                                     manualCandidates = emptyList()
@@ -319,13 +331,17 @@ internal class CatalogueDetails(private val id: Int) : Screen() {
                         } catch (e: CancellationException) {
                             throw e
                         } catch (e: LinkageError) {
-                            logcat(LogPriority.ERROR, e) { "Catalogue source linkage error on ${source.name} (${source.id})" }
+                            logcat(LogPriority.ERROR, e) {
+                                "Catalogue source linkage error on ${source.name} (${source.id})"
+                            }
                             message = "${source.name} is incompatible with this app build. Switch source or retry."
                             if (choice != -1L) {
                                 manualSourceId = source.id
                             }
                         } catch (e: Exception) {
-                            logcat(LogPriority.WARN, e) { "Catalogue source lookup failed on ${source.name} (${source.id})" }
+                            logcat(LogPriority.WARN, e) {
+                                "Catalogue source lookup failed on ${source.name} (${source.id})"
+                            }
                             message = if (MangaSourceSearchQueries.isRateLimitOrBlockError(e)) {
                                 "${source.name} blocked the request. Switch source or retry."
                             } else {
@@ -384,7 +400,13 @@ internal class CatalogueDetails(private val id: Int) : Screen() {
                                 }
                             },
                             recoverStaleMatch = {
-                                (matchCatalogueWorkOutcome(media, source, boundUrl = null) as? CatalogueMatchResult.Matched)?.manga
+                                (
+                                    matchCatalogueWorkOutcome(
+                                        media,
+                                        source,
+                                        boundUrl = null,
+                                    ) as? CatalogueMatchResult.Matched
+                                    )?.manga
                             },
                         )
                     }
@@ -508,7 +530,9 @@ internal class CatalogueDetails(private val id: Int) : Screen() {
                     } ?: "https://anilist.co/manga/${media.id}"
                     runCatching {
                         val intent = shareUrl.toUri().toShareIntent(context, type = "text/plain")
-                        context.startActivity(Intent.createChooser(intent, context.stringResource(MR.strings.action_share)))
+                        context.startActivity(
+                            Intent.createChooser(intent, context.stringResource(MR.strings.action_share)),
+                        )
                     }.onFailure { context.toast(it.message) }
                 },
                 onRefresh = {
@@ -556,7 +580,13 @@ internal class CatalogueDetails(private val id: Int) : Screen() {
                         }
                     }
                     bookmarks.set(
-                        if (savedBookmark == null) saved + "${media.id}:${media.preferredTitle}" else saved - savedBookmark,
+                        if (savedBookmark ==
+                            null
+                        ) {
+                            saved + "${media.id}:${media.preferredTitle}"
+                        } else {
+                            saved - savedBookmark
+                        },
                     )
                 },
                 onTrackingClicked = {
@@ -634,7 +664,9 @@ internal class CatalogueDetails(private val id: Int) : Screen() {
                                     } catch (e: CancellationException) {
                                         throw e
                                     } catch (e: LinkageError) {
-                                        logcat(LogPriority.ERROR, e) { "Manual source search linkage error on ${source.name} (${source.id})" }
+                                        logcat(LogPriority.ERROR, e) {
+                                            "Manual source search linkage error on ${source.name} (${source.id})"
+                                        }
                                         manualCandidates = emptyList()
                                         manualSearchError = "${source.name} is incompatible with this app build."
                                     } catch (_: Exception) {

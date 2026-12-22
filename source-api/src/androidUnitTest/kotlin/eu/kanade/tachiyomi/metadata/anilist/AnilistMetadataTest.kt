@@ -146,7 +146,10 @@ class AnilistMetadataTest {
         assertEquals(SAnime.COMPLETED, media.status)
         assertEquals(366, media.episodes)
         assertEquals(2004, media.seasonYear)
-        assertEquals("https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx269-bleach.png", media.coverImageUrl)
+        assertEquals(
+            "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx269-bleach.png",
+            media.coverImageUrl,
+        )
         assertEquals("https://s4.anilist.co/file/anilistcdn/media/anime/banner/269.jpg", media.bannerImageUrl)
         assertTrue(media.genres.contains("Action"))
         assertTrue(media.synonyms.contains("The Substitute"))
@@ -225,7 +228,12 @@ class AnilistMetadataTest {
             coverImage = AnilistCoverImageDto(extraLarge = " ", large = "large.jpg", medium = "medium.jpg"),
         )
         assertEquals("large.jpg", media.toDomain().coverImageUrl)
-        assertEquals("medium.jpg", media.copy(coverImage = AnilistCoverImageDto(extraLarge = "", large = " ", medium = "medium.jpg")).toDomain().coverImageUrl)
+        assertEquals(
+            "medium.jpg",
+            media.copy(
+                coverImage = AnilistCoverImageDto(extraLarge = "", large = " ", medium = "medium.jpg"),
+            ).toDomain().coverImageUrl,
+        )
         assertNull(media.copy(coverImage = AnilistCoverImageDto(extraLarge = "", large = " ")).toDomain().coverImageUrl)
     }
 
@@ -722,7 +730,9 @@ class AnilistMetadataTest {
 
     @Test
     fun `partial catalog response cannot overwrite verified franchise details`() = runBlocking {
-        mockResponse("""{"data":{"Media":{"id":269,"title":{"english":"Bleach"},"format":"TV","relations":{"edges":[{"relationType":"SEQUEL","node":{"id":1544,"title":{"english":"Bleach sequel"},"format":"TV"}}]}}}}""")
+        mockResponse(
+            """{"data":{"Media":{"id":269,"title":{"english":"Bleach"},"format":"TV","relations":{"edges":[{"relationType":"SEQUEL","node":{"id":1544,"title":{"english":"Bleach sequel"},"format":"TV"}}]}}}}""",
+        )
         assertEquals(1, service.getAnimeById(269)!!.relations.size)
         mockResponse(BLEACH_SEARCH_JSON)
         service.getCuratedAnime()
@@ -853,7 +863,9 @@ class AnilistMetadataTest {
 
     @Test
     fun `searchManga and getMangaById keep separate cache from anime and block adult details`() = runBlocking {
-        mockResponse("""{"data":{"Page":{"media":[{"id":269,"type":"MANGA","format":"MANGA","countryOfOrigin":"JP","chapters":686,"isAdult":false,"title":{"english":"Bleach Manga"}}]}}}""")
+        mockResponse(
+            """{"data":{"Page":{"media":[{"id":269,"type":"MANGA","format":"MANGA","countryOfOrigin":"JP","chapters":686,"isAdult":false,"title":{"english":"Bleach Manga"}}]}}}""",
+        )
         val found = service.searchManga("Bleach")
         assertEquals(1, found.size)
         assertTrue(service.isMangaSearchCached("Bleach"))
@@ -861,7 +873,9 @@ class AnilistMetadataTest {
         // Anime cache must remain independent.
         assertFalse(service.isMediaCached(269))
 
-        mockResponse("""{"data":{"Media":{"id":8888,"type":"MANGA","isAdult":true,"title":{"english":"Adult Work"}}}}""")
+        mockResponse(
+            """{"data":{"Media":{"id":8888,"type":"MANGA","isAdult":true,"title":{"english":"Adult Work"}}}}""",
+        )
         assertNull(service.getMangaById(8888, includeAdult = false))
     }
 

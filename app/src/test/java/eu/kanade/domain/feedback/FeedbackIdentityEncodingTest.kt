@@ -1,10 +1,11 @@
 package eu.kanade.domain.feedback
 
-import java.security.MessageDigest
-import org.junit.jupiter.api.Assertions.*
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import tachiyomi.domain.entries.anime.model.Anime
 import tachiyomi.domain.items.episode.model.Episode
+import java.security.MessageDigest
 
 class FeedbackIdentityEncodingTest {
     @Test fun `optimized keys remain byte identical to persisted milestone thirty keys`() {

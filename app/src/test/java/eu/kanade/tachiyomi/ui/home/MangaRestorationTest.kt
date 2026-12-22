@@ -14,22 +14,11 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.unit.dp
-import eu.kanade.presentation.home.AnimeSpotlightCarousel
-import eu.kanade.presentation.theme.LocalFloatingPillPadding
-import eu.kanade.tachiyomi.metadata.anilist.AnilistMediaDto
-import eu.kanade.tachiyomi.metadata.anilist.AnilistTitleDto
-import eu.kanade.tachiyomi.metadata.anilist.toDomain
-import eu.kanade.tachiyomi.ui.discovery.manga.MangaCatalogRepository
-import eu.kanade.tachiyomi.ui.discovery.manga.MangaExplore
-import eu.kanade.tachiyomi.ui.discovery.manga.MangaExploreFeed
-import eu.kanade.tachiyomi.ui.discovery.manga.MangaExploreModel
-import io.mockk.coEvery
-import io.mockk.mockk
-import cafe.adriel.voyager.core.screen.Screen
-import cafe.adriel.voyager.navigator.Navigator
 import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
 import androidx.test.core.app.ApplicationProvider
 import app.cash.sqldelight.driver.android.AndroidSqliteDriver
+import cafe.adriel.voyager.core.screen.Screen
+import cafe.adriel.voyager.navigator.Navigator
 import cafe.adriel.voyager.navigator.tab.TabNavigator
 import data.History
 import data.Mangas
@@ -37,18 +26,33 @@ import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.domain.ui.MediaMode
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.domain.ui.model.NavStyle
+import eu.kanade.presentation.home.AnimeSpotlightCarousel
+import eu.kanade.presentation.theme.LocalFloatingPillPadding
 import eu.kanade.tachiyomi.data.backup.models.BackupChapter
 import eu.kanade.tachiyomi.data.backup.models.BackupManga
 import eu.kanade.tachiyomi.data.profile.LocalProfile
+import eu.kanade.tachiyomi.metadata.anilist.AnilistMediaDto
+import eu.kanade.tachiyomi.metadata.anilist.AnilistTitleDto
+import eu.kanade.tachiyomi.metadata.anilist.toDomain
 import eu.kanade.tachiyomi.source.model.FilterList
+import eu.kanade.tachiyomi.ui.discovery.manga.MangaCatalogRepository
+import eu.kanade.tachiyomi.ui.discovery.manga.MangaExplore
+import eu.kanade.tachiyomi.ui.discovery.manga.MangaExploreFeed
+import eu.kanade.tachiyomi.ui.discovery.manga.MangaExploreModel
 import eu.kanade.tachiyomi.ui.library.manga.MangaLibraryTab
 import eu.kanade.tachiyomi.ui.more.MoreTab
 import eu.kanade.tachiyomi.ui.reader.ReaderActivity
 import eu.kanade.tachiyomi.ui.reader.loader.DirectoryPageLoader
 import eu.kanade.tachiyomi.ui.search.SearchTab
+import io.mockk.coEvery
+import io.mockk.mockk
 import kotlinx.coroutines.runBlocking
 import mihon.data.repository.manga.MangaExtensionRepoRepositoryImpl
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -84,8 +88,10 @@ import java.util.Date
 @Config(sdk = [28], application = Application::class)
 class MangaRestorationTest {
     @get:Rule val compose = createComposeRule()
+
     @get:Rule val folder = TemporaryFolder()
     private val context get() = ApplicationProvider.getApplicationContext<Application>()
+
     @Test fun primaryTabsMapInBothDirectionsWithoutOpeningContent() {
         val preferences = UiPreferences(InMemoryPreferenceStore())
         lateinit var navigator: TabNavigator
@@ -108,7 +114,6 @@ class MangaRestorationTest {
             }
         }
     }
-
 
     @Test fun switchRestoresIndependentDestinationsAndPersistsMode() {
         val preferences = UiPreferences(InMemoryPreferenceStore())
@@ -146,7 +151,8 @@ class MangaRestorationTest {
         assertTrue(shell.contains("if (mode == MediaMode.MANGA) return@LaunchedEffect"))
         assertTrue(shell.contains("navigator.push(MangaScreen(it.mangaIdToOpen))"))
         assertTrue(ui.resolve("entries/manga/MangaScreen.kt").readText().contains("ReaderActivity.newIntent"))
-        val forbidden = Regex("\\b(?:YtieBehaviouralEngine|YtieEventRepository|AdaptiveSourceSelector|PlayerActivity)\\b")
+        val forbidden =
+            Regex("\\b(?:YtieBehaviouralEngine|YtieEventRepository|AdaptiveSourceSelector|PlayerActivity)\\b")
         ui.walkTopDown().filter { it.extension == "kt" }.forEach { file ->
             val path = file.relativeTo(ui).invariantSeparatorsPath
             if (path.startsWith("reader/") || "/manga/" in path || path == "home/MangaTabs.kt") {
@@ -200,27 +206,54 @@ class MangaRestorationTest {
         val guest = LocalProfile(null, "legacy", 0)
         val other = LocalProfile("other", "different", 1)
         fun open(profile: LocalProfile) = AndroidSqliteDriver(
-            Database.Schema, context, File(folder.root, profile.mangaDatabase).absolutePath,
+            Database.Schema,
+            context,
+            File(folder.root, profile.mangaDatabase).absolutePath,
             factory = FrameworkSQLiteOpenHelperFactory(),
         )
         fun handler(driver: AndroidSqliteDriver) = AndroidMangaDatabaseHandler(
             Database(
-                driver, historyAdapter = History.Adapter(DateColumnAdapter),
-                mangasAdapter = Mangas.Adapter(StringListColumnAdapter, MangaUpdateStrategyColumnAdapter, tachiyomi.data.MemoColumnAdapter),
+                driver,
+                historyAdapter = History.Adapter(DateColumnAdapter),
+                mangasAdapter = Mangas.Adapter(
+                    StringListColumnAdapter,
+                    MangaUpdateStrategyColumnAdapter,
+                    tachiyomi.data.MemoColumnAdapter,
+                ),
                 chaptersAdapter = data.Chapters.Adapter(tachiyomi.data.MemoColumnAdapter),
             ),
             driver,
         )
         open(guest).use { driver ->
-            driver.execute(null, """INSERT INTO mangas
+            driver.execute(
+                null,
+                """INSERT INTO mangas
                 (_id,source,url,title,status,favorite,initialized,viewer,chapter_flags,cover_last_modified,date_added)
-                VALUES (7,0,'Series','Series',0,1,1,0,0,0,1)""", 0)
-            driver.execute(null, """INSERT INTO chapters
+                VALUES (7,0,'Series','Series',0,1,1,0,0,0,1)""",
+                0,
+            )
+            driver.execute(
+                null,
+                """INSERT INTO chapters
                 (_id,manga_id,url,name,read,bookmark,last_page_read,chapter_number,source_order,date_fetch,date_upload)
-                VALUES (42,7,'Series/1','One',0,0,0,1,1,2,2)""", 0)
+                VALUES (42,7,'Series/1','One',0,0,0,1,1,2,2)""",
+                0,
+            )
             val db = handler(driver)
-            MangaExtensionRepoRepositoryImpl(db).insertRepo("https://fixture.invalid", "Fixture", null, "", "a".repeat(64))
-            ChapterRepositoryImpl(db).updateChapter(ChapterUpdate(42, lastPageRead = 5, memo = kotlinx.serialization.json.JsonObject(mapOf("page" to kotlinx.serialization.json.JsonPrimitive(7)))))
+            MangaExtensionRepoRepositoryImpl(
+                db,
+            ).insertRepo("https://fixture.invalid", "Fixture", null, "", "a".repeat(64))
+            ChapterRepositoryImpl(
+                db,
+            ).updateChapter(
+                ChapterUpdate(
+                    42,
+                    lastPageRead = 5,
+                    memo = kotlinx.serialization.json.JsonObject(
+                        mapOf("page" to kotlinx.serialization.json.JsonPrimitive(7)),
+                    ),
+                ),
+            )
             MangaHistoryRepositoryImpl(db).upsertMangaHistory(MangaHistoryUpdate(42, Date(1000), 300))
         }
         open(guest).use { driver ->
@@ -235,7 +268,11 @@ class MangaRestorationTest {
             assertEquals(42L, MangaUpdatesRepositoryImpl(db).awaitWithRead(false, 0, 10).single().chapterId)
         }
         val path = File(folder.root, guest.mangaDatabase).absolutePath
-        android.database.sqlite.SQLiteDatabase.openDatabase(path, null, android.database.sqlite.SQLiteDatabase.OPEN_READONLY).use {
+        android.database.sqlite.SQLiteDatabase.openDatabase(
+            path,
+            null,
+            android.database.sqlite.SQLiteDatabase.OPEN_READONLY,
+        ).use {
             assertTrue(it.isDatabaseIntegrityOk)
             it.rawQuery("PRAGMA foreign_key_check", null).use { rows -> assertEquals(0, rows.count) }
         }
@@ -250,37 +287,74 @@ class MangaRestorationTest {
 
     private fun verifyUpgrade(version: Int) {
         val file = File(folder.root, "legacy$version.db")
-        AndroidSqliteDriver(Database.Schema, context, file.absolutePath, factory = FrameworkSQLiteOpenHelperFactory()).use {
+        AndroidSqliteDriver(
+            Database.Schema,
+            context,
+            file.absolutePath,
+            factory = FrameworkSQLiteOpenHelperFactory(),
+        ).use {
             it.execute(null, "UPDATE mangas SET favorite = favorite", 0)
         }
         android.database.sqlite.SQLiteDatabase.openOrCreateDatabase(file, null).use { db ->
             if (version == 34) {
                 db.execSQL("DROP TABLE mangas_categories")
-                db.execSQL("CREATE TABLE mangas_categories(_id INTEGER PRIMARY KEY, manga_id INTEGER, category_id INTEGER)")
-                db.execSQL("CREATE TRIGGER insert_manga_category_update_version AFTER INSERT ON mangas_categories BEGIN SELECT 1; END")
+                db.execSQL(
+                    "CREATE TABLE mangas_categories(_id INTEGER PRIMARY KEY, manga_id INTEGER, category_id INTEGER)",
+                )
+                db.execSQL(
+                    "CREATE TRIGGER insert_manga_category_update_version AFTER INSERT ON mangas_categories BEGIN SELECT 1; END",
+                )
             }
             for (table in listOf("chapters", "mangas")) {
                 val ddl = db.rawQuery("SELECT sql FROM sqlite_master WHERE name = '$table'", null).use {
                     assertTrue(it.moveToFirst())
                     val sql = it.getString(0)
-                    if (version == 34) sql.replace("(CAST('{}' AS BLOB))", "'{}'") else sql.replace(",\\s*memo BLOB NOT NULL DEFAULT .*".toRegex(), if (table == "chapters") "," else "")
+                    if (version ==
+                        34
+                    ) {
+                        sql.replace("(CAST('{}' AS BLOB))", "'{}'")
+                    } else {
+                        sql.replace(
+                            ",\\s*memo BLOB NOT NULL DEFAULT .*".toRegex(),
+                            if (table ==
+                                "chapters"
+                            ) {
+                                ","
+                            } else {
+                                ""
+                            },
+                        )
+                    }
                 }
                 db.execSQL("DROP TABLE $table")
                 db.execSQL(ddl)
             }
-            db.execSQL("""INSERT INTO mangas
+            db.execSQL(
+                """INSERT INTO mangas
                 (_id,source,url,title,status,favorite,initialized,viewer,chapter_flags,cover_last_modified,date_added)
-                VALUES (1,0,'Series','Series',0,1,1,0,0,0,1)""")
-            db.execSQL("""INSERT INTO chapters
+                VALUES (1,0,'Series','Series',0,1,1,0,0,0,1)""",
+            )
+            db.execSQL(
+                """INSERT INTO chapters
                 (_id,manga_id,url,name,read,bookmark,last_page_read,chapter_number,source_order,date_fetch,date_upload)
-                VALUES (2,1,'Series/1','One',0,0,12,1,1,2,2)""")
+                VALUES (2,1,'Series/1','One',0,0,12,1,1,2,2)""",
+            )
             db.execSQL("INSERT INTO mangas_categories(_id,manga_id,category_id) VALUES (9,1,0)")
             db.version = version
         }
-        AndroidSqliteDriver(Database.Schema, context, file.absolutePath, factory = FrameworkSQLiteOpenHelperFactory()).use {
+        AndroidSqliteDriver(
+            Database.Schema,
+            context,
+            file.absolutePath,
+            factory = FrameworkSQLiteOpenHelperFactory(),
+        ).use {
             it.execute(null, "UPDATE mangas SET favorite = favorite", 0)
         }
-        android.database.sqlite.SQLiteDatabase.openDatabase(file.absolutePath, null, android.database.sqlite.SQLiteDatabase.OPEN_READONLY).use { db ->
+        android.database.sqlite.SQLiteDatabase.openDatabase(
+            file.absolutePath,
+            null,
+            android.database.sqlite.SQLiteDatabase.OPEN_READONLY,
+        ).use { db ->
             assertEquals(35, db.version)
             db.rawQuery("SELECT last_modified_at FROM mangas_categories WHERE _id=9 AND manga_id=1", null).use {
                 assertTrue(it.moveToFirst())
@@ -297,13 +371,19 @@ class MangaRestorationTest {
     }
 
     @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
-    @Test fun backupPreservesMemosAndReadingProgress() {
-        val memo = kotlinx.serialization.json.buildJsonObject { put("key", kotlinx.serialization.json.JsonPrimitive("本")) }
+    @Test
+    fun backupPreservesMemosAndReadingProgress() {
+        val memo = kotlinx.serialization.json.buildJsonObject {
+            put("key", kotlinx.serialization.json.JsonPrimitive("本"))
+        }
         val bytes = tachiyomi.data.MemoColumnAdapter.encode(memo)
         val chapter = BackupChapter("one", "One", lastPageRead = 12, memo = bytes)
         val manga = BackupManga(1, "series", chapters = listOf(chapter), memo = bytes)
         val codec = kotlinx.serialization.protobuf.ProtoBuf
-        val restored = codec.decodeFromByteArray(BackupManga.serializer(), codec.encodeToByteArray(BackupManga.serializer(), manga))
+        val restored = codec.decodeFromByteArray(
+            BackupManga.serializer(),
+            codec.encodeToByteArray(BackupManga.serializer(), manga),
+        )
         assertEquals(memo, restored.getMangaImpl().memo)
         assertEquals(memo, restored.chapters.single().toChapterImpl().memo)
         assertEquals(12L, restored.chapters.single().toChapterImpl().lastPageRead)
@@ -433,6 +513,7 @@ class MangaRestorationTest {
             CompositionLocalProvider(LocalFloatingPillPadding provides 80.dp) {
                 Navigator(object : Screen {
                     override val key = "manga_explore_parity_test"
+
                     @androidx.compose.runtime.Composable
                     override fun Content() = MangaExplore(
                         model = model,
@@ -459,7 +540,8 @@ class MangaRestorationTest {
             assertTrue(
                 "Unexpected stacked rail in FOR_YOU feed: $railTitle",
                 compose.onAllNodes(
-                    androidx.compose.ui.test.hasText(railTitle) and androidx.compose.ui.test.hasAnyAncestor(verticalFeed),
+                    androidx.compose.ui.test.hasText(railTitle) and
+                        androidx.compose.ui.test.hasAnyAncestor(verticalFeed),
                 ).fetchSemanticsNodes().isEmpty(),
             )
         }
@@ -534,7 +616,11 @@ class MangaRestorationTest {
         assertTrue(mangaTabsSrc.contains("NewEpisodesSection("))
         assertTrue(mangaTabsSrc.contains("\"Currently publishing\""))
         assertTrue(mangaTabsSrc.contains("navigator.push(MangaSearchTab())"))
-        assertTrue(mangaTabsSrc.contains("openSearch = { openFilters -> navigator.push(MangaSearchTab(openFiltersOnStart = openFilters)) }"))
+        assertTrue(
+            mangaTabsSrc.contains(
+                "openSearch = { openFilters -> navigator.push(MangaSearchTab(openFiltersOnStart = openFilters)) }",
+            ),
+        )
 
         // No redundant extra rails, extension-sourced shelves, or missing-extension prompts on Manga Home.
         assertFalse(mangaTabsSrc.contains("\"Trending on AniList\""))

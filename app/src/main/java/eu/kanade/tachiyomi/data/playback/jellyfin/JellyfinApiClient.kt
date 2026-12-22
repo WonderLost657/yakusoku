@@ -26,7 +26,10 @@ class JellyfinApiClient(
 
     private fun buildAuthHeader(token: String? = null): Headers {
         val builder = Headers.Builder()
-            .add("X-Emby-Authorization", "MediaBrowser Client=\"Yakusoku\", Device=\"Android\", DeviceId=\"YakusokuApp\", Version=\"1.0.0\"")
+            .add(
+                "X-Emby-Authorization",
+                "MediaBrowser Client=\"Yakusoku\", Device=\"Android\", DeviceId=\"YakusokuApp\", Version=\"1.0.0\"",
+            )
         if (!token.isNullOrBlank()) {
             builder.add("X-Emby-Token", token)
         }
@@ -48,10 +51,14 @@ class JellyfinApiClient(
             try {
                 client.newCall(request).execute().use { response ->
                     if (response.code == 401 || response.code == 403) {
-                        throw PlaybackAuthException("Jellyfin authentication rejected (HTTP ${response.code}). Token expired or credentials invalid.")
+                        throw PlaybackAuthException(
+                            "Jellyfin authentication rejected (HTTP ${response.code}). Token expired or credentials invalid.",
+                        )
                     }
                     if (!response.isSuccessful) {
-                        throw PlaybackException("Jellyfin request failed with HTTP ${response.code}: ${response.message}")
+                        throw PlaybackException(
+                            "Jellyfin request failed with HTTP ${response.code}: ${response.message}",
+                        )
                     }
                     val raw = response.body.string()
                     parse(raw)
@@ -62,7 +69,10 @@ class JellyfinApiClient(
                     is UnknownHostException,
                     is ConnectException,
                     is SocketTimeoutException,
-                    -> throw PlaybackConnectionException("Unable to reach Jellyfin server at $serverUrl: ${e.message}", e)
+                    -> throw PlaybackConnectionException(
+                        "Unable to reach Jellyfin server at $serverUrl: ${e.message}",
+                        e,
+                    )
                     else -> throw PlaybackException(e.message ?: "Jellyfin request failed", e)
                 }
             }

@@ -17,7 +17,10 @@ class AnimeKeyer(
 ) : Keyer<DomainAnime> {
     override fun key(data: DomainAnime, options: Options): String {
         return when {
-            options.useBackground && data.hasCustomBackground(backgroundCache) -> "anime-background;${data.id};${data.backgroundLastModified}"
+            options.useBackground &&
+                data.hasCustomBackground(
+                    backgroundCache,
+                ) -> "anime-background;${data.id};${data.backgroundLastModified}"
             options.useBackground -> "anime-background;${data.backgroundUrl};${data.backgroundLastModified}"
             data.hasCustomCover(coverCache) -> "anime;${data.id};${data.coverLastModified}"
             else -> "anime;${data.thumbnailUrl};${data.coverLastModified}"

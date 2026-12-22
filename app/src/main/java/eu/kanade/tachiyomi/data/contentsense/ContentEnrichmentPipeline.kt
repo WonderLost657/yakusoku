@@ -196,7 +196,8 @@ class ContentEnrichmentPipeline(
             var identity = ContentIdentityResolver.resolveLocalAnimeIdentity(anime, now)
             val existingProfile = contentSenseRepository.getAnimeProfile(identity.canonicalAnimeKey)
 
-            if (!forceRefresh && existingProfile != null &&
+            if (!forceRefresh &&
+                existingProfile != null &&
                 existingProfile.taxonomyVersion == ContentTaxonomySchema.TAXONOMY_VERSION &&
                 (now - existingProfile.lastRefreshedUtcMs) < cacheTtlMs
             ) {
@@ -216,7 +217,13 @@ class ContentEnrichmentPipeline(
                     }
                     when (searchRes) {
                         is RemoteCallResult.Success -> {
-                            when (val resolved = ContentIdentityResolver.resolveWithAnilistCandidates(anime, searchRes.value, now)) {
+                            when (
+                                val resolved = ContentIdentityResolver.resolveWithAnilistCandidates(
+                                    anime,
+                                    searchRes.value,
+                                    now,
+                                )
+                            ) {
                                 is IdentityResolutionResult.Confirmed -> identity = resolved.identity
                                 is IdentityResolutionResult.Uncertain -> identity = resolved.fallbackIdentity
                                 is IdentityResolutionResult.Unresolved -> identity = resolved.fallbackIdentity
@@ -233,7 +240,11 @@ class ContentEnrichmentPipeline(
                 // Step B: Fetch rich AniList details if AniList ID is confirmed
                 val confirmedAlId = identity.anilistId
                 if (confirmedAlId != null && !hitRateLimit) {
-                    when (val detailsRes = runWithRateLimitAndRetry { anilistMetadataService.getContentSenseDetailsById(confirmedAlId) }) {
+                    when (
+                        val detailsRes = runWithRateLimitAndRetry {
+                            anilistMetadataService.getContentSenseDetailsById(confirmedAlId)
+                        }
+                    ) {
                         is RemoteCallResult.Success -> anilistDetails = detailsRes.value
                         is RemoteCallResult.RateLimited -> {
                             hitRateLimit = true
@@ -245,7 +256,8 @@ class ContentEnrichmentPipeline(
 
                 // Step C: Fetch AniZip episode-level metadata (only with confirmed AniList ID)
                 if (confirmedAlId != null && !hitRateLimit) {
-                    val zipRes = runWithRateLimitAndRetry { aniZipEpisodeService.getEpisodesForAnilistId(confirmedAlId) }
+                    val zipRes =
+                        runWithRateLimitAndRetry { aniZipEpisodeService.getEpisodesForAnilistId(confirmedAlId) }
                     if (zipRes is RemoteCallResult.Success) {
                         aniZipData = zipRes.value
                         val mappings = aniZipData?.mappings
@@ -281,7 +293,8 @@ class ContentEnrichmentPipeline(
                 return EnrichOutcome.ENRICHED
             }
 
-            val localEpisodes = runCatching { episodeRepository.getEpisodeByAnimeId(anime.id) }.getOrDefault(emptyList())
+            val localEpisodes =
+                runCatching { episodeRepository.getEpisodeByAnimeId(anime.id) }.getOrDefault(emptyList())
             val hierarchical = assembleHierarchicalContent(
                 anime = anime,
                 localEpisodes = localEpisodes,
@@ -427,7 +440,13 @@ class ContentEnrichmentPipeline(
                 isFiller = ep.fillermark,
                 features = epFeatures,
                 originKind = if (zipMatch != null) MetadataOriginKind.PROVIDER_TEXTUAL else MetadataOriginKind.UNKNOWN,
-                confidence = if (!epSummary.isNullOrBlank()) 0.78f else if (!epTitle.isNullOrBlank()) 0.45f else 0.10f,
+                confidence = if (!epSummary.isNullOrBlank()) {
+                    0.78f
+                } else if (!epTitle.isNullOrBlank()) {
+                    0.45f
+                } else {
+                    0.10f
+                },
                 refreshedAtUtcMs = nowUtc,
             )
         }
@@ -469,7 +488,9 @@ class ContentEnrichmentPipeline(
             canonicalAnimeKey = animeKey,
             identity = identity.copy(
                 malId = identity.malId ?: anilistDetails?.idMal,
-                matchConfidence = if (anilistDetails != null && identity.matchConfidence == IdentityMatchConfidence.UNRESOLVED) {
+                matchConfidence = if (anilistDetails != null &&
+                    identity.matchConfidence == IdentityMatchConfidence.UNRESOLVED
+                ) {
                     IdentityMatchConfidence.CONFIRMED_ID
                 } else {
                     identity.matchConfidence

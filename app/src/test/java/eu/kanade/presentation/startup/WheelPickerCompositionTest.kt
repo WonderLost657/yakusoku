@@ -18,10 +18,13 @@ import tachiyomi.presentation.core.components.WheelNumberPicker
 @Config(sdk = [28], application = Application::class)
 class WheelPickerCompositionTest {
     @get:Rule val compose = createComposeRule()
+
     @Test fun emptyItemsNeverEmitFabricatedSelection() {
         val selected = mutableListOf<Int>()
         compose.setContent {
-            MaterialTheme { WheelNumberPicker(items = persistentListOf<Number>(), onSelectionChanged = { selected.add(it) }) }
+            MaterialTheme {
+                WheelNumberPicker(items = persistentListOf<Number>(), onSelectionChanged = { selected.add(it) })
+            }
         }
         compose.waitForIdle()
         assertTrue(selected.isEmpty())

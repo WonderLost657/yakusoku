@@ -3,12 +3,12 @@ package mihon.domain.source.interactor
 import eu.kanade.domain.entries.anime.interactor.SyncSeasonsWithSource
 import eu.kanade.domain.items.episode.interactor.SyncEpisodesWithSource
 import eu.kanade.tachiyomi.animesource.AnimeSource
-import eu.kanade.tachiyomi.animesource.online.AnimeHttpSource
 import eu.kanade.tachiyomi.animesource.model.AnimeUpdateStrategy
 import eu.kanade.tachiyomi.animesource.model.FetchType
 import eu.kanade.tachiyomi.animesource.model.Hoster
 import eu.kanade.tachiyomi.animesource.model.SAnime
 import eu.kanade.tachiyomi.animesource.model.SEpisode
+import eu.kanade.tachiyomi.animesource.online.AnimeHttpSource
 import eu.kanade.tachiyomi.data.cache.AnimeBackgroundCache
 import eu.kanade.tachiyomi.data.cache.AnimeCoverCache
 import eu.kanade.tachiyomi.data.download.anime.AnimeDownloadManager
@@ -24,6 +24,7 @@ import io.mockk.mockk
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonObject
+import okhttp3.Headers
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
@@ -33,7 +34,6 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import okhttp3.Headers
 import tachiyomi.core.common.preference.InMemoryPreferenceStore
 import tachiyomi.domain.entries.anime.model.Anime
 import tachiyomi.domain.entries.anime.model.AnimeUpdate
@@ -49,7 +49,7 @@ import java.io.IOException
 
 class EpisodeDiscoveryIndependenceTest {
 
-    private val TEST_SOURCE_ID = 1571236147208399860L
+    private val testSourceId = 1571236147208399860L
 
     private lateinit var animeRepository: AnimeRepository
     private lateinit var episodeRepository: EpisodeRepository
@@ -117,7 +117,7 @@ class EpisodeDiscoveryIndependenceTest {
         initialized: Boolean = false,
     ): Anime = Anime(
         id = id,
-        source = TEST_SOURCE_ID,
+        source = testSourceId,
         favorite = false,
         lastUpdate = 0L,
         nextUpdate = 0L,
@@ -192,7 +192,8 @@ class EpisodeDiscoveryIndependenceTest {
 
         val mockSource = mockk<AnimeSource>()
         coEvery { mockSource.getAnimeDetails(any()) } returns remoteAnime
-        coEvery { mockSource.getEpisodeList(any()) } throws IOException("DNS resolution failed: play.anidb.app unreachable")
+        coEvery { mockSource.getEpisodeList(any()) } throws
+            IOException("DNS resolution failed: play.anidb.app unreachable")
 
         var savedUpdate: AnimeUpdate? = null
         coEvery { animeRepository.updateAnime(any()) } answers {
@@ -256,8 +257,16 @@ class EpisodeDiscoveryIndependenceTest {
     fun `A valid catalog episode response produces visible episodes`() = runBlocking {
         val anime = createDomainAnime(initialized = true)
         val sEpisodes = listOf(
-            SEpisode.create().apply { url = "ep-1"; name = "Episode 1"; episode_number = 1f },
-            SEpisode.create().apply { url = "ep-2"; name = "Episode 2"; episode_number = 2f },
+            SEpisode.create().apply {
+                url = "ep-1"
+                name = "Episode 1"
+                episode_number = 1f
+            },
+            SEpisode.create().apply {
+                url = "ep-2"
+                name = "Episode 2"
+                episode_number = 2f
+            },
         )
         val domainEpisodes = listOf(
             createDomainEpisode(id = 1L, number = 1.0, name = "Episode 1"),

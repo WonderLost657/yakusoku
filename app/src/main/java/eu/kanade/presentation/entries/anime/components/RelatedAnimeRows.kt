@@ -53,43 +53,43 @@ fun RelatedAnimeRows(
 ) {
     if (relations.isEmpty()) return
 
-        val relatedAnimes = relations.flatMap { it.anime }.distinctBy { it.id }
-        LazyRow(
-            contentPadding = PaddingValues(horizontal = CinematicTokens.OuterMarginPhone),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            items(relatedAnimes, key = { it.id }) { anime ->
-                Column(
+    val relatedAnimes = relations.flatMap { it.anime }.distinctBy { it.id }
+    LazyRow(
+        contentPadding = PaddingValues(horizontal = CinematicTokens.OuterMarginPhone),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        items(relatedAnimes, key = { it.id }) { anime ->
+            Column(
+                modifier = Modifier
+                    .width(108.dp)
+                    .clickable { onRelatedClick(anime) },
+            ) {
+                Box(
                     modifier = Modifier
-                        .width(108.dp)
-                        .clickable { onRelatedClick(anime) },
+                        .fillMaxWidth()
+                        .aspectRatio(CinematicTokens.PosterAspectRatio)
+                        .clip(CinematicTokens.ShapePoster)
+                        .border(1.dp, CinematicTokens.Divider, CinematicTokens.ShapePoster)
+                        .background(CinematicTokens.Surface),
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .aspectRatio(CinematicTokens.PosterAspectRatio)
-                            .clip(CinematicTokens.ShapePoster)
-                            .border(1.dp, CinematicTokens.Divider, CinematicTokens.ShapePoster)
-                            .background(CinematicTokens.Surface),
-                    ) {
-                        coil3.compose.AsyncImage(
-                            model = anime.asAnimeCover(),
-                            contentDescription = anime.title,
-                            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize(),
-                        )
-                    }
-                    Text(
-                        text = anime.title,
-                        style = CinematicTokens.LabelMediumStyle,
-                        color = CinematicTokens.TextPrimary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(top = 6.dp),
+                    coil3.compose.AsyncImage(
+                        model = anime.asAnimeCover(),
+                        contentDescription = anime.title,
+                        contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
                     )
                 }
+                Text(
+                    text = anime.title,
+                    style = CinematicTokens.LabelMediumStyle,
+                    color = CinematicTokens.TextPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 6.dp),
+                )
             }
         }
+    }
 }
 
 @Composable

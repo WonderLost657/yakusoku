@@ -19,11 +19,14 @@ package eu.kanade.tachiyomi.ui.home
 import android.content.Context
 import android.content.Intent
 import cafe.adriel.voyager.navigator.Navigator
-import eu.kanade.tachiyomi.animesource.online.AnimeHttpSource
+import eu.kanade.domain.recommendation.service.RecommendationPreferences
 import eu.kanade.tachiyomi.animesource.model.AnimesPage
 import eu.kanade.tachiyomi.animesource.model.SAnime
+import eu.kanade.tachiyomi.animesource.online.AnimeHttpSource
 import eu.kanade.tachiyomi.metadata.anilist.AnilistMedia
+import eu.kanade.tachiyomi.metadata.anilist.AnilistMediaDto
 import eu.kanade.tachiyomi.metadata.anilist.AnilistMetadataService
+import eu.kanade.tachiyomi.metadata.anilist.toDomain
 import eu.kanade.tachiyomi.ui.entries.anime.AnimeScreen
 import eu.kanade.tachiyomi.ui.player.PlayerActivity
 import eu.kanade.tachiyomi.ui.search.SearchTab
@@ -35,13 +38,6 @@ import io.mockk.mockkObject
 import io.mockk.slot
 import io.mockk.unmockkObject
 import io.mockk.verify
-import eu.kanade.domain.recommendation.service.RecommendationPreferences
-import tachiyomi.core.common.preference.Preference
-import uy.kohesive.injekt.Injekt
-import uy.kohesive.injekt.api.addSingleton
-import kotlinx.serialization.json.*
-import eu.kanade.tachiyomi.metadata.anilist.AnilistMediaDto
-import eu.kanade.tachiyomi.metadata.anilist.toDomain
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancelChildren
@@ -51,6 +47,10 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.decodeFromJsonElement
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -59,6 +59,7 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import tachiyomi.core.common.preference.Preference
 import tachiyomi.domain.entries.anime.interactor.GetLibraryAnime
 import tachiyomi.domain.entries.anime.interactor.NetworkToLocalAnime
 import tachiyomi.domain.entries.anime.model.Anime
@@ -69,6 +70,8 @@ import tachiyomi.domain.items.episode.interactor.GetEpisode
 import tachiyomi.domain.items.episode.model.Episode
 import tachiyomi.domain.library.anime.LibraryAnime
 import tachiyomi.domain.source.anime.service.AnimeSourceManager
+import uy.kohesive.injekt.Injekt
+import uy.kohesive.injekt.api.addSingleton
 import java.io.IOException
 import java.util.Date
 
@@ -152,8 +155,14 @@ class HomeScreenModelTest {
     @BeforeEach
     fun setUp() {
         Dispatchers.setMain(testDispatcher)
-        uy.kohesive.injekt.Injekt.addSingleton<eu.kanade.tachiyomi.metadata.anilist.AnilistMetadataService>(mockMetadataService)
-        uy.kohesive.injekt.Injekt.addSingleton<tachiyomi.domain.source.anime.service.AnimeSourceManager>(mockSourceManager)
+        uy.kohesive.injekt.Injekt.addSingleton<
+            eu.kanade.tachiyomi.metadata.anilist
+                .AnilistMetadataService,
+            >(mockMetadataService)
+        uy.kohesive.injekt.Injekt.addSingleton<
+            tachiyomi.domain.source.anime.service
+                .AnimeSourceManager,
+            >(mockSourceManager)
         eu.kanade.tachiyomi.ui.discovery.CandidateCatalogRepository.SHARED_INSTANCE.clear()
         every { mockContext.packageName } returns "eu.kanade.tachiyomi"
         every { mockGetAnimeHistory.subscribe("") } returns flowOf(emptyList())
@@ -163,7 +172,10 @@ class HomeScreenModelTest {
         every { mockSourceManager.getOnlineSources() } returns listOf(mockOnlineSource)
         every { mockSourceManager.get(any()) } returns mockOnlineSource
         every { mockMetadataService.clearCache() } returns Unit
-        coEvery { mockOnlineSource.getPopularAnime(any()) } throws RuntimeException("Online source offline in fallback tests")
+        coEvery {
+            mockOnlineSource
+                .getPopularAnime(any())
+        } throws RuntimeException("Online source offline in fallback tests")
         coEvery { mockOnlineSource.getLatestUpdates(any()) } returns AnimesPage(emptyList(), false)
 
         every { mockRecommendationPreferences.dismissedAnimeIds() } returns mockDismissedPreference
@@ -664,49 +676,50 @@ class HomeScreenModelTest {
     }
 
     @Test
-    fun `M7C-01 pull-to-refresh clears cache, sets isRefreshing, reloads Home data and recomputes recommendations`() = runTest {
-        val sFeatured = SAnime.create().apply {
-            title = "Refreshed Hero"
-            url = "1000009999"
-            status = SAnime.ONGOING
+    fun `M7C-01 pull-to-refresh clears cache, sets isRefreshing, reloads Home data and recomputes recommendations`() =
+        runTest {
+            val sFeatured = SAnime.create().apply {
+                title = "Refreshed Hero"
+                url = "1000009999"
+                status = SAnime.ONGOING
+            }
+            val sPopular = SAnime.create().apply {
+                title = "Refreshed Popular"
+                url = "1000008888"
+                status = SAnime.COMPLETED
+            }
+            coEvery { mockOnlineSource.getPopularAnime(1) } returns AnimesPage(
+                listOf(sFeatured, sPopular),
+                false,
+            )
+
+            val screenModel = HomeScreenModel(
+                anilistMetadataService = mockMetadataService,
+                sourceManager = mockSourceManager,
+                networkToLocalAnime = mockNetworkToLocalAnime,
+                getAnimeHistory = mockGetAnimeHistory,
+                getLibraryAnime = mockGetLibraryAnime,
+                getEpisode = mockGetEpisode,
+                recommendationPreferences = mockRecommendationPreferences,
+                ioDispatcher = testDispatcher,
+                scope = this,
+            )
+            advanceUntilIdle()
+
+            // Trigger pull-to-refresh
+            screenModel.loadData(refresh = true)
+            advanceUntilIdle()
+
+            // Verify caches cleared on refresh
+            verify(atLeast = 1) { mockMetadataService.clearCache() }
+
+            val state = screenModel.state.value
+            assertFalse(state.isLoading)
+            assertFalse(state.isRefreshing)
+            assertEquals("Refreshed Hero", state.heroItem?.title)
+            assertEquals(2, state.popular.size)
+            assertEquals("Refreshed Popular", state.popular[1].title)
         }
-        val sPopular = SAnime.create().apply {
-            title = "Refreshed Popular"
-            url = "1000008888"
-            status = SAnime.COMPLETED
-        }
-        coEvery { mockOnlineSource.getPopularAnime(1) } returns AnimesPage(
-            listOf(sFeatured, sPopular),
-            false,
-        )
-
-        val screenModel = HomeScreenModel(
-            anilistMetadataService = mockMetadataService,
-            sourceManager = mockSourceManager,
-            networkToLocalAnime = mockNetworkToLocalAnime,
-            getAnimeHistory = mockGetAnimeHistory,
-            getLibraryAnime = mockGetLibraryAnime,
-            getEpisode = mockGetEpisode,
-            recommendationPreferences = mockRecommendationPreferences,
-            ioDispatcher = testDispatcher,
-            scope = this,
-        )
-        advanceUntilIdle()
-
-        // Trigger pull-to-refresh
-        screenModel.loadData(refresh = true)
-        advanceUntilIdle()
-
-        // Verify caches cleared on refresh
-        verify(atLeast = 1) { mockMetadataService.clearCache() }
-
-        val state = screenModel.state.value
-        assertFalse(state.isLoading)
-        assertFalse(state.isRefreshing)
-        assertEquals("Refreshed Hero", state.heroItem?.title)
-        assertEquals(2, state.popular.size)
-        assertEquals("Refreshed Popular", state.popular[1].title)
-    }
 
     @Test
     fun `M7C-02 pull-to-refresh preserves existing content on error and stops isRefreshing`() = runTest {
@@ -908,7 +921,12 @@ class HomeScreenModelTest {
 
     @Test
     fun `M7C-07 persistence failure during dismissal does not crash and keeps in-memory state responsive`() = runTest {
-        every { mockRecommendationPreferences.dismissAnime(any(), any()) } throws RuntimeException("Disk full / SharedPreferences error")
+        every {
+            mockRecommendationPreferences.dismissAnime(
+                any(),
+                any(),
+            )
+        } throws RuntimeException("Disk full / SharedPreferences error")
 
         val screenModel = HomeScreenModel(
             anilistMetadataService = mockMetadataService,
@@ -945,6 +963,7 @@ class HomeScreenModelTest {
     }
 
     @Test
+    @Suppress("ktlint:standard:max-line-length")
     fun `M24B-01 returning users receive personalized recommendations on initial Home loading with synchronized history`() = runTest {
         val profile = RecommendationTestProfiles.profileA
         every { mockGetAnimeHistory.subscribe("") } returns flowOf(profile.history)
@@ -969,7 +988,10 @@ class HomeScreenModelTest {
 
         val state = screenModel.state.value
         assertFalse(state.isLoading)
-        assertTrue(state.isPersonalizedRecommendation, "Returning user with history must produce personalized recommendations on cold start")
+        assertTrue(
+            state.isPersonalizedRecommendation,
+            "Returning user with history must produce personalized recommendations on cold start",
+        )
         assertTrue(state.recommended.isNotEmpty(), "Personalized recommendations must not be empty")
     }
 
@@ -997,7 +1019,10 @@ class HomeScreenModelTest {
 
         val state = screenModel.state.value
         assertFalse(state.isLoading)
-        assertFalse(state.isPersonalizedRecommendation, "Cold-start user without history must produce baseline unpersonalized recommendations")
+        assertFalse(
+            state.isPersonalizedRecommendation,
+            "Cold-start user without history must produce baseline unpersonalized recommendations",
+        )
         assertTrue(state.recommended.isNotEmpty(), "Baseline recommendations must not be empty")
     }
 
@@ -1130,16 +1155,26 @@ class HomeScreenModelTest {
         assertFalse(screenModel.state.value.isRefreshing)
         assertFalse(screenModel.state.value.isLoading)
     }
+
     @Test
     fun `Returner Home feed uses the same canonical grouping as Search and Details`() = runTest {
         val json = Json { ignoreUnknownKeys = true }
-        val media = json.parseToJsonElement(requireNotNull(javaClass.getResource("/milestone30-returner.json")).readText())
-            .jsonObject.getValue("data").jsonObject.getValue("Page").jsonObject.getValue("media").jsonArray
-            .map { json.decodeFromJsonElement<AnilistMediaDto>(it).toDomain() }
+        val media =
+            json.parseToJsonElement(requireNotNull(javaClass.getResource("/milestone30-returner.json")).readText())
+                .jsonObject.getValue("data").jsonObject.getValue("Page").jsonObject.getValue("media").jsonArray
+                .map { json.decodeFromJsonElement<AnilistMediaDto>(it).toDomain() }
         coEvery { mockMetadataService.getCuratedAnime(any(), any(), any()) } returns media
-        val model = HomeScreenModel(anilistMetadataService = mockMetadataService, sourceManager = mockSourceManager,
-            networkToLocalAnime = mockNetworkToLocalAnime, getAnimeHistory = mockGetAnimeHistory,
-            getLibraryAnime = mockGetLibraryAnime, getEpisode = mockGetEpisode, ioDispatcher = testDispatcher, scope = this)
+        val model = HomeScreenModel(
+            anilistMetadataService = mockMetadataService,
+            sourceManager = mockSourceManager,
+            networkToLocalAnime = mockNetworkToLocalAnime,
+            getAnimeHistory = mockGetAnimeHistory,
+            getLibraryAnime = mockGetLibraryAnime,
+            getEpisode = mockGetEpisode,
+            ioDispatcher = testDispatcher,
+            scope =
+            this,
+        )
         advanceUntilIdle()
         val trending = model.state.value.trending
         assertEquals(2, trending.size)
@@ -1152,7 +1187,8 @@ class HomeScreenModelTest {
     @Test
     fun `feedback changes refresh Home recommendations and neutral restores eligibility`() = runTest {
         coEvery { mockMetadataService.getCuratedAnime(any(), any(), any()) } returns (sampleTrending + samplePopular)
-        val feedback = eu.kanade.domain.feedback.FeedbackRepository(tachiyomi.core.common.preference.InMemoryPreferenceStore())
+        val feedback =
+            eu.kanade.domain.feedback.FeedbackRepository(tachiyomi.core.common.preference.InMemoryPreferenceStore())
         feedback.selectAccount("00000000-0000-0000-0000-000000000001")
         val model = HomeScreenModel(
             anilistMetadataService = mockMetadataService, sourceManager = mockSourceManager,
@@ -1166,11 +1202,16 @@ class HomeScreenModelTest {
         val target = eu.kanade.domain.feedback.FeedbackTarget.anime(chosen)!!
         feedback.toggle(target, eu.kanade.domain.feedback.Reaction.DISLIKE)
         advanceUntilIdle()
-        assertFalse(model.state.value.recommended.any { eu.kanade.domain.feedback.FeedbackTarget.anime(it)?.animeKey == target.animeKey })
+        assertFalse(
+            model.state.value.recommended
+                .any { eu.kanade.domain.feedback.FeedbackTarget.anime(it)?.animeKey == target.animeKey },
+        )
         feedback.toggle(target, eu.kanade.domain.feedback.Reaction.DISLIKE)
         advanceUntilIdle()
-        assertTrue(model.state.value.recommended.any { eu.kanade.domain.feedback.FeedbackTarget.anime(it)?.animeKey == target.animeKey })
+        assertTrue(
+            model.state.value.recommended
+                .any { eu.kanade.domain.feedback.FeedbackTarget.anime(it)?.animeKey == target.animeKey },
+        )
         coroutineContext.cancelChildren()
     }
-
 }

@@ -61,7 +61,8 @@ class CandidateContentNormalizer(
         if (animeProfile != null && animeProfile.features.isNotEmpty()) {
             rawObservations.addAll(animeProfile.visibleFeatures(includeSpoilers))
             hasStructuredTags = animeProfile.features.any {
-                it.provenance.extractionMethod == tachiyomi.domain.contentsense.model.ExtractionMethod.STRUCTURED_TAG_MAP
+                it.provenance.extractionMethod ==
+                    tachiyomi.domain.contentsense.model.ExtractionMethod.STRUCTURED_TAG_MAP
             }
         } else {
             // Deterministic extraction from known genres & synopsis only (never fabricates)
@@ -90,7 +91,9 @@ class CandidateContentNormalizer(
 
         // Format feature if known and not already present
         val effectiveFormat = animeProfile?.format ?: raw.format
-        if (!effectiveFormat.isNullOrBlank() && rawObservations.none { it.dimension == TaxonomyDimension.FORMAT_STRUCTURE }) {
+        if (!effectiveFormat.isNullOrBlank() &&
+            rawObservations.none { it.dimension == TaxonomyDimension.FORMAT_STRUCTURE }
+        ) {
             rawObservations.addAll(
                 semanticExtractor.extractFromStructuredGenres(
                     genres = listOf(effectiveFormat),
@@ -107,7 +110,9 @@ class CandidateContentNormalizer(
 
         val characters = hc?.characters.orEmpty().filter { includeSpoilers || !it.isSpoilerSensitive }
         val characterIds = characters.map { it.characterId }.distinct()
-        val characterArchetypes = characters.flatMap { it.archetypes }.map { it.trim().lowercase() }.filter { it.isNotBlank() }.distinct()
+        val characterArchetypes = characters.flatMap {
+            it.archetypes
+        }.map { it.trim().lowercase() }.filter { it.isNotBlank() }.distinct()
 
         // Also include verified episode/scene-level coverage counts without fabricating scene features
         val verifiedSceneCount = hc?.scenes?.count {

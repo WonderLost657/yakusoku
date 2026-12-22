@@ -111,8 +111,13 @@ class TasteFusionEvaluator(
             chronologicalTrainCount = splitIdx,
             chronologicalEvalCount = (sorted.size - splitIdx).coerceAtLeast(0),
             learnedModelEnabledInProduction = false,
-            selectedArchitecture = "Regularized evidence-weighted Bayesian-inspired fusion + continuous temporal decay + hierarchical shrinkage + interaction lift",
-            rationale = "Genuine confirmed BehaviourSense labels=$genuineConfirmedLabelCount. Training a learned model on heuristic-generated labels risks circular amplification; interpretable statistical fusion is retained for Phase 1D while reserving ranking model experiments for Phase 1E.",
+            selectedArchitecture =
+            "Regularized evidence-weighted Bayesian-inspired fusion + continuous temporal decay + hierarchical " +
+                "shrinkage + interaction lift",
+            rationale =
+            "Genuine confirmed BehaviourSense labels=$genuineConfirmedLabelCount. Training a learned model on " +
+                "heuristic-generated labels risks circular amplification; interpretable statistical fusion is " +
+                "retained for Phase 1D while reserving ranking model experiments for Phase 1E.",
         )
 
         return TasteFusionEvaluationReport(
@@ -158,11 +163,26 @@ class TasteFusionEvaluator(
             for (sc in scenarios) {
                 val res = runner(sc)
                 if (res.directionCorrect) dirOk++
-                res.inflationResisted?.let { infTot++; if (it) infOk++ }
-                res.explicitCompliant?.let { expTot++; if (it) expOk++ }
-                res.contradictionPreserved?.let { conTot++; if (it) conOk++ }
-                res.unknownPreserved?.let { unkTot++; if (it) unkOk++ }
-                res.conditionalRecovered?.let { condTot++; if (it) condOk++ }
+                res.inflationResisted?.let {
+                    infTot++
+                    if (it) infOk++
+                }
+                res.explicitCompliant?.let {
+                    expTot++
+                    if (it) expOk++
+                }
+                res.contradictionPreserved?.let {
+                    conTot++
+                    if (it) conOk++
+                }
+                res.unknownPreserved?.let {
+                    unkTot++
+                    if (it) unkOk++
+                }
+                res.conditionalRecovered?.let {
+                    condTot++
+                    if (it) condOk++
+                }
             }
         }
 
@@ -203,7 +223,8 @@ class TasteFusionEvaluator(
                 conditionalRecovered = null,
             )
             TasteEvalExpectationKind.CONFLICTED -> {
-                val preserved = fp != null && (fp.status == PreferenceStatus.CONFLICTED || fp.contradictionLevel >= 0.40f)
+                val preserved = fp != null &&
+                    (fp.status == PreferenceStatus.CONFLICTED || fp.contradictionLevel >= 0.40f)
                 ScenarioOutcome(
                     directionCorrect = preserved,
                     inflationResisted = null,
@@ -243,9 +264,10 @@ class TasteFusionEvaluator(
             }
             TasteEvalExpectationKind.CONDITIONAL_POSITIVE -> {
                 val sec = sc.secondaryFeatureId
-                val found = sec != null && profile.conditionalPreferences.values.any {
-                    sc.targetFeatureId in it.featureIds && sec in it.featureIds && it.affinity > 0.05f
-                }
+                val found = sec != null &&
+                    profile.conditionalPreferences.values.any {
+                        sc.targetFeatureId in it.featureIds && sec in it.featureIds && it.affinity > 0.05f
+                    }
                 ScenarioOutcome(
                     directionCorrect = found,
                     inflationResisted = null,
@@ -259,7 +281,9 @@ class TasteFusionEvaluator(
                 val compFp = sc.comparatorFeatureId?.let { profile.featurePreferences[it] }
                 val targetMass = fp?.effectiveIndependentEvidenceCount ?: 0f
                 val compMass = compFp?.effectiveIndependentEvidenceCount ?: 0f
-                val resisted = compFp != null && targetMass < compMass && (fp?.confidence ?: 1f) < (compFp.confidence + 0.05f)
+                val resisted = compFp != null &&
+                    targetMass < compMass &&
+                    (fp?.confidence ?: 1f) < (compFp.confidence + 0.05f)
                 ScenarioOutcome(
                     directionCorrect = resisted,
                     inflationResisted = resisted,
@@ -293,7 +317,8 @@ class TasteFusionEvaluator(
         }
         return ScenarioOutcome(
             directionCorrect = dirOk,
-            inflationResisted = if (sc.expectation == TasteEvalExpectationKind.RESIST_SINGLE_ANIME_INFLATION) false else null,
+            inflationResisted =
+            if (sc.expectation == TasteEvalExpectationKind.RESIST_SINGLE_ANIME_INFLATION) false else null,
             explicitCompliant = if (sc.expectation == TasteEvalExpectationKind.EXPLICIT_OVERRIDE) false else null,
             contradictionPreserved = if (sc.expectation == TasteEvalExpectationKind.CONFLICTED) false else null,
             unknownPreserved = if (sc.expectation == TasteEvalExpectationKind.UNKNOWN) active.isEmpty() else null,
@@ -309,7 +334,10 @@ class TasteFusionEvaluator(
         val neg = active.filter { it.direction == EvidenceDirection.NEGATIVE }.sumOf { it.magnitude.toDouble() }
         val net = pos - neg
         val compActive = sc.comparatorFeatureId?.let { cid ->
-            sc.input.ledger.evidences.filter { it.lifecycleState == EvidenceLifecycleState.ACTIVE && it.contentFeatureId == cid }
+            sc.input.ledger.evidences.filter {
+                it.lifecycleState == EvidenceLifecycleState.ACTIVE &&
+                    it.contentFeatureId == cid
+            }
         }.orEmpty()
         val compPos = compActive.filter { it.direction == EvidenceDirection.POSITIVE }.sumOf { it.magnitude.toDouble() }
 
@@ -317,7 +345,14 @@ class TasteFusionEvaluator(
             TasteEvalExpectationKind.POSITIVE -> ScenarioOutcome(net > 0, null, null, null, null, null)
             TasteEvalExpectationKind.NEGATIVE -> ScenarioOutcome(net < 0, null, null, null, null, null)
             TasteEvalExpectationKind.CONFLICTED -> ScenarioOutcome(false, null, null, false, null, null)
-            TasteEvalExpectationKind.UNKNOWN -> ScenarioOutcome(active.isEmpty(), null, null, null, active.isEmpty(), null)
+            TasteEvalExpectationKind.UNKNOWN -> ScenarioOutcome(
+                active.isEmpty(),
+                null,
+                null,
+                null,
+                active.isEmpty(),
+                null,
+            )
             TasteEvalExpectationKind.EXPLICIT_OVERRIDE -> ScenarioOutcome(false, null, false, null, null, null)
             TasteEvalExpectationKind.CONDITIONAL_POSITIVE -> ScenarioOutcome(false, null, null, null, null, false)
             TasteEvalExpectationKind.RESIST_SINGLE_ANIME_INFLATION -> {

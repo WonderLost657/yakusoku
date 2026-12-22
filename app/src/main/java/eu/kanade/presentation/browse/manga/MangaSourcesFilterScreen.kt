@@ -88,16 +88,18 @@ private fun SourcesFilterContent(
         state.items.forEach { (language, sources) ->
             val localOnly = sources.all { it.id == LocalMangaSource.ID }
             val enabled = localOnly || language in state.enabledLanguages
-            if (!localOnly) item(
-                key = language,
-                contentType = "source-filter-header",
-            ) {
-                SourcesFilterHeader(
-                    modifier = Modifier.animateItemFastScroll(),
-                    language = language,
-                    enabled = enabled,
-                    onClickItem = onClickLanguage,
-                )
+            if (!localOnly) {
+                item(
+                    key = language,
+                    contentType = "source-filter-header",
+                ) {
+                    SourcesFilterHeader(
+                        modifier = Modifier.animateItemFastScroll(),
+                        language = language,
+                        enabled = enabled,
+                        onClickItem = onClickLanguage,
+                    )
+                }
             }
             if (enabled) {
                 items(

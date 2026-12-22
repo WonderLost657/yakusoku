@@ -231,42 +231,43 @@ class KitsuSyncReconciliationTest {
     }
 
     @Test
-    fun `ambiguous episode number matches are rejected from auto-reconciliation to prevent data corruption`() = runBlocking {
-        // Given two legacy episodes that share the same episode number (e.g. malformed or duplicate legacy records)
-        val legacy1 = Episode.create().copy(
-            id = 21L,
-            animeId = anime.id,
-            url = "/anime/legacy/1a",
-            name = "Ep 1 Alt A",
-            episodeNumber = 1.0,
-            lastSecondSeen = 500L,
-        )
-        val legacy2 = Episode.create().copy(
-            id = 22L,
-            animeId = anime.id,
-            url = "/anime/legacy/1b",
-            name = "Ep 1 Alt B",
-            episodeNumber = 1.0,
-        )
-        coEvery { getEpisodesByAnimeId.await(anime.id) } returns listOf(legacy1, legacy2)
+    fun `ambiguous episode number matches are rejected from auto-reconciliation to prevent data corruption`() =
+        runBlocking {
+            // Given two legacy episodes that share the same episode number (e.g. malformed or duplicate legacy records)
+            val legacy1 = Episode.create().copy(
+                id = 21L,
+                animeId = anime.id,
+                url = "/anime/legacy/1a",
+                name = "Ep 1 Alt A",
+                episodeNumber = 1.0,
+                lastSecondSeen = 500L,
+            )
+            val legacy2 = Episode.create().copy(
+                id = 22L,
+                animeId = anime.id,
+                url = "/anime/legacy/1b",
+                name = "Ep 1 Alt B",
+                episodeNumber = 1.0,
+            )
+            coEvery { getEpisodesByAnimeId.await(anime.id) } returns listOf(legacy1, legacy2)
 
-        val kitsuEpisode = SEpisode.create().apply {
-            url = "kitsu:episode:999"
-            name = "Canonical Ep 1"
-            episode_number = 1.0f
+            val kitsuEpisode = SEpisode.create().apply {
+                url = "kitsu:episode:999"
+                name = "Canonical Ep 1"
+                episode_number = 1.0f
+            }
+
+            coEvery { episodeRepository.addAllEpisodes(any()) } answers { firstArg() }
+
+            syncEpisodesWithSource.await(
+                rawSourceEpisodes = listOf(kitsuEpisode),
+                anime = anime,
+                source = source,
+            )
+
+            // Ambiguous match is not silently merged; watched legacy episode is NOT deleted
+            coVerify(exactly = 0) { episodeRepository.removeEpisodesWithIds(any()) }
         }
-
-        coEvery { episodeRepository.addAllEpisodes(any()) } answers { firstArg() }
-
-        syncEpisodesWithSource.await(
-            rawSourceEpisodes = listOf(kitsuEpisode),
-            anime = anime,
-            source = source,
-        )
-
-        // Ambiguous match is not silently merged; watched legacy episode is NOT deleted
-        coVerify(exactly = 0) { episodeRepository.removeEpisodesWithIds(any()) }
-    }
 
     // =========================================================================
     // Scenario A: Initial discovery
@@ -441,6 +442,7 @@ class KitsuSyncReconciliationTest {
     // Scenario E: Multiple seasons
     // =========================================================================
     @Test
+    @Suppress("ktlint:standard:max-line-length")
     fun `Scenario E - Multiple seasons with overlapping episode numbers match to correct season and prevent watch history transfer`() = runBlocking {
         val s2Anime = anime.copy(seasonNumber = 2.0)
 

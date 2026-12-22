@@ -65,15 +65,16 @@ internal fun AnimeLibraryList(
                     }
                 }.joinToString(" · ").ifBlank { null }
             }
-            val coverData = remember(anime.id, anime.source, anime.favorite, anime.thumbnailUrl, anime.coverLastModified) {
-                AnimeCover(
-                    animeId = anime.id,
-                    sourceId = anime.source,
-                    isAnimeFavorite = anime.favorite,
-                    url = anime.thumbnailUrl,
-                    lastModified = anime.coverLastModified,
-                )
-            }
+            val coverData =
+                remember(anime.id, anime.source, anime.favorite, anime.thumbnailUrl, anime.coverLastModified) {
+                    AnimeCover(
+                        animeId = anime.id,
+                        sourceId = anime.source,
+                        isAnimeFavorite = anime.favorite,
+                        url = anime.thumbnailUrl,
+                        lastModified = anime.coverLastModified,
+                    )
+                }
             EntryListItem(
                 isSelected = libraryItem.libraryAnime.id in selectedIds,
                 inSelectionMode = selection.isNotEmpty(),
@@ -83,7 +84,9 @@ internal fun AnimeLibraryList(
                 badge = {},
                 onLongClick = { onLongClick(libraryItem.libraryAnime) },
                 onClick = { onClick(libraryItem.libraryAnime) },
-                onClickContinueViewing = if (onClickContinueWatching != null && libraryItem.libraryAnime.unseenCount > 0) {
+                onClickContinueViewing = if (onClickContinueWatching != null &&
+                    libraryItem.libraryAnime.unseenCount > 0
+                ) {
                     { onClickContinueWatching(libraryItem.libraryAnime) }
                 } else {
                     null

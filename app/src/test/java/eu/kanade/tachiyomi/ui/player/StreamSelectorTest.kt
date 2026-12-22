@@ -86,7 +86,12 @@ class StreamSelectorTest {
             ),
             built.map { it.group },
         )
-        assertEquals(listOf(1080, 480), built.filter { it.group == StreamGroup.JapaneseSub }.map { it.resolutionHeight })
+        assertEquals(
+            listOf(1080, 480),
+            built.filter {
+                it.group == StreamGroup.JapaneseSub
+            }.map { it.resolutionHeight },
+        )
     }
 
     @Test
@@ -141,6 +146,7 @@ class StreamSelectorTest {
     fun `pickBest never fails on an empty list`() {
         assertTrue(StreamSelector.pickBest(emptyList(), StreamLanguage.EnglishDub, StreamQuality.P1080) == -1)
     }
+
     @Test
     fun `remembered selection requires one exact matching server and variant`() {
         val original = variants("Server A" to listOf(video("1080p Sub", 1080))).single()
@@ -151,10 +157,23 @@ class StreamSelectorTest {
         )
         assertEquals("Server A", StreamSelector.matchRemembered(fresh, identity)?.hosterName)
         assertEquals(null, StreamSelector.matchRemembered(fresh.filter { it.hosterName == "Server B" }, identity))
-        assertEquals(null, StreamSelector.matchRemembered(variants("Server A" to listOf(video("720p Sub", 720))), identity))
-        assertEquals(null, StreamSelector.matchRemembered(variants("Server A" to listOf(video("1080p Sub", 1080), video("1080p Sub", 1080))), identity))
-        val changedUrl = Video(videoUrl = "https://example.test/new?token=secret", videoTitle = "1080p Sub", resolution = 1080)
-        assertEquals(changedUrl, StreamSelector.matchRemembered(variants("Server A" to listOf(changedUrl)), identity)?.video)
+        assertEquals(
+            null,
+            StreamSelector.matchRemembered(variants("Server A" to listOf(video("720p Sub", 720))), identity),
+        )
+        assertEquals(
+            null,
+            StreamSelector.matchRemembered(
+                variants("Server A" to listOf(video("1080p Sub", 1080), video("1080p Sub", 1080))),
+                identity,
+            ),
+        )
+        val changedUrl =
+            Video(videoUrl = "https://example.test/new?token=secret", videoTitle = "1080p Sub", resolution = 1080)
+        assertEquals(
+            changedUrl,
+            StreamSelector.matchRemembered(variants("Server A" to listOf(changedUrl)), identity)?.video,
+        )
         val encoded = StreamSelectionCodec.encode(listOf(identity))
         assertTrue(!encoded.contains("https://") && !encoded.contains("token"))
         assertEquals(identity, StreamSelectionCodec.decode(encoded).single())
@@ -174,7 +193,12 @@ class StreamSelectorTest {
         assertEquals(StreamGroup.JapaneseSub, built.first().group)
         assertEquals(StreamGroup.EnglishDub, built.last().group)
 
-        val best = StreamSelector.pickBest(built, StreamLanguage.EnglishDub, StreamQuality.P1080, PreferredAudioLanguage.SUB)
+        val best = StreamSelector.pickBest(
+            built,
+            StreamLanguage.EnglishDub,
+            StreamQuality.P1080,
+            PreferredAudioLanguage.SUB,
+        )
         assertEquals("Ep 1 1080p JPN", built[best].video.videoTitle)
 
         // When no explicit sub tag exists, non-dub unclassified beats dub-only.
@@ -183,7 +207,12 @@ class StreamSelectorTest {
             HosterVariants(1, "Server B", listOf(video("Ep 1 1080p", 1080))),
         )
         val fallbackBuilt = StreamSelector.buildVariants(fallbackHosters, PreferredAudioLanguage.SUB)
-        val fallbackBest = StreamSelector.pickBest(fallbackBuilt, StreamLanguage.EnglishDub, StreamQuality.P1080, PreferredAudioLanguage.SUB)
+        val fallbackBest = StreamSelector.pickBest(
+            fallbackBuilt,
+            StreamLanguage.EnglishDub,
+            StreamQuality.P1080,
+            PreferredAudioLanguage.SUB,
+        )
         assertEquals("Ep 1 1080p", fallbackBuilt[fallbackBest].video.videoTitle)
     }
 
@@ -198,10 +227,20 @@ class StreamSelectorTest {
         assertEquals(3, built.size)
         assertEquals(StreamGroup.JapaneseSub, built.last().group)
 
-        val best = StreamSelector.pickBest(built, StreamLanguage.JapaneseSub, StreamQuality.P1080, PreferredAudioLanguage.DUB)
+        val best = StreamSelector.pickBest(
+            built,
+            StreamLanguage.JapaneseSub,
+            StreamQuality.P1080,
+            PreferredAudioLanguage.DUB,
+        )
         assertEquals("Ep 1 1080p Dual Audio", built[best].video.videoTitle)
 
-        val best720 = StreamSelector.pickBest(built, StreamLanguage.JapaneseSub, StreamQuality.P720, PreferredAudioLanguage.DUB)
+        val best720 = StreamSelector.pickBest(
+            built,
+            StreamLanguage.JapaneseSub,
+            StreamQuality.P720,
+            PreferredAudioLanguage.DUB,
+        )
         assertEquals("Ep 1 720p Eng Dub", built[best720].video.videoTitle)
     }
 
@@ -216,8 +255,12 @@ class StreamSelectorTest {
         assertEquals(defaultBuilt.map { it.video.videoTitle }, noPrefBuilt.map { it.video.videoTitle })
 
         val defaultBest = StreamSelector.pickBest(defaultBuilt, StreamLanguage.EnglishDub, StreamQuality.P1080)
-        val noPrefBest = StreamSelector.pickBest(noPrefBuilt, StreamLanguage.EnglishDub, StreamQuality.P1080, PreferredAudioLanguage.NO_PREFERENCE)
+        val noPrefBest = StreamSelector.pickBest(
+            noPrefBuilt,
+            StreamLanguage.EnglishDub,
+            StreamQuality.P1080,
+            PreferredAudioLanguage.NO_PREFERENCE,
+        )
         assertEquals(defaultBest, noPrefBest)
     }
-
 }

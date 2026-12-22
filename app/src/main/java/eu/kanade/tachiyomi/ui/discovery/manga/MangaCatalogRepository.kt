@@ -2,29 +2,29 @@ package eu.kanade.tachiyomi.ui.discovery.manga
 
 import eu.kanade.tachiyomi.metadata.anilist.AnilistMedia
 import eu.kanade.tachiyomi.metadata.anilist.AnilistMetadataService
+import eu.kanade.tachiyomi.metadata.anilist.AnilistRateLimitException
 import eu.kanade.tachiyomi.metadata.anilist.MangaRegionalClassification
 import eu.kanade.tachiyomi.metadata.anilist.isComicWork
 import eu.kanade.tachiyomi.metadata.anilist.regionalClassification
 import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.ui.home.HomeMediaItem
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
-import kotlinx.coroutines.sync.Semaphore
-import kotlinx.coroutines.sync.withPermit
-import eu.kanade.tachiyomi.metadata.anilist.AnilistRateLimitException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import tachiyomi.domain.tasterank.service.ReadingCatalogCandidate
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
@@ -57,6 +57,7 @@ class MangaCatalogRepository(
     private val clockMs: () -> Long = { System.currentTimeMillis() },
 ) {
     private val permits = Semaphore(2)
+
     @Volatile private var retryAt = 0L
 
     private suspend fun <T> request(block: suspend () -> T): T = permits.withPermit {
@@ -120,19 +121,47 @@ class MangaCatalogRepository(
             val fresh = coroutineScope {
                 val country = region.countryCode
                 val trendingDeferred = async {
-                    safeFetchPage(listOf("TRENDING_DESC", "POPULARITY_DESC"), normGenre, null, country, 1, SECTION_PER_PAGE)
+                    safeFetchPage(
+                        listOf("TRENDING_DESC", "POPULARITY_DESC"),
+                        normGenre,
+                        null,
+                        country,
+                        1,
+                        SECTION_PER_PAGE,
+                    )
                 }
                 val popularDeferred = async {
                     safeFetchPage(listOf("POPULARITY_DESC"), normGenre, null, country, 1, SECTION_PER_PAGE)
                 }
                 val topRatedDeferred = async {
-                    safeFetchPage(listOf("SCORE_DESC", "POPULARITY_DESC"), normGenre, null, country, 1, SECTION_PER_PAGE)
+                    safeFetchPage(
+                        listOf("SCORE_DESC", "POPULARITY_DESC"),
+                        normGenre,
+                        null,
+                        country,
+                        1,
+                        SECTION_PER_PAGE,
+                    )
                 }
                 val publishingDeferred = async {
-                    safeFetchPage(listOf("TRENDING_DESC", "POPULARITY_DESC"), normGenre, "RELEASING", country, 1, SECTION_PER_PAGE)
+                    safeFetchPage(
+                        listOf("TRENDING_DESC", "POPULARITY_DESC"),
+                        normGenre,
+                        "RELEASING",
+                        country,
+                        1,
+                        SECTION_PER_PAGE,
+                    )
                 }
                 val upcomingDeferred = async {
-                    safeFetchPage(listOf("POPULARITY_DESC"), normGenre, "NOT_YET_RELEASED", country, 1, SECTION_PER_PAGE)
+                    safeFetchPage(
+                        listOf("POPULARITY_DESC"),
+                        normGenre,
+                        "NOT_YET_RELEASED",
+                        country,
+                        1,
+                        SECTION_PER_PAGE,
+                    )
                 }
                 val feed = MangaExploreFeed(
                     trending = filterComicRegion(trendingDeferred.await(), region),
@@ -207,7 +236,9 @@ class MangaCatalogRepository(
     ): List<AnilistMedia> {
         val normGenre = genre?.trim()?.takeIf { it.isNotEmpty() }
         val normStatus = status?.trim()?.uppercase()?.takeIf { it.isNotEmpty() }
-        val key = "browse:${sort.joinToString(",")}:${region.name}:${normGenre.orEmpty()}:${normStatus.orEmpty()}:$page:$perPage"
+        val key = "browse:${sort.joinToString(
+            ",",
+        )}:${region.name}:${normGenre.orEmpty()}:${normStatus.orEmpty()}:$page:$perPage"
         return fetchDedupedPage(key, forceRefresh = false) {
             val raw = anilistMetadataService.getExploreManga(
                 sort = sort,
@@ -253,7 +284,10 @@ class MangaCatalogRepository(
     }
 
     suspend fun getDetails(anilistId: Int): AnilistMedia? {
-        val details = request { anilistMetadataService.getMangaById(anilistId, includeAdult = false) }?.takeIf { it.isComicWork() && !it.isAdult }
+        val details = request { anilistMetadataService.getMangaById(anilistId, includeAdult = false) }?.takeIf {
+            it.isComicWork() &&
+                !it.isAdult
+        }
         if (details != null) {
             addToPool(listOf(details))
         }
@@ -268,16 +302,18 @@ class MangaCatalogRepository(
         page: Int,
         perPage: Int,
     ): List<AnilistMedia> {
-        return request { anilistMetadataService.getExploreManga(
-            sort = sort,
-            genre = genre,
-            status = status,
-            countryOfOrigin = country,
-            includeNovels = false,
-            includeAdult = false,
-            page = page,
-            perPage = perPage,
-        ) }
+        return request {
+            anilistMetadataService.getExploreManga(
+                sort = sort,
+                genre = genre,
+                status = status,
+                countryOfOrigin = country,
+                includeNovels = false,
+                includeAdult = false,
+                page = page,
+                perPage = perPage,
+            )
+        }
     }
 
     private suspend fun fetchDedupedPage(
@@ -327,12 +363,14 @@ class MangaCatalogRepository(
 
     private fun filterComicRegion(items: List<AnilistMedia>, region: MangaRegionFilter): List<AnilistMedia> {
         return items.filter { media ->
-            !media.isAdult && media.isComicWork() && when (region) {
-                MangaRegionFilter.ALL -> true
-                MangaRegionFilter.MANGA -> media.regionalClassification() == MangaRegionalClassification.MANGA
-                MangaRegionFilter.MANHWA -> media.regionalClassification() == MangaRegionalClassification.MANHWA
-                MangaRegionFilter.MANHUA -> media.regionalClassification() == MangaRegionalClassification.MANHUA
-            }
+            !media.isAdult &&
+                media.isComicWork() &&
+                when (region) {
+                    MangaRegionFilter.ALL -> true
+                    MangaRegionFilter.MANGA -> media.regionalClassification() == MangaRegionalClassification.MANGA
+                    MangaRegionFilter.MANHWA -> media.regionalClassification() == MangaRegionalClassification.MANHWA
+                    MangaRegionFilter.MANHUA -> media.regionalClassification() == MangaRegionalClassification.MANHUA
+                }
         }
     }
 
@@ -358,12 +396,18 @@ class MangaCatalogRepository(
 
     private sealed interface PendingOrStale {
         data class Pending(val deferred: CompletableDeferred<MangaExploreFeed>) : PendingOrStale
-        data class Fetch(val stale: MangaExploreFeed?, val deferred: CompletableDeferred<MangaExploreFeed>) : PendingOrStale
+        data class Fetch(
+            val stale: MangaExploreFeed?,
+            val deferred: CompletableDeferred<MangaExploreFeed>,
+        ) : PendingOrStale
     }
 
     private sealed interface PageAction {
         data class Wait(val deferred: CompletableDeferred<List<AnilistMedia>>) : PageAction
-        data class Fetch(val stale: List<AnilistMedia>?, val deferred: CompletableDeferred<List<AnilistMedia>>) : PageAction
+        data class Fetch(
+            val stale: List<AnilistMedia>?,
+            val deferred: CompletableDeferred<List<AnilistMedia>>,
+        ) : PageAction
     }
 
     companion object {
@@ -385,11 +429,12 @@ fun AnilistMedia.toMangaHomeItem(explanation: String? = null): HomeMediaItem {
         MangaRegionalClassification.MANGA -> "Manga"
         MangaRegionalClassification.MANHWA -> "Manhwa"
         MangaRegionalClassification.MANHUA -> "Manhua"
-        MangaRegionalClassification.UNCLASSIFIED -> format
-            ?.takeIf { it.isNotBlank() && !it.equals("NOVEL", ignoreCase = true) }
-            ?.replace('_', ' ')
-            ?.lowercase()
-            ?.replaceFirstChar(Char::uppercase)
+        MangaRegionalClassification.UNCLASSIFIED ->
+            format
+                ?.takeIf { it.isNotBlank() && !it.equals("NOVEL", ignoreCase = true) }
+                ?.replace('_', ' ')
+                ?.lowercase()
+                ?.replaceFirstChar(Char::uppercase)
     }
     val statusText = when (status) {
         SManga.ONGOING -> "Publishing"

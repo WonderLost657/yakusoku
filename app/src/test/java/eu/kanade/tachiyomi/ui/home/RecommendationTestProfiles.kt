@@ -474,15 +474,56 @@ object RecommendationTestProfiles {
     // =========================================================================
 
     val profileA: UserProfileData by lazy {
-        val anime101 = createAnime(101L, "Demon Slayer: Kimetsu no Yaiba", listOf("Action", "Adventure", "Fantasy", "Shounen", "Supernatural"), favorite = true)
-        val anime102 = createAnime(102L, "Jujutsu Kaisen", listOf("Action", "Fantasy", "Supernatural", "Shounen"), favorite = true)
-        val anime103 = createAnime(103L, "Fullmetal Alchemist: Brotherhood", listOf("Action", "Adventure", "Drama", "Fantasy", "Shounen"), favorite = true)
+        val anime101 = createAnime(
+            101L,
+            "Demon Slayer: Kimetsu no Yaiba",
+            listOf("Action", "Adventure", "Fantasy", "Shounen", "Supernatural"),
+            favorite = true,
+        )
+        val anime102 = createAnime(
+            102L,
+            "Jujutsu Kaisen",
+            listOf("Action", "Fantasy", "Supernatural", "Shounen"),
+            favorite = true,
+        )
+        val anime103 = createAnime(
+            103L,
+            "Fullmetal Alchemist: Brotherhood",
+            listOf("Action", "Adventure", "Drama", "Fantasy", "Shounen"),
+            favorite = true,
+        )
         val anime104 = createAnime(104L, "Naruto", listOf("Action", "Adventure", "Fantasy", "Shounen"), favorite = true)
-        val anime105 = createAnime(105L, "Hunter x Hunter (2011)", listOf("Action", "Adventure", "Fantasy", "Shounen"), favorite = true, status = SAnime.ONGOING.toLong())
-        val anime106 = createAnime(106L, "Bleach", listOf("Action", "Adventure", "Supernatural", "Shounen"), favorite = false, status = SAnime.ONGOING.toLong())
-        val anime107 = createAnime(107L, "Boruto: Naruto Next Generations", listOf("Action", "Adventure", "Shounen"), favorite = false, status = SAnime.ONGOING.toLong())
+        val anime105 = createAnime(
+            105L,
+            "Hunter x Hunter (2011)",
+            listOf("Action", "Adventure", "Fantasy", "Shounen"),
+            favorite = true,
+            status = SAnime.ONGOING.toLong(),
+        )
+        val anime106 = createAnime(
+            106L,
+            "Bleach",
+            listOf("Action", "Adventure", "Supernatural", "Shounen"),
+            favorite = false,
+            status = SAnime.ONGOING.toLong(),
+        )
+        val anime107 = createAnime(
+            107L,
+            "Boruto: Naruto Next Generations",
+            listOf("Action", "Adventure", "Shounen"),
+            favorite = false,
+            status = SAnime.ONGOING.toLong(),
+        )
 
-        val localMap = listOf(anime101, anime102, anime103, anime104, anime105, anime106, anime107).associateBy { it.id }
+        val localMap = listOf(
+            anime101,
+            anime102,
+            anime103,
+            anime104,
+            anime105,
+            anime106,
+            anime107,
+        ).associateBy { it.id }
 
         val library = listOf(
             createLibraryAnime(anime101, seenCount = 26, totalCount = 26),
@@ -491,7 +532,7 @@ object RecommendationTestProfiles {
             createLibraryAnime(anime104, seenCount = 220, totalCount = 220),
             createLibraryAnime(anime105, seenCount = 75, totalCount = 148), // Currently watching
             createLibraryAnime(anime106, seenCount = 20, totalCount = 366), // Partially watched
-            createLibraryAnime(anime107, seenCount = 5, totalCount = 293),  // Dropped / Disliked
+            createLibraryAnime(anime107, seenCount = 5, totalCount = 293), // Dropped / Disliked
         )
 
         val history = listOf(
@@ -501,12 +542,25 @@ object RecommendationTestProfiles {
             createHistory(4L, anime104, episodeNumber = 1.0),
             createHistory(5L, anime104, episodeNumber = 135.0),
             createHistory(6L, anime104, episodeNumber = 220.0), // Rewatch
-            createHistory(7L, anime105, episodeNumber = 75.0, seenAt = Date(System.currentTimeMillis() - 3600000L)), // Active watching
+            createHistory(
+                7L,
+                anime105,
+                episodeNumber = 75.0,
+                seenAt = Date(System.currentTimeMillis() - 3600000L),
+            ), // Active watching
             createHistory(8L, anime106, episodeNumber = 20.0),
         )
 
         val episodes = listOf(
-            createEpisode(105075L, 105L, "Episode 75", 75.0, seen = false, lastSecondSeen = 1200L, totalSeconds = 1420L), // 84.5% progress
+            createEpisode(
+                105075L,
+                105L,
+                "Episode 75",
+                75.0,
+                seen = false,
+                lastSecondSeen = 1200L,
+                totalSeconds = 1420L,
+            ), // 84.5% progress
             createEpisode(106020L, 106L, "Episode 20", 20.0, seen = true, lastSecondSeen = 1400L, totalSeconds = 1400L),
             createEpisode(107005L, 107L, "Episode 5", 5.0, seen = true, lastSecondSeen = 1380L, totalSeconds = 1400L),
         )
@@ -530,7 +584,9 @@ object RecommendationTestProfiles {
         UserProfileData(
             profileId = "profile_a_shounen",
             name = "Profile A (Shounen Enthusiast)",
-            description = "High positive engagement with Action, Adventure, Fantasy, Shounen. Dropped Boruto with explicit negative rating (2.0) and dismissal token.",
+            description =
+            "High positive engagement with Action, Adventure, Fantasy, Shounen. Dropped Boruto with explicit " +
+                "negative rating (2.0) and dismissal token.",
             targetGenres = listOf("Action", "Adventure", "Fantasy", "Shounen"),
             library = library,
             history = history,
@@ -539,7 +595,13 @@ object RecommendationTestProfiles {
             userRatings = userRatings,
             dismissedTokens = dismissedTokens,
             expectedTopGenres = listOf("action", "adventure", "fantasy", "shounen"),
-            expectedPreferredCandidateIds = listOf("anidb_9001", "anidb_9002", "anidb_9003", "anidb_9004", "anidb_9022"),
+            expectedPreferredCandidateIds = listOf(
+                "anidb_9001",
+                "anidb_9002",
+                "anidb_9003",
+                "anidb_9004",
+                "anidb_9022",
+            ),
             expectedDeprioritizedCandidateIds = listOf("anidb_9005", "anidb_9006", "anidb_9025"),
             expectedExcludedCandidateIds = listOf("anidb_8801"),
         )
@@ -550,15 +612,66 @@ object RecommendationTestProfiles {
     // =========================================================================
 
     val profileB: UserProfileData by lazy {
-        val anime201 = createAnime(201L, "Toradora!", listOf("Romance", "Drama", "Slice of Life", "School", "Comedy"), favorite = true)
-        val anime202 = createAnime(202L, "Your Lie in April", listOf("Drama", "Music", "Romance", "School"), favorite = true)
-        val anime203 = createAnime(203L, "Clannad: After Story", listOf("Drama", "Romance", "Slice of Life", "Supernatural"), favorite = true)
-        val anime204 = createAnime(204L, "Kaguya-sama: Love is War", listOf("Comedy", "Romance", "School", "Psychological"), favorite = true)
-        val anime205 = createAnime(205L, "Horimiya", listOf("Romance", "Slice of Life", "School", "Comedy"), favorite = true, status = SAnime.ONGOING.toLong())
-        val anime206 = createAnime(206L, "Fruits Basket (2019)", listOf("Drama", "Romance", "Slice of Life", "Supernatural"), favorite = false, status = SAnime.ONGOING.toLong())
-        val anime207 = createAnime(207L, "Rent-a-Girlfriend", listOf("Comedy", "Romance"), favorite = false, status = SAnime.ONGOING.toLong())
+        val anime201 = createAnime(
+            201L,
+            "Toradora!",
+            listOf("Romance", "Drama", "Slice of Life", "School", "Comedy"),
+            favorite = true,
+        )
+        val anime202 = createAnime(
+            202L,
+            "Your Lie in April",
+            listOf("Drama", "Music", "Romance", "School"),
+            favorite = true,
+        )
+        val anime203 = createAnime(
+            203L,
+            "Clannad: After Story",
+            listOf("Drama", "Romance", "Slice of Life", "Supernatural"),
+            favorite = true,
+        )
+        val anime204 = createAnime(
+            204L,
+            "Kaguya-sama: Love is War",
+            listOf("Comedy", "Romance", "School", "Psychological"),
+            favorite = true,
+        )
+        val anime205 = createAnime(
+            205L,
+            "Horimiya",
+            listOf("Romance", "Slice of Life", "School", "Comedy"),
+            favorite = true,
+            status = SAnime.ONGOING.toLong(),
+        )
+        val anime206 = createAnime(
+            206L,
+            "Fruits Basket (2019)",
+            listOf(
+                "Drama",
+                "Romance",
+                "Slice of Life",
+                "Supernatural",
+            ),
+            favorite = false,
+            status = SAnime.ONGOING.toLong(),
+        )
+        val anime207 = createAnime(
+            207L,
+            "Rent-a-Girlfriend",
+            listOf("Comedy", "Romance"),
+            favorite = false,
+            status = SAnime.ONGOING.toLong(),
+        )
 
-        val localMap = listOf(anime201, anime202, anime203, anime204, anime205, anime206, anime207).associateBy { it.id }
+        val localMap = listOf(
+            anime201,
+            anime202,
+            anime203,
+            anime204,
+            anime205,
+            anime206,
+            anime207,
+        ).associateBy { it.id }
 
         val library = listOf(
             createLibraryAnime(anime201, seenCount = 25, totalCount = 25),
@@ -577,12 +690,25 @@ object RecommendationTestProfiles {
             createHistory(14L, anime204, episodeNumber = 1.0),
             createHistory(15L, anime204, episodeNumber = 6.0),
             createHistory(16L, anime204, episodeNumber = 12.0), // Rewatch
-            createHistory(17L, anime205, episodeNumber = 8.0, seenAt = Date(System.currentTimeMillis() - 1800000L)), // Active watching
+            createHistory(
+                17L,
+                anime205,
+                episodeNumber = 8.0,
+                seenAt = Date(System.currentTimeMillis() - 1800000L),
+            ), // Active watching
             createHistory(18L, anime206, episodeNumber = 6.0),
         )
 
         val episodes = listOf(
-            createEpisode(205008L, 205L, "Episode 8", 8.0, seen = false, lastSecondSeen = 1150L, totalSeconds = 1400L), // 82.1% progress
+            createEpisode(
+                205008L,
+                205L,
+                "Episode 8",
+                8.0,
+                seen = false,
+                lastSecondSeen = 1150L,
+                totalSeconds = 1400L,
+            ), // 82.1% progress
             createEpisode(206006L, 206L, "Episode 6", 6.0, seen = true, lastSecondSeen = 1410L, totalSeconds = 1410L),
             createEpisode(207002L, 207L, "Episode 2", 2.0, seen = true, lastSecondSeen = 1380L, totalSeconds = 1400L),
         )
@@ -606,7 +732,9 @@ object RecommendationTestProfiles {
         UserProfileData(
             profileId = "profile_b_romance",
             name = "Profile B (Romance & Slice-of-Life Enthusiast)",
-            description = "Strong positive engagement with Romance, Drama, Slice of Life, School. Completed Kaguya-sama unlocks sequel bonus for Season 2. Disliked and dismissed Rent-a-Girlfriend.",
+            description =
+            "Strong positive engagement with Romance, Drama, Slice of Life, School. Completed Kaguya-sama " +
+                "unlocks sequel bonus for Season 2. Disliked and dismissed Rent-a-Girlfriend.",
             targetGenres = listOf("Romance", "Drama", "Slice of Life", "School"),
             library = library,
             history = history,
@@ -615,7 +743,13 @@ object RecommendationTestProfiles {
             userRatings = userRatings,
             dismissedTokens = dismissedTokens,
             expectedTopGenres = listOf("romance", "drama", "slice of life", "school"),
-            expectedPreferredCandidateIds = listOf("anidb_9005", "anidb_9006", "anidb_9007", "anidb_9008", "anidb_9025"),
+            expectedPreferredCandidateIds = listOf(
+                "anidb_9005",
+                "anidb_9006",
+                "anidb_9007",
+                "anidb_9008",
+                "anidb_9025",
+            ),
             expectedDeprioritizedCandidateIds = listOf("anidb_9001", "anidb_9002", "anidb_9013"),
             expectedExcludedCandidateIds = listOf("anidb_7701"),
         )
@@ -626,15 +760,79 @@ object RecommendationTestProfiles {
     // =========================================================================
 
     val profileC: UserProfileData by lazy {
-        val anime301 = createAnime(301L, "Death Note", listOf("Mystery", "Psychological", "Supernatural", "Thriller"), favorite = true)
-        val anime302 = createAnime(302L, "Steins;Gate", listOf("Drama", "Mystery", "Psychological", "Sci-Fi", "Thriller"), favorite = true)
-        val anime303 = createAnime(303L, "Parasyte -the maxim-", listOf("Action", "Horror", "Psychological", "Sci-Fi"), favorite = true)
-        val anime304 = createAnime(304L, "Psycho-Pass", listOf("Action", "Mystery", "Psychological", "Sci-Fi", "Thriller"), favorite = true)
-        val anime305 = createAnime(305L, "Monster", listOf("Drama", "Mystery", "Psychological", "Suspense", "Thriller"), favorite = true, status = SAnime.ONGOING.toLong())
-        val anime306 = createAnime(306L, "Erased", listOf("Mystery", "Psychological", "Supernatural", "Thriller"), favorite = false, status = SAnime.ONGOING.toLong())
-        val anime307 = createAnime(307L, "Future Diary", listOf("Action", "Mystery", "Psychological", "Supernatural", "Thriller"), favorite = false, status = SAnime.ONGOING.toLong())
+        val anime301 = createAnime(
+            301L,
+            "Death Note",
+            listOf("Mystery", "Psychological", "Supernatural", "Thriller"),
+            favorite = true,
+        )
+        val anime302 = createAnime(
+            302L,
+            "Steins;Gate",
+            listOf(
+                "Drama",
+                "Mystery",
+                "Psychological",
+                "Sci-Fi",
+                "Thriller",
+            ),
+            favorite = true,
+        )
+        val anime303 = createAnime(
+            303L,
+            "Parasyte -the maxim-",
+            listOf("Action", "Horror", "Psychological", "Sci-Fi"),
+            favorite = true,
+        )
+        val anime304 = createAnime(
+            304L,
+            "Psycho-Pass",
+            listOf(
+                "Action",
+                "Mystery",
+                "Psychological",
+                "Sci-Fi",
+                "Thriller",
+            ),
+            favorite = true,
+        )
+        val anime305 = createAnime(
+            305L,
+            "Monster",
+            listOf("Drama", "Mystery", "Psychological", "Suspense", "Thriller"),
+            favorite = true,
+            status = SAnime.ONGOING.toLong(),
+        )
+        val anime306 = createAnime(
+            306L,
+            "Erased",
+            listOf("Mystery", "Psychological", "Supernatural", "Thriller"),
+            favorite = false,
+            status = SAnime.ONGOING.toLong(),
+        )
+        val anime307 = createAnime(
+            307L,
+            "Future Diary",
+            listOf(
+                "Action",
+                "Mystery",
+                "Psychological",
+                "Supernatural",
+                "Thriller",
+            ),
+            favorite = false,
+            status = SAnime.ONGOING.toLong(),
+        )
 
-        val localMap = listOf(anime301, anime302, anime303, anime304, anime305, anime306, anime307).associateBy { it.id }
+        val localMap = listOf(
+            anime301,
+            anime302,
+            anime303,
+            anime304,
+            anime305,
+            anime306,
+            anime307,
+        ).associateBy { it.id }
 
         val library = listOf(
             createLibraryAnime(anime301, seenCount = 37, totalCount = 37),
@@ -642,8 +840,8 @@ object RecommendationTestProfiles {
             createLibraryAnime(anime303, seenCount = 24, totalCount = 24),
             createLibraryAnime(anime304, seenCount = 22, totalCount = 22),
             createLibraryAnime(anime305, seenCount = 38, totalCount = 74), // Currently watching
-            createLibraryAnime(anime306, seenCount = 4, totalCount = 12),  // Partially watched
-            createLibraryAnime(anime307, seenCount = 3, totalCount = 26),  // Dropped / Disliked
+            createLibraryAnime(anime306, seenCount = 4, totalCount = 12), // Partially watched
+            createLibraryAnime(anime307, seenCount = 3, totalCount = 26), // Dropped / Disliked
         )
 
         val history = listOf(
@@ -653,12 +851,25 @@ object RecommendationTestProfiles {
             createHistory(24L, anime304, episodeNumber = 1.0),
             createHistory(25L, anime304, episodeNumber = 11.0),
             createHistory(26L, anime304, episodeNumber = 22.0), // Rewatch
-            createHistory(27L, anime305, episodeNumber = 38.0, seenAt = Date(System.currentTimeMillis() - 7200000L)), // Active watching
+            createHistory(
+                27L,
+                anime305,
+                episodeNumber = 38.0,
+                seenAt = Date(System.currentTimeMillis() - 7200000L),
+            ), // Active watching
             createHistory(28L, anime306, episodeNumber = 4.0),
         )
 
         val episodes = listOf(
-            createEpisode(305038L, 305L, "Episode 38", 38.0, seen = false, lastSecondSeen = 1350L, totalSeconds = 1440L), // 93.8% progress
+            createEpisode(
+                305038L,
+                305L,
+                "Episode 38",
+                38.0,
+                seen = false,
+                lastSecondSeen = 1350L,
+                totalSeconds = 1440L,
+            ), // 93.8% progress
             createEpisode(306004L, 306L, "Episode 4", 4.0, seen = true, lastSecondSeen = 1380L, totalSeconds = 1380L),
             createEpisode(307003L, 307L, "Episode 3", 3.0, seen = true, lastSecondSeen = 1400L, totalSeconds = 1400L),
         )
@@ -682,7 +893,9 @@ object RecommendationTestProfiles {
         UserProfileData(
             profileId = "profile_c_psychological",
             name = "Profile C (Psychological & Mystery Enthusiast)",
-            description = "High positive engagement with Psychological, Mystery, Thriller, Suspense, Sci-Fi. Disliked and dismissed Future Diary.",
+            description =
+            "High positive engagement with Psychological, Mystery, Thriller, Suspense, Sci-Fi. Disliked and " +
+                "dismissed Future Diary.",
             targetGenres = listOf("Psychological", "Mystery", "Thriller", "Sci-Fi"),
             library = library,
             history = history,
@@ -706,11 +919,37 @@ object RecommendationTestProfiles {
         val anime402 = createAnime(402L, "Mob Psycho 100", listOf("Action", "Comedy", "Supernatural"), favorite = true)
         val anime403 = createAnime(403L, "One Punch Man", listOf("Action", "Comedy", "Sci-Fi"), favorite = true)
         val anime404 = createAnime(404L, "Gintama", listOf("Action", "Comedy", "Sci-Fi", "Historical"), favorite = true)
-        val anime405 = createAnime(405L, "Space Dandy", listOf("Action", "Comedy", "Sci-Fi", "Space"), favorite = true, status = SAnime.ONGOING.toLong())
-        val anime406 = createAnime(406L, "Cyberpunk: Edgerunners", listOf("Action", "Sci-Fi"), favorite = false, status = SAnime.ONGOING.toLong())
-        val anime407 = createAnime(407L, "Ex-Arm", listOf("Action", "Sci-Fi"), favorite = false, status = SAnime.ONGOING.toLong())
+        val anime405 = createAnime(
+            405L,
+            "Space Dandy",
+            listOf("Action", "Comedy", "Sci-Fi", "Space"),
+            favorite = true,
+            status = SAnime.ONGOING.toLong(),
+        )
+        val anime406 = createAnime(
+            406L,
+            "Cyberpunk: Edgerunners",
+            listOf("Action", "Sci-Fi"),
+            favorite = false,
+            status = SAnime.ONGOING.toLong(),
+        )
+        val anime407 = createAnime(
+            407L,
+            "Ex-Arm",
+            listOf("Action", "Sci-Fi"),
+            favorite = false,
+            status = SAnime.ONGOING.toLong(),
+        )
 
-        val localMap = listOf(anime401, anime402, anime403, anime404, anime405, anime406, anime407).associateBy { it.id }
+        val localMap = listOf(
+            anime401,
+            anime402,
+            anime403,
+            anime404,
+            anime405,
+            anime406,
+            anime407,
+        ).associateBy { it.id }
 
         val library = listOf(
             createLibraryAnime(anime401, seenCount = 26, totalCount = 26),
@@ -729,12 +968,25 @@ object RecommendationTestProfiles {
             createHistory(34L, anime404, episodeNumber = 1.0),
             createHistory(35L, anime404, episodeNumber = 50.0),
             createHistory(36L, anime404, episodeNumber = 201.0), // Rewatch
-            createHistory(37L, anime405, episodeNumber = 7.0, seenAt = Date(System.currentTimeMillis() - 5400000L)), // Active watching
+            createHistory(
+                37L,
+                anime405,
+                episodeNumber = 7.0,
+                seenAt = Date(System.currentTimeMillis() - 5400000L),
+            ), // Active watching
             createHistory(38L, anime406, episodeNumber = 4.0),
         )
 
         val episodes = listOf(
-            createEpisode(405007L, 405L, "Episode 7", 7.0, seen = false, lastSecondSeen = 1200L, totalSeconds = 1420L), // 84.5% progress
+            createEpisode(
+                405007L,
+                405L,
+                "Episode 7",
+                7.0,
+                seen = false,
+                lastSecondSeen = 1200L,
+                totalSeconds = 1420L,
+            ), // 84.5% progress
             createEpisode(406004L, 406L, "Episode 4", 4.0, seen = true, lastSecondSeen = 1410L, totalSeconds = 1410L),
             createEpisode(407001L, 407L, "Episode 1", 1.0, seen = true, lastSecondSeen = 1380L, totalSeconds = 1400L),
         )
@@ -758,7 +1010,9 @@ object RecommendationTestProfiles {
         UserProfileData(
             profileId = "profile_d_mixed",
             name = "Profile D (Mixed Multi-Genre Enthusiast: Action + Sci-Fi + Comedy)",
-            description = "Balanced multi-genre interest across Action, Sci-Fi, and Comedy. Completed Mob Psycho 100 unlocks sequel bonus for Mob Psycho 100 II. Disliked and dismissed Ex-Arm.",
+            description =
+            "Balanced multi-genre interest across Action, Sci-Fi, and Comedy. Completed Mob Psycho 100 unlocks " +
+                "sequel bonus for Mob Psycho 100 II. Disliked and dismissed Ex-Arm.",
             targetGenres = listOf("Action", "Sci-Fi", "Comedy"),
             library = library,
             history = history,
@@ -767,7 +1021,13 @@ object RecommendationTestProfiles {
             userRatings = userRatings,
             dismissedTokens = dismissedTokens,
             expectedTopGenres = listOf("action", "sci-fi", "comedy"),
-            expectedPreferredCandidateIds = listOf("anidb_9013", "anidb_9014", "anidb_9015", "anidb_9016", "anidb_9024"),
+            expectedPreferredCandidateIds = listOf(
+                "anidb_9013",
+                "anidb_9014",
+                "anidb_9015",
+                "anidb_9016",
+                "anidb_9024",
+            ),
             expectedDeprioritizedCandidateIds = listOf("anidb_9006", "anidb_9025"),
             expectedExcludedCandidateIds = listOf("anidb_5501"),
         )
@@ -792,33 +1052,53 @@ object RecommendationTestProfiles {
     val signalAudit: RecommendationSignalAudit = RecommendationSignalAudit(
         consumedSignals = listOf(
             "candidate.genres: Matched against positive and negative taste vectors.",
-            "candidate.title: Used for title normalization, franchise deduplication, sequel season gating, and title dismissal token matching.",
+            "candidate.title: Used for title normalization, franchise deduplication, sequel season gating, and title " +
+                "dismissal token matching.",
             "candidate.score: Parsed to normalized score (0.0..1.0) for discovery factor and cold-start ranking.",
             "candidate.year: Parsed release year evaluated relative to referenceYear for freshness factor.",
             "candidate.status: 'Ongoing' / 'Airing' status grants freshness bonus (0.90).",
             "candidate.format: Matched against preferredFormats distribution.",
             "candidate.id / candidate.localAnimeId: Excluded when matching dismissedAnimeIds or negativeAnimeIds.",
-            "library.anime.genre: Case-normalized to compute positiveGenreWeights and completed/favorited/rewatched genre sets.",
-            "library.anime.favorite: Grants +2.0 positive anime weight and populates favoritedGenres for behavior affinity.",
-            "library.anime.status == SAnime.COMPLETED: Combined with seenCount >= totalCount grants +3.0 completion weight and completedGenres.",
-            "library.seenCount / library.totalCount: Positive progress signal (+min(2.0, seenCount * 0.2)) and completion detection.",
-            "history count per anime: First watch +1.5 weight; rewatches (count > 1) grant +1.0 per rewatch and populate rewatchedGenres for behavior affinity.",
-            "userRatings: Ratings <= 4.0 register negativeAnimeIds and negativeGenreWeights (+3.5/genre penalty); ratings >= 7.0 grant +3.0 weight; 5.0..6.9 grant +1.0.",
-            "dismissedAnimeIds: Matched against exact ID, raw numeric ID, prefixed ID ('anidb_X'), localAnimeId ('X'), and normalized title token ('title:xxx').",
-            "excludeCompleted / excludeLibrary: Flags to prevent already completed or owned anime from polluting discovery rails.",
+            "library.anime.genre: Case-normalized to compute positiveGenreWeights and completed/favorited/rewatched " +
+                "genre sets.",
+            "library.anime.favorite: Grants +2.0 positive anime weight and populates favoritedGenres for behavior " +
+                "affinity.",
+            "library.anime.status == SAnime.COMPLETED: Combined with seenCount >= totalCount grants +3.0 completion " +
+                "weight and completedGenres.",
+            "library.seenCount / library.totalCount: Positive progress signal (+min(2.0, seenCount * 0.2)) and " +
+                "completion detection.",
+            "history count per anime: First watch +1.5 weight; rewatches (count > 1) grant +1.0 per rewatch and " +
+                "populate rewatchedGenres for behavior affinity.",
+            "userRatings: Ratings <= 4.0 register negativeAnimeIds and negativeGenreWeights (+3.5/genre penalty); " +
+                "ratings >= 7.0 grant +3.0 weight; 5.0..6.9 grant +1.0.",
+            "dismissedAnimeIds: Matched against exact ID, raw numeric ID, prefixed ID ('anidb_X'), localAnimeId " +
+                "('X'), and normalized title token ('title:xxx').",
+            "excludeCompleted / excludeLibrary: Flags to prevent already completed or owned anime from polluting " +
+                "discovery rails.",
             "maxPerFranchise: Diversity gate capping maximum recommendations from the same root franchise.",
         ),
         nonConsumedSignals = listOf(
-            "Episode.lastSecondSeen & Episode.totalSeconds: Second-level playback timestamp and watch-time counters (consumed only by HomeScreenModel Continue Watching row, not the recommendation engine).",
-            "AnimeHistoryWithRelations.seenAt / LibraryAnime.lastSeen: Exact timestamp recency / chronological decay (engine counts watch occurrences but does not apply time decay).",
-            "Explicit tracker 'DROPPED' status enum: Domain Anime entity uses SAnime source statuses; dropped anime is signaled via low user ratings (<= 4.0) or dismissal tokens.",
-            "LibraryAnime.bookmarkCount & fillermarkCount: Stored in database but not factored into recommendation scoring weights.",
-            "Anime tags, themes, and studios: Only the 'genre' list and 'title' are parsed by the recommendation engine.",
+            "Episode.lastSecondSeen & Episode.totalSeconds: Second-level playback timestamp and watch-time counters " +
+                "(consumed only by HomeScreenModel Continue Watching row, not the recommendation engine).",
+            "AnimeHistoryWithRelations.seenAt / LibraryAnime.lastSeen: Exact timestamp recency / chronological decay " +
+                "(engine counts watch occurrences but does not apply time decay).",
+            "Explicit tracker 'DROPPED' status enum: Domain Anime entity uses SAnime source statuses; dropped anime " +
+                "is signaled via low user ratings (<= 4.0) or dismissal tokens.",
+            "LibraryAnime.bookmarkCount & fillermarkCount: Stored in database but not factored into recommendation " +
+                "scoring weights.",
+            "Anime tags, themes, and studios: Only the 'genre' list and 'title' are parsed by the recommendation " +
+                "engine.",
         ),
         technicalRationale = mapOf(
-            "Episode.lastSecondSeen" to "LocalAnimeRecommendationEngine operates on LibraryAnime and AnimeHistoryWithRelations level. Second-level precision is used by UI continue-watching but not by taste profiling.",
-            "Temporal Decay" to "The current ranking model uses total event counts and rewatch counts; seenAt timestamps are present in AnimeHistoryWithRelations but not yet integrated into exponential decay scoring.",
-            "Dropped Status" to "Yakusoku's database schema maps Anime status to SAnime publishing statuses (ONGOING, COMPLETED). Negative taste preferences are therefore captured through userRatings (<= 4.0) and RecommendationPreferences dismissal tokens.",
+            "Episode.lastSecondSeen" to "LocalAnimeRecommendationEngine operates on LibraryAnime and " +
+                "AnimeHistoryWithRelations level. Second-level precision is used by UI continue-watching but not by " +
+                "taste profiling.",
+            "Temporal Decay" to "The current ranking model uses total event counts and rewatch counts; seenAt " +
+                "timestamps are present in AnimeHistoryWithRelations but not yet integrated into exponential decay " +
+                "scoring.",
+            "Dropped Status" to "Yakusoku's database schema maps Anime status to SAnime publishing statuses " +
+                "(ONGOING, COMPLETED). Negative taste preferences are therefore captured through userRatings (<= " +
+                "4.0) and RecommendationPreferences dismissal tokens.",
         ),
     )
 }

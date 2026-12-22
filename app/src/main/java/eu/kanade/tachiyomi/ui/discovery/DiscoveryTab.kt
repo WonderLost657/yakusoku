@@ -40,8 +40,6 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.ui.unit.Dp
-import mihon.core.designsystem.utils.recommendedContentMaxWidth
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.outlined.Explore
@@ -58,6 +56,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import cafe.adriel.voyager.core.model.rememberScreenModel
 import cafe.adriel.voyager.navigator.LocalNavigator
@@ -75,6 +74,7 @@ import eu.kanade.presentation.util.Tab
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.ui.browse.BrowseTab
 import eu.kanade.tachiyomi.ui.search.SearchTab
+import mihon.core.designsystem.utils.recommendedContentMaxWidth
 import tachiyomi.presentation.core.components.material.PullRefresh
 
 data object DiscoveryTab : Tab {
@@ -117,189 +117,207 @@ data object DiscoveryTab : Tab {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)),
+                        .windowInsetsPadding(
+                            WindowInsets.safeDrawing.only(
+                                WindowInsetsSides.Top +
+                                    WindowInsetsSides.Horizontal,
+                            ),
+                        ),
                     contentAlignment = Alignment.TopCenter,
                 ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .then(if (maxWidth != Dp.Unspecified) Modifier.widthIn(max = maxWidth) else Modifier),
-                ) {
-                    Row(
+                    Column(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = CinematicTokens.OuterMarginPhone)
-                            .padding(top = 12.dp, bottom = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        Text(
-                            text = androidx.compose.ui.res.stringResource(R.string.nav_explore),
-                            style = CinematicTokens.ScreenHeadingStyle,
-                            color = CinematicTokens.TextPrimary,
-                        )
-                        CinematicTextButton(
-                            text = "Sources",
-                            onClick = { navigator.push(BrowseTab) },
-                        )
-                    }
-
-                    Surface(
-                        onClick = { navigator.push(SearchTab()) },
-                        shape = CinematicTokens.ShapeCard,
-                        color = CinematicTokens.Surface,
-                        border = BorderStroke(1.dp, CinematicTokens.Divider),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = CinematicTokens.OuterMarginPhone)
-                            .padding(bottom = 8.dp)
-                            .heightIn(min = 48.dp),
+                            .fillMaxSize()
+                            .then(if (maxWidth != Dp.Unspecified) Modifier.widthIn(max = maxWidth) else Modifier),
                     ) {
                         Row(
-                            modifier = Modifier.padding(start = 14.dp, end = 4.dp),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = CinematicTokens.OuterMarginPhone)
+                                .padding(top = 12.dp, bottom = 12.dp),
                             verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Search,
-                                contentDescription = null,
-                                tint = CinematicTokens.TextSecondary,
-                                modifier = Modifier.size(20.dp),
-                            )
                             Text(
-                                text = "Search anime, studios, or sources",
-                                style = CinematicTokens.BodyMediumStyle,
-                                color = CinematicTokens.TextSecondary,
-                                modifier = Modifier.weight(1f),
+                                text = androidx.compose.ui.res.stringResource(R.string.nav_explore),
+                                style = CinematicTokens.ScreenHeadingStyle,
+                                color = CinematicTokens.TextPrimary,
                             )
-                            IconButton(
-                                onClick = { navigator.push(SearchTab()) },
-                                modifier = Modifier.size(48.dp),
+                            CinematicTextButton(
+                                text = "Sources",
+                                onClick = { navigator.push(BrowseTab) },
+                            )
+                        }
+
+                        Surface(
+                            onClick = { navigator.push(SearchTab()) },
+                            shape = CinematicTokens.ShapeCard,
+                            color = CinematicTokens.Surface,
+                            border = BorderStroke(1.dp, CinematicTokens.Divider),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = CinematicTokens.OuterMarginPhone)
+                                .padding(bottom = 8.dp)
+                                .heightIn(min = 48.dp),
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(start = 14.dp, end = 4.dp),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Icon(
-                                    imageVector = Icons.Outlined.Tune,
-                                    contentDescription = "Filter",
+                                    imageVector = Icons.Outlined.Search,
+                                    contentDescription = null,
                                     tint = CinematicTokens.TextSecondary,
                                     modifier = Modifier.size(20.dp),
                                 )
-                            }
-                        }
-                    }
-
-                    DiscoveryCategoryChipsRow(
-                        selectedCategory = state.selectedCategory,
-                        onCategorySelected = { screenModel.selectCategory(it) },
-                    )
-
-                    DiscoverySubFilterRow(
-                        category = state.selectedCategory,
-                        selectedGenre = state.selectedGenre,
-                        onGenreSelected = { screenModel.selectGenre(it) },
-                        selectedSeason = state.selectedSeason,
-                        selectedYear = state.selectedYear,
-                        onSeasonSelected = { s, y -> screenModel.selectSeason(s, y) },
-                        selectedStudio = state.selectedStudio,
-                        onStudioSelected = { screenModel.selectStudio(it) },
-                        totalCatalogCandidates = state.totalCatalogCandidates,
-                        isPersonalized = state.isPersonalized,
-                    )
-
-                    val bottomDockPadding = 24.dp + LocalFloatingPillPadding.current
-                    val motionEnabled = cinematicMotionEnabled()
-
-                    AnimatedContent(
-                        targetState = state.selectedCategory,
-                        transitionSpec = {
-                            if (motionEnabled) {
-                                fadeIn(animationSpec = CinematicTokens.tabEnterTween())
-                                    .togetherWith(fadeOut(animationSpec = CinematicTokens.tabExitTween()))
-                            } else {
-                                EnterTransition.None.togetherWith(ExitTransition.None)
-                            }
-                        },
-                        label = "discovery_category_transition",
-                        modifier = Modifier.fillMaxSize(),
-                    ) { category ->
-                        when {
-                            state.isLoading -> {
-                                DiscoveryLoadingSkeleton(
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .padding(bottom = bottomDockPadding),
+                                Text(
+                                    text = "Search anime, studios, or sources",
+                                    style = CinematicTokens.BodyMediumStyle,
+                                    color = CinematicTokens.TextSecondary,
+                                    modifier = Modifier.weight(1f),
                                 )
-                            }
-                            state.error != null && state.items.isEmpty() -> {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .padding(bottom = bottomDockPadding),
-                                    contentAlignment = Alignment.Center,
+                                IconButton(
+                                    onClick = { navigator.push(SearchTab()) },
+                                    modifier = Modifier.size(48.dp),
                                 ) {
-                                    CinematicErrorState(
-                                        message = state.error ?: "Check your network connection and retry.",
-                                        title = "Unable to load discovery",
-                                        onRetry = { screenModel.refresh() },
+                                    Icon(
+                                        imageVector = Icons.Outlined.Tune,
+                                        contentDescription = "Filter",
+                                        tint = CinematicTokens.TextSecondary,
+                                        modifier = Modifier.size(20.dp),
                                     )
                                 }
                             }
-                            state.items.isEmpty() -> {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .padding(bottom = bottomDockPadding),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    CinematicEmptyState(
-                                        title = "No anime found",
-                                        subtitle = "Try exploring another category, genre, or season.",
+                        }
+
+                        DiscoveryCategoryChipsRow(
+                            selectedCategory = state.selectedCategory,
+                            onCategorySelected = { screenModel.selectCategory(it) },
+                        )
+
+                        DiscoverySubFilterRow(
+                            category = state.selectedCategory,
+                            selectedGenre = state.selectedGenre,
+                            onGenreSelected = { screenModel.selectGenre(it) },
+                            selectedSeason = state.selectedSeason,
+                            selectedYear = state.selectedYear,
+                            onSeasonSelected = { s, y -> screenModel.selectSeason(s, y) },
+                            selectedStudio = state.selectedStudio,
+                            onStudioSelected = { screenModel.selectStudio(it) },
+                            totalCatalogCandidates = state.totalCatalogCandidates,
+                            isPersonalized = state.isPersonalized,
+                        )
+
+                        val bottomDockPadding = 24.dp + LocalFloatingPillPadding.current
+                        val motionEnabled = cinematicMotionEnabled()
+
+                        AnimatedContent(
+                            targetState = state.selectedCategory,
+                            transitionSpec = {
+                                if (motionEnabled) {
+                                    fadeIn(animationSpec = CinematicTokens.tabEnterTween())
+                                        .togetherWith(fadeOut(animationSpec = CinematicTokens.tabExitTween()))
+                                } else {
+                                    EnterTransition.None.togetherWith(ExitTransition.None)
+                                }
+                            },
+                            label = "discovery_category_transition",
+                            modifier = Modifier.fillMaxSize(),
+                        ) { category ->
+                            when {
+                                state.isLoading -> {
+                                    DiscoveryLoadingSkeleton(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .padding(bottom = bottomDockPadding),
+                                    )
+                                }
+                                state.error != null && state.items.isEmpty() -> {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .padding(bottom = bottomDockPadding),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        CinematicErrorState(
+                                            message = state.error ?: "Check your network connection and retry.",
+                                            title = "Unable to load discovery",
+                                            onRetry = { screenModel.refresh() },
+                                        )
+                                    }
+                                }
+                                state.items.isEmpty() -> {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .padding(bottom = bottomDockPadding),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        CinematicEmptyState(
+                                            title = "No anime found",
+                                            subtitle = "Try exploring another category, genre, or season.",
+                                        )
+                                    }
+                                }
+                                category == DiscoveryCategory.RECOMMENDED -> {
+                                    ExploreEditorialFeed(
+                                        spotlight = state.spotlightHero,
+                                        items = state.items,
+                                        isPersonalized = state.isPersonalized,
+                                        onItemClick = { item ->
+                                            screenModel.playOrResolveAnime(
+                                                item,
+                                                context,
+                                                navigator,
+                                                resumePlayback = false,
+                                            )
+                                        },
+                                        onGenreClick = { genre ->
+                                            screenModel.selectCategory(DiscoveryCategory.GENRES)
+                                            screenModel.selectGenre(genre)
+                                        },
+                                        onItemDisplayed = { item, index ->
+                                            if (tabs.current.key == key) {
+                                                screenModel.onRecommendationItemDisplayed(
+                                                    item,
+                                                    index,
+                                                )
+                                            }
+                                        },
+                                        contentPadding = PaddingValues(
+                                            start = CinematicTokens.OuterMarginPhone,
+                                            end = CinematicTokens.OuterMarginPhone,
+                                            top = 16.dp,
+                                            bottom = bottomDockPadding,
+                                        ),
+                                    )
+                                }
+                                else -> {
+                                    DiscoveryAdaptiveGrid(
+                                        items = state.items,
+                                        onItemClick = { item ->
+                                            screenModel.playOrResolveAnime(
+                                                item,
+                                                context,
+                                                navigator,
+                                                resumePlayback = false,
+                                            )
+                                        },
+                                        onLoadMore = { screenModel.loadMore() },
+                                        isPaginating = state.isPaginating,
+                                        hasNextPage = state.hasNextPage,
+                                        contentPadding = PaddingValues(
+                                            start = CinematicTokens.OuterMarginPhone,
+                                            end = CinematicTokens.OuterMarginPhone,
+                                            top = 12.dp,
+                                            bottom = bottomDockPadding,
+                                        ),
                                     )
                                 }
                             }
-                            category == DiscoveryCategory.RECOMMENDED -> {
-                                ExploreEditorialFeed(
-                                    spotlight = state.spotlightHero,
-                                    items = state.items,
-                                    isPersonalized = state.isPersonalized,
-                                    onItemClick = { item ->
-                                        screenModel.playOrResolveAnime(item, context, navigator, resumePlayback = false)
-                                    },
-                                    onGenreClick = { genre ->
-                                        screenModel.selectCategory(DiscoveryCategory.GENRES)
-                                        screenModel.selectGenre(genre)
-                                    },
-                                    onItemDisplayed = { item, index ->
-                                        if (tabs.current.key == key) {
-                                            screenModel.onRecommendationItemDisplayed(item, index)
-                                        }
-                                    },
-                                    contentPadding = PaddingValues(
-                                        start = CinematicTokens.OuterMarginPhone,
-                                        end = CinematicTokens.OuterMarginPhone,
-                                        top = 16.dp,
-                                        bottom = bottomDockPadding,
-                                    ),
-                                )
-                            }
-                            else -> {
-                                DiscoveryAdaptiveGrid(
-                                    items = state.items,
-                                    onItemClick = { item ->
-                                        screenModel.playOrResolveAnime(item, context, navigator, resumePlayback = false)
-                                    },
-                                    onLoadMore = { screenModel.loadMore() },
-                                    isPaginating = state.isPaginating,
-                                    hasNextPage = state.hasNextPage,
-                                    contentPadding = PaddingValues(
-                                        start = CinematicTokens.OuterMarginPhone,
-                                        end = CinematicTokens.OuterMarginPhone,
-                                        top = 12.dp,
-                                        bottom = bottomDockPadding,
-                                    ),
-                                )
-                            }
                         }
                     }
-                }
                 }
             }
         }

@@ -130,11 +130,15 @@ object PlayerSettingsPlaybackScreen : Screen() {
                                 RadioButton(
                                     selected = activeProvider == PlaybackManager.PROVIDER_DEFAULT,
                                     onClick = {
-                                        playbackPreferences.activePlaybackProvider().set(PlaybackManager.PROVIDER_DEFAULT)
+                                        playbackPreferences.activePlaybackProvider()
+                                            .set(PlaybackManager.PROVIDER_DEFAULT)
                                     },
                                 )
                                 Column(modifier = Modifier.padding(start = 8.dp)) {
-                                    Text(text = "Default / Built-in Source", style = MaterialTheme.typography.bodyMedium)
+                                    Text(
+                                        text = "Default / Built-in Source",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                    )
                                     Text(
                                         text = "Uses catalog source extractors directly",
                                         style = MaterialTheme.typography.bodySmall,
@@ -152,7 +156,8 @@ object PlayerSettingsPlaybackScreen : Screen() {
                                 RadioButton(
                                     selected = activeProvider == PlaybackManager.PROVIDER_JELLYFIN,
                                     onClick = {
-                                        playbackPreferences.activePlaybackProvider().set(PlaybackManager.PROVIDER_JELLYFIN)
+                                        playbackPreferences.activePlaybackProvider()
+                                            .set(PlaybackManager.PROVIDER_JELLYFIN)
                                     },
                                 )
                                 Column(modifier = Modifier.padding(start = 8.dp)) {
@@ -197,7 +202,11 @@ object PlayerSettingsPlaybackScreen : Screen() {
                             if (errorMessage != null) {
                                 Card(
                                     shape = RoundedCornerShape(8.dp),
-                                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
+                                    colors =
+                                    CardDefaults.cardColors(
+                                        containerColor =
+                                        MaterialTheme.colorScheme.errorContainer,
+                                    ),
                                 ) {
                                     Row(
                                         modifier = Modifier.padding(12.dp),
@@ -226,7 +235,13 @@ object PlayerSettingsPlaybackScreen : Screen() {
                                 Card(
                                     shape = RoundedCornerShape(8.dp),
                                     colors = CardDefaults.cardColors(
-                                        containerColor = if (isTestSuccess) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.errorContainer,
+                                        containerColor =
+                                        if (isTestSuccess) {
+                                            MaterialTheme.colorScheme
+                                                .primaryContainer
+                                        } else {
+                                            MaterialTheme.colorScheme.errorContainer
+                                        },
                                     ),
                                 ) {
                                     Row(
@@ -235,14 +250,32 @@ object PlayerSettingsPlaybackScreen : Screen() {
                                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                                     ) {
                                         Icon(
-                                            imageVector = if (isTestSuccess) Icons.Outlined.CheckCircle else Icons.Outlined.ErrorOutline,
+                                            imageVector =
+                                            if (isTestSuccess) {
+                                                Icons.Outlined.CheckCircle
+                                            } else {
+                                                Icons.Outlined
+                                                    .ErrorOutline
+                                            },
                                             contentDescription = null,
-                                            tint = if (isTestSuccess) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onErrorContainer,
+                                            tint =
+                                            if (isTestSuccess) {
+                                                MaterialTheme.colorScheme
+                                                    .onPrimaryContainer
+                                            } else {
+                                                MaterialTheme.colorScheme.onErrorContainer
+                                            },
                                         )
                                         Text(
                                             text = testResult.orEmpty(),
                                             style = MaterialTheme.typography.bodySmall,
-                                            color = if (isTestSuccess) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onErrorContainer,
+                                            color =
+                                            if (isTestSuccess) {
+                                                MaterialTheme.colorScheme
+                                                    .onPrimaryContainer
+                                            } else {
+                                                MaterialTheme.colorScheme.onErrorContainer
+                                            },
                                             modifier = Modifier.weight(1f),
                                         )
                                         TextButton(onClick = { testResult = null }) {
@@ -291,7 +324,8 @@ object PlayerSettingsPlaybackScreen : Screen() {
                                                 result.fold(
                                                     onSuccess = { info ->
                                                         isTestSuccess = true
-                                                        testResult = "Connected to ${info.serverName} (v${info.version})"
+                                                        testResult =
+                                                            "Connected to ${info.serverName} (v${info.version})"
                                                     },
                                                     onFailure = { err ->
                                                         isTestSuccess = false
@@ -305,7 +339,10 @@ object PlayerSettingsPlaybackScreen : Screen() {
                                         modifier = Modifier.weight(1f),
                                     ) {
                                         if (isTestingConnection) {
-                                            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                                            CircularProgressIndicator(
+                                                modifier = Modifier.size(16.dp),
+                                                strokeWidth = 2.dp,
+                                            )
                                             Spacer(modifier = Modifier.size(8.dp))
                                         }
                                         Text("Test Connection")
@@ -398,7 +435,8 @@ object PlayerSettingsPlaybackScreen : Screen() {
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text("Prefer Direct Stream", style = MaterialTheme.typography.bodyMedium)
                                     Text(
-                                        "Plays original MKV/MP4 files with native multi-track audio and subtitle support instead of transcoding",
+                                        "Plays original MKV/MP4 files with native multi-track audio and subtitle " +
+                                            "support instead of transcoding",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
@@ -429,9 +467,11 @@ object PlayerSettingsPlaybackScreen : Screen() {
                             )
                             Text(
                                 text = "1. Exact AniDB provider ID matching is verified first.\n" +
-                                    "2. Titles are normalized and cross-referenced with production year (diff <= 1 year) to prevent mismatched remakes or sequels.\n" +
+                                    "2. Titles are normalized and cross-referenced with production year (diff <= 1 " +
+                                    "year) to prevent mismatched remakes or sequels.\n" +
                                     "3. Ambiguous matches are automatically rejected.\n" +
-                                    "4. If a video is unavailable on Jellyfin, Yakusoku falls back gracefully to built-in source streams.",
+                                    "4. If a video is unavailable on Jellyfin, Yakusoku falls back gracefully to " +
+                                    "built-in source streams.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )

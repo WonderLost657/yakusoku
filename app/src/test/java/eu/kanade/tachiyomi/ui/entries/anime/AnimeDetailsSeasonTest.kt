@@ -96,11 +96,33 @@ class AnimeDetailsSeasonTest {
 
     @Test
     fun `M10E-01 Passive AnimeSeriesGroup models remain serializable for legacy state compatibility`() {
-        val s1 = AnimeSeriesInstallment("anidb_1234", "Classroom of the Elite", "Season 1", seasonNumber = 1.0f, isPrimary = true)
+        val s1 = AnimeSeriesInstallment(
+            "anidb_1234",
+            "Classroom of the Elite",
+            "Season 1",
+            seasonNumber = 1.0f,
+            isPrimary = true,
+        )
         val s2 = AnimeSeriesInstallment("anidb_1567", "Classroom of the Elite II", "Season 2", seasonNumber = 2.0f)
-        val s3 = AnimeSeriesInstallment("anidb_1890", "Classroom of the Elite 3rd Season", "Season 3", seasonNumber = 3.0f)
-        val s4 = AnimeSeriesInstallment("anidb_2100", "Classroom of the Elite 4th Season", "Season 4", seasonNumber = 4.0f)
-        val s5Placeholder = AnimeSeriesInstallment("anilist_9999", "Classroom of the Elite Season 5", "Season 5", seasonNumber = 5.0f, relationshipType = RelationshipType.SIDE_STORY)
+        val s3 = AnimeSeriesInstallment(
+            "anidb_1890",
+            "Classroom of the Elite 3rd Season",
+            "Season 3",
+            seasonNumber = 3.0f,
+        )
+        val s4 = AnimeSeriesInstallment(
+            "anidb_2100",
+            "Classroom of the Elite 4th Season",
+            "Season 4",
+            seasonNumber = 4.0f,
+        )
+        val s5Placeholder = AnimeSeriesInstallment(
+            "anilist_9999",
+            "Classroom of the Elite Season 5",
+            "Season 5",
+            seasonNumber = 5.0f,
+            relationshipType = RelationshipType.SIDE_STORY,
+        )
 
         val group = AnimeSeriesGroup(
             seriesId = "cote_group",
@@ -116,21 +138,34 @@ class AnimeDetailsSeasonTest {
     }
 
     @Test
+    @Suppress("ktlint:standard:max-line-length")
     fun `M10E-02 Episode progress calculation for 16to9 cards accurately distinguishes finished vs in-progress vs unwatched`() {
         val totalSeconds = 1440L // 24 minutes
 
         // 1. Finished episode
-        val seenEp = createSampleEpisode(1L, 100L, 1f, "Ep 1").copy(seen = true, lastSecondSeen = 1440L, totalSeconds = totalSeconds)
+        val seenEp = createSampleEpisode(1L, 100L, 1f, "Ep 1").copy(
+            seen = true,
+            lastSecondSeen = 1440L,
+            totalSeconds = totalSeconds,
+        )
         val seenFraction = if (seenEp.seen) 1f else 0f
         assertEquals(1f, seenFraction)
 
         // 2. In-progress episode (60% watched)
-        val inProgressEp = createSampleEpisode(2L, 100L, 2f, "Ep 2").copy(seen = false, lastSecondSeen = 864L, totalSeconds = totalSeconds)
+        val inProgressEp = createSampleEpisode(2L, 100L, 2f, "Ep 2").copy(
+            seen = false,
+            lastSecondSeen = 864L,
+            totalSeconds = totalSeconds,
+        )
         val inProgressFraction = (inProgressEp.lastSecondSeen.toFloat() / inProgressEp.totalSeconds.toFloat())
         assertEquals(0.6f, inProgressFraction, 0.001f)
 
         // 3. Unwatched episode
-        val unwatchedEp = createSampleEpisode(3L, 100L, 3f, "Ep 3").copy(seen = false, lastSecondSeen = 0L, totalSeconds = totalSeconds)
+        val unwatchedEp = createSampleEpisode(3L, 100L, 3f, "Ep 3").copy(
+            seen = false,
+            lastSecondSeen = 0L,
+            totalSeconds = totalSeconds,
+        )
         val isUnwatched = !unwatchedEp.seen && unwatchedEp.lastSecondSeen == 0L
         assertTrue(isUnwatched)
     }
@@ -179,8 +214,20 @@ class AnimeDetailsSeasonTest {
             integrity = tachiyomi.domain.entries.anime.model.franchise.GraphIntegrity.VALID,
             lastUpdatedEpoch = System.currentTimeMillis(),
         )
-        val inst1 = AnimeSeriesInstallment("anilist_101", "Test Season 1", "Season 1", seasonNumber = 1.0f, canonicalAnilistId = 101)
-        val inst2 = AnimeSeriesInstallment("anilist_102", "Test Season 2", "Season 2", seasonNumber = 2.0f, canonicalAnilistId = 102)
+        val inst1 = AnimeSeriesInstallment(
+            "anilist_101",
+            "Test Season 1",
+            "Season 1",
+            seasonNumber = 1.0f,
+            canonicalAnilistId = 101,
+        )
+        val inst2 = AnimeSeriesInstallment(
+            "anilist_102",
+            "Test Season 2",
+            "Season 2",
+            seasonNumber = 2.0f,
+            canonicalAnilistId = 102,
+        )
         val group = AnimeSeriesGroup(
             seriesId = "test_series",
             displayTitle = "Test Series",
@@ -199,7 +246,10 @@ class AnimeDetailsSeasonTest {
         assertEquals(group.installments.size, restored.installments.size)
         assertNotNull(restored.franchiseGraph)
         assertEquals(graph.franchiseId, restored.franchiseGraph?.franchiseId)
-        assertEquals(graph.canonSeasons.map { it.anilistId }, restored.franchiseGraph?.canonSeasons?.map { it.anilistId })
+        assertEquals(
+            graph.canonSeasons.map { it.anilistId },
+            restored.franchiseGraph?.canonSeasons?.map { it.anilistId },
+        )
     }
 
     @Test

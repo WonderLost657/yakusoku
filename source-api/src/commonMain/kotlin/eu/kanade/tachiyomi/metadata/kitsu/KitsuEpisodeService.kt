@@ -332,8 +332,10 @@ class KitsuEpisodeService(
         private val POST_ID_REGEX = Regex("""\d+$""")
 
         fun defaultHeaders(): Headers = Headers.headersOf(
-            "Accept", "application/vnd.api+json",
-            "User-Agent", "Yakusoku/1.0 (Android)",
+            "Accept",
+            "application/vnd.api+json",
+            "User-Agent",
+            "Yakusoku/1.0 (Android)",
         )
     }
 }

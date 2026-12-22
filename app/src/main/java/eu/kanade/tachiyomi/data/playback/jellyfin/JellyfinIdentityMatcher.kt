@@ -89,7 +89,9 @@ object JellyfinIdentityMatcher {
         }
         if (exactTitleMatches.size > 1) {
             throw PlaybackAmbiguityException(
-                "Multiple Jellyfin series match \"${anime.title}\": ${exactTitleMatches.joinToString { it.name }}. Please set a manual mapping.",
+                "Multiple Jellyfin series match \"${anime.title}\": ${exactTitleMatches.joinToString {
+                    it.name
+                }}. Please set a manual mapping.",
                 candidateTitles = exactTitleMatches.map { it.name },
             )
         }
@@ -97,8 +99,9 @@ object JellyfinIdentityMatcher {
         // Check close prefix matches (length diff <= 4)
         val closeMatches = candidates.filter { item ->
             val normItemTitle = normalizeTitle(item.name)
-            val titlesClose = (normItemTitle.startsWith(normAnimeTitle) && normItemTitle.length <= normAnimeTitle.length + 4) ||
-                (normAnimeTitle.startsWith(normItemTitle) && normAnimeTitle.length <= normItemTitle.length + 4)
+            val titlesClose =
+                (normItemTitle.startsWith(normAnimeTitle) && normItemTitle.length <= normAnimeTitle.length + 4) ||
+                    (normAnimeTitle.startsWith(normItemTitle) && normAnimeTitle.length <= normItemTitle.length + 4)
             if (!titlesClose) return@filter false
             if (animeYear != null && item.productionYear != null && abs(animeYear - item.productionYear) > 1) {
                 return@filter false
@@ -108,7 +111,9 @@ object JellyfinIdentityMatcher {
 
         if (closeMatches.size > 1) {
             throw PlaybackAmbiguityException(
-                "Ambiguous candidates found for \"${anime.title}\": ${closeMatches.joinToString { it.name }}. Please set a manual mapping.",
+                "Ambiguous candidates found for \"${anime.title}\": ${closeMatches.joinToString {
+                    it.name
+                }}. Please set a manual mapping.",
                 candidateTitles = closeMatches.map { it.name },
             )
         }

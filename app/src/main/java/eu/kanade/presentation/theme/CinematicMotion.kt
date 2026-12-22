@@ -65,7 +65,11 @@ fun CinematicMotionProvider(content: @Composable () -> Unit) {
                 systemScale = Settings.Global.getFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
             }
         }
-        resolver.registerContentObserver(Settings.Global.getUriFor(Settings.Global.ANIMATOR_DURATION_SCALE), false, observer)
+        resolver.registerContentObserver(
+            Settings.Global.getUriFor(Settings.Global.ANIMATOR_DURATION_SCALE),
+            false,
+            observer,
+        )
         onDispose { resolver.unregisterContentObserver(observer) }
     }
 
@@ -93,7 +97,9 @@ fun cinematicMotionEnabled(): Boolean {
     if (provided != null) return provided > 0f
     val scale = rememberCoroutineScope().coroutineContext[MotionDurationScale]
     val fallback = Settings.Global.getFloat(
-        LocalContext.current.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f,
+        LocalContext.current.contentResolver,
+        Settings.Global.ANIMATOR_DURATION_SCALE,
+        1f,
     )
     return fallback > 0f && (scale?.scaleFactor ?: 1f) > 0f
 }
@@ -222,7 +228,9 @@ fun Modifier.cinematicAction(
 
 /** One short opacity settle per verified content identity, never per episode or recomposition. */
 @Composable
-internal fun rememberContentReplacementMotion(identity: Any): androidx.compose.animation.core.Animatable<Float, AnimationVector1D> {
+internal fun rememberContentReplacementMotion(
+    identity: Any,
+): androidx.compose.animation.core.Animatable<Float, AnimationVector1D> {
     val alpha = remember { androidx.compose.animation.core.Animatable(1f) }
     var previous by remember { mutableStateOf(identity) }
     val motion = cinematicMotionEnabled()
@@ -251,7 +259,9 @@ internal class CinematicContentTransforms {
     fun select(key: String) {
         live.forEach { (identity, transform) -> transform.targetContentZIndex = if (identity.first == key) 1f else 0f }
     }
-    fun forget(key: String) { live.keys.removeAll { it.first == key } }
+    fun forget(key: String) {
+        live.keys.removeAll { it.first == key }
+    }
 }
 
 /**
@@ -261,4 +271,3 @@ fun <T> kineticSpring(): androidx.compose.animation.core.SpringSpec<T> = Cinemat
 fun <T> springPlayful(): androidx.compose.animation.core.SpringSpec<T> = CinematicTokens.springPlayful()
 fun <T> springBalanced(): androidx.compose.animation.core.SpringSpec<T> = CinematicTokens.springBalanced()
 fun <T> springRestrained(): androidx.compose.animation.core.SpringSpec<T> = CinematicTokens.springRestrained()
-

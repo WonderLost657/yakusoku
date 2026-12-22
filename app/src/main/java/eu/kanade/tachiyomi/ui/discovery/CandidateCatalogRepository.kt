@@ -16,12 +16,12 @@
 
 package eu.kanade.tachiyomi.ui.discovery
 
-import eu.kanade.tachiyomi.ui.search.AnimeSearchFilters
 import eu.kanade.tachiyomi.animesource.model.AnimeFilterList
 import eu.kanade.tachiyomi.animesource.model.SAnime
 import eu.kanade.tachiyomi.metadata.anilist.AnilistMedia
 import eu.kanade.tachiyomi.metadata.anilist.AnilistMetadataService
 import eu.kanade.tachiyomi.ui.home.HomeMediaItem
+import eu.kanade.tachiyomi.ui.search.AnimeSearchFilters
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -106,9 +106,16 @@ class CandidateCatalogRepository(
                     // Merge richest metadata fields
                     existing.copy(
                         bannerUrl = existing.bannerUrl ?: item.bannerUrl,
-                        description = if (!existing.description.isNullOrBlank()) existing.description else item.description,
+                        description =
+                        if (!existing.description.isNullOrBlank()) existing.description else item.description,
                         score = existing.score ?: item.score,
-                        format = if (existing.format != null && existing.format != "Anime") existing.format else item.format,
+                        format = if (existing.format != null &&
+                            existing.format != "Anime"
+                        ) {
+                            existing.format
+                        } else {
+                            item.format
+                        },
                         year = existing.year ?: item.year,
                         genres = (existing.genres + item.genres).distinct(),
                         studio = existing.studio ?: item.studio,
@@ -144,7 +151,11 @@ class CandidateCatalogRepository(
     /**
      * Fetches paginated anime candidates for a specific genre from AniList or AnimeKai.
      */
-    suspend fun fetchGenreCandidates(genre: String, page: Int = 1, perPage: Int = 20): List<HomeMediaItem> = withContext(ioDispatcher) {
+    suspend fun fetchGenreCandidates(
+        genre: String,
+        page: Int = 1,
+        perPage: Int = 20,
+    ): List<HomeMediaItem> = withContext(ioDispatcher) {
         val cacheKey = "genre:${genre.trim().lowercase()}:$page:$perPage"
         val cached = queryCache[cacheKey]
         val now = System.currentTimeMillis()

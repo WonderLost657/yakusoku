@@ -29,7 +29,13 @@ class AnimeLegacyStorageTest {
     private fun manager(): AnimeDownloadManager {
         Injekt.addSingleton<Json>(Json)
         return AnimeDownloadManager(
-            context, mockk(), provider, cache, mockk(), mockk(), DownloadPreferences(InMemoryPreferenceStore()),
+            context,
+            mockk(),
+            provider,
+            cache,
+            mockk(),
+            mockk(),
+            DownloadPreferences(InMemoryPreferenceStore()),
         )
     }
 

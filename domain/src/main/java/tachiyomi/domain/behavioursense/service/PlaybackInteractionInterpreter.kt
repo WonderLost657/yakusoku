@@ -92,7 +92,8 @@ class PlaybackInteractionInterpreter {
                     isDialogueRecovery -> RepeatViewingClassification.DIALOGUE_RECOVERY_REWIND
                     interval.visitCount >= 3 || (crossSessionOverlapCount >= 2 && dur >= MIN_MEANINGFUL_REPLAY_MS) ->
                         RepeatViewingClassification.DELIBERATE_SCENE_REPLAY
-                    matchingBackSeeks.isNotEmpty() && dur >= 25_000L -> RepeatViewingClassification.DELIBERATE_SCENE_REPLAY
+                    matchingBackSeeks.isNotEmpty() &&
+                        dur >= 25_000L -> RepeatViewingClassification.DELIBERATE_SCENE_REPLAY
                     else -> RepeatViewingClassification.AMBIGUOUS_REPEAT
                 }
 
@@ -137,7 +138,8 @@ class PlaybackInteractionInterpreter {
             }
         }
 
-        // Upgrade single episode rewatches to DELIBERATE_ANIME_REWATCH if >= 2 distinct episodes were deliberately rewatched
+        // Upgrade single episode rewatches to DELIBERATE_ANIME_REWATCH if >= 2 distinct episodes were deliberately
+        // rewatched
         val deliberateEpRewatches = results.count {
             it.classification == RepeatViewingClassification.DELIBERATE_EPISODE_REWATCH
         }
@@ -259,11 +261,12 @@ class PlaybackInteractionInterpreter {
             for (pause in pauses) {
                 val repeatedCount = pauses.count { abs(it.positionMs - pause.positionMs) <= 5_000L }
                 val likelyInactivity = pause.durationMs >= INACTIVITY_PAUSE_MS || pause.reason != "user"
-                val confounded = tl.isIncomplete || hasErrorNearInterval(
-                    epSessions,
-                    (pause.positionMs - 5_000L).coerceAtLeast(0L),
-                    pause.positionMs + 5_000L,
-                )
+                val confounded = tl.isIncomplete ||
+                    hasErrorNearInterval(
+                        epSessions,
+                        (pause.positionMs - 5_000L).coerceAtLeast(0L),
+                        pause.positionMs + 5_000L,
+                    )
                 val matchedScene = findAlignedScene(
                     scenes = scenes,
                     episodeKey = tl.episodeKey,
@@ -316,7 +319,9 @@ class PlaybackInteractionInterpreter {
                 alignment = align,
                 observedDurationMs = observedDurationMs,
             )
-            if (res.canAttachToScene && res.referenceStartMs != null && res.referenceEndMs != null &&
+            if (res.canAttachToScene &&
+                res.referenceStartMs != null &&
+                res.referenceEndMs != null &&
                 scene.overlaps(res.referenceStartMs, res.referenceEndMs)
             ) {
                 return scene
@@ -340,7 +345,8 @@ class PlaybackInteractionInterpreter {
         val dur = (endMs - startMs).coerceAtLeast(0L)
         if (dur !in 45_000L..120_000L) return false
         val inOpWindow = startMs <= 180_000L && endMs <= 270_000L
-        val inEdWindow = episodeDurationMs != null && episodeDurationMs > 300_000L &&
+        val inEdWindow = episodeDurationMs != null &&
+            episodeDurationMs > 300_000L &&
             startMs >= (episodeDurationMs - 240_000L)
         return inOpWindow || inEdWindow
     }

@@ -362,7 +362,10 @@ fun StatsBreakdownCard(
     val animatedProgress by animateFloatAsState(
         targetValue = progressFraction.coerceIn(0f, 1f),
         animationSpec = if (motionEnabled) {
-            tween(durationMillis = CinematicTokens.DurationChartAppearanceMs + 140, easing = CinematicTokens.EasingDecelerate)
+            tween(
+                durationMillis = CinematicTokens.DurationChartAppearanceMs + 140,
+                easing = CinematicTokens.EasingDecelerate,
+            )
         } else {
             snap()
         },
@@ -590,7 +593,9 @@ fun StatsTopGenresCard(
                                         if (index == 0) {
                                             CinematicTokens.AccentGold
                                         } else {
-                                            CinematicTokens.AccentGold.copy(alpha = (0.78f - index * 0.1f).coerceAtLeast(0.32f))
+                                            CinematicTokens.AccentGold.copy(
+                                                alpha = (0.78f - index * 0.1f).coerceAtLeast(0.32f),
+                                            )
                                         },
                                     ),
                             )

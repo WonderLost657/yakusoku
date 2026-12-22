@@ -85,116 +85,123 @@ class ContentSenseBenchmarkTest {
     }
 
     @Test
-    fun `benchmark 200 anime semantic extraction, hierarchical persistence, similarity, and attachment`() = runBlocking {
-        val extractor = SemanticFeatureExtractor { 1_700_000_000_000L }
-        val attachmentService = BehaviourContentAttachmentService(nowUtcMs = { 1_700_000_000_000L })
-        val sampleText = "In a royal palace torn by court intrigue, a genius strategist orchestrates a long-term plan and negotiates treaties."
+    fun `benchmark 200 anime semantic extraction, hierarchical persistence, similarity, and attachment`() =
+        runBlocking {
+            val extractor = SemanticFeatureExtractor { 1_700_000_000_000L }
+            val attachmentService = BehaviourContentAttachmentService(nowUtcMs = { 1_700_000_000_000L })
+            val sampleText =
+                "In a royal palace torn by court intrigue, a genius strategist orchestrates a long-term plan and " +
+                    "negotiates treaties."
 
-        val contents = ArrayList<HierarchicalAnimeContent>(200)
-        val extractNs = measureNanoTime {
-            repeat(200) { i ->
-                val animeKey = "anilist:${1000 + i}"
-                val genres = if (i % 2 == 0) listOf("Drama", "Psychological") else listOf("Fantasy", "Action")
-                val tags = if (i % 2 == 0) {
-                    listOf(RawStructuredTag("Politics", 85), RawStructuredTag("Mind Games", 80))
-                } else {
-                    listOf(RawStructuredTag("Kingdom Building", 82), RawStructuredTag("Sword and Sorcery", 75))
-                }
-                val obs = extractor.extractFromStructuredGenres(genres, "bench") +
-                    extractor.extractFromStructuredTags(tags, "bench") +
-                    extractor.extractFromText(sampleText, "bench", ContentLevel.ANIME)
-                val vec = extractor.buildSparseVector(obs)
-                val epKey = "ep:$animeKey:1"
-                contents.add(
-                    HierarchicalAnimeContent(
-                        anime = AnimeContentProfile(
-                            canonicalAnimeKey = animeKey,
-                            identity = CanonicalAnimeIdentity(canonicalAnimeKey = animeKey, anilistId = 1000 + i),
-                            preferredTitle = "Bench Title $i",
-                            genres = genres,
-                            features = obs,
-                            sparseFeatureVector = vec,
-                            lastRefreshedUtcMs = 1_700_000_000_000L,
-                        ),
-                        episodes = listOf(
-                            EpisodeContentProfile(
-                                episodeKey = epKey,
+            val contents = ArrayList<HierarchicalAnimeContent>(200)
+            val extractNs = measureNanoTime {
+                repeat(200) { i ->
+                    val animeKey = "anilist:${1000 + i}"
+                    val genres = if (i % 2 == 0) listOf("Drama", "Psychological") else listOf("Fantasy", "Action")
+                    val tags = if (i % 2 == 0) {
+                        listOf(RawStructuredTag("Politics", 85), RawStructuredTag("Mind Games", 80))
+                    } else {
+                        listOf(RawStructuredTag("Kingdom Building", 82), RawStructuredTag("Sword and Sorcery", 75))
+                    }
+                    val obs = extractor.extractFromStructuredGenres(genres, "bench") +
+                        extractor.extractFromStructuredTags(tags, "bench") +
+                        extractor.extractFromText(sampleText, "bench", ContentLevel.ANIME)
+                    val vec = extractor.buildSparseVector(obs)
+                    val epKey = "ep:$animeKey:1"
+                    contents.add(
+                        HierarchicalAnimeContent(
+                            anime = AnimeContentProfile(
                                 canonicalAnimeKey = animeKey,
-                                episodeNumber = 1.0,
-                                title = "Ep 1",
-                                features = extractor.extractFromText("Treaty negotiation and clever tactics.", "bench", ContentLevel.EPISODE),
-                                originKind = MetadataOriginKind.DETERMINISTIC_EXTRACTED,
-                                confidence = 0.75f,
+                                identity = CanonicalAnimeIdentity(canonicalAnimeKey = animeKey, anilistId = 1000 + i),
+                                preferredTitle = "Bench Title $i",
+                                genres = genres,
+                                features = obs,
+                                sparseFeatureVector = vec,
+                                lastRefreshedUtcMs = 1_700_000_000_000L,
+                            ),
+                            episodes = listOf(
+                                EpisodeContentProfile(
+                                    episodeKey = epKey,
+                                    canonicalAnimeKey = animeKey,
+                                    episodeNumber = 1.0,
+                                    title = "Ep 1",
+                                    features = extractor.extractFromText(
+                                        "Treaty negotiation and clever tactics.",
+                                        "bench",
+                                        ContentLevel.EPISODE,
+                                    ),
+                                    originKind = MetadataOriginKind.DETERMINISTIC_EXTRACTED,
+                                    confidence = 0.75f,
+                                ),
                             ),
                         ),
-                    ),
-                )
+                    )
+                }
             }
-        }
 
-        val initialSize = tempDbFile.length()
-        val persistNs = measureNanoTime {
-            for (c in contents) {
-                csRepo.saveHierarchicalContent(c)
+            val initialSize = tempDbFile.length()
+            val persistNs = measureNanoTime {
+                for (c in contents) {
+                    csRepo.saveHierarchicalContent(c)
+                }
             }
-        }
 
-        val readAllNs = measureNanoTime {
-            val all = csRepo.getAllAnimeProfiles()
-            assertEquals(200, all.size)
-            val target = all.first()
-            val topMatches = all.drop(1).map { it.canonicalAnimeKey to target.cosineSimilarity(it) }
-                .sortedByDescending { it.second }
-                .take(10)
-            assertEquals(10, topMatches.size)
-        }
+            val readAllNs = measureNanoTime {
+                val all = csRepo.getAllAnimeProfiles()
+                assertEquals(200, all.size)
+                val target = all.first()
+                val topMatches = all.drop(1).map { it.canonicalAnimeKey to target.cosineSimilarity(it) }
+                    .sortedByDescending { it.second }
+                    .take(10)
+                assertEquals(10, topMatches.size)
+            }
 
-        val attachNs = measureNanoTime {
-            for (c in contents) {
-                val animeKey = c.anime.canonicalAnimeKey
-                val res = attachmentService.attachForAnime(
-                    content = c,
-                    animeFeatures = AnimeBehaviouralFeatures(
-                        canonicalAnimeKey = animeKey,
-                        playbackSessionCount = 2,
-                        evidenceQuality = EvidenceQuality.CONFIRMED_RECORDED,
-                    ),
-                    timelines = listOf(
-                        EpisodeTimeline(
+            val attachNs = measureNanoTime {
+                for (c in contents) {
+                    val animeKey = c.anime.canonicalAnimeKey
+                    val res = attachmentService.attachForAnime(
+                        content = c,
+                        animeFeatures = AnimeBehaviouralFeatures(
                             canonicalAnimeKey = animeKey,
-                            localAnimeId = null,
-                            episodeKey = c.episodes.first().episodeKey,
-                            localEpisodeId = null,
-                            editionKey = "ed:sub",
-                            sourceId = 17L,
-                            episodeDurationMs = 1_440_000L,
-                            intervals = listOf(WatchedInterval(0L, 600_000L, 1, 600_000L, "ed:sub")),
+                            playbackSessionCount = 2,
+                            evidenceQuality = EvidenceQuality.CONFIRMED_RECORDED,
                         ),
-                    ),
-                )
-                csRepo.replaceBehaviourAttachmentsForAnime(animeKey, res.attachments)
+                        timelines = listOf(
+                            EpisodeTimeline(
+                                canonicalAnimeKey = animeKey,
+                                localAnimeId = null,
+                                episodeKey = c.episodes.first().episodeKey,
+                                localEpisodeId = null,
+                                editionKey = "ed:sub",
+                                sourceId = 17L,
+                                episodeDurationMs = 1_440_000L,
+                                intervals = listOf(WatchedInterval(0L, 600_000L, 1, 600_000L, "ed:sub")),
+                            ),
+                        ),
+                    )
+                    csRepo.replaceBehaviourAttachmentsForAnime(animeKey, res.attachments)
+                }
             }
+
+            val stats = csRepo.getCoverageStats()
+            val dbGrowthBytes = (tempDbFile.length() - initialSize).coerceAtLeast(0L)
+            val extractMs = extractNs / 1_000_000.0
+            val persistMs = persistNs / 1_000_000.0
+            val simMs = readAllNs / 1_000_000.0
+            val attachMs = attachNs / 1_000_000.0
+
+            println(
+                "CS_BENCHMARK_METRICS: extract200=${"%.2f".format(extractMs)}ms " +
+                    "persist200=${"%.2f".format(persistMs)}ms " +
+                    "similarity200=${"%.2f".format(simMs)}ms " +
+                    "attach200=${"%.2f".format(attachMs)}ms " +
+                    "attachments=${stats.attachmentCount} dbGrowthBytes=$dbGrowthBytes",
+            )
+
+            assertEquals(200L, stats.animeProfileCount)
+            assertEquals(200L, stats.episodeCount)
+            assertTrue(stats.attachmentCount > 0L)
+            assertTrue(extractMs < 5_000.0)
+            assertTrue(simMs < 5_000.0)
         }
-
-        val stats = csRepo.getCoverageStats()
-        val dbGrowthBytes = (tempDbFile.length() - initialSize).coerceAtLeast(0L)
-        val extractMs = extractNs / 1_000_000.0
-        val persistMs = persistNs / 1_000_000.0
-        val simMs = readAllNs / 1_000_000.0
-        val attachMs = attachNs / 1_000_000.0
-
-        println(
-            "CS_BENCHMARK_METRICS: extract200=${"%.2f".format(extractMs)}ms " +
-                "persist200=${"%.2f".format(persistMs)}ms " +
-                "similarity200=${"%.2f".format(simMs)}ms " +
-                "attach200=${"%.2f".format(attachMs)}ms " +
-                "attachments=${stats.attachmentCount} dbGrowthBytes=$dbGrowthBytes",
-        )
-
-        assertEquals(200L, stats.animeProfileCount)
-        assertEquals(200L, stats.episodeCount)
-        assertTrue(stats.attachmentCount > 0L)
-        assertTrue(extractMs < 5_000.0)
-        assertTrue(simMs < 5_000.0)
-    }
 }

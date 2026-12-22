@@ -1,10 +1,6 @@
 package eu.kanade.presentation.entries.anime
 
-import eu.kanade.presentation.feedback.AnimeFeedbackButtons
-import eu.kanade.domain.feedback.FeedbackTarget
 import androidx.activity.compose.BackHandler
-import eu.kanade.presentation.theme.rememberContentReplacementMotion
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
@@ -40,10 +36,10 @@ import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Sort
@@ -65,30 +61,25 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
-import androidx.compose.material3.rememberModalBottomSheetState
-import androidx.compose.ui.semantics.Role
-import eu.kanade.presentation.theme.CinematicCircularProgressIndicator
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
-import eu.kanade.tachiyomi.animesource.AnimeSource
-import eu.kanade.tachiyomi.animesource.model.SAnime
-import eu.kanade.tachiyomi.ui.browse.anime.extension.ExtensionHubScreen
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
@@ -97,6 +88,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.offset
 import androidx.compose.ui.util.fastAll
@@ -108,28 +101,36 @@ import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import eu.kanade.domain.entries.anime.model.episodesFiltered
 import eu.kanade.domain.entries.anime.model.seasonsFiltered
+import eu.kanade.domain.feedback.FeedbackTarget
 import eu.kanade.presentation.components.relativeDateTimeText
 import eu.kanade.presentation.entries.EntryScreenItem
 import eu.kanade.presentation.entries.anime.components.AnimeActionRow
-import eu.kanade.presentation.entries.anime.components.formatEpisodeTime
 import eu.kanade.presentation.entries.anime.components.AnimeEpisodeListItem
 import eu.kanade.presentation.entries.anime.components.AnimeInfoBox
 import eu.kanade.presentation.entries.anime.components.AnimePlayResumeHeroButton
 import eu.kanade.presentation.entries.anime.components.AnimeSeasonListItem
 import eu.kanade.presentation.entries.anime.components.ExpandableAnimeDescription
 import eu.kanade.presentation.entries.anime.components.NextEpisodeAiringListItem
+import eu.kanade.presentation.entries.anime.components.formatEpisodeTime
 import eu.kanade.presentation.entries.components.EntryBottomActionMenu
 import eu.kanade.presentation.entries.components.EntryToolbar
 import eu.kanade.presentation.entries.components.ItemHeader
 import eu.kanade.presentation.entries.components.MissingItemCountListItem
+import eu.kanade.presentation.feedback.AnimeFeedbackButtons
+import eu.kanade.presentation.theme.CinematicCircularProgressIndicator
+import eu.kanade.presentation.theme.rememberContentReplacementMotion
 import eu.kanade.presentation.util.formatEpisodeNumber
+import eu.kanade.tachiyomi.animesource.AnimeSource
 import eu.kanade.tachiyomi.animesource.ConfigurableAnimeSource
 import eu.kanade.tachiyomi.animesource.model.FetchType
+import eu.kanade.tachiyomi.animesource.model.SAnime
 import eu.kanade.tachiyomi.source.anime.getNameForAnimeInfo
+import eu.kanade.tachiyomi.ui.browse.anime.extension.ExtensionHubScreen
 import eu.kanade.tachiyomi.ui.browse.anime.extension.details.AnimeSourcePreferencesScreen
 import eu.kanade.tachiyomi.ui.entries.anime.AnimeScreenModel
 import eu.kanade.tachiyomi.ui.entries.anime.AnimeSeasonItem
 import eu.kanade.tachiyomi.ui.entries.anime.EpisodeList
+import eu.kanade.tachiyomi.util.episode.getNextUnseen
 import eu.kanade.tachiyomi.util.system.copyToClipboard
 import kotlinx.coroutines.delay
 import tachiyomi.domain.entries.anime.model.Anime
@@ -139,9 +140,7 @@ import tachiyomi.domain.library.model.LibraryDisplayMode
 import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.domain.source.anime.model.StubAnimeSource
 import tachiyomi.i18n.MR
-import eu.kanade.tachiyomi.util.episode.getNextUnseen
 import tachiyomi.i18n.aniyomi.AYMR
-import tachiyomi.source.local.entries.anime.LocalAnimeSource
 import tachiyomi.presentation.core.components.FastScrollLazyVerticalGrid
 import tachiyomi.presentation.core.components.TwoPanelBox
 import tachiyomi.presentation.core.components.material.ExtendedFloatingActionButton
@@ -149,6 +148,7 @@ import tachiyomi.presentation.core.components.material.PullRefresh
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.util.shouldExpandFAB
+import tachiyomi.source.local.entries.anime.LocalAnimeSource
 import java.util.concurrent.TimeUnit
 
 @Composable
@@ -388,7 +388,14 @@ private fun AnimeScreenSmallImpl(
 
     val seasons = remember(state) { state.processedSeasons }
     val episodeOpacity = rememberContentReplacementMotion(state.anime.id)
-    val episodeMotion = if (episodeOpacity.isRunning) Modifier.graphicsLayer { alpha = episodeOpacity.value } else Modifier
+    val episodeMotion = if (episodeOpacity.isRunning) {
+        Modifier.graphicsLayer {
+            alpha =
+                episodeOpacity.value
+        }
+    } else {
+        Modifier
+    }
     val episodes = remember(state) { state.processedEpisodes }
     val nextEpisode = remember(state.episodes, state.anime) { state.episodes.getNextUnseen(state.anime) }
     val listItem = remember(state) { state.episodeListItems }
@@ -621,7 +628,9 @@ private fun AnimeScreenSmallImpl(
                         )
                     }
 
-                    if (state.matchingStatus != AnimeScreenModel.MatchingStatus.Idle && state.matchingStatus != AnimeScreenModel.MatchingStatus.Failed) {
+                    if (state.matchingStatus != AnimeScreenModel.MatchingStatus.Idle &&
+                        state.matchingStatus != AnimeScreenModel.MatchingStatus.Failed
+                    ) {
                         item(
                             key = "thinking_indicator",
                             contentType = "thinking_indicator",
@@ -641,7 +650,8 @@ private fun AnimeScreenSmallImpl(
                             span = { GridItemSpan(maxLineSpan) },
                         ) {
                             SourceErrorCard(
-                                errorMessage = state.episodesError ?: "No unambiguous provider identity found. Matching failed safely.",
+                                errorMessage = state.episodesError
+                                    ?: "No unambiguous provider identity found. Matching failed safely.",
                                 onRetry = onRefresh,
                                 onChangeSource = { onSelectSource(null) },
                                 modifier = Modifier.ignorePadding(offsetGridPaddingPx),
@@ -839,7 +849,14 @@ fun AnimeScreenLargeImpl(
 
     val seasons = remember(state) { state.processedSeasons }
     val episodeOpacity = rememberContentReplacementMotion(state.anime.id)
-    val episodeMotion = if (episodeOpacity.isRunning) Modifier.graphicsLayer { alpha = episodeOpacity.value } else Modifier
+    val episodeMotion = if (episodeOpacity.isRunning) {
+        Modifier.graphicsLayer {
+            alpha =
+                episodeOpacity.value
+        }
+    } else {
+        Modifier
+    }
     val episodes = remember(state) { state.processedEpisodes }
     val nextEpisode = remember(state.episodes, state.anime) { state.episodes.getNextUnseen(state.anime) }
     val listItem = remember(state) { state.episodeListItems }
@@ -1039,7 +1056,9 @@ fun AnimeScreenLargeImpl(
                                 bottom = contentPadding.calculateBottomPadding(),
                             ),
                         ) {
-                            if (state.matchingStatus != AnimeScreenModel.MatchingStatus.Idle && state.matchingStatus != AnimeScreenModel.MatchingStatus.Failed) {
+                            if (state.matchingStatus != AnimeScreenModel.MatchingStatus.Idle &&
+                                state.matchingStatus != AnimeScreenModel.MatchingStatus.Failed
+                            ) {
                                 item(
                                     key = "thinking_indicator",
                                     contentType = "thinking_indicator",
@@ -1051,14 +1070,17 @@ fun AnimeScreenLargeImpl(
                                 }
                             }
 
-                            if (state.matchingStatus == AnimeScreenModel.MatchingStatus.Failed || state.episodesError != null) {
+                            if (state.matchingStatus == AnimeScreenModel.MatchingStatus.Failed ||
+                                state.episodesError != null
+                            ) {
                                 item(
                                     key = "source_error_card",
                                     contentType = "source_error_card",
                                     span = { GridItemSpan(maxLineSpan) },
                                 ) {
                                     SourceErrorCard(
-                                        errorMessage = state.episodesError ?: "No unambiguous provider identity found. Matching failed safely.",
+                                        errorMessage = state.episodesError
+                                            ?: "No unambiguous provider identity found. Matching failed safely.",
                                         onRetry = onRefresh,
                                         onChangeSource = { onSelectSource(null) },
                                     )
@@ -1158,7 +1180,8 @@ fun AnimeScreenLargeImpl(
                                             onEpisodeClicked = onEpisodeClicked,
                                             onEpisodeSelected = onEpisodeSelected,
                                             onEpisodeSwipe = onEpisodeSwipe,
-                                            itemModifier = Modifier.ignorePadding(offsetGridPaddingPx).then(episodeMotion),
+                                            itemModifier =
+                                            Modifier.ignorePadding(offsetGridPaddingPx).then(episodeMotion),
                                         )
                                     }
                                 }
@@ -1488,7 +1511,13 @@ fun AnimeDetailsSegmentedTabs(
                         text = title,
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                        color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        color =
+                        if (isSelected) {
+                            MaterialTheme.colorScheme.onPrimary
+                        } else {
+                            MaterialTheme.colorScheme
+                                .onSurfaceVariant
+                        },
                     )
                 }
             }
@@ -1598,7 +1627,10 @@ fun AnimeSourcePicker(
                 )
                 Text(
                     text = displaySource,
-                    style = eu.kanade.presentation.theme.CinematicTokens.BodySmallStyle.copy(fontWeight = FontWeight.Medium),
+                    style = eu.kanade.presentation.theme.CinematicTokens.BodySmallStyle.copy(
+                        fontWeight =
+                        FontWeight.Medium,
+                    ),
                     color = eu.kanade.presentation.theme.CinematicTokens.TextPrimary,
                     maxLines = 1,
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
@@ -1858,7 +1890,10 @@ fun SourceErrorCard(
         Column(modifier = Modifier.padding(16.dp)) {
             Text(
                 text = errorMessage,
-                style = eu.kanade.presentation.theme.CinematicTokens.BodyMediumStyle.copy(fontWeight = FontWeight.Medium),
+                style = eu.kanade.presentation.theme.CinematicTokens.BodyMediumStyle.copy(
+                    fontWeight =
+                    FontWeight.Medium,
+                ),
                 color = eu.kanade.presentation.theme.CinematicTokens.Error,
             )
             Spacer(Modifier.height(12.dp))

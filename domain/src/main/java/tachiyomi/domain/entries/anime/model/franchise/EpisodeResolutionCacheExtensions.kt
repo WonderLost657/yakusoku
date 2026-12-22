@@ -90,7 +90,9 @@ fun JsonObject.getCachedCatalogLayout(
     nowEpoch: Long = System.currentTimeMillis(),
     maxAgeMs: Long = RESOLUTION_CACHE_TTL_MS,
 ): CachedCatalogLayout? {
-    return runCatching { readCachedCatalogLayout(expectedProviderId, expectedAnilistId, expectedProviderEntryId, nowEpoch, maxAgeMs) }.getOrNull()
+    return runCatching {
+        readCachedCatalogLayout(expectedProviderId, expectedAnilistId, expectedProviderEntryId, nowEpoch, maxAgeMs)
+    }.getOrNull()
 }
 
 private fun JsonObject.readCachedCatalogLayout(
@@ -133,8 +135,12 @@ private fun JsonObject.readCachedCatalogLayout(
         resolutionJson.decodeFromString(CachedCatalogLayout.serializer(), rawJson)
     }.getOrNull() ?: return null
 
-    if (decoded.schemaVersion != schemaVersion || decoded.timestamp != timestamp ||
-        decoded.providerEntryId != container["provider_entry_id"]?.jsonPrimitive?.contentOrNull) return null
+    if (decoded.schemaVersion != schemaVersion ||
+        decoded.timestamp != timestamp ||
+        decoded.providerEntryId != container["provider_entry_id"]?.jsonPrimitive?.contentOrNull
+    ) {
+        return null
+    }
 
     // Layout-specific integrity validation
     if (decoded.layout == CatalogLayout.CONTINUOUS_PART && decoded.appliedCourOffset == null) {
@@ -143,7 +149,10 @@ private fun JsonObject.readCachedCatalogLayout(
     if (decoded.layout == CatalogLayout.ABSOLUTE_ROOT && decoded.appliedAbsoluteOffset == null) {
         return null
     }
-    if (decoded.layout == CatalogLayout.MERGED_SEASON && decoded.appliedMergedOffset == null && decoded.appliedAbsoluteOffset == null) {
+    if (decoded.layout == CatalogLayout.MERGED_SEASON &&
+        decoded.appliedMergedOffset == null &&
+        decoded.appliedAbsoluteOffset == null
+    ) {
         return null
     }
     if (decoded.anilistId != expectedAnilistId || decoded.providerId != expectedProviderId) {

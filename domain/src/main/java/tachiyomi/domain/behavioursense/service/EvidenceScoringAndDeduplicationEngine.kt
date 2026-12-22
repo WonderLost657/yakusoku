@@ -103,7 +103,8 @@ class EvidenceScoringAndDeduplicationEngine {
             sessions.maxOfOrNull { it.endedAtUtcMs ?: it.startedAtUtcMs },
         ).maxOrNull() ?: firstObs
 
-        val animeObsIds = (events.take(20).map { it.eventId } + sessions.take(10).map { it.playbackSessionId }).distinct()
+        val animeObsIds =
+            (events.take(20).map { it.eventId } + sessions.take(10).map { it.playbackSessionId }).distinct()
 
         // 1. Explicit user ratings, reactions, favorites, and recommendation feedback
         val explicitRating = animeFeatures?.explicitRatingNormalized
@@ -130,7 +131,13 @@ class EvidenceScoringAndDeduplicationEngine {
                     dedupGroupId = "explicit_rating:$canonicalAnimeKey",
                     canonicalAnimeKey = canonicalAnimeKey,
                     granularity = EvidenceGranularity.ANIME,
-                    evidenceType = if (isNeg) PreferenceEvidenceType.NEGATIVE_EXPLICIT_FEEDBACK else PreferenceEvidenceType.POSITIVE_EXPLICIT_FEEDBACK,
+                    evidenceType =
+                    if (isNeg) {
+                        PreferenceEvidenceType.NEGATIVE_EXPLICIT_FEEDBACK
+                    } else {
+                        PreferenceEvidenceType
+                            .POSITIVE_EXPLICIT_FEEDBACK
+                    },
                     direction = dir,
                     magnitude = mag,
                     confidence = conf,
@@ -145,7 +152,14 @@ class EvidenceScoringAndDeduplicationEngine {
                     summary = "Explicit score ${(explicitRating * 100).toInt()}% recorded for this anime.",
                     observedFacts = listOf("Explicit normalized score=${"%.2f".format(explicitRating)}"),
                     supportingSignals = listOf("User-entered score"),
-                    limitations = if (completeness == BehaviouralDataCompleteness.LEGACY_ONLY) listOf("Imported from legacy tracker record") else emptyList(),
+                    limitations =
+                    if (completeness == BehaviouralDataCompleteness
+                            .LEGACY_ONLY
+                    ) {
+                        listOf("Imported from legacy tracker record")
+                    } else {
+                        emptyList()
+                    },
                 ),
             )
         }
@@ -183,7 +197,12 @@ class EvidenceScoringAndDeduplicationEngine {
                     latestObservedUtcMs = latestObs,
                     isExplicit = true,
                     contradictoryCount = if (conflict) 1 else 0,
-                    contradictoryObs = if (conflict) listOf("Conflicting positive favorite/like and negative reaction/dismissal") else emptyList(),
+                    contradictoryObs =
+                    if (conflict) {
+                        listOf("Conflicting positive favorite/like and negative reaction/dismissal")
+                    } else {
+                        emptyList()
+                    },
                     summary = when {
                         conflict -> "Explicit signals conflict between positive interest and dismissal/dislike."
                         isNeg -> "Explicit negative feedback or dismissal recorded."
@@ -201,11 +220,22 @@ class EvidenceScoringAndDeduplicationEngine {
 
         // 2. Curiosity / recurring discovery without playback (NEVER counted as enjoyment!)
         val hasPlayback = sessions.any { !it.isImported && it.activeWatchMs >= 15_000L }
-        val nonInactivityVisits = (animeFeatures?.detailsVisitCount ?: 0) - confounderReport.suspectedInactivityDwellCount
-        if (!hasPlayback && (recurring.isSustainedRecurringInterest || nonInactivityVisits >= 2 ||
-                sequences.any { it.pattern == ReconstructedSequencePattern.FREQUENTLY_SEARCHED_NEVER_WATCHED })
+        val nonInactivityVisits = (
+            animeFeatures?.detailsVisitCount
+                ?: 0
+            ) -
+            confounderReport.suspectedInactivityDwellCount
+        if (!hasPlayback &&
+            (
+                recurring.isSustainedRecurringInterest ||
+                    nonInactivityVisits >= 2 ||
+                    sequences.any { it.pattern == ReconstructedSequencePattern.FREQUENTLY_SEARCHED_NEVER_WATCHED }
+                )
         ) {
-            val mag = (0.35f + recurring.revisitCount * 0.12f + recurring.searchRecurrenceCount * 0.12f).coerceIn(0.30f, 0.85f)
+            val mag = (0.35f + recurring.revisitCount * 0.12f + recurring.searchRecurrenceCount * 0.12f).coerceIn(
+                0.30f,
+                0.85f,
+            )
             val conf = (recurring.confidence * completenessFactor).coerceIn(0.20f, 0.78f)
             evidences.add(
                 buildEvidence(
@@ -230,7 +260,8 @@ class EvidenceScoringAndDeduplicationEngine {
                     firstObservedUtcMs = firstObs,
                     latestObservedUtcMs = latestObs,
                     isExplicit = false,
-                    summary = "Recurring interest or curiosity observed without playback; enjoyment is not established.",
+                    summary =
+                    "Recurring interest or curiosity observed without playback; enjoyment is not established.",
                     observedFacts = listOf(
                         "Details visits: ${animeFeatures?.detailsVisitCount ?: 0}",
                         "Search recurrence sessions: ${recurring.searchRecurrenceCount}",
@@ -270,13 +301,16 @@ class EvidenceScoringAndDeduplicationEngine {
                             firstObservedUtcMs = firstObs,
                             latestObservedUtcMs = latestObs,
                             isExplicit = false,
-                            summary = "Negative content inference withheld because technical playback failures occurred.",
+                            summary =
+                            "Negative content inference withheld because technical playback failures occurred.",
                             observedFacts = listOf(
-                                "Technical failures: ${confounderReport.failedStreamCount + confounderReport.decoderErrorCount}",
+                                "Technical failures: " +
+                                    "${confounderReport.failedStreamCount + confounderReport.decoderErrorCount}",
                                 "Buffering ratio: ${(confounderReport.bufferingRatio * 100).toInt()}%",
                             ),
                             supportingSignals = listOf("Watch status changed to dropped"),
-                            limitations = listOf("Technical confounders prevent attributing abandonment to content dislike"),
+                            limitations =
+                            listOf("Technical confounders prevent attributing abandonment to content dislike"),
                         ),
                     )
                 }
@@ -308,13 +342,22 @@ class EvidenceScoringAndDeduplicationEngine {
                             latestObservedUtcMs = latestObs,
                             isExplicit = false,
                             contradictoryCount = if (returnedAfterDrop) 1 else 0,
-                            contradictoryObs = if (returnedAfterDrop) listOf("Later viewing session resumed after earlier drop") else emptyList(),
+                            contradictoryObs =
+                            if (returnedAfterDrop) {
+                                listOf("Later viewing session resumed after earlier drop")
+                            } else {
+                                emptyList()
+                            },
                             summary = if (returnedAfterDrop) {
                                 "Earlier dropped status conflicts with subsequent viewing resumption."
                             } else {
                                 "Anime was explicitly marked dropped after exposure without major technical failures."
                             },
-                            observedFacts = listOf("Episodes started: ${continuity.episodesStarted}, completed: ${continuity.episodesCompleted}"),
+                            observedFacts =
+                            listOf(
+                                "Episodes started: ${continuity.episodesStarted}, completed: " +
+                                    "${continuity.episodesCompleted}",
+                            ),
                             supportingSignals = listOf("Explicit dropped status"),
                         ),
                     )
@@ -322,8 +365,18 @@ class EvidenceScoringAndDeduplicationEngine {
 
                 isSubstantial -> {
                     val mag = (0.45f + continuity.completionFractionOfAvailable * 0.45f).coerceIn(0.45f, 0.90f)
-                    val conf = (continuity.continuityConfidence * completenessFactor * (1f - confounderReport.severityScore * 0.4f))
-                        .coerceIn(0.20f, 0.86f)
+                    val conf =
+                        (
+                            continuity.continuityConfidence *
+                                completenessFactor *
+                                (
+                                    1f -
+                                        confounderReport
+                                            .severityScore *
+                                        0.4f
+                                    )
+                            )
+                            .coerceIn(0.20f, 0.86f)
                     evidences.add(
                         buildEvidence(
                             dedupGroupId = "continuity:$canonicalAnimeKey",
@@ -344,17 +397,24 @@ class EvidenceScoringAndDeduplicationEngine {
                             latestObservedUtcMs = latestObs,
                             isExplicit = false,
                             summary = if (continuity.returnedAfterProlongedInactivity) {
-                                "Returning interest supported by resuming and completing ${continuity.episodesCompleted}/${continuity.availableEpisodes} available episodes."
+                                "Returning interest supported by resuming and completing " +
+                                    "${continuity.episodesCompleted}/${continuity.availableEpisodes} available " +
+                                    "episodes."
                             } else {
-                                "Consistent viewing continuity across ${continuity.episodesCompleted}/${continuity.availableEpisodes} available episodes."
+                                "Consistent viewing continuity across " +
+                                    "${continuity.episodesCompleted}/${continuity.availableEpisodes} available " +
+                                    "episodes."
                             },
                             observedFacts = listOf(
-                                "Completed ${continuity.episodesCompleted} of ${continuity.availableEpisodes} available episodes",
+                                "Completed ${continuity.episodesCompleted} of ${continuity.availableEpisodes} " +
+                                    "available episodes",
                                 "Currently airing: ${continuity.isCurrentlyAiring}",
                             ),
                             supportingSignals = listOf("Multi-episode viewing continuity"),
                             limitations = if (continuity.isCurrentlyAiring) {
-                                listOf("Currently airing; future unreleased episodes excluded from completion denominator")
+                                listOf(
+                                    "Currently airing; future unreleased episodes excluded from completion denominator",
+                                )
                             } else {
                                 emptyList()
                             },
@@ -381,8 +441,15 @@ class EvidenceScoringAndDeduplicationEngine {
                             firstObservedUtcMs = firstObs,
                             latestObservedUtcMs = latestObs,
                             isExplicit = false,
-                            summary = "Short/incomplete viewing occurred alongside technical issues; negative preference withheld.",
-                            observedFacts = listOf("Technical confounders: ${confounderReport.confounders.joinToString { it.name }}"),
+                            summary =
+                            "Short/incomplete viewing occurred alongside technical issues; negative preference " +
+                                "withheld.",
+                            observedFacts =
+                            listOf(
+                                "Technical confounders: ${confounderReport.confounders.joinToString {
+                                    it.name
+                                }}",
+                            ),
                             supportingSignals = listOf("Incomplete playback with technical errors"),
                             limitations = listOf("Cannot separate content preference from stream/decoder failure"),
                         ),
@@ -409,8 +476,13 @@ class EvidenceScoringAndDeduplicationEngine {
                             firstObservedUtcMs = firstObs,
                             latestObservedUtcMs = latestObs,
                             isExplicit = false,
-                            summary = "Incomplete or paused viewing without explicit drop is treated as insufficient evidence, not dislike.",
-                            observedFacts = listOf("Started ${continuity.episodesStarted}, completed ${continuity.episodesCompleted}"),
+                            summary =
+                            "Incomplete or paused viewing without explicit drop is treated as insufficient " +
+                                "evidence, not dislike.",
+                            observedFacts =
+                            listOf(
+                                "Started ${continuity.episodesStarted}, completed ${continuity.episodesCompleted}",
+                            ),
                             supportingSignals = listOf("Partial playback exposure"),
                             limitations = listOf("Inactivity or partial progress does not imply negative preference"),
                         ),
@@ -432,34 +504,45 @@ class EvidenceScoringAndDeduplicationEngine {
                             dedupGroupId = "rewatch:${replay.episodeKey}:${replay.editionKey}",
                             canonicalAnimeKey = canonicalAnimeKey,
                             episodeKey = replay.episodeKey,
-                            granularity = if (isEpisodeLevel) EvidenceGranularity.EPISODE else EvidenceGranularity.ANIME,
+                            granularity =
+                            if (isEpisodeLevel) EvidenceGranularity.EPISODE else EvidenceGranularity.ANIME,
                             evidenceType = PreferenceEvidenceType.REWATCH_AFFINITY,
                             direction = EvidenceDirection.POSITIVE,
-                            magnitude = (0.65f + (replay.repeatCount - 2).coerceAtLeast(0) * 0.12f).coerceIn(0.65f, 0.95f),
+                            magnitude = (0.65f + (replay.repeatCount - 2).coerceAtLeast(0) * 0.12f).coerceIn(
+                                0.65f,
+                                0.95f,
+                            ),
                             confidence = (replay.confidence * completenessFactor).coerceIn(0.25f, 0.88f),
                             contentConfidence = epProfile?.confidence ?: 1.0f,
                             alignmentConfidence = 1.0f,
                             completeness = completeness,
                             confounders = confounderReport.confounders,
-                            sourceObservationIds = listOf("replay:${replay.episodeKey}:${replay.startMs}-${replay.endMs}"),
+                            sourceObservationIds =
+                            listOf("replay:${replay.episodeKey}:${replay.startMs}-${replay.endMs}"),
                             supportingCount = replay.repeatCount,
                             temporalPattern = continuity.temporalPattern,
                             firstObservedUtcMs = firstObs,
                             latestObservedUtcMs = latestObs,
                             isExplicit = false,
-                            summary = if (replay.classification == RepeatViewingClassification.DELIBERATE_ANIME_REWATCH) {
+                            summary =
+                            if (replay.classification == RepeatViewingClassification.DELIBERATE_ANIME_REWATCH) {
                                 "Potential affinity supported by deliberate multi-episode rewatching."
                             } else {
                                 "Deliberate episode rewatch (${replay.repeatCount}x) observed across clean sessions."
                             },
-                            observedFacts = listOf("Episode rewatch count=${replay.repeatCount}, crossSession=${replay.crossSessionConsistent}"),
+                            observedFacts =
+                            listOf(
+                                "Episode rewatch count=${replay.repeatCount}, " +
+                                    "crossSession=${replay.crossSessionConsistent}",
+                            ),
                             supportingSignals = listOf("Non-error voluntary rewatch"),
                         ),
                     )
                     // Attach to grounded episode-level features ONLY (never blindly copied from parent anime!)
                     if (epProfile != null) {
                         for (epFeat in epProfile.features.filter {
-                            it.presenceState == FeaturePresenceState.PRESENT && (includeSpoilers || !it.isSpoilerSensitive)
+                            it.presenceState == FeaturePresenceState.PRESENT &&
+                                (includeSpoilers || !it.isSpoilerSensitive)
                         }.take(5)) {
                             evidences.add(
                                 buildEvidence(
@@ -471,17 +554,24 @@ class EvidenceScoringAndDeduplicationEngine {
                                     evidenceType = PreferenceEvidenceType.REWATCH_AFFINITY,
                                     direction = EvidenceDirection.POSITIVE,
                                     magnitude = (0.55f * epFeat.relevance).coerceIn(0.20f, 0.85f),
-                                    confidence = (replay.confidence * epFeat.confidence * completenessFactor).coerceIn(0.20f, 0.80f),
+                                    confidence =
+                                    (replay.confidence * epFeat.confidence * completenessFactor).coerceIn(
+                                        0.20f,
+                                        0.80f,
+                                    ),
                                     contentConfidence = epFeat.confidence,
                                     alignmentConfidence = 1.0f,
                                     completeness = completeness,
-                                    sourceObservationIds = listOf("ep_rewatch:${replay.episodeKey}:${epFeat.featureId}"),
+                                    sourceObservationIds =
+                                    listOf("ep_rewatch:${replay.episodeKey}:${epFeat.featureId}"),
                                     temporalPattern = continuity.temporalPattern,
                                     firstObservedUtcMs = firstObs,
                                     latestObservedUtcMs = latestObs,
                                     isExplicit = false,
                                     isSpoilerSensitive = epFeat.isSpoilerSensitive,
-                                    summary = "Episode-level characteristic '${epFeat.featureId}' present in deliberately rewatched episode.",
+                                    summary =
+                                    "Episode-level characteristic '${epFeat.featureId}' present in deliberately " +
+                                        "rewatched episode.",
                                     observedFacts = listOf("Grounded in episode-level metadata"),
                                     implicatedFeatures = listOf(epFeat.featureId),
                                     supportingSignals = listOf("Deliberate episode rewatch"),
@@ -497,41 +587,65 @@ class EvidenceScoringAndDeduplicationEngine {
                         for (fid in replay.matchedFeatureIds.take(4)) {
                             evidences.add(
                                 buildEvidence(
-                                    dedupGroupId = "scene_replay:$canonicalAnimeKey:${replay.episodeKey}:${replay.matchedSceneId}:$fid",
+                                    dedupGroupId =
+                                    "scene_replay:$canonicalAnimeKey:${replay.episodeKey}:" +
+                                        "${replay.matchedSceneId}:$fid",
                                     canonicalAnimeKey = canonicalAnimeKey,
                                     episodeKey = replay.episodeKey,
                                     sceneId = replay.matchedSceneId,
                                     contentFeatureId = fid,
                                     granularity = EvidenceGranularity.SCENE,
                                     evidenceType = PreferenceEvidenceType.REPLAY_CANDIDATE_INTEREST,
-                                    // Candidate interest (positive only if corroborated cross-session or explicit, else NEUTRAL_CURIOSITY)
+                                    // Candidate interest (positive only if corroborated cross-session or explicit, else
+                                    // NEUTRAL_CURIOSITY)
                                     direction = if (replay.crossSessionConsistent || explicitReaction == "LIKE") {
                                         EvidenceDirection.POSITIVE
                                     } else {
                                         EvidenceDirection.NEUTRAL_CURIOSITY
                                     },
-                                    magnitude = (0.45f + (replay.repeatCount - 2).coerceAtLeast(0) * 0.12f).coerceIn(0.40f, 0.85f),
-                                    confidence = (replay.confidence * 0.80f * completenessFactor).coerceIn(0.25f, 0.78f),
+                                    magnitude =
+                                    (0.45f + (replay.repeatCount - 2).coerceAtLeast(0) * 0.12f).coerceIn(
+                                        0.40f,
+                                        0.85f,
+                                    ),
+                                    confidence = (replay.confidence * 0.80f * completenessFactor).coerceIn(
+                                        0.25f,
+                                        0.78f,
+                                    ),
                                     contentConfidence = 0.85f,
                                     alignmentConfidence = 0.90f,
                                     completeness = completeness,
-                                    sourceObservationIds = listOf("scene_replay:${replay.episodeKey}:${replay.startMs}-${replay.endMs}"),
+                                    sourceObservationIds =
+                                    listOf("scene_replay:${replay.episodeKey}:${replay.startMs}-${replay.endMs}"),
                                     supportingCount = replay.repeatCount,
                                     temporalPattern = continuity.temporalPattern,
                                     firstObservedUtcMs = firstObs,
                                     latestObservedUtcMs = latestObs,
                                     isExplicit = false,
-                                    summary = "Repeatedly replayed scene aligns with '$fid' (candidate interest signal).",
-                                    observedFacts = listOf("Interval [${replay.startMs}..${replay.endMs}ms] replayed ${replay.repeatCount}x"),
+                                    summary =
+                                    "Repeatedly replayed scene aligns with '$fid' (candidate interest signal).",
+                                    observedFacts =
+                                    listOf(
+                                        "Interval [${replay.startMs}..${replay.endMs}ms] replayed " +
+                                            "${replay.repeatCount}x",
+                                    ),
                                     implicatedFeatures = listOf(fid),
                                     supportingSignals = listOf("Aligned scene replay"),
-                                    limitations = listOf("Scene replay is a candidate interest signal, not standalone proof of enjoyment"),
+                                    limitations =
+                                    listOf(
+                                        "Scene replay is a candidate interest signal, not standalone proof of " +
+                                            "enjoyment",
+                                    ),
                                 ),
                             )
                         }
                     } else {
-                        // Section 14: Preserve unknown scene replay for future backfill without fabricating scene meaning!
-                        val obsId = "unres:${YtieContentRef.sha256("${replay.episodeKey}|${replay.editionKey}|REPLAY|${replay.startMs}|${replay.endMs}").take(24)}"
+                        // Section 14: Preserve unknown scene replay for future backfill without fabricating scene
+                        // meaning!
+                        val obsId =
+                            "unres:${YtieContentRef.sha256(
+                                "${replay.episodeKey}|${replay.editionKey}|REPLAY|${replay.startMs}|${replay.endMs}",
+                            ).take(24)}"
                         unresolved.add(
                             UnresolvedContentObservation(
                                 observationId = obsId,
@@ -572,10 +686,17 @@ class EvidenceScoringAndDeduplicationEngine {
                                 latestObservedUtcMs = latestObs,
                                 isExplicit = false,
                                 needsContentBackfill = true,
-                                summary = "Scene replay preserved at episode level because scene annotations or alignment are missing.",
-                                observedFacts = listOf("Interval [${replay.startMs}..${replay.endMs}ms] replayed ${replay.repeatCount}x"),
+                                summary =
+                                "Scene replay preserved at episode level because scene annotations or alignment " +
+                                    "are missing.",
+                                observedFacts =
+                                listOf(
+                                    "Interval [${replay.startMs}..${replay.endMs}ms] replayed " +
+                                        "${replay.repeatCount}x",
+                                ),
                                 supportingSignals = listOf("Precise replay timestamp preserved for backfill"),
-                                limitations = listOf("Scene interpretation unavailable because content annotations are missing"),
+                                limitations =
+                                listOf("Scene interpretation unavailable because content annotations are missing"),
                             ),
                         )
                     }
@@ -602,12 +723,17 @@ class EvidenceScoringAndDeduplicationEngine {
                             firstObservedUtcMs = firstObs,
                             latestObservedUtcMs = latestObs,
                             isExplicit = false,
-                            summary = if (replay.classification == RepeatViewingClassification.DIALOGUE_RECOVERY_REWIND) {
+                            summary =
+                            if (replay.classification == RepeatViewingClassification.DIALOGUE_RECOVERY_REWIND) {
                                 "Short backward seek interpreted as dialogue recovery rather than preference signal."
                             } else {
                                 "Playback restart followed a technical failure rather than deliberate rewatching."
                             },
-                            observedFacts = listOf("Classification=${replay.classification.name}, span=${replay.endMs - replay.startMs}ms"),
+                            observedFacts =
+                            listOf(
+                                "Classification=${replay.classification.name}, " +
+                                    "span=${replay.endMs - replay.startMs}ms",
+                            ),
                             supportingSignals = listOf("Short rewind or post-error restart"),
                         ),
                     )
@@ -619,8 +745,12 @@ class EvidenceScoringAndDeduplicationEngine {
 
         // 5. Selective non-OP/ED skips -> conservative negative evidence only when reliably annotated
         for (skip in skips) {
-            if (skip.isRepeatedSelectiveSkip && !skip.isKnownOpEdRecap && !skip.isSuspectedOpEdHeuristic &&
-                !skip.isAutomaticSkip && !skip.isConfounded && skip.matchedFeatureIds.isNotEmpty()
+            if (skip.isRepeatedSelectiveSkip &&
+                !skip.isKnownOpEdRecap &&
+                !skip.isSuspectedOpEdHeuristic &&
+                !skip.isAutomaticSkip &&
+                !skip.isConfounded &&
+                skip.matchedFeatureIds.isNotEmpty()
             ) {
                 for (fid in skip.matchedFeatureIds.take(3)) {
                     evidences.add(
@@ -644,17 +774,28 @@ class EvidenceScoringAndDeduplicationEngine {
                             firstObservedUtcMs = firstObs,
                             latestObservedUtcMs = latestObs,
                             isExplicit = false,
-                            summary = "Repeated selective skipping of annotated '$fid' scene (conservative negative signal).",
-                            observedFacts = listOf("Skipped [${skip.startMs}..${skip.endMs}ms] ${skip.skipCount}x outside OP/ED window"),
+                            summary =
+                            "Repeated selective skipping of annotated '$fid' scene (conservative negative signal).",
+                            observedFacts =
+                            listOf(
+                                "Skipped [${skip.startMs}..${skip.endMs}ms] ${skip.skipCount}x outside OP/ED " +
+                                    "window",
+                            ),
                             implicatedFeatures = listOf(fid),
                             supportingSignals = listOf("Repeated deliberate forward seek across annotated scene"),
                         ),
                     )
                 }
-            } else if (!skip.isKnownOpEdRecap && !skip.isSuspectedOpEdHeuristic &&
-                !skip.isAutomaticSkip && !skip.isConfounded && skip.matchedSceneId == null
+            } else if (!skip.isKnownOpEdRecap &&
+                !skip.isSuspectedOpEdHeuristic &&
+                !skip.isAutomaticSkip &&
+                !skip.isConfounded &&
+                skip.matchedSceneId == null
             ) {
-                val obsId = "unres:${YtieContentRef.sha256("${skip.episodeKey}|${skip.editionKey}|SKIP|${skip.startMs}|${skip.endMs}").take(24)}"
+                val obsId =
+                    "unres:${YtieContentRef.sha256(
+                        "${skip.episodeKey}|${skip.editionKey}|SKIP|${skip.startMs}|${skip.endMs}",
+                    ).take(24)}"
                 unresolved.add(
                     UnresolvedContentObservation(
                         observationId = obsId,
@@ -698,7 +839,9 @@ class EvidenceScoringAndDeduplicationEngine {
                     firstObservedUtcMs = firstObs,
                     latestObservedUtcMs = latestObs,
                     isExplicit = false,
-                    summary = "Playback source ${srcSig.sourceId} reliability signal (${srcSig.successCount} ok, ${srcSig.failureCount} failed), kept separate from content taste.",
+                    summary =
+                    "Playback source ${srcSig.sourceId} reliability signal (${srcSig.successCount} ok, " +
+                        "${srcSig.failureCount} failed), kept separate from content taste.",
                     observedFacts = listOf("Buffering ratio=${(srcSig.bufferingRatio * 100).toInt()}%"),
                     supportingSignals = listOf("Stream resolution and buffering telemetry"),
                 ),
@@ -750,8 +893,14 @@ class EvidenceScoringAndDeduplicationEngine {
                         latestObservedUtcMs = latestObs,
                         isExplicit = false,
                         isSpoilerSensitive = feat.isSpoilerSensitive,
-                        summary = "Content feature '${feat.featureId}' observed via ${animeAnchor.evidenceType.name.lowercase()}.",
-                        observedFacts = listOf("Feature relevance=${"%.2f".format(feat.relevance)}, contentConf=${"%.2f".format(feat.confidence)}"),
+                        summary =
+                        "Content feature '${feat.featureId}' observed via " +
+                            "${animeAnchor.evidenceType.name.lowercase()}.",
+                        observedFacts =
+                        listOf(
+                            "Feature relevance=${"%.2f".format(feat.relevance)}, " +
+                                "contentConf=${"%.2f".format(feat.confidence)}",
+                        ),
                         implicatedFeatures = listOf(feat.featureId),
                         supportingSignals = listOf(animeAnchor.explanation.summary),
                     ),
@@ -789,7 +938,9 @@ class EvidenceScoringAndDeduplicationEngine {
                         firstObservedUtcMs = firstObs,
                         latestObservedUtcMs = latestObs,
                         isExplicit = false,
-                        summary = "Within-anime contrast: anime engaged positively overall, while '$fid' scenes were selectively skipped.",
+                        summary =
+                        "Within-anime contrast: anime engaged positively overall, while '$fid' scenes were " +
+                            "selectively skipped.",
                         observedFacts = negScene.explanation.observedFacts,
                         implicatedFeatures = listOf(fid),
                         supportingSignals = listOf("Within-anime selective skip contrast"),
@@ -799,7 +950,13 @@ class EvidenceScoringAndDeduplicationEngine {
         }
 
         // 9. Apply explicit user corrections (Section 23) — overrides contradictory inferred evidence!
-        val correctedEvidences = applyCorrections(canonicalAnimeKey, evidences, activeCorrections, completeness, nowUtcMs)
+        val correctedEvidences = applyCorrections(
+            canonicalAnimeKey,
+            evidences,
+            activeCorrections,
+            completeness,
+            nowUtcMs,
+        )
         return AnimeEvidenceGenerationResult(
             evidences = correctedEvidences.distinctBy { it.evidenceId },
             unresolvedObservations = unresolved.distinctBy { it.observationId },
@@ -870,7 +1027,9 @@ class EvidenceScoringAndDeduplicationEngine {
                         firstObservedUtcMs = nowUtcMs,
                         latestObservedUtcMs = nowUtcMs,
                         isExplicit = false,
-                        summary = "Contrastive pattern: '$fid' recurs across $posCount positively engaged anime and 0 negatively engaged anime.",
+                        summary =
+                        "Contrastive pattern: '$fid' recurs across $posCount positively engaged anime and 0 " +
+                            "negatively engaged anime.",
                         observedFacts = listOf("Positive exposed anime=$posCount, Negative exposed anime=$negCount"),
                         implicatedFeatures = listOf(fid),
                         supportingSignals = supportKeys,
@@ -897,7 +1056,9 @@ class EvidenceScoringAndDeduplicationEngine {
                         firstObservedUtcMs = nowUtcMs,
                         latestObservedUtcMs = nowUtcMs,
                         isExplicit = false,
-                        summary = "Contrastive pattern: '$fid' recurs across $negCount negatively engaged anime and 0 positively engaged anime.",
+                        summary =
+                        "Contrastive pattern: '$fid' recurs across $negCount negatively engaged anime and 0 " +
+                            "positively engaged anime.",
                         observedFacts = listOf("Negative exposed anime=$negCount, Positive exposed anime=$posCount"),
                         implicatedFeatures = listOf(fid),
                         supportingSignals = supportKeys,
@@ -958,11 +1119,14 @@ class EvidenceScoringAndDeduplicationEngine {
                         firstObservedUtcMs = nowUtcMs,
                         latestObservedUtcMs = nowUtcMs,
                         isExplicit = false,
-                        summary = "Conditional pattern: '${pair.first}' paired with '${pair.second}' across ${animeSet.size} engaged anime.",
+                        summary =
+                        "Conditional pattern: '${pair.first}' paired with '${pair.second}' across " +
+                            "${animeSet.size} engaged anime.",
                         observedFacts = listOf("Co-occurred across ${animeSet.size} independently engaged anime"),
                         implicatedFeatures = listOf(pair.first, pair.second),
                         supportingSignals = supportKeys,
-                        limitations = listOf("Observational co-occurrence; causal taste link requires TasteFusion validation"),
+                        limitations =
+                        listOf("Observational co-occurrence; causal taste link requires TasteFusion validation"),
                     ),
                 )
             }
@@ -1072,7 +1236,13 @@ class EvidenceScoringAndDeduplicationEngine {
                 PreferenceCorrectionKind.DISLIKED_FEATURE_OR_CHARACTER,
                 -> {
                     val isPos = corr.kind == PreferenceCorrectionKind.LIKED_FEATURE_OR_CHARACTER
-                    val gran = if (corr.characterId != null) EvidenceGranularity.CHARACTER else EvidenceGranularity.CONTENT_FEATURE
+                    val gran =
+                        if (corr.characterId != null) {
+                            EvidenceGranularity.CHARACTER
+                        } else {
+                            EvidenceGranularity
+                                .CONTENT_FEATURE
+                        }
                     mutable.add(
                         buildEvidence(
                             dedupGroupId = "corr_feat:${corr.correctionId}",
@@ -1097,7 +1267,9 @@ class EvidenceScoringAndDeduplicationEngine {
                             latestObservedUtcMs = corr.createdAtUtcMs,
                             correctionStatus = CorrectionStatus.USER_CORRECTED,
                             isExplicit = true,
-                            summary = "Explicit user feedback on ${corr.contentFeatureId ?: corr.characterId ?: "characteristic"}.",
+                            summary =
+                            "Explicit user feedback on " +
+                                "${corr.contentFeatureId ?: corr.characterId ?: "characteristic"}.",
                             observedFacts = listOf("User correction: ${corr.kind.name}"),
                             implicatedFeatures = listOfNotNull(corr.contentFeatureId),
                             supportingSignals = listOf("Voluntary explicit user correction"),
@@ -1131,7 +1303,13 @@ class EvidenceScoringAndDeduplicationEngine {
                             latestObservedUtcMs = corr.createdAtUtcMs,
                             correctionStatus = CorrectionStatus.USER_CORRECTED,
                             isExplicit = true,
-                            summary = if (isPos) "User marked recommendation relevant." else "User marked recommendation irrelevant.",
+                            summary =
+                            if (isPos) {
+                                "User marked recommendation " +
+                                    "relevant."
+                            } else {
+                                "User marked recommendation irrelevant."
+                            },
                             observedFacts = listOf("Recommendation feedback: ${corr.kind.name}"),
                             supportingSignals = listOf("Voluntary recommendation correction"),
                         ),
@@ -1151,7 +1329,8 @@ class EvidenceScoringAndDeduplicationEngine {
         if (ConfoundingFactor.DROPPED_EVENTS_DETECTED in confounderReport.confounders) {
             return BehaviouralDataCompleteness.LOST_OR_UNCERTAIN
         }
-        if (sessions.any { it.isIncomplete } || timelines.any { it.isIncomplete } ||
+        if (sessions.any { it.isIncomplete } ||
+            timelines.any { it.isIncomplete } ||
             (animeFeatures?.incompleteTimelineCount ?: 0) > 0
         ) {
             return BehaviouralDataCompleteness.INCOMPLETE_PROCESS_DEATH

@@ -2,8 +2,12 @@ package eu.kanade.tachiyomi.data.track.anilist
 
 import android.graphics.Color
 import dev.icerock.moko.resources.StringResource
+import eu.kanade.domain.base.BasePreferences
 import eu.kanade.domain.track.anime.model.toDbTrack
+import eu.kanade.domain.track.anime.model.toDomainTrack
+import eu.kanade.domain.track.anime.store.DelayedAnimeTrackingStore
 import eu.kanade.domain.track.manga.model.toDbTrack
+import eu.kanade.domain.track.service.TrackPreferences
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.data.database.models.anime.AnimeTrack
 import eu.kanade.tachiyomi.data.database.models.manga.MangaTrack
@@ -15,17 +19,19 @@ import eu.kanade.tachiyomi.data.track.MangaTracker
 import eu.kanade.tachiyomi.data.track.anilist.dto.ALOAuth
 import eu.kanade.tachiyomi.data.track.model.AnimeTrackSearch
 import eu.kanade.tachiyomi.data.track.model.MangaTrackSearch
-import eu.kanade.domain.track.anime.model.toDomainTrack
 import eu.kanade.tachiyomi.network.HttpException
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json
 import logcat.LogPriority
 import tachiyomi.core.common.util.lang.withIOContext
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.entries.anime.model.Anime
+import tachiyomi.domain.entries.anime.model.getAnilistId
 import tachiyomi.domain.track.anime.interactor.GetAnimeTracks
 import tachiyomi.domain.track.anime.interactor.InsertAnimeTrack
 import tachiyomi.i18n.MR
@@ -33,15 +39,9 @@ import tachiyomi.i18n.aniyomi.AYMR
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import uy.kohesive.injekt.injectLazy
-import eu.kanade.domain.base.BasePreferences
-import eu.kanade.domain.track.service.TrackPreferences
-import tachiyomi.domain.entries.anime.model.getAnilistId
+import java.util.concurrent.ConcurrentHashMap
 import tachiyomi.domain.track.anime.model.AnimeTrack as DomainAnimeTrack
 import tachiyomi.domain.track.manga.model.MangaTrack as DomainMangaTrack
-import eu.kanade.domain.track.anime.store.DelayedAnimeTrackingStore
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
-import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Result states for processing queued AniList playback tracking updates (Milestone 4.5).
@@ -801,7 +801,13 @@ class Anilist(id: Long) :
             val finalDomainTrack = if (!allowAdd && trackAfterNetwork != null) {
                 domainTrack.copy(
                     lastEpisodeSeen = maxOf(domainTrack.lastEpisodeSeen, trackAfterNetwork.lastEpisodeSeen),
-                    score = if (trackAfterNetwork.score > 0.0 && domainTrack.score == 0.0) trackAfterNetwork.score else domainTrack.score,
+                    score = if (trackAfterNetwork.score > 0.0 &&
+                        domainTrack.score == 0.0
+                    ) {
+                        trackAfterNetwork.score
+                    } else {
+                        domainTrack.score
+                    },
                 )
             } else {
                 domainTrack
@@ -857,7 +863,9 @@ class Anilist(id: Long) :
                     logout()
                     return AnilistTrackMutationResult.Error(e, isRetryable = false)
                 }
-                logcat(LogPriority.WARN, e) { "Failed to add AniList list entry for media $anilistId, attempting reconciliation" }
+                logcat(LogPriority.WARN, e) {
+                    "Failed to add AniList list entry for media $anilistId, attempting reconciliation"
+                }
                 val reconciled = try {
                     withIOContext {
                         val queryTrack = AnimeTrack.create(id).apply { remote_id = anilistId.toLong() }
@@ -1093,10 +1101,22 @@ class Anilist(id: Long) :
                     return@withLock AnilistQueueProcessResult.PermanentError
                 }
                 val isRetryable = e.code == 429 || e.code in 500..599
-                return@withLock if (isRetryable) AnilistQueueProcessResult.RetryableError(e) else AnilistQueueProcessResult.PermanentError
+                return@withLock if (isRetryable) {
+                    AnilistQueueProcessResult.RetryableError(
+                        e,
+                    )
+                } else {
+                    AnilistQueueProcessResult.PermanentError
+                }
             } catch (e: Throwable) {
                 val isRetryable = e is java.io.IOException
-                return@withLock if (isRetryable) AnilistQueueProcessResult.RetryableError(e) else AnilistQueueProcessResult.PermanentError
+                return@withLock if (isRetryable) {
+                    AnilistQueueProcessResult.RetryableError(
+                        e,
+                    )
+                } else {
+                    AnilistQueueProcessResult.PermanentError
+                }
             }
 
             // Anime is not tracked remotely: permanent no-op; NEVER add remotely
@@ -1175,7 +1195,13 @@ class Anilist(id: Long) :
                     return@withLock AnilistQueueProcessResult.PermanentError
                 }
                 val isRetryable = e.code == 429 || e.code in 500..599
-                return@withLock if (isRetryable) AnilistQueueProcessResult.RetryableError(e) else AnilistQueueProcessResult.PermanentError
+                return@withLock if (isRetryable) {
+                    AnilistQueueProcessResult.RetryableError(
+                        e,
+                    )
+                } else {
+                    AnilistQueueProcessResult.PermanentError
+                }
             } catch (e: Throwable) {
                 // Ambiguous network outcome / timeout: recheck remote entry before deciding retry
                 val recheck = try {
@@ -1203,7 +1229,13 @@ class Anilist(id: Long) :
                     return@withLock AnilistQueueProcessResult.Success
                 }
                 val isRetryable = e is java.io.IOException
-                return@withLock if (isRetryable) AnilistQueueProcessResult.RetryableError(e) else AnilistQueueProcessResult.PermanentError
+                return@withLock if (isRetryable) {
+                    AnilistQueueProcessResult.RetryableError(
+                        e,
+                    )
+                } else {
+                    AnilistQueueProcessResult.PermanentError
+                }
             }
 
             updatedRemoteTrack.anime_id = track.animeId
@@ -1229,4 +1261,3 @@ class Anilist(id: Long) :
 
     private val animeLocks = ConcurrentHashMap<Long, Mutex>()
 }
-

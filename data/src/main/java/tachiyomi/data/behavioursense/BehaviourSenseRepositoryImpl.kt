@@ -381,25 +381,35 @@ class BehaviourSenseRepositoryImpl(
         contentFeatureId = content_feature_id,
         secondaryFeatureIds = decodeOr(secondary_feature_ids_json, emptyList()),
         granularity = runCatching { EvidenceGranularity.valueOf(granularity) }.getOrDefault(EvidenceGranularity.ANIME),
-        evidenceType = runCatching { PreferenceEvidenceType.valueOf(evidence_type) }.getOrDefault(PreferenceEvidenceType.AMBIGUOUS_SIGNAL),
+        evidenceType = runCatching {
+            PreferenceEvidenceType.valueOf(evidence_type)
+        }.getOrDefault(PreferenceEvidenceType.AMBIGUOUS_SIGNAL),
         direction = runCatching { EvidenceDirection.valueOf(direction) }.getOrDefault(EvidenceDirection.AMBIGUOUS),
         magnitude = magnitude.toFloat().coerceIn(0f, 1f),
         confidence = confidence.toFloat().coerceIn(0f, 1f),
         contentAnnotationConfidence = content_confidence.toFloat().coerceIn(0f, 1f),
         timelineAlignmentConfidence = alignment_confidence.toFloat().coerceIn(0f, 1f),
-        behaviouralDataCompleteness = runCatching { BehaviouralDataCompleteness.valueOf(completeness) }.getOrDefault(BehaviouralDataCompleteness.PARTIAL),
+        behaviouralDataCompleteness = runCatching {
+            BehaviouralDataCompleteness.valueOf(completeness)
+        }.getOrDefault(BehaviouralDataCompleteness.PARTIAL),
         confoundingFactors = decodeOr<List<ConfoundingFactor>>(confounders_json, emptyList()),
         supportingObservationCount = supporting_count.toInt(),
         contradictoryObservationCount = contradictory_count.toInt(),
         supportingObservations = decodeOr(supporting_obs_json, emptyList()),
         contradictoryObservations = decodeOr(contradictory_obs_json, emptyList()),
-        temporalPattern = runCatching { TemporalPatternKind.valueOf(temporal_pattern) }.getOrDefault(TemporalPatternKind.RECENT_INTEREST),
+        temporalPattern = runCatching {
+            TemporalPatternKind.valueOf(temporal_pattern)
+        }.getOrDefault(TemporalPatternKind.RECENT_INTEREST),
         inferenceMethod = inference_method,
         inferenceVersion = inference_version.toInt(),
         firstObservedUtcMs = first_observed_utc,
         latestObservedUtcMs = latest_observed_utc,
-        correctionStatus = runCatching { CorrectionStatus.valueOf(correction_status) }.getOrDefault(CorrectionStatus.NONE),
-        lifecycleState = runCatching { EvidenceLifecycleState.valueOf(lifecycle_state) }.getOrDefault(EvidenceLifecycleState.ACTIVE),
+        correctionStatus = runCatching {
+            CorrectionStatus.valueOf(correction_status)
+        }.getOrDefault(CorrectionStatus.NONE),
+        lifecycleState = runCatching {
+            EvidenceLifecycleState.valueOf(lifecycle_state)
+        }.getOrDefault(EvidenceLifecycleState.ACTIVE),
         isExplicit = is_explicit != 0L,
         isSpoilerSensitive = is_spoiler_sensitive != 0L,
         needsContentBackfill = needs_content_backfill != 0L,
@@ -442,7 +452,9 @@ class BehaviourSenseRepositoryImpl(
 
     private fun Bs_user_corrections.toDomain() = PreferenceCorrectionRecord(
         correctionId = correction_id,
-        kind = runCatching { PreferenceCorrectionKind.valueOf(kind) }.getOrDefault(PreferenceCorrectionKind.INFERRED_PREFERENCE_INCORRECT),
+        kind = runCatching {
+            PreferenceCorrectionKind.valueOf(kind)
+        }.getOrDefault(PreferenceCorrectionKind.INFERRED_PREFERENCE_INCORRECT),
         canonicalAnimeKey = canonical_anime_key,
         episodeKey = episode_key,
         targetEvidenceId = target_evidence_id,

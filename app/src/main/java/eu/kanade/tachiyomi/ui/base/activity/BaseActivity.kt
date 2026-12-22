@@ -29,7 +29,9 @@ open class BaseActivity :
     protected fun redirectIfProfileLocked(): Boolean {
         val store = Injekt.get<eu.kanade.tachiyomi.data.profile.LocalProfileStore>()
         if (store.isCurrent()) return false
-        startActivity(Intent(this, eu.kanade.tachiyomi.ui.main.MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP))
+        startActivity(
+            Intent(this, eu.kanade.tachiyomi.ui.main.MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP),
+        )
         finish()
         return true
     }

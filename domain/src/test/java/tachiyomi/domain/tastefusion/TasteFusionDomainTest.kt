@@ -73,16 +73,35 @@ class TasteFusionDomainTest {
     @Test
     fun `single strongly positive anime keeps low confidence while multiple independent anime raise confidence`() {
         val singleEv = listOf(
-            featureEv("ev1", "anilist:1", "theme.political_intrigue", EvidenceDirection.POSITIVE, 0.90f, 0.85f, now - dayMs),
+            featureEv(
+                "ev1",
+                "anilist:1",
+                "theme.political_intrigue",
+                EvidenceDirection.POSITIVE,
+                0.90f,
+                0.85f,
+                now - dayMs,
+            ),
         )
         val singleProfile = engine.buildProfile(TasteFusionInput(ledger = ledgerOf(singleEv), nowUtcMs = now))
         val singlePref = singleProfile.featurePreferences["theme.political_intrigue"]!!
         singlePref.affinity shouldBeGreaterThan 0.10f
         singlePref.confidence shouldBeLessThan 0.45f
-        (singlePref.confidenceCategory == ConfidenceCategory.LOW || singlePref.confidenceCategory == ConfidenceCategory.INSUFFICIENT) shouldBe true
+        (
+            singlePref.confidenceCategory == ConfidenceCategory.LOW ||
+                singlePref.confidenceCategory == ConfidenceCategory.INSUFFICIENT
+            ) shouldBe true
 
         val multiEv = (1..4).map { idx ->
-            featureEv("evm$idx", "anilist:$idx", "theme.political_intrigue", EvidenceDirection.POSITIVE, 0.85f, 0.85f, now - idx * dayMs)
+            featureEv(
+                "evm$idx",
+                "anilist:$idx",
+                "theme.political_intrigue",
+                EvidenceDirection.POSITIVE,
+                0.85f,
+                0.85f,
+                now - idx * dayMs,
+            )
         }
         val multiProfile = engine.buildProfile(TasteFusionInput(ledger = ledgerOf(multiEv), nowUtcMs = now))
         val multiPref = multiProfile.featurePreferences["theme.political_intrigue"]!!
@@ -131,9 +150,18 @@ class TasteFusionDomainTest {
     @Test
     fun `correlated dedupGroupId and shared sourceObservationIds collapse without inflating weight`() {
         val evs = listOf(
-            featureEv("d1", "anilist:1", "genre.drama", EvidenceDirection.POSITIVE, 0.8f, 0.8f, now - dayMs, dedupGroup = "g1", srcObs = listOf("obs-1")),
-            featureEv("d2", "anilist:1", "genre.drama", EvidenceDirection.POSITIVE, 0.8f, 0.8f, now - dayMs, dedupGroup = "g1", srcObs = listOf("obs-1")),
-            featureEv("d3", "anilist:1", "genre.drama", EvidenceDirection.POSITIVE, 0.8f, 0.8f, now - dayMs, dedupGroup = "g2", srcObs = listOf("obs-1")),
+            featureEv(
+                "d1", "anilist:1", "genre.drama", EvidenceDirection.POSITIVE, 0.8f, 0.8f, now - dayMs,
+                dedupGroup = "g1", srcObs = listOf("obs-1"),
+            ),
+            featureEv(
+                "d2", "anilist:1", "genre.drama", EvidenceDirection.POSITIVE, 0.8f, 0.8f, now - dayMs,
+                dedupGroup = "g1", srcObs = listOf("obs-1"),
+            ),
+            featureEv(
+                "d3", "anilist:1", "genre.drama", EvidenceDirection.POSITIVE, 0.8f, 0.8f, now - dayMs,
+                dedupGroup = "g2", srcObs = listOf("obs-1"),
+            ),
         )
         val profile = engine.buildProfile(TasteFusionInput(ledger = ledgerOf(evs), nowUtcMs = now))
         val drama = profile.featurePreferences["genre.drama"]!!
@@ -144,7 +172,15 @@ class TasteFusionDomainTest {
     @Test
     fun `hard exclusions and strong explicit negative preferences are never overridden by behavioural inference`() {
         val positiveBehaviour = (1..5).map { idx ->
-            featureEv("pos$idx", "anilist:$idx", "genre.horror", EvidenceDirection.POSITIVE, 0.9f, 0.9f, now - idx * dayMs)
+            featureEv(
+                "pos$idx",
+                "anilist:$idx",
+                "genre.horror",
+                EvidenceDirection.POSITIVE,
+                0.9f,
+                0.9f,
+                now - idx * dayMs,
+            )
         }
         val explicit = ExplicitTastePreferences(
             hardExcludedFeatureIds = setOf("genre.horror"),
@@ -216,7 +252,13 @@ class TasteFusionDomainTest {
             TasteFusionInput(
                 ledger = ledgerOf(oldEv),
                 explicitPreferences = ExplicitTastePreferences(
-                    rejectedInferredFeatures = mapOf("genre.comedy" to RejectedInferenceWatermark("genre.comedy", rejectedAt, setOf("old1", "old2"))),
+                    rejectedInferredFeatures = mapOf(
+                        "genre.comedy" to RejectedInferenceWatermark(
+                            "genre.comedy",
+                            rejectedAt,
+                            setOf("old1", "old2"),
+                        ),
+                    ),
                 ),
                 nowUtcMs = now,
             ),
@@ -227,12 +269,33 @@ class TasteFusionDomainTest {
     @Test
     fun `long term preference persists without recent activity while emerging preference rises in recent profile`() {
         val oldStable = (1..4).map { idx ->
-            featureEv("lt$idx", "anilist:lt$idx", "genre.mystery", EvidenceDirection.POSITIVE, 0.85f, 0.85f, now - (180 + idx) * dayMs)
+            featureEv(
+                "lt$idx",
+                "anilist:lt$idx",
+                "genre.mystery",
+                EvidenceDirection.POSITIVE,
+                0.85f,
+                0.85f,
+                now - (180 + idx) * dayMs,
+            )
         }
         val recentEmerging = (1..3).map { idx ->
-            featureEv("rec$idx", "anilist:rec$idx", "theme.economics_trade", EvidenceDirection.POSITIVE, 0.90f, 0.88f, now - idx * 2 * dayMs)
+            featureEv(
+                "rec$idx",
+                "anilist:rec$idx",
+                "theme.economics_trade",
+                EvidenceDirection.POSITIVE,
+                0.90f,
+                0.88f,
+                now - idx * 2 * dayMs,
+            )
         }
-        val profile = engine.buildProfile(TasteFusionInput(ledger = ledgerOf(oldStable + recentEmerging), nowUtcMs = now))
+        val profile = engine.buildProfile(
+            TasteFusionInput(
+                ledger = ledgerOf(oldStable + recentEmerging),
+                nowUtcMs = now,
+            ),
+        )
 
         val mystery = profile.featurePreferences["genre.mystery"]!!
         mystery.longTermAffinity shouldBeGreaterThan 0.30f
@@ -250,11 +313,26 @@ class TasteFusionDomainTest {
     fun `previously disliked anime becomes liked and highly rated anime preserves selective negative scene`() {
         val evs = listOf(
             // Anime 200 was disliked earlier, later explicitly enjoyed
-            featureEv("a200-neg", "anilist:200", null, EvidenceDirection.NEGATIVE, 0.70f, 0.70f, now - 30 * dayMs, granularity = EvidenceGranularity.ANIME, lifecycle = EvidenceLifecycleState.SUPERSEDED),
-            featureEv("a200-pos", "anilist:200", null, EvidenceDirection.POSITIVE, 0.90f, 0.95f, now - dayMs, granularity = EvidenceGranularity.ANIME, isExplicit = true),
+            featureEv(
+                "a200-neg", "anilist:200", null, EvidenceDirection.NEGATIVE, 0.70f, 0.70f, now - 30 * dayMs,
+                granularity = EvidenceGranularity.ANIME, lifecycle = EvidenceLifecycleState.SUPERSEDED,
+            ),
+            featureEv(
+                "a200-pos", "anilist:200", null, EvidenceDirection.POSITIVE, 0.90f, 0.95f, now - dayMs,
+                granularity = EvidenceGranularity.ANIME, isExplicit = true,
+            ),
             // Anime 201 is liked overall, but a scene feature is selectively skipped
-            featureEv("a201-pos", "anilist:201", null, EvidenceDirection.POSITIVE, 0.90f, 0.95f, now - 2 * dayMs, granularity = EvidenceGranularity.ANIME, isExplicit = true),
-            featureEv("a201-scene-skip", "anilist:201", "scene.exposition", EvidenceDirection.NEGATIVE, 0.55f, 0.75f, now - 2 * dayMs, granularity = EvidenceGranularity.SCENE, sceneId = "sc-1", alignmentConf = 0.90f, contentConf = 0.85f),
+            featureEv(
+                "a201-pos", "anilist:201", null, EvidenceDirection.POSITIVE, 0.90f, 0.95f, now - 2 * dayMs,
+                granularity = EvidenceGranularity.ANIME, isExplicit = true,
+            ),
+            featureEv(
+                "a201-scene-skip", "anilist:201", "scene.exposition", EvidenceDirection.NEGATIVE, 0.55f, 0.75f,
+                now - 2 * dayMs, granularity = EvidenceGranularity.SCENE, sceneId = "sc-1",
+                alignmentConf =
+                0.90f,
+                contentConf = 0.85f,
+            ),
         )
         val profile = engine.buildProfile(TasteFusionInput(ledger = ledgerOf(evs), nowUtcMs = now))
         profile.animePreferences["anilist:200"]!!.affinity shouldBeGreaterThan 0.35f
@@ -266,7 +344,8 @@ class TasteFusionDomainTest {
 
     @Test
     fun `conditional preference distinguishes genuine synergy from coincidental co-occurrence`() {
-        // User dislikes fantasy alone (on anime 1,2) and dislikes kingdom building alone? No: user likes fantasy+kingdom_building together (3,4,5)
+        // User dislikes fantasy alone (on anime 1,2) and dislikes kingdom building alone? No: user likes
+        // fantasy+kingdom_building together (3,4,5)
         // while disliking fantasy+action (1,2)
         val evs = listOf(
             featureEv("f1", "anilist:c1", "genre.fantasy", EvidenceDirection.NEGATIVE, 0.8f, 0.85f, now - 5 * dayMs),
@@ -274,11 +353,35 @@ class TasteFusionDomainTest {
             featureEv("f2", "anilist:c2", "genre.fantasy", EvidenceDirection.NEGATIVE, 0.8f, 0.85f, now - 4 * dayMs),
             featureEv("a2", "anilist:c2", "genre.action", EvidenceDirection.NEGATIVE, 0.8f, 0.85f, now - 4 * dayMs),
             featureEv("f3", "anilist:c3", "genre.fantasy", EvidenceDirection.POSITIVE, 0.9f, 0.9f, now - 3 * dayMs),
-            featureEv("k3", "anilist:c3", "theme.kingdom_building", EvidenceDirection.POSITIVE, 0.9f, 0.9f, now - 3 * dayMs),
+            featureEv(
+                "k3",
+                "anilist:c3",
+                "theme.kingdom_building",
+                EvidenceDirection.POSITIVE,
+                0.9f,
+                0.9f,
+                now - 3 * dayMs,
+            ),
             featureEv("f4", "anilist:c4", "genre.fantasy", EvidenceDirection.POSITIVE, 0.9f, 0.9f, now - 2 * dayMs),
-            featureEv("k4", "anilist:c4", "theme.kingdom_building", EvidenceDirection.POSITIVE, 0.9f, 0.9f, now - 2 * dayMs),
+            featureEv(
+                "k4",
+                "anilist:c4",
+                "theme.kingdom_building",
+                EvidenceDirection.POSITIVE,
+                0.9f,
+                0.9f,
+                now - 2 * dayMs,
+            ),
             featureEv("f5", "anilist:c5", "genre.fantasy", EvidenceDirection.POSITIVE, 0.9f, 0.9f, now - 1 * dayMs),
-            featureEv("k5", "anilist:c5", "theme.kingdom_building", EvidenceDirection.POSITIVE, 0.9f, 0.9f, now - 1 * dayMs),
+            featureEv(
+                "k5",
+                "anilist:c5",
+                "theme.kingdom_building",
+                EvidenceDirection.POSITIVE,
+                0.9f,
+                0.9f,
+                now - 1 * dayMs,
+            ),
         )
         val profile = engine.buildProfile(TasteFusionInput(ledger = ledgerOf(evs), nowUtcMs = now))
         val cond = profile.conditionalPreferences["cond:genre.fantasy+theme.kingdom_building"]!!
@@ -296,8 +399,24 @@ class TasteFusionDomainTest {
     @Test
     fun `parent-child hierarchy shares child upward without double-counting and never propagates downward`() {
         val childOnly = listOf(
-            featureEv("kb1", "anilist:h1", "theme.kingdom_building", EvidenceDirection.POSITIVE, 0.9f, 0.9f, now - 2 * dayMs),
-            featureEv("kb2", "anilist:h2", "theme.kingdom_building", EvidenceDirection.POSITIVE, 0.9f, 0.9f, now - dayMs),
+            featureEv(
+                "kb1",
+                "anilist:h1",
+                "theme.kingdom_building",
+                EvidenceDirection.POSITIVE,
+                0.9f,
+                0.9f,
+                now - 2 * dayMs,
+            ),
+            featureEv(
+                "kb2",
+                "anilist:h2",
+                "theme.kingdom_building",
+                EvidenceDirection.POSITIVE,
+                0.9f,
+                0.9f,
+                now - dayMs,
+            ),
             featureEv("psy1", "anilist:h3", "genre.psychological", EvidenceDirection.POSITIVE, 0.9f, 0.9f, now - dayMs),
         )
         val profile = engine.buildProfile(TasteFusionInput(ledger = ledgerOf(childOnly), nowUtcMs = now))
@@ -341,7 +460,11 @@ class TasteFusionDomainTest {
             contentConf = 0.90f,
         )
         val profile = engine.buildProfile(
-            TasteFusionInput(ledger = ledgerOf(listOf(unalignedScene, alignedScene)), includeSpoilers = true, nowUtcMs = now),
+            TasteFusionInput(
+                ledger = ledgerOf(listOf(unalignedScene, alignedScene)),
+                includeSpoilers = true,
+                nowUtcMs = now,
+            ),
         )
         profile.isFeatureUnknown("scene.strategic_revelation") shouldBe true
         profile.featurePreferences["scene.negotiation"]!!.affinity shouldBeGreaterThan 0.10f
@@ -372,8 +495,14 @@ class TasteFusionDomainTest {
             ),
         )
         val evs = listOf(
-            featureEv("a400-neg", "anilist:400", null, EvidenceDirection.NEGATIVE, 0.85f, 0.90f, now - dayMs, granularity = EvidenceGranularity.ANIME, isExplicit = true),
-            featureEv("c400-pos", "anilist:400", null, EvidenceDirection.POSITIVE, 0.90f, 0.92f, now - dayMs, granularity = EvidenceGranularity.CHARACTER, characterId = "char-400-1", isExplicit = true),
+            featureEv(
+                "a400-neg", "anilist:400", null, EvidenceDirection.NEGATIVE, 0.85f, 0.90f, now - dayMs,
+                granularity = EvidenceGranularity.ANIME, isExplicit = true,
+            ),
+            featureEv(
+                "c400-pos", "anilist:400", null, EvidenceDirection.POSITIVE, 0.90f, 0.92f, now - dayMs,
+                granularity = EvidenceGranularity.CHARACTER, characterId = "char-400-1", isExplicit = true,
+            ),
         )
         val profile = engine.buildProfile(
             TasteFusionInput(
@@ -489,7 +618,17 @@ class TasteFusionDomainTest {
                 expectation = TasteEvalExpectationKind.POSITIVE,
                 input = TasteFusionInput(
                     ledger = ledgerOf(
-                        (1..3).map { featureEv("p$it", "anilist:$it", "theme.political_intrigue", EvidenceDirection.POSITIVE, 0.85f, 0.85f, now - it * dayMs) },
+                        (1..3).map {
+                            featureEv(
+                                "p$it",
+                                "anilist:$it",
+                                "theme.political_intrigue",
+                                EvidenceDirection.POSITIVE,
+                                0.85f,
+                                0.85f,
+                                now - it * dayMs,
+                            )
+                        },
                     ),
                     nowUtcMs = now,
                 ),
@@ -500,7 +639,17 @@ class TasteFusionDomainTest {
                 expectation = TasteEvalExpectationKind.NEGATIVE,
                 input = TasteFusionInput(
                     ledger = ledgerOf(
-                        (1..3).map { featureEv("n$it", "anilist:n$it", "genre.horror", EvidenceDirection.NEGATIVE, 0.85f, 0.85f, now - it * dayMs) },
+                        (1..3).map {
+                            featureEv(
+                                "n$it",
+                                "anilist:n$it",
+                                "genre.horror",
+                                EvidenceDirection.NEGATIVE,
+                                0.85f,
+                                0.85f,
+                                now - it * dayMs,
+                            )
+                        },
                     ),
                     nowUtcMs = now,
                 ),
@@ -512,8 +661,24 @@ class TasteFusionDomainTest {
                 input = TasteFusionInput(
                     ledger = ledgerOf(
                         listOf(
-                            featureEv("cp1", "anilist:1", "theme.survival", EvidenceDirection.POSITIVE, 0.85f, 0.85f, now - 2 * dayMs),
-                            featureEv("cn1", "anilist:2", "theme.survival", EvidenceDirection.NEGATIVE, 0.85f, 0.85f, now - dayMs),
+                            featureEv(
+                                "cp1",
+                                "anilist:1",
+                                "theme.survival",
+                                EvidenceDirection.POSITIVE,
+                                0.85f,
+                                0.85f,
+                                now - 2 * dayMs,
+                            ),
+                            featureEv(
+                                "cn1",
+                                "anilist:2",
+                                "theme.survival",
+                                EvidenceDirection.NEGATIVE,
+                                0.85f,
+                                0.85f,
+                                now - dayMs,
+                            ),
                         ),
                     ),
                     nowUtcMs = now,
@@ -531,7 +696,17 @@ class TasteFusionDomainTest {
                 expectation = TasteEvalExpectationKind.EXPLICIT_OVERRIDE,
                 input = TasteFusionInput(
                     ledger = ledgerOf(
-                        (1..4).map { featureEv("ep$it", "anilist:$it", "genre.action", EvidenceDirection.POSITIVE, 0.9f, 0.9f, now - it * dayMs) },
+                        (1..4).map {
+                            featureEv(
+                                "ep$it",
+                                "anilist:$it",
+                                "genre.action",
+                                EvidenceDirection.POSITIVE,
+                                0.9f,
+                                0.9f,
+                                now - it * dayMs,
+                            )
+                        },
                     ),
                     explicitPreferences = ExplicitTastePreferences(hardExcludedFeatureIds = setOf("genre.action")),
                     nowUtcMs = now,
@@ -546,8 +721,24 @@ class TasteFusionDomainTest {
                     ledger = ledgerOf(
                         (1..3).flatMap { i ->
                             listOf(
-                                featureEv("cf$i", "anilist:c$i", "genre.fantasy", EvidenceDirection.POSITIVE, 0.9f, 0.9f, now - i * dayMs),
-                                featureEv("ck$i", "anilist:c$i", "theme.kingdom_building", EvidenceDirection.POSITIVE, 0.9f, 0.9f, now - i * dayMs),
+                                featureEv(
+                                    "cf$i",
+                                    "anilist:c$i",
+                                    "genre.fantasy",
+                                    EvidenceDirection.POSITIVE,
+                                    0.9f,
+                                    0.9f,
+                                    now - i * dayMs,
+                                ),
+                                featureEv(
+                                    "ck$i",
+                                    "anilist:c$i",
+                                    "theme.kingdom_building",
+                                    EvidenceDirection.POSITIVE,
+                                    0.9f,
+                                    0.9f,
+                                    now - i * dayMs,
+                                ),
                             )
                         },
                     ),
@@ -561,7 +752,15 @@ class TasteFusionDomainTest {
                 input = TasteFusionInput(
                     ledger = ledgerOf(
                         (1..2).map { i ->
-                            featureEv("hk$i", "anilist:hk$i", "theme.kingdom_building", EvidenceDirection.POSITIVE, 0.9f, 0.9f, now - i * dayMs)
+                            featureEv(
+                                "hk$i",
+                                "anilist:hk$i",
+                                "theme.kingdom_building",
+                                EvidenceDirection.POSITIVE,
+                                0.9f,
+                                0.9f,
+                                now - i * dayMs,
+                            )
                         },
                     ),
                     nowUtcMs = now,
@@ -575,10 +774,22 @@ class TasteFusionDomainTest {
                 input = TasteFusionInput(
                     ledger = ledgerOf(
                         (1..80).map { ep ->
-                            featureEv("inf$ep", "anilist:long1", "genre.comedy", EvidenceDirection.POSITIVE, 0.85f, 0.85f, now - ep * 3600_000L, dedupGroup = "ep:$ep", epKey = "ep:$ep")
-                        } + (1..4).map { i ->
-                            featureEv("mys$i", "anilist:m$i", "genre.mystery", EvidenceDirection.POSITIVE, 0.85f, 0.85f, now - i * dayMs)
-                        },
+                            featureEv(
+                                "inf$ep", "anilist:long1", "genre.comedy", EvidenceDirection.POSITIVE, 0.85f,
+                                0.85f, now - ep * 3600_000L, dedupGroup = "ep:$ep", epKey = "ep:$ep",
+                            )
+                        } +
+                            (1..4).map { i ->
+                                featureEv(
+                                    "mys$i",
+                                    "anilist:m$i",
+                                    "genre.mystery",
+                                    EvidenceDirection.POSITIVE,
+                                    0.85f,
+                                    0.85f,
+                                    now - i * dayMs,
+                                )
+                            },
                     ),
                     nowUtcMs = now,
                 ),
@@ -605,7 +816,8 @@ class TasteFusionDomainTest {
         mag: Float,
         conf: Float,
         ts: Long,
-        granularity: EvidenceGranularity = if (featureId == null) EvidenceGranularity.ANIME else EvidenceGranularity.CONTENT_FEATURE,
+        granularity: EvidenceGranularity =
+            if (featureId == null) EvidenceGranularity.ANIME else EvidenceGranularity.CONTENT_FEATURE,
         dedupGroup: String = "g:$id",
         epKey: String? = null,
         sceneId: String? = null,
@@ -625,7 +837,13 @@ class TasteFusionDomainTest {
         characterId = characterId,
         contentFeatureId = featureId,
         granularity = granularity,
-        evidenceType = if (isExplicit) PreferenceEvidenceType.POSITIVE_EXPLICIT_FEEDBACK else PreferenceEvidenceType.POSITIVE_BEHAVIOURAL,
+        evidenceType =
+        if (isExplicit) {
+            PreferenceEvidenceType.POSITIVE_EXPLICIT_FEEDBACK
+        } else {
+            PreferenceEvidenceType
+                .POSITIVE_BEHAVIOURAL
+        },
         direction = dir,
         magnitude = mag,
         confidence = conf,
@@ -650,7 +868,13 @@ class TasteFusionDomainTest {
             unresolvedContentObservations = emptyList(),
             featureSummaries = emptyMap(),
             animeSummaries = emptyMap(),
-            personalBaseline = PersonalBaselineEstimator().estimateBaseline(emptyList(), emptyList(), emptyList(), emptyList(), updatedAtUtcMs = now),
+            personalBaseline = PersonalBaselineEstimator().estimateBaseline(
+                emptyList(),
+                emptyList(),
+                emptyList(),
+                emptyList(),
+                updatedAtUtcMs = now,
+            ),
         )
     }
 }

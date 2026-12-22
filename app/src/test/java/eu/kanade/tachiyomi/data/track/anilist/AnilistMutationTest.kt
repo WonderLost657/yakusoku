@@ -49,9 +49,9 @@ import tachiyomi.domain.entries.anime.model.Anime
 import tachiyomi.domain.entries.anime.model.getAnilistId
 import tachiyomi.domain.track.anime.interactor.GetAnimeTracks
 import tachiyomi.domain.track.anime.interactor.InsertAnimeTrack
-import tachiyomi.domain.track.anime.model.AnimeTrack as DomainAnimeTrack
 import java.io.IOException
 import java.net.SocketTimeoutException
+import tachiyomi.domain.track.anime.model.AnimeTrack as DomainAnimeTrack
 
 class AnilistMutationTest {
 

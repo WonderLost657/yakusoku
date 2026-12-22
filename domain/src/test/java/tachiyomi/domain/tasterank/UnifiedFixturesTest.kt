@@ -14,8 +14,14 @@ import tachiyomi.domain.contentsense.model.ContentTaxonomyRegistry
 import tachiyomi.domain.contentsense.service.RawStructuredTag
 import tachiyomi.domain.contentsense.service.SemanticFeatureExtractor
 import tachiyomi.domain.tastefusion.model.ExplicitTastePreferences
-import tachiyomi.domain.tastefusion.service.*
-import tachiyomi.domain.ytie.model.*
+import tachiyomi.domain.tastefusion.service.TasteFusionEngine
+import tachiyomi.domain.tastefusion.service.TasteFusionInput
+import tachiyomi.domain.tastefusion.service.readingProfile
+import tachiyomi.domain.tastefusion.service.withTransfer
+import tachiyomi.domain.ytie.model.TechnicalErrorCategory
+import tachiyomi.domain.ytie.model.YtieEventEnvelope
+import tachiyomi.domain.ytie.model.YtieEventPayload
+import tachiyomi.domain.ytie.model.YtieEventType
 import java.io.File
 import kotlin.random.Random
 
@@ -24,11 +30,14 @@ internal fun failures(n: Int) = List(n) {
         eventId = "fixture-$it", eventType = YtieEventType.STREAM_RESOLUTION_FAILED,
         occurredAtUtcMs = 1000L - it, timezoneOffsetMinutes = 0, timezoneId = "UTC",
         elapsedRealtimeMs = it.toLong(), appSessionId = "a", originScreen = "player",
-        payload = YtieEventPayload.Playback("failed", errorCategory = if (it % 2 == 0) {
-            TechnicalErrorCategory.DECODER_ERROR
-        } else {
-            TechnicalErrorCategory.SOURCE_UNAVAILABLE
-        }),
+        payload = YtieEventPayload.Playback(
+            "failed",
+            errorCategory = if (it % 2 == 0) {
+                TechnicalErrorCategory.DECODER_ERROR
+            } else {
+                TechnicalErrorCategory.SOURCE_UNAVAILABLE
+            },
+        ),
     )
 }
 
@@ -41,11 +50,32 @@ class UnifiedFixturesTest {
         val sense = BehaviourSenseEngine()
         val lines = mutableListOf(json.encodeToJsonElement(ContentTaxonomyRegistry.allFeatures()).toString())
         repeat(40) { i ->
-            val labels = listOf(" Action ", "Drama", "SCI-Fi", "action", "???", "", "Medieval").shuffled(random).take(i % 8)
+            val labels = listOf(
+                " Action ",
+                "Drama",
+                "SCI-Fi",
+                "action",
+                "???",
+                "",
+                "Medieval",
+            ).shuffled(random).take(i % 8)
             val tags = labels.map { RawStructuredTag(it, random.nextInt(0, 101)) }
             val observations = List(i * 2) {
-                ReadingObservation("manga:${it % 5}", 1, "s$it", if (it % 7 == 0) ReadingKind.VISIBLE else ReadingKind.ENGAGED,
-                    now - random.nextLong(500) * 86400000L, 1, features = listOf("genre.action", "setting.medieval_fantasy", "genre.action"))
+                ReadingObservation(
+                    "manga:${it % 5}",
+                    1,
+                    "s$it",
+                    if (it % 7 ==
+                        0
+                    ) {
+                        ReadingKind.VISIBLE
+                    } else {
+                        ReadingKind.ENGAGED
+                    },
+                    now - random.nextLong(500) * 86400000L,
+                    1,
+                    features = listOf("genre.action", "setting.medieval_fantasy", "genre.action"),
+                )
             }.shuffled(random)
             val rows = observations + observations.take(3)
             val ledger = sense.readingLedger(rows, now)
@@ -53,10 +83,23 @@ class UnifiedFixturesTest {
             val reject = if (i % 4 == 0) mapOf("genre.action" to "${now - 200 * 86400000L}") else emptyMap()
             val profile = readingProfile(rows, choices, reject, now)
             val signed = ledger.evidences.mapIndexed { j, e ->
-                e.copy(canonicalAnimeKey = "anime:$j", direction = if (j % 3 == 0) EvidenceDirection.NEGATIVE else e.direction)
+                e.copy(
+                    canonicalAnimeKey = "anime:$j",
+                    direction = if (j % 3 ==
+                        0
+                    ) {
+                        EvidenceDirection.NEGATIVE
+                    } else {
+                        e.direction
+                    },
+                )
             }
             val anime = TasteFusionEngine().buildProfile(
-                TasteFusionInput(ledger.copy(evidences = signed), ExplicitTastePreferences(preferredFeatureIds = setOf("genre.drama")), nowUtcMs = now),
+                TasteFusionInput(
+                    ledger.copy(evidences = signed),
+                    ExplicitTastePreferences(preferredFeatureIds = setOf("genre.drama")),
+                    nowUtcMs = now,
+                ),
             )
             val shared = if (i % 2 == 0) mapOf("genre.drama" to "PREFERRED") else emptyMap()
             val media = profile.withTransfer(anime, shared)

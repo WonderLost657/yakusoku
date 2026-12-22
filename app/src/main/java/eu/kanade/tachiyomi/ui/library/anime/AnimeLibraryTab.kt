@@ -26,8 +26,6 @@ import cafe.adriel.voyager.navigator.Navigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import cafe.adriel.voyager.navigator.tab.LocalTabNavigator
 import cafe.adriel.voyager.navigator.tab.TabOptions
-import uy.kohesive.injekt.Injekt
-import uy.kohesive.injekt.api.get
 import eu.kanade.presentation.category.components.ChangeCategoryDialog
 import eu.kanade.presentation.entries.components.LibraryBottomActionMenu
 import eu.kanade.presentation.library.DeleteLibraryEntryDialog
@@ -58,6 +56,8 @@ import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.util.plus
+import uy.kohesive.injekt.Injekt
+import uy.kohesive.injekt.api.get
 import uy.kohesive.injekt.injectLazy
 
 data object AnimeLibraryTab : Tab {
@@ -155,13 +155,15 @@ data object AnimeLibraryTab : Tab {
                     searchQuery = state.searchQuery,
                     onSearchQueryChange = screenModel::search,
                     scrollBehavior = scrollBehavior.takeIf { !tabVisible }, // For scroll overlay when no tab
-                    isListDisplayMode = displayModeState.value == tachiyomi.domain.library.model.LibraryDisplayMode.List,
+                    isListDisplayMode =
+                    displayModeState.value == tachiyomi.domain.library.model.LibraryDisplayMode.List,
                     onToggleDisplayMode = {
-                        displayModeState.value = if (displayModeState.value == tachiyomi.domain.library.model.LibraryDisplayMode.List) {
-                            tachiyomi.domain.library.model.LibraryDisplayMode.CompactGrid
-                        } else {
-                            tachiyomi.domain.library.model.LibraryDisplayMode.List
-                        }
+                        displayModeState.value =
+                            if (displayModeState.value == tachiyomi.domain.library.model.LibraryDisplayMode.List) {
+                                tachiyomi.domain.library.model.LibraryDisplayMode.CompactGrid
+                            } else {
+                                tachiyomi.domain.library.model.LibraryDisplayMode.List
+                            }
                     },
                 )
             },

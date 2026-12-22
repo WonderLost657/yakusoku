@@ -48,6 +48,7 @@ class PlaybackFixtureTest {
         val fixture = FixtureSource()
         val sourceManager = Injekt.get<AnimeSourceManager>()
         val sourcesField = sourceManager.javaClass.getDeclaredField("sourcesMapFlow").apply { isAccessible = true }
+
         @Suppress("UNCHECKED_CAST")
         val sources = sourcesField.get(sourceManager) as MutableStateFlow<ConcurrentHashMap<Long, AnimeSource>>
 
@@ -114,7 +115,10 @@ class PlaybackFixtureTest {
                 capture("player-01-playing")
 
                 // Reveal the transport controls and capture the redesigned timeline.
-                val vmField = PlayerActivity::class.java.getDeclaredField("viewModel\$delegate").apply { isAccessible = true }
+                val vmField = PlayerActivity::class.java.getDeclaredField("viewModel\$delegate").apply {
+                    isAccessible =
+                        true
+                }
                 playerPreferences.playerTimeToDisappear().set(15_000)
                 var diag = ""
                 var controlsShownAfter = false

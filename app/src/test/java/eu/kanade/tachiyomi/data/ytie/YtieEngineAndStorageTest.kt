@@ -191,7 +191,12 @@ class YtieEngineAndStorageTest {
                             )
                             """.trimIndent(),
                         )
-                        db.execSQL("INSERT INTO animes(_id, source, url, title, status, favorite, initialized, viewer, episode_flags, cover_last_modified, date_added, season_flags, season_number, season_source_order, background_last_modified) VALUES (42, 17, '/anime/legacy', 'Legacy Show', 1, 1, 1, 0, 0, 0, 1690000000000, 0, 1.0, 0, 0)")
+                        db.execSQL(
+                            "INSERT INTO animes(_id, source, url, title, status, favorite, initialized, viewer, " +
+                                "episode_flags, cover_last_modified, date_added, season_flags, season_number, " +
+                                "season_source_order, background_last_modified) VALUES (42, 17, '/anime/legacy', " +
+                                "'Legacy Show', 1, 1, 1, 0, 0, 0, 1690000000000, 0, 1.0, 0, 0)",
+                        )
                     }
                 },
             )
@@ -234,7 +239,8 @@ class YtieEngineAndStorageTest {
             )
             migDriver.execute(
                 null,
-                "INSERT INTO ytie_reading(event_key, observed, work, payload) VALUES ('mig-k', 1700000001000, 'manga:7:1', '{}')",
+                "INSERT INTO ytie_reading(event_key, observed, work, payload) VALUES ('mig-k', 1700000001000, " +
+                    "'manga:7:1', '{}')",
                 0,
             )
             migDriver.close()
@@ -445,7 +451,12 @@ class YtieEngineAndStorageTest {
         val submitted = repository.getEventsByType(YtieEventType.SEARCH_SUBMITTED)
         assertEquals(2, submitted.size)
         // Privacy default: storeSearchQueryText == false -> no raw query stored!
-        assertTrue(submitted.all { (it.payload as tachiyomi.domain.ytie.model.YtieEventPayload.Search).queryStored == null })
+        assertTrue(
+            submitted.all {
+                (it.payload as tachiyomi.domain.ytie.model.YtieEventPayload.Search)
+                    .queryStored == null
+            },
+        )
 
         val abandoned = repository.getEventsByType(YtieEventType.SEARCH_ABANDONED)
         assertEquals(1, abandoned.size)
@@ -472,6 +483,7 @@ class YtieEngineAndStorageTest {
     }
 
     @Test
+    @Suppress("ktlint:standard:max-line-length")
     fun `end-to-end playback lifecycle persists session, timeline, edition separation, retention, export and deletion`() = runBlocking {
         val anime = sampleAnime()
         val ep = sampleEpisode()
@@ -640,45 +652,46 @@ class YtieEngineAndStorageTest {
     }
 
     @Test
-    fun `unclean process death during playback marks session and timeline incomplete without inventing intervals`() = runBlocking {
-        engine.onAppStartOrForeground(YtieScreenContext.HOME).join()
-        val anime = sampleAnime(id = 77L, anilistId = 7701)
-        val ep = sampleEpisode(id = 770L, animeId = 77L)
-        val pbId = engine.startPlaybackSession(anime, ep, sourceId = 17L)
-        engine.onPlaybackStarted(pbId, positionMs = 0L, durationMs = 1_440_000L)
-        // Advance past checkpoint interval so an IN_PROGRESS snapshot is written
-        fakeMono.addAndGet(20_000L)
-        fakeUtc.addAndGet(20_000L)
-        engine.onPositionCheckpoint(pbId, positionMs = 20_000L, durationMs = 1_440_000L)
-        engine.flush()
+    fun `unclean process death during playback marks session and timeline incomplete without inventing intervals`() =
+        runBlocking {
+            engine.onAppStartOrForeground(YtieScreenContext.HOME).join()
+            val anime = sampleAnime(id = 77L, anilistId = 7701)
+            val ep = sampleEpisode(id = 770L, animeId = 77L)
+            val pbId = engine.startPlaybackSession(anime, ep, sourceId = 17L)
+            engine.onPlaybackStarted(pbId, positionMs = 0L, durationMs = 1_440_000L)
+            // Advance past checkpoint interval so an IN_PROGRESS snapshot is written
+            fakeMono.addAndGet(20_000L)
+            fakeUtc.addAndGet(20_000L)
+            engine.onPositionCheckpoint(pbId, positionMs = 20_000L, durationMs = 1_440_000L)
+            engine.flush()
 
-        val epKey = engine.contentRefForEpisode(anime, ep).episodeKey!!
-        val beforeRestart = repository.getPlaybackSessionsForEpisode(epKey).single()
-        assertEquals("IN_PROGRESS", beforeRestart.completionState)
-        assertNull(beforeRestart.endedAtUtcMs)
+            val epKey = engine.contentRefForEpisode(anime, ep).episodeKey!!
+            val beforeRestart = repository.getPlaybackSessionsForEpisode(epKey).single()
+            assertEquals("IN_PROGRESS", beforeRestart.completionState)
+            assertNull(beforeRestart.endedAtUtcMs)
 
-        // Process dies without endPlaybackSession(); new engine starts
-        fakeUtc.addAndGet(60_000L)
-        fakeMono.addAndGet(60_000L)
-        val restarted = createEngine()
-        restarted.onAppStartOrForeground(YtieScreenContext.HOME).join()
-        restarted.flush()
+            // Process dies without endPlaybackSession(); new engine starts
+            fakeUtc.addAndGet(60_000L)
+            fakeMono.addAndGet(60_000L)
+            val restarted = createEngine()
+            restarted.onAppStartOrForeground(YtieScreenContext.HOME).join()
+            restarted.flush()
 
-        val afterRestart = repository.getPlaybackSessionsForEpisode(epKey).single()
-        assertEquals("INTERRUPTED", afterRestart.completionState)
-        assertEquals("process_death", afterRestart.interruptionReason)
-        assertTrue(afterRestart.isIncomplete)
-        assertNull(afterRestart.endedAtUtcMs)
-        // Watched interval remains strictly the observed 20s, never invented to 80s
-        assertEquals(20_000L, afterRestart.intervals.sumOf { it.mediaDurationMs })
+            val afterRestart = repository.getPlaybackSessionsForEpisode(epKey).single()
+            assertEquals("INTERRUPTED", afterRestart.completionState)
+            assertEquals("process_death", afterRestart.interruptionReason)
+            assertTrue(afterRestart.isIncomplete)
+            assertNull(afterRestart.endedAtUtcMs)
+            // Watched interval remains strictly the observed 20s, never invented to 80s
+            assertEquals(20_000L, afterRestart.intervals.sumOf { it.mediaDurationMs })
 
-        val timeline = repository.getTimelinesForEpisode(epKey).single()
-        assertTrue(timeline.isIncomplete)
-        assertEquals("process_death", timeline.incompleteReason)
-        val epFeatures = repository.getEpisodeFeatures(epKey)!!
-        assertTrue(epFeatures.hasIncompleteTimeline)
-        assertEquals(EvidenceQuality.CONFOUNDED_TECHNICAL, epFeatures.evidenceQuality)
-    }
+            val timeline = repository.getTimelinesForEpisode(epKey).single()
+            assertTrue(timeline.isIncomplete)
+            assertEquals("process_death", timeline.incompleteReason)
+            val epFeatures = repository.getEpisodeFeatures(epKey)!!
+            assertTrue(epFeatures.hasIncompleteTimeline)
+            assertEquals(EvidenceQuality.CONFOUNDED_TECHNICAL, epFeatures.evidenceQuality)
+        }
 
     @Test
     fun `queued IO cannot persist an old batch after recording is re-enabled`() = runBlocking {
@@ -770,11 +783,15 @@ class YtieEngineAndStorageTest {
                 ),
             )
         }
-        driver.execute(null, """
+        driver.execute(
+            null,
+            """
             CREATE TRIGGER fail_last BEFORE INSERT ON ytie_anime_aggregates
             WHEN NEW.canonical_anime_key = 'anilist:200'
             BEGIN SELECT RAISE(ABORT, 'last aggregate'); END
-        """.trimIndent(), 0)
+            """.trimIndent(),
+            0,
+        )
         assertTrue(runCatching { repository.recordEvents(events) }.isFailure)
         assertEquals(0L, repository.getStorageStats().eventCount)
         assertEquals(0L, repository.getStorageStats().animeAggregateCount)
@@ -791,7 +808,10 @@ class YtieEngineAndStorageTest {
                         assertEquals(800L, stats.oldestEventUtcMs)
                         assertEquals(1000L, stats.newestEventUtcMs)
                         assertEquals(0, repository.recordEvents(events.reversed()))
-                        assertEquals(201, repository.recordEvents(events.map { it.copy(eventId = "again-${it.eventId}") }))
+                        assertEquals(
+                            201,
+                            repository.recordEvents(events.map { it.copy(eventId = "again-${it.eventId}") }),
+                        )
                     }
                     3 -> assertEquals(repository.getStorageStats(), stats)
                 }
@@ -967,53 +987,54 @@ class YtieEngineAndStorageTest {
     }
 
     @Test
-    fun `successful source usage stats count distinct loaded sessions and ignore failures and duplicates`() = runBlocking {
-        val anime = sampleAnime(id = 96L, anilistId = 9606)
-        val ep = sampleEpisode(id = 960L, animeId = 96L)
+    fun `successful source usage stats count distinct loaded sessions and ignore failures and duplicates`() =
+        runBlocking {
+            val anime = sampleAnime(id = 96L, anilistId = 9606)
+            val ep = sampleEpisode(id = 960L, animeId = 96L)
 
-        // Negative MD5-derived sourceId (2 distinct sessions), with duplicate onMediaLoaded callback in session 1
-        val srcA = -48271940123L
-        val srcB = 9002L
-        val srcFailed = 9003L
+            // Negative MD5-derived sourceId (2 distinct sessions), with duplicate onMediaLoaded callback in session 1
+            val srcA = -48271940123L
+            val srcB = 9002L
+            val srcFailed = 9003L
 
-        // Session 1 on srcA: two MEDIA_LOADED callbacks >5s apart -> counts as 1 session
-        val pbA1 = engine.startPlaybackSession(anime, ep, sourceId = srcA)
-        engine.onMediaLoaded(pbA1, durationMs = 1_440_000L, positionMs = 0L)
-        fakeUtc.addAndGet(6_000L)
-        fakeMono.addAndGet(6_000L)
-        engine.onMediaLoaded(pbA1, durationMs = 1_440_000L, positionMs = 1_000L)
-        engine.endPlaybackSession(pbA1, positionMs = 10_000L)
+            // Session 1 on srcA: two MEDIA_LOADED callbacks >5s apart -> counts as 1 session
+            val pbA1 = engine.startPlaybackSession(anime, ep, sourceId = srcA)
+            engine.onMediaLoaded(pbA1, durationMs = 1_440_000L, positionMs = 0L)
+            fakeUtc.addAndGet(6_000L)
+            fakeMono.addAndGet(6_000L)
+            engine.onMediaLoaded(pbA1, durationMs = 1_440_000L, positionMs = 1_000L)
+            engine.endPlaybackSession(pbA1, positionMs = 10_000L)
 
-        // Session 1 on srcB at intermediate timestamp
-        fakeUtc.addAndGet(10_000L)
-        fakeMono.addAndGet(10_000L)
-        val pbB1 = engine.startPlaybackSession(anime, ep, sourceId = srcB)
-        engine.onMediaLoaded(pbB1, durationMs = 1_440_000L, positionMs = 0L)
-        engine.endPlaybackSession(pbB1, positionMs = 5_000L)
+            // Session 1 on srcB at intermediate timestamp
+            fakeUtc.addAndGet(10_000L)
+            fakeMono.addAndGet(10_000L)
+            val pbB1 = engine.startPlaybackSession(anime, ep, sourceId = srcB)
+            engine.onMediaLoaded(pbB1, durationMs = 1_440_000L, positionMs = 0L)
+            engine.endPlaybackSession(pbB1, positionMs = 5_000L)
 
-        // Session 2 on srcA (most recent)
-        fakeUtc.addAndGet(10_000L)
-        fakeMono.addAndGet(10_000L)
-        val pbA2 = engine.startPlaybackSession(anime, ep, sourceId = srcA)
-        engine.onMediaLoaded(pbA2, durationMs = 1_440_000L, positionMs = 0L)
-        engine.endPlaybackSession(pbA2, positionMs = 5_000L)
+            // Session 2 on srcA (most recent)
+            fakeUtc.addAndGet(10_000L)
+            fakeMono.addAndGet(10_000L)
+            val pbA2 = engine.startPlaybackSession(anime, ep, sourceId = srcA)
+            engine.onMediaLoaded(pbA2, durationMs = 1_440_000L, positionMs = 0L)
+            engine.endPlaybackSession(pbA2, positionMs = 5_000L)
 
-        // Failed session on srcFailed (PLAYBACK_FAILED / no MEDIA_LOADED) -> must not count
-        fakeUtc.addAndGet(10_000L)
-        fakeMono.addAndGet(10_000L)
-        val pbFail = engine.startPlaybackSession(anime, ep, sourceId = srcFailed)
-        engine.onPlaybackError(
-            pbFail,
-            errorCategory = TechnicalErrorCategory.NETWORK_HTTP,
-            errorCode = "503",
-            positionMs = 0L,
-        )
-        engine.endPlaybackSession(pbFail, positionMs = 0L)
+            // Failed session on srcFailed (PLAYBACK_FAILED / no MEDIA_LOADED) -> must not count
+            fakeUtc.addAndGet(10_000L)
+            fakeMono.addAndGet(10_000L)
+            val pbFail = engine.startPlaybackSession(anime, ep, sourceId = srcFailed)
+            engine.onPlaybackError(
+                pbFail,
+                errorCategory = TechnicalErrorCategory.NETWORK_HTTP,
+                errorCode = "503",
+                positionMs = 0L,
+            )
+            engine.endPlaybackSession(pbFail, positionMs = 0L)
 
-        // Imported MEDIA_LOADED row -> must not count
-        driver.execute(
-            identifier = null,
-            sql = """
+            // Imported MEDIA_LOADED row -> must not count
+            driver.execute(
+                identifier = null,
+                sql = """
                 INSERT INTO ytie_events(
                     event_id, event_type, schema_version, occurred_at_utc, timezone_offset_min,
                     timezone_id, elapsed_realtime_ms, app_session_id, playback_session_id,
@@ -1023,49 +1044,49 @@ class YtieEngineAndStorageTest {
                     'UTC', 1, 'imp_app', 'imp_pb_1',
                     $srcFailed, 'PLAYER', 'IMPORTED', '{}', 1
                 );
-            """.trimIndent(),
-            parameters = 0,
-        )
-
-        engine.flush()
-
-        val stats = repository.getSuccessfulSourceUsageStats()
-        assertEquals(2, stats.size)
-        assertEquals(srcA, stats[0].sourceId)
-        assertEquals(2L, stats[0].sessionCount)
-        assertEquals(srcB, stats[1].sourceId)
-        assertEquals(1L, stats[1].sessionCount)
-        assertTrue(stats.none { it.sourceId == srcFailed })
-
-        // Isolated profile/account database must see empty usage stats (zero cross-account leakage)
-        val context = ApplicationProvider.getApplicationContext<Application>()
-        val otherDbFile = File(context.cacheDir, "ytie_isolated_${System.nanoTime()}.db")
-        val otherDriver = AndroidSqliteDriver(
-            schema = AnimeDatabase.Schema,
-            context = context,
-            name = otherDbFile.absolutePath,
-            factory = FrameworkSQLiteOpenHelperFactory(),
-        )
-        try {
-            val otherDb = AnimeDatabase(
-                driver = otherDriver,
-                animehistoryAdapter = Animehistory.Adapter(last_seenAdapter = DateColumnAdapter),
-                animesAdapter = Animes.Adapter(
-                    genreAdapter = StringListColumnAdapter,
-                    update_strategyAdapter = AnimeUpdateStrategyColumnAdapter,
-                    fetch_typeAdapter = FetchTypeColumnAdapter,
-                    memoAdapter = MemoColumnAdapter,
-                ),
-                episodesAdapter = Episodes.Adapter(memoAdapter = MemoColumnAdapter),
+                """.trimIndent(),
+                parameters = 0,
             )
-            val otherRepo = YtieEventRepositoryImpl(
-                AndroidAnimeDatabaseHandler(db = otherDb, driver = otherDriver),
-                YtieFeatureExtractor { fakeUtc.get() },
+
+            engine.flush()
+
+            val stats = repository.getSuccessfulSourceUsageStats()
+            assertEquals(2, stats.size)
+            assertEquals(srcA, stats[0].sourceId)
+            assertEquals(2L, stats[0].sessionCount)
+            assertEquals(srcB, stats[1].sourceId)
+            assertEquals(1L, stats[1].sessionCount)
+            assertTrue(stats.none { it.sourceId == srcFailed })
+
+            // Isolated profile/account database must see empty usage stats (zero cross-account leakage)
+            val context = ApplicationProvider.getApplicationContext<Application>()
+            val otherDbFile = File(context.cacheDir, "ytie_isolated_${System.nanoTime()}.db")
+            val otherDriver = AndroidSqliteDriver(
+                schema = AnimeDatabase.Schema,
+                context = context,
+                name = otherDbFile.absolutePath,
+                factory = FrameworkSQLiteOpenHelperFactory(),
             )
-            assertTrue(otherRepo.getSuccessfulSourceUsageStats().isEmpty())
-        } finally {
-            otherDriver.close()
-            otherDbFile.delete()
+            try {
+                val otherDb = AnimeDatabase(
+                    driver = otherDriver,
+                    animehistoryAdapter = Animehistory.Adapter(last_seenAdapter = DateColumnAdapter),
+                    animesAdapter = Animes.Adapter(
+                        genreAdapter = StringListColumnAdapter,
+                        update_strategyAdapter = AnimeUpdateStrategyColumnAdapter,
+                        fetch_typeAdapter = FetchTypeColumnAdapter,
+                        memoAdapter = MemoColumnAdapter,
+                    ),
+                    episodesAdapter = Episodes.Adapter(memoAdapter = MemoColumnAdapter),
+                )
+                val otherRepo = YtieEventRepositoryImpl(
+                    AndroidAnimeDatabaseHandler(db = otherDb, driver = otherDriver),
+                    YtieFeatureExtractor { fakeUtc.get() },
+                )
+                assertTrue(otherRepo.getSuccessfulSourceUsageStats().isEmpty())
+            } finally {
+                otherDriver.close()
+                otherDbFile.delete()
+            }
         }
-    }
 }

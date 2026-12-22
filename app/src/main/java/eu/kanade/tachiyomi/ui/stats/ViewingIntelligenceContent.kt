@@ -20,13 +20,13 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -82,6 +82,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import cafe.adriel.voyager.navigator.Navigator
 import dataanime.AnimeRows
 import dataanime.EpisodeRows
 import eu.kanade.presentation.more.PersonalizationSettingsScreen
@@ -94,7 +95,6 @@ import eu.kanade.presentation.theme.CinematicTokens
 import eu.kanade.presentation.theme.KineticDialogSurface
 import eu.kanade.presentation.theme.cinematicMotionEnabled
 import eu.kanade.presentation.theme.cinematicOutlinedTextFieldColors
-import mihon.core.designsystem.utils.recommendedContentMaxWidth
 import eu.kanade.tachiyomi.data.viewing.AnimeViewingReport
 import eu.kanade.tachiyomi.data.viewing.ContentWeight
 import eu.kanade.tachiyomi.data.viewing.EditionReport
@@ -103,29 +103,29 @@ import eu.kanade.tachiyomi.data.viewing.ViewingIntelligence
 import eu.kanade.tachiyomi.data.viewing.ViewingPanel
 import eu.kanade.tachiyomi.data.viewing.ViewingRow
 import eu.kanade.tachiyomi.data.viewing.ViewingSection
-import eu.kanade.tachiyomi.data.viewing.durationText as duration
 import eu.kanade.tachiyomi.data.viewing.humanize
 import eu.kanade.tachiyomi.data.viewing.percent
 import eu.kanade.tachiyomi.data.viewing.timestamp
 import eu.kanade.tachiyomi.ui.entries.anime.AnimeScreen
-import cafe.adriel.voyager.navigator.Navigator
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import mihon.core.designsystem.utils.recommendedContentMaxWidth
 import tachiyomi.domain.viewingintelligence.CoverageKind
 import tachiyomi.domain.viewingintelligence.ViewingActivity
 import tachiyomi.domain.viewingintelligence.ViewingDateRange
-import tachiyomi.domain.viewingintelligence.ViewingPeriod
 import tachiyomi.domain.viewingintelligence.ViewingMetric
+import tachiyomi.domain.viewingintelligence.ViewingPeriod
 import tachiyomi.domain.viewingintelligence.ViewingUnit
 import tachiyomi.presentation.core.screens.LoadingScreen
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.temporal.TemporalAdjusters
+import eu.kanade.tachiyomi.data.viewing.durationText as duration
 
 @Composable
 internal fun ViewingIntelligenceContent(navigator: Navigator) {
@@ -164,7 +164,11 @@ internal fun ViewingIntelligenceContent(navigator: Navigator) {
     val episode = selectedEpisode
     val range = remember(period, customStart, customEnd, today, zone) {
         val custom = if (period == ViewingPeriod.CUSTOM) {
-            ViewingDateRange.fromLocalDates(LocalDate.parse(customStart), LocalDate.parse(customEnd), zone)
+            ViewingDateRange.fromLocalDates(
+                LocalDate.parse(customStart),
+                LocalDate.parse(customEnd),
+                zone,
+            )
         } else {
             null
         }
@@ -189,8 +193,18 @@ internal fun ViewingIntelligenceContent(navigator: Navigator) {
         intelligence.changes.collect { revision = (revision ?: 0) + 1 }
     }
     // Reports are scoped to one screen visit and one database observation revision.
-    val memo = remember(revision) { LinkedHashMap<Triple<ViewingSection, ViewingDateRange?, ZoneId>, ViewingPanel>() }
-    var panel by remember(section, range, zone, anime, episode, revision) { mutableStateOf<ViewingPanel?>(null) }
+    val memo =
+        remember(revision) {
+            LinkedHashMap<Triple<ViewingSection, ViewingDateRange?, ZoneId>, ViewingPanel>()
+        }
+    var panel by remember(
+        section,
+        range,
+        zone,
+        anime,
+        episode,
+        revision,
+    ) { mutableStateOf<ViewingPanel?>(null) }
     var overviewActivity by remember(range, revision) { mutableStateOf<ViewingActivity?>(null) }
     var overviewGenres by remember(range, revision) { mutableStateOf<ViewingGroup?>(null) }
     LaunchedEffect(section, range, zone, revision) {
@@ -201,7 +215,10 @@ internal fun ViewingIntelligenceContent(navigator: Navigator) {
                 val genres = intelligence.read(ViewingSection.CONTENT, range, zone)
                     .contentBreakdowns[ContentWeight.TITLES]?.firstOrNull { it.title == "Genres" }
                 activity to genres
-            }.let { (activity, genres) -> overviewActivity = activity; overviewGenres = genres }
+            }.let { (activity, genres) ->
+                overviewActivity = activity
+                overviewGenres = genres
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
@@ -252,7 +269,8 @@ internal fun ViewingIntelligenceContent(navigator: Navigator) {
                 withContext(Dispatchers.IO) {
                     val report = intelligence.read(ViewingSection.OVERVIEW, range, zone)
                     val document = viewingExport(report, range, zone, csv)
-                    val stream = context.contentResolver.openOutputStream(uri) ?: error("Cannot open export destination")
+                    val stream = context.contentResolver.openOutputStream(uri)
+                        ?: error("Cannot open export destination")
                     stream.bufferedWriter().use { it.write(document) }
                 }
                 "Aggregate export saved"
@@ -265,11 +283,31 @@ internal fun ViewingIntelligenceContent(navigator: Navigator) {
             }
         }
     }
-    val jsonExport = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { export(it, false) }
-    val csvExport = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { export(it, true) }
+    val jsonExport =
+        rememberLauncherForActivityResult(
+            ActivityResultContracts
+                .CreateDocument("application/json"),
+        ) {
+            export(
+                it,
+                false,
+            )
+        }
+    val csvExport =
+        rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) {
+            export(
+                it,
+                true,
+            )
+        }
 
     if (dateDialog) {
-        CustomDatesDialog(customStart, customEnd, zone, onDismiss = { dateDialog = false }) { start, end ->
+        CustomDatesDialog(
+            customStart,
+            customEnd,
+            zone,
+            onDismiss = { dateDialog = false },
+        ) { start, end ->
             customStart = start
             customEnd = end
             period = ViewingPeriod.CUSTOM
@@ -284,7 +322,10 @@ internal fun ViewingIntelligenceContent(navigator: Navigator) {
         group != null -> requireNotNull(group).title
         else -> "Statistics"
     }
-    val inSubDestination = section != ViewingSection.OVERVIEW || group != null || anime != null || episode != null
+    val inSubDestination = section != ViewingSection.OVERVIEW ||
+        group != null ||
+        anime != null ||
+        episode != null
 
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         Column(
@@ -293,16 +334,26 @@ internal fun ViewingIntelligenceContent(navigator: Navigator) {
                 .then(if (maxWidth != Dp.Unspecified) Modifier.widthIn(max = maxWidth) else Modifier),
         ) {
             Row(
-                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 4.dp, vertical = 4.dp),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(
+                    horizontal = 4.dp,
+                    vertical = 4.dp,
+                ),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 IconButton(onClick = { if (!inSubDestination) navigator.pop() else goBack() }) {
-                    Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back", tint = CinematicTokens.TextPrimary)
+                    Icon(
+                        Icons.AutoMirrored.Outlined.ArrowBack,
+                        contentDescription = "Back",
+                        tint = CinematicTokens.TextPrimary,
+                    )
                 }
                 Column(modifier = Modifier.weight(1f).padding(start = 4.dp)) {
                     if (inSubDestination) {
                         Text(
-                            text = if (group != null && section != ViewingSection.OVERVIEW && group?.title != section.title) {
+                            text = if (group != null &&
+                                section != ViewingSection.OVERVIEW &&
+                                group?.title != section.title
+                            ) {
                                 "STATISTICS · ${requireNotNull(group).title.uppercase()}"
                             } else {
                                 "STATISTICS"
@@ -315,7 +366,13 @@ internal fun ViewingIntelligenceContent(navigator: Navigator) {
                     }
                     Text(
                         text = headerTitle,
-                        style = if (inSubDestination) CinematicTokens.HeadlineMediumStyle else CinematicTokens.ScreenHeadingStyle,
+                        style =
+                        if (inSubDestination) {
+                            CinematicTokens.HeadlineMediumStyle
+                        } else {
+                            CinematicTokens
+                                .ScreenHeadingStyle
+                        },
                         color = CinematicTokens.TextPrimary,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
@@ -323,11 +380,22 @@ internal fun ViewingIntelligenceContent(navigator: Navigator) {
                 }
             }
             HorizontalDivider(color = CinematicTokens.Divider)
-            val listKey = listOf(group?.name, section.name, anime?.anime_key, episode?.episode_key, episode?.edition_key).joinToString("|")
+            val listKey = listOf(
+                group?.name,
+                section.name,
+                anime?.anime_key,
+                episode?.episode_key,
+                episode?.edition_key,
+            ).joinToString("|")
             listStates.SaveableStateProvider(listKey) {
                 LazyColumn(
                     modifier = Modifier.fillMaxWidth(),
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp),
+                    contentPadding = PaddingValues(
+                        start = 16.dp,
+                        end = 16.dp,
+                        top = 12.dp,
+                        bottom = 24.dp,
+                    ),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
                     item("filters") {
@@ -343,13 +411,22 @@ internal fun ViewingIntelligenceContent(navigator: Navigator) {
                                         onClick = { showPeriods = true },
                                         label = "Range · ${period.label}",
                                     )
-                                    DropdownMenu(expanded = showPeriods, onDismissRequest = { showPeriods = false }) {
+                                    DropdownMenu(
+                                        expanded = showPeriods,
+                                        onDismissRequest = { showPeriods = false },
+                                    ) {
                                         ViewingPeriod.entries.forEach { option ->
                                             DropdownMenuItem(
                                                 text = { Text(option.label) },
                                                 onClick = {
                                                     showPeriods = false
-                                                    if (option == ViewingPeriod.CUSTOM) dateDialog = true else period = option
+                                                    if (option == ViewingPeriod.CUSTOM) {
+                                                        dateDialog =
+                                                            true
+                                                    } else {
+                                                        period =
+                                                            option
+                                                    }
                                                 },
                                             )
                                         }
@@ -362,7 +439,10 @@ internal fun ViewingIntelligenceContent(navigator: Navigator) {
                                         enabled = !exporting,
                                         icon = Icons.Outlined.Download,
                                     )
-                                    DropdownMenu(expanded = showExport, onDismissRequest = { showExport = false }) {
+                                    DropdownMenu(
+                                        expanded = showExport,
+                                        onDismissRequest = { showExport = false },
+                                    ) {
                                         DropdownMenuItem(text = { Text("JSON") }, onClick = {
                                             showExport = false
                                             jsonExport.launch("yakusoku-viewing.json")
@@ -374,279 +454,536 @@ internal fun ViewingIntelligenceContent(navigator: Navigator) {
                                     }
                                 }
                             }
-                            if (period == ViewingPeriod.CUSTOM) Quiet("Custom window · $customStart to $customEnd")
+                            if (period == ViewingPeriod
+                                    .CUSTOM
+                            ) {
+                                Quiet("Custom window · $customStart to $customEnd")
+                            }
                             exportStatus?.let { Quiet(it) }
                         }
                     }
                     if (failed && (group == null || section != ViewingSection.OVERVIEW)) {
                         item("error") {
-                            CinematicOutlinedButton(text = "Unable to load analytics · Retry", onClick = { retry++ })
+                            CinematicOutlinedButton(
+                                text = "Unable to load analytics · Retry",
+                                onClick = { retry++ },
+                            )
                         }
                         return@LazyColumn
                     }
 
-                when {
-                    section == ViewingSection.OVERVIEW && group != null -> {
-                        items(requireNotNull(group).sections, key = { it.name }) { destination ->
-                            LinkRow(destination.title, destination.description) { section = destination }
+                    when {
+                        section == ViewingSection.OVERVIEW && group != null -> {
+                            items(requireNotNull(group).sections, key = { it.name }) { destination ->
+                                LinkRow(destination.title, destination.description) { section = destination }
+                            }
                         }
-                    }
-                    anime != null && episode != null -> {
-                        val current = edition
-                        if (current == null) item("loading") { LoadingScreen() } else {
-                            item("coverage") { EditionCoverage(current) }
-                            items(current.sessions, key = { it.playback_session_id }) { s ->
-                                var expanded by rememberSaveable { mutableStateOf(false) }
-                                val motion = cinematicMotionEnabled()
-                                val contained = s.ended_at_utc?.let { range == null || it < range.endExclusiveUtcMs } == true
-                                Column(
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .heightIn(min = 48.dp)
-                                        .semantics { stateDescription = if (expanded) "Expanded" else "Collapsed" }
-                                        .clickable { expanded = !expanded }
-                                        .padding(vertical = 10.dp),
-                                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                                ) {
-                                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                        Column(Modifier.weight(1f)) {
-                                            Text(
-                                                timestamp(s.started_at_utc, zone),
-                                                color = CinematicTokens.TextPrimary,
-                                                style = CinematicTokens.AnimeTitleSmallStyle.copy(fontFeatureSettings = "tnum"),
-                                            )
-                                            Quiet("${s.completion_state.humanize()} · ${if (contained) duration(s.active_watch_ms) else "Outside duration sample"}")
-                                        }
-                                        Icon(
-                                            imageVector = if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
-                                            contentDescription = null,
-                                            tint = CinematicTokens.TextSecondary,
-                                        )
-                                    }
-                                    AnimatedVisibility(
-                                        visible = expanded,
-                                        enter = if (motion) fadeIn(tween(CinematicTokens.DurationExpandCollapseMs)) + expandVertically(tween(CinematicTokens.DurationExpandCollapseMs)) else EnterTransition.None,
-                                        exit = if (motion) fadeOut(tween(CinematicTokens.DurationFastMs)) + shrinkVertically(tween(CinematicTokens.DurationExpandCollapseMs)) else ExitTransition.None,
+                        anime != null && episode != null -> {
+                            val current = edition
+                            if (current == null) {
+                                item("loading") { LoadingScreen() }
+                            } else {
+                                item("coverage") { EditionCoverage(current) }
+                                items(current.sessions, key = { it.playback_session_id }) { s ->
+                                    var expanded by rememberSaveable { mutableStateOf(false) }
+                                    val motion = cinematicMotionEnabled()
+                                    val contained = s.ended_at_utc?.let {
+                                        range == null ||
+                                            it < range.endExclusiveUtcMs
+                                    } == true
+                                    Column(
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .heightIn(min = 48.dp)
+                                            .semantics {
+                                                stateDescription =
+                                                    if (expanded) "Expanded" else "Collapsed"
+                                            }
+                                            .clickable { expanded = !expanded }
+                                            .padding(vertical = 10.dp),
+                                        verticalArrangement = Arrangement.spacedBy(4.dp),
                                     ) {
-                                        Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(top = 4.dp)) {
-                                            Quiet("Last position ${duration(s.final_position_ms)} · speed ${s.last_speed}×")
-                                            if (contained) {
-                                                Quiet("Media ${duration(s.media_consumed_ms)} · paused ${duration(s.paused_ms)} · buffering ${duration(s.buffering_ms)}")
+                                        Row(
+                                            Modifier.fillMaxWidth(),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                            Column(Modifier.weight(1f)) {
+                                                Text(
+                                                    timestamp(s.started_at_utc, zone),
+                                                    color = CinematicTokens.TextPrimary,
+                                                    style =
+                                                    CinematicTokens.AnimeTitleSmallStyle
+                                                        .copy(
+                                                            fontFeatureSettings =
+                                                            "tnum",
+                                                        ),
+                                                )
+                                                Quiet(
+                                                    "${s.completion_state.humanize()} · " +
+                                                        if (contained) {
+                                                            duration(s.active_watch_ms)
+                                                        } else {
+                                                            "Outside duration sample"
+                                                        },
+                                                )
                                             }
-                                            Quiet("${s.seek_count} seeks · ${s.pause_count} pauses · ${s.buffer_count} buffering events")
-                                            if (s.error_category != "NONE") Quiet(s.error_category.humanize())
+                                            Icon(
+                                                imageVector =
+                                                if (expanded) {
+                                                    Icons.Outlined.ExpandLess
+                                                } else {
+                                                    Icons
+                                                        .Outlined.ExpandMore
+                                                },
+                                                contentDescription = null,
+                                                tint = CinematicTokens.TextSecondary,
+                                            )
+                                        }
+                                        AnimatedVisibility(
+                                            visible = expanded,
+                                            enter =
+                                            if (motion) {
+                                                fadeIn(
+                                                    tween(
+                                                        CinematicTokens
+                                                            .DurationExpandCollapseMs,
+                                                    ),
+                                                ) +
+                                                    expandVertically(
+                                                        tween(
+                                                            CinematicTokens
+                                                                .DurationExpandCollapseMs,
+                                                        ),
+                                                    )
+                                            } else {
+                                                EnterTransition.None
+                                            },
+                                            exit =
+                                            if (motion) {
+                                                fadeOut(tween(CinematicTokens.DurationFastMs)) +
+                                                    shrinkVertically(
+                                                        tween(
+                                                            CinematicTokens
+                                                                .DurationExpandCollapseMs,
+                                                        ),
+                                                    )
+                                            } else {
+                                                ExitTransition.None
+                                            },
+                                        ) {
+                                            Column(
+                                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                                                modifier = Modifier.padding(top = 4.dp),
+                                            ) {
+                                                Quiet(
+                                                    "Last position ${duration(s.final_position_ms)} · " +
+                                                        "speed " +
+                                                        "${s.last_speed}×",
+                                                )
+                                                if (contained) {
+                                                    Quiet(
+                                                        "Media ${duration(s.media_consumed_ms)} · paused " +
+                                                            "${duration(s.paused_ms)} · buffering " +
+                                                            "${duration(s.buffering_ms)}",
+                                                    )
+                                                }
+                                                Quiet(
+                                                    "${s.seek_count} seeks · ${s.pause_count} pauses · " +
+                                                        "${s.buffer_count} " +
+                                                        "buffering events",
+                                                )
+                                                if (s.error_category != "NONE") {
+                                                    Quiet(
+                                                        s.error_category
+                                                            .humanize(),
+                                                    )
+                                                }
+                                            }
                                         }
                                     }
+                                    HorizontalDivider(color = CinematicTokens.Divider)
                                 }
-                                HorizontalDivider(color = CinematicTokens.Divider)
                             }
                         }
-                    }
-                    anime != null -> {
-                        item("animeDetail") {
-                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Quiet("${anime.sessions} viewing sessions · ${anime.episodes} episodes · ${anime.completed} marked complete")
-                                Quiet("First ${timestamp(anime.first_start, zone)} · Latest ${timestamp(anime.last_start, zone)}")
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
-                                    anime.anime_id?.let { id ->
+                        anime != null -> {
+                            item("animeDetail") {
+                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Quiet(
+                                        "${anime.sessions} viewing sessions · ${anime.episodes} episodes · " +
+                                            "${anime.completed} marked complete",
+                                    )
+                                    Quiet(
+                                        "First ${timestamp(anime.first_start, zone)} · Latest " +
+                                            "${timestamp(anime.last_start, zone)}",
+                                    )
+                                    Row(
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        modifier = Modifier.padding(top = 4.dp),
+                                    ) {
+                                        anime.anime_id?.let { id ->
+                                            CinematicOutlinedButton(
+                                                text = "Anime details",
+                                                onClick = {
+                                                    navigator.push(
+                                                        AnimeScreen(
+                                                            id,
+                                                            fromSource = true,
+                                                        ),
+                                                    )
+                                                },
+                                            )
+                                        }
                                         CinematicOutlinedButton(
-                                            text = "Anime details",
-                                            onClick = { navigator.push(AnimeScreen(id, fromSource = true)) },
+                                            text = "Watch history",
+                                            onClick =
+                                            {
+                                                navigator
+                                                    .push(
+                                                        ViewingHistoryLink(
+                                                            requireNotNull(
+                                                                anime
+                                                                    .anime_key,
+                                                            ),
+                                                        ),
+                                                    )
+                                            },
                                         )
                                     }
-                                    CinematicOutlinedButton(
-                                        text = "Watch history",
-                                        onClick = { navigator.push(ViewingHistoryLink(requireNotNull(anime.anime_key))) },
-                                    )
                                 }
                             }
-                        }
-                        val list = animeDetail?.episodes
-                        if (list == null) item("loading") { LoadingScreen() } else {
-                            if (list.isEmpty()) item("empty") { Quiet("No episode editions in this range.") }
-                            items(list, key = { "${it.episode_key}|${it.edition_key}" }) { row ->
-                                val editionNumber = list.count { it.episode_key == row.episode_key }
-                                LinkRow(row.title ?: "Episode", "${row.sessions} sessions · ${if (editionNumber > 1) "Edition ${row.edition_key.takeLast(8)}" else "Edition timeline"}") {
-                                    selectedEpisode = row
+                            val list = animeDetail?.episodes
+                            if (list == null) {
+                                item("loading") { LoadingScreen() }
+                            } else {
+                                if (list
+                                        .isEmpty()
+                                ) {
+                                    item("empty") { Quiet("No episode editions in this range.") }
                                 }
-                            }
-                            animeDetail?.interactions?.let { details ->
-                                item("animeInteractions") { GroupPanel(details) }
-                            }
-                        }
-                    }
-                    else -> {
-                        val current = panel
-                        if (section == ViewingSection.OVERVIEW) {
-                            item("overview") {
-                                if (current == null) LoadingScreen()
-                                else {
-                                    OverviewPanel(current)
-                                    if (current.metrics[ViewingMetric.SESSIONS] == 0L) {
-                                        Quiet("No playback sessions recorded in this range.")
+                                items(list, key = { "${it.episode_key}|${it.edition_key}" }) { row ->
+                                    val editionNumber = list.count { it.episode_key == row.episode_key }
+                                    LinkRow(
+                                        row.title ?: "Episode",
+                                        "${row.sessions} sessions · " +
+                                            if (editionNumber > 1) {
+                                                "Edition ${row.edition_key.takeLast(8)}"
+                                            } else {
+                                                "Edition timeline"
+                                            },
+                                    ) {
+                                        selectedEpisode = row
                                     }
                                 }
+                                animeDetail?.interactions?.let { details ->
+                                    item("animeInteractions") { GroupPanel(details) }
+                                }
                             }
-                            overviewActivity?.let { activity ->
-                                item("overviewActivity") { OverviewActivity(activity) { group = StatisticsGroup.HABITS; section = ViewingSection.ACTIVITY } }
-                            }
-                            overviewGenres?.let { genres ->
-                                item("overviewGenres") {
-                                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                        PanelTitle("Most watched genres")
-                                        genres.note?.let { Quiet(it) }
-                                        val topRows = genres.rows.take(3)
-                                        val genreMax = topRows.maxOfOrNull { it.count ?: 0L }?.coerceAtLeast(1L) ?: 1L
-                                        topRows.forEachIndexed { idx, row ->
-                                            DataRow(row)
-                                            if (row.count != null && row.count > 0) {
-                                                TrackBar(row.count.toFloat() / genreMax, emphasized = idx == 0)
-                                            }
+                        }
+                        else -> {
+                            val current = panel
+                            if (section == ViewingSection.OVERVIEW) {
+                                item("overview") {
+                                    if (current == null) {
+                                        LoadingScreen()
+                                    } else {
+                                        OverviewPanel(current)
+                                        if (current.metrics[ViewingMetric.SESSIONS] == 0L) {
+                                            Quiet("No playback sessions recorded in this range.")
                                         }
-                                        CinematicTextButton(
-                                            text = "Explore content breakdown",
-                                            onClick = { group = StatisticsGroup.CONTENT; section = ViewingSection.CONTENT },
-                                            contentColor = CinematicTokens.AccentGoldText,
-                                        )
                                     }
                                 }
-                            }
-                            item("detailHeading") {
-                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Text(
-                                        text = "ALL 7 ANALYTICAL GROUPS",
-                                        style = CinematicTokens.OverlineStyle,
-                                        color = CinematicTokens.AccentGold,
-                                    )
-                                    PanelTitle("Explore your statistics")
+                                overviewActivity?.let { activity ->
+                                    item("overviewActivity") {
+                                        OverviewActivity(activity) {
+                                            group =
+                                                StatisticsGroup.HABITS
+                                            section = ViewingSection.ACTIVITY
+                                        }
+                                    }
                                 }
-                            }
-                            items(StatisticsGroup.entries, key = { it.name }) { destination ->
-                                LinkRow(destination.title, destination.description) {
-                                    group = destination
-                                    if (destination.sections.size == 1) section = destination.sections.single()
-                                }
-                            }
-                        } else if (current == null) {
-                            item("loading") { LoadingScreen() }
-                        } else {
-                            if (current.metrics.isNotEmpty()) item("metrics") { MetricPanel(current) }
-                            current.activity?.let { activity -> item("activity") { ActivityPanel(activity) } }
-                            if (current.groups.isNotEmpty()) {
-                                items(current.groups, key = { it.title }) { group -> GroupPanel(group) }
-                            }
-                            if (section == ViewingSection.CONTENT) {
-                                item("contentWeights") {
-                                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        ContentWeight.entries.forEach { weight ->
-                                            CinematicFilterChip(
-                                                selected = contentWeight == weight,
-                                                onClick = { contentWeight = weight },
-                                                label = weight.label,
+                                overviewGenres?.let { genres ->
+                                    item("overviewGenres") {
+                                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                            PanelTitle("Most watched genres")
+                                            genres.note?.let { Quiet(it) }
+                                            val topRows = genres.rows.take(3)
+                                            val genreMax = topRows.maxOfOrNull {
+                                                it.count
+                                                    ?: 0L
+                                            }?.coerceAtLeast(1L) ?: 1L
+                                            topRows.forEachIndexed { idx, row ->
+                                                DataRow(row)
+                                                if (row.count != null && row.count > 0) {
+                                                    TrackBar(
+                                                        row.count.toFloat() / genreMax,
+                                                        emphasized = idx == 0,
+                                                    )
+                                                }
+                                            }
+                                            CinematicTextButton(
+                                                text = "Explore content breakdown",
+                                                onClick =
+                                                {
+                                                    group = StatisticsGroup.CONTENT
+                                                    section =
+                                                        ViewingSection.CONTENT
+                                                },
+                                                contentColor = CinematicTokens.AccentGoldText,
                                             )
                                         }
                                     }
                                 }
-                                val weightedGroups = current.contentBreakdowns[contentWeight].orEmpty()
-                                if (weightedGroups.isEmpty()) item("noContent") { Quiet("No eligible observations for this measure.") }
-                                items(weightedGroups, key = { "${contentWeight.name}:${it.title}" }) { GroupPanel(it) }
-                            }
-                            if (section == ViewingSection.ANIME) {
-                                item("search") {
-                                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                        CinematicSearchField(
-                                            query = search,
-                                            onQueryChange = { search = it },
-                                            label = "Search watched anime",
-                                            placeholder = "Title",
-                                            clearLabel = "Clear anime search",
+                                item("detailHeading") {
+                                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text(
+                                            text = "ALL 7 ANALYTICAL GROUPS",
+                                            style = CinematicTokens.OverlineStyle,
+                                            color = CinematicTokens.AccentGold,
                                         )
-                                        var showSort by remember { mutableStateOf(false) }
-                                        var showFacets by remember { mutableStateOf(false) }
+                                        PanelTitle("Explore your statistics")
+                                    }
+                                }
+                                items(StatisticsGroup.entries, key = { it.name }) { destination ->
+                                    LinkRow(destination.title, destination.description) {
+                                        group = destination
+                                        if (destination.sections.size == 1) {
+                                            section =
+                                                destination.sections.single()
+                                        }
+                                    }
+                                }
+                            } else if (current == null) {
+                                item("loading") { LoadingScreen() }
+                            } else {
+                                if (current.metrics.isNotEmpty()) item("metrics") { MetricPanel(current) }
+                                current.activity?.let { activity ->
+                                    item("activity") { ActivityPanel(activity) }
+                                }
+                                if (current.groups.isNotEmpty()) {
+                                    items(current.groups, key = { it.title }) { group -> GroupPanel(group) }
+                                }
+                                if (section == ViewingSection.CONTENT) {
+                                    item("contentWeights") {
                                         Row(
                                             Modifier.horizontalScroll(rememberScrollState()),
                                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                                         ) {
-                                            Box {
+                                            ContentWeight.entries.forEach { weight ->
                                                 CinematicFilterChip(
-                                                    selected = true,
-                                                    onClick = { showSort = true },
-                                                    label = "Sort · ${sort.label}",
+                                                    selected = contentWeight == weight,
+                                                    onClick = { contentWeight = weight },
+                                                    label = weight.label,
                                                 )
-                                                DropdownMenu(expanded = showSort, onDismissRequest = { showSort = false }) {
-                                                    AnimeSort.entries.forEach { ordering ->
-                                                        DropdownMenuItem(text = { Text(ordering.label) }, onClick = { sort = ordering; showSort = false })
+                                            }
+                                        }
+                                    }
+                                    val weightedGroups = current.contentBreakdowns[contentWeight].orEmpty()
+                                    if (weightedGroups
+                                            .isEmpty()
+                                    ) {
+                                        item("noContent") {
+                                            Quiet("No eligible observations for this measure.")
+                                        }
+                                    }
+                                    items(
+                                        weightedGroups,
+                                        key = { "${contentWeight.name}:${it.title}" },
+                                    ) { GroupPanel(it) }
+                                }
+                                if (section == ViewingSection.ANIME) {
+                                    item("search") {
+                                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                            CinematicSearchField(
+                                                query = search,
+                                                onQueryChange = { search = it },
+                                                label = "Search watched anime",
+                                                placeholder = "Title",
+                                                clearLabel = "Clear anime search",
+                                            )
+                                            var showSort by remember { mutableStateOf(false) }
+                                            var showFacets by remember { mutableStateOf(false) }
+                                            Row(
+                                                Modifier.horizontalScroll(rememberScrollState()),
+                                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                            ) {
+                                                Box {
+                                                    CinematicFilterChip(
+                                                        selected = true,
+                                                        onClick = { showSort = true },
+                                                        label = "Sort · ${sort.label}",
+                                                    )
+                                                    DropdownMenu(
+                                                        expanded = showSort,
+                                                        onDismissRequest = { showSort = false },
+                                                    ) {
+                                                        AnimeSort.entries.forEach { ordering ->
+                                                            DropdownMenuItem(
+                                                                text = { Text(ordering.label) },
+                                                                onClick =
+                                                                {
+                                                                    sort = ordering
+                                                                    showSort = false
+                                                                },
+                                                            )
+                                                        }
                                                     }
                                                 }
-                                            }
-                                            Box {
-                                                CinematicFilterChip(
-                                                    selected = facet != null,
-                                                    onClick = { showFacets = true },
-                                                    label = facet ?: "Content filter",
-                                                )
-                                                DropdownMenu(expanded = showFacets, onDismissRequest = { showFacets = false }) {
-                                                    DropdownMenuItem(text = { Text("All titles") }, onClick = { facet = null; showFacets = false })
-                                                    current.animeFacets.values.flatten().distinct().sorted().forEach { value ->
-                                                        DropdownMenuItem(text = { Text(value) }, onClick = { facet = value; showFacets = false })
+                                                Box {
+                                                    CinematicFilterChip(
+                                                        selected = facet != null,
+                                                        onClick = { showFacets = true },
+                                                        label = facet ?: "Content filter",
+                                                    )
+                                                    DropdownMenu(
+                                                        expanded = showFacets,
+                                                        onDismissRequest = { showFacets = false },
+                                                    ) {
+                                                        DropdownMenuItem(
+                                                            text = { Text("All titles") },
+                                                            onClick = {
+                                                                facet = null
+                                                                showFacets = false
+                                                            },
+                                                        )
+                                                        current.animeFacets.values.flatten().distinct()
+                                                            .sorted()
+                                                            .forEach { value ->
+                                                                DropdownMenuItem(
+                                                                    text = { Text(value) },
+                                                                    onClick =
+                                                                    {
+                                                                        facet = value
+                                                                        showFacets = false
+                                                                    },
+                                                                )
+                                                            }
                                                     }
                                                 }
                                             }
                                         }
                                     }
-                                }
-                                val titles = current.anime.filter {
-                                    (search.isBlank() || (it.title ?: "Unknown title").contains(search.trim(), ignoreCase = true)) &&
-                                        (facet == null || facet in current.animeFacets[it.anime_key].orEmpty())
-                                }.sortedByDescending {
-                                    when (sort) {
-                                        AnimeSort.ACTIVE -> it.active_ms ?: -1
-                                        AnimeSort.SESSIONS -> it.sessions
-                                        AnimeSort.EPISODES -> it.episodes
-                                        AnimeSort.RECENT -> it.last_start ?: 0
+                                    val titles = current.anime.filter {
+                                        (
+                                            search.isBlank() ||
+                                                (it.title ?: "Unknown title").contains(
+                                                    search.trim(),
+                                                    ignoreCase = true,
+                                                )
+                                            ) &&
+                                            (
+                                                facet == null ||
+                                                    facet in current.animeFacets[it.anime_key].orEmpty()
+                                                )
+                                    }.sortedByDescending {
+                                        when (sort) {
+                                            AnimeSort.ACTIVE -> it.active_ms ?: -1
+                                            AnimeSort.SESSIONS -> it.sessions
+                                            AnimeSort.EPISODES -> it.episodes
+                                            AnimeSort.RECENT -> it.last_start ?: 0
+                                        }
+                                    }
+                                    if (titles
+                                            .isEmpty()
+                                    ) {
+                                        item("empty") {
+                                            Quiet("No watched titles match these filters.")
+                                        }
+                                    }
+                                    items(titles, key = { requireNotNull(it.anime_key) }) { row ->
+                                        LinkRow(
+                                            row.title ?: "Unknown title",
+                                            "${row.sessions} sessions · ${row.episodes} episodes · " +
+                                                "${row.active_ms?.let(::duration) ?: "Duration unavailable"}",
+                                        ) {
+                                            selectedAnime = row
+                                        }
                                     }
                                 }
-                                if (titles.isEmpty()) item("empty") { Quiet("No watched titles match these filters.") }
-                                items(titles, key = { requireNotNull(it.anime_key) }) { row ->
-                                    LinkRow(row.title ?: "Unknown title", "${row.sessions} sessions · ${row.episodes} episodes · ${row.active_ms?.let(::duration) ?: "Duration unavailable"}") {
-                                        selectedAnime = row
+                                if (section == ViewingSection.TASTE) {
+                                    item("settings") {
+                                        LinkRow(
+                                            "Personalization settings",
+                                            "Inspect evidence or correct preferences",
+                                        ) {
+                                            navigator
+                                                .push(PersonalizationSettingsScreen)
+                                        }
                                     }
                                 }
-                            }
-                            if (section == ViewingSection.TASTE) {
-                                item("settings") {
-                                    LinkRow("Personalization settings", "Inspect evidence or correct preferences") { navigator.push(PersonalizationSettingsScreen) }
+                                if (current.groups.isEmpty() &&
+                                    current.metrics.isEmpty() &&
+                                    section == ViewingSection.TASTE
+                                ) {
+                                    item("empty") { Quiet("There is no stored taste profile yet.") }
                                 }
-                            }
-                            if (current.groups.isEmpty() && current.metrics.isEmpty() && section == ViewingSection.TASTE) {
-                                item("empty") { Quiet("There is no stored taste profile yet.") }
                             }
                         }
                     }
+                    item("safeBottom") {
+                        Box(
+                            Modifier
+                                .height(WindowInsets.safeDrawing.asPaddingValues().calculateBottomPadding()),
+                        )
+                    }
                 }
-                item("safeBottom") { Box(Modifier.height(WindowInsets.safeDrawing.asPaddingValues().calculateBottomPadding())) }
             }
-        }
         }
     }
 }
 
-internal enum class StatisticsGroup(val title: String, val description: String, val sections: List<ViewingSection>) {
-    HABITS("Viewing habits", "Activity, sessions and recorded actions", listOf(ViewingSection.ACTIVITY, ViewingSection.BEHAVIOUR)),
-    ANIME("Anime and episodes", "Titles, interactions and episode timelines", listOf(ViewingSection.ANIME)),
-    CONTENT("Content breakdown", "Genres and other watched characteristics", listOf(ViewingSection.CONTENT)),
+internal enum class StatisticsGroup(
+    val title: String,
+    val description: String,
+    val sections: List<ViewingSection>,
+) {
+    HABITS(
+        "Viewing habits",
+        "Activity, sessions and recorded actions",
+        listOf(ViewingSection.ACTIVITY, ViewingSection.BEHAVIOUR),
+    ),
+    ANIME(
+        "Anime and episodes",
+        "Titles, interactions and episode timelines",
+        listOf(ViewingSection.ANIME),
+    ),
+    CONTENT(
+        "Content breakdown",
+        "Genres and other watched characteristics",
+        listOf(ViewingSection.CONTENT),
+    ),
     TASTE("Your taste", "Interests, evidence and changes", listOf(ViewingSection.TASTE)),
-    PLAYBACK("Playback experience", "Stream choices and reliability", listOf(ViewingSection.PREFERENCES, ViewingSection.RELIABILITY)),
-    RECOMMENDATIONS("Recommendations", "Selections, feedback and viewing outcomes", listOf(ViewingSection.RECOMMENDATIONS)),
-    ADVANCED("Advanced diagnostics", "Recording, data health and model readiness", listOf(ViewingSection.HEALTH)),
+    PLAYBACK(
+        "Playback experience",
+        "Stream choices and reliability",
+        listOf(ViewingSection.PREFERENCES, ViewingSection.RELIABILITY),
+    ),
+    RECOMMENDATIONS(
+        "Recommendations",
+        "Selections, feedback and viewing outcomes",
+        listOf(ViewingSection.RECOMMENDATIONS),
+    ),
+    ADVANCED(
+        "Advanced diagnostics",
+        "Recording, data health and model readiness",
+        listOf(ViewingSection.HEALTH),
+    ),
 }
 
 private enum class AnimeSort(val label: String) {
-    ACTIVE("Active time"), SESSIONS("Sessions"), EPISODES("Episodes"), RECENT("Most recent"),
+    ACTIVE("Active time"),
+    SESSIONS("Sessions"),
+    EPISODES("Episodes"),
+    RECENT("Most recent"),
 }
 
 @Composable
-private fun CustomDatesDialog(start: String, end: String, zone: ZoneId, onDismiss: () -> Unit, onApply: (String, String) -> Unit) {
+private fun CustomDatesDialog(
+    start: String,
+    end: String,
+    zone: ZoneId,
+    onDismiss: () -> Unit,
+    onApply: (String, String) -> Unit,
+) {
     var from by rememberSaveable { mutableStateOf(start) }
     var to by rememberSaveable { mutableStateOf(end) }
     val valid = remember(from, to, zone) {
@@ -665,17 +1002,26 @@ private fun CustomDatesDialog(start: String, end: String, zone: ZoneId, onDismis
             shape = CinematicTokens.ShapeDialog,
             modifier = Modifier.fillMaxWidth(0.92f).padding(vertical = 16.dp),
         ) {
-            Column(Modifier.fillMaxWidth().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Custom dates", style = CinematicTokens.HeadlineMediumStyle, color = CinematicTokens.TextPrimary)
+            Column(
+                Modifier.fillMaxWidth().padding(24.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text(
+                    "Custom dates",
+                    style = CinematicTokens.HeadlineMediumStyle,
+                    color = CinematicTokens.TextPrimary,
+                )
                 OutlinedTextField(
-                    from, { from = it },
+                    from,
+                    { from = it },
                     label = { Text("Start · YYYY-MM-DD") },
                     singleLine = true,
                     colors = cinematicOutlinedTextFieldColors(),
                     modifier = Modifier.fillMaxWidth(),
                 )
                 OutlinedTextField(
-                    to, { to = it },
+                    to,
+                    { to = it },
                     label = { Text("End · YYYY-MM-DD") },
                     singleLine = true,
                     colors = cinematicOutlinedTextFieldColors(),
@@ -688,8 +1034,18 @@ private fun CustomDatesDialog(start: String, end: String, zone: ZoneId, onDismis
                         color = CinematicTokens.Error,
                     )
                 }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
-                    CinematicTextButton(text = "Cancel", onClick = onDismiss, contentColor = CinematicTokens.TextSecondary)
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(
+                        8.dp,
+                        Alignment.End,
+                    ),
+                ) {
+                    CinematicTextButton(
+                        text = "Cancel",
+                        onClick = onDismiss,
+                        contentColor = CinematicTokens.TextSecondary,
+                    )
                     eu.kanade.presentation.theme.CinematicPrimaryButton(
                         text = "Apply",
                         onClick = { onApply(from.trim(), to.trim()) },
@@ -725,7 +1081,12 @@ private fun rememberChartRevealProgress(key: Any): Float {
 private fun OverviewPanel(panel: ViewingPanel) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     val motion = cinematicMotionEnabled()
-    val summary = setOf(ViewingMetric.ACTIVE, ViewingMetric.ANIME, ViewingMetric.EPISODES, ViewingMetric.REWATCH)
+    val summary = setOf(
+        ViewingMetric.ACTIVE,
+        ViewingMetric.ANIME,
+        ViewingMetric.EPISODES,
+        ViewingMetric.REWATCH,
+    )
     val sessions = panel.metrics[ViewingMetric.SESSIONS]?.toLong()
     Surface(
         modifier = Modifier.fillMaxWidth(),
@@ -757,7 +1118,10 @@ private fun OverviewPanel(panel: ViewingPanel) {
                     }
                 },
             )
-            HorizontalDivider(color = CinematicTokens.Divider, modifier = Modifier.padding(vertical = 4.dp))
+            HorizontalDivider(
+                color = CinematicTokens.Divider,
+                modifier = Modifier.padding(vertical = 4.dp),
+            )
             listOf(ViewingMetric.ANIME, ViewingMetric.EPISODES, ViewingMetric.REWATCH).forEach { metric ->
                 var details by rememberSaveable(metric.name) { mutableStateOf(false) }
                 DataRow(
@@ -767,8 +1131,30 @@ private fun OverviewPanel(panel: ViewingPanel) {
                 )
                 AnimatedVisibility(
                     visible = details,
-                    enter = if (motion) fadeIn(tween(CinematicTokens.DurationExpandCollapseMs)) + expandVertically(tween(CinematicTokens.DurationExpandCollapseMs)) else EnterTransition.None,
-                    exit = if (motion) fadeOut(tween(CinematicTokens.DurationFastMs)) + shrinkVertically(tween(CinematicTokens.DurationExpandCollapseMs)) else ExitTransition.None,
+                    enter =
+                    if (motion) {
+                        fadeIn(tween(CinematicTokens.DurationExpandCollapseMs)) +
+                            expandVertically(
+                                tween(
+                                    CinematicTokens
+                                        .DurationExpandCollapseMs,
+                                ),
+                            )
+                    } else {
+                        EnterTransition.None
+                    },
+                    exit =
+                    if (motion) {
+                        fadeOut(tween(CinematicTokens.DurationFastMs)) +
+                            shrinkVertically(
+                                tween(
+                                    CinematicTokens
+                                        .DurationExpandCollapseMs,
+                                ),
+                            )
+                    } else {
+                        ExitTransition.None
+                    },
                 ) {
                     Quiet("${metric.calculation}. ${metric.coverage}. ${metric.missingTreatment}.")
                 }
@@ -782,17 +1168,43 @@ private fun OverviewPanel(panel: ViewingPanel) {
     )
     AnimatedVisibility(
         visible = expanded,
-        enter = if (motion) fadeIn(tween(CinematicTokens.DurationExpandCollapseMs)) + expandVertically(tween(CinematicTokens.DurationExpandCollapseMs)) else EnterTransition.None,
-        exit = if (motion) fadeOut(tween(CinematicTokens.DurationFastMs)) + shrinkVertically(tween(CinematicTokens.DurationExpandCollapseMs)) else ExitTransition.None,
+        enter =
+        if (motion) {
+            fadeIn(tween(CinematicTokens.DurationExpandCollapseMs)) +
+                expandVertically(tween(CinematicTokens.DurationExpandCollapseMs))
+        } else {
+            EnterTransition
+                .None
+        },
+        exit =
+        if (motion) {
+            fadeOut(tween(CinematicTokens.DurationFastMs)) +
+                shrinkVertically(tween(CinematicTokens.DurationExpandCollapseMs))
+        } else {
+            ExitTransition
+                .None
+        },
     ) {
-        MetricPanel(panel.copy(metrics = panel.metrics.filterKeys { it !in summary || it == ViewingMetric.ACTIVE }))
+        MetricPanel(
+            panel.copy(
+                metrics = panel.metrics.filterKeys {
+                    it !in summary ||
+                        it == ViewingMetric.ACTIVE
+                },
+            ),
+        )
     }
 }
 
 internal fun activityPreviewDates(recordedDates: Set<LocalDate>): List<LocalDate> {
     val last = recordedDates.maxOrNull() ?: return emptyList()
     val first = maxOf(recordedDates.minOrNull() ?: last, last.minusDays(27))
-    return (0..java.time.temporal.ChronoUnit.DAYS.between(first, last).toInt()).map { first.plusDays(it.toLong()) }
+    return (
+        0..java.time.temporal.ChronoUnit.DAYS.between(
+            first,
+            last,
+        ).toInt()
+        ).map { first.plusDays(it.toLong()) }
 }
 
 @Composable
@@ -807,9 +1219,33 @@ private fun CalendarIntensityLegend(lowLabel: String = "0", highLabel: String = 
                 .background(CinematicTokens.Surface)
                 .border(1.dp, CinematicTokens.Divider, RoundedCornerShape(3.dp)),
         )
-        Box(Modifier.size(12.dp).clip(RoundedCornerShape(3.dp)).background(CinematicTokens.AccentGold.copy(alpha = 0.30f)))
-        Box(Modifier.size(12.dp).clip(RoundedCornerShape(3.dp)).background(CinematicTokens.AccentGold.copy(alpha = 0.60f)))
-        Box(Modifier.size(12.dp).clip(RoundedCornerShape(3.dp)).background(CinematicTokens.AccentGold.copy(alpha = 0.90f)))
+        Box(
+            Modifier.size(12.dp).clip(RoundedCornerShape(3.dp))
+                .background(
+                    CinematicTokens.AccentGold.copy(
+                        alpha =
+                        0.30f,
+                    ),
+                ),
+        )
+        Box(
+            Modifier.size(12.dp).clip(RoundedCornerShape(3.dp))
+                .background(
+                    CinematicTokens.AccentGold.copy(
+                        alpha =
+                        0.60f,
+                    ),
+                ),
+        )
+        Box(
+            Modifier.size(12.dp).clip(RoundedCornerShape(3.dp))
+                .background(
+                    CinematicTokens.AccentGold.copy(
+                        alpha =
+                        0.90f,
+                    ),
+                ),
+        )
         Quiet(highLabel)
     }
 }
@@ -831,11 +1267,19 @@ private fun OverviewActivity(activity: ViewingActivity, onOpen: () -> Unit) {
             }
             Canvas(
                 Modifier.fillMaxWidth().height(80.dp).semantics {
-                    contentDescription = "Session starts from ${points.first().first} to ${points.last().first}. Peak $max starts. Open viewing patterns for daily totals."
+                    contentDescription =
+                        "Session starts from ${points.first().first} to ${points.last().first}. Peak " +
+                        "$max starts. " +
+                        "Open viewing patterns for daily totals."
                 },
             ) {
                 val baselineY = size.height - 1.dp.toPx()
-                drawLine(CinematicTokens.Divider, Offset(0f, baselineY), Offset(size.width, baselineY), strokeWidth = 1.dp.toPx())
+                drawLine(
+                    CinematicTokens.Divider,
+                    Offset(0f, baselineY),
+                    Offset(size.width, baselineY),
+                    strokeWidth = 1.dp.toPx(),
+                )
                 val step = size.width / points.size
                 val barWidth = (step * 0.68f).coerceAtLeast(2.dp.toPx())
                 val corner = CornerRadius(3.dp.toPx(), 3.dp.toPx())
@@ -844,7 +1288,13 @@ private fun OverviewActivity(activity: ViewingActivity, onOpen: () -> Unit) {
                     if (point.second > 0L) {
                         val h = rawHeight.coerceAtLeast(3.dp.toPx())
                         drawRoundRect(
-                            color = if (point.second == max) CinematicTokens.AccentGoldText else CinematicTokens.AccentGold,
+                            color =
+                            if (point.second == max) {
+                                CinematicTokens
+                                    .AccentGoldText
+                            } else {
+                                CinematicTokens.AccentGold
+                            },
                             topLeft = Offset(index * step, baselineY - h),
                             size = Size(barWidth, h),
                             cornerRadius = corner,
@@ -863,7 +1313,11 @@ private fun OverviewActivity(activity: ViewingActivity, onOpen: () -> Unit) {
                 Quiet(points.last().first.toString())
             }
             HorizontalDivider(color = CinematicTokens.Divider)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Quiet("Recorded days · ${dates.first()} to ${dates.last()}")
                 CalendarIntensityLegend()
             }
@@ -890,9 +1344,21 @@ private fun OverviewActivity(activity: ViewingActivity, onOpen: () -> Unit) {
                             val fill = if (starts == 0L) {
                                 CinematicTokens.Surface
                             } else {
-                                CinematicTokens.AccentGold.copy(alpha = 0.22f + 0.68f * starts.toFloat() / max)
+                                CinematicTokens.AccentGold.copy(
+                                    alpha =
+                                    0.22f + 0.68f * starts.toFloat() / max,
+                                )
                             }
-                            val borderColor = if (starts == 0L) CinematicTokens.Divider else CinematicTokens.AccentGold.copy(alpha = 0.35f)
+                            val borderColor =
+                                if (starts == 0L) {
+                                    CinematicTokens.Divider
+                                } else {
+                                    CinematicTokens.AccentGold
+                                        .copy(
+                                            alpha =
+                                            0.35f,
+                                        )
+                                }
                             Box(
                                 Modifier.weight(1f).height(28.dp)
                                     .clip(shape)
@@ -903,8 +1369,17 @@ private fun OverviewActivity(activity: ViewingActivity, onOpen: () -> Unit) {
                             ) {
                                 Text(
                                     text = day.dayOfMonth.toString(),
-                                    style = CinematicTokens.MetadataStyle.copy(fontFeatureSettings = "tnum"),
-                                    color = if (starts > max * 0.6f) CinematicTokens.Ink else CinematicTokens.TextSecondary,
+                                    style = CinematicTokens.MetadataStyle.copy(
+                                        fontFeatureSettings =
+                                        "tnum",
+                                    ),
+                                    color =
+                                    if (starts > max * 0.6f) {
+                                        CinematicTokens.Ink
+                                    } else {
+                                        CinematicTokens
+                                            .TextSecondary
+                                    },
                                 )
                             }
                         }
@@ -938,18 +1413,43 @@ private fun MetricPanel(panel: ViewingPanel) {
                 var details by rememberSaveable(metric.name) { mutableStateOf(false) }
                 if (idx > 0) HorizontalDivider(color = CinematicTokens.Divider)
                 DataRow(
-                    ViewingRow(metric.label, when (metric.unit) {
-                        ViewingUnit.COUNT -> value?.toString()
-                        ViewingUnit.MILLISECONDS -> value?.toLong()?.let(::duration)
-                        ViewingUnit.PERCENT -> value?.toDouble()?.let(::percent)
-                    } ?: "Unavailable"),
+                    ViewingRow(
+                        metric.label,
+                        when (metric.unit) {
+                            ViewingUnit.COUNT -> value?.toString()
+                            ViewingUnit.MILLISECONDS -> value?.toLong()?.let(::duration)
+                            ViewingUnit.PERCENT -> value?.toDouble()?.let(::percent)
+                        } ?: "Unavailable",
+                    ),
                     expanded = details,
                     onClick = { details = !details },
                 )
                 AnimatedVisibility(
                     visible = details,
-                    enter = if (motion) fadeIn(tween(CinematicTokens.DurationExpandCollapseMs)) + expandVertically(tween(CinematicTokens.DurationExpandCollapseMs)) else EnterTransition.None,
-                    exit = if (motion) fadeOut(tween(CinematicTokens.DurationFastMs)) + shrinkVertically(tween(CinematicTokens.DurationExpandCollapseMs)) else ExitTransition.None,
+                    enter =
+                    if (motion) {
+                        fadeIn(tween(CinematicTokens.DurationExpandCollapseMs)) +
+                            expandVertically(
+                                tween(
+                                    CinematicTokens
+                                        .DurationExpandCollapseMs,
+                                ),
+                            )
+                    } else {
+                        EnterTransition.None
+                    },
+                    exit =
+                    if (motion) {
+                        fadeOut(tween(CinematicTokens.DurationFastMs)) +
+                            shrinkVertically(
+                                tween(
+                                    CinematicTokens
+                                        .DurationExpandCollapseMs,
+                                ),
+                            )
+                    } else {
+                        ExitTransition.None
+                    },
                 ) {
                     Quiet("${metric.calculation}. ${metric.coverage}. ${metric.missingTreatment}.")
                 }
@@ -1010,25 +1510,55 @@ private fun ActivityPanel(activity: ViewingActivity) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             CinematicFilterChip(
                 selected = !useTimed,
-                onClick = { timed = false; selected = null; selectedBarKey = null; selectedCalendarDate = null },
+                onClick = {
+                    timed = false
+                    selected = null
+                    selectedBarKey = null
+                    selectedCalendarDate =
+                        null
+                },
                 enabled = activity.days.isNotEmpty(),
                 label = "Session starts",
             )
             CinematicFilterChip(
                 selected = useTimed,
-                onClick = { timed = true; selected = null; selectedBarKey = null; selectedCalendarDate = null },
+                onClick = {
+                    timed = true
+                    selected = null
+                    selectedBarKey = null
+                    selectedCalendarDate =
+                        null
+                },
                 enabled = activity.timedActiveDays.isNotEmpty(),
                 label = "Timed viewing",
             )
         }
-        Quiet(if (useTimed) "Active time from supported checkpoints, split at local midnight. Earlier sessions may lack timed coverage." else
-            "Grouped by local clock. The hour marks when each session began.")
-        if (activity.timedActiveDays.isEmpty()) Quiet("No timestamped active viewing intervals recorded yet.")
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Quiet(
+            if (useTimed) {
+                "Active time from supported checkpoints, split at local midnight. Earlier " +
+                    "sessions may " +
+                    "lack timed coverage."
+            } else {
+                "Grouped by local clock. The hour marks when each session began."
+            },
+        )
+        if (activity.timedActiveDays
+                .isEmpty()
+        ) {
+            Quiet("No timestamped active viewing intervals recorded yet.")
+        }
+        Row(
+            Modifier.horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
             listOf("Day", "Week", "Month", "Year").forEach { option ->
                 CinematicFilterChip(
                     selected = bucket == option,
-                    onClick = { bucket = option; selected = null; selectedBarKey = null },
+                    onClick = {
+                        bucket = option
+                        selected = null
+                        selectedBarKey = null
+                    },
                     label = option,
                 )
             }
@@ -1052,17 +1582,28 @@ private fun ActivityPanel(activity: ViewingActivity) {
         }
         Canvas(
             Modifier.fillMaxWidth().height(112.dp)
-                .semantics { contentDescription = "$bucket chart. ${visible.size} periods with observations. Peak ${amount(max)}. Period values listed below." }
+                .semantics {
+                    contentDescription =
+                        "$bucket chart. ${visible.size} periods with observations. Peak ${amount(max)}. " +
+                        "Period values " +
+                        "listed below."
+                }
                 .pointerInput(visible) {
                     detectTapGestures { pos ->
-                        val point = visible[(pos.x / size.width * visible.size).toInt().coerceIn(visible.indices)]
+                        val point =
+                            visible[(pos.x / size.width * visible.size).toInt().coerceIn(visible.indices)]
                         selectedBarKey = point.key
                         selected = "${point.key} · ${amount(point.value)}"
                     }
                 },
         ) {
             val baselineY = size.height - 1.dp.toPx()
-            drawLine(CinematicTokens.Divider, Offset(0f, baselineY), Offset(size.width, baselineY), strokeWidth = 1.dp.toPx())
+            drawLine(
+                CinematicTokens.Divider,
+                Offset(0f, baselineY),
+                Offset(size.width, baselineY),
+                strokeWidth = 1.dp.toPx(),
+            )
             val step = size.width / visible.size
             val barWidth = (step * 0.78f).coerceAtLeast(2.dp.toPx())
             val corner = CornerRadius(3.dp.toPx(), 3.dp.toPx())
@@ -1074,7 +1615,8 @@ private fun ActivityPanel(activity: ViewingActivity) {
                     else -> CinematicTokens.AccentGold
                 }
                 if (point.value > 0L) {
-                    val h = ((point.value.toFloat() / max) * baselineY * reveal).coerceAtLeast(3.dp.toPx())
+                    val h =
+                        ((point.value.toFloat() / max) * baselineY * reveal).coerceAtLeast(3.dp.toPx())
                     drawRoundRect(
                         color = barColor,
                         topLeft = Offset(index * step, baselineY - h),
@@ -1082,7 +1624,11 @@ private fun ActivityPanel(activity: ViewingActivity) {
                         cornerRadius = corner,
                     )
                 } else {
-                    drawRect(CinematicTokens.Divider, Offset(index * step, baselineY - 2.dp.toPx()), Size(barWidth, 2.dp.toPx()))
+                    drawRect(
+                        CinematicTokens.Divider,
+                        Offset(index * step, baselineY - 2.dp.toPx()),
+                        Size(barWidth, 2.dp.toPx()),
+                    )
                 }
             }
         }
@@ -1091,7 +1637,12 @@ private fun ActivityPanel(activity: ViewingActivity) {
             Quiet(visible.last().key)
         }
         Quiet(selected ?: "Tap a bar to inspect its bucket total.")
-        GroupPanel(ViewingGroup("$bucket totals", points.asReversed().map { ViewingRow(it.key, amount(it.value)) }))
+        GroupPanel(
+            ViewingGroup(
+                "$bucket totals",
+                points.asReversed().map { ViewingRow(it.key, amount(it.value)) },
+            ),
+        )
         PanelTitle("Calendar activity")
         val firstMonth = java.time.YearMonth.from(days.firstKey())
         val lastMonth = java.time.YearMonth.from(days.lastKey())
@@ -1108,37 +1659,65 @@ private fun ActivityPanel(activity: ViewingActivity) {
                 CinematicOutlinedButton(
                     text = "Previous",
                     enabled = month > firstMonth,
-                    onClick = { monthOffset--; selected = null; selectedCalendarDate = null },
+                    onClick = {
+                        monthOffset--
+                        selected = null
+                        selectedCalendarDate = null
+                    },
                 )
                 CinematicOutlinedButton(
                     text = "Next",
                     enabled = month < lastMonth,
-                    onClick = { monthOffset++; selected = null; selectedCalendarDate = null },
+                    onClick = {
+                        monthOffset++
+                        selected = null
+                        selectedCalendarDate = null
+                    },
                 )
             }
-            Text(month.toString(), style = CinematicTokens.AnimeTitleSmallStyle, color = CinematicTokens.TextPrimary)
+            Text(
+                month.toString(),
+                style = CinematicTokens.AnimeTitleSmallStyle,
+                color = CinematicTokens.TextPrimary,
+            )
         }
-        CalendarIntensityLegend(lowLabel = if (useTimed) "0m" else "0", highLabel = amount(dates.maxOf { days[it] ?: 0L }))
+        CalendarIntensityLegend(
+            lowLabel = if (useTimed) "0m" else "0",
+            highLabel = amount(dates.maxOf { days[it] ?: 0L }),
+        )
         val calendarMax = activityChartMaximum(dates.map { days[it] ?: 0L })
-        Column(Modifier.horizontalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(
+            Modifier.horizontalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 DayOfWeek.entries.forEach { day ->
-                    Text(day.name.take(3).humanize(), Modifier.width(48.dp), color = CinematicTokens.TextSecondary, style = CinematicTokens.LabelMediumStyle, textAlign = TextAlign.Center)
+                    Text(
+                        day.name.take(3).humanize(),
+                        Modifier.width(48.dp),
+                        color = CinematicTokens.TextSecondary,
+                        style = CinematicTokens.LabelMediumStyle,
+                        textAlign = TextAlign.Center,
+                    )
                 }
             }
             (List(monthStart.dayOfWeek.ordinal) { null } + dates).chunked(7).forEach { week ->
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     week.forEach { date ->
                         val count = date?.let(days::get) ?: 0L
-                        if (date == null) Box(Modifier.width(48.dp).height(48.dp))
-                        else {
+                        if (date == null) {
+                            Box(Modifier.width(48.dp).height(48.dp))
+                        } else {
                             val dateKey = date.toString()
                             val isDateSelected = selectedCalendarDate == dateKey
                             val shape = RoundedCornerShape(8.dp)
                             val fill = if (count == 0L) {
                                 CinematicTokens.Surface
                             } else {
-                                CinematicTokens.AccentGold.copy(alpha = 0.20f + 0.70f * count.toFloat() / calendarMax)
+                                CinematicTokens.AccentGold.copy(
+                                    alpha =
+                                    0.20f + 0.70f * count.toFloat() / calendarMax,
+                                )
                             }
                             val borderColor = when {
                                 isDateSelected -> CinematicTokens.TextPrimary
@@ -1162,8 +1741,18 @@ private fun ActivityPanel(activity: ViewingActivity) {
                             ) {
                                 Text(
                                     text = date.dayOfMonth.toString(),
-                                    style = CinematicTokens.BodyMediumStyle.copy(fontFeatureSettings = "tnum"),
-                                    color = if (count > calendarMax * 0.6f) CinematicTokens.Ink else CinematicTokens.TextPrimary,
+                                    style = CinematicTokens.BodyMediumStyle.copy(
+                                        fontFeatureSettings =
+                                        "tnum",
+                                    ),
+                                    color =
+                                    if (count > calendarMax * 0.6f) {
+                                        CinematicTokens
+                                            .Ink
+                                    } else {
+                                        CinematicTokens
+                                            .TextPrimary
+                                    },
                                 )
                             }
                         }
@@ -1174,16 +1763,29 @@ private fun ActivityPanel(activity: ViewingActivity) {
         }
         Quiet(selected ?: "Select a date to inspect its total.")
         if (!useTimed) HourDayHeatmap(activity)
-        GroupPanel(ViewingGroup("Hour of day", activity.hours.mapIndexed { index, value ->
-            ViewingRow("${index.toString().padStart(2, '0')}:00", "$value starts", value)
-        }))
-        GroupPanel(ViewingGroup("Day of week", activity.weekdays.mapIndexed { index, value ->
-            ViewingRow(DayOfWeek.entries[index].name.humanize(), "$value starts", value)
-        }))
+        GroupPanel(
+            ViewingGroup(
+                "Hour of day",
+                activity.hours.mapIndexed { index, value ->
+                    ViewingRow("${index.toString().padStart(2, '0')}:00", "$value starts", value)
+                },
+            ),
+        )
+        GroupPanel(
+            ViewingGroup(
+                "Day of week",
+                activity.weekdays.mapIndexed { index, value ->
+                    ViewingRow(DayOfWeek.entries[index].name.humanize(), "$value starts", value)
+                },
+            ),
+        )
     }
 }
 
-internal fun activityChartMaximum(values: Collection<Long>): Long = (values.maxOrNull() ?: 0L).coerceAtLeast(1L)
+internal fun activityChartMaximum(values: Collection<Long>): Long = (
+    values.maxOrNull()
+        ?: 0L
+    ).coerceAtLeast(1L)
 
 @Composable
 private fun HourDayHeatmap(activity: ViewingActivity) {
@@ -1195,7 +1797,10 @@ private fun HourDayHeatmap(activity: ViewingActivity) {
         Modifier.horizontalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Spacer(Modifier.width(42.dp))
             (0..23).forEach { hour ->
                 Text(
@@ -1208,10 +1813,19 @@ private fun HourDayHeatmap(activity: ViewingActivity) {
             }
         }
         DayOfWeek.entries.forEach { day ->
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(day.name.take(3).humanize(), Modifier.width(42.dp), color = CinematicTokens.TextSecondary, style = CinematicTokens.MetadataStyle)
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    day.name.take(3).humanize(),
+                    Modifier.width(42.dp),
+                    color = CinematicTokens.TextSecondary,
+                    style = CinematicTokens.MetadataStyle,
+                )
                 activity.hourByDay[day.ordinal].forEachIndexed { hour, starts ->
-                    val label = "${day.name.humanize()}, ${hour.toString().padStart(2, '0')}:00 · $starts starts"
+                    val label =
+                        "${day.name.humanize()}, ${hour.toString().padStart(2, '0')}:00 · $starts starts"
                     val isSelected = selection == label
                     val shape = RoundedCornerShape(6.dp)
                     val fill = if (starts == 0L) {
@@ -1238,7 +1852,13 @@ private fun HourDayHeatmap(activity: ViewingActivity) {
                     ) {
                         Text(
                             text = starts.toString(),
-                            color = if (starts > max * 0.6f) CinematicTokens.Ink else CinematicTokens.TextPrimary,
+                            color =
+                            if (starts > max * 0.6f) {
+                                CinematicTokens.Ink
+                            } else {
+                                CinematicTokens
+                                    .TextPrimary
+                            },
                             style = CinematicTokens.MetadataStyle.copy(fontFeatureSettings = "tnum"),
                         )
                     }
@@ -1256,20 +1876,39 @@ private fun EditionCoverage(report: EditionReport) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         PanelTitle("Episode coverage")
         val covered = report.coverage.filter { it.visits > 0 }.sumOf { it.endMs - it.startMs }
-        val repeated = report.coverage.filter { it.visits > 1 }.sumOf { (it.endMs - it.startMs) * (it.visits - 1) }
+        val repeated =
+            report.coverage.filter { it.visits > 1 }.sumOf { (it.endMs - it.startMs) * (it.visits - 1) }
         Quiet("${duration(covered)} covered · ${duration(repeated)} repeated in stored intervals")
-        report.duration?.takeIf { it > 0 }?.let { Quiet("${percent((covered.toDouble() / it).coerceAtMost(1.0))} recorded media coverage") }
-        if (end == null || end <= 0 || report.coverage.isEmpty()) Quiet("No interval observations for this edition.")
-        else {
+        report
+            .duration?.takeIf { it > 0 }?.let {
+                Quiet("${percent((covered.toDouble() / it).coerceAtMost(1.0))} recorded media coverage")
+            }
+        if (end == null ||
+            end <= 0 ||
+            report.coverage.isEmpty()
+        ) {
+            Quiet("No interval observations for this edition.")
+        } else {
             Canvas(
                 Modifier.fillMaxWidth().height(32.dp)
                     .clip(RoundedCornerShape(6.dp))
-                    .semantics { contentDescription = "Edition coverage timeline from 0:00 to ${duration(end)}. Gold watched, sage replayed, muted skipped by seek, dark unobserved." }
+                    .semantics {
+                        contentDescription =
+                            "Edition coverage timeline from 0:00 to ${duration(end)}. Gold watched, sage " +
+                            "replayed, muted " +
+                            "skipped by seek, dark unobserved."
+                    }
                     .pointerInput(report.coverage, end) {
                         detectTapGestures { point ->
                             val position = (point.x / size.width * end).toLong().coerceIn(0, end - 1)
-                            report.coverage.firstOrNull { position >= it.startMs && position < it.endMs }?.let {
-                                selected = "${duration(it.startMs)} to ${duration(it.endMs)} · ${it.kind.name.humanize()} · ${it.visits} recorded visits"
+                            report.coverage.firstOrNull {
+                                position >= it.startMs &&
+                                    position < it.endMs
+                            }?.let {
+                                selected =
+                                    "${duration(it.startMs)} to ${duration(it.endMs)} · " +
+                                    "${it.kind.name.humanize()} · " +
+                                    "${it.visits} recorded visits"
                             }
                         }
                     },
@@ -1281,11 +1920,20 @@ private fun EditionCoverage(report: EditionReport) {
                         CoverageKind.SEEKED -> CinematicTokens.TextSecondary
                         CoverageKind.UNOBSERVED -> CinematicTokens.Divider
                     }
-                    drawRect(color, Offset(span.startMs.toFloat() / end * size.width, 0f), Size((span.endMs - span.startMs).toFloat() / end * size.width, size.height))
+                    drawRect(
+                        color,
+                        Offset(span.startMs.toFloat() / end * size.width, 0f),
+                        Size((span.endMs - span.startMs).toFloat() / end * size.width, size.height),
+                    )
                 }
                 report.pauses.forEach { pause ->
                     val x = pause.positionMs.coerceIn(0, end).toFloat() / end * size.width
-                    drawLine(CinematicTokens.Canvas, Offset(x, 0f), Offset(x, size.height / 3), strokeWidth = 3.dp.toPx())
+                    drawLine(
+                        CinematicTokens.Canvas,
+                        Offset(x, 0f),
+                        Offset(x, size.height / 3),
+                        strokeWidth = 3.dp.toPx(),
+                    )
                 }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -1303,14 +1951,35 @@ private fun EditionCoverage(report: EditionReport) {
                 LegendSwatch(CinematicTokens.Divider, "Unobserved")
             }
             selected?.let { Quiet(it) }
-            Quiet("${report.pauses.size} recorded pause markers · ${report.duration?.let { "Duration ${duration(it)}" } ?: "Full duration unavailable"}")
-            GroupPanel(ViewingGroup("Media intervals", report.coverage.map {
-                ViewingRow("${duration(it.startMs)} to ${duration(it.endMs)}", "${it.kind.name.humanize()} · ${it.visits} visits")
-            }))
+            Quiet(
+                "${report.pauses.size} recorded pause markers · " +
+                    "${report.duration?.let { "Duration ${duration(it)}" } ?: "Full duration unavailable"}",
+            )
+            GroupPanel(
+                ViewingGroup(
+                    "Media intervals",
+                    report.coverage.map {
+                        ViewingRow(
+                            "${duration(it.startMs)} to ${duration(it.endMs)}",
+                            "${it.kind.name.humanize()} · ${it.visits} visits",
+                        )
+                    },
+                ),
+            )
         }
-        if (report.pauses.isNotEmpty()) GroupPanel(ViewingGroup("Recorded pauses", report.pauses.map {
-            ViewingRow("At ${duration(it.positionMs)}", "${duration(it.durationMs)} · ${it.reason.humanize()}")
-        }))
+        if (report.pauses.isNotEmpty()) {
+            GroupPanel(
+                ViewingGroup(
+                    "Recorded pauses",
+                    report.pauses.map {
+                        ViewingRow(
+                            "At ${duration(it.positionMs)}",
+                            "${duration(it.durationMs)} · ${it.reason.humanize()}",
+                        )
+                    },
+                ),
+            )
+        }
         if (report.limited) Quiet("Showing the 500 most recent session records for this edition.")
         Quiet("Includes observed intervals from ended sessions wholly within the selected dates.")
     }
@@ -1318,7 +1987,10 @@ private fun EditionCoverage(report: EditionReport) {
 
 @Composable
 private fun LegendSwatch(color: Color, label: String) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
+    ) {
         Box(Modifier.size(8.dp).clip(RoundedCornerShape(2.dp)).background(color))
         Text(label, style = CinematicTokens.MetadataStyle, color = CinematicTokens.TextSecondary)
     }
@@ -1341,15 +2013,24 @@ private fun TrackBar(fraction: Float, emphasized: Boolean = true) {
 internal fun DataRow(row: ViewingRow, expanded: Boolean? = null, onClick: (() -> Unit)? = null) {
     Row(
         modifier = Modifier.fillMaxWidth().then(
-            if (onClick == null) Modifier else Modifier
-                .heightIn(min = 48.dp)
-                .semantics { stateDescription = if (expanded == true) "Expanded" else "Collapsed" }
-                .clickable(onClick = onClick),
+            if (onClick == null) {
+                Modifier
+            } else {
+                Modifier
+                    .heightIn(min = 48.dp)
+                    .semantics { stateDescription = if (expanded == true) "Expanded" else "Collapsed" }
+                    .clickable(onClick = onClick)
+            },
         ),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(row.label, Modifier.weight(1f), color = CinematicTokens.TextSecondary, style = CinematicTokens.BodyMediumStyle)
+        Text(
+            row.label,
+            Modifier.weight(1f),
+            color = CinematicTokens.TextSecondary,
+            style = CinematicTokens.BodyMediumStyle,
+        )
         Text(
             text = row.value,
             modifier = Modifier.weight(1f),
@@ -1372,7 +2053,11 @@ private fun LinkRow(title: String, subtitle: String, onClick: () -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(title, color = CinematicTokens.TextPrimary, style = CinematicTokens.AnimeTitleMediumStyle)
+            Text(
+                title,
+                color = CinematicTokens.TextPrimary,
+                style = CinematicTokens.AnimeTitleMediumStyle,
+            )
             Quiet(subtitle)
         }
         Icon(Icons.Outlined.ChevronRight, contentDescription = null, tint = CinematicTokens.TextSecondary)
@@ -1381,16 +2066,29 @@ private fun LinkRow(title: String, subtitle: String, onClick: () -> Unit) {
 }
 
 @Composable
-private fun PanelTitle(value: String) = Text(value, color = CinematicTokens.TextPrimary, style = CinematicTokens.SectionHeadingStyle)
+private fun PanelTitle(value: String) = Text(
+    value,
+    color = CinematicTokens.TextPrimary,
+    style = CinematicTokens.SectionHeadingStyle,
+)
 
 @Composable
-private fun Quiet(value: String) = Text(value, color = CinematicTokens.TextSecondary, style = CinematicTokens.BodySmallStyle)
+private fun Quiet(value: String) = Text(
+    value,
+    color = CinematicTokens.TextSecondary,
+    style = CinematicTokens.BodySmallStyle,
+)
 
 @Composable
 private fun Accent(value: String) = Text(value, color = CinematicTokens.AccentGoldText)
 
 @androidx.compose.ui.tooling.preview.Preview(name = "Statistics overview", widthDp = 360, heightDp = 640)
-@androidx.compose.ui.tooling.preview.Preview(name = "Statistics overview large text", widthDp = 360, heightDp = 640, fontScale = 1.6f)
+@androidx.compose.ui.tooling.preview.Preview(
+    name = "Statistics overview large text",
+    widthDp = 360,
+    heightDp = 640,
+    fontScale = 1.6f,
+)
 @Composable
 private fun StatisticsOverviewPreview() {
     MaterialTheme {

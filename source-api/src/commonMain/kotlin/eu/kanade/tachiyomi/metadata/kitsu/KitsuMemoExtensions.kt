@@ -19,8 +19,8 @@ package eu.kanade.tachiyomi.metadata.kitsu
 import eu.kanade.tachiyomi.animesource.model.SAnime
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.longOrNull
 
 const val KITSU_ID_KEY = "yakusoku.kitsu_id"
 

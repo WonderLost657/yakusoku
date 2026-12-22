@@ -18,9 +18,8 @@ package eu.kanade.presentation.entries.anime.components
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import eu.kanade.presentation.theme.cinematicPressFeedback
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -50,8 +49,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.contentColorFor
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -70,6 +69,7 @@ import coil3.compose.AsyncImage
 import eu.kanade.presentation.theme.CinematicLinearProgressIndicator
 import eu.kanade.presentation.theme.CinematicTag
 import eu.kanade.presentation.theme.CinematicTokens
+import eu.kanade.presentation.theme.cinematicPressFeedback
 import eu.kanade.presentation.util.formatEpisodeNumber
 import me.saket.swipe.SwipeableActionsBox
 import tachiyomi.domain.library.service.LibraryPreferences
@@ -131,7 +131,8 @@ fun AnimeEpisodeListItem(
         episodeProgressPresentation(positionMs, durationMs, seen)
     }
 
-    val isInProgress = !seen && (watchProgress != null || (progress.progressFraction != null && progress.progressFraction > 0f))
+    val isInProgress =
+        !seen && (watchProgress != null || (progress.progressFraction != null && progress.progressFraction > 0f))
     val pressSource = remember { MutableInteractionSource() }
     SwipeableActionsBox(
         modifier = modifier.clipToBounds(),

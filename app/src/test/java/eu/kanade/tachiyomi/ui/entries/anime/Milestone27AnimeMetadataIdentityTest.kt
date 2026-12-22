@@ -230,8 +230,17 @@ class Milestone27AnimeMetadataIdentityTest {
             displayTitle = "Pokémon Franchise",
             primaryEntryId = "anilist_527",
             installments = listOf(
-                AnimeSeriesInstallment(id = "anilist_527", title = "Pokémon", displayLabel = "Season 1", isPrimary = true),
-                AnimeSeriesInstallment(id = "anilist_1564", title = "Pokémon Advanced Generation", displayLabel = "Season 2"),
+                AnimeSeriesInstallment(
+                    id = "anilist_527",
+                    title = "Pokémon",
+                    displayLabel = "Season 1",
+                    isPrimary = true,
+                ),
+                AnimeSeriesInstallment(
+                    id = "anilist_1564",
+                    title = "Pokémon Advanced Generation",
+                    displayLabel = "Season 2",
+                ),
                 AnimeSeriesInstallment(id = "anilist_20159", title = "Pokémon Origins", displayLabel = "Origins"),
             ),
             defaultInstallmentId = "anilist_20159",
@@ -245,8 +254,22 @@ class Milestone27AnimeMetadataIdentityTest {
 
     @Test
     fun `scenario 5 - franchise sorting does not change the selected anime`() {
-        val s1 = FranchiseNode(anilistId = 101, title = "Season 1", format = "TV", startDate = FranchiseDate(2010, 1, 1), sequels = listOf(102))
-        val s2 = FranchiseNode(anilistId = 102, title = "Season 2", format = "TV", startDate = FranchiseDate(2012, 1, 1), prequels = listOf(101))
+        val s1 =
+            FranchiseNode(
+                anilistId = 101,
+                title = "Season 1",
+                format = "TV",
+                startDate = FranchiseDate(2010, 1, 1),
+                sequels = listOf(102),
+            )
+        val s2 =
+            FranchiseNode(
+                anilistId = 102,
+                title = "Season 2",
+                format = "TV",
+                startDate = FranchiseDate(2012, 1, 1),
+                prequels = listOf(101),
+            )
 
         // Selected anime is Season 2
         val selectedSeason2 = Anime.create().copy(

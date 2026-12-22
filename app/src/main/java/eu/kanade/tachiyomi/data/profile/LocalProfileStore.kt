@@ -18,8 +18,8 @@ data class LocalPrincipal(val provider: String, val issuer: String, val subject:
 }
 
 data class LocalProfile(val ownerKey: String?, val slot: String, val generation: Long) {
-    val mangaDatabase: String get() = if (slot == LEGACY_SLOT) "tachiyomi.db" else "profile_${slot}.db"
-    val animeDatabase: String get() = if (slot == LEGACY_SLOT) "tachiyomi.animedb" else "profile_${slot}.animedb"
+    val mangaDatabase: String get() = if (slot == LEGACY_SLOT) "tachiyomi.db" else "profile_$slot.db"
+    val animeDatabase: String get() = if (slot == LEGACY_SLOT) "tachiyomi.animedb" else "profile_$slot.animedb"
     val preferenceName: String? get() = if (slot == LEGACY_SLOT) null else "profile_$slot"
 }
 
@@ -27,7 +27,9 @@ private const val LEGACY_SLOT = "legacy"
 
 /** One instance is frozen for the lifetime of the process. */
 class LocalProfileStore internal constructor(private val storage: ProfileStorage) {
-    constructor(context: Context) : this(AndroidProfileStorage(context.getSharedPreferences("local_profiles", Context.MODE_PRIVATE)))
+    constructor(
+        context: Context,
+    ) : this(AndroidProfileStorage(context.getSharedPreferences("local_profiles", Context.MODE_PRIVATE)))
 
     val active: LocalProfile = readActive()
 

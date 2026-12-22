@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.ui.discovery.manga
 
-
 enum class MangaExploreCategory(
     val displayName: String,
     val apiSort: List<String>,

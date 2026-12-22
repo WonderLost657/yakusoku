@@ -1,7 +1,6 @@
 package eu.kanade.presentation.more.settings.screen
 
 import android.content.Context
-import eu.kanade.tachiyomi.ui.setting.track.TrackerLoginSession
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.RowScope
@@ -19,6 +18,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -36,7 +36,6 @@ import androidx.compose.ui.unit.dp
 import dev.icerock.moko.resources.StringResource
 import eu.kanade.domain.track.model.AutoTrackState
 import eu.kanade.domain.track.service.TrackPreferences
-import androidx.compose.runtime.collectAsState
 import eu.kanade.presentation.more.settings.Preference
 import eu.kanade.presentation.theme.KineticDialog
 import eu.kanade.tachiyomi.data.track.EnhancedAnimeTracker
@@ -48,6 +47,7 @@ import eu.kanade.tachiyomi.data.track.bangumi.BangumiApi
 import eu.kanade.tachiyomi.data.track.myanimelist.MyAnimeListApi
 import eu.kanade.tachiyomi.data.track.shikimori.ShikimoriApi
 import eu.kanade.tachiyomi.data.track.simkl.SimklApi
+import eu.kanade.tachiyomi.ui.setting.track.TrackerLoginSession
 import eu.kanade.tachiyomi.util.system.openInBrowser
 import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.collections.immutable.persistentListOf
@@ -88,7 +88,9 @@ object SettingsTrackingScreen : SearchableSettings {
         val mangaSourceManager = remember { Injekt.get<MangaSourceManager>() }
         val animeSourceManager = remember { Injekt.get<AnimeSourceManager>() }
         val autoTrackStatePref = trackPreferences.autoUpdateTrackOnMarkRead()
-        val activeTrackerId by trackPreferences.activeTrackerId().changes().collectAsState(trackPreferences.activeTrackerId().get())
+        val activeTrackerId by trackPreferences.activeTrackerId().changes().collectAsState(
+            trackPreferences.activeTrackerId().get(),
+        )
 
         var dialog by remember { mutableStateOf<Any?>(null) }
         dialog?.run {
@@ -156,8 +158,16 @@ object SettingsTrackingScreen : SearchableSettings {
                 preferenceItems = persistentListOf(
                     Preference.PreferenceItem.TextPreference(
                         title = "Disable Active Tracking",
-                        subtitle = if (activeTrackerId == TrackerManager.TRACKER_ID_DISABLED || activeTrackerId == TrackerManager.TRACKER_ID_NOT_CONFIGURED) "No active tracker selected" else "Current active tracker: ${trackerManager.get(activeTrackerId)?.name ?: "None"}",
-                        enabled = activeTrackerId != TrackerManager.TRACKER_ID_DISABLED && activeTrackerId != TrackerManager.TRACKER_ID_NOT_CONFIGURED,
+                        subtitle = if (activeTrackerId == TrackerManager.TRACKER_ID_DISABLED ||
+                            activeTrackerId == TrackerManager.TRACKER_ID_NOT_CONFIGURED
+                        ) {
+                            "No active tracker selected"
+                        } else {
+                            "Current active tracker: ${trackerManager.get(activeTrackerId)?.name ?: "None"}"
+                        },
+                        enabled =
+                        activeTrackerId != TrackerManager.TRACKER_ID_DISABLED &&
+                            activeTrackerId != TrackerManager.TRACKER_ID_NOT_CONFIGURED,
                         onClick = {
                             trackPreferences.activeTrackerId().set(TrackerManager.TRACKER_ID_DISABLED)
                             context.toast("Active tracking disabled")

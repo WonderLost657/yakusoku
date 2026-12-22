@@ -47,16 +47,20 @@ class TechnicalConfounderAnalyzer {
         val decoderErrors = events.count {
             val category = (it.payload as? YtieEventPayload.Playback)?.errorCategory
             category == TechnicalErrorCategory.DECODER_ERROR || category == TechnicalErrorCategory.UNSUPPORTED_MEDIA
-        } + sessions.count {
-            it.errorCategory == TechnicalErrorCategory.DECODER_ERROR ||
-                it.errorCategory == TechnicalErrorCategory.UNSUPPORTED_MEDIA
-        }
+        } +
+            sessions.count {
+                it.errorCategory == TechnicalErrorCategory.DECODER_ERROR ||
+                    it.errorCategory == TechnicalErrorCategory.UNSUPPORTED_MEDIA
+            }
         if (decoderErrors > 0) confounders.add(ConfoundingFactor.DECODER_ERROR)
 
         val totalActive = sessions.sumOf { it.activeWatchMs }.coerceAtLeast(1L)
         val totalBuffering = sessions.sumOf { it.bufferingMs }
         val totalBufferEvents = sessions.sumOf { it.bufferCount }
-        val bufferingRatio = (totalBuffering.toDouble() / (totalActive + totalBuffering).toDouble()).toFloat().coerceIn(0f, 1f)
+        val bufferingRatio = (totalBuffering.toDouble() / (totalActive + totalBuffering).toDouble()).toFloat().coerceIn(
+            0f,
+            1f,
+        )
         if (bufferingRatio >= HIGH_BUFFERING_RATIO || totalBufferEvents >= 4) {
             confounders.add(ConfoundingFactor.REPEATED_BUFFERING)
         }
@@ -66,9 +70,11 @@ class TechnicalConfounderAnalyzer {
         if (sourceSwitches > 0) confounders.add(ConfoundingFactor.SOURCE_SWITCHING)
 
         val uncleanSessions = sessions.count {
-            it.isIncomplete || it.errorCategory == TechnicalErrorCategory.PROCESS_INTERRUPTION ||
+            it.isIncomplete ||
+                it.errorCategory == TechnicalErrorCategory.PROCESS_INTERRUPTION ||
                 it.interruptionReason == "process_death"
-        } + timelines.count { it.isIncomplete }
+        } +
+            timelines.count { it.isIncomplete }
         if (uncleanSessions > 0) confounders.add(ConfoundingFactor.PROCESS_INTERRUPTION)
 
         val externalHandoffs = events.count { it.eventType == YtieEventType.EXTERNAL_PLAYER_HANDOFF } +
@@ -83,8 +89,12 @@ class TechnicalConfounderAnalyzer {
         val suspectedInactivityDwells = events.count { ev ->
             ev.eventType == YtieEventType.DETAILS_VISIT_END &&
                 (ev.payload as? YtieEventPayload.DetailsVisit)?.let { p ->
-                    val interacted = p.synopsisExpanded || p.episodeListInteracted ||
-                        p.relatedSelected || p.sourceChanged || p.libraryChanged || p.convertedToPlayback
+                    val interacted = p.synopsisExpanded ||
+                        p.episodeListInteracted ||
+                        p.relatedSelected ||
+                        p.sourceChanged ||
+                        p.libraryChanged ||
+                        p.convertedToPlayback
                     p.dwellActiveMs >= PersonalBaselineEstimator.INACTIVITY_DWELL_CUTOFF_MS && !interacted
                 } == true
         }

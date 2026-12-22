@@ -24,7 +24,11 @@ import eu.kanade.tachiyomi.metadata.anilist.withAnilistId
  * without altering [Anime.id], [Anime.source], [Anime.url], or any other property.
  */
 fun Anime.withAnilistId(anilistId: Int): Anime {
-    val currentMemo = try { memo } catch (_: Throwable) { kotlinx.serialization.json.JsonObject(emptyMap()) }
+    val currentMemo = try {
+        memo
+    } catch (_: Throwable) {
+        kotlinx.serialization.json.JsonObject(emptyMap())
+    }
     return copy(memo = currentMemo.withAnilistId(anilistId))
 }
 

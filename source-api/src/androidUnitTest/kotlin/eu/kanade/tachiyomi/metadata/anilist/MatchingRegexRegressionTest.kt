@@ -1,6 +1,7 @@
 package eu.kanade.tachiyomi.metadata.anilist
 
-import org.junit.jupiter.api.Assertions.*
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
 
 class MatchingRegexRegressionTest {

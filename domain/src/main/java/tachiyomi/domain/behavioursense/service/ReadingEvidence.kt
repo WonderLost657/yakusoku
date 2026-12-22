@@ -40,7 +40,11 @@ fun BehaviourSenseEngine.readingLedger(events: List<ReadingObservation>, now: Lo
                     firstObservedUtcMs = support.last().time,
                     latestObservedUtcMs = support.first().time,
                     inferenceMethod = "reading-return-v1",
-                    explanation = EvidenceExplanation("Repeated reading sessions", confidenceLabel = "Limited", isExplicit = false),
+                    explanation = EvidenceExplanation(
+                        "Repeated reading sessions",
+                        confidenceLabel = "Limited",
+                        isExplicit = false,
+                    ),
                 )
             }
         },

@@ -26,7 +26,6 @@ import eu.kanade.domain.feedback.recommendationChanges
 import eu.kanade.domain.recommendation.service.RecommendationPreferences
 import eu.kanade.tachiyomi.animesource.model.SAnime
 import eu.kanade.tachiyomi.metadata.anilist.withAnilistId
-import tachiyomi.source.local.entries.anime.LocalAnimeSource
 import eu.kanade.tachiyomi.ui.entries.anime.AnimeScreen
 import eu.kanade.tachiyomi.ui.home.HomeMediaItem
 import eu.kanade.tachiyomi.ui.home.LocalAnimeRecommendationEngine
@@ -39,8 +38,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
-import tachiyomi.domain.entries.anime.model.getAnilistId
-import tachiyomi.domain.entries.anime.model.withAnilistId
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChangedBy
@@ -54,10 +51,13 @@ import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.entries.anime.interactor.GetLibraryAnime
 import tachiyomi.domain.entries.anime.interactor.NetworkToLocalAnime
 import tachiyomi.domain.entries.anime.model.Anime
+import tachiyomi.domain.entries.anime.model.getAnilistId
+import tachiyomi.domain.entries.anime.model.withAnilistId
 import tachiyomi.domain.history.anime.interactor.GetAnimeHistory
 import tachiyomi.domain.history.anime.model.AnimeHistoryWithRelations
 import tachiyomi.domain.library.anime.LibraryAnime
 import tachiyomi.domain.source.anime.service.AnimeSourceManager
+import tachiyomi.source.local.entries.anime.LocalAnimeSource
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import java.util.Calendar
@@ -609,7 +609,12 @@ class DiscoveryScreenModel(
         )
     }
 
-    fun playOrResolveAnime(item: HomeMediaItem, context: Context, navigator: Navigator, resumePlayback: Boolean = true) {
+    fun playOrResolveAnime(
+        item: HomeMediaItem,
+        context: Context,
+        navigator: Navigator,
+        resumePlayback: Boolean = true,
+    ) {
         if (state.value.selectedCategory == DiscoveryCategory.RECOMMENDED) {
             val pos = state.value.items.indexOfFirst { it.id == item.id }.takeIf { it >= 0 }
             ytieEngine?.recordRecommendationSelected(

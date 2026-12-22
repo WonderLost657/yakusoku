@@ -92,7 +92,8 @@ fun ExtensionInstallationStep(
             val matchesQuery = searchQuery.isBlank() ||
                 ext.name.contains(searchQuery, ignoreCase = true) ||
                 ext.pkgName.contains(searchQuery, ignoreCase = true)
-            val matchesLang = selectedLang == null || selectedLang == "all" ||
+            val matchesLang = selectedLang == null ||
+                selectedLang == "all" ||
                 ext.lang.equals(selectedLang, ignoreCase = true)
             matchesQuery && matchesLang
         }
@@ -379,7 +380,9 @@ fun ExtensionInstallationStep(
                                 )
                                 Spacer(modifier = Modifier.height(4.dp))
                                 Text(
-                                    text = "Add an extension store repository to discover and install available extensions.",
+                                    text =
+                                    "Add an extension store repository to discover and install available " +
+                                        "extensions.",
                                     style = CinematicTokens.BodySmallStyle,
                                     color = CinematicTokens.TextSecondary,
                                 )
@@ -401,7 +404,16 @@ fun ExtensionInstallationStep(
                             modifier = Modifier.fillMaxWidth(),
                         ) {
                             Text(
-                                text = if (searchQuery.isNotBlank()) "No extensions found matching '$searchQuery'." else "No available extensions found in configured stores.",
+                                text =
+                                if (searchQuery
+                                        .isNotBlank()
+                                ) {
+                                    "No extensions found matching " +
+                                        "'$searchQuery'."
+                                } else {
+                                    "No available extensions found in configured " +
+                                        "stores."
+                                },
                                 style = CinematicTokens.BodyMediumStyle,
                                 color = CinematicTokens.TextSecondary,
                                 modifier = Modifier.padding(16.dp),
@@ -462,7 +474,9 @@ fun ExtensionInstallationStep(
                                         color = CinematicTokens.TextPrimary,
                                     )
                                     Text(
-                                        text = "v${available.versionName} • ${available.lang.uppercase()} • ${available.store.name}",
+                                        text =
+                                        "v${available.versionName} • ${available.lang.uppercase()} • " +
+                                            "${available.store.name}",
                                         style = CinematicTokens.BodySmallStyle.copy(fontFeatureSettings = "tnum"),
                                         color = CinematicTokens.TextSecondary,
                                     )
@@ -477,7 +491,9 @@ fun ExtensionInstallationStep(
                                             enabled = false,
                                         )
                                     }
-                                    currentStep == InstallStep.Pending || currentStep == InstallStep.Downloading || currentStep == InstallStep.Installing -> {
+                                    currentStep == InstallStep.Pending ||
+                                        currentStep == InstallStep.Downloading ||
+                                        currentStep == InstallStep.Installing -> {
                                         Row(
                                             verticalAlignment = Alignment.CenterVertically,
                                         ) {
@@ -512,7 +528,8 @@ fun ExtensionInstallationStep(
                                                         }
                                                     } catch (e: Exception) {
                                                         installSteps[available.pkgName] = InstallStep.Error
-                                                        errorMessage = e.message ?: "Failed to install ${available.name}"
+                                                        errorMessage = e.message
+                                                            ?: "Failed to install ${available.name}"
                                                     }
                                                 }
                                             },

@@ -54,15 +54,16 @@ internal fun MangaLibraryComfortableGrid(
             val subtitle = remember(progress.readCount, progress.totalChapters, libraryItem.sourceLanguage) {
                 formatMangaLibrarySubtitle(libraryItem)
             }
-            val coverData = remember(manga.id, manga.source, manga.favorite, manga.thumbnailUrl, manga.coverLastModified) {
-                MangaCover(
-                    mangaId = manga.id,
-                    sourceId = manga.source,
-                    isMangaFavorite = manga.favorite,
-                    url = manga.thumbnailUrl,
-                    lastModified = manga.coverLastModified,
-                )
-            }
+            val coverData =
+                remember(manga.id, manga.source, manga.favorite, manga.thumbnailUrl, manga.coverLastModified) {
+                    MangaCover(
+                        mangaId = manga.id,
+                        sourceId = manga.source,
+                        isMangaFavorite = manga.favorite,
+                        url = manga.thumbnailUrl,
+                        lastModified = manga.coverLastModified,
+                    )
+                }
             CinematicLibraryGridItem(
                 isSelected = progress.id in selectedIds,
                 title = manga.title,

@@ -131,7 +131,13 @@ object TasteRankFeatureSchemaV1 {
         v[20] = if (request.context == RecommendationContext.PERSONALIZED_DISCOVERY) 1f else 0f
         v[21] = if (request.context == RecommendationContext.RECENT_INTERESTS) 1f else 0f
         v[22] = if (request.context == RecommendationContext.SIMILAR_ANIME) 1f else 0f
-        v[23] = if (request.context == RecommendationContext.SEASONAL || request.context == RecommendationContext.RELATED_FRANCHISE) 1f else 0f
+        v[23] = if (request.context == RecommendationContext.SEASONAL ||
+            request.context == RecommendationContext.RELATED_FRANCHISE
+        ) {
+            1f
+        } else {
+            0f
+        }
 
         val dims = TaxonomyDimension.entries
         for ((idx, dim) in dims.withIndex()) {
@@ -162,7 +168,14 @@ object TasteRankFeatureSchemaV1 {
         v[45] = if (c.format.equals("TV", ignoreCase = true)) 1f else 0f
         v[46] = if (c.format.equals("MOVIE", ignoreCase = true)) 1f else 0f
         v[47] = if ((c.seasonOrdinal ?: 1) > 1) 1f else 0f
-        v[48] = if (candidate.watchStatus == tachiyomi.domain.tasterank.model.CandidateWatchStatus.IN_LIBRARY_PLANNED) 1f else 0f
+        v[48] =
+            if (candidate.watchStatus == tachiyomi.domain.tasterank.model.CandidateWatchStatus
+                    .IN_LIBRARY_PLANNED
+            ) {
+                1f
+            } else {
+                0f
+            }
         v[49] = if (candidate.isPreviouslyConsidered) 1f else 0f
         v[50] = if (candidate.isFavorite) 1f else 0f
         v[51] = if (candidate.isRewatched) 1f else 0f
@@ -174,7 +187,13 @@ object TasteRankFeatureSchemaV1 {
         v[56] = if (c.verifiedSceneCount == 0) 1f else 0f
         v[57] = if (c.communityScoreNormalized == null) 1f else 0f
         v[58] = if (c.year == null) 1f else 0f
-        v[59] = if (c.languageMetadata.confirmedDubAvailable == null && c.languageMetadata.confirmedSubAvailable == null) 1f else 0f
+        v[59] = if (c.languageMetadata.confirmedDubAvailable == null &&
+            c.languageMetadata.confirmedSubAvailable == null
+        ) {
+            1f
+        } else {
+            0f
+        }
         v[60] = if (c.metadataCoverage < 0.35f) 1f else 0f
         v[61] = if (breakdown.knownPreferenceCoverage < 0.35f) 1f else 0f
         v[62] = if (breakdown.explicitEffect > 0.05f) 1f else 0f
@@ -306,7 +325,10 @@ data class SerializedModelArtifact(
 }
 
 sealed interface ArtifactValidationResult {
-    data class Valid(val model: TasteRankLearnedRanker, val artifact: SerializedModelArtifact) : ArtifactValidationResult
+    data class Valid(
+        val model: TasteRankLearnedRanker,
+        val artifact: SerializedModelArtifact,
+    ) : ArtifactValidationResult
     data class Invalid(val reason: String) : ArtifactValidationResult
 }
 
@@ -367,7 +389,8 @@ object ModelArtifactValidator {
                 return ArtifactValidationResult.Invalid("not_validated_for_production")
             }
             if (artifact.genuineLabelCount < minSamples) {
-                return ArtifactValidationResult.Invalid("insufficient_genuine_samples:${artifact.genuineLabelCount}<$minSamples")
+                return ArtifactValidationResult
+                    .Invalid("insufficient_genuine_samples:${artifact.genuineLabelCount}<$minSamples")
             }
             if (artifact.holdoutNdcgGain <= 0f || artifact.holdoutPairwiseGain <= 0f) {
                 return ArtifactValidationResult.Invalid("no_holdout_improvement")
@@ -496,7 +519,8 @@ class TasteRankOfflineTrainer {
             sufficientForLinear = genuine >= ModelArtifactValidator.MIN_GENUINE_SAMPLES_LINEAR,
             sufficientForMlp = genuine >= ModelArtifactValidator.MIN_GENUINE_SAMPLES_MLP,
             summary = if (genuine < ModelArtifactValidator.MIN_GENUINE_SAMPLES_LINEAR) {
-                "Insufficient genuine labels ($genuine < ${ModelArtifactValidator.MIN_GENUINE_SAMPLES_LINEAR}); deferring learned model training."
+                "Insufficient genuine labels ($genuine < ${ModelArtifactValidator.MIN_GENUINE_SAMPLES_LINEAR}); " +
+                    "deferring learned model training."
             } else {
                 "Genuine labels=$genuine sufficient for chronological linear evaluation."
             },
@@ -511,11 +535,14 @@ class TasteRankOfflineTrainer {
     ): TrainingWorkflowResult {
         val eligible = examples.filter { ex ->
             ex.features.size == TasteRankFeatureSchemaV1.FEATURE_DIM &&
-                (allowTestOnlyTraining || (
-                    ex.provenance == LabelProvenanceKind.EXPLICIT_CONFIRMED_FEEDBACK ||
-                        ex.provenance == LabelProvenanceKind.EXPLICIT_USER_RATING ||
-                        ex.provenance == LabelProvenanceKind.EXPLICIT_FAVORITE
-                    ))
+                (
+                    allowTestOnlyTraining ||
+                        (
+                            ex.provenance == LabelProvenanceKind.EXPLICIT_CONFIRMED_FEEDBACK ||
+                                ex.provenance == LabelProvenanceKind.EXPLICIT_USER_RATING ||
+                                ex.provenance == LabelProvenanceKind.EXPLICIT_FAVORITE
+                            )
+                    )
         }.sortedBy { it.timestampUtcMs }
 
         val genuineCount = examples.count {
@@ -537,7 +564,9 @@ class TasteRankOfflineTrainer {
                 baselineHoldoutNdcg = 0f,
                 candidateHoldoutNdcg = 0f,
                 activatedForProduction = false,
-                reason = "Deferred: genuine labels ($genuineCount) below minimum (${ModelArtifactValidator.MIN_GENUINE_SAMPLES_LINEAR}).",
+                reason =
+                "Deferred: genuine labels ($genuineCount) below minimum " +
+                    "(${ModelArtifactValidator.MIN_GENUINE_SAMPLES_LINEAR}).",
             )
         }
 
@@ -585,7 +614,13 @@ class TasteRankOfflineTrainer {
 
         val ndcgGain = candNdcg - baseNdcg
         val pairGain = candPairAcc - basePairAcc
-        val minRequired = if (useMlp) ModelArtifactValidator.MIN_GENUINE_SAMPLES_MLP else ModelArtifactValidator.MIN_GENUINE_SAMPLES_LINEAR
+        val minRequired =
+            if (useMlp) {
+                ModelArtifactValidator.MIN_GENUINE_SAMPLES_MLP
+            } else {
+                ModelArtifactValidator
+                    .MIN_GENUINE_SAMPLES_LINEAR
+            }
         val productionValid = !allowTestOnlyTraining &&
             genuineCount >= minRequired &&
             ndcgGain > 0.005f &&
@@ -605,8 +640,14 @@ class TasteRankOfflineTrainer {
                     weights = wList,
                     biases = bList,
                     checksumSha256 = SerializedModelArtifact.computeChecksum(
-                        "LINEAR", model.modelId, model.schemaVersion, model.schemaHash,
-                        TasteRankFeatureSchemaV1.FEATURE_DIM, 0, wList, bList,
+                        "LINEAR",
+                        model.modelId,
+                        model.schemaVersion,
+                        model.schemaHash,
+                        TasteRankFeatureSchemaV1.FEATURE_DIM,
+                        0,
+                        wList,
+                        bList,
                     ),
                     genuineLabelCount = genuineCount,
                     holdoutNdcgGain = ndcgGain,
@@ -628,8 +669,14 @@ class TasteRankOfflineTrainer {
                     weights = wList,
                     biases = bList,
                     checksumSha256 = SerializedModelArtifact.computeChecksum(
-                        "MLP", model.modelId, model.schemaVersion, model.schemaHash,
-                        model.inputDim, model.hiddenDim, wList, bList,
+                        "MLP",
+                        model.modelId,
+                        model.schemaVersion,
+                        model.schemaHash,
+                        model.inputDim,
+                        model.hiddenDim,
+                        wList,
+                        bList,
                     ),
                     genuineLabelCount = genuineCount,
                     holdoutNdcgGain = ndcgGain,
@@ -655,9 +702,11 @@ class TasteRankOfflineTrainer {
             activatedForProduction = productionValid,
             artifact = artifact,
             reason = if (productionValid) {
-                "Validated chronological holdout improvement (NDCG +${"%.4f".format(ndcgGain)}, PairAcc +${"%.4f".format(pairGain)})."
+                "Validated chronological holdout improvement (NDCG +${"%.4f".format(ndcgGain)}, PairAcc " +
+                    "+${"%.4f".format(pairGain)})."
             } else {
-                "Trained offline artifact only; production gate not met (genuine=$genuineCount, ndcgGain=$ndcgGain, pairGain=$pairGain)."
+                "Trained offline artifact only; production gate not met (genuine=$genuineCount, ndcgGain=$ndcgGain, " +
+                    "pairGain=$pairGain)."
             },
         )
     }

@@ -47,7 +47,9 @@ fun TrackerSelectionStep(onNext: () -> Unit) {
     val context = LocalContext.current
     val trackerManager = remember { Injekt.get<TrackerManager>() }
     val trackPreferences = remember { Injekt.get<TrackPreferences>() }
-    val activeTrackerId by trackPreferences.activeTrackerId().changes().collectAsState(trackPreferences.activeTrackerId().get())
+    val activeTrackerId by trackPreferences.activeTrackerId().changes().collectAsState(
+        trackPreferences.activeTrackerId().get(),
+    )
 
     // The four primary supported tracker providers
     val supportedTrackers = remember {
@@ -55,7 +57,7 @@ fun TrackerSelectionStep(onNext: () -> Unit) {
             trackerManager.aniList,
             trackerManager.myAnimeList,
             trackerManager.kitsu,
-            trackerManager.shikimori
+            trackerManager.shikimori,
         )
     }
 
@@ -95,16 +97,19 @@ fun TrackerSelectionStep(onNext: () -> Unit) {
                     Surface(
                         shape = CinematicTokens.ShapeCard,
                         color = CinematicTokens.Surface,
-                        border = BorderStroke(1.dp, if (isActive) CinematicTokens.AccentGold else CinematicTokens.Divider),
+                        border = BorderStroke(
+                            1.dp,
+                            if (isActive) CinematicTokens.AccentGold else CinematicTokens.Divider,
+                        ),
                         shadowElevation = 0.dp,
                         onClick = {
                             if (!isLoggedIn) {
                                 // Launch browser authentication
                                 val authUrl: Uri = when (tracker.id) {
                                     TrackerManager.ANILIST -> AnilistApi.authUrl()
-                                    1L /* MYANIMELIST */ -> MyAnimeListApi.authUrl()
+                                    1L -> MyAnimeListApi.authUrl() // MYANIMELIST
                                     TrackerManager.KITSU -> Uri.EMPTY
-                                    4L /* SHIKIMORI */ -> ShikimoriApi.authUrl()
+                                    4L -> ShikimoriApi.authUrl() // SHIKIMORI
                                     else -> Uri.EMPTY
                                 }
                                 if (authUrl != Uri.EMPTY) {
@@ -139,7 +144,13 @@ fun TrackerSelectionStep(onNext: () -> Unit) {
                                 Text(
                                     text = if (isLoggedIn) "Connected" else "Not connected",
                                     style = CinematicTokens.BodySmallStyle,
-                                    color = if (isActive || isLoggedIn) CinematicTokens.AccentGold else CinematicTokens.TextSecondary,
+                                    color = if (isActive ||
+                                        isLoggedIn
+                                    ) {
+                                        CinematicTokens.AccentGold
+                                    } else {
+                                        CinematicTokens.TextSecondary
+                                    },
                                 )
                             }
 

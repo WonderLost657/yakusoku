@@ -28,8 +28,8 @@ import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
-import androidx.work.WorkerParameters
 import androidx.work.WorkManager
+import androidx.work.WorkerParameters
 import eu.kanade.domain.base.BasePreferences
 import eu.kanade.domain.schedule.service.AiringNotificationPreferences
 import eu.kanade.tachiyomi.R
@@ -128,8 +128,10 @@ class EpisodeAiringNotificationJob(
                     .build()
 
                 val request = PeriodicWorkRequestBuilder<EpisodeAiringNotificationJob>(
-                    3, TimeUnit.HOURS,
-                    15, TimeUnit.MINUTES,
+                    3,
+                    TimeUnit.HOURS,
+                    15,
+                    TimeUnit.MINUTES,
                 )
                     .addTag(TAG)
                     .setConstraints(constraints)
@@ -176,7 +178,12 @@ class EpisodeAiringNotificationJob(
             pendingIntentProvider: (Context, Long) -> PendingIntent = { ctx, animeId ->
                 NotificationReceiver.openAnimeEntryPendingActivity(ctx, animeId)
             },
-            notificationPoster: (notificationId: Int, title: String, content: String, pendingIntent: PendingIntent) -> Unit =
+            notificationPoster: (
+                notificationId: Int,
+                title: String,
+                content: String,
+                pendingIntent: PendingIntent,
+            ) -> Unit =
                 { id, title, content, intent ->
                     postNotification(context, id, title, content, intent)
                 },

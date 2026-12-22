@@ -87,7 +87,13 @@ class FranchiseCandidateProvenanceTest {
     @Test
     fun `2 A TV-format SPIN_OFF cannot enter canonical seasons`() = runTest {
         val spinOffRel = AnilistRelation(id = 20, relationType = "SPIN_OFF", format = "TV", title = "TV Spin-off")
-        val seed = createMedia(10, "Main Series", format = "TV", relations = listOf(spinOffRel), startDate = AnilistDateDto(2020, 1, 1))
+        val seed = createMedia(
+            10,
+            "Main Series",
+            format = "TV",
+            relations = listOf(spinOffRel),
+            startDate = AnilistDateDto(2020, 1, 1),
+        )
         coEvery { mockService.getAnimeById(10) } returns seed
 
         val graph = traverser.traverse(seedAnilistId = 10)
@@ -100,7 +106,13 @@ class FranchiseCandidateProvenanceTest {
     @Test
     fun `3 A TV_SHORT ALTERNATIVE cannot enter canonical seasons`() = runTest {
         val altRel = AnilistRelation(id = 30, relationType = "ALTERNATIVE", format = "TV_SHORT", title = "Alt Short")
-        val seed = createMedia(10, "Main Series", format = "TV", relations = listOf(altRel), startDate = AnilistDateDto(2020, 1, 1))
+        val seed = createMedia(
+            10,
+            "Main Series",
+            format = "TV",
+            relations = listOf(altRel),
+            startDate = AnilistDateDto(2020, 1, 1),
+        )
         coEvery { mockService.getAnimeById(10) } returns seed
 
         val graph = traverser.traverse(seedAnilistId = 10)
@@ -112,8 +124,19 @@ class FranchiseCandidateProvenanceTest {
 
     @Test
     fun `4 A SIDE_STORY discovered through secondary traversal remains related media`() = runTest {
-        val sideStoryRel = AnilistRelation(id = 40, relationType = "SIDE_STORY", format = "OVA", title = "Side Story OVA")
-        val seed = createMedia(10, "Main Series", format = "TV", relations = listOf(sideStoryRel), startDate = AnilistDateDto(2020, 1, 1))
+        val sideStoryRel = AnilistRelation(
+            id = 40,
+            relationType = "SIDE_STORY",
+            format = "OVA",
+            title = "Side Story OVA",
+        )
+        val seed = createMedia(
+            10,
+            "Main Series",
+            format = "TV",
+            relations = listOf(sideStoryRel),
+            startDate = AnilistDateDto(2020, 1, 1),
+        )
         coEvery { mockService.getAnimeById(10) } returns seed
 
         val graph = traverser.traverse(seedAnilistId = 10)
@@ -125,7 +148,13 @@ class FranchiseCandidateProvenanceTest {
     @Test
     fun `5 A CHARACTER relation cannot promote a node into canonical seasons`() = runTest {
         val charRel = AnilistRelation(id = 50, relationType = "CHARACTER", format = "TV", title = "Character Anime TV")
-        val seed = createMedia(10, "Main Series", format = "TV", relations = listOf(charRel), startDate = AnilistDateDto(2020, 1, 1))
+        val seed = createMedia(
+            10,
+            "Main Series",
+            format = "TV",
+            relations = listOf(charRel),
+            startDate = AnilistDateDto(2020, 1, 1),
+        )
         coEvery { mockService.getAnimeById(10) } returns seed
 
         val graph = traverser.traverse(seedAnilistId = 10)
@@ -141,9 +170,27 @@ class FranchiseCandidateProvenanceTest {
         val relFrom20To30 = AnilistRelation(id = 30, relationType = "SEQUEL", format = "TV", title = "Season 3")
         val relFrom30To20 = AnilistRelation(id = 20, relationType = "PREQUEL", format = "TV", title = "Season 2")
 
-        val m10 = createMedia(10, "Season 1", format = "TV", relations = listOf(relTo20), startDate = AnilistDateDto(2020, 1, 1))
-        val m20 = createMedia(20, "Season 2", format = "TV", relations = listOf(relFrom20To10, relFrom20To30), startDate = AnilistDateDto(2021, 1, 1))
-        val m30 = createMedia(30, "Season 3", format = "TV", relations = listOf(relFrom30To20), startDate = AnilistDateDto(2022, 1, 1))
+        val m10 = createMedia(
+            10,
+            "Season 1",
+            format = "TV",
+            relations = listOf(relTo20),
+            startDate = AnilistDateDto(2020, 1, 1),
+        )
+        val m20 = createMedia(
+            20,
+            "Season 2",
+            format = "TV",
+            relations = listOf(relFrom20To10, relFrom20To30),
+            startDate = AnilistDateDto(2021, 1, 1),
+        )
+        val m30 = createMedia(
+            30,
+            "Season 3",
+            format = "TV",
+            relations = listOf(relFrom30To20),
+            startDate = AnilistDateDto(2022, 1, 1),
+        )
 
         coEvery { mockService.getAnimeById(10) } returns m10
         coEvery { mockService.getAnimeById(20) } returns m20
@@ -155,9 +202,22 @@ class FranchiseCandidateProvenanceTest {
     }
 
     @Test
+    @Suppress("ktlint:standard:max-line-length")
     fun `7 A node discovered through a secondary relation cannot become canonical merely because it also has a TV format`() = runTest {
-        val relSpinOffTv = AnilistRelation(id = 70, relationType = "SPIN_OFF", format = "TV", title = "Spin-off Full TV Series", episodes = 24)
-        val seed = createMedia(10, "Main Series", format = "TV", relations = listOf(relSpinOffTv), startDate = AnilistDateDto(2020, 1, 1))
+        val relSpinOffTv = AnilistRelation(
+            id = 70,
+            relationType = "SPIN_OFF",
+            format = "TV",
+            title = "Spin-off Full TV Series",
+            episodes = 24,
+        )
+        val seed = createMedia(
+            10,
+            "Main Series",
+            format = "TV",
+            relations = listOf(relSpinOffTv),
+            startDate = AnilistDateDto(2020, 1, 1),
+        )
         coEvery { mockService.getAnimeById(10) } returns seed
 
         val graph = traverser.traverse(seedAnilistId = 10)
@@ -170,18 +230,47 @@ class FranchiseCandidateProvenanceTest {
     }
 
     @Test
+    @Suppress("ktlint:standard:max-line-length")
     fun `8 A node independently reachable through a valid mainline path remains eligible according to the graph existing integrity rules`() = runTest {
         // Node 10 has a secondary SPIN_OFF relation to Node 80,
         // BUT ALSO has a SEQUEL to Node 20, and Node 20 has a SEQUEL to Node 80!
-        val spinOffTo80 = AnilistRelation(id = 80, relationType = "SPIN_OFF", format = "TV", title = "Season 3 (Independent Sequel)")
+        val spinOffTo80 = AnilistRelation(
+            id = 80,
+            relationType = "SPIN_OFF",
+            format = "TV",
+            title = "Season 3 (Independent Sequel)",
+        )
         val sequelTo20 = AnilistRelation(id = 20, relationType = "SEQUEL", format = "TV", title = "Season 2")
         val prequelFrom20To10 = AnilistRelation(id = 10, relationType = "PREQUEL", format = "TV", title = "Season 1")
-        val sequelFrom20To80 = AnilistRelation(id = 80, relationType = "SEQUEL", format = "TV", title = "Season 3 (Independent Sequel)")
+        val sequelFrom20To80 = AnilistRelation(
+            id = 80,
+            relationType = "SEQUEL",
+            format = "TV",
+            title = "Season 3 (Independent Sequel)",
+        )
         val prequelFrom80To20 = AnilistRelation(id = 20, relationType = "PREQUEL", format = "TV", title = "Season 2")
 
-        val m10 = createMedia(10, "Season 1", format = "TV", relations = listOf(spinOffTo80, sequelTo20), startDate = AnilistDateDto(2020, 1, 1))
-        val m20 = createMedia(20, "Season 2", format = "TV", relations = listOf(prequelFrom20To10, sequelFrom20To80), startDate = AnilistDateDto(2021, 1, 1))
-        val m80 = createMedia(80, "Season 3", format = "TV", relations = listOf(prequelFrom80To20), startDate = AnilistDateDto(2022, 1, 1))
+        val m10 = createMedia(
+            10,
+            "Season 1",
+            format = "TV",
+            relations = listOf(spinOffTo80, sequelTo20),
+            startDate = AnilistDateDto(2020, 1, 1),
+        )
+        val m20 = createMedia(
+            20,
+            "Season 2",
+            format = "TV",
+            relations = listOf(prequelFrom20To10, sequelFrom20To80),
+            startDate = AnilistDateDto(2021, 1, 1),
+        )
+        val m80 = createMedia(
+            80,
+            "Season 3",
+            format = "TV",
+            relations = listOf(prequelFrom80To20),
+            startDate = AnilistDateDto(2022, 1, 1),
+        )
 
         coEvery { mockService.getAnimeById(10) } returns m10
         coEvery { mockService.getAnimeById(20) } returns m20

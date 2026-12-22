@@ -40,9 +40,6 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.ui.unit.Dp
-import mihon.core.designsystem.utils.recommendedContentMaxWidth
-import eu.kanade.presentation.theme.CinematicTextButton
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -64,6 +61,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import cafe.adriel.voyager.core.model.rememberScreenModel
 import cafe.adriel.voyager.navigator.LocalNavigator
@@ -79,12 +77,14 @@ import eu.kanade.presentation.search.SearchErrorState
 import eu.kanade.presentation.search.SearchFilterSheet
 import eu.kanade.presentation.search.SearchInputField
 import eu.kanade.presentation.search.SearchLoadingSkeleton
+import eu.kanade.presentation.theme.CinematicTextButton
 import eu.kanade.presentation.theme.CinematicTokens
 import eu.kanade.presentation.theme.cinematicMotionEnabled
 import eu.kanade.presentation.util.Tab
 import eu.kanade.tachiyomi.ui.browse.BrowseTab
 import eu.kanade.tachiyomi.ui.home.HomeScreen
 import kotlinx.serialization.json.Json
+import mihon.core.designsystem.utils.recommendedContentMaxWidth
 import tachiyomi.core.common.preference.PreferenceStore
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
@@ -121,7 +121,10 @@ data class SearchTab(
         val showingSuggestions = state.query.isBlank() && state.filters.isEmpty
         val recentPreference = remember { Injekt.get<PreferenceStore>().getString("yakusoku_recent_searches", "[]") }
         var recentQueries by remember {
-            mutableStateOf(runCatching { Json.decodeFromString<List<String>>(recentPreference.get()) }.getOrDefault(emptyList()))
+            mutableStateOf(
+                runCatching { Json.decodeFromString<List<String>>(recentPreference.get()) }
+                    .getOrDefault(emptyList()),
+            )
         }
         fun rememberQuery(query: String) {
             val value = query.trim()
@@ -135,255 +138,269 @@ data class SearchTab(
             modifier = Modifier
                 .fillMaxSize()
                 .background(CinematicTokens.Canvas)
-                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)),
+                .windowInsetsPadding(
+                    WindowInsets.safeDrawing.only(
+                        WindowInsetsSides.Top +
+                            WindowInsetsSides.Horizontal,
+                    ),
+                ),
             contentAlignment = Alignment.TopCenter,
         ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .then(if (maxWidth != Dp.Unspecified) Modifier.widthIn(max = maxWidth) else Modifier),
-        ) {
-            SearchInputField(
-                query = state.query,
-                onQueryChange = screenModel::updateQuery,
-                onSearch = {
-                    rememberQuery(state.query)
-                    screenModel.search()
-                },
-                onFilterClick = screenModel::openFilterSheet,
-                isFilterActive = !state.filters.isEmpty,
-                onBackClick = {
-                    if (navigator.canPop) {
-                        navigator.pop()
-                    } else {
-                        navigator.replaceAll(HomeScreen)
-                    }
-                },
-            )
-
-            // Quick filter strip matching Stitch 04-search-active
-            LazyRow(
+            Column(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .background(CinematicTokens.Canvas),
-                contentPadding = PaddingValues(horizontal = CinematicTokens.OuterMarginPhone, vertical = 10.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    .fillMaxSize()
+                    .then(if (maxWidth != Dp.Unspecified) Modifier.widthIn(max = maxWidth) else Modifier),
             ) {
-                item("sources") {
-                    QuickSearchFilterChip(
-                        label = "All sources",
-                        selected = false,
-                        onClick = { navigator.push(BrowseTab) },
-                    )
-                }
-                item("dub") {
-                    val dubSelected = "Dubbed" in state.filters.languages
-                    QuickSearchFilterChip(
-                        label = "English dub",
-                        selected = dubSelected,
-                        onClick = {
-                            screenModel.applyFilters(state.filters.withToggled(FilterCategory.LANGUAGE, "Dubbed"))
-                        },
-                    )
-                }
-                item("tv") {
-                    val tvSelected = "TV" in state.filters.types
-                    QuickSearchFilterChip(
-                        label = "TV",
-                        selected = tvSelected,
-                        onClick = {
-                            screenModel.applyFilters(state.filters.withToggled(FilterCategory.TYPE, "TV"))
-                        },
-                    )
-                }
-                item("sort") {
-                    val sortDisplay = AnimeSearchFilters.SORTS.firstOrNull { it.second == state.filters.sort }?.first
-                        ?: "Relevance"
-                    QuickSearchFilterChip(
-                        label = "Sort: $sortDisplay",
-                        selected = state.filters.sort != AnimeSearchFilters.SORTS.first().second,
-                        onClick = screenModel::openFilterSheet,
-                    )
-                }
-            }
-            HorizontalDivider(color = CinematicTokens.Divider, thickness = 1.dp)
+                SearchInputField(
+                    query = state.query,
+                    onQueryChange = screenModel::updateQuery,
+                    onSearch = {
+                        rememberQuery(state.query)
+                        screenModel.search()
+                    },
+                    onFilterClick = screenModel::openFilterSheet,
+                    isFilterActive = !state.filters.isEmpty,
+                    onBackClick = {
+                        if (navigator.canPop) {
+                            navigator.pop()
+                        } else {
+                            navigator.replaceAll(HomeScreen)
+                        }
+                    },
+                )
 
-            ActiveFiltersRow(
-                filters = state.filters,
-                onRemoveFilter = screenModel::removeFilter,
-                onClearAll = screenModel::resetFilters,
-            )
-
-            // Recent searches inline row
-            if (recentQueries.isNotEmpty()) {
-                Column(
+                // Quick filter strip matching Stitch 04-search-active
+                LazyRow(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 12.dp, bottom = 10.dp),
+                        .background(CinematicTokens.Canvas),
+                    contentPadding = PaddingValues(horizontal = CinematicTokens.OuterMarginPhone, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = CinematicTokens.OuterMarginPhone),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        Text(
-                            text = "Recent searches",
-                            style = CinematicTokens.LabelMediumStyle,
-                            color = CinematicTokens.TextSecondary,
-                        )
-                        CinematicTextButton(
-                            text = "Clear",
-                            onClick = {
-                                recentQueries = emptyList()
-                                recentPreference.set("[]")
-                            },
-                            contentColor = CinematicTokens.AccentGold,
+                    item("sources") {
+                        QuickSearchFilterChip(
+                            label = "All sources",
+                            selected = false,
+                            onClick = { navigator.push(BrowseTab) },
                         )
                     }
-                    LazyRow(
-                        contentPadding = PaddingValues(horizontal = CinematicTokens.OuterMarginPhone),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+                    item("dub") {
+                        val dubSelected = "Dubbed" in state.filters.languages
+                        QuickSearchFilterChip(
+                            label = "English dub",
+                            selected = dubSelected,
+                            onClick = {
+                                screenModel.applyFilters(state.filters.withToggled(FilterCategory.LANGUAGE, "Dubbed"))
+                            },
+                        )
+                    }
+                    item("tv") {
+                        val tvSelected = "TV" in state.filters.types
+                        QuickSearchFilterChip(
+                            label = "TV",
+                            selected = tvSelected,
+                            onClick = {
+                                screenModel.applyFilters(state.filters.withToggled(FilterCategory.TYPE, "TV"))
+                            },
+                        )
+                    }
+                    item("sort") {
+                        val sortDisplay = AnimeSearchFilters.SORTS
+                            .firstOrNull { it.second == state.filters.sort }?.first
+                            ?: "Relevance"
+                        QuickSearchFilterChip(
+                            label = "Sort: $sortDisplay",
+                            selected = state.filters.sort !=
+                                AnimeSearchFilters.SORTS.first().second,
+                            onClick = screenModel::openFilterSheet,
+                        )
+                    }
+                }
+                HorizontalDivider(color = CinematicTokens.Divider, thickness = 1.dp)
+
+                ActiveFiltersRow(
+                    filters = state.filters,
+                    onRemoveFilter = screenModel::removeFilter,
+                    onClearAll = screenModel::resetFilters,
+                )
+
+                // Recent searches inline row
+                if (recentQueries.isNotEmpty()) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 12.dp, bottom = 10.dp),
                     ) {
-                        itemsIndexed(recentQueries, key = { _, q -> q }) { index, query ->
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .heightIn(min = 48.dp)
-                                        .clickable {
-                                            screenModel.updateQuery(query)
-                                            screenModel.search()
-                                        }
-                                        .padding(horizontal = 4.dp),
-                                    contentAlignment = Alignment.CenterStart,
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = CinematicTokens.OuterMarginPhone),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Text(
+                                text = "Recent searches",
+                                style = CinematicTokens.LabelMediumStyle,
+                                color = CinematicTokens.TextSecondary,
+                            )
+                            CinematicTextButton(
+                                text = "Clear",
+                                onClick = {
+                                    recentQueries = emptyList()
+                                    recentPreference.set("[]")
+                                },
+                                contentColor = CinematicTokens.AccentGold,
+                            )
+                        }
+                        LazyRow(
+                            contentPadding = PaddingValues(horizontal = CinematicTokens.OuterMarginPhone),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            itemsIndexed(recentQueries, key = { _, q -> q }) { index, query ->
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                                 ) {
-                                    Text(
-                                        text = query,
-                                        style = CinematicTokens.BodyMediumStyle,
-                                        color = CinematicTokens.TextSecondary,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                }
-                                if (index < recentQueries.lastIndex) {
-                                    Text(
-                                        text = "•",
-                                        style = CinematicTokens.BodySmallStyle,
-                                        color = CinematicTokens.Divider,
-                                    )
+                                    Box(
+                                        modifier = Modifier
+                                            .heightIn(min = 48.dp)
+                                            .clickable {
+                                                screenModel.updateQuery(query)
+                                                screenModel.search()
+                                            }
+                                            .padding(horizontal = 4.dp),
+                                        contentAlignment = Alignment.CenterStart,
+                                    ) {
+                                        Text(
+                                            text = query,
+                                            style = CinematicTokens.BodyMediumStyle,
+                                            color = CinematicTokens.TextSecondary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
+                                    if (index < recentQueries.lastIndex) {
+                                        Text(
+                                            text = "•",
+                                            style = CinematicTokens.BodySmallStyle,
+                                            color = CinematicTokens.Divider,
+                                        )
+                                    }
                                 }
                             }
                         }
                     }
                 }
-            }
 
-            // Live query suggestion row when user is typing and top result differs from typed query
-            val topSuggestion = displayedItems.firstOrNull()?.title
-            if (state.query.isNotBlank() && !topSuggestion.isNullOrBlank() && !topSuggestion.equals(state.query.trim(), ignoreCase = true)) {
-                HorizontalDivider(color = CinematicTokens.Divider, thickness = 1.dp)
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 48.dp)
-                        .clickable {
-                            screenModel.updateQuery(topSuggestion)
-                            rememberQuery(topSuggestion)
-                            screenModel.search()
-                        }
-                        .padding(horizontal = CinematicTokens.OuterMarginPhone, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                // Live query suggestion row when user is typing and top result differs from typed query
+                val topSuggestion = displayedItems.firstOrNull()?.title
+                if (state.query.isNotBlank() &&
+                    !topSuggestion.isNullOrBlank() &&
+                    !topSuggestion.equals(
+                        state.query.trim(),
+                        ignoreCase = true,
+                    )
                 ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Search,
-                        contentDescription = null,
-                        tint = CinematicTokens.TextSecondary,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Text(
-                        text = topSuggestion,
-                        style = CinematicTokens.BodyMediumStyle,
-                        color = CinematicTokens.TextPrimary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Icon(
-                        imageVector = Icons.Outlined.NorthWest,
-                        contentDescription = null,
-                        tint = CinematicTokens.TextSecondary,
-                        modifier = Modifier.size(18.dp),
-                    )
+                    HorizontalDivider(color = CinematicTokens.Divider, thickness = 1.dp)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .clickable {
+                                screenModel.updateQuery(topSuggestion)
+                                rememberQuery(topSuggestion)
+                                screenModel.search()
+                            }
+                            .padding(horizontal = CinematicTokens.OuterMarginPhone, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Search,
+                            contentDescription = null,
+                            tint = CinematicTokens.TextSecondary,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Text(
+                            text = topSuggestion,
+                            style = CinematicTokens.BodyMediumStyle,
+                            color = CinematicTokens.TextPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Icon(
+                            imageVector = Icons.Outlined.NorthWest,
+                            contentDescription = null,
+                            tint = CinematicTokens.TextSecondary,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                    HorizontalDivider(color = CinematicTokens.Divider, thickness = 1.dp)
                 }
-                HorizontalDivider(color = CinematicTokens.Divider, thickness = 1.dp)
-            }
 
-            Box(modifier = Modifier.fillMaxSize()) {
-                val searchStateKey = when {
-                    state.isLoading -> 0
-                    state.error != null -> 1
-                    displayedItems.isEmpty() -> 2
-                    else -> 3
-                }
-                val motionEnabled = cinematicMotionEnabled()
-                AnimatedContent(
-                    targetState = searchStateKey,
-                    transitionSpec = {
-                        if (motionEnabled) {
-                            fadeIn(animationSpec = CinematicTokens.tabEnterTween())
-                                .togetherWith(fadeOut(animationSpec = CinematicTokens.tabExitTween()))
-                        } else {
-                            EnterTransition.None.togetherWith(ExitTransition.None)
+                Box(modifier = Modifier.fillMaxSize()) {
+                    val searchStateKey = when {
+                        state.isLoading -> 0
+                        state.error != null -> 1
+                        displayedItems.isEmpty() -> 2
+                        else -> 3
+                    }
+                    val motionEnabled = cinematicMotionEnabled()
+                    AnimatedContent(
+                        targetState = searchStateKey,
+                        transitionSpec = {
+                            if (motionEnabled) {
+                                fadeIn(animationSpec = CinematicTokens.tabEnterTween())
+                                    .togetherWith(fadeOut(animationSpec = CinematicTokens.tabExitTween()))
+                            } else {
+                                EnterTransition.None.togetherWith(ExitTransition.None)
+                            }
+                        },
+                        label = "search_results_transition",
+                        modifier = Modifier.fillMaxSize(),
+                    ) { key ->
+                        when (key) {
+                            0 -> SearchLoadingSkeleton()
+                            1 -> SearchErrorState(
+                                message = state.error
+                                    ?: "Could not connect to search source. Check your network or switch sources.",
+                                onRetry = screenModel::search,
+                                onSwitchSource = { navigator.push(BrowseTab) },
+                            )
+                            2 -> SearchEmptyState(
+                                message = "No anime found",
+                                onReset = {
+                                    screenModel.resetFilters()
+                                    screenModel.updateQuery("")
+                                },
+                            )
+                            else -> SearchAnimeGrid(
+                                items = displayedItems,
+                                onItemClick = {
+                                    rememberQuery(state.query)
+                                    screenModel.resolveAndOpenAnime(it, navigator)
+                                },
+                                header = {
+                                    Column {
+                                        Text(
+                                            text = if (showingSuggestions) "Suggestions" else "Results",
+                                            style = CinematicTokens.SectionHeadingStyle,
+                                            color = CinematicTokens.TextPrimary,
+                                            modifier = Modifier.padding(
+                                                horizontal = CinematicTokens.OuterMarginPhone,
+                                                vertical = 12.dp,
+                                            ),
+                                        )
+                                        HorizontalDivider(color = CinematicTokens.Divider, thickness = 1.dp)
+                                    }
+                                },
+                            )
                         }
-                    },
-                    label = "search_results_transition",
-                    modifier = Modifier.fillMaxSize(),
-                ) { key ->
-                    when (key) {
-                        0 -> SearchLoadingSkeleton()
-                        1 -> SearchErrorState(
-                            message = state.error ?: "Could not connect to search source. Check your network or switch sources.",
-                            onRetry = screenModel::search,
-                            onSwitchSource = { navigator.push(BrowseTab) },
-                        )
-                        2 -> SearchEmptyState(
-                            message = "No anime found",
-                            onReset = {
-                                screenModel.resetFilters()
-                                screenModel.updateQuery("")
-                            },
-                        )
-                        else -> SearchAnimeGrid(
-                            items = displayedItems,
-                            onItemClick = {
-                                rememberQuery(state.query)
-                                screenModel.resolveAndOpenAnime(it, navigator)
-                            },
-                            header = {
-                                Column {
-                                    Text(
-                                        text = if (showingSuggestions) "Suggestions" else "Results",
-                                        style = CinematicTokens.SectionHeadingStyle,
-                                        color = CinematicTokens.TextPrimary,
-                                        modifier = Modifier.padding(
-                                            horizontal = CinematicTokens.OuterMarginPhone,
-                                            vertical = 12.dp,
-                                        ),
-                                    )
-                                    HorizontalDivider(color = CinematicTokens.Divider, thickness = 1.dp)
-                                }
-                            },
-                        )
                     }
                 }
             }
-        }
         }
 
         if (state.isFilterSheetOpen) {

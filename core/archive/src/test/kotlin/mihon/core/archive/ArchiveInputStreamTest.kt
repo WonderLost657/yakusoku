@@ -1,23 +1,33 @@
 package mihon.core.archive
 
-import org.junit.jupiter.api.Assertions.*
+import org.junit.jupiter.api.Assertions.assertArrayEquals
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import java.io.IOException
 import java.nio.ByteBuffer
 import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 class ArchiveInputStreamTest {
     private class Fake : ArchiveSource {
         var remaining = 3
         var closes = 0
         override fun read(buffer: ByteBuffer) {
-            repeat(minOf(buffer.remaining(), remaining)) { buffer.put(42); remaining-- }
+            repeat(minOf(buffer.remaining(), remaining)) {
+                buffer.put(42)
+                remaining--
+            }
         }
         override fun nextEntry() = ArchiveEntry("fixture", true)
-        override fun close() { closes++ }
+        override fun close() {
+            closes++
+        }
     }
+
     @Test fun sliceSentinelsEofAndZeroLength() {
         val source = Fake()
         val stream = ArchiveInputStream(source)
@@ -27,20 +37,30 @@ class ArchiveInputStreamTest {
         assertEquals(0, stream.read(bytes, 0, 0))
         assertEquals(42, stream.read())
         assertEquals(-1, stream.read(bytes))
-        stream.close(); stream.close()
+        stream.close()
+        stream.close()
         assertEquals(1, source.closes)
         assertThrows(IOException::class.java) { stream.read() }
         assertThrows(IOException::class.java) { stream.getNextEntry() }
         assertThrows(IndexOutOfBoundsException::class.java) { stream.read(bytes, 6, 2) }
     }
+
     @Test fun closeWaitsForActiveReadAndThenHeadersAreRejected() {
         val entered = CountDownLatch(1)
         val release = CountDownLatch(1)
         val freed = CountDownLatch(1)
         val stream = ArchiveInputStream(object : ArchiveSource {
-            override fun read(buffer: ByteBuffer) { entered.countDown(); check(release.await(5, TimeUnit.SECONDS)); buffer.put(1) }
+            override fun read(
+                buffer: ByteBuffer,
+            ) {
+                entered.countDown()
+                check(release.await(5, TimeUnit.SECONDS))
+                buffer.put(1)
+            }
             override fun nextEntry(): ArchiveEntry? = null
-            override fun close() { freed.countDown() }
+            override fun close() {
+                freed.countDown()
+            }
         })
         val executor = Executors.newFixedThreadPool(2)
         try {
@@ -53,8 +73,12 @@ class ArchiveInputStreamTest {
             close.get(5, TimeUnit.SECONDS)
             assertEquals(0L, freed.count)
             assertThrows(IOException::class.java) { stream.getNextEntry() }
-        } finally { release.countDown(); executor.shutdownNow() }
+        } finally {
+            release.countDown()
+            executor.shutdownNow()
+        }
     }
+
     @Test fun headerAccessAlsoHoldsTheNativeLifetimeLock() {
         val entered = CountDownLatch(1)
         val release = CountDownLatch(1)
@@ -66,7 +90,9 @@ class ArchiveInputStreamTest {
                 check(release.await(5, TimeUnit.SECONDS))
                 return ArchiveEntry("fixture", true)
             }
-            override fun close() { freed.countDown() }
+            override fun close() {
+                freed.countDown()
+            }
         })
         val executor = Executors.newFixedThreadPool(2)
         try {
@@ -77,7 +103,9 @@ class ArchiveInputStreamTest {
             release.countDown()
             assertEquals("fixture", header.get(5, TimeUnit.SECONDS)?.name)
             close.get(5, TimeUnit.SECONDS)
-        } finally { release.countDown(); executor.shutdownNow() }
+        } finally {
+            release.countDown()
+            executor.shutdownNow()
+        }
     }
-
 }

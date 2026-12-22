@@ -28,10 +28,10 @@ import eu.kanade.presentation.home.MangaNoOnlineSourceBanner
 import eu.kanade.presentation.home.MangaShowcaseRail
 import eu.kanade.tachiyomi.extension.manga.MangaExtensionManager
 import eu.kanade.tachiyomi.source.CatalogueSource
-import eu.kanade.tachiyomi.source.online.HttpSource
 import eu.kanade.tachiyomi.source.model.FilterList
 import eu.kanade.tachiyomi.source.model.MangasPage
 import eu.kanade.tachiyomi.source.model.SManga
+import eu.kanade.tachiyomi.source.online.HttpSource
 import eu.kanade.tachiyomi.ui.browse.manga.source.MangaSourcesScreenModel
 import eu.kanade.tachiyomi.ui.browse.manga.source.globalsearch.MangaSearchItemResult
 import eu.kanade.tachiyomi.ui.browse.manga.source.globalsearch.MangaSearchScreenModel
@@ -99,8 +99,8 @@ class MangaDiscoveryStageM3Test {
         Injekt = previousScope
     }
 
-
     @get:Rule val compose = createComposeRule()
+
     @get:Rule val folder = TemporaryFolder()
     private val context get() = ApplicationProvider.getApplicationContext<Application>()
 
@@ -115,7 +115,11 @@ class MangaDiscoveryStageM3Test {
             Database(
                 driver,
                 historyAdapter = History.Adapter(DateColumnAdapter),
-                mangasAdapter = Mangas.Adapter(StringListColumnAdapter, MangaUpdateStrategyColumnAdapter, tachiyomi.data.MemoColumnAdapter),
+                mangasAdapter = Mangas.Adapter(
+                    StringListColumnAdapter,
+                    MangaUpdateStrategyColumnAdapter,
+                    tachiyomi.data.MemoColumnAdapter,
+                ),
                 chaptersAdapter = data.Chapters.Adapter(tachiyomi.data.MemoColumnAdapter),
             ),
             driver,
@@ -142,7 +146,9 @@ class MangaDiscoveryStageM3Test {
             chaptersQueries.insert(
                 mangaId = 1L, url = "/m1/1", name = "Log 1", scanlator = "Killy",
                 read = false, bookmark = false, lastPageRead = 4L, chapterNumber = 1.0,
-                sourceOrder = 1L, dateFetch = 10L, dateUpload = 10L, version = 0L, memo = kotlinx.serialization.json.JsonObject(emptyMap()),
+                sourceOrder = 1L, dateFetch = 10L, dateUpload = 10L, version = 0L,
+                memo =
+                kotlinx.serialization.json.JsonObject(emptyMap()),
             )
             // Manga 2: Ch 1 read, Ch 2 unread
             mangasQueries.insert(
@@ -156,12 +162,16 @@ class MangaDiscoveryStageM3Test {
             chaptersQueries.insert(
                 mangaId = 2L, url = "/m2/1", name = "Chapter 1", scanlator = null,
                 read = true, bookmark = false, lastPageRead = 20L, chapterNumber = 1.0,
-                sourceOrder = 1L, dateFetch = 10L, dateUpload = 10L, version = 0L, memo = kotlinx.serialization.json.JsonObject(emptyMap()),
+                sourceOrder = 1L, dateFetch = 10L, dateUpload = 10L, version = 0L,
+                memo =
+                kotlinx.serialization.json.JsonObject(emptyMap()),
             )
             chaptersQueries.insert(
                 mangaId = 2L, url = "/m2/2", name = "Chapter 2", scanlator = null,
                 read = false, bookmark = false, lastPageRead = 0L, chapterNumber = 2.0,
-                sourceOrder = 2L, dateFetch = 20L, dateUpload = 20L, version = 0L, memo = kotlinx.serialization.json.JsonObject(emptyMap()),
+                sourceOrder = 2L, dateFetch = 20L, dateUpload = 20L, version = 0L,
+                memo =
+                kotlinx.serialization.json.JsonObject(emptyMap()),
             )
             // Manga 3: All chapters read (completed series)
             mangasQueries.insert(
@@ -175,14 +185,16 @@ class MangaDiscoveryStageM3Test {
             chaptersQueries.insert(
                 mangaId = 3L, url = "/m3/1", name = "Final", scanlator = null,
                 read = true, bookmark = false, lastPageRead = 30L, chapterNumber = 1.0,
-                sourceOrder = 1L, dateFetch = 10L, dateUpload = 10L, version = 0L, memo = kotlinx.serialization.json.JsonObject(emptyMap()),
+                sourceOrder = 1L, dateFetch = 10L, dateUpload = 10L, version = 0L,
+                memo =
+                kotlinx.serialization.json.JsonObject(emptyMap()),
             )
         }
         val ch1 = chapterRepo.getChapterByMangaId(1L).single()
-        val ch2_1 = chapterRepo.getChapterByMangaId(2L).first()
+        val ch2Part1 = chapterRepo.getChapterByMangaId(2L).first()
         val ch3 = chapterRepo.getChapterByMangaId(3L).single()
         historyRepo.upsertMangaHistory(MangaHistoryUpdate(ch1.id, Date(3000), 100))
-        historyRepo.upsertMangaHistory(MangaHistoryUpdate(ch2_1.id, Date(2000), 100))
+        historyRepo.upsertMangaHistory(MangaHistoryUpdate(ch2Part1.id, Date(2000), 100))
         historyRepo.upsertMangaHistory(MangaHistoryUpdate(ch3.id, Date(1000), 100))
 
         val sourceManager = mockk<MangaSourceManager>(relaxed = true) {
@@ -213,18 +225,33 @@ class MangaDiscoveryStageM3Test {
         val rows = historyRepo.getMangaHistory("").let {
             listOf(
                 tachiyomi.domain.history.manga.model.MangaHistoryWithRelations(
-                    id = 1L, chapterId = ch1.id, mangaId = 1L, title = "Blame!",
-                    chapterNumber = 1.0, readAt = Date(3000), readDuration = 100,
+                    id = 1L,
+                    chapterId = ch1.id,
+                    mangaId = 1L,
+                    title = "Blame!",
+                    chapterNumber = 1.0,
+                    readAt = Date(3000),
+                    readDuration = 100,
                     coverData = mangaRepo.getMangaById(1L).asMangaCover(),
                 ),
                 tachiyomi.domain.history.manga.model.MangaHistoryWithRelations(
-                    id = 2L, chapterId = ch2_1.id, mangaId = 2L, title = "Vagabond",
-                    chapterNumber = 1.0, readAt = Date(2000), readDuration = 100,
+                    id = 2L,
+                    chapterId = ch2Part1.id,
+                    mangaId = 2L,
+                    title = "Vagabond",
+                    chapterNumber = 1.0,
+                    readAt = Date(2000),
+                    readDuration = 100,
                     coverData = mangaRepo.getMangaById(2L).asMangaCover(),
                 ),
                 tachiyomi.domain.history.manga.model.MangaHistoryWithRelations(
-                    id = 3L, chapterId = ch3.id, mangaId = 3L, title = "Monster",
-                    chapterNumber = 1.0, readAt = Date(1000), readDuration = 100,
+                    id = 3L,
+                    chapterId = ch3.id,
+                    mangaId = 3L,
+                    title = "Monster",
+                    chapterNumber = 1.0,
+                    readAt = Date(1000),
+                    readDuration = 100,
                     coverData = mangaRepo.getMangaById(3L).asMangaCover(),
                 ),
             )

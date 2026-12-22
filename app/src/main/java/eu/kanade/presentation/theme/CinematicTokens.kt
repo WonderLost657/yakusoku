@@ -45,6 +45,7 @@ private val ManropeFont = FontFamily(
     Font(R.font.manrope_bold, FontWeight.Bold),
 )
 
+@Suppress("ktlint:standard:property-naming")
 object CinematicTokens {
 
     // =========================================================================
@@ -107,6 +108,7 @@ object CinematicTokens {
     val CanvasDeepDark = Canvas
     val SurfaceContainerLowest = Canvas
     val SurfaceContainerLow = Surface
+
     // Existing surface aliases stay stable. New v2 surfaces are additive.
     val SurfaceContainerHigh = ElevatedSurface
     val SurfaceContainerHighest = Color(0xFF282A2E)

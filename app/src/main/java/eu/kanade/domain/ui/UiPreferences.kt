@@ -49,7 +49,10 @@ class UiPreferences(
 
     fun cinematicAccent() = preferenceStore.getEnum("pref_cinematic_accent", CinematicAccent.CHAMPAGNE_GOLD)
 
-    fun cinematicSurfaceStyle() = preferenceStore.getEnum("pref_cinematic_surface_style", CinematicSurfaceStyle.OBSIDIAN_NOIR)
+    fun cinematicSurfaceStyle() = preferenceStore.getEnum(
+        "pref_cinematic_surface_style",
+        CinematicSurfaceStyle.OBSIDIAN_NOIR,
+    )
 
     fun cinematicCornerStyle() = preferenceStore.getEnum("pref_cinematic_corner_style", CinematicCornerStyle.SOFT)
 

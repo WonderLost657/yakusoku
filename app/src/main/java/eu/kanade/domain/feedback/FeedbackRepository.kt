@@ -15,11 +15,15 @@ class FeedbackRepository(
     private val now: () -> Long = System::currentTimeMillis,
     private val onFeedbackToggled: ((target: FeedbackTarget, previous: Reaction, updated: Reaction) -> Unit)? = null,
 ) {
-    private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+    private val json = Json {
+        ignoreUnknownKeys = true
+        encodeDefaults = true
+    }
     val deviceId: String = preferences.getString("feedback_device_id").let { pref ->
         pref.get().ifBlank { UUID.randomUUID().toString().also(pref::set) }
     }
-    private val mutableState = MutableStateFlow(FeedbackState(account = DEFAULT_ACCOUNT, document = read(DEFAULT_ACCOUNT)))
+    private val mutableState =
+        MutableStateFlow(FeedbackState(account = DEFAULT_ACCOUNT, document = read(DEFAULT_ACCOUNT)))
     val state: StateFlow<FeedbackState> = mutableState.asStateFlow()
     private fun read(account: String): FeedbackDocument {
         val raw = preferences.getString("feedback_v1_$account").get().ifBlank {
@@ -39,15 +43,22 @@ class FeedbackRepository(
         preferences.getString("feedback_v1_$account").set(json.encodeToString(doc))
         if (state.value.account == account) mutableState.value = FeedbackState(account, doc)
     }
+
     @Synchronized fun selectAccount(account: String?) {
         val key = account ?: DEFAULT_ACCOUNT
         if (key == state.value.account) return
         mutableState.value = FeedbackState(key, read(key))
     }
+
     @Synchronized fun replaceDocument(document: FeedbackDocument, account: String = state.value.account) {
         persist(account, document)
     }
-    @Synchronized fun toggle(target: FeedbackTarget, selected: Reaction, expectedAccount: String = state.value.account) {
+
+    @Synchronized fun toggle(
+        target: FeedbackTarget,
+        selected: Reaction,
+        expectedAccount: String = state.value.account,
+    ) {
         require(target.isValid()) { "Feedback requires a verified or fully scoped content identity" }
         if (state.value.account != expectedAccount) return
         val doc = state.value.document
@@ -58,12 +69,16 @@ class FeedbackRepository(
         persist(expectedAccount, doc.copy(clock = version, records = doc.records + (target.key to record)))
         onFeedbackToggled?.invoke(target, previous, reaction)
     }
+
     @Synchronized fun saveSnapshot(account: String, snapshot: TasteSnapshot) {
         if (state.value.account != account) return
         val doc = state.value.document
         if (doc.snapshot?.copy(version = 0) == snapshot.copy(version = 0)) return
         val version = maxOf(doc.clock, now()) + 1
-        persist(account, doc.copy(clock = version, snapshot = snapshot.copy(version = version), snapshotPending = false))
+        persist(
+            account,
+            doc.copy(clock = version, snapshot = snapshot.copy(version = version), snapshotPending = false),
+        )
     }
     companion object {
         const val DEFAULT_ACCOUNT = "local"

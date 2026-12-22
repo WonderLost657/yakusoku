@@ -161,7 +161,10 @@ class YouHubAndHistoryTest {
             compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(label))
             compose.onNodeWithText(label).performClick()
             compose.runOnIdle {
-                assertTrue("Expected $label to open ${expectedScreen.simpleName}, got ${navigator.lastItem}", expectedScreen.isInstance(navigator.lastItem))
+                assertTrue(
+                    "Expected $label to open ${expectedScreen.simpleName}, got ${navigator.lastItem}",
+                    expectedScreen.isInstance(navigator.lastItem),
+                )
                 navigator.pop()
             }
         }

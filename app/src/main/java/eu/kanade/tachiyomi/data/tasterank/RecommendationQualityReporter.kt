@@ -110,8 +110,10 @@ class RecommendationQualityReporter(
         return Report(
             generatedAtUtcMs = nowUtcMs(),
             exposureEventsRead = impressionEvents.size,
-            outcomeEventsRead = selectedEvents.size + dismissedEvents.size +
-                playbackStartedEvents.size + completedEvents.size,
+            outcomeEventsRead = selectedEvents.size +
+                dismissedEvents.size +
+                playbackStartedEvents.size +
+                completedEvents.size,
             snapshots = snapshots,
         )
     }

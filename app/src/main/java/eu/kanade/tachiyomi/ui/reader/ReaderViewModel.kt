@@ -307,7 +307,12 @@ class ReaderViewModel @JvmOverloads constructor(
         activeChapterLoadJob?.cancel()
         val generation = chapterLoadGeneration.incrementAndGet()
         activeChapterLoadJob = viewModelScope.launchIO {
-            mutableState.update { it.copy(isLoadingInitialChapter = state.value.viewerChapters == null, chapterError = null) }
+            mutableState.update {
+                it.copy(
+                    isLoadingInitialChapter = state.value.viewerChapters == null,
+                    chapterError = null,
+                )
+            }
             try {
                 sourceManager.isInitialized.first { it }
                 val activeLoader = loader ?: ChapterLoader(
@@ -948,7 +953,16 @@ class ReaderViewModel @JvmOverloads constructor(
         val kind = when {
             isStub -> ReaderChapterError.Kind.UNAVAILABLE_SOURCE
             error is FileNotFoundException ||
-                (isLocal && (message.contains("not found", ignoreCase = true) || message.contains("no such", ignoreCase = true))) ->
+                (
+                    isLocal &&
+                        (
+                            message.contains("not found", ignoreCase = true) ||
+                                message.contains(
+                                    "no such",
+                                    ignoreCase = true,
+                                )
+                            )
+                    ) ->
                 ReaderChapterError.Kind.MISSING_LOCAL_FILE
             error is ZipException ||
                 error is EOFException ||
@@ -956,12 +970,13 @@ class ReaderViewModel @JvmOverloads constructor(
                 message.contains("invalid", ignoreCase = true) ||
                 message.contains("archive", ignoreCase = true) ->
                 ReaderChapterError.Kind.INVALID_OR_CORRUPT_CONTENT
-            !isLocal && (
-                error is UnknownHostException ||
-                    error is ConnectException ||
-                    error is SocketTimeoutException ||
-                    error is IOException
-                ) ->
+            !isLocal &&
+                (
+                    error is UnknownHostException ||
+                        error is ConnectException ||
+                        error is SocketTimeoutException ||
+                        error is IOException
+                    ) ->
                 ReaderChapterError.Kind.OFFLINE_OR_NETWORK
             message.contains("empty", ignoreCase = true) || message.contains("no pages", ignoreCase = true) ->
                 ReaderChapterError.Kind.EMPTY_PAGES

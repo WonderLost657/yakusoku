@@ -401,8 +401,9 @@ class ProfileTransferManager(
                     .associateBy { it.url }
                 val episodeIdByUrl = existingEpisodes.mapValues { it.value._id }.toMutableMap()
                 for (ep in item.episodes) {
-                    val epMemo = ep.memoJson?.let { runCatching { memoJson.decodeFromString<JsonObject>(it) }.getOrNull() }
-                        ?: JsonObject(emptyMap())
+                    val epMemo =
+                        ep.memoJson?.let { runCatching { memoJson.decodeFromString<JsonObject>(it) }.getOrNull() }
+                            ?: JsonObject(emptyMap())
                     val current = existingEpisodes[ep.url]
                     if (current == null) {
                         episodesQueries.insert(
@@ -587,7 +588,9 @@ class ProfileTransferManager(
                     }
                 }
 
-                val existingExcluded = excluded_scanlatorsQueries.getExcludedScanlatorsByMangaId(mangaId).executeAsList()
+                val existingExcluded = excluded_scanlatorsQueries.getExcludedScanlatorsByMangaId(
+                    mangaId,
+                ).executeAsList()
                 item.excludedScanlators.filter { it !in existingExcluded }.forEach { scanlator ->
                     excluded_scanlatorsQueries.insert(mangaId, scanlator)
                 }
@@ -596,8 +599,9 @@ class ProfileTransferManager(
                     .associateBy { it.url }
                 val chapterIdByUrl = existingChapters.mapValues { it.value._id }.toMutableMap()
                 for (ch in item.chapters) {
-                    val chMemo = ch.memoJson?.let { runCatching { memoJson.decodeFromString<JsonObject>(it) }.getOrNull() }
-                        ?: JsonObject(emptyMap())
+                    val chMemo =
+                        ch.memoJson?.let { runCatching { memoJson.decodeFromString<JsonObject>(it) }.getOrNull() }
+                            ?: JsonObject(emptyMap())
                     val current = existingChapters[ch.url]
                     if (current == null) {
                         chaptersQueries.insert(
@@ -765,7 +769,9 @@ class ProfileTransferManager(
             }
             for (rawEvent in state.readingObservationsJson) {
                 runCatching {
-                    val event = memoJson.decodeFromString<tachiyomi.domain.behavioursense.model.ReadingObservation>(rawEvent)
+                    val event = memoJson.decodeFromString<tachiyomi.domain.behavioursense.model.ReadingObservation>(
+                        rawEvent,
+                    )
                     ytie_readingQueries.recordReading(event.key, event.time, event.work, rawEvent)
                 }
             }

@@ -176,7 +176,12 @@ class RecommendationQualityEvaluatorTest {
                 exposure(RecommendationQualityEvaluator.UNATTRIBUTED_REQUEST, "A", 0),
             ),
             outcomes = listOf(
-                outcome("A", RecommendationOutcomeKind.SELECTED, 2_000, RecommendationQualityEvaluator.UNATTRIBUTED_REQUEST),
+                outcome(
+                    "A",
+                    RecommendationOutcomeKind.SELECTED,
+                    2_000,
+                    RecommendationQualityEvaluator.UNATTRIBUTED_REQUEST,
+                ),
             ),
         ).single()
 

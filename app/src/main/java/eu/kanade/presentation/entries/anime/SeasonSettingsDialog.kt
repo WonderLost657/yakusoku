@@ -70,7 +70,6 @@ fun SeasonSettingsDialog(
         )
     }
 
-
     TabbedDialog(
         onDismissRequest = onDismissRequest,
         tabTitles = persistentListOf(

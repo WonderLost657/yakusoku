@@ -194,7 +194,15 @@ fun MangaSearchFilterSheet(
                                 selected = draftFilters.genre.equals(genre, ignoreCase = true),
                                 onClick = {
                                     draftFilters = draftFilters.copy(
-                                        genre = if (draftFilters.genre.equals(genre, ignoreCase = true)) null else genre,
+                                        genre = if (draftFilters.genre.equals(
+                                                genre,
+                                                ignoreCase = true,
+                                            )
+                                        ) {
+                                            null
+                                        } else {
+                                            genre
+                                        },
                                     )
                                 },
                                 label = genre,

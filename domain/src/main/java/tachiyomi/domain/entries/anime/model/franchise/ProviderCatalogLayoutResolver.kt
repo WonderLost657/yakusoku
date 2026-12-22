@@ -34,7 +34,7 @@ import kotlin.math.abs
 object ProviderCatalogLayoutResolver {
 
     private val MULTI_SEASON_REGEX = Regex(
-        """(?i)(?:Seasons?|S)\s*(\d+)\s*(?:-|–|&|and|\+)\s*(\d+)"""
+        """(?i)(?:Seasons?|S)\s*(\d+)\s*(?:-|–|&|and|\+)\s*(\d+)""",
     )
 
     /**
@@ -77,12 +77,24 @@ object ProviderCatalogLayoutResolver {
         val graphIds = (franchiseGraph.canonSeasons + franchiseGraph.relatedMedia).map { it.anilistId }.toSet()
         if (catalogEntry.matchedAnilistIds.any { it !in graphIds } ||
             !FranchiseIdentity.sameFranchiseTitle(
-                catalogEntry.title, listOfNotNull(targetNode.title, targetNode.englishTitle, targetNode.romajiTitle, targetNode.nativeTitle) + targetNode.synonyms,
-            )) {
+                catalogEntry.title,
+                listOfNotNull(
+                    targetNode.title,
+                    targetNode.englishTitle,
+                    targetNode.romajiTitle,
+                    targetNode.nativeTitle,
+                ) +
+                    targetNode.synonyms,
+            )
+        ) {
             return ProviderCatalogLayout(
-                layout = null, confidence = LayoutConfidence.UNRESOLVED,
-                targetAnilistId = targetAnilistId, providerEntryId = catalogEntry.entryId,
-                conflictingInterpretations = listOf("Provider catalog identity does not belong to the target franchise"),
+                layout = null,
+                confidence = LayoutConfidence.UNRESOLVED,
+                targetAnilistId = targetAnilistId,
+                providerEntryId = catalogEntry.entryId,
+                conflictingInterpretations = listOf(
+                    "Provider catalog identity does not belong to the target franchise",
+                ),
             )
         }
 
@@ -96,7 +108,14 @@ object ProviderCatalogLayoutResolver {
         val sequentialEpisodes = providerEpisodes.filter { !it.isSpecial && it.episodeNumber > 0.0 }
         val minEp = sequentialEpisodes.minOfOrNull { it.episodeNumber } ?: catalogEntry.episodeRangeStart ?: 1.0
         val maxEp = sequentialEpisodes.maxOfOrNull { it.episodeNumber } ?: catalogEntry.episodeRangeEnd ?: 1.0
-        val totalProviderEps = if (sequentialEpisodes.isNotEmpty()) sequentialEpisodes.size else (catalogEntry.totalEpisodes ?: 0)
+        val totalProviderEps = if (sequentialEpisodes.isNotEmpty()) {
+            sequentialEpisodes.size
+        } else {
+            (
+                catalogEntry.totalEpisodes
+                    ?: 0
+                )
+        }
 
         // Title parsing
         val entryParsed = FranchiseOffsetCalculator.parseSeasonPart(catalogEntry.title)
@@ -108,8 +127,16 @@ object ProviderCatalogLayoutResolver {
 
             if (catalogEntry.matchedAnilistIds.size > 1) {
                 // Multi-season merged entry
-                supportingEvidence.add("Catalog contains multiple matched AniList seasons: ${catalogEntry.matchedAnilistIds}")
-                val mergedOffset = calculateMergedSeasonOffset(targetAnilistId, catalogEntry.matchedAnilistIds, franchiseGraph, offsetTable)
+                supportingEvidence.add(
+                    "Catalog contains multiple matched AniList seasons: ${catalogEntry.matchedAnilistIds}",
+                )
+                val mergedOffset =
+                    calculateMergedSeasonOffset(
+                        targetAnilistId,
+                        catalogEntry.matchedAnilistIds,
+                        franchiseGraph,
+                        offsetTable,
+                    )
                 return ProviderCatalogLayout(
                     layout = CatalogLayout.MERGED_SEASON,
                     confidence = LayoutConfidence.HIGH_CONFIDENCE,
@@ -142,7 +169,9 @@ object ProviderCatalogLayoutResolver {
         if (multiSeasonMatch != null) {
             val startSeason = multiSeasonMatch.groupValues[1].toIntOrNull() ?: 1
             val endSeason = multiSeasonMatch.groupValues[2].toIntOrNull() ?: startSeason
-            supportingEvidence.add("Catalog title explicitly covers seasons $startSeason to $endSeason: '${catalogEntry.title}'")
+            supportingEvidence.add(
+                "Catalog title explicitly covers seasons $startSeason to $endSeason: '${catalogEntry.title}'",
+            )
 
             val targetSeason = targetOffsets?.seasonNumber ?: targetParsed.seasonNumber ?: 1
             if (targetSeason in startSeason..endSeason) {
@@ -188,7 +217,9 @@ object ProviderCatalogLayoutResolver {
             supportingEvidence.add("Catalog entry explicitly designated as franchise root")
 
             if (franchiseGraph.integrity != GraphIntegrity.VALID) {
-                conflictingInterpretations.add("Franchise graph integrity is ${franchiseGraph.integrity}; cannot calculate absolute root offsets safely")
+                conflictingInterpretations.add(
+                    "Franchise graph integrity is ${franchiseGraph.integrity}; cannot calculate absolute root offsets safely",
+                )
                 return ProviderCatalogLayout(
                     layout = CatalogLayout.ABSOLUTE_ROOT,
                     confidence = LayoutConfidence.UNRESOLVED,
@@ -201,7 +232,9 @@ object ProviderCatalogLayoutResolver {
             }
 
             if (!isAbsoluteVerified || absoluteOffset == null) {
-                missingEvidence.add("Absolute franchise offset unverified: preceding canon installments have unknown episode counts")
+                missingEvidence.add(
+                    "Absolute franchise offset unverified: preceding canon installments have unknown episode counts",
+                )
                 return ProviderCatalogLayout(
                     layout = CatalogLayout.ABSOLUTE_ROOT,
                     confidence = LayoutConfidence.UNRESOLVED,
@@ -213,7 +246,9 @@ object ProviderCatalogLayoutResolver {
                 )
             }
 
-            supportingEvidence.add("Franchise graph is VALID and all preceding canon counts verified; absolute offset = $absoluteOffset")
+            supportingEvidence.add(
+                "Franchise graph is VALID and all preceding canon counts verified; absolute offset = $absoluteOffset",
+            )
             return ProviderCatalogLayout(
                 layout = CatalogLayout.ABSOLUTE_ROOT,
                 confidence = LayoutConfidence.HIGH_CONFIDENCE,
@@ -239,7 +274,9 @@ object ProviderCatalogLayoutResolver {
             if (hasPartInEntry && minEp <= 1.0) {
                 // Provider specifically has Part 2 as a separate entry, and numbers it 1..12!
                 // That is EXACT_PART for Part 2! (Independent of Part 1 offset)
-                supportingEvidence.add("Provider entry is specific to Part $partNum and numbers from 1..$totalProviderEps (EXACT_PART)")
+                supportingEvidence.add(
+                    "Provider entry is specific to Part $partNum and numbers from 1..$totalProviderEps (EXACT_PART)",
+                )
                 return ProviderCatalogLayout(
                     layout = CatalogLayout.EXACT_PART,
                     confidence = LayoutConfidence.HIGH_CONFIDENCE,
@@ -255,7 +292,9 @@ object ProviderCatalogLayoutResolver {
 
             // Continuous part or whole season coverage requires a verified, non-null courOffset
             if (!isCourOffsetVerified || courOffset == null) {
-                missingEvidence.add("Preceding split-cour episode counts are unverified; cannot determine cour offset for Part $partNum")
+                missingEvidence.add(
+                    "Preceding split-cour episode counts are unverified; cannot determine cour offset for Part $partNum",
+                )
                 return ProviderCatalogLayout(
                     layout = CatalogLayout.CONTINUOUS_PART,
                     confidence = LayoutConfidence.UNRESOLVED,
@@ -272,7 +311,9 @@ object ProviderCatalogLayoutResolver {
 
             // Subcase A: Entry is titled Part 2, but episode numbers start at (courOffset + 1) e.g. 13..24
             if (minEp > courOffset && maxEp >= minEp) {
-                supportingEvidence.add("Catalog episode numbers start at $minEp (> courOffset $courOffset) matching continuous part numbering")
+                supportingEvidence.add(
+                    "Catalog episode numbers start at $minEp (> courOffset $courOffset) matching continuous part numbering",
+                )
                 return ProviderCatalogLayout(
                     layout = CatalogLayout.CONTINUOUS_PART,
                     confidence = LayoutConfidence.HIGH_CONFIDENCE,
@@ -290,10 +331,16 @@ object ProviderCatalogLayoutResolver {
             val declaredTotal = catalogEntry.totalEpisodes ?: totalProviderEps
             val entryIsWholeSeason = (entryParsed.seasonNumber != null && entryParsed.partNumber == null) ||
                 catalogEntry.title.contains("Season ${targetParsed.seasonNumber}", ignoreCase = true) ||
-                (catalogEntry.seasonNumber != null && catalogEntry.seasonNumber == targetParsed.seasonNumber && catalogEntry.partNumber == null)
+                (
+                    catalogEntry.seasonNumber != null &&
+                        catalogEntry.seasonNumber == targetParsed.seasonNumber &&
+                        catalogEntry.partNumber == null
+                    )
 
             if (entryIsWholeSeason && (declaredTotal > courOffset || totalProviderEps > courOffset)) {
-                supportingEvidence.add("Catalog covers full split-cour season with declared/actual episodes (total $declaredTotal); continuous part applied for Part $partNum")
+                supportingEvidence.add(
+                    "Catalog covers full split-cour season with declared/actual episodes (total $declaredTotal); continuous part applied for Part $partNum",
+                )
                 return ProviderCatalogLayout(
                     layout = CatalogLayout.CONTINUOUS_PART,
                     confidence = LayoutConfidence.HIGH_CONFIDENCE,
@@ -332,19 +379,35 @@ object ProviderCatalogLayoutResolver {
         }
 
         val targetEpCount = targetNode.episodes
-        val countMatchesTarget = targetEpCount != null && (totalProviderEps == targetEpCount || abs(totalProviderEps - targetEpCount) <= 1)
+        val countMatchesTarget =
+            targetEpCount != null && (totalProviderEps == targetEpCount || abs(totalProviderEps - targetEpCount) <= 1)
 
         if (isTargetSeasonMatch && isTargetPartMatch && (minEp <= 1.0 || totalProviderEps == targetEpCount)) {
-            val targetAliases = listOfNotNull(targetNode.title, targetNode.englishTitle, targetNode.romajiTitle, targetNode.nativeTitle) + targetNode.synonyms
-            val hasExplicitSeasonTitle = entryParsed.seasonNumber != null || entryParsed.partNumber != null ||
-                catalogEntry.seasonNumber != null || catalogEntry.partNumber != null ||
+            val targetAliases =
+                listOfNotNull(
+                    targetNode.title,
+                    targetNode.englishTitle,
+                    targetNode.romajiTitle,
+                    targetNode.nativeTitle,
+                ) +
+                    targetNode.synonyms
+            val hasExplicitSeasonTitle = entryParsed.seasonNumber != null ||
+                entryParsed.partNumber != null ||
+                catalogEntry.seasonNumber != null ||
+                catalogEntry.partNumber != null ||
                 FranchiseIdentity.matchesTitle(catalogEntry.title, targetAliases)
 
             if (hasExplicitSeasonTitle || countMatchesTarget) {
                 supportingEvidence.add("Catalog matches target season/part with 1-based episode indexing (EXACT_PART)")
                 return ProviderCatalogLayout(
                     layout = CatalogLayout.EXACT_PART,
-                    confidence = if (hasExplicitSeasonTitle && countMatchesTarget) LayoutConfidence.HIGH_CONFIDENCE else LayoutConfidence.MEDIUM_CONFIDENCE,
+                    confidence = if (hasExplicitSeasonTitle &&
+                        countMatchesTarget
+                    ) {
+                        LayoutConfidence.HIGH_CONFIDENCE
+                    } else {
+                        LayoutConfidence.MEDIUM_CONFIDENCE
+                    },
                     appliedCourOffset = 0,
                     appliedAbsoluteOffset = absoluteOffset,
                     appliedMergedSeasonOffset = 0,
@@ -359,8 +422,12 @@ object ProviderCatalogLayoutResolver {
         // Ambiguous Catalog Detection (§4.2 & §9.2)
         // If the catalog just has episodes 1..24 without qualifying title or metadata,
         // it cannot be assumed to be CONTINUOUS_PART, MERGED_SEASON, or ABSOLUTE_ROOT!
-        conflictingInterpretations.add("Catalog has $totalProviderEps episodes (range $minEp..$maxEp) with no qualifying season/part indicators")
-        conflictingInterpretations.add("Could represent a single season, 2 cours, 2 merged seasons, or a partial franchise sequence")
+        conflictingInterpretations.add(
+            "Catalog has $totalProviderEps episodes (range $minEp..$maxEp) with no qualifying season/part indicators",
+        )
+        conflictingInterpretations.add(
+            "Could represent a single season, 2 cours, 2 merged seasons, or a partial franchise sequence",
+        )
 
         return ProviderCatalogLayout(
             layout = null,
@@ -368,7 +435,9 @@ object ProviderCatalogLayoutResolver {
             targetAnilistId = targetAnilistId,
             providerEntryId = catalogEntry.entryId,
             conflictingInterpretations = conflictingInterpretations,
-            missingEvidence = listOf("Missing explicit season/part designator or confirmed provider-to-installment mapping"),
+            missingEvidence = listOf(
+                "Missing explicit season/part designator or confirmed provider-to-installment mapping",
+            ),
             isOffsetVerified = false,
         )
     }
@@ -389,7 +458,11 @@ object ProviderCatalogLayoutResolver {
             val count = node?.episodes
             val offsetMeta = offsetTable.getOffsets(precedingId)
 
-            if (count != null && count > 0 && offsetMeta?.countProvenance != EpisodeCountProvenance.UNKNOWN && offsetMeta?.countProvenance != EpisodeCountProvenance.CONFLICTING) {
+            if (count != null &&
+                count > 0 &&
+                offsetMeta?.countProvenance != EpisodeCountProvenance.UNKNOWN &&
+                offsetMeta?.countProvenance != EpisodeCountProvenance.CONFLICTING
+            ) {
                 runningMergedOffset += count
             } else {
                 return null // Preceding season episode count is unknown or conflicting

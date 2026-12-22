@@ -82,7 +82,11 @@ fun EditTextPreferenceWidget(
                     Text(text = title, style = CinematicTokens.SectionHeadingStyle, color = CinematicTokens.TextPrimary)
                     if (dialogSubtitle != null) {
                         Spacer(Modifier.height(6.dp))
-                        Text(text = dialogSubtitle, style = CinematicTokens.BodyMediumStyle, color = CinematicTokens.TextSecondary)
+                        Text(
+                            text = dialogSubtitle,
+                            style = CinematicTokens.BodyMediumStyle,
+                            color = CinematicTokens.TextSecondary,
+                        )
                     }
                     Spacer(Modifier.height(14.dp))
                     OutlinedTextField(
@@ -92,10 +96,18 @@ fun EditTextPreferenceWidget(
                         shape = CinematicTokens.ShapeGroupedSurface,
                         trailingIcon = {
                             if ((textFieldValue.text.isBlank() && !canBeBlank) || !validate(textFieldValue.text)) {
-                                Icon(imageVector = Icons.Filled.Error, contentDescription = null, tint = CinematicTokens.Error)
+                                Icon(
+                                    imageVector = Icons.Filled.Error,
+                                    contentDescription = null,
+                                    tint = CinematicTokens.Error,
+                                )
                             } else {
                                 IconButton(onClick = { textFieldValue = TextFieldValue("") }) {
-                                    Icon(imageVector = Icons.Filled.Cancel, contentDescription = "Clear", tint = CinematicTokens.TextSecondary)
+                                    Icon(
+                                        imageVector = Icons.Filled.Cancel,
+                                        contentDescription = "Clear",
+                                        tint = CinematicTokens.TextSecondary,
+                                    )
                                 }
                             }
                         },

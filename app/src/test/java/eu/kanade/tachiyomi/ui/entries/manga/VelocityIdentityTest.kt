@@ -11,12 +11,18 @@ class VelocityIdentityTest {
         val aliases = listOf("Hoshi")
         // Reflection keeps desktop-only MXBean types off the Android compile classpath.
         val api = runCatching { Class.forName("com.sun.management.ThreadMXBean") }.getOrNull()
-        val bean = runCatching { Class.forName("java.lang.management.ManagementFactory")
-            .getMethod("getThreadMXBean").invoke(null) }.getOrNull()
-        runCatching { api?.getMethod("setThreadAllocatedMemoryEnabled", Boolean::class.javaPrimitiveType)?.invoke(bean, true) }
+        val bean = runCatching {
+            Class.forName("java.lang.management.ManagementFactory")
+                .getMethod("getThreadMXBean").invoke(null)
+        }.getOrNull()
+        runCatching {
+            api?.getMethod("setThreadAllocatedMemoryEnabled", Boolean::class.javaPrimitiveType)?.invoke(bean, true)
+        }
         val thread = Thread.currentThread().id
-        fun allocated() = runCatching { api?.getMethod("getThreadAllocatedBytes", Long::class.javaPrimitiveType)
-            ?.invoke(bean, thread) as? Long ?: 0L }.getOrDefault(0L)
+        fun allocated() = runCatching {
+            api?.getMethod("getThreadAllocatedBytes", Long::class.javaPrimitiveType)
+                ?.invoke(bean, thread) as? Long ?: 0L
+        }.getOrDefault(0L)
         for (size in listOf(10, 50, 200, 500)) {
             val candidates = List(size) { i ->
                 SManga.create().apply {

@@ -43,7 +43,8 @@ class YtieTimelineAndFeatureTest {
         valid.copy(canonicalAnimeKey = "https://stream.example.com/token=abc").validate().isFailure shouldBe true
         valid.copy(episodeKey = "Bearer secret-token").validate().isFailure shouldBe true
         valid.copy(occurredAtUtcMs = -1L).validate().isFailure shouldBe true
-        valid.copy(payload = YtieEventPayload.Playback(stage = "started", speed = 0f)).validate().isFailure shouldBe true
+        valid.copy(payload = YtieEventPayload.Playback(stage = "started", speed = 0f)).validate().isFailure shouldBe
+            true
     }
 
     @Test
@@ -188,8 +189,22 @@ class YtieTimelineAndFeatureTest {
 
     @Test
     fun `different playback editions produce distinct edition keys and timelines`() {
-        val sub = PlaybackEdition(sourceId = 17L, hosterName = "Mega", variantLabel = "1080p", resolutionHeight = 1080, streamLanguage = "JapaneseSub")
-        val dub = PlaybackEdition(sourceId = 17L, hosterName = "Mega", variantLabel = "1080p", resolutionHeight = 1080, streamLanguage = "EnglishDub")
+        val sub =
+            PlaybackEdition(
+                sourceId = 17L,
+                hosterName = "Mega",
+                variantLabel = "1080p",
+                resolutionHeight = 1080,
+                streamLanguage = "JapaneseSub",
+            )
+        val dub =
+            PlaybackEdition(
+                sourceId = 17L,
+                hosterName = "Mega",
+                variantLabel = "1080p",
+                resolutionHeight = 1080,
+                streamLanguage = "EnglishDub",
+            )
         (sub.editionKey != dub.editionKey) shouldBe true
     }
 
@@ -247,18 +262,43 @@ class YtieTimelineAndFeatureTest {
         )
 
         var timeline = EpisodeTimelineReconstructor.mergeIntoTimeline(
-            null, "anilist:99", 99L, "ep:1", 1L, "ed:1", 17L, errorSession,
+            null,
+            "anilist:99",
+            99L,
+            "ep:1",
+            1L,
+            "ed:1",
+            17L,
+            errorSession,
         )
         timeline = EpisodeTimelineReconstructor.mergeIntoTimeline(
-            timeline, "anilist:99", 99L, "ep:1", 1L, "ed:1", 17L, completedSession,
+            timeline,
+            "anilist:99",
+            99L,
+            "ep:1",
+            1L,
+            "ed:1",
+            17L,
+            completedSession,
         )
         timeline = EpisodeTimelineReconstructor.mergeIntoTimeline(
-            timeline, "anilist:99", 99L, "ep:1", 1L, "ed:1", 17L, rewatchSession,
+            timeline,
+            "anilist:99",
+            99L,
+            "ep:1",
+            1L,
+            "ed:1",
+            17L,
+            rewatchSession,
         )
 
         timeline.rewatchCount shouldBe 1 // Only p3 after completion counts as rewatch; p2 was error restart!
 
-        val epFeatures = extractor.extractEpisodeFeatures("ep:1", listOf(timeline), listOf(errorSession, completedSession, rewatchSession))
+        val epFeatures = extractor.extractEpisodeFeatures(
+            "ep:1",
+            listOf(timeline),
+            listOf(errorSession, completedSession, rewatchSession),
+        )
         epFeatures.errorRestartCount shouldBe 1
         epFeatures.rewatchCount shouldBe 1
         epFeatures.completed shouldBe true
@@ -269,7 +309,15 @@ class YtieTimelineAndFeatureTest {
             canonicalAnimeKey = "anilist:99",
             aggregate = null,
             events = emptyList(),
-            sessions = listOf(errorSession.copy(startedAtUtcMs = now - 40L * 86_400_000L, endedAtUtcMs = now - 40L * 86_400_000L, errorCategory = TechnicalErrorCategory.NONE, completionState = "PARTIAL")),
+            sessions = listOf(
+                errorSession.copy(
+                    startedAtUtcMs = now - 40L * 86_400_000L,
+                    endedAtUtcMs =
+                    now - 40L * 86_400_000L,
+                    errorCategory = TechnicalErrorCategory.NONE,
+                    completionState = "PARTIAL",
+                ),
+            ),
             timelines = listOf(timeline.copy(completed = false)),
             explicitTrackerStatus = null,
             totalKnownEpisodes = 12,

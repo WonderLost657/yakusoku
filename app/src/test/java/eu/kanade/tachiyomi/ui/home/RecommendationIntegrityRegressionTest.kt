@@ -85,18 +85,54 @@ class RecommendationIntegrityRegressionTest {
 
         // Action User feedback
         val actionFeedback = listOf(
-            FeedbackRecord("anime|anilist:101", FeedbackTarget.anime(testAnime(101, "Demon Slayer", listOf("Action", "Fantasy")))!!, Reaction.LIKE, 1L, "devA"),
-            FeedbackRecord("anime|anilist:102", FeedbackTarget.anime(testAnime(102, "Jujutsu Kaisen", listOf("Action", "Supernatural")))!!, Reaction.LIKE, 2L, "devA"),
+            FeedbackRecord(
+                "anime|anilist:101",
+                FeedbackTarget.anime(testAnime(101, "Demon Slayer", listOf("Action", "Fantasy")))!!,
+                Reaction.LIKE,
+                1L,
+                "devA",
+            ),
+            FeedbackRecord(
+                "anime|anilist:102",
+                FeedbackTarget.anime(testAnime(102, "Jujutsu Kaisen", listOf("Action", "Supernatural")))!!,
+                Reaction.LIKE,
+                2L,
+                "devA",
+            ),
         )
 
         // Sports User feedback
         val sportsFeedback = listOf(
-            FeedbackRecord("anime|anilist:201", FeedbackTarget.anime(testAnime(201, "Slam Dunk", listOf("Sports", "School")))!!, Reaction.LIKE, 1L, "devB"),
-            FeedbackRecord("anime|anilist:202", FeedbackTarget.anime(testAnime(202, "Kuroko", listOf("Sports", "Comedy")))!!, Reaction.LIKE, 2L, "devB"),
+            FeedbackRecord(
+                "anime|anilist:201",
+                FeedbackTarget.anime(testAnime(201, "Slam Dunk", listOf("Sports", "School")))!!,
+                Reaction.LIKE,
+                1L,
+                "devB",
+            ),
+            FeedbackRecord(
+                "anime|anilist:202",
+                FeedbackTarget.anime(testAnime(202, "Kuroko", listOf("Sports", "Comedy")))!!,
+                Reaction.LIKE,
+                2L,
+                "devB",
+            ),
         )
 
-        val actionRecs = engine.computeRecommendations(candidates, emptyList(), emptyList(), emptyMap(), feedback = actionFeedback)
-        val sportsRecs = engine.computeRecommendations(candidates, emptyList(), emptyList(), emptyMap(), feedback = sportsFeedback)
+        val actionRecs = engine.computeRecommendations(
+            candidates,
+            emptyList(),
+            emptyList(),
+            emptyMap(),
+            feedback = actionFeedback,
+        )
+        val sportsRecs = engine.computeRecommendations(
+            candidates,
+            emptyList(),
+            emptyList(),
+            emptyMap(),
+            feedback = sportsFeedback,
+        )
 
         assertTrue(actionRecs.isPersonalized)
         assertTrue(sportsRecs.isPersonalized)
@@ -126,19 +162,42 @@ class RecommendationIntegrityRegressionTest {
 
         // Step 1: LIKED state
         val likedRecord = FeedbackRecord(target.key, target, Reaction.LIKE, 1L, "device-1")
-        val likedResult = engine.computeRecommendations(pool, emptyList(), emptyList(), emptyMap(), feedback = listOf(likedRecord))
+        val likedResult = engine.computeRecommendations(
+            pool,
+            emptyList(),
+            emptyList(),
+            emptyMap(),
+            feedback = listOf(likedRecord),
+        )
         assertTrue(likedResult.items.any { it.id == "item_100" }, "Liked item must be eligible")
 
         // Step 2: REVERSAL to DISLIKE
         val dislikedRecord = FeedbackRecord(target.key, target, Reaction.DISLIKE, 2L, "device-1")
-        val dislikedResult = engine.computeRecommendations(pool, emptyList(), emptyList(), emptyMap(), feedback = listOf(dislikedRecord))
+        val dislikedResult = engine.computeRecommendations(
+            pool,
+            emptyList(),
+            emptyList(),
+            emptyMap(),
+            feedback = listOf(dislikedRecord),
+        )
         assertFalse(dislikedResult.items.any { it.id == "item_100" }, "Disliked item must be strictly excluded")
         assertTrue(dislikedResult.items.any { it.id == "item_200" }, "Other item remains recommended")
 
         // Step 3: REVERSAL to NEUTRAL tombstone
         val neutralRecord = FeedbackRecord(target.key, target, Reaction.NEUTRAL, 3L, "device-1")
-        val neutralResult = engine.computeRecommendations(pool, emptyList(), emptyList(), emptyMap(), feedback = listOf(neutralRecord))
-        assertTrue(neutralResult.items.any { it.id == "item_100" }, "Neutralized item must be restored to eligible pool")
+        val neutralResult = engine.computeRecommendations(
+            pool,
+            emptyList(),
+            emptyList(),
+            emptyMap(),
+            feedback = listOf(neutralRecord),
+        )
+        assertTrue(
+            neutralResult.items.any {
+                it.id == "item_100"
+            },
+            "Neutralized item must be restored to eligible pool",
+        )
     }
 
     // =========================================================================
@@ -148,7 +207,13 @@ class RecommendationIntegrityRegressionTest {
     @Test
     fun `episode dislike caps negative genre weight and does not exclude parent anime candidate`() {
         val parentAnime = testAnime(154274, "Frieren: Beyond Journey's End", listOf("Adventure", "Fantasy"))
-        val candidateItem = candidate("anidb_frieren", "Frieren: Beyond Journey's End", listOf("Adventure", "Fantasy"), anilistId = 154274)
+        val candidateItem =
+            candidate(
+                "anidb_frieren",
+                "Frieren: Beyond Journey's End",
+                listOf("Adventure", "Fantasy"),
+                anilistId = 154274,
+            )
         val otherCandidate = candidate("anidb_other", "DanMachi", listOf("Action", "Fantasy"), anilistId = 20920)
         val pool = listOf(candidateItem, otherCandidate)
 
@@ -166,11 +231,25 @@ class RecommendationIntegrityRegressionTest {
         assertEquals(1.0, fantasyNeg, 0.001, "Episode negative feedback must cap at 1.0 per anime series")
 
         // 2. Candidate Frieren MUST NOT be in dislikedKeys
-        assertFalse(profile.dislikedKeys.contains("anilist:154274"), "Episode dislikes must not register parent animeKey in dislikedKeys")
+        assertFalse(
+            profile.dislikedKeys.contains("anilist:154274"),
+            "Episode dislikes must not register parent animeKey in dislikedKeys",
+        )
 
         // 3. Candidate Frieren remains eligible and recommended
-        val recResult = engine.computeRecommendations(pool, emptyList(), emptyList(), emptyMap(), feedback = episodeDislikes)
-        assertTrue(recResult.items.any { it.id == "anidb_frieren" }, "Parent anime must not be excluded when episodes are disliked")
+        val recResult = engine.computeRecommendations(
+            pool,
+            emptyList(),
+            emptyList(),
+            emptyMap(),
+            feedback = episodeDislikes,
+        )
+        assertTrue(
+            recResult.items.any {
+                it.id == "anidb_frieren"
+            },
+            "Parent anime must not be excluded when episodes are disliked",
+        )
     }
 
     @Test
@@ -233,7 +312,10 @@ class RecommendationIntegrityRegressionTest {
         assertEquals("c3", result.items[2].id)
 
         // Explanations must be grounded
-        assertTrue(result.explanations["c1"]?.contains("Top-rated") == true || result.explanations["c1"]?.contains("Popular") == true)
+        assertTrue(
+            result.explanations["c1"]?.contains("Top-rated") == true ||
+                result.explanations["c1"]?.contains("Popular") == true,
+        )
     }
 
     // =========================================================================
@@ -287,15 +369,47 @@ class RecommendationIntegrityRegressionTest {
         }
 
         val feedback = listOf(
-            FeedbackRecord("anime|anilist:1", FeedbackTarget.anime(testAnime(1, "A", listOf("Action", "Fantasy")))!!, Reaction.LIKE, 1L, "d1"),
-            FeedbackRecord("anime|anilist:2", FeedbackTarget.anime(testAnime(2, "B", listOf("Comedy")))!!, Reaction.DISLIKE, 2L, "d1"),
+            FeedbackRecord(
+                "anime|anilist:1",
+                FeedbackTarget.anime(testAnime(1, "A", listOf("Action", "Fantasy")))!!,
+                Reaction.LIKE,
+                1L,
+                "d1",
+            ),
+            FeedbackRecord(
+                "anime|anilist:2",
+                FeedbackTarget.anime(testAnime(2, "B", listOf("Comedy")))!!,
+                Reaction.DISLIKE,
+                2L,
+                "d1",
+            ),
         )
 
         // Run 10 times to verify determinism
-        val run1 = engine.computeRecommendations(candidates, emptyList(), emptyList(), emptyMap(), feedback = feedback, limit = 10)
+        val run1 = engine.computeRecommendations(
+            candidates,
+            emptyList(),
+            emptyList(),
+            emptyMap(),
+            feedback = feedback,
+            limit = 10,
+        )
         for (iter in 2..10) {
-            val runN = engine.computeRecommendations(candidates, emptyList(), emptyList(), emptyMap(), feedback = feedback, limit = 10)
-            assertEquals(run1.items.map { it.id }, runN.items.map { it.id }, "Execution $iter must be byte-identical to execution 1")
+            val runN = engine.computeRecommendations(
+                candidates,
+                emptyList(),
+                emptyList(),
+                emptyMap(),
+                feedback = feedback,
+                limit = 10,
+            )
+            assertEquals(
+                run1.items.map {
+                    it.id
+                },
+                runN.items.map { it.id },
+                "Execution $iter must be byte-identical to execution 1",
+            )
         }
 
         // Verify score boundedness for all scored candidates

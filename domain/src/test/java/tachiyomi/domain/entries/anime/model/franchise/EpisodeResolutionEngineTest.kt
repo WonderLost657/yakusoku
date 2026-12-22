@@ -302,7 +302,12 @@ class EpisodeResolutionEngineTest {
             totalEpisodes = 12,
         )
         val episodes = listOf(
-            ProviderEpisode(episodeId = "ep-special-id-99", episodeNumber = 100.0, name = "Special Ep", kitsuId = "kitsu-ep-999")
+            ProviderEpisode(
+                episodeId = "ep-special-id-99",
+                episodeNumber = 100.0,
+                name = "Special Ep",
+                kitsuId = "kitsu-ep-999",
+            ),
         )
 
         // Explicit identity mapping pointing target to this episode

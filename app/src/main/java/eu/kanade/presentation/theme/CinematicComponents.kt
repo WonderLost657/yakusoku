@@ -31,37 +31,36 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.ripple.rememberRipple
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -80,8 +79,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.SwitchColors
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextFieldColors
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextFieldColors
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -102,6 +101,11 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -109,12 +113,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.foundation.layout.defaultMinSize
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.disabled
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import coil3.compose.rememberAsyncImagePainter
 import coil3.compose.rememberConstraintsSizeResolver
 import coil3.decode.DataSource
@@ -191,7 +191,10 @@ fun CinematicSecondaryButton(
     icon: ImageVector? = null,
     enabled: Boolean = true,
     shape: Shape = CinematicTheme.shapes.medium,
-    contentPadding: PaddingValues = PaddingValues(horizontal = CinematicTokens.SpacingMedium, vertical = CinematicTokens.SpacingTiny),
+    contentPadding: PaddingValues = PaddingValues(
+        horizontal = CinematicTokens.SpacingMedium,
+        vertical = CinematicTokens.SpacingTiny,
+    ),
 ) {
     val pressSource = remember { MutableInteractionSource() }
     val colors = CinematicTheme.colors
@@ -276,7 +279,13 @@ fun CinematicIconButton(
         ) {
             androidx.compose.animation.Crossfade(
                 targetState = icon,
-                animationSpec = if (cinematicMotionEnabled()) CinematicTokens.fastTween() else androidx.compose.animation.core.snap(),
+                animationSpec =
+                if (cinematicMotionEnabled()) {
+                    CinematicTokens.fastTween()
+                } else {
+                    androidx.compose.animation.core
+                        .snap()
+                },
                 label = "controlGlyph",
             ) { shown ->
                 Icon(
@@ -303,7 +312,10 @@ fun CinematicOutlinedButton(
     icon: ImageVector? = null,
     enabled: Boolean = true,
     shape: Shape = CinematicTheme.shapes.medium,
-    contentPadding: PaddingValues = PaddingValues(horizontal = CinematicTokens.SpacingMedium, vertical = CinematicTokens.SpacingTiny),
+    contentPadding: PaddingValues = PaddingValues(
+        horizontal = CinematicTokens.SpacingMedium,
+        vertical = CinematicTokens.SpacingTiny,
+    ),
 ) {
     val pressSource = remember { MutableInteractionSource() }
     val colors = CinematicTheme.colors
@@ -322,7 +334,10 @@ fun CinematicOutlinedButton(
             if (enabled) colors.divider else colors.divider.copy(alpha = 0.5f),
         ),
         contentPadding = contentPadding,
-        modifier = modifier.cinematicPressFeedback(pressSource, enabled).sizeIn(minHeight = CinematicTokens.ControlTouchTarget),
+        modifier = modifier.cinematicPressFeedback(
+            pressSource,
+            enabled,
+        ).sizeIn(minHeight = CinematicTokens.ControlTouchTarget),
     ) {
         if (icon != null) {
             Icon(
@@ -369,7 +384,10 @@ fun CinematicTextButton(
             disabledContentColor = CinematicTokens.TextMuted,
         ),
         contentPadding = contentPadding,
-        modifier = modifier.cinematicPressFeedback(pressSource, enabled).sizeIn(minHeight = CinematicTokens.ControlTouchTarget),
+        modifier = modifier.cinematicPressFeedback(
+            pressSource,
+            enabled,
+        ).sizeIn(minHeight = CinematicTokens.ControlTouchTarget),
     ) {
         if (icon != null) {
             Icon(
@@ -620,7 +638,11 @@ fun CinematicFilterChip(
             border = borderStroke,
         ) {
             Row(
-                modifier = Modifier.defaultMinSize(minHeight = CinematicTokens.CompactChipHeight).padding(horizontal = 12.dp, vertical = 6.dp),
+                modifier = Modifier.defaultMinSize(minHeight = CinematicTokens.CompactChipHeight).padding(
+                    horizontal =
+                    12.dp,
+                    vertical = 6.dp,
+                ),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
@@ -654,7 +676,8 @@ fun CinematicFilterChip(
 /**
  * Compact Micro Tag / Status Badge.
  *
- * Used for supported anime broadcast & stream metadata badges: "NEW SOON", "PREMIERE", "SIMULCAST", "1080p", "SUB/DUB", "TV", "OVA".
+ * Used for supported anime broadcast & stream metadata badges: "NEW SOON", "PREMIERE", "SIMULCAST", "1080p", "SUB/DUB",
+ * "TV", "OVA".
  */
 @Composable
 fun CinematicTag(
@@ -929,14 +952,20 @@ fun KineticDialog(
                                 .size(40.dp)
                                 .clip(CircleShape)
                                 .background(
-                                    if (isDestructive) CinematicTokens.Error.copy(alpha = 0.15f)
-                                    else CinematicTokens.AccentGold.copy(alpha = 0.15f),
+                                    if (isDestructive) {
+                                        CinematicTokens.Error.copy(alpha = 0.15f)
+                                    } else {
+                                        CinematicTokens.AccentGold.copy(alpha = 0.15f)
+                                    },
                                 )
                                 .border(
                                     BorderStroke(
                                         1.dp,
-                                        if (isDestructive) CinematicTokens.Error.copy(alpha = 0.35f)
-                                        else CinematicTokens.AccentGold.copy(alpha = 0.35f),
+                                        if (isDestructive) {
+                                            CinematicTokens.Error.copy(alpha = 0.35f)
+                                        } else {
+                                            CinematicTokens.AccentGold.copy(alpha = 0.35f)
+                                        },
                                     ),
                                     CircleShape,
                                 ),
@@ -1002,7 +1031,14 @@ fun KineticDialog(
                                 shape = CinematicTokens.ShapeMedium,
                                 border = BorderStroke(
                                     1.dp,
-                                    if (confirmEnabled) CinematicTokens.Error.copy(alpha = 0.45f) else CinematicTokens.Divider,
+                                    if (confirmEnabled) {
+                                        CinematicTokens.Error.copy(
+                                            alpha =
+                                            0.45f,
+                                        )
+                                    } else {
+                                        CinematicTokens.Divider
+                                    },
                                 ),
                                 colors = ButtonDefaults.outlinedButtonColors(
                                     containerColor = CinematicTokens.ErrorContainer,
@@ -1810,8 +1846,10 @@ fun CinematicSearchField(
     placeholder: String? = null,
     clearLabel: String = "Clear search",
     enabled: Boolean = true,
-    keyboardOptions: androidx.compose.foundation.text.KeyboardOptions = androidx.compose.foundation.text.KeyboardOptions.Default,
-    keyboardActions: androidx.compose.foundation.text.KeyboardActions = androidx.compose.foundation.text.KeyboardActions.Default,
+    keyboardOptions: androidx.compose.foundation.text.KeyboardOptions =
+        androidx.compose.foundation.text.KeyboardOptions.Default,
+    keyboardActions: androidx.compose.foundation.text.KeyboardActions =
+        androidx.compose.foundation.text.KeyboardActions.Default,
 ) {
     OutlinedTextField(
         value = query,
@@ -1870,7 +1908,10 @@ fun CinematicSettingsRow(
             if (!enabled) this.disabled()
         }
     Row(
-        modifier = rowModifier.padding(horizontal = CinematicTokens.RowHorizontalPadding, vertical = CinematicTokens.RowVerticalPadding),
+        modifier = rowModifier.padding(
+            horizontal = CinematicTokens.RowHorizontalPadding,
+            vertical = CinematicTokens.RowVerticalPadding,
+        ),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(CinematicTokens.SpacingMedium),
     ) {

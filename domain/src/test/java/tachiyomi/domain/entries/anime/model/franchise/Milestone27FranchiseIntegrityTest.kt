@@ -46,7 +46,7 @@ class Milestone27FranchiseIntegrityTest {
             prequels = emptyList(),
             sequels = emptyList(),
             relatedMedia = listOf(
-                FranchiseEdge(527, "SPIN_OFF", "TV", "Pokémon")
+                FranchiseEdge(527, "SPIN_OFF", "TV", "Pokémon"),
             ),
         )
 
@@ -81,7 +81,7 @@ class Milestone27FranchiseIntegrityTest {
             format = "TV",
             startDate = FranchiseDate(2013, 10, 2),
             relatedMedia = listOf(
-                FranchiseEdge(527, "ALTERNATIVE", "TV", "Pokémon")
+                FranchiseEdge(527, "ALTERNATIVE", "TV", "Pokémon"),
             ),
         )
         val movie1 = FranchiseNode(
@@ -111,14 +111,23 @@ class Milestone27FranchiseIntegrityTest {
         for (key in invalidKeys) {
             val trimmed = key?.trim()?.lowercase()
             val isValid = !key.isNullOrBlank() &&
-                trimmed != "0" && trimmed != "null" && trimmed != "undefined" && trimmed != "none" && trimmed != "-1"
+                trimmed != "0" &&
+                trimmed != "null" &&
+                trimmed != "undefined" &&
+                trimmed != "none" &&
+                trimmed != "-1"
 
             isValid shouldBe false
         }
 
         val validKey = "pokemon-series-1997"
         val validTrimmed = validKey.trim().lowercase()
-        val isValid = validTrimmed != "0" && validTrimmed != "null" && validTrimmed != "undefined" && validTrimmed != "none" && validTrimmed != "-1"
+        val isValid =
+            validTrimmed != "0" &&
+                validTrimmed != "null" &&
+                validTrimmed != "undefined" &&
+                validTrimmed != "none" &&
+                validTrimmed != "-1"
         isValid shouldBe true
     }
 

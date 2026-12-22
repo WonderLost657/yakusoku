@@ -8,9 +8,9 @@ import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkerParameters
+import eu.kanade.domain.base.BasePreferences
 import eu.kanade.domain.track.anime.interactor.TrackEpisode
 import eu.kanade.domain.track.anime.store.DelayedAnimeTrackingStore
-import eu.kanade.domain.base.BasePreferences
 import eu.kanade.domain.track.service.TrackPreferences
 import eu.kanade.tachiyomi.data.track.TrackerManager
 import eu.kanade.tachiyomi.data.track.anilist.Anilist
@@ -115,7 +115,8 @@ class DelayedAnimeTrackingUpdateJob(private val context: Context, workerParams: 
                         )
                         when (result) {
                             is AnilistQueueProcessResult.Success,
-                            is AnilistQueueProcessResult.ReconciledNoOp -> {
+                            is AnilistQueueProcessResult.ReconciledNoOp,
+                            -> {
                                 delayedTrackingStore.removeAnimeItem(item.trackId)
                             }
                             is AnilistQueueProcessResult.PermanentError -> {

@@ -1,13 +1,13 @@
 package eu.kanade.tachiyomi.data.tasterank
 
 import eu.kanade.tachiyomi.ui.home.RecommendationResult
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import tachiyomi.domain.tasterank.model.LanguageCompatibilityMode
 import tachiyomi.domain.tasterank.model.RecommendationContext
 import tachiyomi.domain.tasterank.model.TasteRankEngineMode
 import tachiyomi.domain.tasterank.model.TasteRankScoreBreakdown
 import tachiyomi.domain.tasterank.model.UnknownLanguagePolicy
-import kotlinx.coroutines.channels.BufferOverflow
-import kotlinx.coroutines.flow.MutableSharedFlow
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
 

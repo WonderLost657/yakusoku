@@ -233,7 +233,14 @@ fun MoreScreen() {
                                 title = "History",
                                 description = "Recently watched episodes and read chapters",
                                 icon = Icons.Outlined.History,
-                                onClick = { navigator.push(UnifiedHistoryScreen(initialIsManga = mediaMode == MediaMode.MANGA)) },
+                                onClick = {
+                                    navigator.push(
+                                        UnifiedHistoryScreen(
+                                            initialIsManga =
+                                            mediaMode == MediaMode.MANGA,
+                                        ),
+                                    )
+                                },
                             )
                             SettingsRowDivider()
                             SettingsActionRow(
@@ -268,7 +275,9 @@ fun MoreScreen() {
                                 title = "Extensions",
                                 description = "Installed providers, repositories and sources",
                                 icon = Icons.Outlined.Extension,
-                                onClick = { navigator.push(ExtensionHubScreen(startManga = mediaMode == MediaMode.MANGA)) },
+                                onClick = {
+                                    navigator.push(ExtensionHubScreen(startManga = mediaMode == MediaMode.MANGA))
+                                },
                             )
                             SettingsRowDivider()
                             SettingsActionRow(

@@ -63,7 +63,12 @@ class TasteRankEngine(
         var fallbackReason: String? = null
         if (engineMode == TasteRankEngineMode.TASTERANK_LEARNED) {
             if (modelArtifact != null) {
-                when (val res = ModelArtifactValidator.validate(modelArtifact, requireProductionGate = requireProductionMlGate)) {
+                when (
+                    val res = ModelArtifactValidator.validate(
+                        modelArtifact,
+                        requireProductionGate = requireProductionMlGate,
+                    )
+                ) {
                     is ArtifactValidationResult.Valid -> activeMlModel = res.model
                     is ArtifactValidationResult.Invalid -> fallbackReason = "ml_artifact_rejected:${res.reason}"
                 }
@@ -89,9 +94,10 @@ class TasteRankEngine(
         val libraryFranchiseRoots = buildLibraryFranchiseRoots(candidates, profile)
 
         // 3. Statistical scoring (+ optional bounded ML residual on eligible candidates)
-        val scoredEligible = ArrayList<Pair<TasteRankCandidateInput, tachiyomi.domain.tasterank.model.TasteRankScoreBreakdown>>(
-            retrieved.candidates.size,
-        )
+        val scoredEligible =
+            ArrayList<Pair<TasteRankCandidateInput, tachiyomi.domain.tasterank.model.TasteRankScoreBreakdown>>(
+                retrieved.candidates.size,
+            )
 
         for (cand in retrieved.candidates) {
             var bd = scorer.score(
@@ -127,7 +133,13 @@ class TasteRankEngine(
                 ranked = emptyList(),
                 isPersonalized = false,
                 engineMode = engineMode,
-                algorithmVersion = if (activeMlModel != null) TasteRankSchema.ML_ALGORITHM_VERSION else TasteRankSchema.ALGORITHM_VERSION,
+                algorithmVersion = if (activeMlModel !=
+                    null
+                ) {
+                    TasteRankSchema.ML_ALGORITHM_VERSION
+                } else {
+                    TasteRankSchema.ALGORITHM_VERSION
+                },
                 profileRevision = profile.profileRevision,
                 poolStats = retrieved.stats.copy(eligibleCount = 0, returnedCount = 0),
                 mlModelActive = activeMlModel != null,
@@ -160,17 +172,24 @@ class TasteRankEngine(
             )
         }
 
-        val hasPersonalization = !isColdStart && rankedItems.any {
-            it.breakdown.positiveMatches.isNotEmpty() ||
-                it.breakdown.explicitEffectsApplied.isNotEmpty() ||
-                it.breakdown.semanticSimilarity >= 0.25f
-        }
+        val hasPersonalization = !isColdStart &&
+            rankedItems.any {
+                it.breakdown.positiveMatches.isNotEmpty() ||
+                    it.breakdown.explicitEffectsApplied.isNotEmpty() ||
+                    it.breakdown.semanticSimilarity >= 0.25f
+            }
 
         return TasteRankResult(
             ranked = rankedItems,
             isPersonalized = hasPersonalization,
             engineMode = engineMode,
-            algorithmVersion = if (activeMlModel != null) TasteRankSchema.ML_ALGORITHM_VERSION else TasteRankSchema.ALGORITHM_VERSION,
+            algorithmVersion = if (activeMlModel !=
+                null
+            ) {
+                TasteRankSchema.ML_ALGORITHM_VERSION
+            } else {
+                TasteRankSchema.ALGORITHM_VERSION
+            },
             profileRevision = profile.profileRevision,
             poolStats = retrieved.stats.copy(
                 eligibleCount = scoredEligible.size,

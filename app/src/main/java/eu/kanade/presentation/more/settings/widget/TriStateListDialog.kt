@@ -130,8 +130,18 @@ fun <T> TriStateListDialog(
                     }
                 }
 
-                if (listState.canScrollBackward) HorizontalDivider(color = CinematicTheme.colors.divider, modifier = Modifier.align(Alignment.TopCenter))
-                if (listState.canScrollForward) HorizontalDivider(color = CinematicTheme.colors.divider, modifier = Modifier.align(Alignment.BottomCenter))
+                if (listState.canScrollBackward) {
+                    HorizontalDivider(
+                        color = CinematicTheme.colors.divider,
+                        modifier = Modifier.align(Alignment.TopCenter),
+                    )
+                }
+                if (listState.canScrollForward) {
+                    HorizontalDivider(
+                        color = CinematicTheme.colors.divider,
+                        modifier = Modifier.align(Alignment.BottomCenter),
+                    )
+                }
             }
         },
     )

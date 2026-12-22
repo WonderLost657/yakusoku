@@ -224,7 +224,9 @@ private fun AnimeUpdatesUiItem(
                             imageVector = Icons.Filled.Bookmark,
                             contentDescription = stringResource(MR.strings.action_filter_bookmarked),
                             modifier = Modifier.sizeIn(
-                                maxHeight = with(LocalDensity.current) { (textHeight.toDp() - 2.dp).coerceAtLeast(12.dp) },
+                                maxHeight = with(LocalDensity.current) {
+                                    (textHeight.toDp() - 2.dp).coerceAtLeast(12.dp)
+                                },
                             ),
                             tint = CinematicTokens.AccentGold,
                         )
@@ -235,7 +237,9 @@ private fun AnimeUpdatesUiItem(
                             imageVector = Icons.AutoMirrored.Filled.Label,
                             contentDescription = stringResource(AYMR.strings.action_filter_fillermarked),
                             modifier = Modifier.sizeIn(
-                                maxHeight = with(LocalDensity.current) { (textHeight.toDp() - 2.dp).coerceAtLeast(12.dp) },
+                                maxHeight = with(LocalDensity.current) {
+                                    (textHeight.toDp() - 2.dp).coerceAtLeast(12.dp)
+                                },
                             ),
                             tint = MaterialTheme.colorScheme.tertiary,
                         )

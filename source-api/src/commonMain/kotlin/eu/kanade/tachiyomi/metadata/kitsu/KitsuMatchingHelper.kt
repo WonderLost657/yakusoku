@@ -86,20 +86,36 @@ object KitsuMatchingHelper {
         }
 
         val queryLower = queryTitle.lowercase()
-        val queryIsMovie = queryLower.contains("movie") || queryLower.contains("film") || queryLower.contains("gekijouban") ||
-            Regex("""(?i)(?:^|[\s:\-–])0(?=$|[\s:\-–])""").containsMatchIn(queryLower)
+        val queryIsMovie =
+            queryLower.contains("movie") ||
+                queryLower.contains("film") ||
+                queryLower.contains("gekijouban") ||
+                Regex("""(?i)(?:^|[\s:\-–])0(?=$|[\s:\-–])""").containsMatchIn(queryLower)
 
         val querySeasonNum = when {
-            queryLower.contains("season 2") || queryLower.contains("2nd season") || queryLower.contains("second season") || queryLower.contains("arise from the shadow") -> 2
-            queryLower.contains("season 3") || queryLower.contains("3rd season") || queryLower.contains("third season") -> 3
-            queryLower.contains("season 4") || queryLower.contains("4th season") || queryLower.contains("fourth season") -> 4
+            queryLower.contains("season 2") ||
+                queryLower.contains("2nd season") ||
+                queryLower.contains("second season") ||
+                queryLower.contains("arise from the shadow") -> 2
+            queryLower.contains(
+                "season 3",
+            ) ||
+                queryLower.contains("3rd season") ||
+                queryLower.contains("third season") -> 3
+            queryLower.contains(
+                "season 4",
+            ) ||
+                queryLower.contains("4th season") ||
+                queryLower.contains("fourth season") -> 4
             else -> null
         }
 
         val filteredCandidates = candidates.filter { candidate ->
             val allTitles = candidate.attributes.allTitles().map { it.lowercase() }
             val subtype = candidate.attributes.subtype?.lowercase().orEmpty()
-            val candidateIsMovie = subtype == "movie" || allTitles.any { it.contains("movie") || it.contains("gekijouban") || it.contains("film") }
+            val candidateIsMovie =
+                subtype == "movie" ||
+                    allTitles.any { it.contains("movie") || it.contains("gekijouban") || it.contains("film") }
 
             // Reject format mismatch between TV and Movie
             if (queryIsMovie != candidateIsMovie) return@filter false
@@ -117,8 +133,12 @@ object KitsuMatchingHelper {
             } else if (!queryIsMovie) {
                 // If query is base series (no season, not movie), reject candidates that are explicitly later seasons
                 val candidateIsLaterSeason = allTitles.any { t ->
-                    t.contains("season 2") || t.contains("season 3") || t.contains("season 4") ||
-                        t.contains("2nd season") || t.contains("3rd season") || t.contains("4th season")
+                    t.contains("season 2") ||
+                        t.contains("season 3") ||
+                        t.contains("season 4") ||
+                        t.contains("2nd season") ||
+                        t.contains("3rd season") ||
+                        t.contains("4th season")
                 }
                 if (candidateIsLaterSeason) return@filter false
             }
@@ -131,7 +151,13 @@ object KitsuMatchingHelper {
             filteredCandidates.size > 1 -> KitsuMatchResult.Ambiguous(filteredCandidates)
             else -> {
                 val fallbackCandidates = candidates.filter { hasClearEvidence(normalizedQuery, it) }
-                if (fallbackCandidates.isEmpty()) KitsuMatchResult.NoMatch else KitsuMatchResult.Ambiguous(fallbackCandidates)
+                if (fallbackCandidates.isEmpty()) {
+                    KitsuMatchResult.NoMatch
+                } else {
+                    KitsuMatchResult.Ambiguous(
+                        fallbackCandidates,
+                    )
+                }
             }
         }
     }
@@ -146,7 +172,10 @@ object KitsuMatchingHelper {
             val normalizedCandidate = normalizeTitle(title)
             val candidateTokens = normalizedCandidate.split(" ").filter { it.isNotBlank() }
             significantQueryTokens.all { queryToken ->
-                candidateTokens.any { candidateToken -> candidateToken == queryToken || candidateToken.startsWith(queryToken) }
+                candidateTokens.any { candidateToken ->
+                    candidateToken == queryToken ||
+                        candidateToken.startsWith(queryToken)
+                }
             }
         }
     }

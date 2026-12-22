@@ -235,8 +235,13 @@ data class HierarchicalAnimeContent(
     fun arcForEpisode(episodeKey: String, episodeNumber: Double? = null): StoryArcProfile? {
         return storyArcs.firstOrNull { arc ->
             episodeKey in arc.episodeKeys ||
-                (episodeNumber != null && arc.startEpisodeNumber != null && arc.endEpisodeNumber != null &&
-                    episodeNumber >= arc.startEpisodeNumber && episodeNumber <= arc.endEpisodeNumber)
+                (
+                    episodeNumber != null &&
+                        arc.startEpisodeNumber != null &&
+                        arc.endEpisodeNumber != null &&
+                        episodeNumber >= arc.startEpisodeNumber &&
+                        episodeNumber <= arc.endEpisodeNumber
+                    )
         }
     }
 }

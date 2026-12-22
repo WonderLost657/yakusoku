@@ -61,7 +61,6 @@ fun ChapterSettingsDialog(
         )
     }
 
-
     TabbedDialog(
         onDismissRequest = onDismissRequest,
         tabTitles = persistentListOf(

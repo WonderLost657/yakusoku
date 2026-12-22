@@ -49,9 +49,9 @@ import tachiyomi.domain.entries.anime.interactor.GetAnime
 import tachiyomi.domain.entries.anime.model.Anime
 import tachiyomi.domain.track.anime.interactor.GetAnimeTracks
 import tachiyomi.domain.track.anime.interactor.InsertAnimeTrack
-import tachiyomi.domain.track.anime.model.AnimeTrack as DomainAnimeTrack
 import java.io.IOException
 import java.net.SocketTimeoutException
+import tachiyomi.domain.track.anime.model.AnimeTrack as DomainAnimeTrack
 
 class AnilistQueueTest {
 
@@ -883,35 +883,36 @@ class AnilistQueueTest {
     }
 
     @Test
-    fun `26 Queued items are scoped to authenticated account and not applied to different account`() = runBlocking<Unit> {
-        val localTrack = createTrack(lastEpisodeSeen = 3.0)
-        // Queued item was created for account "12345"
-        val item = DelayedAnimeTrackingStore.DelayedAnimeTrackingItem(
-            trackId = localTrack.id,
-            lastEpisodeSeen = 5.0f,
-            animeId = 100L,
-            mediaId = 154587L,
-            accountId = "12345",
-        )
-        store.addItem(item)
+    fun `26 Queued items are scoped to authenticated account and not applied to different account`() =
+        runBlocking<Unit> {
+            val localTrack = createTrack(lastEpisodeSeen = 3.0)
+            // Queued item was created for account "12345"
+            val item = DelayedAnimeTrackingStore.DelayedAnimeTrackingItem(
+                trackId = localTrack.id,
+                lastEpisodeSeen = 5.0f,
+                animeId = 100L,
+                mediaId = 154587L,
+                accountId = "12345",
+            )
+            store.addItem(item)
 
-        // Currently logged in as user "99999" (different user)
-        anilist.usernameOverride = "99999"
+            // Currently logged in as user "99999" (different user)
+            anilist.usernameOverride = "99999"
 
-        val result = anilist.reconcileQueuedPlaybackProgress(
-            item = item,
-            track = localTrack,
-            getTracks = mockGetTracks,
-            insertTrack = mockInsertTrack,
-            basePreferences = mockBasePreferences,
-            trackPreferences = mockTrackPreferences,
-        )
+            val result = anilist.reconcileQueuedPlaybackProgress(
+                item = item,
+                track = localTrack,
+                getTracks = mockGetTracks,
+                insertTrack = mockInsertTrack,
+                basePreferences = mockBasePreferences,
+                trackPreferences = mockTrackPreferences,
+            )
 
-        // Should return PermanentError to drop the foreign item without mutating remote account
-        assertEquals(AnilistQueueProcessResult.PermanentError, result)
-        coVerify(exactly = 0) { mockApi.updateLibAnime(any()) }
-        coVerify(exactly = 0) { mockApi.findLibAnime(any(), any()) }
-    }
+            // Should return PermanentError to drop the foreign item without mutating remote account
+            assertEquals(AnilistQueueProcessResult.PermanentError, result)
+            coVerify(exactly = 0) { mockApi.updateLibAnime(any()) }
+            coVerify(exactly = 0) { mockApi.findLibAnime(any(), any()) }
+        }
 
     class FakeSharedPreferences : SharedPreferences {
         val map = mutableMapOf<String, Any?>()
@@ -926,8 +927,14 @@ class AnilistQueueTest {
         override fun getBoolean(key: String?, defValue: Boolean): Boolean = map[key] as? Boolean ?: defValue
         override fun contains(key: String?): Boolean = map.containsKey(key)
         override fun edit(): SharedPreferences.Editor = EditorImpl()
-        override fun registerOnSharedPreferenceChangeListener(listener: SharedPreferences.OnSharedPreferenceChangeListener?) {}
-        override fun unregisterOnSharedPreferenceChangeListener(listener: SharedPreferences.OnSharedPreferenceChangeListener?) {}
+        override fun registerOnSharedPreferenceChangeListener(
+            listener: SharedPreferences
+                .OnSharedPreferenceChangeListener?,
+        ) {}
+        override fun unregisterOnSharedPreferenceChangeListener(
+            listener: SharedPreferences
+                .OnSharedPreferenceChangeListener?,
+        ) {}
 
         inner class EditorImpl : SharedPreferences.Editor {
             private val temp = mutableMapOf<String, Any?>()

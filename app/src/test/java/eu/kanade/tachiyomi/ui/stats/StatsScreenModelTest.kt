@@ -225,7 +225,13 @@ class StatsScreenModelTest {
         )
         coEvery { getEpisodes.await(2L) } returns listOf(
             Episode.create().copy(id = 21L, animeId = 2L, seen = true, totalSeconds = 22 * 60_000L),
-            Episode.create().copy(id = 22L, animeId = 2L, seen = false, lastSecondSeen = 10 * 60_000L, totalSeconds = 22 * 60_000L),
+            Episode.create().copy(
+                id = 22L,
+                animeId = 2L,
+                seen = false,
+                lastSecondSeen = 10 * 60_000L,
+                totalSeconds = 22 * 60_000L,
+            ),
         )
         coEvery { getEpisodes.await(3L) } returns emptyList()
 
@@ -240,7 +246,13 @@ class StatsScreenModelTest {
         }
 
         val model = AnimeStatsScreenModel(
-            getAnimelibAnime = mockk { coEvery { await() } returns listOf(completedAnime, inProgressAnime, notStartedAnime) },
+            getAnimelibAnime = mockk {
+                coEvery { await() } returns listOf(
+                    completedAnime,
+                    inProgressAnime,
+                    notStartedAnime,
+                )
+            },
             getEpisodesByAnimeId = getEpisodes,
             getTracks = getTracks,
             preferences = prefs,
@@ -360,7 +372,13 @@ class StatsScreenModelTest {
 
         val getTracks = mockk<GetMangaTracks>()
         coEvery { getTracks.await(10L) } returns listOf(mangaTrack(mangaId = 10L, trackerId = 1L, score = 9.5))
-        coEvery { getTracks.await(20L) } returns listOf(mangaTrack(mangaId = 20L, trackerId = 1L, score = 0.0)) // unrated
+        coEvery { getTracks.await(20L) } returns listOf(
+            mangaTrack(
+                mangaId = 20L,
+                trackerId = 1L,
+                score = 0.0,
+            ),
+        ) // unrated
         coEvery { getTracks.await(30L) } returns emptyList()
 
         val trackerManager = mockk<TrackerManager> {
@@ -369,7 +387,13 @@ class StatsScreenModelTest {
         }
 
         val model = MangaStatsScreenModel(
-            getLibraryManga = mockk { coEvery { await() } returns listOf(completedManga, inProgressManga, unreadManga) },
+            getLibraryManga = mockk {
+                coEvery { await() } returns listOf(
+                    completedManga,
+                    inProgressManga,
+                    unreadManga,
+                )
+            },
             getTotalReadDuration = mockk { coEvery { await() } returns (2 * 24 + 5) * 60 * 60_000L },
             getTracks = getTracks,
             preferences = prefs,

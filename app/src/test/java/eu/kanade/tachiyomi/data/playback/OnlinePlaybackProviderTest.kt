@@ -95,8 +95,10 @@ class OnlinePlaybackProviderTest {
     @Test
     fun `PlaybackSource converts to MPV Video preserving headers, subtitles, and audio tracks`() {
         val headers = Headers.headersOf(
-            "User-Agent", "Yakusoku/1.0",
-            "Referer", "https://authorized-provider.com/",
+            "User-Agent",
+            "Yakusoku/1.0",
+            "Referer",
+            "https://authorized-provider.com/",
         )
         val subtitles = listOf(
             Track("https://stream.example/sub_en.ass", "English (Full ASS)"),
@@ -162,7 +164,10 @@ class OnlinePlaybackProviderTest {
             }
         }
 
-        override suspend fun matchEpisode(animeMatch: OnlineAnimeMatch, query: OnlineEpisodeQuery): OnlineEpisodeMatch? {
+        override suspend fun matchEpisode(
+            animeMatch: OnlineAnimeMatch,
+            query: OnlineEpisodeQuery,
+        ): OnlineEpisodeMatch? {
             return if (query.episodeNumber == 1.0) {
                 OnlineEpisodeMatch(
                     remoteAnimeId = animeMatch.remoteAnimeId,

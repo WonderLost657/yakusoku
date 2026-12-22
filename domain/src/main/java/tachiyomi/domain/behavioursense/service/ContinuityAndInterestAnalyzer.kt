@@ -113,7 +113,9 @@ class ContinuityAndInterestAnalyzer(
         val spanMs = (lastActivityMs - firstActivityMs).coerceAtLeast(0L)
 
         val temporalPattern = when {
-            animeFeatures?.explicitReaction != null || animeFeatures?.isFavorite == true || animeFeatures?.explicitRatingNormalized != null ->
+            animeFeatures?.explicitReaction != null ||
+                animeFeatures?.isFavorite == true ||
+                animeFeatures?.explicitRatingNormalized != null ->
                 TemporalPatternKind.EXPLICIT_ENDURING
             hasUserCorrection -> TemporalPatternKind.CHANGED_PREFERENCE
             returnedAfterProlonged -> TemporalPatternKind.RETURNING_INTEREST

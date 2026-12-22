@@ -35,12 +35,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.Dp
-import eu.kanade.presentation.theme.CinematicArtworkFallback
-import eu.kanade.presentation.theme.cinematicMotionEnabled
-import mihon.core.designsystem.utils.recommendedContentMaxWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -77,23 +71,28 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import cafe.adriel.voyager.core.screen.Screen
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import coil3.compose.AsyncImage
 import eu.kanade.presentation.entries.anime.components.formatEpisodeTime
+import eu.kanade.presentation.theme.CinematicArtworkFallback
 import eu.kanade.presentation.theme.CinematicEmptyState
 import eu.kanade.presentation.theme.CinematicFilterChip
 import eu.kanade.presentation.theme.CinematicTextButton
 import eu.kanade.presentation.theme.CinematicTokens
 import eu.kanade.presentation.theme.KineticDialog
+import eu.kanade.presentation.theme.cinematicMotionEnabled
 import eu.kanade.tachiyomi.data.ytie.YtieBehaviouralEngine
 import eu.kanade.tachiyomi.data.ytie.YtiePreferences
 import eu.kanade.tachiyomi.ui.entries.anime.AnimeScreen
@@ -105,6 +104,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import mihon.core.designsystem.utils.recommendedContentMaxWidth
 import tachiyomi.domain.entries.anime.interactor.GetAnime
 import tachiyomi.domain.entries.anime.model.AnimeCover
 import tachiyomi.domain.entries.anime.model.asAnimeCover
@@ -498,253 +498,240 @@ object WatchHistoryScreen : Screen {
                     .fillMaxSize()
                     .then(if (maxWidth != Dp.Unspecified) Modifier.widthIn(max = maxWidth) else Modifier),
             ) {
-            if (!embedded) {
+                if (!embedded) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 56.dp)
+                            .padding(horizontal = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        IconButton(onClick = navigator::pop) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
+                                contentDescription = "Back",
+                                tint = CinematicTokens.TextPrimary,
+                            )
+                        }
+                        Text(
+                            text = "Watch history",
+                            style = CinematicTokens.ScreenHeadingStyle.copy(
+                                color = CinematicTokens.TextPrimary,
+                                fontWeight = FontWeight.SemiBold,
+                            ),
+                            modifier = Modifier.weight(1f).padding(start = 4.dp),
+                        )
+                        IconButton(
+                            onClick = {
+                                sessions = emptyList()
+                                offset = 0
+                                hasMore = true
+                                loadedOnce = false
+                                scope.launch { loadNextPage() }
+                            },
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Refresh,
+                                contentDescription = "Reload watch history",
+                                tint = CinematicTokens.TextSecondary,
+                            )
+                        }
+                        IconButton(
+                            onClick = { exportLauncher.launch("yakusoku-watch-history.json") },
+                            enabled = hasAnyHistory,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Download,
+                                contentDescription = "Export watch history",
+                                tint = if (hasAnyHistory) CinematicTokens.TextSecondary else CinematicTokens.Divider,
+                            )
+                        }
+                        IconButton(
+                            onClick = { showClearAll = true },
+                            enabled = hasAnyHistory,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.DeleteOutline,
+                                contentDescription = "Clear watch history",
+                                tint = if (hasAnyHistory) CinematicTokens.TextSecondary else CinematicTokens.Divider,
+                            )
+                        }
+                        IconButton(
+                            onClick = {
+                                searchOpen = !searchOpen
+                                if (!searchOpen) searchQuery = ""
+                            },
+                        ) {
+                            Icon(
+                                imageVector = if (searchOpen) Icons.Outlined.Close else Icons.Outlined.Search,
+                                contentDescription = "Search watch history",
+                                tint = CinematicTokens.TextSecondary,
+                            )
+                        }
+                    }
+                    HorizontalDivider(color = eu.kanade.presentation.theme.CinematicTheme.colors.divider)
+                }
+
+                AnimatedVisibility(visible = searchOpen) {
+                    Column {
+                        eu.kanade.presentation.theme.CinematicSearchField(
+                            query = searchQuery,
+                            onQueryChange = { searchQuery = it },
+                            label = "Search watch history",
+                            placeholder = "Titles and episodes",
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                        )
+                        HorizontalDivider(color = CinematicTokens.Divider)
+                    }
+                }
+
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(min = 56.dp)
-                        .padding(horizontal = 4.dp),
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    IconButton(onClick = navigator::pop) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                            contentDescription = "Back",
-                            tint = CinematicTokens.TextPrimary,
-                        )
-                    }
-                    Text(
-                        text = "Watch history",
-                        style = CinematicTokens.ScreenHeadingStyle.copy(
-                            color = CinematicTokens.TextPrimary,
-                            fontWeight = FontWeight.SemiBold,
-                        ),
-                        modifier = Modifier.weight(1f).padding(start = 4.dp),
-                    )
-                    IconButton(
-                        onClick = {
-                            sessions = emptyList()
-                            offset = 0
-                            hasMore = true
-                            loadedOnce = false
-                            scope.launch { loadNextPage() }
-                        },
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Refresh,
-                            contentDescription = "Reload watch history",
-                            tint = CinematicTokens.TextSecondary,
-                        )
-                    }
-                    IconButton(
-                        onClick = { exportLauncher.launch("yakusoku-watch-history.json") },
-                        enabled = hasAnyHistory,
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Download,
-                            contentDescription = "Export watch history",
-                            tint = if (hasAnyHistory) CinematicTokens.TextSecondary else CinematicTokens.Divider,
-                        )
-                    }
-                    IconButton(
-                        onClick = { showClearAll = true },
-                        enabled = hasAnyHistory,
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.DeleteOutline,
-                            contentDescription = "Clear watch history",
-                            tint = if (hasAnyHistory) CinematicTokens.TextSecondary else CinematicTokens.Divider,
-                        )
-                    }
-                    IconButton(
-                        onClick = {
-                            searchOpen = !searchOpen
-                            if (!searchOpen) searchQuery = ""
-                        },
-                    ) {
-                        Icon(
-                            imageVector = if (searchOpen) Icons.Outlined.Close else Icons.Outlined.Search,
-                            contentDescription = "Search watch history",
-                            tint = CinematicTokens.TextSecondary,
-                        )
-                    }
-                }
-                HorizontalDivider(color = eu.kanade.presentation.theme.CinematicTheme.colors.divider)
-            }
-
-            AnimatedVisibility(visible = searchOpen) {
-                Column {
-                    eu.kanade.presentation.theme.CinematicSearchField(
-                        query = searchQuery,
-                        onQueryChange = { searchQuery = it },
-                        label = "Search watch history",
-                        placeholder = "Titles and episodes",
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
-                    )
-                    HorizontalDivider(color = CinematicTokens.Divider)
-                }
-            }
-
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                CinematicFilterChip(
-                    selected = !sortAscending,
-                    onClick = { sortAscending = false },
-                    label = "Newest",
-                )
-                CinematicFilterChip(
-                    selected = sortAscending,
-                    onClick = { sortAscending = true },
-                    label = "Oldest",
-                )
-                HistoryFilter.values().forEach { option ->
                     CinematicFilterChip(
-                        selected = filter == option,
-                        onClick = { filter = option },
-                        label = option.label,
+                        selected = !sortAscending,
+                        onClick = { sortAscending = false },
+                        label = "Newest",
                     )
-                }
-            }
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
-                    .padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                HistoryDateRange.values().forEach { option ->
                     CinematicFilterChip(
-                        selected = dateRange == option,
-                        onClick = { dateRange = option },
-                        label = option.label,
+                        selected = sortAscending,
+                        onClick = { sortAscending = true },
+                        label = "Oldest",
                     )
+                    HistoryFilter.values().forEach { option ->
+                        CinematicFilterChip(
+                            selected = filter == option,
+                            onClick = { filter = option },
+                            label = option.label,
+                        )
+                    }
                 }
-            }
-            HorizontalDivider(color = CinematicTokens.Divider)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    HistoryDateRange.values().forEach { option ->
+                        CinematicFilterChip(
+                            selected = dateRange == option,
+                            onClick = { dateRange = option },
+                            label = option.label,
+                        )
+                    }
+                }
+                HorizontalDivider(color = CinematicTokens.Divider)
 
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(bottom = 32.dp),
-            ) {
-                if (!loadedOnce && loading) {
-                    item(key = "initial-loading") {
-                        Box(
-                            modifier = Modifier.fillMaxWidth().padding(40.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            CircularProgressIndicator(color = CinematicTokens.AccentGold)
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(bottom = 32.dp),
+                ) {
+                    if (!loadedOnce && loading) {
+                        item(key = "initial-loading") {
+                            Box(
+                                modifier = Modifier.fillMaxWidth().padding(40.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                CircularProgressIndicator(color = CinematicTokens.AccentGold)
+                            }
                         }
                     }
-                }
 
-                loadError?.let { message ->
-                    item(key = "error") {
-                        Column(
-                            modifier = Modifier.fillMaxWidth().padding(24.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                        ) {
-                            Text(
-                                text = message,
-                                style = MaterialTheme.typography.bodyMedium.copy(color = CinematicTokens.Error),
-                            )
-                            Spacer(Modifier.height(8.dp))
-                            CinematicTextButton(
-                                text = "Retry",
-                                onClick = { scope.launch { loadNextPage() } },
-                            )
-                        }
-                    }
-                }
-
-                if (loadedOnce && groups.isEmpty() && loadError == null) {
-                    item(key = "empty") {
-                        val hasFilters = searchQuery.isNotBlank() || filter != HistoryFilter.ALL || dateRange != HistoryDateRange.ALL
-                        CinematicEmptyState(
-                            title = if (hasFilters || hasAnyHistory) "No matching records" else "No watch history",
-                            subtitle = if (hasFilters) {
-                                "Try another search, filter, or date range."
-                            } else {
-                                "Episodes you stream will appear here, grouped by anime."
-                            },
-                            actionText = if (hasFilters) "Clear filters" else null,
-                            onActionClick = if (hasFilters) {
-                                {
-                                    searchQuery = ""
-                                    filter = HistoryFilter.ALL
-                                    dateRange = HistoryDateRange.ALL
-                                }
-                            } else {
-                                null
-                            },
-                            icon = Icons.Outlined.History,
-                            modifier = Modifier.fillMaxWidth().padding(top = 48.dp),
-                        )
-                    }
-                }
-
-                val zoneId = ZoneId.systemDefault()
-                val today = LocalDate.now(zoneId)
-                var previousDateLabel: String? = null
-                groups.forEach { group ->
-                    val dateLabel = historyDateLabel(group.lastTimestampMs, today, zoneId)
-                    if (dateLabel != previousDateLabel) {
-                        previousDateLabel = dateLabel
-                        item(key = "date-$dateLabel-${group.key}") {
-                            Column(modifier = Modifier.fillMaxWidth()) {
+                    loadError?.let { message ->
+                        item(key = "error") {
+                            Column(
+                                modifier = Modifier.fillMaxWidth().padding(24.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                            ) {
                                 Text(
-                                    text = dateLabel.uppercase(Locale.getDefault()),
-                                    style = CinematicTokens.OverlineStyle,
-                                    color = CinematicTokens.AccentGold,
-                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                                    text = message,
+                                    style = MaterialTheme.typography.bodyMedium.copy(color = CinematicTokens.Error),
                                 )
-                                HorizontalDivider(color = CinematicTokens.Divider)
+                                Spacer(Modifier.height(8.dp))
+                                CinematicTextButton(
+                                    text = "Retry",
+                                    onClick = { scope.launch { loadNextPage() } },
+                                )
                             }
                         }
                     }
-                    item(key = "group-${group.key}") {
-                        AnimeGroupRow(
-                            group = group,
-                            expanded = group.key in expandedAnime,
-                            onToggle = { toggleAnime(group.key) },
-                            onDelete = { pendingGroupDelete = group },
-                        )
+
+                    if (loadedOnce && groups.isEmpty() && loadError == null) {
+                        item(key = "empty") {
+                            val hasFilters = searchQuery.isNotBlank() ||
+                                filter != HistoryFilter.ALL ||
+                                dateRange != HistoryDateRange.ALL
+                            CinematicEmptyState(
+                                title = if (hasFilters || hasAnyHistory) "No matching records" else "No watch history",
+                                subtitle = if (hasFilters) {
+                                    "Try another search, filter, or date range."
+                                } else {
+                                    "Episodes you stream will appear here, grouped by anime."
+                                },
+                                actionText = if (hasFilters) "Clear filters" else null,
+                                onActionClick = if (hasFilters) {
+                                    {
+                                        searchQuery = ""
+                                        filter = HistoryFilter.ALL
+                                        dateRange = HistoryDateRange.ALL
+                                    }
+                                } else {
+                                    null
+                                },
+                                icon = Icons.Outlined.History,
+                                modifier = Modifier.fillMaxWidth().padding(top = 48.dp),
+                            )
+                        }
                     }
-                    if (group.key in expandedAnime) {
-                        group.episodes.forEach { episodeGroup ->
-                            val episodeExpansionKey = "${group.key}|${episodeGroup.key}"
-                            item(key = "episode-$episodeExpansionKey") {
-                                EpisodeGroupRow(
-                                    episode = episodeGroup,
-                                    expanded = episodeExpansionKey in expandedEpisodes,
-                                    onToggle = { toggleEpisode(episodeExpansionKey) },
-                                    onResume = {
-                                        val target = episodeGroup.records.firstOrNull { it.session != null }
-                                            ?: episodeGroup.records.firstOrNull()
-                                        val animeId = target?.animeId ?: group.animeId
-                                        val episodeId = target?.localEpisodeId
-                                        if (animeId != null && episodeId != null) {
-                                            val extPlayer = playerPreferences.alwaysUseExternalPlayer().get()
-                                            scope.launch {
-                                                MainActivity.startPlayerActivity(context, animeId, episodeId, extPlayer)
-                                            }
-                                        }
-                                    },
-                                )
+
+                    val zoneId = ZoneId.systemDefault()
+                    val today = LocalDate.now(zoneId)
+                    var previousDateLabel: String? = null
+                    groups.forEach { group ->
+                        val dateLabel = historyDateLabel(group.lastTimestampMs, today, zoneId)
+                        if (dateLabel != previousDateLabel) {
+                            previousDateLabel = dateLabel
+                            item(key = "date-$dateLabel-${group.key}") {
+                                Column(modifier = Modifier.fillMaxWidth()) {
+                                    Text(
+                                        text = dateLabel.uppercase(Locale.getDefault()),
+                                        style = CinematicTokens.OverlineStyle,
+                                        color = CinematicTokens.AccentGold,
+                                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                                    )
+                                    HorizontalDivider(color = CinematicTokens.Divider)
+                                }
                             }
-                            if (episodeExpansionKey in expandedEpisodes) {
-                                items(episodeGroup.records, key = { "record-${it.id}" }) { record ->
-                                    val resumeAction: (() -> Unit)? = run {
-                                        val animeId = record.animeId
-                                        val episodeId = record.localEpisodeId
-                                        if (animeId != null && episodeId != null) {
-                                            {
+                        }
+                        item(key = "group-${group.key}") {
+                            AnimeGroupRow(
+                                group = group,
+                                expanded = group.key in expandedAnime,
+                                onToggle = { toggleAnime(group.key) },
+                                onDelete = { pendingGroupDelete = group },
+                            )
+                        }
+                        if (group.key in expandedAnime) {
+                            group.episodes.forEach { episodeGroup ->
+                                val episodeExpansionKey = "${group.key}|${episodeGroup.key}"
+                                item(key = "episode-$episodeExpansionKey") {
+                                    EpisodeGroupRow(
+                                        episode = episodeGroup,
+                                        expanded = episodeExpansionKey in expandedEpisodes,
+                                        onToggle = { toggleEpisode(episodeExpansionKey) },
+                                        onResume = {
+                                            val target = episodeGroup.records.firstOrNull { it.session != null }
+                                                ?: episodeGroup.records.firstOrNull()
+                                            val animeId = target?.animeId ?: group.animeId
+                                            val episodeId = target?.localEpisodeId
+                                            if (animeId != null && episodeId != null) {
                                                 val extPlayer = playerPreferences.alwaysUseExternalPlayer().get()
                                                 scope.launch {
                                                     MainActivity.startPlayerActivity(
@@ -755,127 +742,148 @@ object WatchHistoryScreen : Screen {
                                                     )
                                                 }
                                             }
-                                        } else {
-                                            null
-                                        }
-                                    }
-                                    SessionRecordCard(
-                                        record = record,
-                                        expanded = record.id in expandedSessions,
-                                        motionEnabled = motion,
-                                        onToggleDetails = { toggleSession(record.id) },
-                                        onDelete = { pendingSessionDelete = record },
-                                        onResume = resumeAction,
+                                        },
                                     )
+                                }
+                                if (episodeExpansionKey in expandedEpisodes) {
+                                    items(episodeGroup.records, key = { "record-${it.id}" }) { record ->
+                                        val resumeAction: (() -> Unit)? = run {
+                                            val animeId = record.animeId
+                                            val episodeId = record.localEpisodeId
+                                            if (animeId != null && episodeId != null) {
+                                                {
+                                                    val extPlayer = playerPreferences
+                                                        .alwaysUseExternalPlayer().get()
+                                                    scope.launch {
+                                                        MainActivity.startPlayerActivity(
+                                                            context,
+                                                            animeId,
+                                                            episodeId,
+                                                            extPlayer,
+                                                        )
+                                                    }
+                                                }
+                                            } else {
+                                                null
+                                            }
+                                        }
+                                        SessionRecordCard(
+                                            record = record,
+                                            expanded = record.id in expandedSessions,
+                                            motionEnabled = motion,
+                                            onToggleDetails = { toggleSession(record.id) },
+                                            onDelete = { pendingSessionDelete = record },
+                                            onResume = resumeAction,
+                                        )
+                                    }
                                 }
                             }
                         }
                     }
-                }
 
-                if (groups.any { it.hasLegacy }) {
-                    item(key = "legacy-note") {
-                        Text(
-                            text = "Legacy entries come from the previous history system. They have no " +
-                                "recorded durations, replays or session details, and are shown one row per episode.",
-                            style = MaterialTheme.typography.bodySmall.copy(color = CinematicTokens.TextSecondary),
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-                        )
-                    }
-                }
-
-                if (hasMore) {
-                    item(key = "load-more") {
-                        Box(
-                            modifier = Modifier.fillMaxWidth().padding(16.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            CinematicTextButton(
-                                text = if (loading) "Loading..." else "Load older records",
-                                onClick = { scope.launch { loadNextPage() } },
-                                enabled = !loading,
+                    if (groups.any { it.hasLegacy }) {
+                        item(key = "legacy-note") {
+                            Text(
+                                text = "Legacy entries come from the previous history system. They have no " +
+                                    "recorded durations, replays or session details, and are shown one row per episode.",
+                                style = MaterialTheme.typography.bodySmall.copy(color = CinematicTokens.TextSecondary),
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
                             )
+                        }
+                    }
+
+                    if (hasMore) {
+                        item(key = "load-more") {
+                            Box(
+                                modifier = Modifier.fillMaxWidth().padding(16.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                CinematicTextButton(
+                                    text = if (loading) "Loading..." else "Load older records",
+                                    onClick = { scope.launch { loadNextPage() } },
+                                    enabled = !loading,
+                                )
+                            }
                         }
                     }
                 }
             }
-        }
 
-        pendingSessionDelete?.let { record ->
-            KineticDialog(
-                onDismissRequest = { pendingSessionDelete = null },
-                title = "Remove this record?",
-                icon = Icons.Outlined.DeleteOutline,
-                message = if (record.session != null) {
-                    "This playback session and its raw events are deleted. The affected timeline is " +
-                        "rebuilt and behavioural evidence is refreshed. Your library and watch progress are untouched."
-                } else {
-                    "This legacy history entry is reset. Your library and watch progress are untouched."
-                },
-                confirmText = "Remove",
-                onConfirm = {
-                    deleteRecord(record)
-                    pendingSessionDelete = null
-                },
-                isDestructive = true,
-            )
-        }
+            pendingSessionDelete?.let { record ->
+                KineticDialog(
+                    onDismissRequest = { pendingSessionDelete = null },
+                    title = "Remove this record?",
+                    icon = Icons.Outlined.DeleteOutline,
+                    message = if (record.session != null) {
+                        "This playback session and its raw events are deleted. The affected timeline is " +
+                            "rebuilt and behavioural evidence is refreshed. Your library and watch progress are untouched."
+                    } else {
+                        "This legacy history entry is reset. Your library and watch progress are untouched."
+                    },
+                    confirmText = "Remove",
+                    onConfirm = {
+                        deleteRecord(record)
+                        pendingSessionDelete = null
+                    },
+                    isDestructive = true,
+                )
+            }
 
-        pendingGroupDelete?.let { group ->
-            KineticDialog(
-                onDismissRequest = { pendingGroupDelete = null },
-                title = "Delete history for ${group.title}?",
-                icon = Icons.Outlined.DeleteOutline,
-                message = "All playback sessions and legacy entries for this anime are removed, and " +
-                    "behavioural evidence is refreshed. Your library and progress are untouched.",
-                confirmText = "Delete",
-                onConfirm = {
-                    deleteGroup(group)
-                    pendingGroupDelete = null
-                },
-                isDestructive = true,
-            )
-        }
+            pendingGroupDelete?.let { group ->
+                KineticDialog(
+                    onDismissRequest = { pendingGroupDelete = null },
+                    title = "Delete history for ${group.title}?",
+                    icon = Icons.Outlined.DeleteOutline,
+                    message = "All playback sessions and legacy entries for this anime are removed, and " +
+                        "behavioural evidence is refreshed. Your library and progress are untouched.",
+                    confirmText = "Delete",
+                    onConfirm = {
+                        deleteGroup(group)
+                        pendingGroupDelete = null
+                    },
+                    isDestructive = true,
+                )
+            }
 
-        if (showClearAll) {
-            KineticDialog(
-                onDismissRequest = { showClearAll = false },
-                title = "Clear all watch history?",
-                icon = Icons.Outlined.DeleteOutline,
-                message = "Deletes all locally recorded playback sessions, events, timelines and aggregates. " +
-                    "Your anime library, watch progress and backups remain untouched.",
-                confirmText = "Clear history",
-                onConfirm = {
-                    showClearAll = false
-                    clearAllHistory()
-                },
-                isDestructive = true,
-                content = {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 48.dp)
-                            .clickable { clearLegacyToo = !clearLegacyToo }
-                            .padding(vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Checkbox(
-                            checked = clearLegacyToo,
-                            onCheckedChange = { clearLegacyToo = it },
-                            colors = CheckboxDefaults.colors(
-                                checkedColor = CinematicTokens.AccentGold,
-                                uncheckedColor = CinematicTokens.TextSecondary,
-                                checkmarkColor = CinematicTokens.Canvas,
-                            ),
-                        )
-                        Text(
-                            text = "Also clear legacy history entries",
-                            style = MaterialTheme.typography.bodyMedium.copy(color = CinematicTokens.TextPrimary),
-                        )
-                    }
-                },
-            )
-        }
+            if (showClearAll) {
+                KineticDialog(
+                    onDismissRequest = { showClearAll = false },
+                    title = "Clear all watch history?",
+                    icon = Icons.Outlined.DeleteOutline,
+                    message = "Deletes all locally recorded playback sessions, events, timelines and aggregates. " +
+                        "Your anime library, watch progress and backups remain untouched.",
+                    confirmText = "Clear history",
+                    onConfirm = {
+                        showClearAll = false
+                        clearAllHistory()
+                    },
+                    isDestructive = true,
+                    content = {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .clickable { clearLegacyToo = !clearLegacyToo }
+                                .padding(vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Checkbox(
+                                checked = clearLegacyToo,
+                                onCheckedChange = { clearLegacyToo = it },
+                                colors = CheckboxDefaults.colors(
+                                    checkedColor = CinematicTokens.AccentGold,
+                                    uncheckedColor = CinematicTokens.TextSecondary,
+                                    checkmarkColor = CinematicTokens.Canvas,
+                                ),
+                            )
+                            Text(
+                                text = "Also clear legacy history entries",
+                                style = MaterialTheme.typography.bodyMedium.copy(color = CinematicTokens.TextPrimary),
+                            )
+                        }
+                    },
+                )
+            }
         }
     }
 }
@@ -1077,7 +1085,10 @@ private fun SessionRecordCard(
             val session = record.session
             if (session != null) {
                 SessionTimeline(record = session)
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     Text(
                         text = buildString {
                             append(formatEpisodeTime(session.initialPositionMs))
@@ -1232,7 +1243,8 @@ private fun SessionTimeline(record: PlaybackSessionRecord) {
                 .background(CinematicTokens.Divider)
                 .semantics {
                     contentDescription = "Session timeline from 0:00 to ${formatEpisodeTime(duration)}. " +
-                        "Active ${formatEpisodeTime(record.activeWatchMs)}, media ${formatEpisodeTime(record.mediaConsumedMs)}."
+                        "Active ${formatEpisodeTime(record.activeWatchMs)}, media " +
+                        "${formatEpisodeTime(record.mediaConsumedMs)}."
                 },
         ) {
             spans.forEach { span ->
@@ -1253,11 +1265,17 @@ private fun SessionTimeline(record: PlaybackSessionRecord) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(
                 text = "0:00",
-                style = CinematicTokens.MetadataStyle.copy(color = CinematicTokens.TextSecondary, fontFeatureSettings = "tnum"),
+                style = CinematicTokens.MetadataStyle.copy(
+                    color = CinematicTokens.TextSecondary,
+                    fontFeatureSettings = "tnum",
+                ),
             )
             Text(
                 text = formatEpisodeTime(duration),
-                style = CinematicTokens.MetadataStyle.copy(color = CinematicTokens.TextSecondary, fontFeatureSettings = "tnum"),
+                style = CinematicTokens.MetadataStyle.copy(
+                    color = CinematicTokens.TextSecondary,
+                    fontFeatureSettings = "tnum",
+                ),
             )
         }
         Row(

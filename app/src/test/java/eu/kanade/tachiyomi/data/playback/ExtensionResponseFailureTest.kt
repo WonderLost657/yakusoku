@@ -37,8 +37,10 @@ class ExtensionResponseFailureTest {
     }
 
     @Test
+    @Suppress("ktlint:standard:max-line-length")
     fun `missing subtitle label aborts strict extension decoding but valid video can survive isolated subtitle parsing`() = runBlocking {
-        val exception = assertThrows(MissingFieldException::class.java) { json.decodeFromString<EpisodeSource>(VALID_VIDEO) }
+        val exception =
+            assertThrows(MissingFieldException::class.java) { json.decodeFromString<EpisodeSource>(VALID_VIDEO) }
         assertEquals(listOf("label"), exception.missingFields)
         coEvery { source.getVideoList(hoster) } answers {
             json.decodeFromString<EpisodeSource>(VALID_VIDEO).sources.map { Video(videoUrl = it.url) }
@@ -69,12 +71,18 @@ class ExtensionResponseFailureTest {
     fun `six missing episode fields are rejected even when subtitles are parsed separately`() = runBlocking {
         val wrongShape = """{"error":"fixture rejected"}"""
         val expected = listOf("slug", "number", "providerId", "subType", "cached", "stale")
-        assertEquals(expected, assertThrows(MissingFieldException::class.java) {
-            json.decodeFromString<EpisodeSource>(wrongShape)
-        }.missingFields)
-        assertEquals(expected, assertThrows(MissingFieldException::class.java) {
-            json.decodeFromString<IsolatedSubtitles>(wrongShape)
-        }.missingFields)
+        assertEquals(
+            expected,
+            assertThrows(MissingFieldException::class.java) {
+                json.decodeFromString<EpisodeSource>(wrongShape)
+            }.missingFields,
+        )
+        assertEquals(
+            expected,
+            assertThrows(MissingFieldException::class.java) {
+                json.decodeFromString<IsolatedSubtitles>(wrongShape)
+            }.missingFields,
+        )
         coEvery { source.getVideoList(hoster) } answers {
             json.decodeFromString<EpisodeSource>(wrongShape).sources.map { Video(videoUrl = it.url) }
         }

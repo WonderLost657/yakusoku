@@ -80,10 +80,12 @@ class BehaviourSensePipeline(
             val feedback = feedbackRepository?.state?.value
             fun verifyInputs() {
                 context.ensureActive()
-                check(ytiePreferences.enabled().get() && ytieEngine?.isRecordingActive() != false &&
-                    recordingGeneration == ytieEngine?.recordingGeneration &&
-                    feedback == feedbackRepository?.state?.value &&
-                    generation == behaviourSenseRepository.inputGeneration
+                check(
+                    ytiePreferences.enabled().get() &&
+                        ytieEngine?.isRecordingActive() != false &&
+                        recordingGeneration == ytieEngine?.recordingGeneration &&
+                        feedback == feedbackRepository?.state?.value &&
+                        generation == behaviourSenseRepository.inputGeneration,
                 ) { "BehaviourSense inputs changed during processing" }
             }
             val now = nowUtcMs()
@@ -121,7 +123,11 @@ class BehaviourSensePipeline(
                         for (obs in obsList) {
                             val canAlign = scenes.any { scene ->
                                 val refEd = scene.referenceEditionKey ?: return@any false
-                                val alignment = contentSenseRepository.getTimelineAlignment(epKey, obs.editionKey, refEd)
+                                val alignment = contentSenseRepository.getTimelineAlignment(
+                                    epKey,
+                                    obs.editionKey,
+                                    refEd,
+                                )
                                 val aligned = TimelineAlignmentEngine.alignInterval(
                                     observedStartMs = obs.intervalStartMs,
                                     observedEndMs = obs.intervalEndMs,
@@ -160,7 +166,9 @@ class BehaviourSensePipeline(
                     val latestTimelineTs = tlStats?.second ?: 0L
                     val eventCount = eventCountsByKey[animeKey] ?: 0L
                     val state = existingStates[animeKey]
-                    val inputSig = "$eventCount:${agg?.playbackSessionCount ?: 0}:$tlCount:${correctionsByAnime[animeKey]?.size ?: 0}:$fbClock"
+                    val inputSig =
+                        "$eventCount:${agg?.playbackSessionCount ?: 0}:$tlCount:" +
+                            "${correctionsByAnime[animeKey]?.size ?: 0}:$fbClock"
                     sigByKey[animeKey] = inputSig
 
                     val latestEventTs = agg?.lastUpdatedUtcMs ?: 0L
@@ -240,7 +248,10 @@ class BehaviourSensePipeline(
                     val sigPrefix = sigByKey[animeKey].orEmpty()
                     rawOutput.copy(
                         processingState = rawOutput.processingState.copy(
-                            lastProcessedEventUtcMs = maxOf(rawOutput.processingState.lastProcessedEventUtcMs, aggLastUpdated),
+                            lastProcessedEventUtcMs = maxOf(
+                                rawOutput.processingState.lastProcessedEventUtcMs,
+                                aggLastUpdated,
+                            ),
                             evidenceHash = "$sigPrefix|${rawOutput.processingState.evidenceHash}",
                         ),
                     )
@@ -310,7 +321,16 @@ class BehaviourSensePipeline(
         )
         behaviourSenseRepository.saveCorrection(record)
         runCatching { runIncrementalUpdate(forceRebuild = false) }
-            .onFailure { if (it is CancellationException) throw it else logcat(LogPriority.WARN, it) { "Incremental update after correction failed" } }
+            .onFailure {
+                if (it is CancellationException) {
+                    throw it
+                } else {
+                    logcat(
+                        LogPriority.WARN,
+                        it,
+                    ) { "Incremental update after correction failed" }
+                }
+            }
         record
     }
 
@@ -363,7 +383,11 @@ class BehaviourSensePipeline(
                     if (refEd == tl.editionKey) continue
                     val mapKey = "${tl.episodeKey}|${tl.editionKey}|$refEd"
                     if (!alignments.containsKey(mapKey)) {
-                        contentSenseRepository.getTimelineAlignment(tl.episodeKey, tl.editionKey, refEd)?.let { alignments[mapKey] = it }
+                        contentSenseRepository.getTimelineAlignment(
+                            tl.episodeKey,
+                            tl.editionKey,
+                            refEd,
+                        )?.let { alignments[mapKey] = it }
                     }
                 }
             }

@@ -1,8 +1,8 @@
 package mihon.domain.items.chapter.interactor
 
 import android.content.SharedPreferences
-import io.mockk.every
 import io.mockk.coEvery
+import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals

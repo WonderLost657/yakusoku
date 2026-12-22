@@ -28,7 +28,10 @@ interface SearchableSettings : Screen {
         val handleBack = LocalBackPress.current
         val navigator = LocalNavigator.current
         val onBackPressed: (() -> Unit)? = handleBack ?: navigator?.takeIf { it.canPop }?.let {
-            { it.pop(); Unit }
+            {
+                it.pop()
+                Unit
+            }
         }
         PreferenceScaffold(
             titleRes = getTitleRes(),

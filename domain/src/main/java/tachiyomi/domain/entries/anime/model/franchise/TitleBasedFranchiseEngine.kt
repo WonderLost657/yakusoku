@@ -32,38 +32,38 @@ import kotlinx.coroutines.CancellationException
 object TitleBasedFranchiseEngine {
 
     private val RELEASE_DECORATION_REGEX = Regex(
-        """(?i)(?:\s*[\(\[](?:sub|dub|softsub|dual\s+audio|raw|uncensored|tv)[\)\]]|\s*\((?:19|20)\d{2}\)|\s+\b(?:sub|dub|softsub|raw)\b$)"""
+        """(?i)(?:\s*[\(\[](?:sub|dub|softsub|dual\s+audio|raw|uncensored|tv)[\)\]]|\s*\((?:19|20)\d{2}\)|\s+\b(?:sub|dub|softsub|raw)\b$)""",
     )
 
     private val COMPOUND_SEASON_PART_REGEX = Regex(
-        """(?i)(?:\s*[:\-–]\s*|\s+)(?:Season\s+(\d+)|(\d+)(?:st|nd|rd|th)\s+Season|The\s+Final(?:\s+Season)?|Final\s+Season|(First|Second|Third|Fourth)\s+Season)(?:\s+(?:Part|Cour)\s+(\d+))?(?:\s*[:\-–]\s*(.*)|\s+(.*))?$"""
+        """(?i)(?:\s*[:\-–]\s*|\s+)(?:Season\s+(\d+)|(\d+)(?:st|nd|rd|th)\s+Season|The\s+Final(?:\s+Season)?|Final\s+Season|(First|Second|Third|Fourth)\s+Season)(?:\s+(?:Part|Cour)\s+(\d+))?(?:\s*[:\-–]\s*(.*)|\s+(.*))?$""",
     )
 
     private val ACT_REGEX = Regex(
-        """(?i)(?:\s*[:\-–]\s*|\s+)Act\s+([IVX]+|\d+)(?:\s+(?:Second|2nd|Third|3rd|Fourth|4th)\s+Season|\s+Season\s+(\d+))?(?:\s*[:\-–]\s*(.*)|\s+(.*))?$"""
+        """(?i)(?:\s*[:\-–]\s*|\s+)Act\s+([IVX]+|\d+)(?:\s+(?:Second|2nd|Third|3rd|Fourth|4th)\s+Season|\s+Season\s+(\d+))?(?:\s*[:\-–]\s*(.*)|\s+(.*))?$""",
     )
 
     private val SIMPLE_PART_COUR_REGEX = Regex(
-        """(?i)(?:\s*[:\-–]\s*|\s+)(?:Part|Cour)\s+(\d+)(?:\s*[:\-–]\s*(.*)|\s+(.*))?$"""
+        """(?i)(?:\s*[:\-–]\s*|\s+)(?:Part|Cour)\s+(\d+)(?:\s*[:\-–]\s*(.*)|\s+(.*))?$""",
     )
 
     private val ROMAN_NUMERAL_REGEX = Regex(
-        """(?i)(?:\s*[:\-–]\s*|\s+)(II|III|IV|V|VI|VII|VIII|IX|X)(?:\s*[:\-–]\s*(.*))?$"""
+        """(?i)(?:\s*[:\-–]\s*|\s+)(II|III|IV|V|VI|VII|VIII|IX|X)(?:\s*[:\-–]\s*(.*))?$""",
     )
 
     private val JAPANESE_SUFFIX_REGEX = Regex(
-        """(?i)(?:\s*[:\-–]\s*|\s+)?(?:第(\d+)期|第(\d+)クール|第(\d+)部|完結編|前編|後編|シーズン(\d+)|パート(\d+)).*$"""
+        """(?i)(?:\s*[:\-–]\s*|\s+)?(?:第(\d+)期|第(\d+)クール|第(\d+)部|完結編|前編|後編|シーズン(\d+)|パート(\d+)).*$""",
     )
 
     private val NON_CANON_FORMATS = setOf("MOVIE", "OVA", "SPECIAL", "MUSIC")
 
     private val EXCLUDED_FORMAT_KEYWORDS = listOf(
         "movie", "gekijouban", "film", "the movie", "ova", "oad", "special", "specials", "music",
-        "mv", "picture drama", "chibi", "recap", "summary", "digest"
+        "mv", "picture drama", "chibi", "recap", "summary", "digest",
     )
 
     private val SUBTITLE_SEPARATOR_REGEX = Regex(
-        """(?::\s+|\s+-\s*|\s*-\s+|\s+–\s*)"""
+        """(?::\s+|\s+-\s*|\s*-\s+|\s+–\s*)""",
     )
 
     /**
@@ -177,7 +177,8 @@ object TitleBasedFranchiseEngine {
             candidate.englishTitle,
             candidate.romajiTitle,
             candidate.nativeTitle,
-        ) + candidate.synonyms
+        ) +
+            candidate.synonyms
 
         for (candidateTitle in candidateTitles) {
             for (baseTitle in baseTitles) {
@@ -281,7 +282,8 @@ object TitleBasedFranchiseEngine {
         }
 
         // Compute display label if not explicitly formed by Act
-        val displayLabel = customLabel ?: computeDisplayLabel(trimmed, baseTitles, primaryTitle, season, part, cour, arcName)
+        val displayLabel =
+            customLabel ?: computeDisplayLabel(trimmed, baseTitles, primaryTitle, season, part, cour, arcName)
 
         val format = media.format?.uppercase()?.trim()
         val isCanon = format !in NON_CANON_FORMATS &&

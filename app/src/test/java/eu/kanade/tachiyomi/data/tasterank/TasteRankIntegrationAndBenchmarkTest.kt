@@ -320,95 +320,110 @@ class TasteRankIntegrationAndBenchmarkTest {
     }
 
     @Test
-    fun phase1f_endToEndSequences_rewatch_technicalError_dislike_correction_metadataBackfill_and_deletion() = runBlocking {
-        // 1. Technical playback failure does NOT create unjustified negative preference
-        seedTechnicalFailureAnime(601, "Stream Glitched", listOf("genre.mystery", "theme.investigation"))
-        bsPipeline.runIncrementalUpdate()
-        tfPipeline.runIncrementalUpdate()
-        val afterTechFailProfile = tfRepo.getProfile()
-        // Mystery should NOT become STRONG_NEGATIVE from a playback error
-        val mysteryPref = afterTechFailProfile?.featurePreferences?.get("genre.mystery")
-        assertTrue(mysteryPref == null || mysteryPref.affinity >= -0.05f)
+    fun phase1f_endToEndSequences_rewatch_technicalError_dislike_correction_metadataBackfill_and_deletion() =
+        runBlocking {
+            // 1. Technical playback failure does NOT create unjustified negative preference
+            seedTechnicalFailureAnime(601, "Stream Glitched", listOf("genre.mystery", "theme.investigation"))
+            bsPipeline.runIncrementalUpdate()
+            tfPipeline.runIncrementalUpdate()
+            val afterTechFailProfile = tfRepo.getProfile()
+            // Mystery should NOT become STRONG_NEGATIVE from a playback error
+            val mysteryPref = afterTechFailProfile?.featurePreferences?.get("genre.mystery")
+            assertTrue(mysteryPref == null || mysteryPref.affinity >= -0.05f)
 
-        // 2. Deliberate episode rewatch + newly available metadata -> profile update -> changed recommendations
-        seedWatchedAnime(602, "Rewatch Tactics", listOf("theme.political_intrigue", "genre.drama"), rewatchCount = 2)
-        // Initially sparse candidate metadata; then enriched ContentSense profile arrives
-        saveCsProfile(603, "Enriched Strategy", listOf("genre.drama"))
-        bsPipeline.runIncrementalUpdate()
-        tfPipeline.runIncrementalUpdate()
+            // 2. Deliberate episode rewatch + newly available metadata -> profile update -> changed recommendations
+            seedWatchedAnime(
+                602,
+                "Rewatch Tactics",
+                listOf("theme.political_intrigue", "genre.drama"),
+                rewatchCount = 2,
+            )
+            // Initially sparse candidate metadata; then enriched ContentSense profile arrives
+            saveCsProfile(603, "Enriched Strategy", listOf("genre.drama"))
+            bsPipeline.runIncrementalUpdate()
+            tfPipeline.runIncrementalUpdate()
 
-        fakeUtc.addAndGet(5_000L)
-        saveCsProfile(603, "Enriched Strategy", listOf("theme.political_intrigue", "genre.drama"))
-        // Simulate metadata refresh on watched anime too & reprocess
-        saveCsProfile(602, "Rewatch Tactics", listOf("theme.political_intrigue", "genre.drama", "theme.strategic_conflict"))
-        bsPipeline.runIncrementalUpdate()
-        val tfUpdated = tfPipeline.runIncrementalUpdate()
-        assertTrue(tfUpdated.updated)
+            fakeUtc.addAndGet(5_000L)
+            saveCsProfile(603, "Enriched Strategy", listOf("theme.political_intrigue", "genre.drama"))
+            // Simulate metadata refresh on watched anime too & reprocess
+            saveCsProfile(
+                602,
+                "Rewatch Tactics",
+                listOf("theme.political_intrigue", "genre.drama", "theme.strategic_conflict"),
+            )
+            bsPipeline.runIncrementalUpdate()
+            val tfUpdated = tfPipeline.runIncrementalUpdate()
+            assertTrue(tfUpdated.updated)
 
-        val cand603 = homeItem("603", "Enriched Strategy", listOf("Drama"), score = "80%")
-        val cand604 = homeItem("604", "Generic Slice", listOf("Slice of Life"), score = "92%")
-        saveCsProfile(604, "Generic Slice", listOf("genre.slice_of_life"))
+            val cand603 = homeItem("603", "Enriched Strategy", listOf("Drama"), score = "80%")
+            val cand604 = homeItem("604", "Generic Slice", listOf("Slice of Life"), score = "92%")
+            saveCsProfile(604, "Generic Slice", listOf("genre.slice_of_life"))
 
-        val outPersonalized = coordinator.computeRecommendations(
-            candidates = listOf(cand604, cand603),
-            library = emptyList(),
-            history = emptyList(),
-            localAnimeById = emptyMap(),
-            limit = 5,
-        )
-        assertEquals("603", outPersonalized.result.items.first().id)
+            val outPersonalized = coordinator.computeRecommendations(
+                candidates = listOf(cand604, cand603),
+                library = emptyList(),
+                history = emptyList(),
+                localAnimeById = emptyMap(),
+                limit = 5,
+            )
+            assertEquals("603", outPersonalized.result.items.first().id)
 
-        // 3. Preference correction -> profile revision increments & ranking updates
-        val prevRevision = outPersonalized.profileRevision
-        tfPipeline.rejectInferredFeature("theme.political_intrigue", canonicalAnimeKey = "anilist:602")
-        val afterReject = tfRepo.getProfile()!!
-        assertTrue(afterReject.profileRevision > prevRevision)
+            // 3. Preference correction -> profile revision increments & ranking updates
+            val prevRevision = outPersonalized.profileRevision
+            tfPipeline.rejectInferredFeature("theme.political_intrigue", canonicalAnimeKey = "anilist:602")
+            val afterReject = tfRepo.getProfile()!!
+            assertTrue(afterReject.profileRevision > prevRevision)
 
-        // 4. Explicit dislike suppresses item cleanly
-        val fbTarget = eu.kanade.domain.feedback.FeedbackTarget.anime(cand603)!!
-        feedbackRepo.toggle(fbTarget, eu.kanade.domain.feedback.Reaction.DISLIKE)
-        val outAfterDislike = coordinator.computeRecommendations(
-            candidates = listOf(cand604, cand603),
-            library = emptyList(),
-            history = emptyList(),
-            localAnimeById = emptyMap(),
-            feedback = feedbackRepo.state.value.document.records.values,
-            limit = 5,
-        )
-        assertEquals(listOf("604"), outAfterDislike.result.items.map { it.id })
+            // 4. Explicit dislike suppresses item cleanly
+            val fbTarget = eu.kanade.domain.feedback.FeedbackTarget.anime(cand603)!!
+            feedbackRepo.toggle(fbTarget, eu.kanade.domain.feedback.Reaction.DISLIKE)
+            val outAfterDislike = coordinator.computeRecommendations(
+                candidates = listOf(cand604, cand603),
+                library = emptyList(),
+                history = emptyList(),
+                localAnimeById = emptyMap(),
+                feedback = feedbackRepo.state.value.document.records.values,
+                limit = 5,
+            )
+            assertEquals(listOf("604"), outAfterDislike.result.items.map { it.id })
 
-        // 5. Single-anime deletion removes dependent evidence, invalidates stale profile until rebuild, and rebuild drops deleted anime
-        ytieEngine.deleteAnimeData("anilist:602", 602L)
-        assertNull(tfRepo.getProcessingState())
-        // Stale profile is not trusted before TasteFusion rebuild
-        val outMidDeletion = coordinator.computeRecommendations(
-            candidates = listOf(cand604),
-            library = emptyList(),
-            history = emptyList(),
-            localAnimeById = emptyMap(),
-            limit = 5,
-        )
-        assertFalse(outMidDeletion.result.isPersonalized)
+            // 5. Single-anime deletion removes dependent evidence, invalidates stale profile until rebuild, and rebuild
+            // drops deleted anime
+            ytieEngine.deleteAnimeData("anilist:602", 602L)
+            assertNull(tfRepo.getProcessingState())
+            // Stale profile is not trusted before TasteFusion rebuild
+            val outMidDeletion = coordinator.computeRecommendations(
+                candidates = listOf(cand604),
+                library = emptyList(),
+                history = emptyList(),
+                localAnimeById = emptyMap(),
+                limit = 5,
+            )
+            assertFalse(outMidDeletion.result.isPersonalized)
 
-        // Rebuild remaining data
-        bsPipeline.runIncrementalUpdate()
-        tfPipeline.runIncrementalUpdate()
-        assertFalse(tfRepo.getProfile()?.animePreferences?.containsKey("anilist:602") == true)
+            // Rebuild remaining data
+            bsPipeline.runIncrementalUpdate()
+            tfPipeline.runIncrementalUpdate()
+            assertFalse(tfRepo.getProfile()?.animePreferences?.containsKey("anilist:602") == true)
 
-        // 6. ContentSense coverage & ML readiness audit (0 genuine labels -> deferred)
-        val csStats = csRepo.getCoverageStats()
-        assertTrue(csStats.animeProfileCount >= 3)
-        assertEquals(0L, csStats.storyArcCount)
-        assertEquals(0L, csStats.sceneCount)
-        val trainerAudit = tachiyomi.domain.tasterank.ml.TasteRankOfflineTrainer().auditLabels(emptyList())
-        assertEquals(0, trainerAudit.genuineUsableCount)
-        assertFalse(trainerAudit.sufficientForLinear)
-        assertFalse(trainerAudit.sufficientForMlp)
-    }
+            // 6. ContentSense coverage & ML readiness audit (0 genuine labels -> deferred)
+            val csStats = csRepo.getCoverageStats()
+            assertTrue(csStats.animeProfileCount >= 3)
+            assertEquals(0L, csStats.storyArcCount)
+            assertEquals(0L, csStats.sceneCount)
+            val trainerAudit = tachiyomi.domain.tasterank.ml.TasteRankOfflineTrainer().auditLabels(emptyList())
+            assertEquals(0, trainerAudit.genuineUsableCount)
+            assertFalse(trainerAudit.sufficientForLinear)
+            assertFalse(trainerAudit.sufficientForMlp)
+        }
 
     @Test
     fun phase1f_repeatedWarmupBenchmarks() = runBlocking {
-        seedWatchedAnime(701, "Bench Seed 1", listOf("theme.political_intrigue", "genre.drama", "theme.strategic_conflict"))
+        seedWatchedAnime(
+            701,
+            "Bench Seed 1",
+            listOf("theme.political_intrigue", "genre.drama", "theme.strategic_conflict"),
+        )
         seedWatchedAnime(702, "Bench Seed 2", listOf("genre.mystery", "theme.investigation"))
         bsPipeline.runIncrementalUpdate()
         tfPipeline.runIncrementalUpdate()
@@ -476,7 +491,8 @@ class TasteRankIntegrationAndBenchmarkTest {
                 measureNanoTime {
                     val res = trEngine.rank(preNormalized, profile, req)
                     assertEquals(20, res.ranked.size)
-                } / 1_000_000.0
+                } /
+                    1_000_000.0
             }.sorted()
 
             val retrieved = retriever.retrieve(preNormalized, profile, req).candidates
@@ -493,7 +509,8 @@ class TasteRankIntegrationAndBenchmarkTest {
                         val bd = scorer.score(cand, profile, req, emptyMap(), emptySet())
                         linearModel.predictResidual(TasteRankFeatureSchemaV1.extract(cand, bd, profile, req))
                     }
-                } / 1_000_000.0
+                } /
+                    1_000_000.0
             }.sorted()
 
             var coordColdMedian = 0.0
@@ -503,12 +520,14 @@ class TasteRankIntegrationAndBenchmarkTest {
                     coordinator.invalidateCache()
                     measureNanoTime {
                         coordinator.computeRecommendations(rawItems, emptyList(), emptyList(), emptyMap(), limit = 15)
-                    } / 1_000_000.0
+                    } /
+                        1_000_000.0
                 }.sorted()
                 val warmRuns = (0 until 7).map {
                     measureNanoTime {
                         coordinator.computeRecommendations(rawItems, emptyList(), emptyList(), emptyMap(), limit = 15)
-                    } / 1_000_000.0
+                    } /
+                        1_000_000.0
                 }.sorted()
                 coordColdMedian = percentile(coldRuns, 0.5)
                 coordWarmMedian = percentile(warmRuns, 0.5)
@@ -516,7 +535,8 @@ class TasteRankIntegrationAndBenchmarkTest {
 
             println(
                 "PHASE1F_BENCH: n=$n featMs=${"%.2f".format(featNs / 1_000_000.0)} " +
-                    "rankMedMs=${"%.2f".format(percentile(rankTimesMs, 0.5))} rankP95Ms=${"%.2f".format(percentile(rankTimesMs, 0.95))} " +
+                    "rankMedMs=${"%.2f".format(percentile(rankTimesMs, 0.5))} " +
+                    "rankP95Ms=${"%.2f".format(percentile(rankTimesMs, 0.95))} " +
                     "ml600MedMs=${"%.2f".format(percentile(mlTimesMs, 0.5))} " +
                     "coordColdMedMs=${"%.2f".format(coordColdMedian)} coordWarmMedMs=${"%.2f".format(coordWarmMedian)}",
             )
@@ -576,7 +596,11 @@ class TasteRankIntegrationAndBenchmarkTest {
 
     @Test
     fun benchmark_catalogSizes_1k_5k_10k_25k() = runBlocking {
-        seedWatchedAnime(501, "Seed Politics", listOf("theme.political_intrigue", "genre.drama", "theme.strategic_conflict"))
+        seedWatchedAnime(
+            501,
+            "Seed Politics",
+            listOf("theme.political_intrigue", "genre.drama", "theme.strategic_conflict"),
+        )
         seedWatchedAnime(502, "Seed Mystery", listOf("genre.mystery", "theme.investigation"))
         bsPipeline.runIncrementalUpdate()
         tfPipeline.runIncrementalUpdate()
@@ -655,10 +679,12 @@ class TasteRankIntegrationAndBenchmarkTest {
             if (n == 1_000) {
                 coordColdMs = measureNanoTime {
                     coordinator.computeRecommendations(rawItems, emptyList(), emptyList(), emptyMap(), limit = 15)
-                } / 1_000_000.0
+                } /
+                    1_000_000.0
                 coordCachedMs = measureNanoTime {
                     coordinator.computeRecommendations(rawItems, emptyList(), emptyList(), emptyMap(), limit = 15)
-                } / 1_000_000.0
+                } /
+                    1_000_000.0
                 assertTrue(coordCachedMs < coordColdMs)
             }
 
@@ -741,7 +767,8 @@ class TasteRankIntegrationAndBenchmarkTest {
                     preferredTitle = title,
                     genres = listOf("Drama"),
                     features = featureIds.map { fid ->
-                        val dim = if (fid.startsWith("theme.")) TaxonomyDimension.NARRATIVE_THEME else TaxonomyDimension.GENRE
+                        val dim =
+                            if (fid.startsWith("theme.")) TaxonomyDimension.NARRATIVE_THEME else TaxonomyDimension.GENRE
                         ContentFeatureObservation(
                             featureId = fid,
                             dimension = dim,
@@ -786,7 +813,12 @@ class TasteRankIntegrationAndBenchmarkTest {
                     anilistId = anilistId,
                     originScreen = YtieScreenContext.ANIME_DETAILS.name,
                     origin = EventOrigin.USER,
-                    payload = YtieEventPayload.DetailsVisit("visit_end", "home", dwellActiveMs = 18_000L, convertedToPlayback = true),
+                    payload = YtieEventPayload.DetailsVisit(
+                        "visit_end",
+                        "home",
+                        dwellActiveMs = 18_000L,
+                        convertedToPlayback = true,
+                    ),
                 ),
             ),
         )

@@ -91,7 +91,8 @@ fun ReaderAppBars(
                 slideInVertically(
                     initialOffsetY = { -it / 3 },
                     animationSpec = overlaySlideSpec,
-                ) + fadeIn(animationSpec = overlayFadeSpec)
+                ) +
+                    fadeIn(animationSpec = overlayFadeSpec)
             } else {
                 EnterTransition.None
             },
@@ -99,7 +100,8 @@ fun ReaderAppBars(
                 slideOutVertically(
                     targetOffsetY = { -it / 3 },
                     animationSpec = overlaySlideSpec,
-                ) + fadeOut(animationSpec = overlayFadeSpec)
+                ) +
+                    fadeOut(animationSpec = overlayFadeSpec)
             } else {
                 ExitTransition.None
             },
@@ -185,7 +187,8 @@ fun ReaderAppBars(
                 slideInVertically(
                     initialOffsetY = { it / 3 },
                     animationSpec = overlaySlideSpec,
-                ) + fadeIn(animationSpec = overlayFadeSpec)
+                ) +
+                    fadeIn(animationSpec = overlayFadeSpec)
             } else {
                 EnterTransition.None
             },
@@ -193,7 +196,8 @@ fun ReaderAppBars(
                 slideOutVertically(
                     targetOffsetY = { it / 3 },
                     animationSpec = overlaySlideSpec,
-                ) + fadeOut(animationSpec = overlayFadeSpec)
+                ) +
+                    fadeOut(animationSpec = overlayFadeSpec)
             } else {
                 ExitTransition.None
             },

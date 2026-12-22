@@ -165,8 +165,12 @@ data class PreferenceEvidence(
     init {
         require(magnitude in 0f..1f) { "magnitude out of [0,1]: $magnitude" }
         require(confidence in 0f..1f) { "confidence out of [0,1]: $confidence" }
-        require(contentAnnotationConfidence in 0f..1f) { "contentAnnotationConfidence out of [0,1]: $contentAnnotationConfidence" }
-        require(timelineAlignmentConfidence in 0f..1f) { "timelineAlignmentConfidence out of [0,1]: $timelineAlignmentConfidence" }
+        require(contentAnnotationConfidence in 0f..1f) {
+            "contentAnnotationConfidence out of [0,1]: $contentAnnotationConfidence"
+        }
+        require(timelineAlignmentConfidence in 0f..1f) {
+            "timelineAlignmentConfidence out of [0,1]: $timelineAlignmentConfidence"
+        }
     }
 }
 

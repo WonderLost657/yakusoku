@@ -17,8 +17,6 @@
 package eu.kanade.tachiyomi.ui.browse.anime.extension
 
 import android.content.Context
-import androidx.compose.runtime.saveable.rememberSaveable
-import eu.kanade.tachiyomi.ui.browse.manga.extension.MangaHub
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
@@ -42,7 +40,6 @@ import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
-import eu.kanade.presentation.theme.CinematicFilterChip
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -73,6 +70,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -86,6 +84,7 @@ import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.theme.CinematicCircularProgressIndicator
+import eu.kanade.presentation.theme.CinematicFilterChip
 import eu.kanade.presentation.theme.CinematicPrimaryButton
 import eu.kanade.presentation.theme.CinematicSecondaryButton
 import eu.kanade.presentation.theme.CinematicSurface
@@ -98,6 +97,7 @@ import eu.kanade.presentation.util.Screen
 import eu.kanade.tachiyomi.extension.InstallStep
 import eu.kanade.tachiyomi.extension.anime.model.AnimeExtension
 import eu.kanade.tachiyomi.extension.anime.util.AnimeExtensionLoader
+import eu.kanade.tachiyomi.ui.browse.manga.extension.MangaHub
 import logcat.LogPriority
 import mihon.domain.extension.anime.model.AnimeExtensionStore
 import tachiyomi.core.common.util.system.logcat
@@ -111,8 +111,11 @@ class ExtensionHubScreen(private val startManga: Boolean = false) : Screen() {
         var manga by rememberSaveable { mutableStateOf(startManga) }
         val holder = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
         holder.SaveableStateProvider(manga) {
-            if (manga) MangaHub({ navigator.pop() }) { MediaTabs(true) { manga = it } }
-            else AnimeHub { manga = it }
+            if (manga) {
+                MangaHub({ navigator.pop() }) { MediaTabs(true) { manga = it } }
+            } else {
+                AnimeHub { manga = it }
+            }
         }
     }
 
@@ -157,7 +160,10 @@ class ExtensionHubScreen(private val startManga: Boolean = false) : Screen() {
             ) {
                 MediaTabs(false, selectMedia)
                 val updatesCount = state.installedExtensions.count { it.hasUpdate }
-                HubSections(state.selectedTab, updatesCount) { language = ""; screenModel.selectTab(it) }
+                HubSections(state.selectedTab, updatesCount) {
+                    language = ""
+                    screenModel.selectTab(it)
+                }
                 HubSearch(showSearchBar || state.selectedTab == 1, searchQuery) { searchQuery = it }
 
                 if (state.selectedTab != 3) HubLanguages(languages, language) { language = it }
@@ -190,7 +196,11 @@ class ExtensionHubScreen(private val startManga: Boolean = false) : Screen() {
                                     minHeight = CinematicTokens.ControlTouchTarget,
                                 ),
                             ) {
-                                Icon(Icons.Default.Close, contentDescription = "Dismiss", tint = CinematicTokens.TextSecondary)
+                                Icon(
+                                    Icons.Default.Close,
+                                    contentDescription = "Dismiss",
+                                    tint = CinematicTokens.TextSecondary,
+                                )
                             }
                         }
                     }
@@ -224,7 +234,11 @@ class ExtensionHubScreen(private val startManga: Boolean = false) : Screen() {
                                     minHeight = CinematicTokens.ControlTouchTarget,
                                 ),
                             ) {
-                                Icon(Icons.Default.Close, contentDescription = "Dismiss", tint = CinematicTokens.TextSecondary)
+                                Icon(
+                                    Icons.Default.Close,
+                                    contentDescription = "Dismiss",
+                                    tint = CinematicTokens.TextSecondary,
+                                )
                             }
                         }
                     }
@@ -254,7 +268,10 @@ class ExtensionHubScreen(private val startManga: Boolean = false) : Screen() {
                             onNavigateToRepositories = { screenModel.selectTab(3) },
                         )
                         2 -> UpdatesTabContent(
-                            installed = installed.filter { it.hasUpdate && (language.isEmpty() || it.lang == language) },
+                            installed = installed.filter {
+                                it.hasUpdate &&
+                                    (language.isEmpty() || it.lang == language)
+                            },
                             searchQuery = searchQuery,
                             onUpdate = screenModel::updateExtension,
                         )
@@ -306,7 +323,9 @@ class ExtensionHubScreen(private val startManga: Boolean = false) : Screen() {
                 onDismissRequest = { repoToDelete = null },
                 title = "Remove Repository",
                 icon = Icons.Outlined.DeleteOutline,
-                message = "Are you sure you want to remove \"${repo.name}\"? Installed extensions will remain until uninstalled.",
+                message =
+                "Are you sure you want to remove \"${repo.name}\"? Installed extensions will remain until " +
+                    "uninstalled.",
                 confirmText = "Remove",
                 onConfirm = {
                     screenModel.removeRepository(repo.indexUrl)
@@ -318,7 +337,13 @@ class ExtensionHubScreen(private val startManga: Boolean = false) : Screen() {
         }
 
         extensionToTrust?.let { extension ->
-            HubTrust(extension.name, extension.pkgName, extension.versionName, extension.signatureHash, { extensionToTrust = null }) {
+            HubTrust(
+                extension.name,
+                extension.pkgName,
+                extension.versionName,
+                extension.signatureHash,
+                { extensionToTrust = null },
+            ) {
                 screenModel.trustExtension(extension)
                 extensionToTrust = null
             }
@@ -340,18 +365,24 @@ class ExtensionHubScreen(private val startManga: Boolean = false) : Screen() {
         onNavigateToDiscover: () -> Unit,
     ) {
         val filteredInstalled = remember(installed, searchQuery) {
-            if (searchQuery.isBlank()) installed
-            else installed.filter {
-                it.name.contains(searchQuery, ignoreCase = true) ||
-                    it.pkgName.contains(searchQuery, ignoreCase = true) ||
-                    it.lang.contains(searchQuery, ignoreCase = true)
+            if (searchQuery.isBlank()) {
+                installed
+            } else {
+                installed.filter {
+                    it.name.contains(searchQuery, ignoreCase = true) ||
+                        it.pkgName.contains(searchQuery, ignoreCase = true) ||
+                        it.lang.contains(searchQuery, ignoreCase = true)
+                }
             }
         }
         val filteredUntrusted = remember(untrusted, searchQuery) {
-            if (searchQuery.isBlank()) untrusted
-            else untrusted.filter {
-                it.name.contains(searchQuery, ignoreCase = true) ||
-                    it.pkgName.contains(searchQuery, ignoreCase = true)
+            if (searchQuery.isBlank()) {
+                untrusted
+            } else {
+                untrusted.filter {
+                    it.name.contains(searchQuery, ignoreCase = true) ||
+                        it.pkgName.contains(searchQuery, ignoreCase = true)
+                }
             }
         }
 
@@ -376,7 +407,8 @@ class ExtensionHubScreen(private val startManga: Boolean = false) : Screen() {
             } else {
                 items(filteredInstalled, key = { "installed_${it.pkgName}" }) { ext ->
                     val isCompatible = AnimeExtensionLoader.supportsLibraryVersion(ext.libVersion)
-                    val isExtensionEnabled = ext.sources.isNotEmpty() && ext.sources.any { it.id.toString() !in disabledSources }
+                    val isExtensionEnabled = ext.sources.isNotEmpty() &&
+                        ext.sources.any { it.id.toString() !in disabledSources }
                     val statusSuffix = when {
                         !isCompatible -> "Incompatible API"
                         ext.isObsolete -> "Obsolete"
@@ -433,7 +465,11 @@ class ExtensionHubScreen(private val startManga: Boolean = false) : Screen() {
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(
                                             text = source.name,
-                                            style = CinematicTokens.BodyMediumStyle.copy(color = CinematicTokens.TextPrimary),
+                                            style =
+                                            CinematicTokens.BodyMediumStyle.copy(
+                                                color =
+                                                CinematicTokens.TextPrimary,
+                                            ),
                                         )
                                         Text(
                                             text = "${source.lang.uppercase()} • ${source.id}",
@@ -504,7 +540,8 @@ class ExtensionHubScreen(private val startManga: Boolean = false) : Screen() {
                     Column(modifier = Modifier.fillMaxWidth()) {
                         HubRow(
                             name = formatExtensionDisplayName(extension.name, extension.pkgName),
-                            subtitle = "v${extension.versionName}, ${extension.lang.uppercase()} • ${extension.store.name}",
+                            subtitle =
+                            "v${extension.versionName}, ${extension.lang.uppercase()} • ${extension.store.name}",
                         ) {
                             when {
                                 extension.pkgName in installed -> Text(
@@ -582,7 +619,9 @@ class ExtensionHubScreen(private val startManga: Boolean = false) : Screen() {
                             )
                             Spacer(Modifier.height(8.dp))
                             Text(
-                                text = "Add an Aniyomi-compatible extension repository URL (HTTPS) to discover and install community anime extensions.",
+                                text =
+                                "Add an Aniyomi-compatible extension repository URL (HTTPS) to discover and " +
+                                    "install community anime extensions.",
                                 style = CinematicTokens.BodySmallStyle.copy(color = CinematicTokens.TextSecondary),
                             )
                             Spacer(Modifier.height(12.dp))
@@ -590,7 +629,9 @@ class ExtensionHubScreen(private val startManga: Boolean = false) : Screen() {
                                 text = "Add Official Aniyomi Repo",
                                 modifier = Modifier.heightIn(min = CinematicTokens.ControlTouchTarget),
                                 onClick = {
-                                    onAddSuggested("https://raw.githubusercontent.com/aniyomiorg/aniyomi-extensions/repo/index.min.json")
+                                    onAddSuggested(
+                                        "https://raw.githubusercontent.com/aniyomiorg/aniyomi-extensions/repo/index.min.json",
+                                    )
                                 },
                             )
                         }
@@ -672,10 +713,13 @@ class ExtensionHubScreen(private val startManga: Boolean = false) : Screen() {
         onUpdate: (AnimeExtension.Installed) -> Unit,
     ) {
         val filteredUpdates = remember(installed, searchQuery) {
-            if (searchQuery.isBlank()) installed
-            else installed.filter {
-                it.name.contains(searchQuery, ignoreCase = true) ||
-                    it.pkgName.contains(searchQuery, ignoreCase = true)
+            if (searchQuery.isBlank()) {
+                installed
+            } else {
+                installed.filter {
+                    it.name.contains(searchQuery, ignoreCase = true) ||
+                        it.pkgName.contains(searchQuery, ignoreCase = true)
+                }
             }
         }
 
@@ -782,8 +826,6 @@ class ExtensionHubScreen(private val startManga: Boolean = false) : Screen() {
             },
         )
     }
-
-
 }
 
 @Composable
@@ -811,7 +853,13 @@ private fun MediaTabs(manga: Boolean, select: (Boolean) -> Unit) {
 }
 
 @Composable
-internal fun HubBar(navigateUp: () -> Unit, searching: Boolean, search: () -> Unit, add: () -> Unit, refresh: () -> Unit) {
+internal fun HubBar(
+    navigateUp: () -> Unit,
+    searching: Boolean,
+    search: () -> Unit,
+    add: () -> Unit,
+    refresh: () -> Unit,
+) {
     val colors = CinematicTheme.colors
     AppBar(
         title = "Extension Hub",
@@ -819,7 +867,10 @@ internal fun HubBar(navigateUp: () -> Unit, searching: Boolean, search: () -> Un
         actions = {
             IconButton(
                 onClick = search,
-                modifier = Modifier.sizeIn(minWidth = CinematicTokens.ControlTouchTarget, minHeight = CinematicTokens.ControlTouchTarget),
+                modifier = Modifier.sizeIn(
+                    minWidth = CinematicTokens.ControlTouchTarget,
+                    minHeight = CinematicTokens.ControlTouchTarget,
+                ),
             ) {
                 Icon(
                     imageVector = Icons.Default.Search,
@@ -829,7 +880,10 @@ internal fun HubBar(navigateUp: () -> Unit, searching: Boolean, search: () -> Un
             }
             IconButton(
                 onClick = add,
-                modifier = Modifier.sizeIn(minWidth = CinematicTokens.ControlTouchTarget, minHeight = CinematicTokens.ControlTouchTarget),
+                modifier = Modifier.sizeIn(
+                    minWidth = CinematicTokens.ControlTouchTarget,
+                    minHeight = CinematicTokens.ControlTouchTarget,
+                ),
             ) {
                 Icon(
                     imageVector = Icons.Default.Add,
@@ -839,7 +893,10 @@ internal fun HubBar(navigateUp: () -> Unit, searching: Boolean, search: () -> Un
             }
             IconButton(
                 onClick = refresh,
-                modifier = Modifier.sizeIn(minWidth = CinematicTokens.ControlTouchTarget, minHeight = CinematicTokens.ControlTouchTarget),
+                modifier = Modifier.sizeIn(
+                    minWidth = CinematicTokens.ControlTouchTarget,
+                    minHeight = CinematicTokens.ControlTouchTarget,
+                ),
             ) {
                 Icon(
                     imageVector = Icons.Default.Refresh,
@@ -1153,7 +1210,10 @@ internal fun HubRow(
 internal fun HubPackageActions(settings: () -> Unit, uninstall: () -> Unit) {
     IconButton(
         onClick = settings,
-        modifier = Modifier.sizeIn(minWidth = CinematicTokens.ControlTouchTarget, minHeight = CinematicTokens.ControlTouchTarget),
+        modifier = Modifier.sizeIn(
+            minWidth = CinematicTokens.ControlTouchTarget,
+            minHeight = CinematicTokens.ControlTouchTarget,
+        ),
     ) {
         Icon(
             Icons.Default.Settings,
@@ -1164,7 +1224,10 @@ internal fun HubPackageActions(settings: () -> Unit, uninstall: () -> Unit) {
     }
     IconButton(
         onClick = uninstall,
-        modifier = Modifier.sizeIn(minWidth = CinematicTokens.ControlTouchTarget, minHeight = CinematicTokens.ControlTouchTarget),
+        modifier = Modifier.sizeIn(
+            minWidth = CinematicTokens.ControlTouchTarget,
+            minHeight = CinematicTokens.ControlTouchTarget,
+        ),
     ) {
         Icon(
             Icons.Outlined.DeleteOutline,
@@ -1176,11 +1239,24 @@ internal fun HubPackageActions(settings: () -> Unit, uninstall: () -> Unit) {
 }
 
 @Composable
-internal fun HubTrust(name: String, pkg: String, version: String, signature: String, dismiss: () -> Unit, trust: () -> Unit) {
+internal fun HubTrust(
+    name: String,
+    pkg: String,
+    version: String,
+    signature: String,
+    dismiss: () -> Unit,
+    trust: () -> Unit,
+) {
     KineticDialog(
-        onDismissRequest = dismiss, title = "Trust this extension?", icon = Icons.Default.Security,
-        message = "$name ($pkg, v$version)\nSHA-256\n$signature\nExtensions run inside Yakusoku and can access app data and the network. Verify the developer and permitted content before trusting.",
-        confirmText = "Trust and enable", onConfirm = trust, dismissText = "Cancel",
+        onDismissRequest = dismiss,
+        title = "Trust this extension?",
+        icon = Icons.Default.Security,
+        message =
+        "$name ($pkg, v$version)\nSHA-256\n$signature\nExtensions run inside Yakusoku and can access app data " +
+            "and the network. Verify the developer and permitted content before trusting.",
+        confirmText = "Trust and enable",
+        onConfirm = trust,
+        dismissText = "Cancel",
     )
 }
 
@@ -1213,14 +1289,17 @@ internal fun HubLanguages(languages: List<String>, selected: String, select: (St
 
 @Composable
 internal fun HubInstall(label: String, busy: Boolean, enabled: Boolean, install: () -> Unit) {
-    if (busy) CinematicCircularProgressIndicator(Modifier.size(20.dp))
-    else CinematicPrimaryButton(
-        text = label,
-        onClick = install,
-        enabled = enabled,
-        modifier = Modifier.heightIn(min = CinematicTokens.ControlTouchTarget),
-        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
-    )
+    if (busy) {
+        CinematicCircularProgressIndicator(Modifier.size(20.dp))
+    } else {
+        CinematicPrimaryButton(
+            text = label,
+            onClick = install,
+            enabled = enabled,
+            modifier = Modifier.heightIn(min = CinematicTokens.ControlTouchTarget),
+            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+        )
+    }
 }
 
 @Composable

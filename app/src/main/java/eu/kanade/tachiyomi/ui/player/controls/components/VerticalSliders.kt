@@ -280,7 +280,7 @@ val getVolumeSliderText: @Composable (Int, Int, Int, Boolean) -> Pair<String, St
         val deviceVolumeString = if (displayAsPercentage) {
             percentFormat.format(percentage)
         } else {
-            "${percentageInt}%"
+            "$percentageInt%"
         }
 
         val boostVolumeString = when (boostVolume) {

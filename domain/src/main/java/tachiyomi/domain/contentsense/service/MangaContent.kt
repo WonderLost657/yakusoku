@@ -8,7 +8,10 @@ import tachiyomi.domain.tasterank.model.TasteRankCandidateInput
 import tachiyomi.domain.tasterank.service.HierarchicalTaxonomyDeduplicator
 
 fun Manga.workFeatures() = SemanticFeatureExtractor().extractFromStructuredGenres(
-    genre.orEmpty().take(64), "manga-source:$source", ContentLevel.MANGA, readingKey(),
+    genre.orEmpty().take(64),
+    "manga-source:$source",
+    ContentLevel.MANGA,
+    readingKey(),
 ).filterNot { it.isSpoilerSensitive }.distinctBy { it.featureId }
 
 fun Manga.readingCandidate(): TasteRankCandidateInput {

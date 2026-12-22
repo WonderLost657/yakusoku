@@ -16,10 +16,10 @@
 
 package eu.kanade.tachiyomi.ui.search
 
-import eu.kanade.tachiyomi.animesource.online.AnimeHttpSource
 import eu.kanade.tachiyomi.animesource.model.AnimeFilterList
 import eu.kanade.tachiyomi.animesource.model.AnimesPage
 import eu.kanade.tachiyomi.animesource.model.SAnime
+import eu.kanade.tachiyomi.animesource.online.AnimeHttpSource
 import eu.kanade.tachiyomi.metadata.anilist.AnilistMedia
 import eu.kanade.tachiyomi.metadata.anilist.AnilistMetadataService
 import eu.kanade.tachiyomi.metadata.anilist.withAnilistId
@@ -222,7 +222,9 @@ class SearchConcurrencyRegressionTest {
     }
 
     @Test
-    fun `M31D27-P2-04 Query change cancels in-flight enrichment and avoids stale result overwrite`() = runTest(testDispatcher) {
+    fun `M31D27-P2-04 Query change cancels in-flight enrichment and avoids stale result overwrite`() = runTest(
+        testDispatcher,
+    ) {
         val animeQuery1 = listOf(createMockAnime("/anime/slow", "Slow Old Query", 7001L))
         val animeQuery2 = listOf(createMockAnime("/anime/fast", "Fast New Query", 7002L))
 
@@ -266,6 +268,11 @@ class SearchConcurrencyRegressionTest {
         assertEquals("query2", finalState.query)
         assertEquals(1, finalState.results.size)
         assertEquals("Fast New Query", finalState.results.first().title)
-        assertFalse(finalState.results.any { it.title.contains("Old") }, "Old query results must not overwrite newer query")
+        assertFalse(
+            finalState.results.any {
+                it.title.contains("Old")
+            },
+            "Old query results must not overwrite newer query",
+        )
     }
 }

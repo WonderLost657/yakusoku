@@ -86,7 +86,7 @@ internal fun BottomPlayerControls(
                 onOpenSheet(Sheets.SubtitleTracks)
             }
             val speed = stringResource(AYMR.strings.player_sheets_speed_slider_label)
-            PlayerAction(Icons.Default.Speed, "$speed · ${playbackSpeed}×") {
+            PlayerAction(Icons.Default.Speed, "$speed · $playbackSpeed×") {
                 onOpenSheet(Sheets.PlaybackSpeed)
             }
             if (isEpisodeOnline) {

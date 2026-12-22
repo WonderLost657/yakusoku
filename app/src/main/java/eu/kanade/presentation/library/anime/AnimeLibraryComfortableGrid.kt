@@ -54,15 +54,16 @@ internal fun AnimeLibraryComfortableGrid(
                     }
                 }.joinToString(", ").ifBlank { null }
             }
-            val coverData = remember(anime.id, anime.source, anime.favorite, anime.thumbnailUrl, anime.coverLastModified) {
-                AnimeCover(
-                    animeId = anime.id,
-                    sourceId = anime.source,
-                    isAnimeFavorite = anime.favorite,
-                    url = anime.thumbnailUrl,
-                    lastModified = anime.coverLastModified,
-                )
-            }
+            val coverData =
+                remember(anime.id, anime.source, anime.favorite, anime.thumbnailUrl, anime.coverLastModified) {
+                    AnimeCover(
+                        animeId = anime.id,
+                        sourceId = anime.source,
+                        isAnimeFavorite = anime.favorite,
+                        url = anime.thumbnailUrl,
+                        lastModified = anime.coverLastModified,
+                    )
+                }
             CinematicLibraryGridItem(
                 isSelected = libraryItem.libraryAnime.id in selectedIds,
                 title = anime.title,

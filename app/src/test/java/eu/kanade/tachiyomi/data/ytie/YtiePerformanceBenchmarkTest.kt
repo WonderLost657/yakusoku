@@ -84,127 +84,137 @@ class YtiePerformanceBenchmarkTest {
     }
 
     @Test
-    fun `benchmark realistic multi-month workload across 200 anime, 5000 events, and 500 playback sessions`() = runBlocking {
-        val baseUtc = 1_700_000_000_000L
-        val prefs = YtiePreferences(InMemoryPreferenceStore())
-        val engine = YtieBehaviouralEngine(
-            repository = repository,
-            preferences = prefs,
-            ioDispatcher = Dispatchers.IO,
-            nowUtcMs = { baseUtc },
-        )
+    fun `benchmark realistic multi-month workload across 200 anime, 5000 events, and 500 playback sessions`() =
+        runBlocking {
+            val baseUtc = 1_700_000_000_000L
+            val prefs = YtiePreferences(InMemoryPreferenceStore())
+            val engine = YtieBehaviouralEngine(
+                repository = repository,
+                preferences = prefs,
+                ioDispatcher = Dispatchers.IO,
+                nowUtcMs = { baseUtc },
+            )
 
-        val initialSizeBytes = tempDbFile.length()
+            val initialSizeBytes = tempDbFile.length()
 
-        // 1. Enqueue latency (non-blocking channel) for 1,000 events
-        val enqueueNs = measureNanoTime {
-            repeat(1_000) { i ->
-                engine.recordRecommendationImpression(
-                    requestId = "bench-req",
-                    item = eu.kanade.tachiyomi.ui.home.HomeMediaItem(
-                        id = "anilist_${1000 + (i % 200)}",
-                        title = "Bench Anime ${i % 200}",
-                        coverUrl = null,
-                        bannerUrl = null,
-                        description = null,
-                        score = "85%",
-                        format = "TV",
-                        year = "2025",
-                        status = "Ongoing",
-                        anilistId = 1000 + (i % 200),
-                    ),
-                    positionIndex = i % 15,
-                )
-            }
-        }
-        val flushEnqueueMs = measureNanoTime { engine.flush() } / 1_000_000.0
-
-        // 2. Batch write 5,000 events across 200 anime (100 batches of 50)
-        val batchWriteNs = measureNanoTime {
-            repeat(100) { batchIdx ->
-                val batch = (0 until 50).map { j ->
-                    val idx = batchIdx * 50 + j
-                    val animeIdx = idx % 200
-                    YtieEventEnvelope(
-                        eventId = UUID.randomUUID().toString(),
-                        eventType = if (idx % 5 == 0) YtieEventType.DETAILS_VISIT_END else YtieEventType.PLAYBACK_SEEK,
-                        occurredAtUtcMs = baseUtc + idx * 60_000L,
-                        timezoneOffsetMinutes = 0,
-                        timezoneId = "UTC",
-                        elapsedRealtimeMs = idx * 1_000L,
-                        appSessionId = "session-${idx / 50}",
-                        canonicalAnimeKey = "anilist:${1000 + animeIdx}",
-                        localAnimeId = (1000 + animeIdx).toLong(),
-                        anilistId = 1000 + animeIdx,
-                        episodeKey = "ep:$animeIdx:${idx % 12}",
-                        originScreen = YtieScreenContext.PLAYER.name,
-                        origin = EventOrigin.USER,
-                        payload = if (idx % 5 == 0) {
-                            YtieEventPayload.DetailsVisit("visit_end", "home", dwellActiveMs = 15_000L)
-                        } else {
-                            YtieEventPayload.Playback("seek_forward", positionMs = 300_000L, previousPositionMs = 210_000L, seekTargetMs = 300_000L)
-                        },
+            // 1. Enqueue latency (non-blocking channel) for 1,000 events
+            val enqueueNs = measureNanoTime {
+                repeat(1_000) { i ->
+                    engine.recordRecommendationImpression(
+                        requestId = "bench-req",
+                        item = eu.kanade.tachiyomi.ui.home.HomeMediaItem(
+                            id = "anilist_${1000 + (i % 200)}",
+                            title = "Bench Anime ${i % 200}",
+                            coverUrl = null,
+                            bannerUrl = null,
+                            description = null,
+                            score = "85%",
+                            format = "TV",
+                            year = "2025",
+                            status = "Ongoing",
+                            anilistId = 1000 + (i % 200),
+                        ),
+                        positionIndex = i % 15,
                     )
                 }
-                repository.recordEvents(batch)
             }
-        }
+            val flushEnqueueMs = measureNanoTime { engine.flush() } / 1_000_000.0
 
-        // 3. Persist 500 playback sessions + incremental timeline reconstruction
-        val timelineWriteNs = measureNanoTime {
-            repeat(500) { i ->
-                val animeIdx = i % 100
-                val epIdx = i % 12
-                repository.savePlaybackSessionAndUpdateTimeline(
-                    PlaybackSessionRecord(
-                        playbackSessionId = "pb-$i",
-                        appSessionId = "session-${i / 10}",
-                        canonicalAnimeKey = "anilist:${1000 + animeIdx}",
-                        localAnimeId = (1000 + animeIdx).toLong(),
-                        anilistId = 1000 + animeIdx,
-                        episodeKey = "ep:$animeIdx:$epIdx",
-                        localEpisodeId = (animeIdx * 100 + epIdx).toLong(),
-                        sourceId = 17L,
-                        editionKey = "edition:sub-1080p",
-                        startedAtUtcMs = baseUtc + i * 1_800_000L,
-                        endedAtUtcMs = baseUtc + i * 1_800_000L + 1_200_000L,
-                        startedMonotonicMs = i * 1_800_000L,
-                        endedMonotonicMs = i * 1_800_000L + 1_200_000L,
-                        initialPositionMs = 0L,
-                        finalPositionMs = 1_320_000L,
-                        episodeDurationMs = 1_440_000L,
-                        activeWatchMs = 1_200_000L,
-                        mediaConsumedMs = 1_200_000L,
-                        pausedMs = 20_000L,
-                        bufferingMs = 3_000L,
-                        pipMs = 0L,
-                        wallClockMs = 1_223_000L,
-                        completionState = "COMPLETED",
-                        seekCount = 3,
-                        pauseCount = 2,
-                        intervals = listOf(WatchedInterval(0L, 1_200_000L, 1, 1_200_000L, "edition:sub-1080p")),
-                    ),
-                )
+            // 2. Batch write 5,000 events across 200 anime (100 batches of 50)
+            val batchWriteNs = measureNanoTime {
+                repeat(100) { batchIdx ->
+                    val batch = (0 until 50).map { j ->
+                        val idx = batchIdx * 50 + j
+                        val animeIdx = idx % 200
+                        YtieEventEnvelope(
+                            eventId = UUID.randomUUID().toString(),
+                            eventType = if (idx % 5 == 0) {
+                                YtieEventType.DETAILS_VISIT_END
+                            } else {
+                                YtieEventType.PLAYBACK_SEEK
+                            },
+                            occurredAtUtcMs = baseUtc + idx * 60_000L,
+                            timezoneOffsetMinutes = 0,
+                            timezoneId = "UTC",
+                            elapsedRealtimeMs = idx * 1_000L,
+                            appSessionId = "session-${idx / 50}",
+                            canonicalAnimeKey = "anilist:${1000 + animeIdx}",
+                            localAnimeId = (1000 + animeIdx).toLong(),
+                            anilistId = 1000 + animeIdx,
+                            episodeKey = "ep:$animeIdx:${idx % 12}",
+                            originScreen = YtieScreenContext.PLAYER.name,
+                            origin = EventOrigin.USER,
+                            payload = if (idx % 5 == 0) {
+                                YtieEventPayload.DetailsVisit("visit_end", "home", dwellActiveMs = 15_000L)
+                            } else {
+                                YtieEventPayload.Playback(
+                                    "seek_forward",
+                                    positionMs = 300_000L,
+                                    previousPositionMs = 210_000L,
+                                    seekTargetMs = 300_000L,
+                                )
+                            },
+                        )
+                    }
+                    repository.recordEvents(batch)
+                }
             }
-        }
 
-        // 4. Query latency & Feature extraction latency
-        val queryNs = measureNanoTime {
-            repeat(50) { i ->
-                repository.getEventsForAnime("anilist:${1000 + (i % 50)}")
+            // 3. Persist 500 playback sessions + incremental timeline reconstruction
+            val timelineWriteNs = measureNanoTime {
+                repeat(500) { i ->
+                    val animeIdx = i % 100
+                    val epIdx = i % 12
+                    repository.savePlaybackSessionAndUpdateTimeline(
+                        PlaybackSessionRecord(
+                            playbackSessionId = "pb-$i",
+                            appSessionId = "session-${i / 10}",
+                            canonicalAnimeKey = "anilist:${1000 + animeIdx}",
+                            localAnimeId = (1000 + animeIdx).toLong(),
+                            anilistId = 1000 + animeIdx,
+                            episodeKey = "ep:$animeIdx:$epIdx",
+                            localEpisodeId = (animeIdx * 100 + epIdx).toLong(),
+                            sourceId = 17L,
+                            editionKey = "edition:sub-1080p",
+                            startedAtUtcMs = baseUtc + i * 1_800_000L,
+                            endedAtUtcMs = baseUtc + i * 1_800_000L + 1_200_000L,
+                            startedMonotonicMs = i * 1_800_000L,
+                            endedMonotonicMs = i * 1_800_000L + 1_200_000L,
+                            initialPositionMs = 0L,
+                            finalPositionMs = 1_320_000L,
+                            episodeDurationMs = 1_440_000L,
+                            activeWatchMs = 1_200_000L,
+                            mediaConsumedMs = 1_200_000L,
+                            pausedMs = 20_000L,
+                            bufferingMs = 3_000L,
+                            pipMs = 0L,
+                            wallClockMs = 1_223_000L,
+                            completionState = "COMPLETED",
+                            seekCount = 3,
+                            pauseCount = 2,
+                            intervals = listOf(WatchedInterval(0L, 1_200_000L, 1, 1_200_000L, "edition:sub-1080p")),
+                        ),
+                    )
+                }
             }
-        }
-        val featureNs = measureNanoTime {
-            repeat(50) { i ->
-                repository.getAnimeFeatures("anilist:${1000 + (i % 50)}")
+
+            // 4. Query latency & Feature extraction latency
+            val queryNs = measureNanoTime {
+                repeat(50) { i ->
+                    repository.getEventsForAnime("anilist:${1000 + (i % 50)}")
+                }
             }
-        }
+            val featureNs = measureNanoTime {
+                repeat(50) { i ->
+                    repository.getAnimeFeatures("anilist:${1000 + (i % 50)}")
+                }
+            }
 
-        val stats = repository.getStorageStats()
-        val finalSizeBytes = tempDbFile.length()
+            val stats = repository.getStorageStats()
+            val finalSizeBytes = tempDbFile.length()
 
-        println(
-            """
+            println(
+                """
             YTIE_BENCHMARK_RESULTS:
             enqueue_1000_events_ms=${enqueueNs / 1_000_000.0}
             flush_enqueued_ms=$flushEnqueueMs
@@ -217,12 +227,12 @@ class YtiePerformanceBenchmarkTest {
             stored_timelines=${stats.episodeTimelineCount}
             stored_aggregates=${stats.animeAggregateCount}
             db_file_growth_bytes=${finalSizeBytes - initialSizeBytes}
-            """.trimIndent(),
-        )
+                """.trimIndent(),
+            )
 
-        assertTrue(stats.eventCount >= 5_000L)
-        assertTrue(stats.playbackSessionCount == 500L)
-        assertTrue((enqueueNs / 1_000_000.0) < 500.0)
-        assertTrue(((featureNs / 50.0) / 1_000_000.0) < 100.0)
-    }
+            assertTrue(stats.eventCount >= 5_000L)
+            assertTrue(stats.playbackSessionCount == 500L)
+            assertTrue((enqueueNs / 1_000_000.0) < 500.0)
+            assertTrue(((featureNs / 50.0) / 1_000_000.0) < 100.0)
+        }
 }

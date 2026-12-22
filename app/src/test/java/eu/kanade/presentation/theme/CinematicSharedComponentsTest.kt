@@ -1,16 +1,25 @@
 package eu.kanade.presentation.theme
 
 import android.app.Application
-import eu.kanade.tachiyomi.ui.browse.anime.extension.*
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.test.*
+import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
+import eu.kanade.tachiyomi.ui.browse.anime.extension.HubInstall
+import eu.kanade.tachiyomi.ui.browse.anime.extension.HubRow
+import eu.kanade.tachiyomi.ui.browse.anime.extension.HubSearch
+import eu.kanade.tachiyomi.ui.browse.anime.extension.HubTrust
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -36,9 +45,15 @@ class CinematicSharedComponentsTest {
                         label = "Search anime",
                         clearLabel = "Clear search",
                     )
-                    CinematicFilterChip(selected = true, onClick = {}, label = "Selected", modifier = Modifier.testTag("selected-chip"))
-                    CinematicSettingsRow(title = "Enabled setting", selected = true, onClick = {}, modifier = Modifier.testTag("selected-setting"))
-                    CinematicSettingsRow(title = "Disabled setting", enabled = false, modifier = Modifier.testTag("disabled-setting"))
+                    CinematicFilterChip(selected = true, onClick = {
+                    }, label = "Selected", modifier = Modifier.testTag("selected-chip"))
+                    CinematicSettingsRow(title = "Enabled setting", selected = true, onClick = {
+                    }, modifier = Modifier.testTag("selected-setting"))
+                    CinematicSettingsRow(
+                        title = "Disabled setting",
+                        enabled = false,
+                        modifier = Modifier.testTag("disabled-setting"),
+                    )
                 }
             }
         }
@@ -78,9 +93,11 @@ class CinematicSharedComponentsTest {
                     HubRow("Catalogue", "v1.6.1, EN") {
                         HubInstall("Install", false, true) { review = true }
                     }
-                    if (review) HubTrust("Catalogue", "test.fixture", "1.6.1", "abc", { review = false }) {
-                        trusted = true
-                        review = false
+                    if (review) {
+                        HubTrust("Catalogue", "test.fixture", "1.6.1", "abc", { review = false }) {
+                            trusted = true
+                            review = false
+                        }
                     }
                 }
             }

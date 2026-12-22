@@ -39,7 +39,6 @@ import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
-import eu.kanade.presentation.theme.CinematicCircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -54,6 +53,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import eu.kanade.presentation.theme.CinematicCircularProgressIndicator
 import eu.kanade.presentation.theme.CinematicTokens
 import eu.kanade.tachiyomi.animesource.model.Hoster
 import eu.kanade.tachiyomi.ui.player.StreamGroup
@@ -123,8 +123,11 @@ fun StreamSelectorDialog(
                                 )
                                 Text(
                                     text = stringResource(
-                                        if (state.message.isNullOrBlank()) AYMR.strings.stream_selector_empty
-                                        else AYMR.strings.player_unable_to_play,
+                                        if (state.message.isNullOrBlank()) {
+                                            AYMR.strings.stream_selector_empty
+                                        } else {
+                                            AYMR.strings.player_unable_to_play
+                                        },
                                     ),
                                     style = CinematicTokens.SectionHeadingStyle.copy(
                                         color = CinematicTokens.TextPrimary,
@@ -257,7 +260,8 @@ private fun ColumnScope.ReadyContent(
             .entries.sortedWith(
                 compareBy<Map.Entry<StreamGroup, List<IndexedValue<StreamVariant>>>> {
                     if (
-                        state.preferredAudioLanguage != eu.kanade.tachiyomi.ui.player.PreferredAudioLanguage.NO_PREFERENCE &&
+                        state.preferredAudioLanguage !=
+                        eu.kanade.tachiyomi.ui.player.PreferredAudioLanguage.NO_PREFERENCE &&
                         it.key == recommendedGroup
                     ) {
                         -1

@@ -41,12 +41,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
-import eu.kanade.presentation.theme.CinematicCircularProgressIndicator
-import eu.kanade.presentation.theme.CinematicErrorState
-import eu.kanade.presentation.theme.CinematicOutlinedButton
-import eu.kanade.presentation.theme.CinematicSecondaryButton
-import eu.kanade.presentation.theme.CinematicTokens
-import eu.kanade.presentation.theme.KineticDialogSurface
 import androidx.core.content.getSystemService
 import androidx.core.net.toUri
 import androidx.core.transition.doOnEnd
@@ -54,9 +48,6 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.lifecycleScope
-import tachiyomi.domain.behavioursense.model.ReadingObservation
-import tachiyomi.domain.behavioursense.model.readingKey
-import tachiyomi.domain.contentsense.service.workFeatures
 import com.davemorrissey.labs.subscaleview.SubsamplingScaleImageView
 import com.google.android.material.transition.platform.MaterialContainerTransform
 import com.hippo.unifile.UniFile
@@ -71,6 +62,12 @@ import eu.kanade.presentation.reader.ReaderPageActionsDialog
 import eu.kanade.presentation.reader.ReadingModeSelectDialog
 import eu.kanade.presentation.reader.appbars.ReaderAppBars
 import eu.kanade.presentation.reader.settings.ReaderSettingsDialog
+import eu.kanade.presentation.theme.CinematicCircularProgressIndicator
+import eu.kanade.presentation.theme.CinematicErrorState
+import eu.kanade.presentation.theme.CinematicOutlinedButton
+import eu.kanade.presentation.theme.CinematicSecondaryButton
+import eu.kanade.presentation.theme.CinematicTokens
+import eu.kanade.presentation.theme.KineticDialogSurface
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.core.common.Constants
 import eu.kanade.tachiyomi.data.coil.TachiyomiImageDecoder
@@ -113,6 +110,9 @@ import tachiyomi.core.common.util.lang.launchIO
 import tachiyomi.core.common.util.lang.launchNonCancellable
 import tachiyomi.core.common.util.lang.withUIContext
 import tachiyomi.core.common.util.system.logcat
+import tachiyomi.domain.behavioursense.model.ReadingObservation
+import tachiyomi.domain.behavioursense.model.readingKey
+import tachiyomi.domain.contentsense.service.workFeatures
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.util.collectAsState
 import uy.kohesive.injekt.Injekt
@@ -125,8 +125,11 @@ class ReaderActivity : BaseActivity() {
     private val readingStore by lazy { Injekt.get<eu.kanade.tachiyomi.data.reading.ReadingStore>() }
 
     fun decoded(view: android.view.View, page: ReaderPage?) {
-        if (page == null || page is eu.kanade.tachiyomi.ui.reader.model.InsertPage) decodedPages.remove(view)
-        else decodedPages[view] = page
+        if (page == null || page is eu.kanade.tachiyomi.ui.reader.model.InsertPage) {
+            decodedPages.remove(view)
+        } else {
+            decodedPages[view] = page
+        }
     }
 
     override fun onUserInteraction() {
@@ -141,21 +144,38 @@ class ReaderActivity : BaseActivity() {
             binding.root.postDelayed(this, 750L)
             val state = viewModel.state.value
             val manga = state.manga ?: return
-            if (!hasWindowFocus() || state.menuVisible || state.chapterError != null || viewModel.privateReading()) return
+            if (!hasWindowFocus() ||
+                state.menuVisible ||
+                state.chapterError != null ||
+                viewModel.privateReading()
+            ) {
+                return
+            }
             val current = state.viewerChapters?.currChapter ?: return
             val chapter = current.chapter.id ?: return
             val page = decodedPages.entries.firstOrNull { (view, page) ->
-                page.chapter === current && current.pages?.getOrNull(page.index) === page &&
-                    view.isShown && view.alpha == 1f && view.getGlobalVisibleRect(rect) &&
+                page.chapter === current &&
+                    current.pages?.getOrNull(page.index) === page &&
+                    view.isShown &&
+                    view.alpha == 1f &&
+                    view.getGlobalVisibleRect(rect) &&
                     rect.contains(binding.root.width / 2, binding.root.height / 2)
             }?.value ?: return
             val (session, kind) = viewModel.readingSession.observe(
-                chapter, page.index, android.os.SystemClock.elapsedRealtime(), lastInput,
+                chapter,
+                page.index,
+                android.os.SystemClock.elapsedRealtime(),
+                lastInput,
             ) ?: return
             val time = System.currentTimeMillis()
             readingStore.record {
                 ReadingObservation(
-                    manga.readingKey(), manga.source, session, kind, time, chapter,
+                    manga.readingKey(),
+                    manga.source,
+                    session,
+                    kind,
+                    time,
+                    chapter,
                     features = manga.workFeatures().map { it.featureId },
                 )
             }
@@ -308,7 +328,10 @@ class ReaderActivity : BaseActivity() {
      * Called when the activity is destroyed. Cleans up the viewer, configuration and any view.
      */
     override fun onDestroy() {
-        if (profileBlocked) { super.onDestroy(); return }
+        if (profileBlocked) {
+            super.onDestroy()
+            return
+        }
         super.onDestroy()
         viewModel.state.value.viewer?.destroy()
         config = null
@@ -317,7 +340,10 @@ class ReaderActivity : BaseActivity() {
     }
 
     override fun onPause() {
-        if (profileBlocked) { super.onPause(); return }
+        if (profileBlocked) {
+            super.onPause()
+            return
+        }
         binding.root.removeCallbacks(sampleReading)
         viewModel.flushReadTimer()
         super.onPause()
@@ -328,7 +354,10 @@ class ReaderActivity : BaseActivity() {
      * Helps with rotations.
      */
     override fun onResume() {
-        if (profileBlocked) { super.onResume(); return }
+        if (profileBlocked) {
+            super.onResume()
+            return
+        }
         super.onResume()
         lastInput = -1L
         binding.root.postDelayed(sampleReading, 750L)

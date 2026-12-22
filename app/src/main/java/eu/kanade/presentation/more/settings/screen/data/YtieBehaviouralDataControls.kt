@@ -55,9 +55,9 @@ import kotlinx.serialization.json.Json
 import tachiyomi.domain.entries.anime.interactor.GetAnime
 import tachiyomi.domain.ytie.model.YtieAnimeAggregateRecord
 import tachiyomi.domain.ytie.repository.YtieEventRepository
-import tachiyomi.presentation.core.util.collectAsState as collectPrefAsState
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
+import tachiyomi.presentation.core.util.collectAsState as collectPrefAsState
 
 private data class YtieAnimeTargetItem(
     val aggregate: YtieAnimeAggregateRecord,
@@ -126,7 +126,9 @@ fun getYtieBehaviouralGroup(): Preference.PreferenceGroup {
             onDismissRequest = { showClearAllDialog = false },
             title = "Clear behavioural history?",
             icon = Icons.Outlined.DeleteOutline,
-            message = "Deletes all locally recorded behavioural events, playback timelines, sessions, and aggregates. Your anime library, watch progress, and backups remain untouched.",
+            message =
+            "Deletes all locally recorded behavioural events, playback timelines, sessions, and aggregates. Your " +
+                "anime library, watch progress, and backups remain untouched.",
             confirmText = "Clear data",
             onConfirm = {
                 showClearAllDialog = false
@@ -184,7 +186,8 @@ fun getYtieBehaviouralGroup(): Preference.PreferenceGroup {
                                                 withContext(Dispatchers.Main) {
                                                     refreshSema++
                                                     animeTargets = animeTargets.filterNot {
-                                                        it.aggregate.canonicalAnimeKey == item.aggregate.canonicalAnimeKey
+                                                        it.aggregate.canonicalAnimeKey == item.aggregate
+                                                            .canonicalAnimeKey
                                                     }
                                                     context.toast("Deleted records for ${item.displayTitle}")
                                                 }
@@ -203,7 +206,9 @@ fun getYtieBehaviouralGroup(): Preference.PreferenceGroup {
                                             overflow = TextOverflow.Ellipsis,
                                         )
                                         Text(
-                                            text = "${item.aggregate.playbackSessionCount} playback · ${item.aggregate.detailsVisitCount} visits",
+                                            text =
+                                            "${item.aggregate.playbackSessionCount} playback · " +
+                                                "${item.aggregate.detailsVisitCount} visits",
                                             style = CinematicTokens.BodySmallStyle,
                                             color = CinematicTokens.TextSecondary,
                                         )
@@ -236,7 +241,8 @@ fun getYtieBehaviouralGroup(): Preference.PreferenceGroup {
 
     val volumeSummary = stats?.let { s ->
         val sizeStr = Formatter.formatShortFileSize(context, s.approxSizeBytes)
-        "${s.eventCount} events · ${s.playbackSessionCount} playback sessions · ${s.episodeTimelineCount} timelines ($sizeStr)"
+        "${s.eventCount} events · ${s.playbackSessionCount} playback sessions · ${s.episodeTimelineCount} timelines " +
+            "($sizeStr)"
     } ?: "Calculating local storage..."
 
     val statusLabel = if (enabled) {
@@ -303,7 +309,8 @@ fun getYtieBehaviouralGroup(): Preference.PreferenceGroup {
                 onClick = { showClearAllDialog = true },
             ),
             Preference.PreferenceItem.InfoPreference(
-                "Behavioural recording stays local-first on this device. Clearing history or behavioural data never deletes your anime library, watch progress, or backups.",
+                "Behavioural recording stays local-first on this device. Clearing history or behavioural data never " +
+                    "deletes your anime library, watch progress, or backups.",
             ),
         ),
     )

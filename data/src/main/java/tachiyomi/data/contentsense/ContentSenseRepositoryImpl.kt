@@ -102,7 +102,9 @@ class ContentSenseRepositoryImpl(
 
             q.deleteFeaturesForAnime(animeKey)
             for (obs in anime.features) {
-                val obsId = "obs:${YtieContentRef.sha256("$animeKey|ANIME|$animeKey|${obs.featureId}|${obs.provenance.sourceId}").take(24)}"
+                val obsId = "obs:${YtieContentRef.sha256(
+                    "$animeKey|ANIME|$animeKey|${obs.featureId}|${obs.provenance.sourceId}",
+                ).take(24)}"
                 q.upsertContentFeature(
                     observationId = obsId,
                     canonicalAnimeKey = animeKey,
@@ -373,7 +375,9 @@ class ContentSenseRepositoryImpl(
         }
     }
 
-    override suspend fun getBehaviourAttachmentsForAnime(canonicalAnimeKey: String): List<BehaviourContentEvidenceAttachment> {
+    override suspend fun getBehaviourAttachmentsForAnime(
+        canonicalAnimeKey: String,
+    ): List<BehaviourContentEvidenceAttachment> {
         return handler.awaitList {
             ytie_contentsenseQueries.getAttachmentsForAnime(canonicalAnimeKey)
         }.map { it.toDomain() }
@@ -476,9 +480,13 @@ class ContentSenseRepositoryImpl(
         sourceId = source_id,
         providerAnimeKey = provider_anime_key,
         franchiseRoot = franchise_root,
-        seasonAdaptationType = runCatching { SeasonAdaptationType.valueOf(season_adaptation_type) }.getOrDefault(SeasonAdaptationType.UNKNOWN),
+        seasonAdaptationType = runCatching {
+            SeasonAdaptationType.valueOf(season_adaptation_type)
+        }.getOrDefault(SeasonAdaptationType.UNKNOWN),
         seasonOrdinal = season_ordinal?.toInt(),
-        matchConfidence = runCatching { IdentityMatchConfidence.valueOf(match_confidence) }.getOrDefault(IdentityMatchConfidence.UNRESOLVED),
+        matchConfidence = runCatching {
+            IdentityMatchConfidence.valueOf(match_confidence)
+        }.getOrDefault(IdentityMatchConfidence.UNRESOLVED),
         matchReason = match_reason,
         isUncertain = is_uncertain != 0L,
         updatedAtUtcMs = updated_at_utc,
@@ -513,14 +521,22 @@ class ContentSenseRepositoryImpl(
 
     private fun Cs_content_features.toDomain() = ContentFeatureObservation(
         featureId = feature_id,
-        dimension = runCatching { TaxonomyDimension.valueOf(dimension) }.getOrDefault(TaxonomyDimension.NARRATIVE_THEME),
+        dimension = runCatching {
+            TaxonomyDimension.valueOf(dimension)
+        }.getOrDefault(TaxonomyDimension.NARRATIVE_THEME),
         relevance = relevance.toFloat().coerceIn(0f, 1f),
         confidence = confidence.toFloat().coerceIn(0f, 1f),
-        presenceState = runCatching { FeaturePresenceState.valueOf(presence_state) }.getOrDefault(FeaturePresenceState.PRESENT),
+        presenceState = runCatching {
+            FeaturePresenceState.valueOf(presence_state)
+        }.getOrDefault(FeaturePresenceState.PRESENT),
         provenance = MetadataProvenance(
             sourceId = source_id,
-            originKind = runCatching { MetadataOriginKind.valueOf(origin_kind) }.getOrDefault(MetadataOriginKind.UNKNOWN),
-            extractionMethod = runCatching { ExtractionMethod.valueOf(extraction_method) }.getOrDefault(ExtractionMethod.UNKNOWN),
+            originKind = runCatching {
+                MetadataOriginKind.valueOf(origin_kind)
+            }.getOrDefault(MetadataOriginKind.UNKNOWN),
+            extractionMethod = runCatching {
+                ExtractionMethod.valueOf(extraction_method)
+            }.getOrDefault(ExtractionMethod.UNKNOWN),
             metadataVersion = metadata_version.toInt(),
             lastRefreshedUtcMs = refreshed_at_utc,
             applicableLevel = runCatching { ContentLevel.valueOf(target_level) }.getOrDefault(ContentLevel.ANIME),
@@ -611,7 +627,9 @@ class ContentSenseRepositoryImpl(
         episodeKey = episode_key,
         observedEditionKey = observed_edition_key,
         referenceEditionKey = reference_edition_key,
-        strategy = runCatching { AlignmentStrategy.valueOf(strategy) }.getOrDefault(AlignmentStrategy.UNKNOWN_ALIGNMENT),
+        strategy = runCatching {
+            AlignmentStrategy.valueOf(strategy)
+        }.getOrDefault(AlignmentStrategy.UNKNOWN_ALIGNMENT),
         offsetMs = offset_ms,
         scaleFactor = scale_factor.toFloat(),
         piecewiseAnchors = decodeOr<List<AlignmentAnchor>>(anchors_json, emptyList()),
@@ -628,13 +646,19 @@ class ContentSenseRepositoryImpl(
         behaviouralEvidenceId = behavioural_evidence_id,
         contentLevel = runCatching { ContentLevel.valueOf(content_level) }.getOrDefault(ContentLevel.ANIME),
         contentFeatureId = content_feature_id,
-        observedInteraction = runCatching { ObservedInteractionKind.valueOf(observed_interaction) }.getOrDefault(ObservedInteractionKind.ACTIVE_WATCH),
+        observedInteraction = runCatching {
+            ObservedInteractionKind.valueOf(observed_interaction)
+        }.getOrDefault(ObservedInteractionKind.ACTIVE_WATCH),
         mediaIntervalStartMs = media_interval_start_ms,
         mediaIntervalEndMs = media_interval_end_ms,
-        alignmentStrategy = runCatching { AlignmentStrategy.valueOf(alignment_strategy) }.getOrDefault(AlignmentStrategy.UNKNOWN_ALIGNMENT),
+        alignmentStrategy = runCatching {
+            AlignmentStrategy.valueOf(alignment_strategy)
+        }.getOrDefault(AlignmentStrategy.UNKNOWN_ALIGNMENT),
         contentConfidence = content_confidence.toFloat(),
         alignmentConfidence = alignment_confidence.toFloat(),
-        behaviouralEvidenceQuality = runCatching { EvidenceQuality.valueOf(behavioural_evidence_quality) }.getOrDefault(EvidenceQuality.NO_EVIDENCE),
+        behaviouralEvidenceQuality = runCatching {
+            EvidenceQuality.valueOf(behavioural_evidence_quality)
+        }.getOrDefault(EvidenceQuality.NO_EVIDENCE),
         createdAtUtcMs = created_at_utc,
     )
 

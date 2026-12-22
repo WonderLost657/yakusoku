@@ -470,7 +470,10 @@ data class YtieEventEnvelope(
         if (episodeKey != null && containsForbiddenSecretOrRawUrl(episodeKey)) {
             return Result.failure(IllegalArgumentException("Unsafe episodeKey"))
         }
-        if (payload is YtieEventPayload.Search && payload.queryStored != null && payload.queryStored.length > YtieSchema.MAX_STRING_LEN) {
+        if (payload is YtieEventPayload.Search &&
+            payload.queryStored != null &&
+            payload.queryStored.length > YtieSchema.MAX_STRING_LEN
+        ) {
             return Result.failure(IllegalArgumentException("Search query exceeds max length"))
         }
         if (payload is YtieEventPayload.Playback) {

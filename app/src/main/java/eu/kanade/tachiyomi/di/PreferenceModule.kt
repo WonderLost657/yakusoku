@@ -29,12 +29,23 @@ import uy.kohesive.injekt.api.InjektRegistrar
 import uy.kohesive.injekt.api.addSingletonFactory
 import uy.kohesive.injekt.api.get
 
-class PreferenceModule(val app: Application, private val profile: eu.kanade.tachiyomi.data.profile.LocalProfileStore = eu.kanade.tachiyomi.data.profile.LocalProfileStore(app)) : InjektModule {
+class PreferenceModule(
+    val app: Application,
+    private val profile: eu.kanade.tachiyomi.data.profile.LocalProfileStore =
+        eu.kanade.tachiyomi.data.profile.LocalProfileStore(app),
+) : InjektModule {
     override fun InjektRegistrar.registerInjectables() {
         addSingletonFactory { MangaSourcePreferenceScope(profile.active.slot) }
         addSingletonFactory<PreferenceStore> {
             val name = profile.active.preferenceName
-            if (name == null) AndroidPreferenceStore(app) else AndroidPreferenceStore(app, app.getSharedPreferences(name, android.content.Context.MODE_PRIVATE))
+            if (name == null) {
+                AndroidPreferenceStore(app)
+            } else {
+                AndroidPreferenceStore(
+                    app,
+                    app.getSharedPreferences(name, android.content.Context.MODE_PRIVATE),
+                )
+            }
         }
         addSingletonFactory {
             NetworkPreferences(

@@ -78,11 +78,17 @@ class ConditionalAndContrastiveLearner(
         for ((animeKey, animeAggs) in byAnime) {
             val posAggs = animeAggs
                 .filter { it.direction == EvidenceDirection.POSITIVE }
-                .sortedByDescending { it.effectiveMass * (ContentTaxonomyRegistry.getById(it.featureId)?.specificity ?: 0.5f) }
+                .sortedByDescending {
+                    it.effectiveMass *
+                        (ContentTaxonomyRegistry.getById(it.featureId)?.specificity ?: 0.5f)
+                }
                 .take(5)
             val negAggs = animeAggs
                 .filter { it.direction == EvidenceDirection.NEGATIVE }
-                .sortedByDescending { it.effectiveMass * (ContentTaxonomyRegistry.getById(it.featureId)?.specificity ?: 0.5f) }
+                .sortedByDescending {
+                    it.effectiveMass *
+                        (ContentTaxonomyRegistry.getById(it.featureId)?.specificity ?: 0.5f)
+                }
                 .take(5)
 
             recordAnimePairs(animeKey, posAggs, isPositive = true, nowUtcMs = nowUtcMs, getAcc = ::getAcc)
@@ -189,7 +195,11 @@ class ConditionalAndContrastiveLearner(
         }
 
         return candidates
-            .sortedWith(compareByDescending<ConditionalPreference> { abs(it.interactionLift) * it.confidence }.thenByDescending { it.distinctAnimeCount })
+            .sortedWith(
+                compareByDescending<ConditionalPreference> {
+                    abs(it.interactionLift) * it.confidence
+                }.thenByDescending { it.distinctAnimeCount },
+            )
             .take(config.conditionalMaxPairs)
             .associateBy { it.conditionId }
     }

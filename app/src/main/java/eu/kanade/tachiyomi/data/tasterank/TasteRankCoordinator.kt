@@ -171,7 +171,9 @@ class TasteRankCoordinator(
         try {
             val recordingEnabled = runCatching { ytiePreferences?.enabled()?.get() }.getOrNull() ?: true
             val storedProfile = if (recordingEnabled) {
-                val hasValidState = runCatching { tasteFusionRepository?.getProcessingState() != null }.getOrDefault(false)
+                val hasValidState = runCatching {
+                    tasteFusionRepository?.getProcessingState() != null
+                }.getOrDefault(false)
                 if (hasValidState) runCatching { tasteFusionRepository?.getProfile() }.getOrNull() else null
             } else {
                 null
@@ -192,7 +194,9 @@ class TasteRankCoordinator(
 
             val effectiveProfile = if (ytiePreferences?.transfer()?.get() == true) {
                 readingStore?.invoke()?.project(directProfile)?.profile ?: directProfile
-            } else directProfile
+            } else {
+                directProfile
+            }
 
             val langMode = resolveLanguageMode(effectiveProfile)
             val unknownLangPolicy = runCatching {
@@ -211,16 +215,23 @@ class TasteRankCoordinator(
             val fbClock = feedbackRepository?.state?.value?.document?.clock ?: 0L
 
             val libraryProgressHash = library.fold(0) { acc, lib ->
-                ((acc * 31 + lib.anime.id.hashCode()) * 31 + lib.seenCount.toInt()) * 31 +
-                    (lib.totalCount.toInt() shl 1) + if (lib.anime.favorite) 1 else 0
+                ((acc * 31 + lib.anime.id.hashCode()) * 31 + lib.seenCount.toInt()) *
+                    31 +
+                    (lib.totalCount.toInt() shl 1) +
+                    if (lib.anime.favorite) 1 else 0
             }
             val historyLatestTs = history.maxOfOrNull { it.seenAt?.time ?: 0L } ?: 0L
             val effectiveProfileHash = (
-                effectiveProfile.featurePreferences.hashCode() * 31 +
-                    effectiveProfile.isColdStart.hashCode() * 17 +
-                    libraryProgressHash * 7 +
-                    history.size * 13 +
-                    historyLatestTs.hashCode() * 5 +
+                effectiveProfile.featurePreferences.hashCode() *
+                    31 +
+                    effectiveProfile.isColdStart.hashCode() *
+                    17 +
+                    libraryProgressHash *
+                    7 +
+                    history.size *
+                    13 +
+                    historyLatestTs.hashCode() *
+                    5 +
                     userRatings.hashCode()
                 )
             val cacheKey = TasteRankCacheKey(
@@ -489,7 +500,9 @@ class TasteRankCoordinator(
                 legacyNeg[fid] = maxOf(legacyNeg[fid] ?: 0.0, w)
             }
         }
-        feedback.filter { !it.target.isManga && it.target.episodeKey == null && it.reaction != Reaction.NEUTRAL }.forEach { fb ->
+        feedback.filter {
+            !it.target.isManga && it.target.episodeKey == null && it.reaction != Reaction.NEUTRAL
+        }.forEach { fb ->
             val genres = fb.target.features["genres"].orEmpty()
             val targetMap = if (fb.reaction == Reaction.LIKE) legacyPos else legacyNeg
             genres.forEach { g ->
@@ -601,10 +614,15 @@ class TasteRankCoordinator(
         val normTitle = legacyEngine.normalizeTitle(item.title)
         val libMatch = item.localAnimeId?.let { libById[it] } ?: libByNormTitle[normTitle]
         val localId = item.localAnimeId ?: libMatch?.anime?.id
-        val isCompleted = libMatch != null && (
-            (libMatch.totalCount > 0 && libMatch.seenCount >= libMatch.totalCount) ||
-                (libMatch.anime.status == SAnime.COMPLETED.toLong() && libMatch.seenCount > 0 && libMatch.seenCount >= libMatch.totalCount)
-            )
+        val isCompleted = libMatch != null &&
+            (
+                (libMatch.totalCount > 0 && libMatch.seenCount >= libMatch.totalCount) ||
+                    (
+                        libMatch.anime.status == SAnime.COMPLETED.toLong() &&
+                            libMatch.seenCount > 0 &&
+                            libMatch.seenCount >= libMatch.totalCount
+                        )
+                )
         val isPlanned = libMatch != null && libMatch.seenCount == 0L
         val watchStatus = when {
             isCompleted -> CandidateWatchStatus.COMPLETED

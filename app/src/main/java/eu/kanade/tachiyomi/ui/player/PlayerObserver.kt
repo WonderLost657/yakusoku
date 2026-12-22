@@ -35,7 +35,9 @@ class PlayerObserver(val activity: PlayerActivity) :
     override fun efEvent(err: String?) {
         val status = httpError
         httpError = null
-        logcat(LogPriority.ERROR) { "stage=mpv_end_file outcome=${if (status == null) "player_error" else "http_$status"}" }
+        logcat(LogPriority.ERROR) {
+            "stage=mpv_end_file outcome=${if (status == null) "player_error" else "http_$status"}"
+        }
         activity.runOnUiThread { activity.onPlaybackError(status) }
     }
 
@@ -46,7 +48,9 @@ class PlayerObserver(val activity: PlayerActivity) :
         httpStatus.find(text)?.let { httpError = it.groupValues[1] }
         if (level == MPVLib.mpvLogLevel.MPV_LOG_LEVEL_ERROR || level == MPVLib.mpvLogLevel.MPV_LOG_LEVEL_FATAL) {
             // MPV may include stream URLs and headers in its log messages.
-            logcat.logcat("mpv", LogPriority.ERROR) { "stage=mpv_log outcome=${httpError?.let { "http_$it" } ?: "player_error"}" }
+            logcat.logcat("mpv", LogPriority.ERROR) {
+                "stage=mpv_log outcome=${httpError?.let { "http_$it" } ?: "player_error"}"
+            }
         }
     }
 }

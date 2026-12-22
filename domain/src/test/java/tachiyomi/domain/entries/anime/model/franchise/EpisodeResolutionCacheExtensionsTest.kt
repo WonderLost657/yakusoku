@@ -118,7 +118,7 @@ class EpisodeResolutionCacheExtensionsTest {
             anime.withCachedCatalogLayout(validExact).getCachedCatalogLayout(
                 expectedProviderId = "provider1",
                 expectedProviderEntryId = "different_entry",
-            )
+            ),
         )
     }
 }

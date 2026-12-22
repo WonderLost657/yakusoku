@@ -1,6 +1,8 @@
 package eu.kanade.presentation.entries.manga
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -41,7 +43,6 @@ import androidx.compose.ui.util.fastAny
 import androidx.compose.ui.util.fastMap
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
-import androidx.compose.animation.core.animateFloatAsState
 import eu.kanade.domain.feedback.FeedbackTarget
 import eu.kanade.presentation.components.relativeDateTimeText
 import eu.kanade.presentation.entries.EntryScreenItem
@@ -59,14 +60,13 @@ import eu.kanade.presentation.feedback.AnimeFeedbackButtons
 import eu.kanade.presentation.theme.CinematicTokens
 import eu.kanade.presentation.util.formatChapterNumber
 import eu.kanade.tachiyomi.metadata.anilist.AnilistMedia
-import eu.kanade.tachiyomi.util.chapter.getNextUnread
-import androidx.compose.foundation.background
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.manga.getNameForMangaInfo
 import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.ui.browse.manga.extension.details.MangaSourcePreferencesScreen
 import eu.kanade.tachiyomi.ui.entries.manga.ChapterList
 import eu.kanade.tachiyomi.ui.entries.manga.MangaScreenModel
+import eu.kanade.tachiyomi.util.chapter.getNextUnread
 import eu.kanade.tachiyomi.util.system.copyToClipboard
 import tachiyomi.domain.entries.manga.model.Manga
 import tachiyomi.domain.items.chapter.model.Chapter
@@ -833,9 +833,11 @@ private fun LazyListScope.sharedChapterItems(
                     read = item.chapter.read,
                     bookmark = item.chapter.bookmark,
                     selected = item.selected,
-                    chapterSwipeStartAction = chapterSwipeStartAction.takeUnless { it == LibraryPreferences.ChapterSwipeAction.Download }
+                    chapterSwipeStartAction =
+                    chapterSwipeStartAction.takeUnless { it == LibraryPreferences.ChapterSwipeAction.Download }
                         ?: LibraryPreferences.ChapterSwipeAction.Disabled,
-                    chapterSwipeEndAction = chapterSwipeEndAction.takeUnless { it == LibraryPreferences.ChapterSwipeAction.Download }
+                    chapterSwipeEndAction =
+                    chapterSwipeEndAction.takeUnless { it == LibraryPreferences.ChapterSwipeAction.Download }
                         ?: LibraryPreferences.ChapterSwipeAction.Disabled,
                     onLongClick = {
                         onChapterSelected(item, !item.selected, true, true)

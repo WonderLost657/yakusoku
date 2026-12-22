@@ -154,8 +154,24 @@ class EpisodeReconcilerTest {
     @Test
     fun `Tier 3 - rejects cross-season match when season numbers conflict`() {
         val s1Anime = baseAnime.copy(seasonNumber = 1.0)
-        val s1DbEp = ep(id = 41L, url = "/legacy/s1/ep1", number = 1.0, memo = buildJsonObject { put("season_number", JsonPrimitive(1)) })
-        val s2SrcEp = ep(id = -1L, url = "kitsu:episode:2001", number = 1.0, memo = buildJsonObject { put("season_number", JsonPrimitive(2)) })
+        val s1DbEp =
+            ep(
+                id = 41L,
+                url = "/legacy/s1/ep1",
+                number = 1.0,
+                memo = buildJsonObject {
+                    put("season_number", JsonPrimitive(1))
+                },
+            )
+        val s2SrcEp =
+            ep(
+                id = -1L,
+                url = "kitsu:episode:2001",
+                number = 1.0,
+                memo = buildJsonObject {
+                    put("season_number", JsonPrimitive(2))
+                },
+            )
 
         val result = EpisodeReconciler.reconcile(
             dbEpisodes = listOf(s1DbEp),

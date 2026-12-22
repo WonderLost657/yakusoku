@@ -83,192 +83,1371 @@ class RecommendationCatalogScaleTest {
             // -----------------------------------------------------------------
             // Category 1: Shounen / Action / Adventure (15 items)
             // -----------------------------------------------------------------
-            createItem("scale_1001", "Chainsaw Man", listOf("Action", "Fantasy", "Supernatural"), "86%", "2022", "Completed", "TV"),
-            createItem("scale_1002", "Solo Leveling", listOf("Action", "Adventure", "Fantasy"), "85%", "2024", "Completed", "TV"),
-            createItem("scale_1003", "Black Clover", listOf("Action", "Comedy", "Fantasy", "Shounen"), "81%", "2021", "Completed", "TV"),
-            createItem("scale_1004", "My Hero Academia Season 7", listOf("Action", "Super Power", "Shounen"), "83%", "2024", "Airing", "TV"),
-            createItem("scale_1005", "Kaiju No. 8", listOf("Action", "Sci-Fi", "Shounen"), "84%", "2024", "Airing", "TV"),
-            createItem("scale_1006", "Dandadan", listOf("Action", "Comedy", "Supernatural", "Sci-Fi"), "87%", "2024", "Airing", "TV"),
-            createItem("scale_1007", "Wind Breaker", listOf("Action", "School", "Shounen"), "79%", "2024", "Completed", "TV"),
-            createItem("scale_1008", "Jujutsu Kaisen 0", listOf("Action", "Fantasy", "Supernatural"), "85%", "2021", "Completed", "MOVIE"),
-            createItem("scale_1009", "Bleach: Thousand-Year Blood War", listOf("Action", "Adventure", "Supernatural", "Shounen"), "90%", "2022", "Completed", "TV"),
-            createItem("scale_1010", "Demon Slayer: Kimetsu no Yaiba - The Movie: Mugen Train", listOf("Action", "Fantasy", "Shounen"), "86%", "2020", "Completed", "MOVIE"),
-            createItem("scale_1011", "Hell's Paradise", listOf("Action", "Adventure", "Fantasy", "Supernatural"), "81%", "2023", "Completed", "TV"),
-            createItem("scale_1012", "Shangri-La Frontier", listOf("Action", "Adventure", "Fantasy"), "80%", "2023", "Completed", "TV"),
-            createItem("scale_1013", "Rurouni Kenshin (2023)", listOf("Action", "Historical", "Samurai"), "76%", "2023", "Completed", "TV"),
-            createItem("scale_1014", "Dragon Ball Super: Super Hero", listOf("Action", "Sci-Fi", "Super Power"), "78%", "2022", "Completed", "MOVIE"),
-            createItem("scale_1015", "Boruto: Naruto Next Generations", listOf("Action", "Adventure", "Shounen"), "62%", "2017", "Completed", "TV", localAnimeId = 107L),
+            createItem(
+                "scale_1001",
+                "Chainsaw Man",
+                listOf("Action", "Fantasy", "Supernatural"),
+                "86%",
+                "2022",
+                "Completed",
+                "TV",
+            ),
+            createItem(
+                "scale_1002",
+                "Solo Leveling",
+                listOf("Action", "Adventure", "Fantasy"),
+                "85%",
+                "2024",
+                "Completed",
+                "TV",
+            ),
+            createItem(
+                "scale_1003",
+                "Black Clover",
+                listOf("Action", "Comedy", "Fantasy", "Shounen"),
+                "81%",
+                "2021",
+                "Completed",
+                "TV",
+            ),
+            createItem(
+                "scale_1004",
+                "My Hero Academia Season 7",
+                listOf("Action", "Super Power", "Shounen"),
+                "83%",
+                "2024",
+                "Airing",
+                "TV",
+            ),
+            createItem(
+                "scale_1005",
+                "Kaiju No. 8",
+                listOf("Action", "Sci-Fi", "Shounen"),
+                "84%",
+                "2024",
+                "Airing",
+                "TV",
+            ),
+            createItem(
+                "scale_1006",
+                "Dandadan",
+                listOf("Action", "Comedy", "Supernatural", "Sci-Fi"),
+                "87%",
+                "2024",
+                "Airing",
+                "TV",
+            ),
+            createItem(
+                "scale_1007",
+                "Wind Breaker",
+                listOf("Action", "School", "Shounen"),
+                "79%",
+                "2024",
+                "Completed",
+                "TV",
+            ),
+            createItem(
+                "scale_1008",
+                "Jujutsu Kaisen 0",
+                listOf("Action", "Fantasy", "Supernatural"),
+                "85%",
+                "2021",
+                "Completed",
+                "MOVIE",
+            ),
+            createItem(
+                "scale_1009",
+                "Bleach: Thousand-Year Blood War",
+                listOf("Action", "Adventure", "Supernatural", "Shounen"),
+                "90%",
+                "2022",
+                "Completed",
+                "TV",
+            ),
+            createItem(
+                "scale_1010",
+                "Demon Slayer: Kimetsu no Yaiba - The Movie: Mugen Train",
+                listOf("Action", "Fantasy", "Shounen"),
+                "86%",
+                "2020",
+                "Completed",
+                "MOVIE",
+            ),
+            createItem(
+                "scale_1011",
+                "Hell's Paradise",
+                listOf("Action", "Adventure", "Fantasy", "Supernatural"),
+                "81%",
+                "2023",
+                "Completed",
+                "TV",
+            ),
+            createItem(
+                "scale_1012",
+                "Shangri-La Frontier",
+                listOf("Action", "Adventure", "Fantasy"),
+                "80%",
+                "2023",
+                "Completed",
+                "TV",
+            ),
+            createItem(
+                "scale_1013",
+                "Rurouni Kenshin (2023)",
+                listOf("Action", "Historical", "Samurai"),
+                "76%",
+                "2023",
+                "Completed",
+                "TV",
+            ),
+            createItem(
+                "scale_1014",
+                "Dragon Ball Super: Super Hero",
+                listOf("Action", "Sci-Fi", "Super Power"),
+                "78%",
+                "2022",
+                "Completed",
+                "MOVIE",
+            ),
+            createItem(
+                "scale_1015",
+                "Boruto: Naruto Next Generations",
+                listOf("Action", "Adventure", "Shounen"),
+                "62%",
+                "2017",
+                "Completed",
+                "TV",
+                localAnimeId = 107L,
+            ),
 
             // -----------------------------------------------------------------
             // Category 2: Romance / Drama / Slice-of-Life (15 items)
             // -----------------------------------------------------------------
-            createItem("scale_2001", "The Dangers in My Heart", listOf("Comedy", "Romance", "School", "Slice of Life"), "88%", "2024", "Completed", "TV"),
-            createItem("scale_2002", "Kimi ni Todoke: From Me to You", listOf("Drama", "Romance", "School", "Slice of Life"), "82%", "2024", "Completed", "TV"),
-            createItem("scale_2003", "Fruits Basket: The Final", listOf("Drama", "Romance", "Slice of Life", "Supernatural"), "90%", "2021", "Completed", "TV"),
-            createItem("scale_2004", "Kaguya-sama: Love is War Season 2", listOf("Comedy", "Romance", "School", "Psychological"), "89%", "2020", "Completed", "TV"),
-            createItem("scale_2005", "A Sign of Affection", listOf("Romance", "Slice of Life"), "82%", "2024", "Completed", "TV"),
-            createItem("scale_2006", "My Dress-Up Darling", listOf("Comedy", "Romance", "Slice of Life"), "83%", "2022", "Completed", "TV"),
-            createItem("scale_2007", "Horimiya: The Missing Pieces", listOf("Comedy", "Romance", "School", "Slice of Life"), "82%", "2023", "Completed", "TV"),
-            createItem("scale_2008", "Insomniacs After School", listOf("Romance", "School", "Slice of Life"), "80%", "2023", "Completed", "TV"),
-            createItem("scale_2009", "The Fragrant Flower Blooms With Dignity", listOf("Drama", "Romance", "School"), null, "2025", "Upcoming", "TV"), // Missing score
-            createItem("scale_2010", "A Silent Voice", listOf("Drama", "Romance", "School"), "89%", "2016", "Completed", "MOVIE"),
-            createItem("scale_2011", "Your Name.", listOf("Drama", "Romance", "Supernatural"), "89%", "2016", "Completed", "MOVIE"),
-            createItem("scale_2012", "My Love Story with Yamada-kun at Lv999", listOf("Comedy", "Romance", "Video Game"), "79%", "2023", "Completed", "TV"),
-            createItem("scale_2013", "Josee, the Tiger and the Fish", listOf("Drama", "Romance"), "84%", "2020", "Completed", "MOVIE"),
-            createItem("scale_2014", "Oregairu Climax", listOf("Comedy", "Drama", "Romance", "School"), "84%", "2020", "Completed", "TV"),
-            createItem("scale_2015", "Rent-a-Girlfriend", listOf("Comedy", "Romance"), "68%", "2020", "Completed", "TV", localAnimeId = 207L),
+            createItem(
+                "scale_2001",
+                "The Dangers in My Heart",
+                listOf("Comedy", "Romance", "School", "Slice of Life"),
+                "88%",
+                "2024",
+                "Completed",
+                "TV",
+            ),
+            createItem(
+                "scale_2002",
+                "Kimi ni Todoke: From Me to You",
+                listOf("Drama", "Romance", "School", "Slice of Life"),
+                "82%",
+                "2024",
+                "Completed",
+                "TV",
+            ),
+            createItem(
+                "scale_2003",
+                "Fruits Basket: The Final",
+                listOf("Drama", "Romance", "Slice of Life", "Supernatural"),
+                "90%",
+                "2021",
+                "Completed",
+                "TV",
+            ),
+            createItem(
+                "scale_2004",
+                "Kaguya-sama: Love is War Season 2",
+                listOf("Comedy", "Romance", "School", "Psychological"),
+                "89%",
+                "2020",
+                "Completed",
+                "TV",
+            ),
+            createItem(
+                "scale_2005",
+                "A Sign of Affection",
+                listOf("Romance", "Slice of Life"),
+                "82%",
+                "2024",
+                "Completed",
+                "TV",
+            ),
+            createItem(
+                "scale_2006",
+                "My Dress-Up Darling",
+                listOf("Comedy", "Romance", "Slice of Life"),
+                "83%",
+                "2022",
+                "Completed",
+                "TV",
+            ),
+            createItem(
+                "scale_2007",
+                "Horimiya: The Missing Pieces",
+                listOf("Comedy", "Romance", "School", "Slice of Life"),
+                "82%",
+                "2023",
+                "Completed",
+                "TV",
+            ),
+            createItem(
+                "scale_2008",
+                "Insomniacs After School",
+                listOf("Romance", "School", "Slice of Life"),
+                "80%",
+                "2023",
+                "Completed",
+                "TV",
+            ),
+            createItem(
+                "scale_2009",
+                "The Fragrant Flower Blooms With Dignity",
+                listOf("Drama", "Romance", "School"),
+                null,
+                "2025",
+                "Upcoming",
+                "TV",
+            ), // Missing score
+            createItem(
+                "scale_2010",
+                "A Silent Voice",
+                listOf("Drama", "Romance", "School"),
+                "89%",
+                "2016",
+                "Completed",
+                "MOVIE",
+            ),
+            createItem(
+                "scale_2011",
+                "Your Name.",
+                listOf("Drama", "Romance", "Supernatural"),
+                "89%",
+                "2016",
+                "Completed",
+                "MOVIE",
+            ),
+            createItem(
+                "scale_2012",
+                "My Love Story with Yamada-kun at Lv999",
+                listOf("Comedy", "Romance", "Video Game"),
+                "79%",
+                "2023",
+                "Completed",
+                "TV",
+            ),
+            createItem(
+                "scale_2013",
+                "Josee, the Tiger and the Fish",
+                listOf("Drama", "Romance"),
+                "84%",
+                "2020",
+                "Completed",
+                "MOVIE",
+            ),
+            createItem(
+                "scale_2014",
+                "Oregairu Climax",
+                listOf("Comedy", "Drama", "Romance", "School"),
+                "84%",
+                "2020",
+                "Completed",
+                "TV",
+            ),
+            createItem(
+                "scale_2015",
+                "Rent-a-Girlfriend",
+                listOf("Comedy", "Romance"),
+                "68%",
+                "2020",
+                "Completed",
+                "TV",
+                localAnimeId = 207L,
+            ),
 
             // -----------------------------------------------------------------
             // Category 3: Psychological / Mystery / Thriller (15 items)
             // -----------------------------------------------------------------
-            createItem("scale_3001", "Pluto", listOf("Action", "Mystery", "Psychological", "Sci-Fi"), "88%", "2023", "Completed", "TV"),
-            createItem("scale_3002", "Heavenly Delusion", listOf("Adventure", "Mystery", "Psychological", "Sci-Fi"), "85%", "2023", "Completed", "TV"),
-            createItem("scale_3003", "Summertime Render", listOf("Mystery", "Supernatural", "Suspense", "Thriller"), "86%", "2022", "Completed", "TV"),
-            createItem("scale_3004", "Shinsekai Yori", listOf("Drama", "Horror", "Mystery", "Psychological", "Sci-Fi"), "84%", "2013", "Completed", "TV"),
-            createItem("scale_3005", "Monster", listOf("Drama", "Mystery", "Psychological", "Suspense", "Thriller"), "91%", "2004", "Completed", "TV"),
-            createItem("scale_3006", "Steins;Gate 0", listOf("Drama", "Mystery", "Psychological", "Sci-Fi", "Thriller"), "85%", "2018", "Completed", "TV"),
-            createItem("scale_3007", "Psycho-Pass 2", listOf("Action", "Mystery", "Psychological", "Sci-Fi", "Thriller"), "73%", "2014", "Completed", "TV"),
-            createItem("scale_3008", "Odd Taxi", listOf("Mystery", "Psychological", "Suspense"), "87%", "2021", "Completed", "TV"),
-            createItem("scale_3009", "Link Click", listOf("Drama", "Mystery", "Supernatural", "Suspense"), "87%", "2021", "Completed", "ONA"),
-            createItem("scale_3010", "Perfect Blue", listOf("Drama", "Horror", "Mystery", "Psychological"), "85%", "1997", "Completed", "MOVIE"),
-            createItem("scale_3011", "The Promised Neverland", listOf("Horror", "Mystery", "Psychological", "Suspense"), "85%", "2019", "Completed", "TV"),
-            createItem("scale_3012", "Ergo Proxy", listOf("Mystery", "Psychological", "Sci-Fi"), "79%", "2006", "Completed", "TV"),
-            createItem("scale_3013", "Paprika", listOf("Fantasy", "Mystery", "Psychological", "Sci-Fi"), "81%", "2006", "Completed", "MOVIE"),
-            createItem("scale_3014", "Death Parade", listOf("Drama", "Mystery", "Psychological", "Supernatural"), "81%", "2015", "Completed", "TV"),
-            createItem("scale_3015", "Future Diary", listOf("Action", "Mystery", "Psychological", "Supernatural", "Thriller"), "74%", "2011", "Completed", "TV", localAnimeId = 307L),
+            createItem(
+                "scale_3001",
+                "Pluto",
+                listOf("Action", "Mystery", "Psychological", "Sci-Fi"),
+                "88%",
+                "2023",
+                "Completed",
+                "TV",
+            ),
+            createItem(
+                "scale_3002",
+                "Heavenly Delusion",
+                listOf("Adventure", "Mystery", "Psychological", "Sci-Fi"),
+                "85%",
+                "2023",
+                "Completed",
+                "TV",
+            ),
+            createItem(
+                "scale_3003",
+                "Summertime Render",
+                listOf("Mystery", "Supernatural", "Suspense", "Thriller"),
+                "86%",
+                "2022",
+                "Completed",
+                "TV",
+            ),
+            createItem(
+                "scale_3004",
+                "Shinsekai Yori",
+                listOf("Drama", "Horror", "Mystery", "Psychological", "Sci-Fi"),
+                "84%",
+                "2013",
+                "Completed",
+                "TV",
+            ),
+            createItem(
+                "scale_3005",
+                "Monster",
+                listOf("Drama", "Mystery", "Psychological", "Suspense", "Thriller"),
+                "91%",
+                "2004",
+                "Completed",
+                "TV",
+            ),
+            createItem(
+                "scale_3006",
+                "Steins;Gate 0",
+                listOf("Drama", "Mystery", "Psychological", "Sci-Fi", "Thriller"),
+                "85%",
+                "2018",
+                "Completed",
+                "TV",
+            ),
+            createItem(
+                "scale_3007",
+                "Psycho-Pass 2",
+                listOf(
+                    "Action",
+                    "Mystery",
+                    "Psychological",
+                    "Sci-Fi",
+                    "Thriller",
+                ),
+                "73%",
+                "2014",
+                "Completed",
+                "TV",
+            ),
+            createItem(
+                "scale_3008",
+                "Odd Taxi",
+                listOf("Mystery", "Psychological", "Suspense"),
+                "87%",
+                "2021",
+                "Completed",
+                "TV",
+            ),
+            createItem(
+                "scale_3009",
+                "Link Click",
+                listOf("Drama", "Mystery", "Supernatural", "Suspense"),
+                "87%",
+                "2021",
+                "Completed",
+                "ONA",
+            ),
+            createItem(
+                "scale_3010",
+                "Perfect Blue",
+                listOf("Drama", "Horror", "Mystery", "Psychological"),
+                "85%",
+                "1997",
+                "Completed",
+                "MOVIE",
+            ),
+            createItem(
+                "scale_3011",
+                "The Promised Neverland",
+                listOf("Horror", "Mystery", "Psychological", "Suspense"),
+                "85%",
+                "2019",
+                "Completed",
+                "TV",
+            ),
+            createItem(
+                "scale_3012",
+                "Ergo Proxy",
+                listOf("Mystery", "Psychological", "Sci-Fi"),
+                "79%",
+                "2006",
+                "Completed",
+                "TV",
+            ),
+            createItem(
+                "scale_3013",
+                "Paprika",
+                listOf("Fantasy", "Mystery", "Psychological", "Sci-Fi"),
+                "81%",
+                "2006",
+                "Completed",
+                "MOVIE",
+            ),
+            createItem(
+                "scale_3014",
+                "Death Parade",
+                listOf("Drama", "Mystery", "Psychological", "Supernatural"),
+                "81%",
+                "2015",
+                "Completed",
+                "TV",
+            ),
+            createItem(
+                "scale_3015",
+                "Future Diary",
+                listOf(
+                    "Action",
+                    "Mystery",
+                    "Psychological",
+                    "Supernatural",
+                    "Thriller",
+                ),
+                "74%",
+                "2011",
+                "Completed",
+                "TV",
+                localAnimeId = 307L,
+            ),
 
             // -----------------------------------------------------------------
             // Category 4: Sci-Fi / Cyberpunk / Space (15 items)
             // -----------------------------------------------------------------
-            createItem("scale_4001", "Trigun Stampede", listOf("Action", "Comedy", "Sci-Fi"), "80%", "2023", "Completed", "TV"),
-            createItem("scale_4002", "Blood Blockade Battlefront", listOf("Action", "Comedy", "Fantasy", "Supernatural"), "79%", "2015", "Completed", "TV"),
-            createItem("scale_4003", "Kill la Kill", listOf("Action", "Comedy", "Sci-Fi"), "82%", "2014", "Completed", "TV"),
-            createItem("scale_4004", "Cyberpunk: Edgerunners", listOf("Action", "Sci-Fi"), "86%", "2022", "Completed", "TV"),
-            createItem("scale_4005", "Vivy: Fluorite Eye's Song", listOf("Action", "Music", "Sci-Fi", "Suspense"), "84%", "2021", "Completed", "TV"),
-            createItem("scale_4006", "Ghost in the Shell: Stand Alone Complex", listOf("Action", "Mystery", "Sci-Fi"), "85%", "2002", "Completed", "TV"),
-            createItem("scale_4007", "Psycho-Pass 3", listOf("Action", "Mystery", "Psychological", "Sci-Fi"), "75%", "2019", "Completed", "TV"),
+            createItem(
+                "scale_4001",
+                "Trigun Stampede",
+                listOf("Action", "Comedy", "Sci-Fi"),
+                "80%",
+                "2023",
+                "Completed",
+                "TV",
+            ),
+            createItem(
+                "scale_4002",
+                "Blood Blockade Battlefront",
+                listOf("Action", "Comedy", "Fantasy", "Supernatural"),
+                "79%",
+                "2015",
+                "Completed",
+                "TV",
+            ),
+            createItem(
+                "scale_4003",
+                "Kill la Kill",
+                listOf("Action", "Comedy", "Sci-Fi"),
+                "82%",
+                "2014",
+                "Completed",
+                "TV",
+            ),
+            createItem(
+                "scale_4004",
+                "Cyberpunk: Edgerunners",
+                listOf("Action", "Sci-Fi"),
+                "86%",
+                "2022",
+                "Completed",
+                "TV",
+            ),
+            createItem(
+                "scale_4005",
+                "Vivy: Fluorite Eye's Song",
+                listOf("Action", "Music", "Sci-Fi", "Suspense"),
+                "84%",
+                "2021",
+                "Completed",
+                "TV",
+            ),
+            createItem(
+                "scale_4006",
+                "Ghost in the Shell: Stand Alone Complex",
+                listOf("Action", "Mystery", "Sci-Fi"),
+                "85%",
+                "2002",
+                "Completed",
+                "TV",
+            ),
+            createItem(
+                "scale_4007",
+                "Psycho-Pass 3",
+                listOf("Action", "Mystery", "Psychological", "Sci-Fi"),
+                "75%",
+                "2019",
+                "Completed",
+                "TV",
+            ),
             createItem("scale_4008", "Akudama Drive", listOf("Action", "Sci-Fi"), "76%", "2020", "Completed", "TV"),
-            createItem("scale_4009", "Planetes", listOf("Drama", "Romance", "Sci-Fi", "Space"), "83%", "2003", "Completed", "TV"),
-            createItem("scale_4010", "Space Brothers", listOf("Comedy", "Drama", "Sci-Fi", "Slice of Life"), "85%", "2012", "Completed", "TV"),
-            createItem("scale_4011", "Astra Lost in Space", listOf("Adventure", "Mystery", "Sci-Fi", "Space"), "81%", "2019", "Completed", "TV"),
-            createItem("scale_4012", "Space Dandy Season 2", listOf("Comedy", "Sci-Fi", "Space"), "82%", "2014", "Completed", "TV"),
-            createItem("scale_4013", "Deca-Dence", listOf("Action", "Adventure", "Sci-Fi"), "74%", "2020", "Completed", "TV"),
-            createItem("scale_4014", "Megalo Box 2: Nomad", listOf("Action", "Drama", "Sci-Fi", "Sports"), "82%", "2021", "Completed", "TV"),
-            createItem("scale_4015", "Ex-Arm", listOf("Action", "Sci-Fi"), "32%", "2021", "Completed", "TV", localAnimeId = 407L),
+            createItem(
+                "scale_4009",
+                "Planetes",
+                listOf("Drama", "Romance", "Sci-Fi", "Space"),
+                "83%",
+                "2003",
+                "Completed",
+                "TV",
+            ),
+            createItem(
+                "scale_4010",
+                "Space Brothers",
+                listOf("Comedy", "Drama", "Sci-Fi", "Slice of Life"),
+                "85%",
+                "2012",
+                "Completed",
+                "TV",
+            ),
+            createItem(
+                "scale_4011",
+                "Astra Lost in Space",
+                listOf("Adventure", "Mystery", "Sci-Fi", "Space"),
+                "81%",
+                "2019",
+                "Completed",
+                "TV",
+            ),
+            createItem(
+                "scale_4012",
+                "Space Dandy Season 2",
+                listOf("Comedy", "Sci-Fi", "Space"),
+                "82%",
+                "2014",
+                "Completed",
+                "TV",
+            ),
+            createItem(
+                "scale_4013",
+                "Deca-Dence",
+                listOf("Action", "Adventure", "Sci-Fi"),
+                "74%",
+                "2020",
+                "Completed",
+                "TV",
+            ),
+            createItem(
+                "scale_4014",
+                "Megalo Box 2: Nomad",
+                listOf("Action", "Drama", "Sci-Fi", "Sports"),
+                "82%",
+                "2021",
+                "Completed",
+                "TV",
+            ),
+            createItem(
+                "scale_4015",
+                "Ex-Arm",
+                listOf("Action", "Sci-Fi"),
+                "32%",
+                "2021",
+                "Completed",
+                "TV",
+                localAnimeId = 407L,
+            ),
 
             // -----------------------------------------------------------------
             // Category 5: Slice of Life / Iyashikei / Music (15 items)
             // -----------------------------------------------------------------
-            createItem("scale_5001", "Bocchi the Rock!", listOf("Comedy", "Music", "Slice of Life"), "88%", "2022", "Completed", "TV"),
-            createItem("scale_5002", "Yuru Camp Season 3", listOf("Comedy", "Slice of Life"), "83%", "2024", "Completed", "TV"),
-            createItem("scale_5003", "Non Non Biyori Nonstop", listOf("Comedy", "Slice of Life"), "83%", "2021", "Completed", "TV"),
-            createItem("scale_5004", "A Place Further Than the Universe", listOf("Adventure", "Comedy", "Drama", "Slice of Life"), "88%", "2018", "Completed", "TV"),
+            createItem(
+                "scale_5001",
+                "Bocchi the Rock!",
+                listOf("Comedy", "Music", "Slice of Life"),
+                "88%",
+                "2022",
+                "Completed",
+                "TV",
+            ),
+            createItem(
+                "scale_5002",
+                "Yuru Camp Season 3",
+                listOf("Comedy", "Slice of Life"),
+                "83%",
+                "2024",
+                "Completed",
+                "TV",
+            ),
+            createItem(
+                "scale_5003",
+                "Non Non Biyori Nonstop",
+                listOf("Comedy", "Slice of Life"),
+                "83%",
+                "2021",
+                "Completed",
+                "TV",
+            ),
+            createItem(
+                "scale_5004",
+                "A Place Further Than the Universe",
+                listOf("Adventure", "Comedy", "Drama", "Slice of Life"),
+                "88%",
+                "2018",
+                "Completed",
+                "TV",
+            ),
             createItem("scale_5005", "Barakamon", listOf("Comedy", "Slice of Life"), "84%", "2014", "Completed", "TV"),
-            createItem("scale_5006", "K-On! Season 2", listOf("Comedy", "Music", "School", "Slice of Life"), "83%", "2010", "Completed", "TV"),
-            createItem("scale_5007", "Hibike! Euphonium 3", listOf("Drama", "Music", "School"), "85%", "2024", "Completed", "TV"),
-            createItem("scale_5008", "Violet Evergarden: The Movie", listOf("Drama", "Fantasy", "Slice of Life"), "89%", "2020", "Completed", "MOVIE"),
-            createItem("scale_5009", "March Comes In like a Lion Season 2", listOf("Drama", "Slice of Life"), "90%", "2017", "Completed", "TV"),
-            createItem("scale_5010", "Mushishi: Zoku Shou", listOf("Adventure", "Fantasy", "Mystery", "Slice of Life", "Supernatural"), "88%", "2014", "Completed", "TV"),
-            createItem("scale_5011", "Deaimon: Recipe for Happiness", listOf("Gourmet", "Slice of Life"), "75%", "2022", "Completed", "TV"),
+            createItem(
+                "scale_5006",
+                "K-On! Season 2",
+                listOf("Comedy", "Music", "School", "Slice of Life"),
+                "83%",
+                "2010",
+                "Completed",
+                "TV",
+            ),
+            createItem(
+                "scale_5007",
+                "Hibike! Euphonium 3",
+                listOf("Drama", "Music", "School"),
+                "85%",
+                "2024",
+                "Completed",
+                "TV",
+            ),
+            createItem(
+                "scale_5008",
+                "Violet Evergarden: The Movie",
+                listOf("Drama", "Fantasy", "Slice of Life"),
+                "89%",
+                "2020",
+                "Completed",
+                "MOVIE",
+            ),
+            createItem(
+                "scale_5009",
+                "March Comes In like a Lion Season 2",
+                listOf("Drama", "Slice of Life"),
+                "90%",
+                "2017",
+                "Completed",
+                "TV",
+            ),
+            createItem(
+                "scale_5010",
+                "Mushishi: Zoku Shou",
+                listOf(
+                    "Adventure",
+                    "Fantasy",
+                    "Mystery",
+                    "Slice of Life",
+                    "Supernatural",
+                ),
+                "88%",
+                "2014",
+                "Completed",
+                "TV",
+            ),
+            createItem(
+                "scale_5011",
+                "Deaimon: Recipe for Happiness",
+                listOf("Gourmet", "Slice of Life"),
+                "75%",
+                "2022",
+                "Completed",
+                "TV",
+            ),
             createItem("scale_5012", "Super Cub", listOf("Slice of Life"), "74%", "2021", "Completed", "TV"),
-            createItem("scale_5013", "Skip and Loafer", listOf("Comedy", "Romance", "School", "Slice of Life"), "82%", "2023", "Completed", "TV"),
-            createItem("scale_5014", "Do It Yourself!!", listOf("Comedy", "Slice of Life"), "74%", "2022", "Completed", "TV"),
-            createItem("scale_5015", "Pupa", listOf("Fantasy", "Horror", "Psychological"), "34%", "2014", "Completed", "TV"),
+            createItem(
+                "scale_5013",
+                "Skip and Loafer",
+                listOf("Comedy", "Romance", "School", "Slice of Life"),
+                "82%",
+                "2023",
+                "Completed",
+                "TV",
+            ),
+            createItem(
+                "scale_5014",
+                "Do It Yourself!!",
+                listOf("Comedy", "Slice of Life"),
+                "74%",
+                "2022",
+                "Completed",
+                "TV",
+            ),
+            createItem(
+                "scale_5015",
+                "Pupa",
+                listOf("Fantasy", "Horror", "Psychological"),
+                "34%",
+                "2014",
+                "Completed",
+                "TV",
+            ),
 
             // -----------------------------------------------------------------
             // Category 6: Sports (15 items)
             // -----------------------------------------------------------------
-            createItem("scale_6001", "Blue Lock", listOf("Sports", "Action", "Drama"), "82%", "2023", "Completed", "TV"),
-            createItem("scale_6002", "Haikyuu!! To the Top", listOf("Sports", "Comedy", "Drama", "School"), "87%", "2020", "Completed", "TV"),
-            createItem("scale_6003", "Haikyuu!! The Dumpster Battle", listOf("Sports", "Comedy", "Drama", "School"), "85%", "2024", "Completed", "MOVIE"),
-            createItem("scale_6004", "Kuroko's Basketball Season 3", listOf("Sports", "Comedy", "School"), "83%", "2015", "Completed", "TV"),
-            createItem("scale_6005", "Run with the Wind", listOf("Sports", "Comedy", "Drama"), "84%", "2018", "Completed", "TV"),
-            createItem("scale_6006", "Ping Pong the Animation", listOf("Sports", "Drama", "Psychological"), "86%", "2014", "Completed", "TV"),
-            createItem("scale_6007", "Hajime no Ippo: Rising", listOf("Sports", "Action", "Comedy", "Drama"), "86%", "2013", "Completed", "TV"),
-            createItem("scale_6008", "Slam Dunk", listOf("Sports", "Comedy", "Drama", "School"), "85%", "1993", "Completed", "TV"),
-            createItem("scale_6009", "The First Slam Dunk", listOf("Sports", "Drama"), "88%", "2022", "Completed", "MOVIE"),
-            createItem("scale_6010", "Diamond no Ace: Act II", listOf("Sports", "Comedy", "School"), "82%", "2019", "Completed", "TV"),
+            createItem(
+                "scale_6001",
+                "Blue Lock",
+                listOf("Sports", "Action", "Drama"),
+                "82%",
+                "2023",
+                "Completed",
+                "TV",
+            ),
+            createItem(
+                "scale_6002",
+                "Haikyuu!! To the Top",
+                listOf("Sports", "Comedy", "Drama", "School"),
+                "87%",
+                "2020",
+                "Completed",
+                "TV",
+            ),
+            createItem(
+                "scale_6003",
+                "Haikyuu!! The Dumpster Battle",
+                listOf("Sports", "Comedy", "Drama", "School"),
+                "85%",
+                "2024",
+                "Completed",
+                "MOVIE",
+            ),
+            createItem(
+                "scale_6004",
+                "Kuroko's Basketball Season 3",
+                listOf("Sports", "Comedy", "School"),
+                "83%",
+                "2015",
+                "Completed",
+                "TV",
+            ),
+            createItem(
+                "scale_6005",
+                "Run with the Wind",
+                listOf("Sports", "Comedy", "Drama"),
+                "84%",
+                "2018",
+                "Completed",
+                "TV",
+            ),
+            createItem(
+                "scale_6006",
+                "Ping Pong the Animation",
+                listOf("Sports", "Drama", "Psychological"),
+                "86%",
+                "2014",
+                "Completed",
+                "TV",
+            ),
+            createItem(
+                "scale_6007",
+                "Hajime no Ippo: Rising",
+                listOf("Sports", "Action", "Comedy", "Drama"),
+                "86%",
+                "2013",
+                "Completed",
+                "TV",
+            ),
+            createItem(
+                "scale_6008",
+                "Slam Dunk",
+                listOf("Sports", "Comedy", "Drama", "School"),
+                "85%",
+                "1993",
+                "Completed",
+                "TV",
+            ),
+            createItem(
+                "scale_6009",
+                "The First Slam Dunk",
+                listOf("Sports", "Drama"),
+                "88%",
+                "2022",
+                "Completed",
+                "MOVIE",
+            ),
+            createItem(
+                "scale_6010",
+                "Diamond no Ace: Act II",
+                listOf("Sports", "Comedy", "School"),
+                "82%",
+                "2019",
+                "Completed",
+                "TV",
+            ),
             createItem("scale_6011", "Aoashi", listOf("Sports", "Drama"), "82%", "2022", "Completed", "TV"),
-            createItem("scale_6012", "Tsurune: The Linking Shot", listOf("Sports", "Drama", "School"), "80%", "2023", "Completed", "TV"),
-            createItem("scale_6013", "Chihayafuru 3", listOf("Sports", "Drama", "Game"), "85%", "2019", "Completed", "TV"),
-            createItem("scale_6014", "Yuri!!! on Ice", listOf("Sports", "Comedy", "Drama"), "79%", "2016", "Completed", "TV"),
+            createItem(
+                "scale_6012",
+                "Tsurune: The Linking Shot",
+                listOf("Sports", "Drama", "School"),
+                "80%",
+                "2023",
+                "Completed",
+                "TV",
+            ),
+            createItem(
+                "scale_6013",
+                "Chihayafuru 3",
+                listOf("Sports", "Drama", "Game"),
+                "85%",
+                "2019",
+                "Completed",
+                "TV",
+            ),
+            createItem(
+                "scale_6014",
+                "Yuri!!! on Ice",
+                listOf("Sports", "Comedy", "Drama"),
+                "79%",
+                "2016",
+                "Completed",
+                "TV",
+            ),
             createItem("scale_6015", "Sk8 the Infinity", listOf("Sports", "Comedy"), "80%", "2021", "Completed", "TV"),
 
             // -----------------------------------------------------------------
             // Category 7: Comedy / Parody / Gag (15 items)
             // -----------------------------------------------------------------
-            createItem("scale_7001", "Mob Psycho 100 II", listOf("Action", "Comedy", "Supernatural"), "89%", "2019", "Completed", "TV"),
-            createItem("scale_7002", "Konosuba: God's Blessing on this Wonderful World! 3", listOf("Adventure", "Comedy", "Fantasy"), "85%", "2024", "Completed", "TV"),
-            createItem("scale_7003", "Spy x Family Season 2", listOf("Action", "Comedy"), "82%", "2023", "Completed", "TV"),
-            createItem("scale_7004", "The Disastrous Life of Saiki K. Season 2", listOf("Comedy", "Supernatural"), "85%", "2018", "Completed", "TV"),
-            createItem("scale_7005", "Grand Blue Dreaming", listOf("Comedy", "Slice of Life"), "84%", "2018", "Completed", "TV"),
-            createItem("scale_7006", "Daily Lives of High School Boys", listOf("Comedy", "School", "Slice of Life"), "82%", "2012", "Completed", "TV"),
-            createItem("scale_7007", "Nichijou - My Ordinary Life", listOf("Comedy", "School", "Slice of Life"), "85%", "2011", "Completed", "TV"),
+            createItem(
+                "scale_7001",
+                "Mob Psycho 100 II",
+                listOf("Action", "Comedy", "Supernatural"),
+                "89%",
+                "2019",
+                "Completed",
+                "TV",
+            ),
+            createItem(
+                "scale_7002",
+                "Konosuba: God's Blessing on this Wonderful World! 3",
+                listOf("Adventure", "Comedy", "Fantasy"),
+                "85%",
+                "2024",
+                "Completed",
+                "TV",
+            ),
+            createItem(
+                "scale_7003",
+                "Spy x Family Season 2",
+                listOf("Action", "Comedy"),
+                "82%",
+                "2023",
+                "Completed",
+                "TV",
+            ),
+            createItem(
+                "scale_7004",
+                "The Disastrous Life of Saiki K. Season 2",
+                listOf("Comedy", "Supernatural"),
+                "85%",
+                "2018",
+                "Completed",
+                "TV",
+            ),
+            createItem(
+                "scale_7005",
+                "Grand Blue Dreaming",
+                listOf("Comedy", "Slice of Life"),
+                "84%",
+                "2018",
+                "Completed",
+                "TV",
+            ),
+            createItem(
+                "scale_7006",
+                "Daily Lives of High School Boys",
+                listOf("Comedy", "School", "Slice of Life"),
+                "82%",
+                "2012",
+                "Completed",
+                "TV",
+            ),
+            createItem(
+                "scale_7007",
+                "Nichijou - My Ordinary Life",
+                listOf("Comedy", "School", "Slice of Life"),
+                "85%",
+                "2011",
+                "Completed",
+                "TV",
+            ),
             createItem("scale_7008", "Asobi Asobase", listOf("Comedy", "School"), "81%", "2018", "Completed", "TV"),
-            createItem("scale_7009", "Hinamatsuri", listOf("Comedy", "Sci-Fi", "Slice of Life", "Supernatural"), "81%", "2018", "Completed", "TV"),
-            createItem("scale_7010", "Mashle: Magic and Muscles Season 2", listOf("Action", "Comedy", "Fantasy"), "78%", "2024", "Completed", "TV"),
-            createItem("scale_7011", "Gintama: The Final", listOf("Action", "Comedy", "Historical", "Sci-Fi"), "90%", "2021", "Completed", "MOVIE"),
-            createItem("scale_7012", "Uncle from Another World", listOf("Adventure", "Comedy", "Fantasy"), "78%", "2022", "Completed", "TV"),
-            createItem("scale_7013", "The Way of the Househusband", listOf("Comedy", "Slice of Life"), "71%", "2021", "Completed", "ONA"),
-            createItem("scale_7014", "Detroit Metal City", listOf("Comedy", "Music"), "81%", "2008", "Completed", "OVA"),
+            createItem(
+                "scale_7009",
+                "Hinamatsuri",
+                listOf("Comedy", "Sci-Fi", "Slice of Life", "Supernatural"),
+                "81%",
+                "2018",
+                "Completed",
+                "TV",
+            ),
+            createItem(
+                "scale_7010",
+                "Mashle: Magic and Muscles Season 2",
+                listOf("Action", "Comedy", "Fantasy"),
+                "78%",
+                "2024",
+                "Completed",
+                "TV",
+            ),
+            createItem(
+                "scale_7011",
+                "Gintama: The Final",
+                listOf("Action", "Comedy", "Historical", "Sci-Fi"),
+                "90%",
+                "2021",
+                "Completed",
+                "MOVIE",
+            ),
+            createItem(
+                "scale_7012",
+                "Uncle from Another World",
+                listOf("Adventure", "Comedy", "Fantasy"),
+                "78%",
+                "2022",
+                "Completed",
+                "TV",
+            ),
+            createItem(
+                "scale_7013",
+                "The Way of the Househusband",
+                listOf("Comedy", "Slice of Life"),
+                "71%",
+                "2021",
+                "Completed",
+                "ONA",
+            ),
+            createItem(
+                "scale_7014",
+                "Detroit Metal City",
+                listOf("Comedy", "Music"),
+                "81%",
+                "2008",
+                "Completed",
+                "OVA",
+            ),
             createItem("scale_7015", "Skelter+Heaven", listOf("Action", "Sci-Fi"), "18%", "2004", "Completed", "OVA"),
 
             // -----------------------------------------------------------------
             // Category 8: Fantasy / Adventure (15 items)
             // -----------------------------------------------------------------
-            createItem("scale_8001", "Frieren: Beyond Journey's End", listOf("Adventure", "Drama", "Fantasy"), "93%", "2024", "Completed", "TV"),
-            createItem("scale_8002", "Delicious in Dungeon", listOf("Adventure", "Comedy", "Fantasy"), "85%", "2024", "Completed", "TV"),
-            createItem("scale_8003", "Made in Abyss: The Golden City of the Scorching Sun", listOf("Adventure", "Drama", "Fantasy", "Mystery", "Sci-Fi"), "87%", "2022", "Completed", "TV"),
-            createItem("scale_8004", "Ranking of Kings", listOf("Adventure", "Fantasy"), "86%", "2021", "Completed", "TV"),
-            createItem("scale_8005", "Land of the Lustrous", listOf("Action", "Drama", "Fantasy", "Mystery"), "84%", "2017", "Completed", "TV"),
-            createItem("scale_8006", "Spice and Wolf: Merchant Meets the Wise Wolf", listOf("Adventure", "Fantasy", "Romance"), "82%", "2024", "Completed", "TV"),
-            createItem("scale_8007", "Dorohedoro", listOf("Action", "Comedy", "Fantasy", "Horror"), "81%", "2020", "Completed", "TV"),
-            createItem("scale_8008", "Vinland Saga Season 2", listOf("Action", "Adventure", "Drama", "Historical"), "89%", "2023", "Completed", "TV"),
-            createItem("scale_8009", "Princess Mononoke", listOf("Action", "Adventure", "Fantasy"), "89%", "1997", "Completed", "MOVIE"),
-            createItem("scale_8010", "Spirited Away", listOf("Adventure", "Drama", "Supernatural"), "88%", "2001", "Completed", "MOVIE"),
-            createItem("scale_8011", "Mushishi Special: Hihamukage", listOf("Adventure", "Fantasy", "Mystery"), "84%", "2014", "Completed", "SPECIAL"),
-            createItem("scale_8012", "Helck", listOf("Action", "Adventure", "Comedy", "Fantasy"), "74%", "2023", "Completed", "TV"),
-            createItem("scale_8013", "To Your Eternity Season 2", listOf("Adventure", "Drama", "Supernatural"), "78%", "2022", "Completed", "TV"),
-            createItem("scale_8014", "Somali and the Forest Spirit", listOf("Adventure", "Fantasy", "Slice of Life"), "77%", "2020", "Completed", "TV"),
-            createItem("scale_8015", "Gibiate", listOf("Action", "Fantasy", "Horror"), "39%", "2020", "Completed", "TV"),
+            createItem(
+                "scale_8001",
+                "Frieren: Beyond Journey's End",
+                listOf("Adventure", "Drama", "Fantasy"),
+                "93%",
+                "2024",
+                "Completed",
+                "TV",
+            ),
+            createItem(
+                "scale_8002",
+                "Delicious in Dungeon",
+                listOf("Adventure", "Comedy", "Fantasy"),
+                "85%",
+                "2024",
+                "Completed",
+                "TV",
+            ),
+            createItem(
+                "scale_8003",
+                "Made in Abyss: The Golden City of the Scorching Sun",
+                listOf("Adventure", "Drama", "Fantasy", "Mystery", "Sci-Fi"),
+                "87%",
+                "2022",
+                "Completed",
+                "TV",
+            ),
+            createItem(
+                "scale_8004",
+                "Ranking of Kings",
+                listOf("Adventure", "Fantasy"),
+                "86%",
+                "2021",
+                "Completed",
+                "TV",
+            ),
+            createItem(
+                "scale_8005",
+                "Land of the Lustrous",
+                listOf("Action", "Drama", "Fantasy", "Mystery"),
+                "84%",
+                "2017",
+                "Completed",
+                "TV",
+            ),
+            createItem(
+                "scale_8006",
+                "Spice and Wolf: Merchant Meets the Wise Wolf",
+                listOf("Adventure", "Fantasy", "Romance"),
+                "82%",
+                "2024",
+                "Completed",
+                "TV",
+            ),
+            createItem(
+                "scale_8007",
+                "Dorohedoro",
+                listOf("Action", "Comedy", "Fantasy", "Horror"),
+                "81%",
+                "2020",
+                "Completed",
+                "TV",
+            ),
+            createItem(
+                "scale_8008",
+                "Vinland Saga Season 2",
+                listOf("Action", "Adventure", "Drama", "Historical"),
+                "89%",
+                "2023",
+                "Completed",
+                "TV",
+            ),
+            createItem(
+                "scale_8009",
+                "Princess Mononoke",
+                listOf("Action", "Adventure", "Fantasy"),
+                "89%",
+                "1997",
+                "Completed",
+                "MOVIE",
+            ),
+            createItem(
+                "scale_8010",
+                "Spirited Away",
+                listOf("Adventure", "Drama", "Supernatural"),
+                "88%",
+                "2001",
+                "Completed",
+                "MOVIE",
+            ),
+            createItem(
+                "scale_8011",
+                "Mushishi Special: Hihamukage",
+                listOf("Adventure", "Fantasy", "Mystery"),
+                "84%",
+                "2014",
+                "Completed",
+                "SPECIAL",
+            ),
+            createItem(
+                "scale_8012",
+                "Helck",
+                listOf("Action", "Adventure", "Comedy", "Fantasy"),
+                "74%",
+                "2023",
+                "Completed",
+                "TV",
+            ),
+            createItem(
+                "scale_8013",
+                "To Your Eternity Season 2",
+                listOf("Adventure", "Drama", "Supernatural"),
+                "78%",
+                "2022",
+                "Completed",
+                "TV",
+            ),
+            createItem(
+                "scale_8014",
+                "Somali and the Forest Spirit",
+                listOf("Adventure", "Fantasy", "Slice of Life"),
+                "77%",
+                "2020",
+                "Completed",
+                "TV",
+            ),
+            createItem(
+                "scale_8015",
+                "Gibiate",
+                listOf("Action", "Fantasy", "Horror"),
+                "39%",
+                "2020",
+                "Completed",
+                "TV",
+            ),
 
             // -----------------------------------------------------------------
             // Category 9: Isekai / Reincarnation (15 items)
             // -----------------------------------------------------------------
-            createItem("scale_9001", "Mushoku Tensei: Jobless Reincarnation Season 2", listOf("Adventure", "Drama", "Fantasy"), "86%", "2023", "Completed", "TV"),
-            createItem("scale_9002", "That Time I Got Reincarnated as a Slime Season 3", listOf("Action", "Adventure", "Comedy", "Fantasy"), "82%", "2024", "Completed", "TV"),
-            createItem("scale_9003", "Re:Zero - Starting Life in Another World Season 3", listOf("Drama", "Fantasy", "Psychological", "Suspense"), "85%", "2024", "Airing", "TV"),
-            createItem("scale_9004", "The Eminence in Shadow 2nd Season", listOf("Action", "Comedy", "Fantasy"), "83%", "2023", "Completed", "TV"),
-            createItem("scale_9005", "Overlord IV", listOf("Action", "Adventure", "Fantasy"), "79%", "2022", "Completed", "TV"),
-            createItem("scale_9006", "Ascendance of a Bookworm Season 3", listOf("Fantasy", "Slice of Life"), "81%", "2022", "Completed", "TV"),
-            createItem("scale_9007", "No Game No Life: Zero", listOf("Drama", "Fantasy", "Supernatural"), "82%", "2017", "Completed", "MOVIE"),
-            createItem("scale_9008", "Campfire Cooking in Another World", listOf("Adventure", "Comedy", "Fantasy", "Gourmet"), "77%", "2023", "Completed", "TV"),
-            createItem("scale_9009", "The Wrong Way to Use Healing Magic", listOf("Action", "Adventure", "Fantasy"), "75%", "2024", "Completed", "TV"),
-            createItem("scale_9010", "Shangri-La Frontier Season 2", listOf("Action", "Adventure", "Fantasy"), "82%", "2024", "Airing", "TV"),
-            createItem("scale_9011", "Re:Zero - Starting Life in Another World: Memory Snow", listOf("Comedy", "Fantasy"), "73%", "2018", "Completed", "OVA"),
-            createItem("scale_9012", "The Saga of Tanya the Evil: The Movie", listOf("Action", "Fantasy"), "80%", "2019", "Completed", "MOVIE"),
-            createItem("scale_9013", "Tsukimichi: Moonlit Fantasy Season 2", listOf("Action", "Adventure", "Comedy", "Fantasy"), "77%", "2024", "Completed", "TV"),
-            createItem("scale_9014", "Skeleton Knight in Another World", listOf("Action", "Fantasy"), "71%", "2022", "Completed", "TV"),
-            createItem("scale_9015", "Isekai Cheat Magician", listOf("Action", "Adventure", "Fantasy"), "53%", "2019", "Completed", "TV"),
+            createItem(
+                "scale_9001",
+                "Mushoku Tensei: Jobless Reincarnation Season 2",
+                listOf("Adventure", "Drama", "Fantasy"),
+                "86%",
+                "2023",
+                "Completed",
+                "TV",
+            ),
+            createItem(
+                "scale_9002",
+                "That Time I Got Reincarnated as a Slime Season 3",
+                listOf("Action", "Adventure", "Comedy", "Fantasy"),
+                "82%",
+                "2024",
+                "Completed",
+                "TV",
+            ),
+            createItem(
+                "scale_9003",
+                "Re:Zero - Starting Life in Another World Season 3",
+                listOf("Drama", "Fantasy", "Psychological", "Suspense"),
+                "85%",
+                "2024",
+                "Airing",
+                "TV",
+            ),
+            createItem(
+                "scale_9004",
+                "The Eminence in Shadow 2nd Season",
+                listOf("Action", "Comedy", "Fantasy"),
+                "83%",
+                "2023",
+                "Completed",
+                "TV",
+            ),
+            createItem(
+                "scale_9005",
+                "Overlord IV",
+                listOf("Action", "Adventure", "Fantasy"),
+                "79%",
+                "2022",
+                "Completed",
+                "TV",
+            ),
+            createItem(
+                "scale_9006",
+                "Ascendance of a Bookworm Season 3",
+                listOf("Fantasy", "Slice of Life"),
+                "81%",
+                "2022",
+                "Completed",
+                "TV",
+            ),
+            createItem(
+                "scale_9007",
+                "No Game No Life: Zero",
+                listOf("Drama", "Fantasy", "Supernatural"),
+                "82%",
+                "2017",
+                "Completed",
+                "MOVIE",
+            ),
+            createItem(
+                "scale_9008",
+                "Campfire Cooking in Another World",
+                listOf("Adventure", "Comedy", "Fantasy", "Gourmet"),
+                "77%",
+                "2023",
+                "Completed",
+                "TV",
+            ),
+            createItem(
+                "scale_9009",
+                "The Wrong Way to Use Healing Magic",
+                listOf("Action", "Adventure", "Fantasy"),
+                "75%",
+                "2024",
+                "Completed",
+                "TV",
+            ),
+            createItem(
+                "scale_9010",
+                "Shangri-La Frontier Season 2",
+                listOf("Action", "Adventure", "Fantasy"),
+                "82%",
+                "2024",
+                "Airing",
+                "TV",
+            ),
+            createItem(
+                "scale_9011",
+                "Re:Zero - Starting Life in Another World: Memory Snow",
+                listOf("Comedy", "Fantasy"),
+                "73%",
+                "2018",
+                "Completed",
+                "OVA",
+            ),
+            createItem(
+                "scale_9012",
+                "The Saga of Tanya the Evil: The Movie",
+                listOf("Action", "Fantasy"),
+                "80%",
+                "2019",
+                "Completed",
+                "MOVIE",
+            ),
+            createItem(
+                "scale_9013",
+                "Tsukimichi: Moonlit Fantasy Season 2",
+                listOf("Action", "Adventure", "Comedy", "Fantasy"),
+                "77%",
+                "2024",
+                "Completed",
+                "TV",
+            ),
+            createItem(
+                "scale_9014",
+                "Skeleton Knight in Another World",
+                listOf("Action", "Fantasy"),
+                "71%",
+                "2022",
+                "Completed",
+                "TV",
+            ),
+            createItem(
+                "scale_9015",
+                "Isekai Cheat Magician",
+                listOf("Action", "Adventure", "Fantasy"),
+                "53%",
+                "2019",
+                "Completed",
+                "TV",
+            ),
 
             // -----------------------------------------------------------------
             // Category 10: Mecha / Military / Sci-Fi (15 items)
             // -----------------------------------------------------------------
-            createItem("scale_9501", "Neon Genesis Evangelion", listOf("Action", "Drama", "Mecha", "Psychological", "Sci-Fi"), "83%", "1995", "Completed", "TV"),
-            createItem("scale_9502", "Evangelion: 3.0+1.0 Thrice Upon a Time", listOf("Action", "Drama", "Mecha", "Psychological", "Sci-Fi"), "86%", "2021", "Completed", "MOVIE"),
-            createItem("scale_9503", "Code Geass: Lelouch of the Rebellion R2", listOf("Action", "Drama", "Mecha", "Sci-Fi"), "89%", "2008", "Completed", "TV"),
-            createItem("scale_9504", "86 Eighty-Six Part 2", listOf("Action", "Drama", "Mecha", "Sci-Fi"), "87%", "2021", "Completed", "TV"),
-            createItem("scale_9505", "Mobile Suit Gundam: Iron-Blooded Orphans", listOf("Action", "Drama", "Mecha", "Sci-Fi"), "81%", "2015", "Completed", "TV"),
-            createItem("scale_9506", "Mobile Suit Gundam: The Witch from Mercury Season 2", listOf("Action", "Drama", "Mecha", "Sci-Fi"), "80%", "2023", "Completed", "TV"),
-            createItem("scale_9507", "Tengen Toppa Gurren Lagann", listOf("Action", "Adventure", "Comedy", "Mecha", "Sci-Fi"), "86%", "2007", "Completed", "TV"),
-            createItem("scale_9508", "Gurren Lagann The Movie: The Lights in the Sky Are Stars", listOf("Action", "Mecha", "Sci-Fi"), "86%", "2009", "Completed", "MOVIE"),
-            createItem("scale_9509", "Aldnoah.Zero", listOf("Action", "Mecha", "Sci-Fi"), "74%", "2014", "Completed", "TV"),
-            createItem("scale_9510", "SSSS.Gridman", listOf("Action", "Mecha", "Sci-Fi"), "73%", "2018", "Completed", "TV"),
-            createItem("scale_9511", "Knights of Sidonia", listOf("Action", "Mecha", "Sci-Fi"), "77%", "2014", "Completed", "TV"),
-            createItem("scale_9512", "Eureka Seven", listOf("Action", "Adventure", "Drama", "Mecha", "Romance", "Sci-Fi"), "81%", "2005", "Completed", "TV"),
-            createItem("scale_9513", "Macross Frontier", listOf("Action", "Mecha", "Music", "Romance", "Sci-Fi"), "79%", "2008", "Completed", "TV"),
-            createItem("scale_9514", "Full Metal Panic! The Second Raid", listOf("Action", "Comedy", "Mecha"), "81%", "2005", "Completed", "TV"),
-            createItem("scale_9515", "Mars of Destruction", listOf("Action", "Sci-Fi"), "19%", "2005", "Completed", "OVA"),
+            createItem(
+                "scale_9501",
+                "Neon Genesis Evangelion",
+                listOf(
+                    "Action",
+                    "Drama",
+                    "Mecha",
+                    "Psychological",
+                    "Sci-Fi",
+                ),
+                "83%",
+                "1995",
+                "Completed",
+                "TV",
+            ),
+            createItem(
+                "scale_9502",
+                "Evangelion: 3.0+1.0 Thrice Upon a Time",
+                listOf("Action", "Drama", "Mecha", "Psychological", "Sci-Fi"),
+                "86%",
+                "2021",
+                "Completed",
+                "MOVIE",
+            ),
+            createItem(
+                "scale_9503",
+                "Code Geass: Lelouch of the Rebellion R2",
+                listOf("Action", "Drama", "Mecha", "Sci-Fi"),
+                "89%",
+                "2008",
+                "Completed",
+                "TV",
+            ),
+            createItem(
+                "scale_9504",
+                "86 Eighty-Six Part 2",
+                listOf("Action", "Drama", "Mecha", "Sci-Fi"),
+                "87%",
+                "2021",
+                "Completed",
+                "TV",
+            ),
+            createItem(
+                "scale_9505",
+                "Mobile Suit Gundam: Iron-Blooded Orphans",
+                listOf("Action", "Drama", "Mecha", "Sci-Fi"),
+                "81%",
+                "2015",
+                "Completed",
+                "TV",
+            ),
+            createItem(
+                "scale_9506",
+                "Mobile Suit Gundam: The Witch from Mercury Season 2",
+                listOf("Action", "Drama", "Mecha", "Sci-Fi"),
+                "80%",
+                "2023",
+                "Completed",
+                "TV",
+            ),
+            createItem(
+                "scale_9507",
+                "Tengen Toppa Gurren Lagann",
+                listOf("Action", "Adventure", "Comedy", "Mecha", "Sci-Fi"),
+                "86%",
+                "2007",
+                "Completed",
+                "TV",
+            ),
+            createItem(
+                "scale_9508",
+                "Gurren Lagann The Movie: The Lights in the Sky Are Stars",
+                listOf("Action", "Mecha", "Sci-Fi"),
+                "86%",
+                "2009",
+                "Completed",
+                "MOVIE",
+            ),
+            createItem(
+                "scale_9509",
+                "Aldnoah.Zero",
+                listOf("Action", "Mecha", "Sci-Fi"),
+                "74%",
+                "2014",
+                "Completed",
+                "TV",
+            ),
+            createItem(
+                "scale_9510",
+                "SSSS.Gridman",
+                listOf("Action", "Mecha", "Sci-Fi"),
+                "73%",
+                "2018",
+                "Completed",
+                "TV",
+            ),
+            createItem(
+                "scale_9511",
+                "Knights of Sidonia",
+                listOf("Action", "Mecha", "Sci-Fi"),
+                "77%",
+                "2014",
+                "Completed",
+                "TV",
+            ),
+            createItem(
+                "scale_9512",
+                "Eureka Seven",
+                listOf(
+                    "Action",
+                    "Adventure",
+                    "Drama",
+                    "Mecha",
+                    "Romance",
+                    "Sci-Fi",
+                ),
+                "81%",
+                "2005",
+                "Completed",
+                "TV",
+            ),
+            createItem(
+                "scale_9513",
+                "Macross Frontier",
+                listOf("Action", "Mecha", "Music", "Romance", "Sci-Fi"),
+                "79%",
+                "2008",
+                "Completed",
+                "TV",
+            ),
+            createItem(
+                "scale_9514",
+                "Full Metal Panic! The Second Raid",
+                listOf("Action", "Comedy", "Mecha"),
+                "81%",
+                "2005",
+                "Completed",
+                "TV",
+            ),
+            createItem(
+                "scale_9515",
+                "Mars of Destruction",
+                listOf("Action", "Sci-Fi"),
+                "19%",
+                "2005",
+                "Completed",
+                "OVA",
+            ),
         )
     }
 
@@ -306,7 +1485,7 @@ class RecommendationCatalogScaleTest {
                     year = "$yearVal",
                     status = if (i % 5 == 0) "Airing" else "Completed",
                     format = if (i % 8 == 0) "MOVIE" else "TV",
-                )
+                ),
             )
         }
         return list
@@ -344,7 +1523,12 @@ class RecommendationCatalogScaleTest {
         return relevantCount.toDouble() / topK.size.toDouble()
     }
 
-    private fun computeRecallAtK(items: List<HomeMediaItem>, profile: UserProfileData, catalog: List<HomeMediaItem>, k: Int = 10): Double {
+    private fun computeRecallAtK(
+        items: List<HomeMediaItem>,
+        profile: UserProfileData,
+        catalog: List<HomeMediaItem>,
+        k: Int = 10,
+    ): Double {
         val topK = items.take(k)
         val eligibleCatalog = catalog.filter { item ->
             !profile.expectedExcludedCandidateIds.contains(item.id) &&
@@ -356,7 +1540,11 @@ class RecommendationCatalogScaleTest {
         return relevantInTopK.toDouble() / totalRelevantInCatalog.toDouble()
     }
 
-    private fun computeTheoreticalMaxRecallAtK(profile: UserProfileData, catalog: List<HomeMediaItem>, k: Int = 10): Double {
+    private fun computeTheoreticalMaxRecallAtK(
+        profile: UserProfileData,
+        catalog: List<HomeMediaItem>,
+        k: Int = 10,
+    ): Double {
         val eligibleCatalog = catalog.filter { item ->
             !profile.expectedExcludedCandidateIds.contains(item.id) &&
                 !profile.dismissedTokens.contains(item.id)
@@ -378,7 +1566,12 @@ class RecommendationCatalogScaleTest {
         return dcg
     }
 
-    private fun computeNDCGAtK(items: List<HomeMediaItem>, profile: UserProfileData, catalog: List<HomeMediaItem>, k: Int = 10): Double {
+    private fun computeNDCGAtK(
+        items: List<HomeMediaItem>,
+        profile: UserProfileData,
+        catalog: List<HomeMediaItem>,
+        k: Int = 10,
+    ): Double {
         val topK = items.take(k)
         val actualGrades = topK.map { getRelevanceGrade(it, profile) }
         val actualDCG = computeDCG(actualGrades, k)
@@ -553,15 +1746,38 @@ class RecommendationCatalogScaleTest {
             statsList.add(stats)
         }
 
-        println(String.format("%-8s | %-12s | %-12s | %-12s | %-12s | %-12s | %-12s",
-            "N Items", "Cold Run", "Warm Min", "Warm Median", "Warm P95", "Warm Max", "Warm Mean"))
+        println(
+            String.format(
+                "%-8s | %-12s | %-12s | %-12s | %-12s | %-12s | %-12s",
+                "N Items",
+                "Cold Run",
+                "Warm Min",
+                "Warm Median",
+                "Warm P95",
+                "Warm Max",
+                "Warm Mean",
+            ),
+        )
         println("---------+--------------+--------------+--------------+--------------+--------------+-------------")
         for (s in statsList) {
-            println(String.format("%-8d | %9.3f ms | %9.3f ms | %9.3f ms | %9.3f ms | %9.3f ms | %9.3f ms",
-                s.size, s.coldMs, s.warmMinMs, s.warmMedianMs, s.warmP95Ms, s.warmMaxMs, s.warmMeanMs))
+            println(
+                String.format(
+                    "%-8d | %9.3f ms | %9.3f ms | %9.3f ms | %9.3f ms | %9.3f ms | %9.3f ms",
+                    s.size,
+                    s.coldMs,
+                    s.warmMinMs,
+                    s.warmMedianMs,
+                    s.warmP95Ms,
+                    s.warmMaxMs,
+                    s.warmMeanMs,
+                ),
+            )
 
             // Assert realistic budget constraints (robust to JVM GC spikes in container)
-            assertTrue(s.warmMedianMs < 250.0, "Warm median latency for N=${s.size} must be < 250ms (got ${s.warmMedianMs}ms)")
+            assertTrue(
+                s.warmMedianMs < 250.0,
+                "Warm median latency for N=${s.size} must be < 250ms (got ${s.warmMedianMs}ms)",
+            )
             assertTrue(s.warmP95Ms < 500.0, "Warm P95 latency for N=${s.size} must be < 500ms (got ${s.warmP95Ms}ms)")
             assertTrue(s.coldMs < 1000.0, "Cold latency for N=${s.size} must be < 1000ms (got ${s.coldMs}ms)")
         }
@@ -573,6 +1789,7 @@ class RecommendationCatalogScaleTest {
     // =========================================================================
 
     @Test
+    @Suppress("ktlint:standard:max-line-length")
     fun `CATALOG SCALE EVALUATION - Evaluate IR metrics across Profiles A, B, C, D on 150 candidates and compare against 29 baseline`() {
         println("\n=================================================================================")
         println("CATALOG-SCALE IR EVALUATION: Milestone 24C (N=29) vs Milestone 24D (N=150)")
@@ -604,9 +1821,16 @@ class RecommendationCatalogScaleTest {
             val allRecommendedIds = mutableSetOf<String>()
 
             println("\n--- Evaluation on $label (N=${catalog.size}) ---")
-            println(String.format("%-15s | %-10s | %-10s | %-12s | %-12s | %-10s | %-10s | %-10s",
-                "Profile", "P@10", "R@10", "MaxPossibleR", "RelRecallEff", "NDCG@10", "Entropy", "Franchise"))
-            println("----------------+------------+------------+--------------+--------------+------------+------------+----------")
+            println(
+                String.format(
+                    "%-15s | %-10s | %-10s | %-12s | %-12s | %-10s | %-10s | %-10s",
+                    "Profile", "P@10", "R@10", "MaxPossibleR", "RelRecallEff", "NDCG@10", "Entropy", "Franchise",
+                ),
+            )
+            println(
+                "----------------+------------+------------+-----------" +
+                    "---+--------------+------------+------------+----------",
+            )
 
             for (profile in profiles) {
                 val rec = engine.computeRecommendations(
@@ -632,8 +1856,19 @@ class RecommendationCatalogScaleTest {
                 val maxFranchiseOccurrences = franchiseRoots.groupingBy { it }.eachCount().values.maxOrNull() ?: 0
                 val compliant = maxFranchiseOccurrences <= 1
 
-                println(String.format("%-15s | %10.4f | %10.4f | %12.4f | %12.4f | %10.4f | %10.4f | %-10s",
-                    profile.profileId, p10, r10, maxR, relEff, ndcg10, entropy, if (compliant) "Pass (1)" else "FAIL ($maxFranchiseOccurrences)"))
+                println(
+                    String.format(
+                        "%-15s | %10.4f | %10.4f | %12.4f | %12.4f | %10.4f | %10.4f | %-10s",
+                        profile
+                            .profileId,
+                        p10, r10, maxR, relEff, ndcg10, entropy,
+                        if (compliant) {
+                            "Pass (1)"
+                        } else {
+                            "FAIL ($maxFranchiseOccurrences)"
+                        },
+                    ),
+                )
 
                 list.add(
                     ProfileMetrics(
@@ -646,19 +1881,30 @@ class RecommendationCatalogScaleTest {
                         entropy = entropy,
                         distinctRatio = distinctRatio,
                         franchiseCompliant = compliant,
-                    )
+                    ),
                 )
 
                 // Individual profile assertions on scaled catalog
                 assertTrue(p10 >= 0.70, "Precision@10 for ${profile.profileId} on $label must be >= 0.70 (got $p10)")
                 assertTrue(ndcg10 >= 0.80, "NDCG@10 for ${profile.profileId} on $label must be >= 0.80 (got $ndcg10)")
                 assertTrue(compliant, "Franchise redundancy must be zero (max 1 per franchise)")
-                assertTrue(relEff >= 0.65, "Relative recall efficiency for ${profile.profileId} must be >= 0.65 (got $relEff)")
+                assertTrue(
+                    relEff >= 0.65,
+                    "Relative recall efficiency for ${profile.profileId} must be >= 0.65 (got $relEff)",
+                )
             }
 
             val coverage = allRecommendedIds.size.toDouble() / catalog.size.toDouble()
-            println(String.format("Catalog Coverage (%s): %d unique recommended / %d total candidates = %.4f (%.1f%%)",
-                label, allRecommendedIds.size, catalog.size, coverage, coverage * 100.0))
+            println(
+                String.format(
+                    "Catalog Coverage (%s): %d unique recommended / %d total candidates = %.4f (%.1f%%)",
+                    label,
+                    allRecommendedIds.size,
+                    catalog.size,
+                    coverage,
+                    coverage * 100.0,
+                ),
+            )
 
             return list
         }
@@ -669,19 +1915,44 @@ class RecommendationCatalogScaleTest {
         // ---------------------------------------------------------------------
         // SIDE-BY-SIDE COMPARISON TABLE (24C vs 24D)
         // ---------------------------------------------------------------------
-        println("\n=================================================================================================================")
+        println(
+            "\n=======================================================" +
+                "==========================================================",
+        )
         println("SIDE-BY-SIDE METRIC COMPARISON: Milestone 24C (N=29) vs Milestone 24D (N=150)")
-        println("=================================================================================================================")
-        println(String.format("%-15s | %-16s | %-16s | %-16s | %-16s | %-16s",
-            "Profile", "P@10 (29 vs 150)", "R@10 (29 vs 150)", "MaxR (29 vs 150)", "RelEff (29 vs 150)", "NDCG (29 vs 150)"))
-        println("----------------+------------------+------------------+------------------+------------------+-----------------")
+        println(
+            "========================================================" +
+                "=========================================================",
+        )
+        println(
+            String.format(
+                "%-15s | %-16s | %-16s | %-16s | %-16s | %-16s",
+                "Profile",
+                "P@10 (29 vs 150)",
+                "R@10 (29 vs 150)",
+                "MaxR (29 vs 150)",
+                "RelEff (29 vs 150)",
+                "NDCG (29 vs 150)",
+            ),
+        )
+        println(
+            "----------------+------------------+------------------+" +
+                "------------------+------------------+-----------------",
+        )
 
         for (i in profiles.indices) {
             val m29 = metrics29[i]
             val m150 = metrics150[i]
-            println(String.format("%-15s | %6.4f -> %6.4f | %6.4f -> %6.4f | %6.4f -> %6.4f | %6.4f -> %6.4f | %6.4f -> %6.4f",
-                m29.profileId, m29.p10, m150.p10, m29.r10, m150.r10, m29.theoreticalMaxRecall, m150.theoreticalMaxRecall,
-                m29.relativeRecallEfficiency, m150.relativeRecallEfficiency, m29.ndcg10, m150.ndcg10))
+            println(
+                String
+                    .format(
+                        "%-15s | %6.4f -> %6.4f | %6.4f -> %6.4f | %6.4f -> %6.4f | %6.4f -> %6.4f | %6.4f -> %6.4f",
+                        m29.profileId, m29.p10, m150.p10, m29.r10, m150.r10, m29.theoreticalMaxRecall,
+                        m150
+                            .theoreticalMaxRecall,
+                        m29.relativeRecallEfficiency, m150.relativeRecallEfficiency, m29.ndcg10, m150.ndcg10,
+                    ),
+            )
         }
 
         val meanP29 = metrics29.map { it.p10 }.average()
@@ -695,15 +1966,30 @@ class RecommendationCatalogScaleTest {
         val meanNDCG29 = metrics29.map { it.ndcg10 }.average()
         val meanNDCG150 = metrics150.map { it.ndcg10 }.average()
 
-        println("----------------+------------------+------------------+------------------+------------------+-----------------")
-        println(String.format("%-15s | %6.4f -> %6.4f | %6.4f -> %6.4f | %6.4f -> %6.4f | %6.4f -> %6.4f | %6.4f -> %6.4f",
-            "MEAN OVERALL", meanP29, meanP150, meanR29, meanR150, meanMaxR29, meanMaxR150, meanRelEff29, meanRelEff150, meanNDCG29, meanNDCG150))
-        println("=================================================================================================================")
+        println(
+            "----------------+------------------+------------------+" +
+                "------------------+------------------+-----------------",
+        )
+        println(
+            String
+                .format(
+                    "%-15s | %6.4f -> %6.4f | %6.4f -> %6.4f | %6.4f -> %6.4f | %6.4f -> %6.4f | %6.4f -> %6.4f",
+                    "MEAN OVERALL", meanP29, meanP150, meanR29, meanR150, meanMaxR29,
+                    meanMaxR150, meanRelEff29, meanRelEff150, meanNDCG29, meanNDCG150,
+                ),
+        )
+        println(
+            "========================================================" +
+                "=========================================================",
+        )
 
         // Precision and NDCG must maintain or improve under catalog scale
         assertTrue(meanP150 >= 0.75, "Overall Mean Precision@10 on 150-catalog must be >= 0.75 (got $meanP150)")
         assertTrue(meanNDCG150 >= 0.85, "Overall Mean NDCG@10 on 150-catalog must be >= 0.85 (got $meanNDCG150)")
-        assertTrue(meanRelEff150 >= 0.70, "Overall Mean Relative Recall Efficiency on 150-catalog must be >= 0.70 (got $meanRelEff150)")
+        assertTrue(
+            meanRelEff150 >= 0.70,
+            "Overall Mean Relative Recall Efficiency on 150-catalog must be >= 0.70 (got $meanRelEff150)",
+        )
 
         // Completed & Dismissed Exclusion Rates must be exactly 100% at scale
         for (profile in profiles) {
@@ -717,11 +2003,20 @@ class RecommendationCatalogScaleTest {
                 limit = 10,
             )
             val tasteProfile = engine.buildTasteProfile(profile.library, profile.history, profile.localAnimeById)
-            val completedInResult = rec.items.count { tasteProfile.completedTitles.contains(engine.normalizeTitle(it.title)) }
+            val completedInResult =
+                rec.items.count { tasteProfile.completedTitles.contains(engine.normalizeTitle(it.title)) }
             val dismissedInResult = rec.items.count { engine.isItemDismissed(it, profile.dismissedTokens) }
 
-            assertEquals(0, completedInResult, "Completed titles must have 0% inclusion (100% exclusion rate) on 150 catalog")
-            assertEquals(0, dismissedInResult, "Dismissed titles must have 0% inclusion (100% exclusion rate) on 150 catalog")
+            assertEquals(
+                0,
+                completedInResult,
+                "Completed titles must have 0% inclusion (100% exclusion rate) on 150 catalog",
+            )
+            assertEquals(
+                0,
+                dismissedInResult,
+                "Dismissed titles must have 0% inclusion (100% exclusion rate) on 150 catalog",
+            )
         }
     }
 
@@ -779,7 +2074,10 @@ class RecommendationCatalogScaleTest {
         println(String.format("Jaccard Stability:   %.4f", jaccard))
         println(String.format("Spearman Rank Rho:   %.4f", spearman))
 
-        assertTrue(overlap >= 8, "Top-10 list must retain at least 8/10 items after minor history increment (got $overlap)")
+        assertTrue(
+            overlap >= 8,
+            "Top-10 list must retain at least 8/10 items after minor history increment (got $overlap)",
+        )
         assertTrue(jaccard >= 0.80, "Jaccard stability must be >= 0.80 (got $jaccard)")
         assertTrue(spearman >= 0.85, "Spearman rank correlation must be >= 0.85 (got $spearman)")
     }
@@ -800,11 +2098,31 @@ class RecommendationCatalogScaleTest {
             // 2. Missing Year
             createItem("edge_2", "Mystery Blossom", listOf("Romance", "Drama"), score = "82%", year = null),
             // 3. Missing Status
-            createItem("edge_3", "Nameless Adventure", listOf("Action", "Adventure"), score = "78%", year = "2023", status = null),
+            createItem(
+                "edge_3",
+                "Nameless Adventure",
+                listOf("Action", "Adventure"),
+                score = "78%",
+                year = "2023",
+                status = null,
+            ),
             // 4. Missing Format
-            createItem("edge_4", "Unknown Format", listOf("Action", "Sci-Fi"), score = "80%", year = "2024", format = null),
+            createItem(
+                "edge_4",
+                "Unknown Format",
+                listOf("Action", "Sci-Fi"),
+                score = "80%",
+                year = "2024",
+                format = null,
+            ),
             // 5. Malformed/Duplicate genres
-            createItem("edge_5", "Duplicate Genre Show", listOf("Action", "action", " ", "Fantasy", "Action"), score = "85%", year = "2024"),
+            createItem(
+                "edge_5",
+                "Duplicate Genre Show",
+                listOf("Action", "action", " ", "Fantasy", "Action"),
+                score = "85%",
+                year = "2024",
+            ),
             // 6. Completely empty genres
             createItem("edge_6", "Genreless Enigma", emptyList(), score = "85%", year = "2024"),
             // 7. Non-standard year formats

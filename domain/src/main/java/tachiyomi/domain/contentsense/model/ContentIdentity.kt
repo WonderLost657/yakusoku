@@ -104,7 +104,8 @@ sealed interface IdentityResolutionResult {
 object ContentIdentityResolver {
 
     private val REMAKE_OR_ALT_REGEX = Regex("""(?i)\b(remake|brotherhood|reboot|alternative|20\d{2}|19\d{2})\b""")
-    private val SPECIAL_FORMAT_REGEX = Regex("""(?i)\b(ova|oad|ona|special|movie|film|gekijouban|recap|summary|digest)\b""")
+    private val SPECIAL_FORMAT_REGEX =
+        Regex("""(?i)\b(ova|oad|ona|special|movie|film|gekijouban|recap|summary|digest)\b""")
 
     fun resolveLocalAnimeIdentity(
         anime: Anime,
@@ -264,7 +265,8 @@ object ContentIdentityResolver {
                         anilistId = m.id,
                         malId = m.idMal ?: base.malId,
                         seasonAdaptationType = inferAdaptationType(m.preferredTitle, m.format),
-                        seasonOrdinal = AnilistMatchingHelper.extractSeasonOrdinal(m.preferredTitle) ?: base.seasonOrdinal,
+                        seasonOrdinal =
+                        AnilistMatchingHelper.extractSeasonOrdinal(m.preferredTitle) ?: base.seasonOrdinal,
                         matchConfidence = IdentityMatchConfidence.HIGH_CONFIDENCE_TITLE,
                         matchReason = "unambiguous_title_and_installment_match",
                         isUncertain = false,
@@ -331,7 +333,9 @@ object ContentIdentityResolver {
         }
 
         val srcRemake = REMAKE_OR_ALT_REGEX.find(sourceTitle)?.groupValues?.get(1)?.lowercase()
-        val tgtRemake = targetTitles.firstNotNullOfOrNull { REMAKE_OR_ALT_REGEX.find(it)?.groupValues?.get(1)?.lowercase() }
+        val tgtRemake = targetTitles.firstNotNullOfOrNull {
+            REMAKE_OR_ALT_REGEX.find(it)?.groupValues?.get(1)?.lowercase()
+        }
         if (srcRemake != null && tgtRemake != null && srcRemake != tgtRemake) {
             return true
         }
@@ -375,7 +379,10 @@ object ContentIdentityResolver {
     }
 
     private fun normalizeWithSeasonOrdinal(title: String): String {
-        val roman = mapOf("ii" to 2, "iii" to 3, "iv" to 4, "v" to 5, "vi" to 6, "vii" to 7, "viii" to 8, "ix" to 9, "x" to 10)
+        val roman = mapOf(
+            "ii" to 2, "iii" to 3, "iv" to 4, "v" to 5, "vi" to 6, "vii" to 7, "viii" to 8, "ix" to 9,
+            "x" to 10,
+        )
         val stripped = FranchiseIdentity.stripReleaseDecorations(title)
         return AnilistMatchingHelper.normalizeTitle(stripped)
             .replace(Regex("""\b(\d+)(?:st|nd|rd|th) season\b"""), "season $1")

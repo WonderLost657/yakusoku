@@ -11,8 +11,9 @@ import androidx.compose.material3.Text
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertTrue
@@ -29,6 +30,7 @@ import tachiyomi.presentation.core.components.VerticalFastScroller
 @Config(sdk = [28], application = Application::class)
 class FastScrollerGestureTest {
     @get:Rule val compose = createComposeRule()
+
     @Test fun thumbContinuesMovingAfterItsFirstScroll() {
         lateinit var state: LazyListState
         compose.setContent {
@@ -44,11 +46,17 @@ class FastScrollerGestureTest {
         // Touch the trailing thumb, move in stages to force intervening scroll/
         // recomposition, then verify the gesture still changes the list position.
         val node = compose.onNodeWithTag("scroller")
-        node.performTouchInput { down(Offset(width - 4f, height * .1f)); moveBy(Offset(0f, height * .1f)) }
+        node.performTouchInput {
+            down(Offset(width - 4f, height * .1f))
+            moveBy(Offset(0f, height * .1f))
+        }
         compose.mainClock.advanceTimeByFrame()
         var first = 0
         compose.runOnIdle { first = state.firstVisibleItemIndex }
-        node.performTouchInput { moveBy(Offset(0f, height * .2f)); up() }
+        node.performTouchInput {
+            moveBy(Offset(0f, height * .2f))
+            up()
+        }
         compose.waitForIdle()
         compose.runOnIdle { assertTrue(state.firstVisibleItemIndex > first) }
     }

@@ -18,9 +18,11 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import tachiyomi.data.handlers.anime.AnimeDatabaseHandler
+import tachiyomi.domain.behavioursense.model.ReadingKind
 import tachiyomi.domain.behavioursense.model.ReadingObservation
 import tachiyomi.domain.behavioursense.model.readingKey
 import tachiyomi.domain.contentsense.model.ContentTaxonomyRegistry
@@ -31,8 +33,6 @@ import tachiyomi.domain.tastefusion.service.MediaTaste
 import tachiyomi.domain.tastefusion.service.TasteScope
 import tachiyomi.domain.tastefusion.service.readingProfile
 import tachiyomi.domain.tastefusion.service.withTransfer
-import tachiyomi.domain.behavioursense.model.ReadingKind
-import kotlinx.coroutines.withContext
 import java.util.concurrent.atomic.AtomicLong
 
 class ReadingStore(
@@ -50,6 +50,7 @@ class ReadingStore(
     private val mutex = Mutex()
     private val epoch = AtomicLong()
     val revision = MutableStateFlow(0L)
+
     @Volatile
     private var cachedUsageStats: Triple<Long, Int, List<tachiyomi.domain.ytie.model.SourceUsageStat>>? = null
     fun animeProfiles() = anime.subscribeProfile()
@@ -168,8 +169,11 @@ class ReadingStore(
     suspend fun choose(target: TasteScope, id: String, value: String?) {
         check(owner.isCurrent() && target != TasteScope.ANIME)
         db.await {
-            if (value == null) ytie_readingQueries.forgetChoice(target.name, id)
-            else ytie_readingQueries.choose(target.name, id, value)
+            if (value == null) {
+                ytie_readingQueries.forgetChoice(target.name, id)
+            } else {
+                ytie_readingQueries.choose(target.name, id, value)
+            }
         }
         changed()
     }
@@ -189,7 +193,10 @@ class ReadingStore(
         val choices = choices()
         val now = System.currentTimeMillis()
         val reading = readingProfile(
-            events(), choices[TasteScope.MANGA].orEmpty(), choices[TasteScope.MANGA_REJECTION].orEmpty(), now,
+            events(),
+            choices[TasteScope.MANGA].orEmpty(),
+            choices[TasteScope.MANGA_REJECTION].orEmpty(),
+            now,
         ).let { baseProfile ->
             if (!active()) {
                 baseProfile
@@ -215,7 +222,8 @@ class ReadingStore(
                 tachiyomi.domain.behavioursense.service.BehaviourSenseEngine().let {
                     it.assembleLedger(emptyList(), emptyList(), it.computeBaseline(emptyList(), now), now)
                 },
-                explicit, nowUtcMs = now,
+                explicit,
+                nowUtcMs = now,
             ),
         )
         val valid = inferred?.featurePreferences.orEmpty().filterValues { it.explicitPolarity == null }

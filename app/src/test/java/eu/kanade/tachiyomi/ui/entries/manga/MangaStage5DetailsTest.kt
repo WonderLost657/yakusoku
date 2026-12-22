@@ -20,11 +20,6 @@ import eu.kanade.domain.feedback.FeedbackTarget
 import eu.kanade.domain.feedback.Reaction
 import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.domain.ui.UiPreferences
-import uy.kohesive.injekt.Injekt
-import uy.kohesive.injekt.api.InjektModule
-import uy.kohesive.injekt.api.InjektRegistrar
-import uy.kohesive.injekt.api.addSingletonFactory
-import uy.kohesive.injekt.api.get
 import eu.kanade.presentation.entries.manga.MangaScreen
 import eu.kanade.presentation.entries.manga.components.MangaSourcePicker
 import eu.kanade.presentation.entries.manga.components.sanitizeSynopsis
@@ -46,6 +41,11 @@ import tachiyomi.core.common.preference.InMemoryPreferenceStore
 import tachiyomi.domain.entries.manga.model.Manga
 import tachiyomi.domain.items.chapter.model.Chapter
 import tachiyomi.domain.library.service.LibraryPreferences
+import uy.kohesive.injekt.Injekt
+import uy.kohesive.injekt.api.InjektModule
+import uy.kohesive.injekt.api.InjektRegistrar
+import uy.kohesive.injekt.api.addSingletonFactory
+import uy.kohesive.injekt.api.get
 import java.io.File
 
 @ConscryptMode(ConscryptMode.Mode.OFF)
@@ -64,7 +64,8 @@ class MangaStage5DetailsTest {
         englishTitle = "Berserk",
         nativeTitle = "ベルセルク",
         synonyms = emptyList(),
-        description = "Guts fights fate.<br><br><i>Brutal &amp; unforgettable</i> &#39;dark fantasy&#39; &lt;classic&gt;.",
+        description =
+        "Guts fights fate.<br><br><i>Brutal &amp; unforgettable</i> &#39;dark fantasy&#39; &lt;classic&gt;.",
         status = SManga.ONGOING,
         episodes = null,
         seasonYear = 1989,
@@ -80,13 +81,21 @@ class MangaStage5DetailsTest {
         override val name: String = "MangaDex"
         override val lang: String = "en"
         override suspend fun getMangaDetails(manga: SManga): SManga = manga
-        override suspend fun getChapterList(manga: SManga): List<eu.kanade.tachiyomi.source.model.SChapter> = emptyList()
-        override suspend fun getPageList(chapter: eu.kanade.tachiyomi.source.model.SChapter): List<eu.kanade.tachiyomi.source.model.Page> = emptyList()
+        override suspend fun getChapterList(manga: SManga): List<
+            eu.kanade.tachiyomi.source.model
+                .SChapter,
+            > = emptyList()
+        override suspend fun getPageList(chapter: eu.kanade.tachiyomi.source.model.SChapter): List<
+            eu.kanade.tachiyomi
+                .source.model.Page,
+            > = emptyList()
     }
 
     @Test
     fun sanitizeSynopsisStripsHtmlAndDecodesEntities() {
-        val raw = "<p>Line one<br><br><i>Italic</i> &amp; <b>Bold</b> &quot;quote&quot; &#39;apos&#39; &lt;tag&gt; &amp;lt;safe&amp;gt;</p>"
+        val raw =
+            "<p>Line one<br><br><i>Italic</i> &amp; <b>Bold</b> &quot;quote&quot; &#39;apos&#39; &lt;tag&gt; " +
+                "&amp;lt;safe&amp;gt;</p>"
         val clean = sanitizeSynopsis(raw)
         assertFalse(clean.contains("<br", ignoreCase = true))
         assertFalse(clean.contains("<i>"))

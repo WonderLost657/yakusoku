@@ -1,13 +1,16 @@
 package mihon.core.archive
 
 import me.zhanghai.android.libarchive.Archive
-import me.zhanghai.android.libarchive.ArchiveEntry as NativeEntry
 import java.io.IOException
 import java.io.InputStream
 import java.nio.ByteBuffer
+import me.zhanghai.android.libarchive.ArchiveEntry as NativeEntry
 
 /** All access to the native handle (including free/header reads) shares one lock. */
-internal class ArchiveInputStream internal constructor(private val source: ArchiveSource, private val onClose: () -> Unit = {}) : InputStream() {
+internal class ArchiveInputStream internal constructor(
+    private val source: ArchiveSource,
+    private val onClose: () -> Unit = {},
+) : InputStream() {
     constructor(buffer: Long, size: Long, onClose: () -> Unit = {}) : this(NativeArchiveSource(buffer, size), onClose)
 
     private val lock = Any()

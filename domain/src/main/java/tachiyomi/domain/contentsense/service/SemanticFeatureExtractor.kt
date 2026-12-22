@@ -263,7 +263,11 @@ class SemanticFeatureExtractor(
             if (lower.contains("strategist") || lower.contains("tactician") || lower.contains("mastermind")) {
                 archetypes.add("Tactician / Strategist")
             }
-            if (lower.contains("leader") || lower.contains("commander") || lower.contains("captain") || lower.contains("king")) {
+            if (lower.contains("leader") ||
+                lower.contains("commander") ||
+                lower.contains("captain") ||
+                lower.contains("king")
+            ) {
                 archetypes.add("Leader")
             }
             if (lower.contains("mentor") || lower.contains("teacher") || lower.contains("sensei")) {
@@ -302,7 +306,13 @@ class SemanticFeatureExtractor(
             traits = rawTraits,
             importanceScore = importance,
             isSpoilerSensitive = rawTraits.any { it.isSpoilerSensitive },
-            originKind = if (rawRole != null) MetadataOriginKind.PROVIDER_STRUCTURED else MetadataOriginKind.DETERMINISTIC_EXTRACTED,
+            originKind = if (rawRole !=
+                null
+            ) {
+                MetadataOriginKind.PROVIDER_STRUCTURED
+            } else {
+                MetadataOriginKind.DETERMINISTIC_EXTRACTED
+            },
             confidence = confidence,
             refreshedAtUtcMs = refreshedAtUtcMs,
         )
@@ -426,31 +436,71 @@ class SemanticFeatureExtractor(
         val PHRASE_RULES: List<TextPhraseRule> = listOf(
             TextPhraseRule(
                 featureId = "theme.political_intrigue",
-                strongPhrases = listOf("political intrigue", "court intrigue", "power struggle", "geopolitical", "political machinations", "royal succession"),
-                weakKeywords = listOf("politics", "diplomacy", "faction", "treaty", "parliament", "chancellor", "noble"),
+                strongPhrases = listOf(
+                    "political intrigue",
+                    "court intrigue",
+                    "power struggle",
+                    "geopolitical",
+                    "political machinations",
+                    "royal succession",
+                ),
+                weakKeywords = listOf(
+                    "politics",
+                    "diplomacy",
+                    "faction",
+                    "treaty",
+                    "parliament",
+                    "chancellor",
+                    "noble",
+                ),
                 baseRelevance = 0.72f,
             ),
             TextPhraseRule(
                 featureId = "theme.kingdom_building",
-                strongPhrases = listOf("kingdom building", "nation building", "build a nation", "govern the territory", "establish a kingdom"),
+                strongPhrases = listOf(
+                    "kingdom building",
+                    "nation building",
+                    "build a nation",
+                    "govern the territory",
+                    "establish a kingdom",
+                ),
                 weakKeywords = listOf("governance", "infrastructure", "territory", "subjects", "prosperity"),
                 baseRelevance = 0.78f,
             ),
             TextPhraseRule(
                 featureId = "theme.psychological_competition",
-                strongPhrases = listOf("battle of wits", "mind games", "psychological game", "death game", "outwit his opponents", "outwit her opponents"),
+                strongPhrases = listOf(
+                    "battle of wits",
+                    "mind games",
+                    "psychological game",
+                    "death game",
+                    "outwit his opponents",
+                    "outwit her opponents",
+                ),
                 weakKeywords = listOf("gamble", "bluff", "psychological", "manipulation", "outsmart"),
                 baseRelevance = 0.76f,
             ),
             TextPhraseRule(
                 featureId = "theme.strategic_conflict",
-                strongPhrases = listOf("military strategy", "tactical warfare", "battle of wits", "strategic command", "war tactics"),
+                strongPhrases = listOf(
+                    "military strategy",
+                    "tactical warfare",
+                    "battle of wits",
+                    "strategic command",
+                    "war tactics",
+                ),
                 weakKeywords = listOf("strategy", "tactical", "campaign", "battlefield", "commander", "maneuver"),
                 baseRelevance = 0.70f,
             ),
             TextPhraseRule(
                 featureId = "theme.power_progression",
-                strongPhrases = listOf("grow stronger", "training arc", "level up", "ascend the ranks", "martial arts mastery"),
+                strongPhrases = listOf(
+                    "grow stronger",
+                    "training arc",
+                    "level up",
+                    "ascend the ranks",
+                    "martial arts mastery",
+                ),
                 weakKeywords = listOf("strength", "training", "cultivation", "rank", "ability"),
                 baseRelevance = 0.68f,
             ),
@@ -462,7 +512,13 @@ class SemanticFeatureExtractor(
             ),
             TextPhraseRule(
                 featureId = "theme.investigation",
-                strongPhrases = listOf("solve the mystery", "serial killer", "criminal investigation", "uncover the truth", "detective agency"),
+                strongPhrases = listOf(
+                    "solve the mystery",
+                    "serial killer",
+                    "criminal investigation",
+                    "uncover the truth",
+                    "detective agency",
+                ),
                 weakKeywords = listOf("detective", "clues", "murder", "case", "suspect", "investigate"),
                 baseRelevance = 0.74f,
             ),
@@ -500,49 +556,91 @@ class SemanticFeatureExtractor(
             ),
             TextPhraseRule(
                 featureId = "theme.existential_philosophy",
-                strongPhrases = listOf("meaning of life", "human nature", "what it means to be human", "fleeting nature"),
+                strongPhrases = listOf(
+                    "meaning of life",
+                    "human nature",
+                    "what it means to be human",
+                    "fleeting nature",
+                ),
                 weakKeywords = listOf("philosophy", "mortality", "memory", "purpose", "existence"),
                 baseRelevance = 0.72f,
             ),
             TextPhraseRule(
                 featureId = "char.intelligent_protagonist",
-                strongPhrases = listOf("genius strategist", "brilliant mind", "prodigy", "sharp intellect", "analytical mind"),
+                strongPhrases = listOf(
+                    "genius strategist",
+                    "brilliant mind",
+                    "prodigy",
+                    "sharp intellect",
+                    "analytical mind",
+                ),
                 weakKeywords = listOf("genius", "clever", "intelligent", "brilliant", "deduction"),
                 baseRelevance = 0.74f,
             ),
             TextPhraseRule(
                 featureId = "char.strategic_mastermind",
-                strongPhrases = listOf("mastermind", "orchestrates", "pulls the strings", "grand scheme", "ten steps ahead"),
+                strongPhrases = listOf(
+                    "mastermind",
+                    "orchestrates",
+                    "pulls the strings",
+                    "grand scheme",
+                    "ten steps ahead",
+                ),
                 weakKeywords = listOf("strategist", "tactician", "schemer", "manipulates"),
                 baseRelevance = 0.80f,
             ),
             TextPhraseRule(
                 featureId = "char.calculated_decision_making",
-                strongPhrases = listOf("coldly rational", "calculated decision", "pragmatic approach", "weighs every option"),
+                strongPhrases = listOf(
+                    "coldly rational",
+                    "calculated decision",
+                    "pragmatic approach",
+                    "weighs every option",
+                ),
                 weakKeywords = listOf("calculated", "pragmatic", "methodical", "rational"),
                 baseRelevance = 0.72f,
             ),
             TextPhraseRule(
                 featureId = "char.proactive_protagonist",
-                strongPhrases = listOf("takes matters into his own hands", "takes matters into her own hands", "relentlessly pursues"),
+                strongPhrases = listOf(
+                    "takes matters into his own hands",
+                    "takes matters into her own hands",
+                    "relentlessly pursues",
+                ),
                 weakKeywords = listOf("ambitious", "proactive", "determined", "driven"),
                 baseRelevance = 0.66f,
             ),
             TextPhraseRule(
                 featureId = "char.underdog",
-                strongPhrases = listOf("weakest hunter", "bottom of the class", "ridiculed for his lack", "born without magic"),
+                strongPhrases = listOf(
+                    "weakest hunter",
+                    "bottom of the class",
+                    "ridiculed for his lack",
+                    "born without magic",
+                ),
                 weakKeywords = listOf("underdog", "powerless", "outcast", "mocked"),
                 baseRelevance = 0.72f,
             ),
             TextPhraseRule(
                 featureId = "char.overpowered_protagonist",
-                strongPhrases = listOf("unrivaled power", "defeats enemies with a single", "overwhelming strength", "strongest in the world"),
+                strongPhrases = listOf(
+                    "unrivaled power",
+                    "defeats enemies with a single",
+                    "overwhelming strength",
+                    "strongest in the world",
+                ),
                 weakKeywords = listOf("overpowered", "invincible", "unbeatable"),
                 baseRelevance = 0.74f,
             ),
             TextPhraseRule(
                 featureId = "char.morally_ambiguous_protagonist",
-                strongPhrases = listOf("morally grey", "morally gray", "anti-hero", "stops at nothing", "ruthless methods"),
+                strongPhrases = listOf(
+                    "morally grey",
+                    "morally gray",
+                    "anti-hero",
+                    "stops at nothing",
+                    "ruthless methods",
+                ),
                 weakKeywords = listOf("ruthless", "villain", "merciless", "cunning"),
                 baseRelevance = 0.76f,
             ),
@@ -572,7 +670,13 @@ class SemanticFeatureExtractor(
             ),
             TextPhraseRule(
                 featureId = "story.tactical_problem_solving",
-                strongPhrases = listOf("tactical problem", "clever countermeasure", "clever countermeasures", "exploit the weakness", "ingenious plan"),
+                strongPhrases = listOf(
+                    "tactical problem",
+                    "clever countermeasure",
+                    "clever countermeasures",
+                    "exploit the weakness",
+                    "ingenious plan",
+                ),
                 weakKeywords = listOf("tactic", "tactics", "strategy", "counter", "exploit", "analyze"),
                 baseRelevance = 0.72f,
             ),
@@ -596,7 +700,13 @@ class SemanticFeatureExtractor(
             ),
             TextPhraseRule(
                 featureId = "setting.political_institution",
-                strongPhrases = listOf("imperial court", "royal palace", "student council", "inner court", "noble house"),
+                strongPhrases = listOf(
+                    "imperial court",
+                    "royal palace",
+                    "student council",
+                    "inner court",
+                    "noble house",
+                ),
                 weakKeywords = listOf("emperor", "senate", "council", "minister", "throne"),
                 baseRelevance = 0.72f,
             ),
@@ -614,7 +724,11 @@ class SemanticFeatureExtractor(
             ),
             TextPhraseRule(
                 featureId = "setting.alternate_world",
-                strongPhrases = listOf("transported to another world", "reincarnated into", "summoned to a parallel world"),
+                strongPhrases = listOf(
+                    "transported to another world",
+                    "reincarnated into",
+                    "summoned to a parallel world",
+                ),
                 weakKeywords = listOf("another world", "parallel world", "reincarnated"),
                 baseRelevance = 0.74f,
             ),

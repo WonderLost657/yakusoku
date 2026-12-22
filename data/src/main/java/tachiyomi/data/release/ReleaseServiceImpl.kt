@@ -54,7 +54,9 @@ class ReleaseServiceImpl(
             if (apkAssets.isEmpty()) return null
 
             if (!primaryAbi.isNullOrBlank()) {
-                apkAssets.firstOrNull { "-$primaryAbi" in it.name || "_$primaryAbi" in it.name || primaryAbi in it.name }
+                apkAssets.firstOrNull {
+                    "-$primaryAbi" in it.name || "_$primaryAbi" in it.name || primaryAbi in it.name
+                }
                     ?.let { return it.downloadLink }
             }
 

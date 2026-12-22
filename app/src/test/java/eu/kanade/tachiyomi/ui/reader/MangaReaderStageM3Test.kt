@@ -102,6 +102,7 @@ import java.net.UnknownHostException
 class MangaReaderStageM3Test {
 
     @get:Rule val compose = createComposeRule()
+
     @get:Rule val folder = TemporaryFolder()
     private val context get() = ApplicationProvider.getApplicationContext<Application>()
 
@@ -116,7 +117,11 @@ class MangaReaderStageM3Test {
             Database(
                 driver,
                 historyAdapter = History.Adapter(DateColumnAdapter),
-                mangasAdapter = Mangas.Adapter(StringListColumnAdapter, MangaUpdateStrategyColumnAdapter, tachiyomi.data.MemoColumnAdapter),
+                mangasAdapter = Mangas.Adapter(
+                    StringListColumnAdapter,
+                    MangaUpdateStrategyColumnAdapter,
+                    tachiyomi.data.MemoColumnAdapter,
+                ),
                 chaptersAdapter = data.Chapters.Adapter(tachiyomi.data.MemoColumnAdapter),
             ),
             driver,
@@ -176,7 +181,10 @@ class MangaReaderStageM3Test {
         assertEquals(ReadingMode.RIGHT_TO_LEFT, ReadingMode.fromPreference(ReadingMode.RIGHT_TO_LEFT.flagValue))
         assertEquals(ReadingMode.VERTICAL, ReadingMode.fromPreference(ReadingMode.VERTICAL.flagValue))
         assertEquals(ReadingMode.WEBTOON, ReadingMode.fromPreference(ReadingMode.WEBTOON.flagValue))
-        assertEquals(ReadingMode.CONTINUOUS_VERTICAL, ReadingMode.fromPreference(ReadingMode.CONTINUOUS_VERTICAL.flagValue))
+        assertEquals(
+            ReadingMode.CONTINUOUS_VERTICAL,
+            ReadingMode.fromPreference(ReadingMode.CONTINUOUS_VERTICAL.flagValue),
+        )
         assertTrue(ReadingMode.isPagerType(ReadingMode.RIGHT_TO_LEFT.flagValue))
         assertTrue(ReadingMode.isPagerType(ReadingMode.LEFT_TO_RIGHT.flagValue))
         assertTrue(ReadingMode.isPagerType(ReadingMode.VERTICAL.flagValue))
@@ -458,7 +466,9 @@ class MangaReaderStageM3Test {
             chaptersQueries.insert(
                 mangaId = 1L, url = "/m/1", name = "Ch 1", scanlator = null,
                 read = false, bookmark = false, lastPageRead = 0L, chapterNumber = 1.0,
-                sourceOrder = 1L, dateFetch = 10L, dateUpload = 10L, version = 0L, memo = kotlinx.serialization.json.JsonObject(emptyMap()),
+                sourceOrder = 1L, dateFetch = 10L, dateUpload = 10L, version = 0L,
+                memo =
+                kotlinx.serialization.json.JsonObject(emptyMap()),
             )
         }
         val chapterRepo = ChapterRepositoryImpl(db)
@@ -511,7 +521,10 @@ class MangaReaderStageM3Test {
         // 3. Error classification distinguishes source/local/corrupt/network
         val stubInitResult = normalVm.init(1L, chId)
         assertTrue(stubInitResult.isFailure)
-        assertEquals(ReaderViewModel.ReaderChapterError.Kind.UNAVAILABLE_SOURCE, normalVm.state.value.chapterError?.kind)
+        assertEquals(
+            ReaderViewModel.ReaderChapterError.Kind.UNAVAILABLE_SOURCE,
+            normalVm.state.value.chapterError?.kind,
+        )
 
         val onlineSourceManager = mockk<MangaSourceManager>(relaxed = true) {
             every { isInitialized } returns MutableStateFlow(true)

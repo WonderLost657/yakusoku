@@ -33,7 +33,9 @@ class PlaybackAmbiguityException(
 ) : PlaybackException(message)
 
 class PlaybackConfigurationException(
-    message: String = "Playback provider is not configured. Please configure server URL and credentials in Settings > Player > Playback Providers.",
+    message: String =
+        "Playback provider is not configured. Please configure server URL and credentials in Settings > Player > " +
+            "Playback Providers.",
     cause: Throwable? = null,
 ) : PlaybackException(message, cause)
 
@@ -62,4 +64,3 @@ class PlaybackDrmUnsupportedException(
     message: String = "DRM-protected streams cannot be played without authorized DRM CDM module.",
     cause: Throwable? = null,
 ) : PlaybackException(message, cause)
-

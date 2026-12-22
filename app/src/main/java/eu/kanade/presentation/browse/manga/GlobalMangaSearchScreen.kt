@@ -187,7 +187,8 @@ internal fun GlobalSearchContent(
                         fromSourceId?.let {
                             "▶ ${source.name}".takeIf { source.id == fromSourceId }
                         } ?: source.name
-                        ) + countSuffix,
+                        ) +
+                        countSuffix,
                     subtitle = LocaleHelper.getLocalizedDisplayName(source.lang),
                     onClick = { onClickSource(source) },
                     modifier = Modifier.animateItem(),

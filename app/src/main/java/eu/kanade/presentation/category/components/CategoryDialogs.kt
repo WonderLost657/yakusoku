@@ -5,7 +5,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -25,19 +27,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.width
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import eu.kanade.core.preference.asToggleableState
+import eu.kanade.presentation.category.visualName
 import eu.kanade.presentation.theme.CinematicPrimaryButton
 import eu.kanade.presentation.theme.CinematicTextButton
 import eu.kanade.presentation.theme.CinematicTokens
 import eu.kanade.presentation.theme.KineticDialog
 import eu.kanade.presentation.theme.KineticDialogSurface
-import eu.kanade.core.preference.asToggleableState
-import eu.kanade.presentation.category.visualName
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.delay
@@ -289,7 +289,9 @@ fun ChangeCategoryDialog(
                             onDismissRequest()
                             onConfirm(
                                 selection
-                                    .filter { it is CheckboxState.State.Checked || it is CheckboxState.TriState.Include }
+                                    .filter {
+                                        it is CheckboxState.State.Checked || it is CheckboxState.TriState.Include
+                                    }
                                     .map { it.value.id },
                                 selection
                                     .filter { it is CheckboxState.State.None || it is CheckboxState.TriState.None }

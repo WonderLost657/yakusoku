@@ -197,11 +197,19 @@ class CinematicAppearanceTest {
     @Test
     fun reducedMotionStyleForcesCinematicMotionDisabled() {
         val resolver = org.robolectric.RuntimeEnvironment.getApplication().contentResolver
-        val original = android.provider.Settings.Global.getFloat(resolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
+        val original = android.provider.Settings.Global.getFloat(
+            resolver,
+            android.provider.Settings.Global.ANIMATOR_DURATION_SCALE,
+            1f,
+        )
         var motionEnabled = true
         var primaryColor = Color.Unspecified
         try {
-            android.provider.Settings.Global.putFloat(resolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
+            android.provider.Settings.Global.putFloat(
+                resolver,
+                android.provider.Settings.Global.ANIMATOR_DURATION_SCALE,
+                1f,
+            )
             val reducedAppearance = resolveCinematicAppearance(
                 accent = CinematicAccent.CRIMSON_VELVET,
                 motionStyle = CinematicMotionStyle.REDUCED,
@@ -219,7 +227,11 @@ class CinematicAppearanceTest {
                 assertEquals(Color(0xFFE05A6D), primaryColor)
             }
         } finally {
-            android.provider.Settings.Global.putFloat(resolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, original)
+            android.provider.Settings.Global.putFloat(
+                resolver,
+                android.provider.Settings.Global.ANIMATOR_DURATION_SCALE,
+                original,
+            )
         }
     }
 

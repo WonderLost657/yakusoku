@@ -39,7 +39,9 @@ fun MangaStatsScreenContent(
             item(key = "manga_empty", contentType = "empty") {
                 StatsEmptyStateCard(
                     title = "No manga stats yet",
-                    message = "Add manga to your library and read chapters to see reading volume, completion progress, and tracking insights here.",
+                    message =
+                    "Add manga to your library and read chapters to see reading volume, completion progress, and " +
+                        "tracking insights here.",
                     icon = Icons.AutoMirrored.Outlined.MenuBook,
                 )
             }
@@ -115,7 +117,8 @@ fun MangaStatsScreenContent(
             StatsBreakdownCard(
                 title = "Completion & Library",
                 progressLabel = "Chapter progress",
-                progressCounts = "${state.chapters.formattedReadCount} / ${state.chapters.formattedTotalCount} chapters read",
+                progressCounts =
+                "${state.chapters.formattedReadCount} / ${state.chapters.formattedTotalCount} chapters read",
                 progressFraction = state.overview.completionFraction,
                 progressPercent = state.overview.completionPercent,
                 buckets = state.breakdown,

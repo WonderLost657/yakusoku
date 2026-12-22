@@ -1,17 +1,19 @@
 package tachiyomi.domain.entries.anime.model.franchise
 
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.ensureActive
 import eu.kanade.tachiyomi.animesource.model.SAnime
 import eu.kanade.tachiyomi.animesource.online.AnimeHttpSource
 import eu.kanade.tachiyomi.metadata.anilist.AnilistMatchingHelper
 import eu.kanade.tachiyomi.metadata.anilist.getAnilistId
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 
 /** Identity checks shared by canonical navigation and provider layout resolution. */
 object FranchiseIdentity {
     fun isUndatedAnnouncement(node: FranchiseNode): Boolean =
         (node.status == SAnime.UPCOMING || node.status == SAnime.UNKNOWN) &&
-            (node.episodes ?: 0) <= 0 && node.seasonYear == null && node.startDate?.year == null
+            (node.episodes ?: 0) <= 0 &&
+            node.seasonYear == null &&
+            node.startDate?.year == null
 
     fun selectableSeasons(graph: FranchiseGraph): List<FranchiseNode> =
         graph.canonSeasons.distinctBy { it.anilistId }.filterNot(::isUndatedAnnouncement)
@@ -21,15 +23,16 @@ object FranchiseIdentity {
 
     fun requireSeason(graph: FranchiseGraph, currentAnilistId: Int, targetAnilistId: Int): FranchiseNode {
         require(graph.containsAnilistId(currentAnilistId)) { "Active anime is outside the canonical franchise" }
-        require(graph.integrity != GraphIntegrity.CONFLICTED && graph.integrity != GraphIntegrity.CYCLIC) { "Franchise identity is unresolved" }
+        require(graph.integrity != GraphIntegrity.CONFLICTED && graph.integrity != GraphIntegrity.CYCLIC) {
+            "Franchise identity is unresolved"
+        }
         return selectableSeasons(graph).firstOrNull { it.anilistId == targetAnilistId }
             ?: selectableRelatedMedia(graph).firstOrNull { it.anilistId == targetAnilistId }
             ?: error("Selected installment is not a selectable member of the active canonical franchise")
     }
 
-
     private val RELEASE_DECORATION_REGEX = Regex(
-        """(?i)(?:\s*[\(\[](?:sub|dub|softsub|dual\s+audio|raw|uncensored|tv)[\)\]]|\s*\((?:19|20)\d{2}\)|\s+\b(?:sub|dub|softsub|raw)\b$)"""
+        """(?i)(?:\s*[\(\[](?:sub|dub|softsub|dual\s+audio|raw|uncensored|tv)[\)\]]|\s*\((?:19|20)\d{2}\)|\s+\b(?:sub|dub|softsub|raw)\b$)""",
     )
 
     fun stripReleaseDecorations(title: String): String {
@@ -47,14 +50,18 @@ object FranchiseIdentity {
 
     fun sameFranchiseTitle(title: String, aliases: List<String>): Boolean {
         fun root(value: String) = normalize(value).replace(
-            Regex("""\s+(?:seasons?\s+\d+|part\s+\d+|cour\s+\d+).*$"""), "",
+            Regex("""\s+(?:seasons?\s+\d+|part\s+\d+|cour\s+\d+).*$"""),
+            "",
         ).trim().removeSuffix(" complete series").removeSuffix(" complete")
         val candidate = root(title)
         return candidate.isNotBlank() && aliases.any { root(it) == candidate }
     }
 
     private fun normalize(title: String): String {
-        val roman = mapOf("ii" to 2, "iii" to 3, "iv" to 4, "v" to 5, "vi" to 6, "vii" to 7, "viii" to 8, "ix" to 9, "x" to 10)
+        val roman = mapOf(
+            "ii" to 2, "iii" to 3, "iv" to 4, "v" to 5, "vi" to 6, "vii" to 7, "viii" to 8, "ix" to 9,
+            "x" to 10,
+        )
         val stripped = stripReleaseDecorations(title)
         return AnilistMatchingHelper.normalizeTitle(stripped)
             .replace(Regex("""\b(\d+)(?:st|nd|rd|th) season\b"""), "season $1")
@@ -122,14 +129,26 @@ object FranchiseIdentity {
         val target = requireSeason(graph, currentAnilistId, targetAnilistId)
         val results = source.getSearchAnime(1, target.title, source.getFilterList()).animes
         currentCoroutineContext().ensureActive()
-        fun aliases(node: FranchiseNode) = listOfNotNull(node.title, node.englishTitle, node.romajiTitle, node.nativeTitle) + node.synonyms
+        fun aliases(node: FranchiseNode) =
+            listOfNotNull(node.title, node.englishTitle, node.romajiTitle, node.nativeTitle) + node.synonyms
         val targetAliases = aliases(target)
         val uniqueAliases = targetAliases.filter { title ->
-            graph.canonSeasons.none { other -> other.anilistId != targetAnilistId &&
-                aliases(other).any { normalize(it) == normalize(title) } }
+            graph.canonSeasons.none { other ->
+                other.anilistId != targetAnilistId &&
+                    aliases(other).any { normalize(it) == normalize(title) }
+            }
         }
         val candidates = results.filter { candidate ->
-            matchesTitle(candidate.title, if (candidate.getAnilistId() == targetAnilistId) targetAliases else uniqueAliases)
+            matchesTitle(
+                candidate.title,
+                if (candidate.getAnilistId() ==
+                    targetAnilistId
+                ) {
+                    targetAliases
+                } else {
+                    uniqueAliases
+                },
+            )
         }
         return matchProvider(candidates, targetAnilistId, targetAliases)
             ?: error("No unambiguous provider identity for AniList $targetAnilistId; season unchanged")

@@ -75,7 +75,8 @@ import tachiyomi.presentation.core.util.clickableNoIndication
 import java.time.Instant
 
 private val whitespaceLineRegex = Regex("[\\r\\n]{2,}", setOf(RegexOption.MULTILINE))
-private val htmlBreakRegex = Regex("""<\s*(?:br\s*/?|/?p(?:\s+[^>]*)?|/?div(?:\s+[^>]*)?)\s*>""", RegexOption.IGNORE_CASE)
+private val htmlBreakRegex =
+    Regex("""<\s*(?:br\s*/?|/?p(?:\s+[^>]*)?|/?div(?:\s+[^>]*)?)\s*>""", RegexOption.IGNORE_CASE)
 private val htmlTagRegex = Regex("""<[^>]+>""")
 private val htmlDecimalEntityRegex = Regex("""&#(\d+);""")
 private val htmlHexEntityRegex = Regex("""&#[xX]([0-9a-fA-F]+);""")
@@ -100,10 +101,12 @@ fun sanitizeSynopsis(raw: String?): String {
         .replace("&lt;", "<")
         .replace("&gt;", ">")
     text = htmlDecimalEntityRegex.replace(text) { match ->
-        match.groupValues[1].toIntOrNull()?.takeIf { it in 1..0x10FFFF }?.let { String(Character.toChars(it)) } ?: match.value
+        match.groupValues[1].toIntOrNull()?.takeIf { it in 1..0x10FFFF }?.let { String(Character.toChars(it)) }
+            ?: match.value
     }
     text = htmlHexEntityRegex.replace(text) { match ->
-        match.groupValues[1].toIntOrNull(16)?.takeIf { it in 1..0x10FFFF }?.let { String(Character.toChars(it)) } ?: match.value
+        match.groupValues[1].toIntOrNull(16)?.takeIf { it in 1..0x10FFFF }?.let { String(Character.toChars(it)) }
+            ?: match.value
     }
     text = text.replace("&amp;", "&")
     return text.lines()

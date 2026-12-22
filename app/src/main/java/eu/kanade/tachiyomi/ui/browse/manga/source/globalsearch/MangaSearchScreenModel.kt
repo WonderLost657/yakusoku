@@ -162,7 +162,12 @@ abstract class MangaSearchScreenModel(
 
         if (query.isNullOrBlank()) return
         val sameQuery = this.lastQuery == query
-        if (sameQuery && this.lastSourceFilter == sourceFilter && state.value.items.values.none { it is MangaSearchItemResult.Error }) return
+        if (sameQuery &&
+            this.lastSourceFilter == sourceFilter &&
+            state.value.items.values.none { it is MangaSearchItemResult.Error }
+        ) {
+            return
+        }
 
         this.lastQuery = query
         this.lastSourceFilter = sourceFilter
@@ -175,7 +180,10 @@ abstract class MangaSearchScreenModel(
             val existingResults = state.value.items
             updateItems(
                 sources
-                    .associateWith { existingResults[it]?.takeUnless { item -> item is MangaSearchItemResult.Error } ?: MangaSearchItemResult.Loading }
+                    .associateWith {
+                        existingResults[it]?.takeUnless { item -> item is MangaSearchItemResult.Error }
+                            ?: MangaSearchItemResult.Loading
+                    }
                     .toPersistentMap(),
             )
         } else {

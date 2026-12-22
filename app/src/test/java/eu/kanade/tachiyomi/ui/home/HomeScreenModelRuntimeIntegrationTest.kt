@@ -19,8 +19,8 @@ package eu.kanade.tachiyomi.ui.home
 import android.content.Context
 import cafe.adriel.voyager.navigator.Navigator
 import eu.kanade.domain.recommendation.service.RecommendationPreferences
-import eu.kanade.tachiyomi.animesource.online.AnimeHttpSource
 import eu.kanade.tachiyomi.animesource.model.SAnime
+import eu.kanade.tachiyomi.animesource.online.AnimeHttpSource
 import eu.kanade.tachiyomi.metadata.anilist.AnilistMedia
 import eu.kanade.tachiyomi.metadata.anilist.AnilistMetadataService
 import io.mockk.coEvery
@@ -181,6 +181,7 @@ class HomeScreenModelRuntimeIntegrationTest {
     }
 
     @Test
+    @Suppress("ktlint:standard:max-line-length")
     fun `M24C-01 initial recommendations use synchronized history to deliver personalized results on initial home load`() = runTest {
         val profile = RecommendationTestProfiles.profileA
         every { mockGetAnimeHistory.subscribe("") } returns flowOf(profile.history)
@@ -205,10 +206,14 @@ class HomeScreenModelRuntimeIntegrationTest {
 
         val state = screenModel.state.value
         assertFalse(state.isLoading)
-        assertTrue(state.isPersonalizedRecommendation, "Returning user with history must produce personalized recommendations")
+        assertTrue(
+            state.isPersonalizedRecommendation,
+            "Returning user with history must produce personalized recommendations",
+        )
         assertTrue(state.recommended.isNotEmpty(), "Personalized recommendation list must not be empty")
 
-        // First recommendation should align with user's action/shounen preferences (e.g. Jujutsu Kaisen or Solo Leveling)
+        // First recommendation should align with user's action/shounen preferences (e.g. Jujutsu Kaisen or Solo
+        // Leveling)
         val topRec = state.recommended.first()
         assertTrue(
             topRec.genres.any { it.equals("Action", ignoreCase = true) || it.equals("Fantasy", ignoreCase = true) },
@@ -217,6 +222,7 @@ class HomeScreenModelRuntimeIntegrationTest {
     }
 
     @Test
+    @Suppress("ktlint:standard:max-line-length")
     fun `M24C-02 timeout recovery - initial history timeout falls back to cold start then recovers personalized recommendations when observeContinueWatching delivers history`() = runTest {
         val historyFlow = MutableSharedFlow<List<AnimeHistoryWithRelations>>(replay = 0)
         every { mockGetAnimeHistory.subscribe("") } returns historyFlow
@@ -247,7 +253,10 @@ class HomeScreenModelRuntimeIntegrationTest {
         // 1. Verify cold-start baseline fallback while history was delayed/timed out
         val coldState = screenModel.state.value
         assertFalse(coldState.isLoading)
-        assertFalse(coldState.isPersonalizedRecommendation, "Should fall back to non-personalized cold start upon history timeout")
+        assertFalse(
+            coldState.isPersonalizedRecommendation,
+            "Should fall back to non-personalized cold start upon history timeout",
+        )
         assertTrue(coldState.recommended.isNotEmpty(), "Cold start recommendations must be available")
 
         // 2. Now DB delivers history via observeContinueWatching flow
@@ -256,13 +265,20 @@ class HomeScreenModelRuntimeIntegrationTest {
 
         // 3. Verify automatic recovery to personalized recommendations
         val recoveredState = screenModel.state.value
-        assertTrue(recoveredState.isPersonalizedRecommendation, "Must automatically recover to personalized recommendations when history is delivered")
-        assertTrue(recoveredState.recommended.isNotEmpty(), "Personalized recommendations must be populated upon recovery")
+        assertTrue(
+            recoveredState.isPersonalizedRecommendation,
+            "Must automatically recover to personalized recommendations when history is delivered",
+        )
+        assertTrue(
+            recoveredState.recommended.isNotEmpty(),
+            "Personalized recommendations must be populated upon recovery",
+        )
 
         coroutineContext.cancelChildren()
     }
 
     @Test
+    @Suppress("ktlint:standard:max-line-length")
     fun `M24C-03 excessive refresh prevention - minor playback progress updates on the same episode do not trigger recommendation recomputation`() = runTest {
         val historyFlow = MutableSharedFlow<List<AnimeHistoryWithRelations>>(replay = 1)
         val t0 = 1700000000000L
@@ -302,15 +318,21 @@ class HomeScreenModelRuntimeIntegrationTest {
 
         // Simulate frequent playback progress updates (e.g. every 5-10 seconds) on the same episode
         val progressTimes = listOf(
-            t0 + 5_000L,   // +5s
-            t0 + 10_000L,  // +10s
-            t0 + 30_000L,  // +30s
-            t0 + 60_000L,  // +1m
+            t0 + 5_000L, // +5s
+            t0 + 10_000L, // +10s
+            t0 + 30_000L, // +30s
+            t0 + 60_000L, // +1m
             t0 + 300_000L, // +5m
         )
 
         for (progressTime in progressTimes) {
-            val progressHistory = listOf(createHistoryItem(episodeId = episodeId, animeId = animeId, seenAt = Date(progressTime)))
+            val progressHistory = listOf(
+                createHistoryItem(
+                    episodeId = episodeId,
+                    animeId = animeId,
+                    seenAt = Date(progressTime),
+                ),
+            )
 
             // Verify helper function directly rejects minor progress
             assertFalse(
@@ -374,7 +396,12 @@ class HomeScreenModelRuntimeIntegrationTest {
         val generationBefore = screenModel.getRecommendationGenerationForTest()
 
         // User advances to Episode 2 (new episodeId)
-        val episode2 = createHistoryItem(episodeId = 502L, animeId = 1001L, seenAt = Date(t0 + 1500_000L), episodeNumber = 2.0)
+        val episode2 = createHistoryItem(
+            episodeId = 502L,
+            animeId = 1001L,
+            seenAt = Date(t0 + 1500_000L),
+            episodeNumber = 2.0,
+        )
         val newHistory = listOf(episode2, episode1)
 
         assertTrue(
@@ -433,7 +460,13 @@ class HomeScreenModelRuntimeIntegrationTest {
 
         // Rewatch session: user watches the episode again 2 hours later (> 30 min threshold)
         val rewatchTime = t0 + (2 * 60 * 60 * 1000L)
-        val rewatchHistory = listOf(createHistoryItem(episodeId = episodeId, animeId = animeId, seenAt = Date(rewatchTime)))
+        val rewatchHistory = listOf(
+            createHistoryItem(
+                episodeId = episodeId,
+                animeId = animeId,
+                seenAt = Date(rewatchTime),
+            ),
+        )
 
         assertTrue(
             screenModel.hasHistoryMeaningfullyChanged(initialHistory, rewatchHistory),
@@ -520,6 +553,7 @@ class HomeScreenModelRuntimeIntegrationTest {
     }
 
     @Test
+    @Suppress("ktlint:standard:max-line-length")
     fun `M24C-07 lifecycle and offline - cached candidates and library data allow instant recommendation refresh when offline`() = runTest {
         // Initial online load
         coEvery { mockMetadataService.getCuratedAnime(listOf("TRENDING_DESC"), 1, 15) } returns sampleTrending
@@ -546,7 +580,13 @@ class HomeScreenModelRuntimeIntegrationTest {
         assertTrue(onlineRecs.isNotEmpty(), "Recommendations must be available online")
 
         // Network goes offline: online sources and AniList fail
-        coEvery { mockMetadataService.getCuratedAnime(any(), any(), any()) } throws IOException("No internet connection")
+        coEvery {
+            mockMetadataService.getCuratedAnime(
+                any(),
+                any(),
+                any(),
+            )
+        } throws IOException("No internet connection")
         coEvery { mockOnlineSource.getPopularAnime(any()) } throws IOException("No internet connection")
 
         // User triggers reload while offline
@@ -563,12 +603,18 @@ class HomeScreenModelRuntimeIntegrationTest {
 
         // Recommendations remain intact and can refresh from cached candidates
         val offlineRecs = screenModel.state.value.recommended
-        assertTrue(offlineRecs.isNotEmpty(), "Recommendations must remain available from cached candidates while offline")
+        assertTrue(
+            offlineRecs.isNotEmpty(),
+            "Recommendations must remain available from cached candidates while offline",
+        )
 
         // Direct refresh while offline uses cached data successfully
         screenModel.refreshRecommendations()
         advanceUntilIdle()
 
-        assertTrue(screenModel.state.value.recommended.isNotEmpty(), "Cached recommendation refresh while offline must succeed")
+        assertTrue(
+            screenModel.state.value.recommended.isNotEmpty(),
+            "Cached recommendation refresh while offline must succeed",
+        )
     }
 }

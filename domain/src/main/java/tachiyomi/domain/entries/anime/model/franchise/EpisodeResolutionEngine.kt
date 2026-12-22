@@ -63,7 +63,8 @@ object EpisodeResolutionEngine {
                 offsetReliability = EpisodeCountProvenance.UNKNOWN,
                 confidence = LayoutConfidence.UNRESOLVED,
                 status = ResolutionStatus.UNRESOLVED_UNKNOWN_OFFSET,
-                diagnosticExplanation = "Missing or insufficient catalog-entry identity: providerId or entryId is blank",
+                diagnosticExplanation =
+                "Missing or insufficient catalog-entry identity: providerId or entryId is blank",
                 matchedByIdentity = false,
             )
         }
@@ -81,21 +82,29 @@ object EpisodeResolutionEngine {
             val isProviderMismatch = mappingProviderId != null && mappingProviderId != catalogEntry.providerId
 
             // Validate catalog entry scope: do not allow identities from other catalog entries
-            val mappingEntryId = existingMappings["provider_entry_id"] ?: existingMappings["provider_entry_id:$identityMatchKey"]
+            val mappingEntryId = existingMappings["provider_entry_id"]
+                ?: existingMappings["provider_entry_id:$identityMatchKey"]
             val isEntryMismatch = mappingEntryId != null && mappingEntryId != catalogEntry.entryId
 
             // Validate AniList installment scope: do not allow identities from other installments
-            val mappingAnilistId = existingMappings["target_anilist_id"] ?: existingMappings["anilist_id:$identityMatchKey"]
+            val mappingAnilistId = existingMappings["target_anilist_id"]
+                ?: existingMappings["anilist_id:$identityMatchKey"]
             val isInstallmentMismatch = mappingAnilistId != null && mappingAnilistId.toIntOrNull() != targetAnilistId
 
             // Validate season scope: do not allow identities from other seasons
-            val mappingSeason = existingMappings["season:$identityMatchKey"]?.toIntOrNull() ?: existingMappings["season"]?.toIntOrNull()
+            val mappingSeason = existingMappings["season:$identityMatchKey"]?.toIntOrNull()
+                ?: existingMappings["season"]?.toIntOrNull()
             val targetSeason = offsetTable.getOffsets(targetAnilistId)?.seasonNumber
             val isSeasonMismatch = mappingSeason != null && targetSeason != null && mappingSeason != targetSeason
 
-            val isStaleMapping = existingMappings["is_stale:$identityMatchKey"] == "true" || existingMappings["is_stale"] == "true"
+            val isStaleMapping = existingMappings["is_stale:$identityMatchKey"] == "true" ||
+                existingMappings["is_stale"] == "true"
 
-            val hasScopeViolation = isProviderMismatch || isEntryMismatch || isInstallmentMismatch || isSeasonMismatch || isStaleMapping
+            val hasScopeViolation = isProviderMismatch ||
+                isEntryMismatch ||
+                isInstallmentMismatch ||
+                isSeasonMismatch ||
+                isStaleMapping
 
             if (!hasScopeViolation) {
                 if (explicitEpisodeId != null) {
@@ -113,7 +122,8 @@ object EpisodeResolutionEngine {
                             offsetReliability = EpisodeCountProvenance.VERIFIED_EXTERNAL,
                             confidence = LayoutConfidence.AMBIGUOUS,
                             status = ResolutionStatus.AMBIGUOUS,
-                            diagnosticExplanation = "Ambiguous identity match: multiple episodes match episode ID '$explicitEpisodeId'",
+                            diagnosticExplanation =
+                            "Ambiguous identity match: multiple episodes match episode ID '$explicitEpisodeId'",
                             matchedByIdentity = true,
                         )
                     } else if (matchedEps.size == 1) {
@@ -130,7 +140,8 @@ object EpisodeResolutionEngine {
                             offsetReliability = EpisodeCountProvenance.VERIFIED_EXTERNAL,
                             confidence = LayoutConfidence.HIGH_CONFIDENCE,
                             status = ResolutionStatus.RESOLVED,
-                            diagnosticExplanation = "Resolved via exact episode identity mapping for key '$identityMatchKey'",
+                            diagnosticExplanation =
+                            "Resolved via exact episode identity mapping for key '$identityMatchKey'",
                             matchedByIdentity = true,
                         )
                     }
@@ -138,7 +149,10 @@ object EpisodeResolutionEngine {
 
                 // Check if any episode in providerEpisodes has a matching Kitsu ID or external ID
                 if (kitsuTargetKey != null) {
-                    val matchedKitsu = providerEpisodes.filter { it.kitsuId == kitsuTargetKey || it.externalId == kitsuTargetKey }
+                    val matchedKitsu = providerEpisodes.filter {
+                        it.kitsuId == kitsuTargetKey ||
+                            it.externalId == kitsuTargetKey
+                    }
                     if (matchedKitsu.size > 1) {
                         return EpisodeResolutionResult(
                             targetAnilistId = targetAnilistId,
@@ -152,7 +166,8 @@ object EpisodeResolutionEngine {
                             offsetReliability = EpisodeCountProvenance.VERIFIED_EXTERNAL,
                             confidence = LayoutConfidence.AMBIGUOUS,
                             status = ResolutionStatus.AMBIGUOUS,
-                            diagnosticExplanation = "Ambiguous identity match: multiple episodes share Kitsu ID '$kitsuTargetKey'",
+                            diagnosticExplanation =
+                            "Ambiguous identity match: multiple episodes share Kitsu ID '$kitsuTargetKey'",
                             matchedByIdentity = true,
                         )
                     } else if (matchedKitsu.size == 1) {
@@ -245,7 +260,9 @@ object EpisodeResolutionEngine {
                         offsetReliability = EpisodeCountProvenance.UNKNOWN,
                         confidence = LayoutConfidence.UNRESOLVED,
                         status = ResolutionStatus.UNRESOLVED_UNKNOWN_OFFSET,
-                        diagnosticExplanation = "Preceding split-cour episode counts are unverified; cannot resolve continuous part episode",
+                        diagnosticExplanation =
+                        "Preceding split-cour episode counts are unverified; cannot resolve continuous part " +
+                            "episode",
                     )
                 }
                 targetAnilistEpisodeNumber + layoutResult.appliedCourOffset
@@ -267,7 +284,8 @@ object EpisodeResolutionEngine {
                         offsetReliability = EpisodeCountProvenance.UNKNOWN,
                         confidence = LayoutConfidence.UNRESOLVED,
                         status = ResolutionStatus.UNRESOLVED_UNKNOWN_OFFSET,
-                        diagnosticExplanation = "Preceding installment episode counts are unknown; cannot resolve absolute root episode",
+                        diagnosticExplanation =
+                        "Preceding installment episode counts are unknown; cannot resolve absolute root episode",
                     )
                 }
                 targetAnilistEpisodeNumber + layoutResult.appliedAbsoluteOffset
@@ -298,7 +316,8 @@ object EpisodeResolutionEngine {
                 offsetReliability = offsetReliability,
                 confidence = layoutResult.confidence,
                 status = ResolutionStatus.UNRESOLVED_MISSING_EPISODE,
-                diagnosticExplanation = "Calculated provider episode $expectedProviderNumber does not exist in provider catalog",
+                diagnosticExplanation =
+                "Calculated provider episode $expectedProviderNumber does not exist in provider catalog",
             )
         }
 
@@ -332,7 +351,9 @@ object EpisodeResolutionEngine {
             offsetReliability = offsetReliability,
             confidence = layoutResult.confidence,
             status = ResolutionStatus.RESOLVED,
-            diagnosticExplanation = "Successfully resolved to provider episode ${resolvedEp.episodeNumber} (${resolvedEp.episodeId}) via ${layoutResult.layout}",
+            diagnosticExplanation =
+            "Successfully resolved to provider episode ${resolvedEp.episodeNumber} (${resolvedEp.episodeId}) via " +
+                "${layoutResult.layout}",
             matchedByIdentity = false,
         )
     }

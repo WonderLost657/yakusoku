@@ -14,8 +14,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
 import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
 import androidx.test.core.app.ApplicationProvider
 import app.cash.sqldelight.driver.android.AndroidSqliteDriver
@@ -220,7 +220,11 @@ class MangaAdaptiveSourceSelectionTest {
             Database(
                 mangaDriver,
                 historyAdapter = History.Adapter(DateColumnAdapter),
-                mangasAdapter = Mangas.Adapter(StringListColumnAdapter, MangaUpdateStrategyColumnAdapter, tachiyomi.data.MemoColumnAdapter),
+                mangasAdapter = Mangas.Adapter(
+                    StringListColumnAdapter,
+                    MangaUpdateStrategyColumnAdapter,
+                    tachiyomi.data.MemoColumnAdapter,
+                ),
                 chaptersAdapter = data.Chapters.Adapter(tachiyomi.data.MemoColumnAdapter),
             ),
             mangaDriver,
@@ -273,9 +277,11 @@ class MangaAdaptiveSourceSelectionTest {
         Injekt.addSingleton(downloadCache)
         Injekt.addSingleton(downloadManager)
         Injekt.addSingleton(mockk<MangaDownloadProvider>(relaxed = true))
-        Injekt.addSingleton(mockk<TrackerManager>(relaxed = true) {
-            every { loggedInTrackersFlow() } returns MutableStateFlow(emptyList())
-        })
+        Injekt.addSingleton(
+            mockk<TrackerManager>(relaxed = true) {
+                every { loggedInTrackersFlow() } returns MutableStateFlow(emptyList())
+            },
+        )
         Injekt.addSingleton(RecommendationPreferences(prefStore))
         Injekt.addSingleton(AudioPreferences(prefStore))
         Injekt.addSingleton(PlayerPreferences(prefStore))
@@ -343,7 +349,7 @@ class MangaAdaptiveSourceSelectionTest {
     ) = MangaExtension.Installed(
         name = name,
         pkgName = pkg,
-        versionName = "${libVersion}.0",
+        versionName = "$libVersion.0",
         versionCode = 1L,
         libVersion = libVersion,
         lang = lang,
@@ -406,11 +412,18 @@ class MangaAdaptiveSourceSelectionTest {
             updateManga = updateManga,
             syncChaptersWithSource = syncChaptersWithSource,
             getCategories = GetMangaCategories(MangaCategoryRepositoryImpl(mangaDb)),
-            getTracks = GetMangaTracks(mockk(relaxed = true) {
-                coEvery { getTracksByMangaId(any()) } returns emptyList()
-                every { getTracksByMangaIdAsFlow(any()) } returns MutableStateFlow(emptyList())
-            }),
-            addTracks = AddMangaTracks(mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true)),
+            getTracks = GetMangaTracks(
+                mockk(relaxed = true) {
+                    coEvery { getTracksByMangaId(any()) } returns emptyList()
+                    every { getTracksByMangaIdAsFlow(any()) } returns MutableStateFlow(emptyList())
+                },
+            ),
+            addTracks = AddMangaTracks(
+                mockk(relaxed = true),
+                mockk(relaxed = true),
+                mockk(relaxed = true),
+                mockk(relaxed = true),
+            ),
             setMangaCategories = mockk(relaxed = true),
             mangaRepository = mangaRepo,
             filterChaptersForDownload = mockk(relaxed = true),
@@ -481,9 +494,13 @@ class MangaAdaptiveSourceSelectionTest {
         return model.state.value as MangaScreenModel.State.Success
     }
 
-    private suspend fun awaitSuccess(model: MangaScreenModel, expectedSourceId: Long? = null): MangaScreenModel.State.Success {
+    private suspend fun awaitSuccess(
+        model: MangaScreenModel,
+        expectedSourceId: Long? = null,
+    ): MangaScreenModel.State.Success {
         return awaitState(model) { s ->
-            !s.isRefreshingData && !s.isSourceChaptersLoading &&
+            !s.isRefreshingData &&
+                !s.isSourceChaptersLoading &&
                 (expectedSourceId == null || s.selectedSourceId == expectedSourceId)
         }
     }
@@ -517,7 +534,10 @@ class MangaAdaptiveSourceSelectionTest {
     }
 
     @Test
-    fun `successful reading session counting deduplicates sessions and excludes visible, local, missing chapter, and imported`() = runTest(testDispatcher) {
+    @Suppress("ktlint:standard:max-line-length")
+    fun `successful reading session counting deduplicates sessions and excludes visible, local, missing chapter, and imported`() = runTest(
+        testDispatcher,
+    ) {
         // 2 distinct ENGAGED sessions + duplicate ENGAGED in s1 on source 201
         insertReadingObservation(201L, "s1", ReadingKind.ENGAGED, baseTime + 100L)
         insertReadingObservation(201L, "s1", ReadingKind.ENGAGED, baseTime + 150L, chapterId = 2L)
@@ -603,8 +623,14 @@ class MangaAdaptiveSourceSelectionTest {
         assertNull(CanonicalMangaMatcher.matchProvider(target, listOf(similarTitle)))
 
         // Ambiguous tie between two matching candidates rejected
-        val candA = SManga.create().apply { url = "/m/a"; title = "Monster" }
-        val candB = SManga.create().apply { url = "/m/b"; title = "Monster" }
+        val candA = SManga.create().apply {
+            url = "/m/a"
+            title = "Monster"
+        }
+        val candB = SManga.create().apply {
+            url = "/m/b"
+            title = "Monster"
+        }
         assertNull(CanonicalMangaMatcher.matchProvider(target, listOf(candA, candB)))
 
         // Unambiguous exact match with creator corroboration succeeds
@@ -613,18 +639,32 @@ class MangaAdaptiveSourceSelectionTest {
             title = "Monster"
             author = "Urasawa Naoki"
         }
-        assertEquals("/m/exact", CanonicalMangaMatcher.matchProvider(target, listOf(wrongAuthor, novelEdition, exact))?.url)
+        assertEquals(
+            "/m/exact",
+            CanonicalMangaMatcher.matchProvider(target, listOf(wrongAuthor, novelEdition, exact))?.url,
+        )
     }
 
     @Test
-    fun `most-used eligible source auto-selects without migrating library entry or overwriting chapters and progress`() = runTest(testDispatcher) {
+    @Suppress("ktlint:standard:max-line-length")
+    fun `most-used eligible source auto-selects without migrating library entry or overwriting chapters and progress`() = runTest(
+        testDispatcher,
+    ) {
         val srcOrig = fakeMangaHttpSource(101L, "Original Source")
         val srcPreferred = fakeMangaHttpSource(
             202L,
             "Preferred Source",
             chapters = listOf(
-                SChapter.create().apply { url = "/pref/ch1"; name = "Ch. 1"; chapter_number = 1f },
-                SChapter.create().apply { url = "/pref/ch2"; name = "Ch. 2"; chapter_number = 2f },
+                SChapter.create().apply {
+                    url = "/pref/ch1"
+                    name = "Ch. 1"
+                    chapter_number = 1f
+                },
+                SChapter.create().apply {
+                    url = "/pref/ch2"
+                    name = "Ch. 2"
+                    chapter_number = 2f
+                },
             ),
         )
         installedExtensionsFlow.value = listOf(
@@ -665,113 +705,130 @@ class MangaAdaptiveSourceSelectionTest {
     }
 
     @Test
-    fun `missing match falls back to next-ranked source and manual selection beats async adaptive matching`() = runTest(testDispatcher) {
-        val gate = CompletableDeferred<MangasPage>()
-        val srcMissing = fakeMangaHttpSource(101L, "Missing", searchCandidates = emptyList())
-        val srcSlow = fakeMangaHttpSource(201L, "Slow Preferred", searchGate = gate)
-        val srcNext = fakeMangaHttpSource(301L, "Next Ranked")
-        val srcManual = fakeMangaHttpSource(401L, "Manual Choice")
-        installedExtensionsFlow.value = listOf(
-            installedExt("ext.1", "Missing", listOf(srcMissing)),
-            installedExt("ext.2", "Slow", listOf(srcSlow)),
-            installedExt("ext.3", "Next", listOf(srcNext)),
-            installedExt("ext.4", "Manual", listOf(srcManual)),
-        )
-        insertReadingObservation(101L, "s1", ReadingKind.ENGAGED, baseTime + 300L)
-        insertReadingObservation(101L, "s2", ReadingKind.ENGAGED, baseTime + 301L)
-        insertReadingObservation(101L, "s3", ReadingKind.ENGAGED, baseTime + 302L)
-        insertReadingObservation(301L, "s4", ReadingKind.ENGAGED, baseTime + 100L)
+    fun `missing match falls back to next-ranked source and manual selection beats async adaptive matching`() =
+        runTest(testDispatcher) {
+            val gate = CompletableDeferred<MangasPage>()
+            val srcMissing = fakeMangaHttpSource(101L, "Missing", searchCandidates = emptyList())
+            val srcSlow = fakeMangaHttpSource(201L, "Slow Preferred", searchGate = gate)
+            val srcNext = fakeMangaHttpSource(301L, "Next Ranked")
+            val srcManual = fakeMangaHttpSource(401L, "Manual Choice")
+            installedExtensionsFlow.value = listOf(
+                installedExt("ext.1", "Missing", listOf(srcMissing)),
+                installedExt("ext.2", "Slow", listOf(srcSlow)),
+                installedExt("ext.3", "Next", listOf(srcNext)),
+                installedExt("ext.4", "Manual", listOf(srcManual)),
+            )
+            insertReadingObservation(101L, "s1", ReadingKind.ENGAGED, baseTime + 300L)
+            insertReadingObservation(101L, "s2", ReadingKind.ENGAGED, baseTime + 301L)
+            insertReadingObservation(101L, "s3", ReadingKind.ENGAGED, baseTime + 302L)
+            insertReadingObservation(301L, "s4", ReadingKind.ENGAGED, baseTime + 100L)
 
-        val primaryId = seedPrimaryManga(sourceId = 401L, favorite = true)
-        val modelNext = createModel(primaryId)
-        assertEquals(301L, awaitSuccess(modelNext, expectedSourceId = 301L).selectedSourceId)
-        modelNext.onDispose()
+            val primaryId = seedPrimaryManga(sourceId = 401L, favorite = true)
+            val modelNext = createModel(primaryId)
+            assertEquals(301L, awaitSuccess(modelNext, expectedSourceId = 301L).selectedSourceId)
+            modelNext.onDispose()
 
-        // Now test manual override beating an in-flight slow preferred source
-        insertReadingObservation(201L, "s5", ReadingKind.ENGAGED, baseTime + 500L)
-        insertReadingObservation(201L, "s6", ReadingKind.ENGAGED, baseTime + 501L)
-        insertReadingObservation(201L, "s7", ReadingKind.ENGAGED, baseTime + 502L)
-        insertReadingObservation(201L, "s8", ReadingKind.ENGAGED, baseTime + 503L)
+            // Now test manual override beating an in-flight slow preferred source
+            insertReadingObservation(201L, "s5", ReadingKind.ENGAGED, baseTime + 500L)
+            insertReadingObservation(201L, "s6", ReadingKind.ENGAGED, baseTime + 501L)
+            insertReadingObservation(201L, "s7", ReadingKind.ENGAGED, baseTime + 502L)
+            insertReadingObservation(201L, "s8", ReadingKind.ENGAGED, baseTime + 503L)
 
-        val modelManual = createModel(primaryId)
-        awaitSuccess(modelManual)
-        modelManual.selectSource(401L)
-        gate.complete(
-            MangasPage(
-                listOf(SManga.create().apply { title = "Berserk"; url = "/manga/201/late" }),
-                false,
-            ),
-        )
-        assertEquals(401L, awaitSuccess(modelManual, expectedSourceId = 401L).selectedSourceId)
-        assertEquals(401L, sourcePreferences.mangaSelectedSourceId(primaryId).get())
-        modelManual.onDispose()
+            val modelManual = createModel(primaryId)
+            awaitSuccess(modelManual)
+            modelManual.selectSource(401L)
+            gate.complete(
+                MangasPage(
+                    listOf(
+                        SManga.create().apply {
+                            title = "Berserk"
+                            url = "/manga/201/late"
+                        },
+                    ),
+                    false,
+                ),
+            )
+            assertEquals(401L, awaitSuccess(modelManual, expectedSourceId = 401L).selectedSourceId)
+            assertEquals(401L, sourcePreferences.mangaSelectedSourceId(primaryId).get())
+            modelManual.onDispose()
 
-        // Reopening preserves manual selection over 201L
-        val reopened = createModel(primaryId)
-        assertEquals(401L, awaitSuccess(reopened, expectedSourceId = 401L).selectedSourceId)
-        reopened.onDispose()
-    }
+            // Reopening preserves manual selection over 201L
+            val reopened = createModel(primaryId)
+            assertEquals(401L, awaitSuccess(reopened, expectedSourceId = 401L).selectedSourceId)
+            reopened.onDispose()
+        }
 
     @Test
-    fun `offline fallback, rapid dispose, incognito suppression, local source preservation, and evidence deletion`() = runTest(testDispatcher) {
-        val slowGate = CompletableDeferred<MangasPage>()
-        val srcOffline = fakeMangaHttpSource(501L, "Offline", throwOnSearch = IOException("Offline"))
-        val srcSlow = fakeMangaHttpSource(502L, "Slow", searchGate = slowGate)
-        val srcOrig = fakeMangaHttpSource(503L, "Original")
-        installedExtensionsFlow.value = listOf(
-            installedExt("ext.off", "Offline", listOf(srcOffline)),
-            installedExt("ext.orig", "Original", listOf(srcOrig)),
-        )
-        insertReadingObservation(501L, "so1", ReadingKind.ENGAGED, baseTime + 200L)
-        val primaryId = seedPrimaryManga(sourceId = 503L, favorite = true, withReadChapter = true)
+    fun `offline fallback, rapid dispose, incognito suppression, local source preservation, and evidence deletion`() =
+        runTest(testDispatcher) {
+            val slowGate = CompletableDeferred<MangasPage>()
+            val srcOffline = fakeMangaHttpSource(501L, "Offline", throwOnSearch = IOException("Offline"))
+            val srcSlow = fakeMangaHttpSource(502L, "Slow", searchGate = slowGate)
+            val srcOrig = fakeMangaHttpSource(503L, "Original")
+            installedExtensionsFlow.value = listOf(
+                installedExt("ext.off", "Offline", listOf(srcOffline)),
+                installedExt("ext.orig", "Original", listOf(srcOrig)),
+            )
+            insertReadingObservation(501L, "so1", ReadingKind.ENGAGED, baseTime + 200L)
+            val primaryId = seedPrimaryManga(sourceId = 503L, favorite = true, withReadChapter = true)
 
-        // Offline fallback preserves original source and cached chapter
-        val offlineModel = createModel(primaryId)
-        val offlineState = awaitSuccess(offlineModel, expectedSourceId = 503L)
-        assertEquals(503L, offlineState.selectedSourceId)
-        assertEquals(1, offlineState.chapters.size)
-        offlineModel.onDispose()
+            // Offline fallback preserves original source and cached chapter
+            val offlineModel = createModel(primaryId)
+            val offlineState = awaitSuccess(offlineModel, expectedSourceId = 503L)
+            assertEquals(503L, offlineState.selectedSourceId)
+            assertEquals(1, offlineState.chapters.size)
+            offlineModel.onDispose()
 
-        // Rapid dispose cancels in-flight search so stale result never writes cache
-        installedExtensionsFlow.value = listOf(installedExt("ext.slow", "Slow", listOf(srcSlow)))
-        insertReadingObservation(502L, "ss1", ReadingKind.ENGAGED, baseTime + 300L)
-        insertReadingObservation(502L, "ss2", ReadingKind.ENGAGED, baseTime + 301L)
-        val rapidModel = createModel(primaryId)
-        awaitSuccess(rapidModel)
-        rapidModel.onDispose()
-        slowGate.complete(MangasPage(listOf(SManga.create().apply { title = "Berserk"; url = "/late" }), false))
-        advanceUntilIdle()
-        assertEquals("", sourcePreferences.mangaProviderUrl(primaryId, 502L).get())
-        rapidModel.selectSource(502L)
-        assertEquals(-1L, sourcePreferences.mangaSelectedSourceId(primaryId).get())
+            // Rapid dispose cancels in-flight search so stale result never writes cache
+            installedExtensionsFlow.value = listOf(installedExt("ext.slow", "Slow", listOf(srcSlow)))
+            insertReadingObservation(502L, "ss1", ReadingKind.ENGAGED, baseTime + 300L)
+            insertReadingObservation(502L, "ss2", ReadingKind.ENGAGED, baseTime + 301L)
+            val rapidModel = createModel(primaryId)
+            awaitSuccess(rapidModel)
+            rapidModel.onDispose()
+            slowGate.complete(
+                MangasPage(
+                    listOf(
+                        SManga.create().apply {
+                            title = "Berserk"
+                            url = "/late"
+                        },
+                    ),
+                    false,
+                ),
+            )
+            advanceUntilIdle()
+            assertEquals("", sourcePreferences.mangaProviderUrl(primaryId, 502L).get())
+            rapidModel.selectSource(502L)
+            assertEquals(-1L, sourcePreferences.mangaSelectedSourceId(primaryId).get())
 
-        // Incognito suppresses adaptive selection
-        installedExtensionsFlow.value = listOf(
-            installedExt("ext.orig", "Original", listOf(srcOrig)),
-            installedExt("ext.slow", "Slow", listOf(srcSlow)),
-        )
-        basePreferences.incognitoMode().set(true)
-        val incognitoModel = createModel(primaryId)
-        assertEquals(503L, awaitSuccess(incognitoModel, expectedSourceId = 503L).selectedSourceId)
-        incognitoModel.onDispose()
-        basePreferences.incognitoMode().set(false)
+            // Incognito suppresses adaptive selection
+            installedExtensionsFlow.value = listOf(
+                installedExt("ext.orig", "Original", listOf(srcOrig)),
+                installedExt("ext.slow", "Slow", listOf(srcSlow)),
+            )
+            basePreferences.incognitoMode().set(true)
+            val incognitoModel = createModel(primaryId)
+            assertEquals(503L, awaitSuccess(incognitoModel, expectedSourceId = 503L).selectedSourceId)
+            incognitoModel.onDispose()
+            basePreferences.incognitoMode().set(false)
 
-        // LocalMangaSource is never overridden
-        val localMangaId = seedPrimaryManga(sourceId = LocalMangaSource.ID, title = "Local Comic", favorite = true)
-        val localSource = mockk<LocalMangaSource>(relaxed = true) {
-            every { id } returns LocalMangaSource.ID
-            every { name } returns "Local manga"
+            // LocalMangaSource is never overridden
+            val localMangaId = seedPrimaryManga(sourceId = LocalMangaSource.ID, title = "Local Comic", favorite = true)
+            val localSource = mockk<LocalMangaSource>(relaxed = true) {
+                every { id } returns LocalMangaSource.ID
+                every { name } returns "Local manga"
+            }
+            every { mockSourceManager.getOrStub(LocalMangaSource.ID) } returns localSource
+            val localModel = createModel(localMangaId)
+            assertEquals(LocalMangaSource.ID, awaitSuccess(localModel).source.id)
+            localModel.onDispose()
+
+            // Deleting reading evidence removes its ranking influence immediately
+            assertTrue(readingStore.successfulSourceUsageStats().isNotEmpty())
+            readingStore.delete()
+            assertTrue(readingStore.successfulSourceUsageStats().isEmpty())
         }
-        every { mockSourceManager.getOrStub(LocalMangaSource.ID) } returns localSource
-        val localModel = createModel(localMangaId)
-        assertEquals(LocalMangaSource.ID, awaitSuccess(localModel).source.id)
-        localModel.onDispose()
-
-        // Deleting reading evidence removes its ranking influence immediately
-        assertTrue(readingStore.successfulSourceUsageStats().isNotEmpty())
-        readingStore.delete()
-        assertTrue(readingStore.successfulSourceUsageStats().isEmpty())
-    }
 
     @Test
     fun `profile switch isolates reading store stats`() = runTest(testDispatcher) {
@@ -787,6 +844,7 @@ class MangaAdaptiveSourceSelectionTest {
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     @Config(qualifiers = "w400dp-h1000dp")
     @Test
+    @Suppress("ktlint:standard:max-line-length")
     fun `manga adaptive source setting defaults enabled without activating reading consent and shows preferred source`() {
         Dispatchers.resetMain()
         val liveReadingStore = ReadingStore(
@@ -829,7 +887,8 @@ class MangaAdaptiveSourceSelectionTest {
         compose.onNodeWithText("Details & Diagnostics").performClick()
         compose.onNode(hasScrollAction()).performScrollToNode(hasText("Automatically select preferred manga source"))
         val expectedSubtitle =
-            "Prefer compatible sources based on your successful reading history. Current preferred: MangaDex Ext (MangaDex)"
+            "Prefer compatible sources based on your successful reading history. Current preferred: MangaDex Ext " +
+                "(MangaDex)"
         compose.waitUntil(timeoutMillis = 3_000L) {
             compose.onAllNodesWithText(expectedSubtitle).fetchSemanticsNodes().isNotEmpty()
         }
@@ -843,63 +902,82 @@ class MangaAdaptiveSourceSelectionTest {
     }
 
     @Test
-    fun `manual candidate selection bypasses ambiguous matcher and persists binding across reopen`() = runTest(testDispatcher) {
-        val srcOrig = fakeMangaHttpSource(801L, "Original Source")
-        val manualCandidate = SManga.create().apply {
-            url = "/series/custom-scanlation-alias"
-            title = "Completely Renamed Scanlation Title"
-            author = "Eunmilhi"
+    fun `manual candidate selection bypasses ambiguous matcher and persists binding across reopen`() =
+        runTest(testDispatcher) {
+            val srcOrig = fakeMangaHttpSource(801L, "Original Source")
+            val manualCandidate = SManga.create().apply {
+                url = "/series/custom-scanlation-alias"
+                title = "Completely Renamed Scanlation Title"
+                author = "Eunmilhi"
+            }
+            val altChapters = listOf(
+                SChapter.create().apply {
+                    url = "/custom/ch1"
+                    name = "Ch. 1"
+                    chapter_number = 1f
+                },
+            )
+            val srcAlt = fakeMangaHttpSource(
+                802L,
+                "Asura Scans",
+                searchCandidates = emptyList(),
+                chapters = altChapters,
+            )
+            coEvery { srcAlt.getSearchManga(1, "Renamed", any()) } returns MangasPage(
+                listOf(manualCandidate, manualCandidate),
+                false,
+            )
+            installedExtensionsFlow.value = listOf(
+                installedExt("ext.orig", "Original Ext", listOf(srcOrig)),
+                installedExt("ext.alt", "Asura Ext", listOf(srcAlt)),
+            )
+
+            val primaryId = seedPrimaryManga(
+                sourceId = 801L,
+                title = "Blink Master of the Magic Academy",
+                favorite = true,
+            )
+            val model = createModel(primaryId)
+            awaitSuccess(model, expectedSourceId = 801L)
+
+            // Auto-match fails with NotFound and surfaces manualSourceId without dead-ending
+            model.selectSource(802L)
+            val unmatchedState = awaitState(model) {
+                !it.isSourceChaptersLoading && it.manualMatchSourceId == 802L
+            }
+            assertEquals(802L, unmatchedState.manualMatchSourceId)
+            assertNotNull(unmatchedState.sourceSelectionError)
+
+            // User searches manually inside the Source Switcher and gets deduplicated candidates
+            model.searchManualCandidates(802L, "Renamed")
+            val searchedState = awaitState(model) {
+                !it.isManualSearching && it.manualMatchCandidates.isNotEmpty()
+            }
+            assertEquals(
+                listOf(manualCandidate.url),
+                searchedState.manualMatchCandidates.map { it.url },
+            )
+
+            // Selecting the candidate binds directly, bypasses CanonicalMangaMatcher, and persists
+            model.selectManualCandidate(802L, manualCandidate)
+            val boundState = awaitSuccess(model, expectedSourceId = 802L)
+            assertEquals(802L, boundState.selectedSourceId)
+            assertEquals(1, boundState.chapters.size)
+            assertEquals(802L, sourcePreferences.mangaSelectedSourceId(primaryId).get())
+            assertEquals(
+                manualCandidate.url,
+                sourcePreferences.mangaProviderUrl(primaryId, 802L).get(),
+            )
+            assertNull(boundState.manualMatchSourceId)
+            assertNull(boundState.sourceSelectionError)
+            model.onDispose()
+
+            // Reopening restores the persisted binding directly without failing CanonicalMangaMatcher
+            val reopened = createModel(primaryId)
+            val reopenedState = awaitSuccess(reopened, expectedSourceId = 802L)
+            assertEquals(802L, reopenedState.selectedSourceId)
+            assertEquals(manualCandidate.url, reopenedState.activeSourceManga.url)
+            assertEquals(1, reopenedState.chapters.size)
+            reopened.onDispose()
         }
-        val altChapters = listOf(
-            SChapter.create().apply { url = "/custom/ch1"; name = "Ch. 1"; chapter_number = 1f },
-        )
-        val srcAlt = fakeMangaHttpSource(
-            802L,
-            "Asura Scans",
-            searchCandidates = emptyList(),
-            chapters = altChapters,
-        )
-        coEvery { srcAlt.getSearchManga(1, "Renamed", any()) } returns MangasPage(
-            listOf(manualCandidate, manualCandidate),
-            false,
-        )
-        installedExtensionsFlow.value = listOf(
-            installedExt("ext.orig", "Original Ext", listOf(srcOrig)),
-            installedExt("ext.alt", "Asura Ext", listOf(srcAlt)),
-        )
-
-        val primaryId = seedPrimaryManga(sourceId = 801L, title = "Blink Master of the Magic Academy", favorite = true)
-        val model = createModel(primaryId)
-        awaitSuccess(model, expectedSourceId = 801L)
-
-        // Auto-match fails with NotFound and surfaces manualSourceId without dead-ending
-        model.selectSource(802L)
-        val unmatchedState = awaitState(model) { !it.isSourceChaptersLoading && it.manualMatchSourceId == 802L }
-        assertEquals(802L, unmatchedState.manualMatchSourceId)
-        assertNotNull(unmatchedState.sourceSelectionError)
-
-        // User searches manually inside the Source Switcher and gets deduplicated candidates
-        model.searchManualCandidates(802L, "Renamed")
-        val searchedState = awaitState(model) { !it.isManualSearching && it.manualMatchCandidates.isNotEmpty() }
-        assertEquals(listOf(manualCandidate.url), searchedState.manualMatchCandidates.map { it.url })
-
-        // Selecting the candidate binds directly, bypasses CanonicalMangaMatcher, and persists
-        model.selectManualCandidate(802L, manualCandidate)
-        val boundState = awaitSuccess(model, expectedSourceId = 802L)
-        assertEquals(802L, boundState.selectedSourceId)
-        assertEquals(1, boundState.chapters.size)
-        assertEquals(802L, sourcePreferences.mangaSelectedSourceId(primaryId).get())
-        assertEquals(manualCandidate.url, sourcePreferences.mangaProviderUrl(primaryId, 802L).get())
-        assertNull(boundState.manualMatchSourceId)
-        assertNull(boundState.sourceSelectionError)
-        model.onDispose()
-
-        // Reopening restores the persisted binding directly without failing CanonicalMangaMatcher
-        val reopened = createModel(primaryId)
-        val reopenedState = awaitSuccess(reopened, expectedSourceId = 802L)
-        assertEquals(802L, reopenedState.selectedSourceId)
-        assertEquals(manualCandidate.url, reopenedState.activeSourceManga.url)
-        assertEquals(1, reopenedState.chapters.size)
-        reopened.onDispose()
-    }
 }

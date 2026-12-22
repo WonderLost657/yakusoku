@@ -119,8 +119,10 @@ object TimelineAlignmentEngine {
 
         // 2. No explicit alignment record: even if durations are similar, NEVER assume identical positions!
         if (alignment == null) {
-            val durNote = if (observedDurationMs != null && referenceDurationMs != null &&
-                observedDurationMs > 0L && referenceDurationMs > 0L &&
+            val durNote = if (observedDurationMs != null &&
+                referenceDurationMs != null &&
+                observedDurationMs > 0L &&
+                referenceDurationMs > 0L &&
                 abs(observedDurationMs - referenceDurationMs) > MAX_COMPATIBLE_DURATION_DIFF_MS
             ) {
                 "incompatible_edition_duration_mismatch"
@@ -141,7 +143,9 @@ object TimelineAlignmentEngine {
             )
         }
 
-        if (alignment.observedEditionKey != observedEditionKey || alignment.referenceEditionKey != referenceEditionKey) {
+        if (alignment.observedEditionKey != observedEditionKey ||
+            alignment.referenceEditionKey != referenceEditionKey
+        ) {
             return AlignedIntervalResult(
                 referenceStartMs = null,
                 referenceEndMs = null,

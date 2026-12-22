@@ -45,6 +45,9 @@ import android.view.View
 import android.view.WindowManager
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -61,6 +64,8 @@ import aniyomi.core.common.torrent.TorrentPreferences
 import aniyomi.core.common.torrent.TorrentServerApi
 import aniyomi.core.common.torrent.TorrentServerUtils
 import com.hippo.unifile.UniFile
+import eu.kanade.presentation.theme.CinematicTextButton
+import eu.kanade.presentation.theme.KineticDialog
 import eu.kanade.presentation.theme.TachiyomiTheme
 import eu.kanade.tachiyomi.animesource.model.ChapterType
 import eu.kanade.tachiyomi.animesource.model.Hoster
@@ -92,11 +97,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import logcat.LogPriority
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import eu.kanade.presentation.theme.CinematicTextButton
-import eu.kanade.presentation.theme.KineticDialog
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.util.lang.launchIO
 import tachiyomi.core.common.util.lang.launchNonCancellable
@@ -185,7 +185,10 @@ class PlayerActivity : BaseActivity() {
     }
 
     override fun onNewIntent(intent: Intent) {
-        if (profileBlocked) { super.onNewIntent(intent); return }
+        if (profileBlocked) {
+            super.onNewIntent(intent)
+            return
+        }
         super.onNewIntent(intent)
 
         val animeId = intent.extras?.getLong("animeId") ?: -1
@@ -337,7 +340,10 @@ class PlayerActivity : BaseActivity() {
     }
 
     override fun onDestroy() {
-        if (profileBlocked) { super.onDestroy(); return }
+        if (profileBlocked) {
+            super.onDestroy()
+            return
+        }
         player.isExiting = true
         viewModel.ytieEndPlaybackSession(
             completionOverride = null,
@@ -370,7 +376,10 @@ class PlayerActivity : BaseActivity() {
     }
 
     override fun onPause() {
-        if (profileBlocked) { super.onPause(); return }
+        if (profileBlocked) {
+            super.onPause()
+            return
+        }
         viewModel.saveCurrentEpisodeWatchingProgress()
 
         if (isInPictureInPictureMode) {
@@ -392,7 +401,10 @@ class PlayerActivity : BaseActivity() {
     }
 
     override fun onStop() {
-        if (profileBlocked) { super.onStop(); return }
+        if (profileBlocked) {
+            super.onStop()
+            return
+        }
         window.attributes.screenBrightness.let {
             if (playerPreferences.rememberPlayerBrightness().get() && it != -1f) {
                 playerPreferences.playerBrightnessValue().set(it)
@@ -428,7 +440,10 @@ class PlayerActivity : BaseActivity() {
     }
 
     override fun onStart() {
-        if (profileBlocked) { super.onStart(); return }
+        if (profileBlocked) {
+            super.onStart()
+            return
+        }
         super.onStart()
         setPictureInPictureParams(createPipParams())
         WindowCompat.setDecorFitsSystemWindows(window, false)
@@ -687,7 +702,10 @@ class PlayerActivity : BaseActivity() {
     }
 
     override fun onResume() {
-        if (profileBlocked) { super.onResume(); return }
+        if (profileBlocked) {
+            super.onResume()
+            return
+        }
         viewModel.ytieOnBackgroundedChanged(false)
         if (!player.isExiting) {
             super.onResume()
@@ -1248,7 +1266,11 @@ class PlayerActivity : BaseActivity() {
     }
 
     private suspend fun torrentLinkHandler(
-        videoUrl: String, title: String, videoOptions: String, generation: Long, selection: StreamSelectionIdentity?,
+        videoUrl: String,
+        title: String,
+        videoOptions: String,
+        generation: Long,
+        selection: StreamSelectionIdentity?,
     ) {
         var index = 0
 

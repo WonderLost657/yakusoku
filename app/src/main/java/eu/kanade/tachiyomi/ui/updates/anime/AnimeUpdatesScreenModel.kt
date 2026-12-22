@@ -61,7 +61,6 @@ class AnimeUpdatesScreenModel(
 
     val lastUpdated by libraryPreferences.lastUpdatedTimestamp().asState(screenModelScope)
 
-
     // First and last selected index in list
     private val selectedPositions: Array<Int> = arrayOf(-1, -1)
     private val selectedEpisodeIds: HashSet<Long> = HashSet()
@@ -86,7 +85,6 @@ class AnimeUpdatesScreenModel(
                     }
                 }
         }
-
     }
 
     private fun List<AnimeUpdatesWithRelations>.toUpdateItems(): PersistentList<AnimeUpdatesItem> {

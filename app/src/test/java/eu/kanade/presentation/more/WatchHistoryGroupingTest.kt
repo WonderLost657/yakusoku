@@ -203,7 +203,8 @@ class WatchHistoryGroupingTest {
     fun `completed and rewatch filters use real session state`() {
         val partial = session("p1", episodeKey = "ep-2", localEpisodeId = 11L, completion = "IN_PROGRESS")
         val completed = session("c1", episodeKey = "ep-1", localEpisodeId = 10L, completion = "COMPLETED")
-        val rewatch = session("c2", episodeKey = "ep-1", localEpisodeId = 10L, completion = "COMPLETED", startedAt = now)
+        val rewatch =
+            session("c2", episodeKey = "ep-1", localEpisodeId = 10L, completion = "COMPLETED", startedAt = now)
         val base = records(sessions = listOf(partial, completed, rewatch))
 
         val completedGroups = groupHistory(base, "", HistoryFilter.COMPLETED, HistoryDateRange.ALL, now, false, zone)
@@ -217,7 +218,14 @@ class WatchHistoryGroupingTest {
         assertTrue(rewatchGroups.single().episodes.any { it.records.size > 1 })
 
         val unfinished = groupHistory(base, "", HistoryFilter.UNFINISHED, HistoryDateRange.ALL, now, false, zone)
-        assertTrue(unfinished.single().episodes.any { ep -> ep.records.any { it.completion == HistoryCompletion.IN_PROGRESS } })
+        assertTrue(
+            unfinished.single().episodes.any { ep ->
+                ep.records.any {
+                    it.completion ==
+                        HistoryCompletion.IN_PROGRESS
+                }
+            },
+        )
     }
 
     @Test
@@ -244,7 +252,15 @@ class WatchHistoryGroupingTest {
                 session("newer", startedAt = now - day),
             ),
         )
-        val episodes = groupHistory(base, "", HistoryFilter.ALL, HistoryDateRange.ALL, now, false, zone).single().episodes
+        val episodes = groupHistory(
+            base,
+            "",
+            HistoryFilter.ALL,
+            HistoryDateRange.ALL,
+            now,
+            false,
+            zone,
+        ).single().episodes
         assertEquals(1, episodes.size)
         assertEquals(listOf("newer", "older"), episodes.single().records.map { it.session?.playbackSessionId })
     }

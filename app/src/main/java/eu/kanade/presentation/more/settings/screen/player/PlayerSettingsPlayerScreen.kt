@@ -19,8 +19,8 @@ import eu.kanade.tachiyomi.ui.player.MX_PLAYER_PRO
 import eu.kanade.tachiyomi.ui.player.NEXT_PLAYER
 import eu.kanade.tachiyomi.ui.player.PlayerOrientation
 import eu.kanade.tachiyomi.ui.player.StreamLanguage
-import eu.kanade.tachiyomi.ui.player.StreamSelectionMemory
 import eu.kanade.tachiyomi.ui.player.StreamQuality
+import eu.kanade.tachiyomi.ui.player.StreamSelectionMemory
 import eu.kanade.tachiyomi.ui.player.VLC_PLAYER
 import eu.kanade.tachiyomi.ui.player.WEB_VIDEO_CASTER
 import eu.kanade.tachiyomi.ui.player.X_PLAYER

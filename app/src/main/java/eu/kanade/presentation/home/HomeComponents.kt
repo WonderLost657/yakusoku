@@ -20,6 +20,7 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -56,6 +57,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onFirstVisible
 import androidx.compose.ui.platform.LocalConfiguration
@@ -74,17 +76,15 @@ import eu.kanade.presentation.theme.CinematicErrorState
 import eu.kanade.presentation.theme.CinematicLinearProgressIndicator
 import eu.kanade.presentation.theme.CinematicPrimaryButton
 import eu.kanade.presentation.theme.CinematicRailPlaceholder
+import eu.kanade.presentation.theme.CinematicSecondaryButton
 import eu.kanade.presentation.theme.CinematicSectionHeader
 import eu.kanade.presentation.theme.CinematicShimmerBox
+import eu.kanade.presentation.theme.CinematicTag
 import eu.kanade.presentation.theme.CinematicTheme
 import eu.kanade.presentation.theme.CinematicTokens
 import eu.kanade.presentation.theme.canonicalAnimeTransitionKey
 import eu.kanade.presentation.theme.cinematicMotionEnabled
 import eu.kanade.presentation.theme.cinematicPressScale
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.ui.graphics.vector.ImageVector
-import eu.kanade.presentation.theme.CinematicSecondaryButton
-import eu.kanade.presentation.theme.CinematicTag
 import eu.kanade.tachiyomi.ui.home.ContinueWatchingItem
 import eu.kanade.tachiyomi.ui.home.HomeMediaItem
 import tachiyomi.i18n.MR
@@ -174,7 +174,10 @@ fun AnimeSpotlightCarousel(
         }
         val stage = remember(items, configuration.screenHeightDp) {
             if (items.all {
-                    it.bannerUrl == null && it.coverUrl == null && it.localAnimeId == null && artworkModel?.invoke(it) == null
+                    it.bannerUrl == null &&
+                        it.coverUrl == null &&
+                        it.localAnimeId == null &&
+                        artworkModel?.invoke(it) == null
                 }
             ) {
                 160f
@@ -189,7 +192,8 @@ fun AnimeSpotlightCarousel(
             (if (hasEyebrow) 24f else 0f) +
             with(density) { titleHeight.toDp().value } +
             (if (hasPills) 32f else 0f) +
-            64f * fontScale +
+            64f *
+            fontScale +
             48f +
             32f
         Box(Modifier.fillMaxWidth().height(contentHeight.coerceAtLeast(stage).dp)) {
@@ -228,7 +232,13 @@ fun AnimeSpotlightCarousel(
                     val targetWidth = if (isSelected) 20.dp else 6.dp
                     val width by animateDpAsState(
                         targetValue = targetWidth,
-                        animationSpec = if (cinematicMotionEnabled()) CinematicTokens.fastTween() else androidx.compose.animation.core.snap(),
+                        animationSpec =
+                        if (cinematicMotionEnabled()) {
+                            CinematicTokens.fastTween()
+                        } else {
+                            androidx.compose.animation
+                                .core.snap()
+                        },
                         label = "spotlightIndicatorWidth",
                     )
                     Box(
@@ -281,7 +291,11 @@ fun AnimeHeroSlide(
     posterModel: Any? = null,
 ) {
     val configuration = LocalConfiguration.current
-    val stageHeight = if (item.bannerUrl == null && item.coverUrl == null && item.localAnimeId == null && posterModel == null) {
+    val stageHeight = if (item.bannerUrl == null &&
+        item.coverUrl == null &&
+        item.localAnimeId == null &&
+        posterModel == null
+    ) {
         210.dp
     } else {
         (configuration.screenHeightDp * 0.40f).coerceIn(280f, 360.dp.value).dp
@@ -599,7 +613,11 @@ fun PickedForYourTasteSection(
                     },
             ) {
                 CinematicAsyncArtwork(
-                    transitionKey = canonicalAnimeTransitionKey(spotlight.localAnimeId, spotlight.anilistId?.toLong(), spotlight.id),
+                    transitionKey = canonicalAnimeTransitionKey(
+                        spotlight.localAnimeId,
+                        spotlight.anilistId?.toLong(),
+                        spotlight.id,
+                    ),
                     model = artworkModel?.invoke(spotlight) ?: spotlight.coverUrl,
                     title = spotlight.title,
                     aspectRatio = 3f / 4f,
@@ -668,7 +686,11 @@ fun PickedForYourTasteSection(
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
                             CinematicAsyncArtwork(
-                                transitionKey = canonicalAnimeTransitionKey(item.localAnimeId, item.anilistId?.toLong(), item.id),
+                                transitionKey = canonicalAnimeTransitionKey(
+                                    item.localAnimeId,
+                                    item.anilistId?.toLong(),
+                                    item.id,
+                                ),
                                 model = artworkModel?.invoke(item) ?: item.coverUrl,
                                 title = item.title,
                                 aspectRatio = 3f / 4f,
@@ -819,7 +841,11 @@ fun NewEpisodesSection(
                     horizontalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
                     CinematicAsyncArtwork(
-                        transitionKey = canonicalAnimeTransitionKey(item.localAnimeId, item.anilistId?.toLong(), item.id),
+                        transitionKey = canonicalAnimeTransitionKey(
+                            item.localAnimeId,
+                            item.anilistId?.toLong(),
+                            item.id,
+                        ),
                         model = item.coverUrl,
                         title = item.title,
                         aspectRatio = 1f,

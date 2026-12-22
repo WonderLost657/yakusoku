@@ -58,8 +58,10 @@ private fun CinematicDesignSystemShowcase() {
             }
             Column(verticalArrangement = Arrangement.spacedBy(CinematicTokens.SpacingSmall)) {
                 Text("Search", style = MaterialTheme.typography.titleMedium, color = CinematicTokens.TextPrimary)
-                CinematicSearchField(query = "", onQueryChange = {}, label = "Search anime", placeholder = "Title or studio")
-                CinematicSearchField(query = "Mushishi", onQueryChange = {}, label = "Search anime", clearLabel = "Clear search")
+                CinematicSearchField(query = "", onQueryChange = {
+                }, label = "Search anime", placeholder = "Title or studio")
+                CinematicSearchField(query = "Mushishi", onQueryChange = {
+                }, label = "Search anime", clearLabel = "Clear search")
             }
             Column {
                 CinematicSettingsRow(
@@ -74,16 +76,20 @@ private fun CinematicDesignSystemShowcase() {
                 CinematicSettingsRow(title = "Disabled setting", summary = "Unavailable in this state", enabled = false)
             }
             Column(verticalArrangement = Arrangement.spacedBy(CinematicTokens.SpacingSmall)) {
-                Text("Artwork and progress", style = MaterialTheme.typography.titleMedium, color = CinematicTokens.TextPrimary)
+                Text(
+                    "Artwork and progress",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = CinematicTokens.TextPrimary,
+                )
                 Row(horizontalArrangement = Arrangement.spacedBy(CinematicTokens.SpacingSmall)) {
                     CinematicPosterCard(width = 96.dp) {
-                    CinematicArtworkTransition(
-                        key = CinematicArtworkTransitionKey(canonicalAnimeId = 1L),
-                        artworkLoaded = false,
-                        modifier = Modifier.fillMaxSize(),
-                        fallbackContent = { CinematicArtworkFallback("Mushishi", Modifier.fillMaxSize()) },
-                        artworkContent = { CinematicArtworkFallback("Mushishi", Modifier.fillMaxSize()) },
-                    )
+                        CinematicArtworkTransition(
+                            key = CinematicArtworkTransitionKey(canonicalAnimeId = 1L),
+                            artworkLoaded = false,
+                            modifier = Modifier.fillMaxSize(),
+                            fallbackContent = { CinematicArtworkFallback("Mushishi", Modifier.fillMaxSize()) },
+                            artworkContent = { CinematicArtworkFallback("Mushishi", Modifier.fillMaxSize()) },
+                        )
                     }
                     CinematicArtworkFallback(
                         title = "Continue Watching",
@@ -138,8 +144,16 @@ private fun TypeRoles() {
     Column(verticalArrangement = Arrangement.spacedBy(CinematicTokens.SpacingTiny)) {
         Text("Typography", style = CinematicTokens.OverlineStyle, color = CinematicTokens.TextSecondary)
         Text("Display 34 / Page 28", style = CinematicTokens.DisplayHeroStyle, color = CinematicTokens.TextPrimary)
-        Text("Section 20 · Content 16", style = CinematicTokens.SectionHeadingStyle, color = CinematicTokens.TextPrimary)
-        Text("Body 15 · Supporting 14 · Metadata 12", style = CinematicTokens.BodyLargeStyle, color = CinematicTokens.TextSecondary)
+        Text(
+            "Section 20 · Content 16",
+            style = CinematicTokens.SectionHeadingStyle,
+            color = CinematicTokens.TextPrimary,
+        )
+        Text(
+            "Body 15 · Supporting 14 · Metadata 12",
+            style = CinematicTokens.BodyLargeStyle,
+            color = CinematicTokens.TextSecondary,
+        )
         Text("12,480", style = CinematicTokens.NumericStyle, color = CinematicTokens.TextPrimary)
     }
 }
@@ -148,7 +162,11 @@ private fun TypeRoles() {
 private fun MotionSample() {
     Column(verticalArrangement = Arrangement.spacedBy(CinematicTokens.SpacingSmall)) {
         Text("Motion", style = MaterialTheme.typography.titleMedium, color = CinematicTokens.TextPrimary)
-        Text("Press 90 ms · Selection 150 ms · Artwork 320 ms", style = CinematicTokens.MetadataStyle, color = CinematicTokens.TextSecondary)
+        Text(
+            "Press 90 ms · Selection 150 ms · Artwork 320 ms",
+            style = CinematicTokens.MetadataStyle,
+            color = CinematicTokens.TextSecondary,
+        )
         CinematicPrimaryButton("Press feedback sample", onClick = {})
     }
 }

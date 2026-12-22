@@ -291,7 +291,10 @@ internal class MangaSearchScreenModel(
                 }
             }
             kotlinx.coroutines.currentCoroutineContext().ensureActive()
-            if (generation == searchGeneration && state.value.query.trim() == query && state.value.filters == currentFilters) {
+            if (generation == searchGeneration &&
+                state.value.query.trim() == query &&
+                state.value.filters == currentFilters
+            ) {
                 mutableState.update {
                     it.copy(
                         isLoading = false,
@@ -303,7 +306,10 @@ internal class MangaSearchScreenModel(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            if (generation == searchGeneration && state.value.query.trim() == query && state.value.filters == currentFilters) {
+            if (generation == searchGeneration &&
+                state.value.query.trim() == query &&
+                state.value.filters == currentFilters
+            ) {
                 val message = if (e is AnilistRateLimitException) {
                     "AniList is busy. Try again in ${e.retryAfterSeconds ?: 60}s."
                 } else {
@@ -402,7 +408,12 @@ data class MangaSearchTab(
             modifier = Modifier
                 .fillMaxSize()
                 .background(CinematicTokens.Canvas)
-                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)),
+                .windowInsetsPadding(
+                    WindowInsets.safeDrawing.only(
+                        WindowInsetsSides.Top +
+                            WindowInsetsSides.Horizontal,
+                    ),
+                ),
             contentAlignment = Alignment.TopCenter,
         ) {
             Column(
@@ -453,7 +464,8 @@ data class MangaSearchTab(
                             onClick = {
                                 screenModel.applyFilters(
                                     state.filters.copy(
-                                        region = if (manhwaSelected) MangaRegionFilter.ALL else MangaRegionFilter.MANHWA,
+                                        region =
+                                        if (manhwaSelected) MangaRegionFilter.ALL else MangaRegionFilter.MANHWA,
                                     ),
                                 )
                             },
@@ -474,8 +486,9 @@ data class MangaSearchTab(
                         )
                     }
                     item("sort") {
-                        val sortDisplay = MangaSearchFilters.SORTS.firstOrNull { it.second == state.filters.sort }?.first
-                            ?: "Relevance"
+                        val sortDisplay =
+                            MangaSearchFilters.SORTS.firstOrNull { it.second == state.filters.sort }?.first
+                                ?: "Relevance"
                         QuickSearchFilterChip(
                             label = "Sort: $sortDisplay",
                             selected = state.filters.sort != MangaSearchFilters.DEFAULT_SORT,
@@ -560,7 +573,10 @@ data class MangaSearchTab(
                 }
 
                 val topSuggestion = displayedItems.firstOrNull()?.title
-                if (state.query.isNotBlank() && !topSuggestion.isNullOrBlank() && !topSuggestion.equals(state.query.trim(), ignoreCase = true)) {
+                if (state.query.isNotBlank() &&
+                    !topSuggestion.isNullOrBlank() &&
+                    !topSuggestion.equals(state.query.trim(), ignoreCase = true)
+                ) {
                     HorizontalDivider(color = CinematicTokens.Divider, thickness = 1.dp)
                     Row(
                         modifier = Modifier
@@ -623,7 +639,8 @@ data class MangaSearchTab(
                         when (key) {
                             0 -> SearchLoadingSkeleton()
                             1 -> SearchErrorState(
-                                message = state.error ?: "Could not connect to AniList. Check your network or browse sources.",
+                                message = state.error
+                                    ?: "Could not connect to AniList. Check your network or browse sources.",
                                 onRetry = screenModel::search,
                                 onSwitchSource = { navigator.push(MangaSources()) },
                             )

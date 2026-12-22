@@ -109,7 +109,9 @@ class HosterLoader {
                                     }
 
                                     hosterStates[hosterIdx] =
-                                        (hosterStates[hosterIdx] as HosterState.Ready).copy(failure = resolution.exceptionOrNull() as? PlaybackException).getChangedAt(
+                                        (hosterStates[hosterIdx] as HosterState.Ready).copy(
+                                            failure = resolution.exceptionOrNull() as? PlaybackException,
+                                        ).getChangedAt(
                                             prefIndex,
                                             video,
                                             Video.State.ERROR,
@@ -138,7 +140,9 @@ class HosterLoader {
                         }
 
                         hosterStates[hosterIdx] =
-                            (hosterStates[hosterIdx] as HosterState.Ready).copy(failure = resolution.exceptionOrNull() as? PlaybackException).getChangedAt(
+                            (hosterStates[hosterIdx] as HosterState.Ready).copy(
+                                failure = resolution.exceptionOrNull() as? PlaybackException,
+                            ).getChangedAt(
                                 videoIdx,
                                 video,
                                 Video.State.ERROR,
@@ -177,7 +181,16 @@ class HosterLoader {
                 return Result.failure(extensionPlaybackFailure("resolve_video", source?.id, e))
             }
             if (resolvedVideo == null || !resolvedVideo.hasStreamUrl()) {
-                logPlaybackResolution(if (resolvedVideo == null) "no_resolved_video" else "invalid_stream_url", source?.id)
+                logPlaybackResolution(
+                    if (resolvedVideo ==
+                        null
+                    ) {
+                        "no_resolved_video"
+                    } else {
+                        "invalid_stream_url"
+                    },
+                    source?.id,
+                )
                 return Result.failure(PlaybackException("The playback source could not resolve a valid video URL."))
             }
             return Result.success(resolvedVideo.copy(initialized = true))

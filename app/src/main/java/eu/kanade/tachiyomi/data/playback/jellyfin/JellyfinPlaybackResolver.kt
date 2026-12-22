@@ -41,7 +41,8 @@ class JellyfinPlaybackResolver(
     override suspend fun getHosters(anime: Anime, episode: Episode): List<Hoster> {
         if (!isAvailable()) {
             throw PlaybackConfigurationException(
-                "Jellyfin is not configured. Please configure server URL and credentials in Settings > Player > Playback Providers.",
+                "Jellyfin is not configured. Please configure server URL and credentials in Settings > Player > " +
+                    "Playback Providers.",
             )
         }
 
@@ -78,7 +79,14 @@ class JellyfinPlaybackResolver(
 
         // 3. Extract or fetch MediaSources
         val mediaSources = playableItem.mediaSources?.takeIf { it.isNotEmpty() }
-            ?: runCatching { apiClient.getPlaybackInfo(serverUrl, token, userId, playableItem.id).getOrThrow().mediaSources }
+            ?: runCatching {
+                apiClient.getPlaybackInfo(
+                    serverUrl,
+                    token,
+                    userId,
+                    playableItem.id,
+                ).getOrThrow().mediaSources
+            }
                 .getOrNull()?.takeIf { it.isNotEmpty() }
             ?: listOf(
                 JellyfinMediaSourceDto(
@@ -95,13 +103,16 @@ class JellyfinPlaybackResolver(
         val headers = Headers.Builder().add("X-Emby-Token", token).build()
 
         return mediaSources.map { ms ->
-            val directUrl = "$serverUrl/Videos/${playableItem.id}/stream?static=true&mediaSourceId=${ms.id}&api_key=$token"
+            val directUrl =
+                "$serverUrl/Videos/${playableItem.id}/stream?static=true&mediaSourceId=${ms.id}&api_key=$token"
             val hlsUrl = "$serverUrl/Videos/${playableItem.id}/master.m3u8?mediaSourceId=${ms.id}&api_key=$token"
 
             val streams = ms.mediaStreams.ifEmpty { playableItem.mediaStreams.orEmpty() }
 
             val subtitles = streams.filter { it.type.equals("Subtitle", ignoreCase = true) }.map { sub ->
-                val subUrl = "$serverUrl/Videos/${playableItem.id}/${ms.id}/Subtitles/${sub.index}/Stream.${sub.codec ?: "vtt"}?api_key=$token"
+                val subUrl =
+                    "$serverUrl/Videos/${playableItem.id}/${ms.id}/Subtitles/${sub.index}/" +
+                        "Stream.${sub.codec ?: "vtt"}?api_key=$token"
                 val lang = sub.displayTitle ?: sub.language ?: "Subtitle ${sub.index}"
                 Track(url = subUrl, lang = lang)
             }

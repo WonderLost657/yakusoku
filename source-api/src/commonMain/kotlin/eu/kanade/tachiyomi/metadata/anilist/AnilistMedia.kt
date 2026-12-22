@@ -383,4 +383,3 @@ fun AnilistContentSenseMediaDto.toContentSenseDomain(): AnilistContentSenseDetai
         relations = domainRelations,
     )
 }
-

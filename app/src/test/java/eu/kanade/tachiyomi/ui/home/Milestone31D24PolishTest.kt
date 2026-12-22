@@ -22,11 +22,11 @@ import cafe.adriel.voyager.navigator.Navigator
 import eu.kanade.domain.feedback.FeedbackRepository
 import eu.kanade.domain.feedback.FeedbackTarget
 import eu.kanade.domain.feedback.Reaction
+import eu.kanade.domain.recommendation.service.RecommendationPreferences
 import eu.kanade.presentation.entries.anime.components.episodeProgressPresentation
 import eu.kanade.presentation.entries.anime.components.formatEpisodeTime
-import eu.kanade.domain.recommendation.service.RecommendationPreferences
-import eu.kanade.tachiyomi.metadata.anilist.AnilistMetadataService
 import eu.kanade.tachiyomi.animesource.model.SAnime
+import eu.kanade.tachiyomi.metadata.anilist.AnilistMetadataService
 import eu.kanade.tachiyomi.ui.entries.anime.AnimeScreen
 import eu.kanade.tachiyomi.ui.player.PlayerActivity
 import io.mockk.coEvery
@@ -292,7 +292,8 @@ class Milestone31D24PolishTest {
         )
 
         coEvery { mockGetEpisode.await(completedEpId) } returns completedEp
-        coEvery { mockGetNextEpisodes.await(animeId, completedEpId, onlyUnseen = true) } returns listOf(completedEp, nextEp)
+        coEvery { mockGetNextEpisodes.await(animeId, completedEpId, onlyUnseen = true) } returns
+            listOf(completedEp, nextEp)
 
         val screenModel = createScreenModel(this)
 

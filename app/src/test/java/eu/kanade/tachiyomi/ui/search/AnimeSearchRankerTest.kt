@@ -211,7 +211,8 @@ class AnimeSearchRankerTest {
     fun `M8A-10 Remakes, movies, and spin-offs are not incorrectly merged`() {
         val fma2003 = createMediaItem("anidb_901", "Fullmetal Alchemist", year = "2003")
         val fmab2009 = createMediaItem("anidb_902", "Fullmetal Alchemist: Brotherhood", year = "2009")
-        val movie = createMediaItem("anidb_903", "Fullmetal Alchemist: The Movie - Conqueror of Shamballa", format = "Movie")
+        val movie =
+            createMediaItem("anidb_903", "Fullmetal Alchemist: The Movie - Conqueror of Shamballa", format = "Movie")
 
         assertNotEquals(ranker.normalizeCompact(fma2003.title), ranker.normalizeCompact(fmab2009.title))
         assertNotEquals(ranker.normalizeCompact(fmab2009.title), ranker.normalizeCompact(movie.title))

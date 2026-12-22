@@ -17,14 +17,14 @@
 
 package eu.kanade.tachiyomi.ui.player.controls.components.sheets
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -106,13 +106,19 @@ fun PlaybackSpeedSheet(
             Row(Modifier.padding(horizontal = MaterialTheme.padding.medium)) {
                 CinematicTextButton(
                     text = stringResource(
-                        if (matchingPresets.isEmpty()) AYMR.strings.player_save_speed_preset
-                        else AYMR.strings.player_remove_speed_preset,
+                        if (matchingPresets.isEmpty()) {
+                            AYMR.strings.player_save_speed_preset
+                        } else {
+                            AYMR.strings.player_remove_speed_preset
+                        },
                     ),
                     onClick = {
                         presetPreference.set(
-                            if (matchingPresets.isEmpty()) storedPresets + currentPreset.toString()
-                            else storedPresets - matchingPresets,
+                            if (matchingPresets.isEmpty()) {
+                                storedPresets + currentPreset.toString()
+                            } else {
+                                storedPresets - matchingPresets
+                            },
                         )
                     },
                 )

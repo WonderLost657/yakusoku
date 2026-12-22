@@ -25,7 +25,6 @@ import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -38,6 +37,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import cafe.adriel.voyager.core.model.rememberScreenModel
@@ -61,7 +61,14 @@ import eu.kanade.presentation.theme.cinematicMotionEnabled
 import eu.kanade.presentation.util.Tab
 import eu.kanade.tachiyomi.ui.browse.manga.source.mangaSourcesTab
 import eu.kanade.tachiyomi.ui.discovery.DiscoveryTab
-import eu.kanade.tachiyomi.ui.discovery.manga.*
+import eu.kanade.tachiyomi.ui.discovery.manga.CatalogueDetails
+import eu.kanade.tachiyomi.ui.discovery.manga.CatalogueFilter
+import eu.kanade.tachiyomi.ui.discovery.manga.MangaExplore
+import eu.kanade.tachiyomi.ui.discovery.manga.MangaExploreCategory
+import eu.kanade.tachiyomi.ui.discovery.manga.MangaExploreModel
+import eu.kanade.tachiyomi.ui.discovery.manga.MangaRegionFilter
+import eu.kanade.tachiyomi.ui.discovery.manga.buildMangaFallbackRecommendations
+import eu.kanade.tachiyomi.ui.discovery.manga.toMangaHomeItem
 import eu.kanade.tachiyomi.ui.entries.manga.MangaScreen
 import eu.kanade.tachiyomi.ui.history.manga.MangaReadingHistoryScreen
 import eu.kanade.tachiyomi.ui.library.manga.MangaLibraryTab
@@ -259,7 +266,9 @@ internal data object MangaHomeTab : Tab {
                                         eyebrowLabel = { "Featured · AniList" },
                                         metaPills = { item ->
                                             buildList {
-                                                item.format?.split(" · ")?.firstOrNull()?.takeIf { it.isNotBlank() }?.let(::add)
+                                                item.format?.split(" · ")?.firstOrNull()?.takeIf {
+                                                    it.isNotBlank()
+                                                }?.let(::add)
                                                 item.status?.takeIf { it.isNotBlank() }?.let(::add)
                                                 item.score?.takeIf { it.isNotBlank() }?.let(::add)
                                                 item.genres.take(2).forEach { genre ->

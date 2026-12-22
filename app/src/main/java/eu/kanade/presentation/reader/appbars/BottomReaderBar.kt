@@ -76,7 +76,9 @@ fun BottomReaderBar(
                 )
             }
 
-            val orientationLabel = "${stringResource(MR.strings.rotation_type)}: ${stringResource(orientation.stringRes)}"
+            val orientationLabel = "${stringResource(
+                MR.strings.rotation_type,
+            )}: ${stringResource(orientation.stringRes)}"
             IconButton(
                 onClick = onClickOrientation,
                 modifier = Modifier
@@ -114,7 +116,9 @@ fun BottomReaderBar(
                     },
             ) {
                 Icon(
-                    painter = painterResource(if (cropEnabled) R.drawable.ic_crop_24dp else R.drawable.ic_crop_off_24dp),
+                    painter = painterResource(
+                        if (cropEnabled) R.drawable.ic_crop_24dp else R.drawable.ic_crop_off_24dp,
+                    ),
                     contentDescription = stringResource(MR.strings.pref_crop_borders),
                     tint = if (cropEnabled) CinematicTokens.AccentGold else CinematicTokens.TextPrimary,
                 )

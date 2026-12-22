@@ -19,6 +19,7 @@ package eu.kanade.presentation.more
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
@@ -46,10 +47,6 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.semantics.selected
-import androidx.compose.animation.animateColorAsState
-import eu.kanade.presentation.theme.CinematicTheme
-import eu.kanade.tachiyomi.ui.player.PreferredAudioLanguage
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.DeleteOutline
@@ -70,14 +67,17 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import eu.kanade.presentation.theme.CinematicTheme
 import eu.kanade.presentation.theme.CinematicTokens
 import eu.kanade.presentation.theme.cinematicMotionEnabled
+import eu.kanade.tachiyomi.ui.player.PreferredAudioLanguage
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 
@@ -339,7 +339,13 @@ internal fun CardSwitchRow(
             Text(
                 text = subtitle,
                 style = CinematicTokens.BodySmallStyle,
-                color = if (enabled) CinematicTokens.TextSecondary else CinematicTokens.TextSecondary.copy(alpha = 0.65f),
+                color = if (enabled) {
+                    CinematicTokens.TextSecondary
+                } else {
+                    CinematicTokens.TextSecondary.copy(
+                        alpha = 0.65f,
+                    )
+                },
             )
         }
         Switch(
@@ -479,13 +485,17 @@ internal fun DiagnosticsExpandableCard(
                 visible = expanded,
                 enter = if (motionEnabled) {
                     fadeIn(tween(CinematicTokens.DurationExpandCollapseMs, easing = CinematicTokens.EasingDecelerate)) +
-                        expandVertically(tween(CinematicTokens.DurationExpandCollapseMs, easing = CinematicTokens.EasingDecelerate))
+                        expandVertically(
+                            tween(CinematicTokens.DurationExpandCollapseMs, easing = CinematicTokens.EasingDecelerate),
+                        )
                 } else {
                     EnterTransition.None
                 },
                 exit = if (motionEnabled) {
                     fadeOut(tween(CinematicTokens.DurationFastMs, easing = CinematicTokens.EasingAccelerate)) +
-                        shrinkVertically(tween(CinematicTokens.DurationExpandCollapseMs, easing = CinematicTokens.EasingAccelerate))
+                        shrinkVertically(
+                            tween(CinematicTokens.DurationExpandCollapseMs, easing = CinematicTokens.EasingAccelerate),
+                        )
                 } else {
                     ExitTransition.None
                 },

@@ -16,9 +16,9 @@
 
 package tachiyomi.domain.entries.anime.model.franchise
 
-import kotlinx.coroutines.CancellationException
 import eu.kanade.tachiyomi.metadata.anilist.AnilistMedia
 import eu.kanade.tachiyomi.metadata.anilist.AnilistMetadataService
+import kotlinx.coroutines.CancellationException
 
 /**
  * Traverses bidirectional AniList franchise relationships (PREQUEL, SEQUEL)

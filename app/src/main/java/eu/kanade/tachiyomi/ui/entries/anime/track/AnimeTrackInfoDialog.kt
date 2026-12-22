@@ -23,7 +23,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import eu.kanade.presentation.theme.KineticDialog
 import cafe.adriel.voyager.core.model.ScreenModel
 import cafe.adriel.voyager.core.model.StateScreenModel
 import cafe.adriel.voyager.core.model.rememberScreenModel
@@ -35,6 +34,7 @@ import dev.icerock.moko.resources.StringResource
 import eu.kanade.domain.track.anime.interactor.RefreshAnimeTracks
 import eu.kanade.domain.track.anime.model.toDbTrack
 import eu.kanade.domain.ui.UiPreferences
+import eu.kanade.presentation.theme.KineticDialog
 import eu.kanade.presentation.track.TrackDateSelector
 import eu.kanade.presentation.track.TrackItemSelector
 import eu.kanade.presentation.track.TrackScoreSelector
@@ -151,7 +151,10 @@ data class AnimeTrackInfoDialogHomeScreen(
                 if (it.tracker is EnhancedAnimeTracker) {
                     screenModel.registerEnhancedTracking(it)
                 } else {
-                    val initialQuery = if (it.tracker.id == TrackerManager.ANILIST && anilistId != null && anilistId > 0) {
+                    val initialQuery = if (it.tracker.id == TrackerManager.ANILIST &&
+                        anilistId != null &&
+                        anilistId > 0
+                    ) {
                         anilistId.toString()
                     } else {
                         it.track?.title ?: animeTitle

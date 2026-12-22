@@ -52,7 +52,6 @@ dependencies {
     // FFmpeg-kit
     implementation(aniyomilibs.ffmpeg.kit)
 
-
     // Tests
     testImplementation(libs.bundles.test)
 }

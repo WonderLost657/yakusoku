@@ -1,7 +1,8 @@
 package eu.kanade.tachiyomi.ui.home
 
 import kotlinx.coroutines.test.runTest
-import org.junit.Assert.*
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class BottomNavVisibilityTest {

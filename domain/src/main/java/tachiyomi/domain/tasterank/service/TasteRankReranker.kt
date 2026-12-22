@@ -71,7 +71,13 @@ class TasteRankReranker {
                 }
 
                 val mmr = lambda * (bd.finalScore + noveltyBoost) - (1.0 - lambda) * maxSim - belowFloorPenalty
-                if (mmr > bestMmr + 1e-9 || (kotlin.math.abs(mmr - bestMmr) <= 1e-9 && bestIdx >= 0 && tieBreakLess(cand, candidatePool[remaining[bestIdx]].first))) {
+                if (mmr > bestMmr + 1e-9 ||
+                    (
+                        kotlin.math.abs(mmr - bestMmr) <= 1e-9 &&
+                            bestIdx >= 0 &&
+                            tieBreakLess(cand, candidatePool[remaining[bestIdx]].first)
+                        )
+                ) {
                     bestMmr = mmr
                     bestIdx = i
                     bestAdj = (noveltyBoost - (1.0 - lambda) * maxSim).toFloat()
@@ -119,7 +125,13 @@ class TasteRankReranker {
             val bv = vecB[k] ?: continue
             dot += v * bv
         }
-        val sameFranchise = if (a.content.franchiseRoot.isNotBlank() && a.content.franchiseRoot == b.content.franchiseRoot) 1.0 else 0.0
+        val sameFranchise = if (a.content.franchiseRoot.isNotBlank() &&
+            a.content.franchiseRoot == b.content.franchiseRoot
+        ) {
+            1.0
+        } else {
+            0.0
+        }
         return (0.65 * dot.coerceIn(0.0, 1.0) + 0.35 * sameFranchise).coerceIn(0.0, 1.0)
     }
 

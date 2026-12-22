@@ -8,13 +8,13 @@ import kotlinx.serialization.decodeFromByteArray
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.okio.decodeFromBufferedSource
 import kotlinx.serialization.protobuf.ProtoBuf
-import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import logcat.LogPriority
 import mihon.data.extension.anime.model.NetworkAnimeExtensionStore
 import mihon.data.extension.anime.model.NetworkLegacyAnimeExtension
 import mihon.data.extension.anime.model.NetworkLegacyAnimeExtensionRepo
 import mihon.data.extension.anime.model.toAvailableExtensions
 import mihon.domain.extension.anime.model.AnimeExtensionStore
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okio.BufferedSource
 import okio.buffer
 import okio.gzip

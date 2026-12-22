@@ -73,8 +73,18 @@ class RecommendationTestProfilesTest {
             assertTrue(hasEpisodeProgress, "Profile ${profile.profileId} must contain active episode playback progress")
 
             // Verify Dismissal tokens include title: and ID formats
-            assertTrue(profile.dismissedTokens.any { it.startsWith("title:") }, "Profile ${profile.profileId} must contain title token")
-            assertTrue(profile.dismissedTokens.any { it.startsWith("anidb_") }, "Profile ${profile.profileId} must contain candidate ID token")
+            assertTrue(
+                profile.dismissedTokens.any {
+                    it.startsWith("title:")
+                },
+                "Profile ${profile.profileId} must contain title token",
+            )
+            assertTrue(
+                profile.dismissedTokens.any {
+                    it.startsWith("anidb_")
+                },
+                "Profile ${profile.profileId} must contain candidate ID token",
+            )
         }
     }
 
@@ -131,7 +141,12 @@ class RecommendationTestProfilesTest {
 
         val topTitles = result.items.take(4).map { it.title }
         assertTrue(
-            topTitles.any { it.contains("Dangers in My Heart") || it.contains("Kimi ni Todoke") || it.contains("Fruits Basket") || it.contains("Kaguya-sama") },
+            topTitles.any {
+                it.contains("Dangers in My Heart") ||
+                    it.contains("Kimi ni Todoke") ||
+                    it.contains("Fruits Basket") ||
+                    it.contains("Kaguya-sama")
+            },
             "Top items should be Romance/Drama, got: $topTitles",
         )
 

@@ -54,12 +54,12 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
-import java.io.File
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.ConscryptMode
 import tachiyomi.presentation.core.components.material.NavigationRail
+import java.io.File
 
 @ConscryptMode(ConscryptMode.Mode.OFF)
 @RunWith(RobolectricTestRunner::class)
@@ -264,7 +264,10 @@ class AdaptiveNavigationAndLayoutTest {
         )
         files.forEach { path ->
             val content = src.resolve(path).readText()
-            assertTrue("$path should use CinematicTokens.OuterMarginPhone", content.contains("CinematicTokens.OuterMarginPhone"))
+            assertTrue(
+                "$path should use CinematicTokens.OuterMarginPhone",
+                content.contains("CinematicTokens.OuterMarginPhone"),
+            )
             assertTrue("$path should not use legacy RowHorizontalPadding", !content.contains("RowHorizontalPadding"))
         }
         assertTrue(

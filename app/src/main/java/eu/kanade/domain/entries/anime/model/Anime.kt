@@ -1,17 +1,16 @@
 package eu.kanade.domain.entries.anime.model
 
-import kotlinx.serialization.json.jsonPrimitive
-import kotlinx.serialization.json.contentOrNull
-import tachiyomi.domain.entries.anime.model.getAnilistId
-import tachiyomi.domain.entries.anime.model.franchise.PROVIDER_URL_KEY
-import tachiyomi.domain.entries.anime.model.franchise.scopedSeasonUrl
-
 import eu.kanade.domain.base.BasePreferences
 import eu.kanade.tachiyomi.animesource.model.SAnime
 import eu.kanade.tachiyomi.data.cache.AnimeBackgroundCache
 import eu.kanade.tachiyomi.data.cache.AnimeCoverCache
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonPrimitive
 import tachiyomi.core.common.preference.TriState
 import tachiyomi.domain.entries.anime.model.Anime
+import tachiyomi.domain.entries.anime.model.franchise.PROVIDER_URL_KEY
+import tachiyomi.domain.entries.anime.model.franchise.scopedSeasonUrl
+import tachiyomi.domain.entries.anime.model.getAnilistId
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 

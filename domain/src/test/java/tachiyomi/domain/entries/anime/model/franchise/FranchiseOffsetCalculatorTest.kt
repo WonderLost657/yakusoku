@@ -223,7 +223,7 @@ class FranchiseOffsetCalculatorTest {
                 count = null,
                 provenance = EpisodeCountProvenance.CONFLICTING,
                 notes = "Source A says 12, Source B says 13",
-            )
+            ),
         )
 
         val table = FranchiseOffsetCalculator.calculateOffsets(g, overrides)
@@ -320,10 +320,10 @@ class FranchiseOffsetCalculatorTest {
     fun `Branching does not affect an independently verifiable local cour offset on a branch`() {
         val s1 = node(101, "S1", episodes = 25, sequels = listOf(102))
         val s2 = node(102, "S2", episodes = 12, prequels = listOf(101), sequels = listOf(103, 104))
-        val bA_p1 = node(103, "Branch A Season 3 Part 1", episodes = 12, prequels = listOf(102))
-        val bA_p2 = node(105, "Branch A Season 3 Part 2", episodes = 12, prequels = listOf(103))
+        val bAP1 = node(103, "Branch A Season 3 Part 1", episodes = 12, prequels = listOf(102))
+        val bAP2 = node(105, "Branch A Season 3 Part 2", episodes = 12, prequels = listOf(103))
         val bB = node(104, "Branch B Season 3", episodes = 24, prequels = listOf(102))
-        val g = graph(listOf(s1, s2, bA_p1, bA_p2, bB), integrity = GraphIntegrity.BRANCHED)
+        val g = graph(listOf(s1, s2, bAP1, bAP2, bB), integrity = GraphIntegrity.BRANCHED)
 
         val table = FranchiseOffsetCalculator.calculateOffsets(g)
 
@@ -409,6 +409,7 @@ class FranchiseOffsetCalculatorTest {
         assertTrue(o1?.isAbsoluteOffsetVerified == true)
         assertFalse(table.unverifiedInstallmentIds.contains(101))
     }
+
     @Test fun `unparted first cour groups with explicit Part 2 independent of encounter order`() {
         val first = node(501, "Show Season 3", episodes = 12)
         val second = node(502, "Show Season 3 Part 2", episodes = 10)
@@ -417,14 +418,18 @@ class FranchiseOffsetCalculatorTest {
             assertEquals(12, offset?.courOffset)
             assertTrue(offset?.isCourOffsetVerified == true)
         }
-        val unknown = FranchiseOffsetCalculator.calculateOffsets(graph(listOf(first.copy(episodes = null), second))).getOffsets(502)
+        val unknown = FranchiseOffsetCalculator.calculateOffsets(
+            graph(listOf(first.copy(episodes = null), second)),
+        ).getOffsets(502)
         assertNull(unknown?.courOffset)
         assertFalse(unknown?.isCourOffsetVerified == true)
     }
+
     @Test fun `isolated later part never claims a verified zero cour offset`() {
-        val offset = FranchiseOffsetCalculator.calculateOffsets(graph(listOf(node(502, "Show Season 3 Part 2")))).getOffsets(502)
+        val offset = FranchiseOffsetCalculator.calculateOffsets(
+            graph(listOf(node(502, "Show Season 3 Part 2"))),
+        ).getOffsets(502)
         assertNull(offset?.courOffset)
         assertFalse(offset?.isCourOffsetVerified == true)
     }
-
 }

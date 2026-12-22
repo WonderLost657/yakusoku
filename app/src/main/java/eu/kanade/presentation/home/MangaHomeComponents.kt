@@ -31,13 +31,13 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.ui.layout.boundsInWindow
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -49,8 +49,8 @@ import eu.kanade.presentation.theme.CinematicEmptyState
 import eu.kanade.presentation.theme.CinematicOutlinedButton
 import eu.kanade.presentation.theme.CinematicPrimaryButton
 import eu.kanade.presentation.theme.CinematicRailPlaceholder
-import eu.kanade.presentation.theme.CinematicSectionHeader
 import eu.kanade.presentation.theme.CinematicSecondaryButton
+import eu.kanade.presentation.theme.CinematicSectionHeader
 import eu.kanade.presentation.theme.CinematicTheme
 import eu.kanade.presentation.theme.CinematicTokens
 import eu.kanade.presentation.theme.cinematicPressScale
@@ -213,7 +213,9 @@ fun MangaHeroBanner(
                 )
                 if (continueItem != null) {
                     Text(
-                        text = "${formatContinueChapterLabel(continueItem)} · ${formatContinueProgressLabel(continueItem)}",
+                        text =
+                        "${formatContinueChapterLabel(continueItem)} · " +
+                            "${formatContinueProgressLabel(continueItem)}",
                         style = CinematicTokens.BodySmallStyle.copy(fontFeatureSettings = "tnum"),
                         color = CinematicTokens.TextSecondary,
                         maxLines = 1,
@@ -495,7 +497,13 @@ fun MangaLibraryHighlightsRail(
                         Text(
                             text = unreadLabel,
                             style = CinematicTokens.BodySmallStyle.copy(fontFeatureSettings = "tnum"),
-                            color = if (lib.unreadCount > 0) CinematicTheme.colors.accentText else CinematicTokens.TextSecondary,
+                            color =
+                            if (lib.unreadCount > 0) {
+                                CinematicTheme.colors.accentText
+                            } else {
+                                CinematicTokens
+                                    .TextSecondary
+                            },
                             maxLines = 1,
                             modifier = Modifier.padding(top = 2.dp),
                         )
@@ -531,7 +539,9 @@ fun MangaNoOnlineSourceBanner(
                 color = CinematicTokens.TextPrimary,
             )
             Text(
-                text = "No online manga sources are currently enabled. Browse your local manga folders or manage manga extensions in the Hub.",
+                text =
+                "No online manga sources are currently enabled. Browse your local manga folders or manage manga " +
+                    "extensions in the Hub.",
                 style = CinematicTokens.BodyMediumStyle,
                 color = CinematicTokens.TextSecondary,
             )
@@ -677,6 +687,7 @@ internal fun impressionModifier(item: MangaShowcaseItem, observe: (MangaShowcase
     return Modifier.onGloballyPositioned {
         val bounds = it.boundsInWindow()
         visible.value = bounds.width * bounds.height >= it.size.width * it.size.height * 0.75f &&
-            bounds.width > 0 && bounds.height > 0
+            bounds.width > 0 &&
+            bounds.height > 0
     }
 }

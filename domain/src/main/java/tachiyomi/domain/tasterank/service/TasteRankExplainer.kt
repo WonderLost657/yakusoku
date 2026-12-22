@@ -43,13 +43,33 @@ class TasteRankExplainer {
                     "Matches your selected preferences: ${names.take(2).joinToString(" & ")}."
                 }
                 breakdown.qualityPrior >= 0.80f ->
-                    "Highly rated anime${if (c.genres.isNotEmpty()) " in ${c.genres.take(2).joinToString(" · ")}" else ""}."
+                    "Highly rated anime${if (c.genres.isNotEmpty()) {
+                        " in ${c.genres.take(
+                            2,
+                        ).joinToString(" · ")}"
+                    } else {
+                        ""
+                    }}."
                 else ->
-                    "Popular release${if (c.genres.isNotEmpty()) " featuring ${c.genres.take(2).joinToString(" · ")}" else ""}."
+                    "Popular release${if (c.genres.isNotEmpty()) {
+                        " featuring ${c.genres.take(
+                            2,
+                        ).joinToString(" · ")}"
+                    } else {
+                        ""
+                    }}."
             }
             return TasteRankExplanation(
                 summary = summary,
-                primaryReasonTag = if (hasPositiveExplicit) "explicit_cold_start" else if (breakdown.qualityPrior >= 0.80f) "top_rated" else "popular_cold_start",
+                primaryReasonTag = if (hasPositiveExplicit) {
+                    "explicit_cold_start"
+                } else if (breakdown.qualityPrior >=
+                    0.80f
+                ) {
+                    "top_rated"
+                } else {
+                    "popular_cold_start"
+                },
                 supportingFeatures = explicitPreferredNames.ifEmpty { breakdown.positiveMatches }.take(2),
                 limitations = limitations,
                 isSpoilerSafe = spoilerSafe,
@@ -69,10 +89,13 @@ class TasteRankExplainer {
             request.context == RecommendationContext.PREVIOUSLY_CONSIDERED && candidate.isPreviouslyConsidered ->
                 "Previously explored and aligned with your current taste." to "previously_considered"
             explicitPreferredNames.isNotEmpty() ->
-                "Matches your explicit preference for ${explicitPreferredNames.take(2).joinToString(" and ")}." to "explicit_match"
+                "Matches your explicit preference for ${explicitPreferredNames.take(2).joinToString(" and ")}." to
+                    "explicit_match"
             cond.isNotEmpty() && breakdown.conditionalContribution >= 0.04f ->
                 "Combines ${cond.first()}, matching a pattern in your history." to "conditional_combination"
-            request.context == RecommendationContext.RECENT_INTERESTS && breakdown.recentAffinity >= 0.25f && pos.isNotEmpty() ->
+            request.context == RecommendationContext.RECENT_INTERESTS &&
+                breakdown.recentAffinity >= 0.25f &&
+                pos.isNotEmpty() ->
                 "Aligns with your recent interest in ${pos.take(2).joinToString(" and ")}." to "recent_interest"
             breakdown.characterCompatibility >= 0.25f ->
                 "Aligned with characters or traits you liked." to "character_affinity"

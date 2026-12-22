@@ -251,7 +251,12 @@ class AdaptiveSourceSelectionTest {
         Injekt = previousScope
     }
 
-    private fun fakeHttpSource(id: Long, name: String, lang: String = "en", urlMatchTitle: String? = "Frieren"): AnimeHttpSource {
+    private fun fakeHttpSource(
+        id: Long,
+        name: String,
+        lang: String = "en",
+        urlMatchTitle: String? = "Frieren",
+    ): AnimeHttpSource {
         return mockk<AnimeHttpSource>(relaxed = true) {
             every { this@mockk.id } returns id
             every { this@mockk.name } returns name
@@ -298,7 +303,12 @@ class AdaptiveSourceSelectionTest {
         store = null,
     )
 
-    private fun sampleEpisode(id: Long, seen: Boolean = false, lastSecondSeen: Long = 0L, streamUrl: String? = null): Episode {
+    private fun sampleEpisode(
+        id: Long,
+        seen: Boolean = false,
+        lastSecondSeen: Long = 0L,
+        streamUrl: String? = null,
+    ): Episode {
         val memo = if (streamUrl != null) {
             JsonObject(mapOf("yakusoku.remembered_stream_url" to JsonPrimitive(streamUrl)))
         } else {
@@ -358,11 +368,17 @@ class AdaptiveSourceSelectionTest {
             SourceUsageStat(srcC.id, sessionCount = 2L, lastLoadedUtcMs = 999L),
         )
 
-        val ranked = AdaptiveSourceSelector.rankCandidates(exts, stats, disabledSources = emptySet(), enabledLanguages = setOf("en"))
+        val ranked = AdaptiveSourceSelector.rankCandidates(
+            exts,
+            stats,
+            disabledSources = emptySet(),
+            enabledLanguages = setOf("en"),
+        )
         assertEquals(listOf(srcB.id, srcA.id, srcC.id), ranked.map { it.source.id })
     }
 
     @Test
+    @Suppress("ktlint:standard:max-line-length")
     fun `multi-source extension promotes compatible sibling when used source disabled and skips incompatible language`() {
         val srcEn = fakeHttpSource(-501L, "Ext Multi (EN)", lang = "en")
         val srcEnBackup = fakeHttpSource(-502L, "Ext Multi Mirror (EN)", lang = "en")
@@ -388,7 +404,10 @@ class AdaptiveSourceSelectionTest {
     }
 
     @Test
-    fun `most-used eligible source is auto-selected without persisting manual override or false YTIE event and Phase 5 status stays Idle`() = runTest(testDispatcher) {
+    @Suppress("ktlint:standard:max-line-length")
+    fun `most-used eligible source is auto-selected without persisting manual override or false YTIE event and Phase 5 status stays Idle`() = runTest(
+        testDispatcher,
+    ) {
         val srcA = fakeHttpSource(101L, "Less Used")
         val srcB = fakeHttpSource(-202L, "Most Used")
         installedExtensionsFlow.value = listOf(
@@ -417,44 +436,54 @@ class AdaptiveSourceSelectionTest {
     }
 
     @Test
-    fun `missing or ambiguous preferred source skips safely and selects next ranked source`() = runTest(testDispatcher) {
-        val srcMissing = fakeHttpSource(101L, "Missing Source", urlMatchTitle = null)
-        val srcAmbiguous = mockk<AnimeHttpSource>(relaxed = true) {
-            every { id } returns 102L
-            every { name } returns "Ambiguous"
-            every { lang } returns "en"
-            coEvery { getSearchAnime(any(), any(), any()) } returns AnimesPage(
-                listOf(
-                    SAnime.create().apply { title = "Different Anime 1"; url = "/d1" },
-                    SAnime.create().apply { title = "Different Anime 2"; url = "/d2" },
-                ),
-                false,
+    fun `missing or ambiguous preferred source skips safely and selects next ranked source`() =
+        runTest(testDispatcher) {
+            val srcMissing = fakeHttpSource(101L, "Missing Source", urlMatchTitle = null)
+            val srcAmbiguous = mockk<AnimeHttpSource>(relaxed = true) {
+                every { id } returns 102L
+                every { name } returns "Ambiguous"
+                every { lang } returns "en"
+                coEvery { getSearchAnime(any(), any(), any()) } returns AnimesPage(
+                    listOf(
+                        SAnime.create().apply {
+                            title = "Different Anime 1"
+                            url = "/d1"
+                        },
+                        SAnime.create().apply {
+                            title = "Different Anime 2"
+                            url = "/d2"
+                        },
+                    ),
+                    false,
+                )
+            }.also { every { mockSourceManager.get(102L) } returns it }
+            val srcNext = fakeHttpSource(103L, "Next Ranked")
+
+            installedExtensionsFlow.value = listOf(
+                installedExt("ext.1", "Ext 1", listOf(srcMissing)),
+                installedExt("ext.2", "Ext 2", listOf(srcAmbiguous)),
+                installedExt("ext.3", "Ext 3", listOf(srcNext)),
             )
-        }.also { every { mockSourceManager.get(102L) } returns it }
-        val srcNext = fakeHttpSource(103L, "Next Ranked")
+            coEvery { mockYtieRepo.getSuccessfulSourceUsageStats() } returns listOf(
+                SourceUsageStat(101L, 20L, 300L),
+                SourceUsageStat(102L, 10L, 200L),
+                SourceUsageStat(103L, 3L, 100L),
+            )
+            coEvery { mockGetAnime.awaitEpisodes(42L) } returnsMany listOf(emptyList(), listOf(sampleEpisode(1L)))
 
-        installedExtensionsFlow.value = listOf(
-            installedExt("ext.1", "Ext 1", listOf(srcMissing)),
-            installedExt("ext.2", "Ext 2", listOf(srcAmbiguous)),
-            installedExt("ext.3", "Ext 3", listOf(srcNext)),
-        )
-        coEvery { mockYtieRepo.getSuccessfulSourceUsageStats() } returns listOf(
-            SourceUsageStat(101L, 20L, 300L),
-            SourceUsageStat(102L, 10L, 200L),
-            SourceUsageStat(103L, 3L, 100L),
-        )
-        coEvery { mockGetAnime.awaitEpisodes(42L) } returnsMany listOf(emptyList(), listOf(sampleEpisode(1L)))
+            val model = createModel()
+            advanceUntilIdle()
 
-        val model = createModel()
-        advanceUntilIdle()
-
-        val state = model.state.value as AnimeScreenModel.State.Success
-        assertEquals(srcNext.id, state.selectedSourceId)
-        assertNull(storedAnime.memo["yakusoku.provider_url_102"])
-    }
+            val state = model.state.value as AnimeScreenModel.State.Success
+            assertEquals(srcNext.id, state.selectedSourceId)
+            assertNull(storedAnime.memo["yakusoku.provider_url_102"])
+        }
 
     @Test
-    fun `explicit manual override beats most-used source and manual selection during matching wins and emits YTIE event`() = runTest(testDispatcher) {
+    @Suppress("ktlint:standard:max-line-length")
+    fun `explicit manual override beats most-used source and manual selection during matching wins and emits YTIE event`() = runTest(
+        testDispatcher,
+    ) {
         val gate = CompletableDeferred<AnimesPage>()
         val srcPreferred = mockk<AnimeHttpSource>(relaxed = true) {
             every { id } returns 201L
@@ -472,14 +501,29 @@ class AdaptiveSourceSelectionTest {
             SourceUsageStat(201L, 15L, 500L),
             SourceUsageStat(202L, 1L, 100L),
         )
-        val preservedEpisode = sampleEpisode(7L, seen = true, lastSecondSeen = 420_000L, streamUrl = "https://cdn.example/1080p.m3u8")
+        val preservedEpisode = sampleEpisode(
+            7L,
+            seen = true,
+            lastSecondSeen = 420_000L,
+            streamUrl = "https://cdn.example/1080p.m3u8",
+        )
         coEvery { mockGetAnime.awaitEpisodes(42L) } returns listOf(preservedEpisode)
 
         val model = createModel()
         // Advance until in-flight adaptive search pauses on gate, then pick Manual
         testDispatcher.scheduler.runCurrent()
         model.selectSource(202L)
-        gate.complete(AnimesPage(listOf(SAnime.create().apply { title = "Frieren"; url = "/stale" }), false))
+        gate.complete(
+            AnimesPage(
+                listOf(
+                    SAnime.create().apply {
+                        title = "Frieren"
+                        url = "/stale"
+                    },
+                ),
+                false,
+            ),
+        )
         advanceUntilIdle()
 
         val state = model.state.value as AnimeScreenModel.State.Success
@@ -489,7 +533,10 @@ class AdaptiveSourceSelectionTest {
         assertEquals(1, state.episodes.size)
         assertTrue(state.episodes.single().episode.seen)
         assertEquals(420_000L, state.episodes.single().episode.lastSecondSeen)
-        assertEquals("https://cdn.example/1080p.m3u8", state.episodes.single().episode.memo["yakusoku.remembered_stream_url"]?.jsonPrimitive?.content)
+        assertEquals(
+            "https://cdn.example/1080p.m3u8",
+            state.episodes.single().episode.memo["yakusoku.remembered_stream_url"]?.jsonPrimitive?.content,
+        )
         verify(exactly = 1) { mockYtieEngine.markDetailsSourceChanged(any(), any(), any(), 202L) }
 
         // Reopening preserves the explicit manual override over preferred source
@@ -499,79 +546,91 @@ class AdaptiveSourceSelectionTest {
     }
 
     @Test
-    fun `disabled auto-selection, disabled YTIE recording, and empty history preserve fallback behavior`() = runTest(testDispatcher) {
-        val srcPreferred = fakeHttpSource(301L, "Preferred")
-        val srcOrig = fakeHttpSource(302L, "Original")
-        storedAnime = storedAnime.copy(source = 302L)
-        installedExtensionsFlow.value = listOf(
-            installedExt("ext.1", "Preferred", listOf(srcPreferred)),
-            installedExt("ext.2", "Original", listOf(srcOrig)),
-        )
-        coEvery { mockYtieRepo.getSuccessfulSourceUsageStats() } returns listOf(SourceUsageStat(301L, 10L, 500L))
-        coEvery { mockGetAnime.awaitEpisodes(42L) } returns listOf(sampleEpisode(1L))
+    fun `disabled auto-selection, disabled YTIE recording, and empty history preserve fallback behavior`() =
+        runTest(testDispatcher) {
+            val srcPreferred = fakeHttpSource(301L, "Preferred")
+            val srcOrig = fakeHttpSource(302L, "Original")
+            storedAnime = storedAnime.copy(source = 302L)
+            installedExtensionsFlow.value = listOf(
+                installedExt("ext.1", "Preferred", listOf(srcPreferred)),
+                installedExt("ext.2", "Original", listOf(srcOrig)),
+            )
+            coEvery { mockYtieRepo.getSuccessfulSourceUsageStats() } returns listOf(SourceUsageStat(301L, 10L, 500L))
+            coEvery { mockGetAnime.awaitEpisodes(42L) } returns listOf(sampleEpisode(1L))
 
-        sourcePreferences.autoSelectPreferredAnimeSource().set(false)
-        val disabledAutoModel = createModel()
-        advanceUntilIdle()
-        assertEquals(302L, (disabledAutoModel.state.value as AnimeScreenModel.State.Success).selectedSourceId)
+            sourcePreferences.autoSelectPreferredAnimeSource().set(false)
+            val disabledAutoModel = createModel()
+            advanceUntilIdle()
+            assertEquals(302L, (disabledAutoModel.state.value as AnimeScreenModel.State.Success).selectedSourceId)
 
-        sourcePreferences.autoSelectPreferredAnimeSource().set(true)
-        ytiePreferences.enabled().set(false)
-        val disabledYtieModel = createModel()
-        advanceUntilIdle()
-        assertEquals(302L, (disabledYtieModel.state.value as AnimeScreenModel.State.Success).selectedSourceId)
+            sourcePreferences.autoSelectPreferredAnimeSource().set(true)
+            ytiePreferences.enabled().set(false)
+            val disabledYtieModel = createModel()
+            advanceUntilIdle()
+            assertEquals(302L, (disabledYtieModel.state.value as AnimeScreenModel.State.Success).selectedSourceId)
 
-        ytiePreferences.enabled().set(true)
-        coEvery { mockYtieRepo.getSuccessfulSourceUsageStats() } returns emptyList()
-        val emptyHistoryModel = createModel()
-        advanceUntilIdle()
-        assertEquals(302L, (emptyHistoryModel.state.value as AnimeScreenModel.State.Success).selectedSourceId)
-    }
+            ytiePreferences.enabled().set(true)
+            coEvery { mockYtieRepo.getSuccessfulSourceUsageStats() } returns emptyList()
+            val emptyHistoryModel = createModel()
+            advanceUntilIdle()
+            assertEquals(302L, (emptyHistoryModel.state.value as AnimeScreenModel.State.Success).selectedSourceId)
+        }
 
     @Test
-    fun `offline fallback and rapid dispose cancel stale matching and preserve cached episodes`() = runTest(testDispatcher) {
-        val slowGate = CompletableDeferred<AnimesPage>()
-        val srcOffline = mockk<AnimeHttpSource>(relaxed = true) {
-            every { id } returns 401L
-            every { name } returns "Offline Src"
-            every { lang } returns "en"
-            coEvery { getSearchAnime(any(), any(), any()) } throws IOException("Offline")
-        }.also { every { mockSourceManager.get(401L) } returns it }
-        val srcSlow = mockk<AnimeHttpSource>(relaxed = true) {
-            every { id } returns 402L
-            every { name } returns "Slow Src"
-            every { lang } returns "en"
-            coEvery { getSearchAnime(any(), any(), any()) } coAnswers { slowGate.await() }
-        }.also { every { mockSourceManager.get(402L) } returns it }
-        val srcCached = fakeHttpSource(403L, "Cached Fallback")
-        val cachedEp = sampleEpisode(1L, seen = true, lastSecondSeen = 100L)
-        storedAnime = storedAnime.copy(source = 403L)
-        coEvery { mockGetAnime.awaitEpisodes(42L) } returns listOf(cachedEp)
+    fun `offline fallback and rapid dispose cancel stale matching and preserve cached episodes`() =
+        runTest(testDispatcher) {
+            val slowGate = CompletableDeferred<AnimesPage>()
+            val srcOffline = mockk<AnimeHttpSource>(relaxed = true) {
+                every { id } returns 401L
+                every { name } returns "Offline Src"
+                every { lang } returns "en"
+                coEvery { getSearchAnime(any(), any(), any()) } throws IOException("Offline")
+            }.also { every { mockSourceManager.get(401L) } returns it }
+            val srcSlow = mockk<AnimeHttpSource>(relaxed = true) {
+                every { id } returns 402L
+                every { name } returns "Slow Src"
+                every { lang } returns "en"
+                coEvery { getSearchAnime(any(), any(), any()) } coAnswers { slowGate.await() }
+            }.also { every { mockSourceManager.get(402L) } returns it }
+            val srcCached = fakeHttpSource(403L, "Cached Fallback")
+            val cachedEp = sampleEpisode(1L, seen = true, lastSecondSeen = 100L)
+            storedAnime = storedAnime.copy(source = 403L)
+            coEvery { mockGetAnime.awaitEpisodes(42L) } returns listOf(cachedEp)
 
-        installedExtensionsFlow.value = listOf(
-            installedExt("ext.off", "Offline", listOf(srcOffline)),
-            installedExt("ext.cached", "Cached", listOf(srcCached)),
-        )
-        coEvery { mockYtieRepo.getSuccessfulSourceUsageStats() } returns listOf(SourceUsageStat(401L, 8L, 200L))
+            installedExtensionsFlow.value = listOf(
+                installedExt("ext.off", "Offline", listOf(srcOffline)),
+                installedExt("ext.cached", "Cached", listOf(srcCached)),
+            )
+            coEvery { mockYtieRepo.getSuccessfulSourceUsageStats() } returns listOf(SourceUsageStat(401L, 8L, 200L))
 
-        val offlineModel = createModel()
-        advanceUntilIdle()
-        val offlineState = offlineModel.state.value as AnimeScreenModel.State.Success
-        assertEquals(403L, offlineState.selectedSourceId)
-        assertEquals(1, offlineState.episodes.size)
-        assertEquals(AnimeScreenModel.MatchingStatus.Idle, offlineState.matchingStatus)
+            val offlineModel = createModel()
+            advanceUntilIdle()
+            val offlineState = offlineModel.state.value as AnimeScreenModel.State.Success
+            assertEquals(403L, offlineState.selectedSourceId)
+            assertEquals(1, offlineState.episodes.size)
+            assertEquals(AnimeScreenModel.MatchingStatus.Idle, offlineState.matchingStatus)
 
-        // Rapid dispose cancels slow search so stale results never write memo
-        offlineModel.onDispose()
-        installedExtensionsFlow.value = listOf(installedExt("ext.slow", "Slow", listOf(srcSlow)))
-        coEvery { mockYtieRepo.getSuccessfulSourceUsageStats() } returns listOf(SourceUsageStat(402L, 8L, 200L))
-        val rapidModel = createModel()
-        testDispatcher.scheduler.runCurrent()
-        rapidModel.onDispose()
-        slowGate.complete(AnimesPage(listOf(SAnime.create().apply { title = "Frieren"; url = "/late" }), false))
-        advanceUntilIdle()
-        assertFalse(savedMemos.any { it.memo?.containsKey("yakusoku.provider_url_402") == true })
-    }
+            // Rapid dispose cancels slow search so stale results never write memo
+            offlineModel.onDispose()
+            installedExtensionsFlow.value = listOf(installedExt("ext.slow", "Slow", listOf(srcSlow)))
+            coEvery { mockYtieRepo.getSuccessfulSourceUsageStats() } returns listOf(SourceUsageStat(402L, 8L, 200L))
+            val rapidModel = createModel()
+            testDispatcher.scheduler.runCurrent()
+            rapidModel.onDispose()
+            slowGate.complete(
+                AnimesPage(
+                    listOf(
+                        SAnime.create().apply {
+                            title = "Frieren"
+                            url = "/late"
+                        },
+                    ),
+                    false,
+                ),
+            )
+            advanceUntilIdle()
+            assertFalse(savedMemos.any { it.memo?.containsKey("yakusoku.provider_url_402") == true })
+        }
 
     @Config(qualifiers = "w400dp-h1000dp")
     @Test

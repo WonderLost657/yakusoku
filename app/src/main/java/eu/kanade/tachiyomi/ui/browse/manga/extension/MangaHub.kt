@@ -174,7 +174,12 @@ internal fun MangaHub(navigateUp: () -> Unit, mediaTabs: @Composable () -> Unit)
         installing = ext.pkgName
         try {
             if (!context.packageManager.canRequestPackageInstalls()) {
-                context.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}")))
+                context.startActivity(
+                    Intent(
+                        Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                        Uri.parse("package:${context.packageName}"),
+                    ),
+                )
                 message = "Return here and tap again after allowing Android installation."
             } else {
                 context.startActivity(manager.installer(ext))
@@ -194,7 +199,12 @@ internal fun MangaHub(navigateUp: () -> Unit, mediaTabs: @Composable () -> Unit)
             HubBar(navigateUp, searching, {
                 searching = !searching
                 if (!searching) query = ""
-            }, { section = 3 }, { perform { manager.refresh(); refresh() } })
+            }, { section = 3 }, {
+                perform {
+                    manager.refresh()
+                    refresh()
+                }
+            })
         },
     ) { padding ->
         Column(
@@ -205,7 +215,10 @@ internal fun MangaHub(navigateUp: () -> Unit, mediaTabs: @Composable () -> Unit)
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             mediaTabs()
-            HubSections(section, updates.size) { section = it; language = "" }
+            HubSections(section, updates.size) {
+                section = it
+                language = ""
+            }
             HubSearch(searching || section == 1, query) { query = it }
             if (section != 3) HubLanguages(languages, language) { language = it }
             if (busy || !ready) {
@@ -263,7 +276,11 @@ internal fun MangaHub(navigateUp: () -> Unit, mediaTabs: @Composable () -> Unit)
                                 minHeight = CinematicTokens.ControlTouchTarget,
                             ),
                         ) {
-                            Icon(Icons.Default.Close, contentDescription = "Dismiss", tint = CinematicTokens.TextSecondary)
+                            Icon(
+                                Icons.Default.Close,
+                                contentDescription = "Dismiss",
+                                tint = CinematicTokens.TextSecondary,
+                            )
                         }
                     }
                 }
@@ -312,7 +329,11 @@ internal fun MangaHub(navigateUp: () -> Unit, mediaTabs: @Composable () -> Unit)
                                         onClick = {
                                             perform {
                                                 val base = requireNotNull(repoBase(index))
-                                                val repo = requireNotNull(Injekt.get<ExtensionRepoService>().fetchRepoDetails(base))
+                                                val repo =
+                                                    requireNotNull(
+                                                        Injekt.get<ExtensionRepoService>()
+                                                            .fetchRepoDetails(base),
+                                                    )
                                                 require(repo.signingKeyFingerprint.matches(Regex("[a-fA-F0-9]{64}")))
                                                 review = repo
                                             }
@@ -362,13 +383,24 @@ internal fun MangaHub(navigateUp: () -> Unit, mediaTabs: @Composable () -> Unit)
                                         }
                                         diagnostics[repo.baseUrl]?.let {
                                             Text(
-                                                text = "${it.format} · ${it.acceptedCount} accepted · ${it.unsupportedApiCount} unsupported API · ${it.contentRestrictedCount} restricted",
-                                                style = CinematicTokens.BodySmallStyle.copy(color = CinematicTokens.TextSecondary),
+                                                text =
+                                                "${it.format} · ${it.acceptedCount} accepted · " +
+                                                    "${it.unsupportedApiCount} unsupported API · " +
+                                                    "${it.contentRestrictedCount} restricted",
+                                                style =
+                                                CinematicTokens.BodySmallStyle.copy(
+                                                    color =
+                                                    CinematicTokens.TextSecondary,
+                                                ),
                                             )
                                         }
                                         Text(
                                             text = "SHA-256 · ${repo.signingKeyFingerprint.take(16)}…",
-                                            style = CinematicTokens.LabelTagStyle.copy(color = CinematicTokens.TextSecondary),
+                                            style =
+                                            CinematicTokens.LabelTagStyle.copy(
+                                                color =
+                                                CinematicTokens.TextSecondary,
+                                            ),
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
                                         )
@@ -417,7 +449,12 @@ internal fun MangaHub(navigateUp: () -> Unit, mediaTabs: @Composable () -> Unit)
                             }
                         }
 
-                        if (ready && !busy && filteredInstalled.isEmpty() && filteredUntrusted.isEmpty() && problems.isEmpty()) {
+                        if (ready &&
+                            !busy &&
+                            filteredInstalled.isEmpty() &&
+                            filteredUntrusted.isEmpty() &&
+                            problems.isEmpty()
+                        ) {
                             item {
                                 HubEmpty(0, query.isNotBlank() || language.isNotEmpty()) {
                                     section = 1
@@ -478,7 +515,11 @@ internal fun MangaHub(navigateUp: () -> Unit, mediaTabs: @Composable () -> Unit)
                                                 Column(modifier = Modifier.weight(1f)) {
                                                     Text(
                                                         text = source.name,
-                                                        style = CinematicTokens.BodyMediumStyle.copy(color = CinematicTokens.TextPrimary),
+                                                        style =
+                                                        CinematicTokens.BodyMediumStyle.copy(
+                                                            color =
+                                                            CinematicTokens.TextPrimary,
+                                                        ),
                                                     )
                                                     Text(
                                                         text = "${source.lang.uppercase()} • ${source.id}",
@@ -669,7 +710,9 @@ internal fun MangaHub(navigateUp: () -> Unit, mediaTabs: @Composable () -> Unit)
         KineticDialog(
             onDismissRequest = { review = null },
             title = "Approve repository?",
-            message = "${repo.name}\n${repo.baseUrl}\nSHA-256\n${repo.signingKeyFingerprint}\nVerify this key independently. Only add authorized catalogues. Each installed build requires separate trust.",
+            message =
+            "${repo.name}\n${repo.baseUrl}\nSHA-256\n${repo.signingKeyFingerprint}\nVerify this key " +
+                "independently. Only add authorized catalogues. Each installed build requires separate trust.",
             confirmText = "Approve",
             onConfirm = {
                 review = null
@@ -678,7 +721,13 @@ internal fun MangaHub(navigateUp: () -> Unit, mediaTabs: @Composable () -> Unit)
                     require(repo.signingKeyFingerprint.matches(Regex("[a-fA-F0-9]{64}")))
                     val previous = repos.getRepo(repo.baseUrl)
                     if (previous == null) {
-                        repos.insertRepo(repo.baseUrl, repo.name, repo.shortName, repo.website, repo.signingKeyFingerprint)
+                        repos.insertRepo(
+                            repo.baseUrl,
+                            repo.name,
+                            repo.shortName,
+                            repo.website,
+                            repo.signingKeyFingerprint,
+                        )
                     } else {
                         require(previous == repo)
                     }

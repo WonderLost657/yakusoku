@@ -2,7 +2,8 @@ package eu.kanade.tachiyomi.velocity
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import tachiyomi.domain.contentsense.model.FeaturePresenceState
 import tachiyomi.domain.contentsense.service.SemanticFeatureExtractor
@@ -10,7 +11,9 @@ import kotlin.random.Random
 import kotlin.system.measureNanoTime
 
 class VelocityParityTest {
-    private val genres = SemanticFeatureExtractor { 0 }.extractFromStructuredGenres(listOf("Action", "Drama"), "fixture")
+    private val genres = SemanticFeatureExtractor {
+        0
+    }.extractFromStructuredGenres(listOf("Action", "Drama"), "fixture")
 
     @Test fun parityAndBoundary() = runBlocking(Dispatchers.Default) {
         val cold = measureNanoTime {
@@ -28,7 +31,9 @@ class VelocityParityTest {
         assertEquals(-1, VelocityJni.execute(input.clone().apply { this[4] = 2 }, output))
         assertEquals(-2, VelocityJni.execute(input.clone().apply { this[12] = 1 }, output))
         assertTrue(output.all { it == 0.toByte() })
-        val pair = checkNotNull(VelocityParityTest::class.java.getResourceAsStream("/pair.txt")).bufferedReader().use { it.readText() }
+        val pair = checkNotNull(VelocityParityTest::class.java.getResourceAsStream("/pair.txt")).bufferedReader().use {
+            it.readText()
+        }
             .trim().split(" ").map(String::toDouble)
         val rows = listOf(linkedMapOf("本" to pair[0], "🎬" to pair[1]))
         val dst = ByteArray(HEADER + OUTPUT)

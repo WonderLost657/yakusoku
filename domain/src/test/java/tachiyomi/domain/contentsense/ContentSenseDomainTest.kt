@@ -1,5 +1,6 @@
 package tachiyomi.domain.contentsense
 
+import eu.kanade.tachiyomi.metadata.anilist.AnilistMedia
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldHaveSize
@@ -48,7 +49,6 @@ import tachiyomi.domain.ytie.model.PauseObservation
 import tachiyomi.domain.ytie.model.SeekDirection
 import tachiyomi.domain.ytie.model.SeekObservation
 import tachiyomi.domain.ytie.model.WatchedInterval
-import eu.kanade.tachiyomi.metadata.anilist.AnilistMedia
 
 class ContentSenseDomainTest {
 
@@ -65,7 +65,8 @@ class ContentSenseDomainTest {
         val kingdom = ContentTaxonomyRegistry.resolveTag("nation building")!!
         kingdom.id shouldBe "theme.kingdom_building"
         ContentTaxonomyRegistry.ancestorsOf(kingdom.id).map { it.id } shouldContain "theme.political_intrigue"
-        ContentTaxonomyRegistry.descendantsOf("theme.political_intrigue").map { it.id } shouldContain "theme.kingdom_building"
+        ContentTaxonomyRegistry.descendantsOf("theme.political_intrigue").map { it.id } shouldContain
+            "theme.kingdom_building"
         ContentTaxonomyRegistry.relatedOf(kingdom.id).map { it.id } shouldContain "theme.leadership"
 
         val mastermind = ContentTaxonomyRegistry.resolveTag("tactician")!!
@@ -81,7 +82,15 @@ class ContentSenseDomainTest {
             relevance = 0.85f,
             confidence = 0.92f,
             presenceState = FeaturePresenceState.PRESENT,
-            provenance = MetadataProvenance("anilist", MetadataOriginKind.PROVIDER_STRUCTURED, ExtractionMethod.STRUCTURED_TAG_MAP, 1, 100L, ContentLevel.ANIME, "tag:Politics"),
+            provenance = MetadataProvenance(
+                "anilist",
+                MetadataOriginKind.PROVIDER_STRUCTURED,
+                ExtractionMethod.STRUCTURED_TAG_MAP,
+                1,
+                100L,
+                ContentLevel.ANIME,
+                "tag:Politics",
+            ),
         )
         val negatedText = ContentFeatureObservation(
             featureId = "theme.political_intrigue",
@@ -89,7 +98,15 @@ class ContentSenseDomainTest {
             relevance = 0.0f,
             confidence = 0.65f,
             presenceState = FeaturePresenceState.NEGATED_IN_TEXT,
-            provenance = MetadataProvenance("synopsis_rule", MetadataOriginKind.DETERMINISTIC_EXTRACTED, ExtractionMethod.PHRASE_PATTERN_RULE, 1, 100L, ContentLevel.ANIME, "synopsis"),
+            provenance = MetadataProvenance(
+                "synopsis_rule",
+                MetadataOriginKind.DETERMINISTIC_EXTRACTED,
+                ExtractionMethod.PHRASE_PATTERN_RULE,
+                1,
+                100L,
+                ContentLevel.ANIME,
+                "synopsis",
+            ),
         )
         val merged = ContentFeatureObservation.consolidate(listOf(structured, negatedText)).single()
         merged.hasContradiction shouldBe true
@@ -110,7 +127,9 @@ class ContentSenseDomainTest {
         val extracted = extractor.extractFromText(text, sourceId = "anilist_desc", level = ContentLevel.ANIME)
         val presentIds = extracted.filter { it.presenceState == FeaturePresenceState.PRESENT }.map { it.featureId }
         val uncertainIds = extracted.filter { it.presenceState == FeaturePresenceState.UNCERTAIN }.map { it.featureId }
-        val negatedIds = extracted.filter { it.presenceState == FeaturePresenceState.NEGATED_IN_TEXT }.map { it.featureId }
+        val negatedIds = extracted.filter {
+            it.presenceState == FeaturePresenceState.NEGATED_IN_TEXT
+        }.map { it.featureId }
 
         presentIds shouldContain "theme.political_intrigue"
         presentIds shouldContain "char.intelligent_protagonist"
@@ -141,8 +160,10 @@ class ContentSenseDomainTest {
     fun `canonical identity prevents merging distinct seasons, movies, and remakes and marks ambiguity`() {
         val season2Anime = Anime.create().copy(id = 10L, source = 1L, url = "/a/s2", title = "Kingdom Season 2")
         val s1Candidate = sampleAnilistMedia(id = 101, title = "Kingdom", format = "TV", year = 2012, episodes = 38)
-        val s2Candidate = sampleAnilistMedia(id = 102, title = "Kingdom 2nd Season", format = "TV", year = 2013, episodes = 39)
-        val movieCandidate = sampleAnilistMedia(id = 103, title = "Kingdom: The Movie", format = "MOVIE", year = 2019, episodes = 1)
+        val s2Candidate =
+            sampleAnilistMedia(id = 102, title = "Kingdom 2nd Season", format = "TV", year = 2013, episodes = 39)
+        val movieCandidate =
+            sampleAnilistMedia(id = 103, title = "Kingdom: The Movie", format = "MOVIE", year = 2019, episodes = 1)
 
         val resolved = ContentIdentityResolver.resolveWithAnilistCandidates(
             season2Anime,
@@ -155,16 +176,30 @@ class ContentSenseDomainTest {
 
         // Ambiguous remake vs original without year/remake marker -> explicitly Uncertain!
         val baseAnime = Anime.create().copy(id = 11L, source = 1L, url = "/a/fma", title = "Fullmetal Alchemist")
-        val orig = sampleAnilistMedia(id = 121, title = "Fullmetal Alchemist", format = "TV", year = 2003, episodes = 51)
-        val remake = sampleAnilistMedia(id = 122, title = "Fullmetal Alchemist", format = "TV", year = 2009, episodes = 64)
+        val orig =
+            sampleAnilistMedia(id = 121, title = "Fullmetal Alchemist", format = "TV", year = 2003, episodes = 51)
+        val remake =
+            sampleAnilistMedia(id = 122, title = "Fullmetal Alchemist", format = "TV", year = 2009, episodes = 64)
         val ambiguous = ContentIdentityResolver.resolveWithAnilistCandidates(baseAnime, listOf(orig, remake))
         (ambiguous is IdentityResolutionResult.Uncertain) shouldBe true
         (ambiguous as IdentityResolutionResult.Uncertain).fallbackIdentity.isUncertain shouldBe true
         ambiguous.fallbackIdentity.matchConfidence shouldBe IdentityMatchConfidence.UNCERTAIN_AMBIGUOUS
 
         // Distinct season guard blocks Season 1 matching Season 3
-        ContentIdentityResolver.areDistinctInstallments("Attack on Titan", listOf("Attack on Titan Season 3"), "TV", 2018) shouldBe true
-        ContentIdentityResolver.areDistinctInstallments("Fullmetal Alchemist", listOf("Fullmetal Alchemist: Brotherhood"), "TV", 2009) shouldBe true
+        ContentIdentityResolver.areDistinctInstallments(
+            "Attack on Titan",
+            listOf("Attack on Titan Season 3"),
+            "TV",
+            2018,
+        ) shouldBe
+            true
+        ContentIdentityResolver.areDistinctInstallments(
+            "Fullmetal Alchemist",
+            listOf("Fullmetal Alchemist: Brotherhood"),
+            "TV",
+            2009,
+        ) shouldBe
+            true
     }
 
     @Test
@@ -349,7 +384,9 @@ class ContentSenseDomainTest {
             editionKey = "ed:sub",
             sourceId = 17L,
             episodeDurationMs = 1_440_000L,
-            intervals = listOf(WatchedInterval(120_000L, 240_000L, visitCount = 2, realWorldWatchMs = 240_000L, editionKey = "ed:sub")),
+            intervals = listOf(
+                WatchedInterval(120_000L, 240_000L, visitCount = 2, realWorldWatchMs = 240_000L, editionKey = "ed:sub"),
+            ),
             pauses = listOf(PauseObservation(150_000L, 5_000L, 1000L)),
             seeks = listOf(SeekObservation(200_000L, 130_000L, SeekDirection.BACKWARD, 2000L)),
             rewatchCount = 1,
@@ -364,13 +401,24 @@ class ContentSenseDomainTest {
             editionKey = "ed:dub",
             sourceId = 17L,
             episodeDurationMs = 1_440_000L,
-            intervals = listOf(WatchedInterval(0L, 300_000L, visitCount = 1, realWorldWatchMs = 300_000L, editionKey = "ed:dub")),
+            intervals = listOf(
+                WatchedInterval(0L, 300_000L, visitCount = 1, realWorldWatchMs = 300_000L, editionKey = "ed:dub"),
+            ),
         )
 
         val analysis = attachmentService.attachForAnime(content, behFeatures, listOf(ep1Timeline, ep2Timeline))
-        analysis.attachments.any { it.contentLevel == ContentLevel.SCENE && it.sceneId == "sc:1" && it.contentFeatureId == "scene.negotiation" } shouldBe true
+        analysis.attachments.any {
+            it.contentLevel == ContentLevel.SCENE &&
+                it.sceneId == "sc:1" &&
+                it.contentFeatureId == "scene.negotiation"
+        } shouldBe
+            true
         analysis.attachments.any { it.contentLevel == ContentLevel.EPISODE && it.episodeKey == ep1Key } shouldBe true
-        analysis.attachments.any { it.contentLevel == ContentLevel.ANIME && it.contentFeatureId == "theme.political_intrigue" } shouldBe true
+        analysis.attachments.any {
+            it.contentLevel == ContentLevel.ANIME &&
+                it.contentFeatureId == "theme.political_intrigue"
+        } shouldBe
+            true
 
         // Query 1: Most revisited anime features
         val revisited = attachmentService.queryMostRevisitedAnimeFeatures(listOf(behFeatures), analysis.attachments)
@@ -394,21 +442,53 @@ class ContentSenseDomainTest {
         pauseScenes.map { it.sceneId } shouldContain "sc:1"
 
         // Query 5: Recurring cross-experience features (requires >= 2 anime -> empty with 1 anime)
-        attachmentService.queryRecurringCrossExperienceFeatures(analysis.attachments, minDistinctAnime = 2).shouldBeEmpty()
-        attachmentService.queryRecurringCrossExperienceFeatures(analysis.attachments, minDistinctAnime = 1).isNotEmpty() shouldBe true
+        attachmentService.queryRecurringCrossExperienceFeatures(
+            analysis.attachments,
+            minDistinctAnime = 2,
+        ).shouldBeEmpty()
+        attachmentService.queryRecurringCrossExperienceFeatures(
+            analysis.attachments,
+            minDistinctAnime = 1,
+        ).isNotEmpty() shouldBe
+            true
 
         // Query 6: Unanalyzable intervals explicitly reported
         val unanalyzable = attachmentService.queryUnanalyzableIntervals(analysis)
-        unanalyzable.any { it.episodeKey == ep2Key && it.reason == UnanalyzableReason.MISSING_SCENE_METADATA } shouldBe true
+        unanalyzable.any { it.episodeKey == ep2Key && it.reason == UnanalyzableReason.MISSING_SCENE_METADATA } shouldBe
+            true
     }
 
     @Test
     fun `semantic extraction evaluation compares deterministic vs sparse vs compact linear cleanly`() {
         val train = listOf(
-            LabeledContentExample("t1", "Empire Scheme", "Court intrigue and political machinations guide a ruthless anti-hero mastermind.", listOf("Drama"), expectedFeatureIds = setOf("theme.political_intrigue", "char.strategic_mastermind")),
-            LabeledContentExample("t2", "Nation Craft", "Kingdom building and economic trade route planning in a medieval kingdom.", listOf("Fantasy"), expectedFeatureIds = setOf("theme.kingdom_building", "theme.economics_trade")),
-            LabeledContentExample("t3", "Mind Duel", "Psychological competition and battle of wits inside an elite academy.", listOf("Psychological"), expectedFeatureIds = setOf("theme.psychological_competition", "setting.school")),
-            LabeledContentExample("t4", "Quiet Trail", "A heartwarming healing journey across peaceful towns.", listOf("Slice of Life"), expectedFeatureIds = setOf("tone.wholesome_healing")),
+            LabeledContentExample(
+                "t1",
+                "Empire Scheme",
+                "Court intrigue and political machinations guide a ruthless anti-hero mastermind.",
+                listOf("Drama"),
+                expectedFeatureIds = setOf("theme.political_intrigue", "char.strategic_mastermind"),
+            ),
+            LabeledContentExample(
+                "t2",
+                "Nation Craft",
+                "Kingdom building and economic trade route planning in a medieval kingdom.",
+                listOf("Fantasy"),
+                expectedFeatureIds = setOf("theme.kingdom_building", "theme.economics_trade"),
+            ),
+            LabeledContentExample(
+                "t3",
+                "Mind Duel",
+                "Psychological competition and battle of wits inside an elite academy.",
+                listOf("Psychological"),
+                expectedFeatureIds = setOf("theme.psychological_competition", "setting.school"),
+            ),
+            LabeledContentExample(
+                "t4",
+                "Quiet Trail",
+                "A heartwarming healing journey across peaceful towns.",
+                listOf("Slice of Life"),
+                expectedFeatureIds = setOf("tone.wholesome_healing"),
+            ),
         )
         val eval = listOf(
             LabeledContentExample(
@@ -417,7 +497,12 @@ class ContentSenseDomainTest {
                 "Political intrigue in the royal palace where a mastermind pulls the strings. He is not an overpowered protagonist.",
                 genres = listOf("Drama"),
                 tags = listOf(RawStructuredTag("Politics", 85)),
-                expectedFeatureIds = setOf("genre.drama", "theme.political_intrigue", "char.strategic_mastermind", "setting.political_institution"),
+                expectedFeatureIds = setOf(
+                    "genre.drama",
+                    "theme.political_intrigue",
+                    "char.strategic_mastermind",
+                    "setting.political_institution",
+                ),
                 explicitlyAbsentFeatureIds = setOf("char.overpowered_protagonist"),
             ),
             LabeledContentExample(
@@ -425,7 +510,12 @@ class ContentSenseDomainTest {
                 "Guild Ledger",
                 "A merchant establishes trade route networks and nation building across a medieval kingdom.",
                 genres = listOf("Fantasy"),
-                expectedFeatureIds = setOf("genre.fantasy", "theme.economics_trade", "theme.kingdom_building", "setting.medieval_fantasy"),
+                expectedFeatureIds = setOf(
+                    "genre.fantasy",
+                    "theme.economics_trade",
+                    "theme.kingdom_building",
+                    "setting.medieval_fantasy",
+                ),
             ),
         )
 

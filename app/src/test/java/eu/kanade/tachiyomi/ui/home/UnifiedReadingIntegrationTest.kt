@@ -72,6 +72,7 @@ import java.io.File
 class UnifiedReadingIntegrationTest {
 
     @get:Rule val compose = createComposeRule()
+
     @get:Rule val folder = TemporaryFolder()
 
     private val previousScope = Injekt
@@ -139,73 +140,87 @@ class UnifiedReadingIntegrationTest {
     }
 
     @Test
-    fun `MangaMatches reflects cross-media transfer, disabling transfer, direct evidence, and deletion`() = runBlocking {
-        tasteFusionRepo.saveExplicitPreferences(
-            ExplicitTastePreferences(preferredFeatureIds = setOf("genre.action")),
-        )
-        ytiePreferences.transfer().set(true)
+    fun `MangaMatches reflects cross-media transfer, disabling transfer, direct evidence, and deletion`() =
+        runBlocking {
+            tasteFusionRepo.saveExplicitPreferences(
+                ExplicitTastePreferences(preferredFeatureIds = setOf("genre.action")),
+            )
+            ytiePreferences.transfer().set(true)
 
-        val featured = Manga.create().copy(id = 10L, source = 200L, url = "/hero", title = "Vagabond", genre = listOf("Drama"))
-        val actionCandidate = Manga.create().copy(id = 11L, source = 200L, url = "/blame", title = "Blame!", genre = listOf("Action"))
-        val candidates = listOf(
-            MangaShowcaseItem(featured, "Src", 200L, false),
-            MangaShowcaseItem(actionCandidate, "Src", 200L, false),
-        )
-        val stateFlow = MutableStateFlow(
-            MangaHomeScreenModel.State(
-                hasLoadedLocalData = true,
-            ),
-        )
-        val homeModel = mockk<MangaHomeScreenModel>(relaxed = true) {
-            every { state } returns stateFlow
-        }
-
-        compose.setContent {
-            MaterialTheme {
-                Navigator(object : Screen {
-                    override val key = "m5b_home_matches"
-                    @androidx.compose.runtime.Composable
-                    override fun Content() = MangaMatches(
-                        model = homeModel,
-                        surface = "Home",
-                        candidates = candidates,
-                    )
-                })
+            val featured = Manga.create().copy(
+                id = 10L,
+                source = 200L,
+                url = "/hero",
+                title = "Vagabond",
+                genre = listOf("Drama"),
+            )
+            val actionCandidate = Manga.create().copy(
+                id = 11L,
+                source = 200L,
+                url = "/blame",
+                title = "Blame!",
+                genre = listOf("Action"),
+            )
+            val candidates = listOf(
+                MangaShowcaseItem(featured, "Src", 200L, false),
+                MangaShowcaseItem(actionCandidate, "Src", 200L, false),
+            )
+            val stateFlow = MutableStateFlow(
+                MangaHomeScreenModel.State(
+                    hasLoadedLocalData = true,
+                ),
+            )
+            val homeModel = mockk<MangaHomeScreenModel>(relaxed = true) {
+                every { state } returns stateFlow
             }
-        }
 
-        compose.waitUntil(timeoutMillis = 3_000L) {
-            compose.onAllNodesWithText("Blame!").fetchSemanticsNodes().isNotEmpty()
-        }
-        compose.onNodeWithText("Matches your taste").assertIsDisplayed()
-        compose.onNodeWithText("Blame!").assertIsDisplayed()
+            compose.setContent {
+                MaterialTheme {
+                    Navigator(object : Screen {
+                        override val key = "m5b_home_matches"
 
-        // Disabling transfer invalidates cache and removes transferred-only manga match
-        val epochBefore = rankCache.currentEpoch()
-        val deferredInvalidation = async(start = CoroutineStart.UNDISPATCHED) {
-            withTimeout(3_000L) { rankCache.transferChanges.first() }
-        }
-        readingStore.setTransfer(false)
-        assertNotNull(deferredInvalidation.await())
-        assertTrue(rankCache.currentEpoch() > epochBefore)
-        compose.waitUntil(timeoutMillis = 3_000L) {
-            compose.onAllNodesWithText("Blame!").fetchSemanticsNodes().isEmpty()
-        }
+                        @androidx.compose.runtime.Composable
+                        override fun Content() = MangaMatches(
+                            model = homeModel,
+                            surface = "Home",
+                            candidates = candidates,
+                        )
+                    })
+                }
+            }
 
-        // Direct manga preference surfaces match even while transfer = false
-        readingStore.choose(TasteScope.MANGA, "genre.action", "PREFERRED")
-        compose.waitUntil(timeoutMillis = 3_000L) {
-            compose.onAllNodesWithText("Blame!").fetchSemanticsNodes().isNotEmpty()
-        }
-        compose.onNodeWithText("Blame!").assertIsDisplayed()
+            compose.waitUntil(timeoutMillis = 3_000L) {
+                compose.onAllNodesWithText("Blame!").fetchSemanticsNodes().isNotEmpty()
+            }
+            compose.onNodeWithText("Matches your taste").assertIsDisplayed()
+            compose.onNodeWithText("Blame!").assertIsDisplayed()
 
-        // Deleting all reading data clears choices and removes recommendation rail immediately
-        readingStore.delete(reset = true)
-        compose.waitUntil(timeoutMillis = 3_000L) {
-            compose.onAllNodesWithText("Blame!").fetchSemanticsNodes().isEmpty()
+            // Disabling transfer invalidates cache and removes transferred-only manga match
+            val epochBefore = rankCache.currentEpoch()
+            val deferredInvalidation = async(start = CoroutineStart.UNDISPATCHED) {
+                withTimeout(3_000L) { rankCache.transferChanges.first() }
+            }
+            readingStore.setTransfer(false)
+            assertNotNull(deferredInvalidation.await())
+            assertTrue(rankCache.currentEpoch() > epochBefore)
+            compose.waitUntil(timeoutMillis = 3_000L) {
+                compose.onAllNodesWithText("Blame!").fetchSemanticsNodes().isEmpty()
+            }
+
+            // Direct manga preference surfaces match even while transfer = false
+            readingStore.choose(TasteScope.MANGA, "genre.action", "PREFERRED")
+            compose.waitUntil(timeoutMillis = 3_000L) {
+                compose.onAllNodesWithText("Blame!").fetchSemanticsNodes().isNotEmpty()
+            }
+            compose.onNodeWithText("Blame!").assertIsDisplayed()
+
+            // Deleting all reading data clears choices and removes recommendation rail immediately
+            readingStore.delete(reset = true)
+            compose.waitUntil(timeoutMillis = 3_000L) {
+                compose.onAllNodesWithText("Blame!").fetchSemanticsNodes().isEmpty()
+            }
+            assertTrue(readingStore.events().isEmpty())
         }
-        assertTrue(readingStore.events().isEmpty())
-    }
 
     @Test
     fun `StatsTab manga overview renders 24h follow-ups and ignores exposure-less orphan cohorts`() = runBlocking {
@@ -253,7 +268,8 @@ class UnifiedReadingIntegrationTest {
         }
         compose.onNodeWithText("Explore · separate").assertIsDisplayed()
         compose.onNodeWithText("1 selections from 1 impressions").assertIsDisplayed()
-        compose.onNodeWithText("Within 24 hours of selection · 1 details visits · 1 library adds · 1 reading starts").assertIsDisplayed()
+        compose.onNodeWithText("Within 24 hours of selection · 1 details visits · 1 library adds · 1 reading starts")
+            .assertIsDisplayed()
         assertTrue(compose.onAllNodesWithText("Orphan", substring = true).fetchSemanticsNodes().isEmpty())
     }
 }

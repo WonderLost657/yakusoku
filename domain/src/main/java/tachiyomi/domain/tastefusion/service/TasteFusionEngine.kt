@@ -97,9 +97,11 @@ class TasteFusionEngine(
         val useLegacyFallback = isColdStart &&
             coldStartEvidences.isEmpty() &&
             input.legacyCompatibility != null &&
-            (input.legacyCompatibility.positiveGenreWeights.isNotEmpty() ||
-                input.legacyCompatibility.negativeGenreWeights.isNotEmpty() ||
-                input.legacyCompatibility.preferredFormats.isNotEmpty())
+            (
+                input.legacyCompatibility.positiveGenreWeights.isNotEmpty() ||
+                    input.legacyCompatibility.negativeGenreWeights.isNotEmpty() ||
+                    input.legacyCompatibility.preferredFormats.isNotEmpty()
+                )
 
         // 2. Normalize & deduplicate feature-level evidence
         val normalizedUnits = normalizer.normalizeFeatureUnits(allEvidences, includeSpoilers = input.includeSpoilers)
@@ -189,11 +191,13 @@ class TasteFusionEngine(
         val stats = TasteProfileStats(
             totalFeatureCount = featurePrefs.size,
             positiveFeatureCount = featurePrefs.values.count {
-                it.status == PreferenceStatus.WEAK_POSITIVE || it.status == PreferenceStatus.STRONG_POSITIVE ||
+                it.status == PreferenceStatus.WEAK_POSITIVE ||
+                    it.status == PreferenceStatus.STRONG_POSITIVE ||
                     (it.status == PreferenceStatus.EXPLICIT && it.affinity > 0f)
             },
             negativeFeatureCount = featurePrefs.values.count {
-                it.status == PreferenceStatus.WEAK_NEGATIVE || it.status == PreferenceStatus.STRONG_NEGATIVE ||
+                it.status == PreferenceStatus.WEAK_NEGATIVE ||
+                    it.status == PreferenceStatus.STRONG_NEGATIVE ||
                     (it.status == PreferenceStatus.EXPLICIT && it.affinity < 0f)
             },
             conflictedFeatureCount = featurePrefs.values.count { it.status == PreferenceStatus.CONFLICTED },
@@ -265,8 +269,11 @@ class TasteFusionEngine(
         for ((fid, fp) in profile.featurePreferences) {
             if (fp.dimension == TaxonomyDimension.GENRE) {
                 val key = fp.displayName.lowercase()
-                if (fp.affinity > 0.05f) posGenres[key] = fp.affinity * fp.confidence * 5.0
-                else if (fp.affinity < -0.05f) negGenres[key] = -fp.affinity * fp.confidence * 5.0
+                if (fp.affinity > 0.05f) {
+                    posGenres[key] = fp.affinity * fp.confidence * 5.0
+                } else if (fp.affinity < -0.05f) {
+                    negGenres[key] = -fp.affinity * fp.confidence * 5.0
+                }
             } else if (fp.dimension == TaxonomyDimension.FORMAT_STRUCTURE && fp.affinity > 0.05f) {
                 formats[fp.displayName.lowercase()] = fp.affinity * fp.confidence * 5.0
             }
@@ -493,7 +500,8 @@ class TasteFusionEngine(
                 usedLegacyOnly = true
             }
 
-            // If user previously rejected this inference, require >= 2 genuinely NEW distinct anime before inferring again
+            // If user previously rejected this inference, require >= 2 genuinely NEW distinct anime before inferring
+            // again
             if (rejectionWm != null && distinctAnimeSet.size < 2 && explicit.polarityForFeature(fid) == null) {
                 posMass = 0.0
                 negMass = 0.0
@@ -547,7 +555,8 @@ class TasteFusionEngine(
                 0f
             }
             val temporalDivergence = if (abs(recentAffinity - longTermAffinity) >= 0.30f &&
-                (recentPosMass + recentNegMass) >= 0.5 && (longPosMass + longNegMass) >= 0.5
+                (recentPosMass + recentNegMass) >= 0.5 &&
+                (longPosMass + longNegMass) >= 0.5
             ) {
                 0.20f
             } else {
@@ -728,9 +737,12 @@ class TasteFusionEngine(
             else -> 0.35f
         }
         val qualityFactor = (
-            qualitySummary.meanBehaviouralCompleteness * 0.45f +
-                qualitySummary.meanContentConfidence * 0.35f +
-                qualitySummary.meanAlignmentConfidence * 0.20f
+            qualitySummary.meanBehaviouralCompleteness *
+                0.45f +
+                qualitySummary.meanContentConfidence *
+                0.35f +
+                qualitySummary.meanAlignmentConfidence *
+                0.20f
             ).coerceIn(0.25f, 1.0f)
 
         val contradictionPenalty = (1.0f - 0.55f * contradictionLevel).coerceIn(0.25f, 1.0f)
@@ -791,7 +803,8 @@ class TasteFusionEngine(
             explicitPolarity == ExplicitPreferencePolarity.HARD_EXCLUDED ->
                 "$displayName is explicitly excluded and will not be overridden by inferred behaviour."
             explicitPolarity != null && hasExplicitDisagreement ->
-                "$displayName is explicitly marked ${explicitPolarity.name.lowercase()}, though behavioural signals point the opposite way."
+                "$displayName is explicitly marked ${explicitPolarity.name.lowercase()}, though behavioural signals " +
+                    "point the opposite way."
             explicitPolarity == ExplicitPreferencePolarity.PREFERRED ->
                 "$displayName is explicitly preferred by user setting or feedback."
             explicitPolarity == ExplicitPreferencePolarity.DISLIKED ->
@@ -799,7 +812,8 @@ class TasteFusionEngine(
             rejectionWm != null && distinctAnime.size < 2 ->
                 "Previously inferred preference for $displayName was rejected by the user and remains suppressed."
             status == PreferenceStatus.CONFLICTED ->
-                "Evidence for $displayName is contradictory across ${distinctAnime.size} anime and does not support a single conclusion."
+                "Evidence for $displayName is contradictory across ${distinctAnime.size} anime and does not support " +
+                    "a single conclusion."
             emerging ->
                 "Recent interest in $displayName has strengthened relative to the historical profile."
             usedLegacyOnly ->
@@ -809,7 +823,8 @@ class TasteFusionEngine(
             status == PreferenceStatus.WEAK_POSITIVE ->
                 "Tentative positive interest in $displayName observed across ${distinctAnime.size} anime."
             status == PreferenceStatus.STRONG_NEGATIVE ->
-                "Consistent negative engagement or feedback observed for $displayName across ${distinctAnime.size} anime."
+                "Consistent negative engagement or feedback observed for $displayName across ${distinctAnime.size} " +
+                    "anime."
             status == PreferenceStatus.WEAK_NEGATIVE ->
                 "Conservative negative signal observed for $displayName across ${distinctAnime.size} anime."
             else ->
@@ -824,7 +839,10 @@ class TasteFusionEngine(
 
         val contradictoryObs = buildList {
             if (contradictionLevel >= 0.30f) {
-                add("Both positive and negative signals were observed (contradiction=${"%.2f".format(contradictionLevel)}).")
+                add(
+                    "Both positive and negative signals were observed " +
+                        "(contradiction=${"%.2f".format(contradictionLevel)}).",
+                )
             }
             if (hasExplicitDisagreement) {
                 add("Explicit preference disagrees with inferred behavioural trend.")
@@ -838,13 +856,22 @@ class TasteFusionEngine(
                 add("Scene-level annotation coverage is missing or unavailable.")
             }
             if (rejectionWm != null) {
-                add("User rejected prior inference at ${rejectionWm.rejectedAtUtcMs}; unchanged evidence stays suppressed.")
+                add(
+                    "User rejected prior inference at ${rejectionWm.rejectedAtUtcMs}; unchanged evidence stays " +
+                        "suppressed.",
+                )
             }
         }
 
         return TastePreferenceExplanation(
             featureId = featureId,
-            contentLevel = if (rawUnits.any { it.granularity == EvidenceGranularity.SCENE }) ContentLevel.SCENE else ContentLevel.ANIME,
+            contentLevel =
+            if (rawUnits.any { it.granularity == EvidenceGranularity.SCENE }) {
+                ContentLevel.SCENE
+            } else {
+                ContentLevel
+                    .ANIME
+            },
             summary = summary,
             supportingObservations = supportingObs,
             distinctSupportingAnime = distinctAnime,
@@ -878,9 +905,11 @@ class TasteFusionEngine(
             .flatMap { it.characters }
             .associateBy { it.characterId }
 
-        val allCharIds = (charEvidences.mapNotNull { it.characterId } +
-            explicit.preferredCharacterIds +
-            explicit.dislikedCharacterIds).distinct()
+        val allCharIds = (
+            charEvidences.mapNotNull { it.characterId } +
+                explicit.preferredCharacterIds +
+                explicit.dislikedCharacterIds
+            ).distinct()
 
         val out = linkedMapOf<String, CharacterPreference>()
         for (cid in allCharIds) {
@@ -961,7 +990,13 @@ class TasteFusionEngine(
                 negativeEvidenceMass = neg.toFloat(),
                 contradictionLevel = contradiction,
                 isExplicit = isExplicit,
-                correctionStatus = if (isExpLike || isExpDislike) CorrectionStatus.USER_CORRECTED else CorrectionStatus.NONE,
+                correctionStatus = if (isExpLike ||
+                    isExpDislike
+                ) {
+                    CorrectionStatus.USER_CORRECTED
+                } else {
+                    CorrectionStatus.NONE
+                },
                 latestObservedUtcMs = maxOf(latestTs, if (isExplicit) explicit.updatedAtUtcMs else 0L),
                 relevantEvidenceIds = evs.map { it.evidenceId }.take(8),
                 explanation = TastePreferenceExplanation(
@@ -998,16 +1033,21 @@ class TasteFusionEngine(
                 it.granularity != EvidenceGranularity.FEATURE_COMBINATION
         }
         val byAnime = active.groupBy { it.canonicalAnimeKey }
-        val allKeys = (byAnime.keys +
-            explicit.favoriteAnimeKeys +
-            explicit.notInterestedAnimeKeys +
-            explicit.explicitAnimeRatings.keys +
-            explicit.explicitAnimeReactions.keys).distinct()
+        val allKeys = (
+            byAnime.keys +
+                explicit.favoriteAnimeKeys +
+                explicit.notInterestedAnimeKeys +
+                explicit.explicitAnimeRatings.keys +
+                explicit.explicitAnimeReactions.keys
+            ).distinct()
 
         val out = linkedMapOf<String, AnimePreferenceSummary>()
         for (animeKey in allKeys) {
             val evs = byAnime[animeKey].orEmpty()
-            val animeLevelEvs = evs.filter { it.granularity == EvidenceGranularity.ANIME || it.granularity == EvidenceGranularity.EPISODE }
+            val animeLevelEvs = evs.filter {
+                it.granularity == EvidenceGranularity.ANIME ||
+                    it.granularity == EvidenceGranularity.EPISODE
+            }
             val sceneLevelEvs = evs.filter { it.granularity == EvidenceGranularity.SCENE }
 
             var pos = 0.0
@@ -1045,8 +1085,22 @@ class TasteFusionEngine(
             if (expDisliked && neg < 0.8) neg += 0.95
 
             val aff = if (pos + neg > 0.0) ((pos - neg) / (pos + neg + 1.2)).toFloat().coerceIn(-1f, 1f) else 0f
-            val longAff = if (longPos + longNeg > 0.0) ((longPos - longNeg) / (longPos + longNeg + 1.2)).toFloat().coerceIn(-1f, 1f) else 0f
-            val recAff = if (recentPos + recentNeg > 0.0) ((recentPos - recentNeg) / (recentPos + recentNeg + 1.2)).toFloat().coerceIn(-1f, 1f) else 0f
+            val longAff =
+                if (longPos + longNeg > 0.0) {
+                    ((longPos - longNeg) / (longPos + longNeg + 1.2)).toFloat().coerceIn(
+                        -1f,
+                        1f,
+                    )
+                } else {
+                    0f
+                }
+            val recAff =
+                if (recentPos + recentNeg > 0.0) {
+                    ((recentPos - recentNeg) / (recentPos + recentNeg + 1.2)).toFloat()
+                        .coerceIn(-1f, 1f)
+                } else {
+                    0f
+                }
 
             val hasSceneConflict = (aff > 0.15f && sceneLevelEvs.any { it.direction == EvidenceDirection.NEGATIVE }) ||
                 (aff < -0.15f && sceneLevelEvs.any { it.direction == EvidenceDirection.POSITIVE })
@@ -1146,8 +1200,11 @@ class TasteFusionEngine(
         val qualityCounts = mutableMapOf<String, Int>()
         for (s in clean) {
             val lang = s.selectedLanguage?.lowercase().orEmpty()
-            if (lang.contains("dub") && !lang.contains("sub")) dubCount++
-            else if (lang.contains("sub") || lang.contains("japanese")) subCount++
+            if (lang.contains("dub") && !lang.contains("sub")) {
+                dubCount++
+            } else if (lang.contains("sub") || lang.contains("japanese")) {
+                subCount++
+            }
             s.selectedQuality?.takeIf { it.isNotBlank() }?.let { q ->
                 qualityCounts[q] = (qualityCounts[q] ?: 0) + 1
             }
@@ -1184,10 +1241,15 @@ class TasteFusionEngine(
         if (coldStartAnime.isEmpty()) return emptyList()
         val out = mutableListOf<PreferenceEvidence>()
         for (item in coldStartAnime) {
-            val isNegative = item.isDropped || (item.explicitRatingNormalized != null && item.explicitRatingNormalized <= 0.40)
-            val isPositive = !isNegative && (item.isFavorite || item.isCompleted ||
-                (item.explicitRatingNormalized != null && item.explicitRatingNormalized >= 0.70) ||
-                item.seenEpisodesCount >= 2)
+            val isNegative = item.isDropped ||
+                (item.explicitRatingNormalized != null && item.explicitRatingNormalized <= 0.40)
+            val isPositive = !isNegative &&
+                (
+                    item.isFavorite ||
+                        item.isCompleted ||
+                        (item.explicitRatingNormalized != null && item.explicitRatingNormalized >= 0.70) ||
+                        item.seenEpisodesCount >= 2
+                    )
             if (!isPositive && !isNegative) continue
 
             val dir = if (isNegative) EvidenceDirection.NEGATIVE else EvidenceDirection.POSITIVE
@@ -1215,13 +1277,20 @@ class TasteFusionEngine(
                         canonicalAnimeKey = item.canonicalAnimeKey,
                         contentFeatureId = fid,
                         granularity = EvidenceGranularity.CONTENT_FEATURE,
-                        evidenceType = if (isNegative) PreferenceEvidenceType.NEGATIVE_BEHAVIOURAL else PreferenceEvidenceType.POSITIVE_BEHAVIOURAL,
+                        evidenceType =
+                        if (isNegative) {
+                            PreferenceEvidenceType.NEGATIVE_BEHAVIOURAL
+                        } else {
+                            PreferenceEvidenceType
+                                .POSITIVE_BEHAVIOURAL
+                        },
                         direction = dir,
                         magnitude = mag,
                         confidence = conf,
                         contentAnnotationConfidence = 0.70f,
                         timelineAlignmentConfidence = 1.0f,
-                        behaviouralDataCompleteness = tachiyomi.domain.behavioursense.model.BehaviouralDataCompleteness.LEGACY_ONLY,
+                        behaviouralDataCompleteness =
+                        tachiyomi.domain.behavioursense.model.BehaviouralDataCompleteness.LEGACY_ONLY,
                         firstObservedUtcMs = ts,
                         latestObservedUtcMs = ts,
                         isExplicit = item.isFavorite || item.explicitRatingNormalized != null,

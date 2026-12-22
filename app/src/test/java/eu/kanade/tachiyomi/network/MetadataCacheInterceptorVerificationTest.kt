@@ -120,7 +120,10 @@ class MetadataCacheInterceptorVerificationTest {
         every { mockChain.proceed(authRequest) } returns createResponse(authRequest)
 
         val response = interceptor.intercept(mockChain)
-        assertNull(response.header("Cache-Control"), "Sensitive sync response must not have public cache-control injected")
+        assertNull(
+            response.header("Cache-Control"),
+            "Sensitive sync response must not have public cache-control injected",
+        )
     }
 
     @Test
@@ -141,7 +144,11 @@ class MetadataCacheInterceptorVerificationTest {
         every { mockChain.proceed(request) } returns privateResponse
 
         val response = netInterceptor.intercept(mockChain)
-        assertEquals("private, no-cache", response.header("Cache-Control"), "Private response must never be rewritten to public")
+        assertEquals(
+            "private, no-cache",
+            response.header("Cache-Control"),
+            "Private response must never be rewritten to public",
+        )
     }
 
     @Test
@@ -162,7 +169,11 @@ class MetadataCacheInterceptorVerificationTest {
         every { mockChain.proceed(request) } returns noStoreResponse
 
         val response = netInterceptor.intercept(mockChain)
-        assertEquals("no-store", response.header("Cache-Control"), "no-store response must never be rewritten to public")
+        assertEquals(
+            "no-store",
+            response.header("Cache-Control"),
+            "no-store response must never be rewritten to public",
+        )
     }
 
     @Test

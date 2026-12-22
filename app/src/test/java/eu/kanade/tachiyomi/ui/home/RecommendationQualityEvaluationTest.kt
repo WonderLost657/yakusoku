@@ -22,10 +22,10 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import java.util.Date
 import kotlin.math.ln
 import kotlin.math.pow
 import kotlin.math.sqrt
-import java.util.Date
 
 /**
  * Rigorous Recommendation Quality Evaluation Test Suite for Yakusoku Milestone 24C.
@@ -101,7 +101,12 @@ class RecommendationQualityEvaluationTest {
         return relevantCount.toDouble() / topK.size.toDouble()
     }
 
-    private fun computeRecallAtK(items: List<HomeMediaItem>, profile: UserProfileData, catalog: List<HomeMediaItem>, k: Int = 10): Double {
+    private fun computeRecallAtK(
+        items: List<HomeMediaItem>,
+        profile: UserProfileData,
+        catalog: List<HomeMediaItem>,
+        k: Int = 10,
+    ): Double {
         val topK = items.take(k)
         val eligibleCatalog = catalog.filter { item ->
             !profile.expectedExcludedCandidateIds.contains(item.id) &&
@@ -125,7 +130,12 @@ class RecommendationQualityEvaluationTest {
         return dcg
     }
 
-    private fun computeNDCGAtK(items: List<HomeMediaItem>, profile: UserProfileData, catalog: List<HomeMediaItem>, k: Int = 10): Double {
+    private fun computeNDCGAtK(
+        items: List<HomeMediaItem>,
+        profile: UserProfileData,
+        catalog: List<HomeMediaItem>,
+        k: Int = 10,
+    ): Double {
         val topK = items.take(k)
         val actualGrades = topK.map { getRelevanceGrade(it, profile) }
         val actualDCG = computeDCG(actualGrades, k)
@@ -217,23 +227,47 @@ class RecommendationQualityEvaluationTest {
             limit = 10,
         )
 
-        assertTrue(result.isPersonalized, "Returning user with established history must produce personalized recommendations")
+        assertTrue(
+            result.isPersonalized,
+            "Returning user with established history must produce personalized recommendations",
+        )
         assertEquals(10, result.items.size)
 
         println("Returning User Profile: ${profile.name}")
         println("Library titles: ${profile.library.size}, History events: ${profile.history.size}")
         println("Rank | ID         | Score | Title                          | Evidence-Based Explanation")
-        println("-----+------------+-------+--------------------------------+---------------------------------------------------")
+        println(
+            "-----+------------+-------+----------------------------" +
+                "----+---------------------------------------------------",
+        )
         result.items.forEachIndexed { idx, item ->
             val expl = result.explanations[item.id] ?: item.explanation ?: ""
-            println(String.format("%4d | %-10s | %-5s | %-30s | %s", idx + 1, item.id, item.score ?: "N/A", item.title, expl))
+            println(
+                String.format(
+                    "%4d | %-10s | %-5s | %-30s | %s",
+                    idx + 1,
+                    item.id,
+                    item.score ?: "N/A",
+                    item.title,
+                    expl,
+                ),
+            )
         }
 
         // Must surface target genres in top items
         val topItem = result.items[0]
         val topGenres = topItem.genres.map { it.lowercase() }
-        assertTrue(topGenres.any { it in profile.targetGenres.map { g -> g.lowercase() } }, "Top item must match user's core taste")
-        assertTrue(result.explanations.values.any { it.contains("Matches your") || it.contains("Similar themes") || it.contains("preferences") })
+        assertTrue(
+            topGenres.any { it in profile.targetGenres.map { g -> g.lowercase() } },
+            "Top item must match user's core taste",
+        )
+        assertTrue(
+            result.explanations.values.any {
+                it.contains("Matches your") ||
+                    it.contains("Similar themes") ||
+                    it.contains("preferences")
+            },
+        )
     }
 
     @Test
@@ -259,8 +293,21 @@ class RecommendationQualityEvaluationTest {
         println("-----+------------+-------+------+--------------------------------+---------------------------")
         coldResult.items.forEachIndexed { idx, item ->
             val expl = coldResult.explanations[item.id] ?: item.explanation ?: ""
-            println(String.format("%4d | %-10s | %-5s | %-4s | %-30s | %s", idx + 1, item.id, item.score ?: "N/A", item.year ?: "N/A", item.title, expl))
-            assertTrue(expl == "Top-rated release." || expl == "Popular with anime viewers.", "Explanation must match cold start expectations")
+            println(
+                String.format(
+                    "%4d | %-10s | %-5s | %-4s | %-30s | %s",
+                    idx + 1,
+                    item.id,
+                    item.score ?: "N/A",
+                    item.year ?: "N/A",
+                    item.title,
+                    expl,
+                ),
+            )
+            assertTrue(
+                expl == "Top-rated release." || expl == "Popular with anime viewers.",
+                "Explanation must match cold start expectations",
+            )
         }
 
         // Top cold start items should have high scores (>= 85%) or recent years (>= 2023)
@@ -276,8 +323,19 @@ class RecommendationQualityEvaluationTest {
         println("=================================================================================")
 
         // Step 1: Initial user only watched Shounen / Action
-        val animeAction = RecommendationTestProfiles.createAnime(101L, "Demon Slayer", listOf("Action", "Shounen"), favorite = true)
-        val libInitial = listOf(RecommendationTestProfiles.createLibraryAnime(animeAction, seenCount = 26, totalCount = 26))
+        val animeAction = RecommendationTestProfiles.createAnime(
+            101L,
+            "Demon Slayer",
+            listOf("Action", "Shounen"),
+            favorite = true,
+        )
+        val libInitial = listOf(
+            RecommendationTestProfiles.createLibraryAnime(
+                animeAction,
+                seenCount = 26,
+                totalCount = 26,
+            ),
+        )
         val histInitial = listOf(RecommendationTestProfiles.createHistory(1L, animeAction))
         val mapInitial = mapOf(101L to animeAction)
 
@@ -290,26 +348,44 @@ class RecommendationQualityEvaluationTest {
         )
 
         // Step 2: User shifts taste, bingeing 3 Romance titles
-        val animeRomance1 = RecommendationTestProfiles.createAnime(201L, "Toradora!", listOf("Romance", "Comedy", "School"), favorite = true)
-        val animeRomance2 = RecommendationTestProfiles.createAnime(202L, "Your Lie in April", listOf("Drama", "Romance", "Music"), favorite = true)
-        val animeRomance3 = RecommendationTestProfiles.createAnime(204L, "Kaguya-sama: Love is War", listOf("Comedy", "Romance", "School"), favorite = true)
+        val animeRomance1 = RecommendationTestProfiles.createAnime(
+            201L,
+            "Toradora!",
+            listOf("Romance", "Comedy", "School"),
+            favorite = true,
+        )
+        val animeRomance2 = RecommendationTestProfiles.createAnime(
+            202L,
+            "Your Lie in April",
+            listOf("Drama", "Romance", "Music"),
+            favorite = true,
+        )
+        val animeRomance3 = RecommendationTestProfiles.createAnime(
+            204L,
+            "Kaguya-sama: Love is War",
+            listOf("Comedy", "Romance", "School"),
+            favorite = true,
+        )
 
-        val libAdapted = libInitial + listOf(
-            RecommendationTestProfiles.createLibraryAnime(animeRomance1, seenCount = 25, totalCount = 25),
-            RecommendationTestProfiles.createLibraryAnime(animeRomance2, seenCount = 22, totalCount = 22),
-            RecommendationTestProfiles.createLibraryAnime(animeRomance3, seenCount = 12, totalCount = 12),
-        )
-        val histAdapted = histInitial + listOf(
-            RecommendationTestProfiles.createHistory(2L, animeRomance1),
-            RecommendationTestProfiles.createHistory(3L, animeRomance2),
-            RecommendationTestProfiles.createHistory(4L, animeRomance3),
-            RecommendationTestProfiles.createHistory(5L, animeRomance3), // Rewatch
-        )
-        val mapAdapted = mapInitial + mapOf(
-            201L to animeRomance1,
-            202L to animeRomance2,
-            204L to animeRomance3,
-        )
+        val libAdapted = libInitial +
+            listOf(
+                RecommendationTestProfiles.createLibraryAnime(animeRomance1, seenCount = 25, totalCount = 25),
+                RecommendationTestProfiles.createLibraryAnime(animeRomance2, seenCount = 22, totalCount = 22),
+                RecommendationTestProfiles.createLibraryAnime(animeRomance3, seenCount = 12, totalCount = 12),
+            )
+        val histAdapted = histInitial +
+            listOf(
+                RecommendationTestProfiles.createHistory(2L, animeRomance1),
+                RecommendationTestProfiles.createHistory(3L, animeRomance2),
+                RecommendationTestProfiles.createHistory(4L, animeRomance3),
+                RecommendationTestProfiles.createHistory(5L, animeRomance3), // Rewatch
+            )
+        val mapAdapted = mapInitial +
+            mapOf(
+                201L to animeRomance1,
+                202L to animeRomance2,
+                204L to animeRomance3,
+            )
         val ratingsAdapted = mapOf(201L to 9.5, 202L to 9.0, 204L to 10.0)
 
         val resPhase2 = engine.computeRecommendations(
@@ -336,13 +412,19 @@ class RecommendationQualityEvaluationTest {
     }
 
     @Test
+    @Suppress("ktlint:standard:max-line-length")
     fun `SCENARIO 04 - Completion Scenario prioritizes next seasons and sequel franchises with dedicated explanation`() {
         println("\n=================================================================================")
         println("SCENARIO 04: Completion (Next Season / Sequel) Scenario")
         println("=================================================================================")
 
         // User completed Mob Psycho 100 S1
-        val mobS1 = RecommendationTestProfiles.createAnime(402L, "Mob Psycho 100", listOf("Action", "Comedy", "Supernatural"), favorite = true)
+        val mobS1 = RecommendationTestProfiles.createAnime(
+            402L,
+            "Mob Psycho 100",
+            listOf("Action", "Comedy", "Supernatural"),
+            favorite = true,
+        )
         val libMob = RecommendationTestProfiles.createLibraryAnime(mobS1, seenCount = 12, totalCount = 12)
         val histMob = listOf(RecommendationTestProfiles.createHistory(1L, mobS1))
         val localMap = mapOf(402L to mobS1)
@@ -436,7 +518,10 @@ class RecommendationQualityEvaluationTest {
             dismissedAnimeIds = setOf(testItemToDismiss),
             limit = 10,
         )
-        assertFalse(resDismissed.items.any { it.id == testItemToDismiss }, "Chainsaw Man must be excluded after dismissal")
+        assertFalse(
+            resDismissed.items.any { it.id == testItemToDismiss },
+            "Chainsaw Man must be excluded after dismissal",
+        )
 
         // 3. User clears recommendation feedback
         val resReset = engine.computeRecommendations(
@@ -454,7 +539,11 @@ class RecommendationQualityEvaluationTest {
         println("Chainsaw Man Rank Reset:   #${resetRank + 1}")
 
         assertEquals(initialRank, resetRank, "Rank after clearing feedback must match initial rank exactly")
-        assertEquals(resInitial.items.map { it.id }, resReset.items.map { it.id }, "Candidate ordering must restore completely upon feedback reset")
+        assertEquals(
+            resInitial.items.map { it.id },
+            resReset.items.map { it.id },
+            "Candidate ordering must restore completely upon feedback reset",
+        )
     }
 
     @Test
@@ -508,33 +597,76 @@ class RecommendationQualityEvaluationTest {
         println("=================================================================================")
 
         // Phase 1: Pure Shounen
-        val animeShounen = RecommendationTestProfiles.createAnime(1L, "Naruto", listOf("Action", "Shounen"), favorite = true)
-        val libP1 = listOf(RecommendationTestProfiles.createLibraryAnime(animeShounen, seenCount = 100, totalCount = 220))
+        val animeShounen = RecommendationTestProfiles.createAnime(
+            1L,
+            "Naruto",
+            listOf("Action", "Shounen"),
+            favorite = true,
+        )
+        val libP1 = listOf(
+            RecommendationTestProfiles.createLibraryAnime(
+                animeShounen,
+                seenCount = 100,
+                totalCount = 220,
+            ),
+        )
         val histP1 = listOf(RecommendationTestProfiles.createHistory(1L, animeShounen))
         val mapP1 = mapOf(1L to animeShounen)
 
         val resP1 = engine.computeRecommendations(candidateCatalog, libP1, histP1, mapP1, limit = 5)
 
         // Phase 2: User branches out into Psychological
-        val animePsych = RecommendationTestProfiles.createAnime(2L, "Death Note", listOf("Mystery", "Psychological", "Thriller"), favorite = true)
-        val libP2 = libP1 + listOf(RecommendationTestProfiles.createLibraryAnime(animePsych, seenCount = 37, totalCount = 37))
+        val animePsych = RecommendationTestProfiles.createAnime(
+            2L,
+            "Death Note",
+            listOf("Mystery", "Psychological", "Thriller"),
+            favorite = true,
+        )
+        val libP2 = libP1 +
+            listOf(
+                RecommendationTestProfiles.createLibraryAnime(
+                    animePsych,
+                    seenCount = 37,
+                    totalCount = 37,
+                ),
+            )
         val histP2 = histP1 + listOf(RecommendationTestProfiles.createHistory(2L, animePsych))
         val mapP2 = mapP1 + mapOf(2L to animePsych)
 
         val resP2 = engine.computeRecommendations(candidateCatalog, libP2, histP2, mapP2, limit = 5)
 
         // Phase 3: Mature psychological preference with rewatches
-        val animeSteins = RecommendationTestProfiles.createAnime(3L, "Steins;Gate", listOf("Sci-Fi", "Thriller", "Psychological"), favorite = true)
-        val libP3 = libP2 + listOf(RecommendationTestProfiles.createLibraryAnime(animeSteins, seenCount = 24, totalCount = 24))
-        val histP3 = histP2 + listOf(
-            RecommendationTestProfiles.createHistory(3L, animeSteins),
-            RecommendationTestProfiles.createHistory(4L, animeSteins), // Rewatch
-            RecommendationTestProfiles.createHistory(5L, animePsych),  // Rewatch
+        val animeSteins = RecommendationTestProfiles.createAnime(
+            3L,
+            "Steins;Gate",
+            listOf("Sci-Fi", "Thriller", "Psychological"),
+            favorite = true,
         )
+        val libP3 = libP2 +
+            listOf(
+                RecommendationTestProfiles.createLibraryAnime(
+                    animeSteins,
+                    seenCount = 24,
+                    totalCount = 24,
+                ),
+            )
+        val histP3 = histP2 +
+            listOf(
+                RecommendationTestProfiles.createHistory(3L, animeSteins),
+                RecommendationTestProfiles.createHistory(4L, animeSteins), // Rewatch
+                RecommendationTestProfiles.createHistory(5L, animePsych), // Rewatch
+            )
         val mapP3 = mapP2 + mapOf(3L to animeSteins)
         val ratingsP3 = mapOf(2L to 10.0, 3L to 10.0)
 
-        val resP3 = engine.computeRecommendations(candidateCatalog, libP3, histP3, mapP3, userRatings = ratingsP3, limit = 5)
+        val resP3 = engine.computeRecommendations(
+            candidateCatalog,
+            libP3,
+            histP3,
+            mapP3,
+            userRatings = ratingsP3,
+            limit = 5,
+        )
 
         println("\nPhase 1 Recommendations (Action Only):")
         resP1.items.forEachIndexed { i, it -> println("  ${i + 1}. ${it.title} (${it.genres})") }
@@ -550,12 +682,21 @@ class RecommendationQualityEvaluationTest {
         val p2Titles = resP2.items.map { it.title }
         val p3Titles = resP3.items.map { it.title }
 
-        val psychCandidateInP3 = resP3.items.any { it.genres.any { g -> g.equals("psychological", ignoreCase = true) || g.equals("thriller", ignoreCase = true) } }
+        val psychCandidateInP3 = resP3.items.any {
+            it.genres.any { g ->
+                g.equals(
+                    "psychological",
+                    ignoreCase = true,
+                ) ||
+                    g.equals("thriller", ignoreCase = true)
+            }
+        }
         assertTrue(psychCandidateInP3, "Phase 3 must feature psychological/thriller anime prominently")
         assertFalse(p1Titles == p3Titles, "Recommendations must evolve across long-term phases")
     }
 
     @Test
+    @Suppress("ktlint:standard:max-line-length")
     fun `SCENARIO 09 - Offline Behavior Scenario evaluates recommendations from cached catalog with sub-millisecond execution`() {
         println("\n=================================================================================")
         println("SCENARIO 09: Offline Behavior Scenario")
@@ -591,10 +732,19 @@ class RecommendationQualityEvaluationTest {
         val durationMs = (System.nanoTime() - startNs) / 1_000_000.0
 
         println(String.format("Offline candidate pool size: %d", cachedCandidates.size))
-        println(String.format("Computed %d recommendations in %.3f ms (Pure on-device in-memory)", result.items.size, durationMs))
+        println(
+            String.format(
+                "Computed %d recommendations in %.3f ms (Pure on-device in-memory)",
+                result.items.size,
+                durationMs,
+            ),
+        )
 
         assertTrue(result.items.isNotEmpty(), "Offline cached catalog must yield recommendations")
-        assertTrue(durationMs < 50.0, "On-device recommendation computation must be extremely fast (< 50ms, got $durationMs ms)")
+        assertTrue(
+            durationMs < 50.0,
+            "On-device recommendation computation must be extremely fast (< 50ms, got $durationMs ms)",
+        )
         assertTrue(result.isPersonalized)
     }
 
@@ -658,9 +808,26 @@ class RecommendationQualityEvaluationTest {
             )
         }
 
-        println("\n---------------------------------------------------------------------------------------------------------------")
-        println(String.format("%-15s | %-13s | %-10s | %-10s | %-14s | %-15s | %-10s", "Profile", "Precision@10", "Recall@10", "NDCG@10", "Genre Entropy", "Distinct Genres", "Compliance"))
-        println("---------------------------------------------------------------------------------------------------------------")
+        println(
+            "\n------------------------------------------------------" +
+                "---------------------------------------------------------",
+        )
+        println(
+            String.format(
+                "%-15s | %-13s | %-10s | %-10s | %-14s | %-15s | %-10s",
+                "Profile",
+                "Precision@10",
+                "Recall@10",
+                "NDCG@10",
+                "Genre Entropy",
+                "Distinct Genres",
+                "Compliance",
+            ),
+        )
+        println(
+            "-------------------------------------------------------" +
+                "--------------------------------------------------------",
+        )
 
         val precisions = mutableListOf<Double>()
         val recalls = mutableListOf<Double>()
@@ -690,8 +857,18 @@ class RecommendationQualityEvaluationTest {
             val maxFranchiseOccurrences = franchiseRoots.groupingBy { it }.eachCount().values.maxOrNull() ?: 0
             val complianceStr = if (maxFranchiseOccurrences <= 1) "100% (Pass)" else "FAIL ($maxFranchiseOccurrences)"
 
-            println(String.format("%-15s | %13.4f | %10.4f | %10.4f | %14.4f | %15.4f | %-10s",
-                profile.profileId, p10, r10, ndcg10, entropy, distinctRatio, complianceStr))
+            println(
+                String.format(
+                    "%-15s | %13.4f | %10.4f | %10.4f | %14.4f | %15.4f | %-10s",
+                    profile.profileId,
+                    p10,
+                    r10,
+                    ndcg10,
+                    entropy,
+                    distinctRatio,
+                    complianceStr,
+                ),
+            )
 
             // Assertions for each individual profile
             assertTrue(p10 >= 0.70, "Precision@10 for ${profile.profileId} must be >= 0.70 (got $p10)")
@@ -700,29 +877,56 @@ class RecommendationQualityEvaluationTest {
             assertEquals(1, maxFranchiseOccurrences, "Franchise redundancy must be zero (max 1 per franchise)")
         }
 
-        println("---------------------------------------------------------------------------------------------------------------")
+        println(
+            "-------------------------------------------------------" +
+                "--------------------------------------------------------",
+        )
         val meanP10 = precisions.average()
         val meanR10 = recalls.average()
         val meanNDCG10 = ndcgs.average()
         val meanEntropy = entropies.average()
         val meanDistinctRatio = distinctRatios.average()
-        println(String.format("%-15s | %13.4f | %10.4f | %10.4f | %14.4f | %15.4f | %-10s",
-            "MEAN / OVERALL", meanP10, meanR10, meanNDCG10, meanEntropy, meanDistinctRatio, "100%"))
-        println("---------------------------------------------------------------------------------------------------------------")
+        println(
+            String.format(
+                "%-15s | %13.4f | %10.4f | %10.4f | %14.4f | %15.4f | %-10s",
+                "MEAN / OVERALL",
+                meanP10,
+                meanR10,
+                meanNDCG10,
+                meanEntropy,
+                meanDistinctRatio,
+                "100%",
+            ),
+        )
+        println(
+            "-------------------------------------------------------" +
+                "--------------------------------------------------------",
+        )
 
         // Catalog Coverage
         val eligibleCandidates = candidateCatalog.filter { it.status != null }
         val catalogCoverage = allRecommendedIds.size.toDouble() / eligibleCandidates.size.toDouble()
-        println(String.format("\nCatalog Coverage: %d unique recommended / %d total candidates = %.4f (%.1f%%)",
-            allRecommendedIds.size, eligibleCandidates.size, catalogCoverage, catalogCoverage * 100.0))
-        assertTrue(catalogCoverage >= 0.60, "Catalog coverage across the 4 profiles must be >= 60% (got $catalogCoverage)")
+        println(
+            String.format(
+                "\nCatalog Coverage: %d unique recommended / %d total candidates = %.4f (%.1f%%)",
+                allRecommendedIds.size,
+                eligibleCandidates.size,
+                catalogCoverage,
+                catalogCoverage * 100.0,
+            ),
+        )
+        assertTrue(
+            catalogCoverage >= 0.60,
+            "Catalog coverage across the 4 profiles must be >= 60% (got $catalogCoverage)",
+        )
 
         // Completed & Dismissed Exclusion Rates
         for (profile in profiles) {
             val res = results.getValue(profile)
             val tasteProfile = engine.buildTasteProfile(profile.library, profile.history, profile.localAnimeById)
 
-            val completedInResult = res.items.count { tasteProfile.completedTitles.contains(engine.normalizeTitle(it.title)) }
+            val completedInResult =
+                res.items.count { tasteProfile.completedTitles.contains(engine.normalizeTitle(it.title)) }
             val dismissedInResult = res.items.count { engine.isItemDismissed(it, profile.dismissedTokens) }
 
             assertEquals(0, completedInResult, "Completed titles must have 0% inclusion (100% exclusion rate)")
@@ -733,6 +937,7 @@ class RecommendationQualityEvaluationTest {
     }
 
     @Test
+    @Suppress("ktlint:standard:max-line-length")
     fun `FORMAL METRICS - Personalization Divergence across distinct profiles demonstrates orthogonal recommendations`() {
         println("\n=================================================================================")
         println("PERSONALIZATION DIVERGENCE (Jaccard Similarity Matrix)")
@@ -751,22 +956,43 @@ class RecommendationQualityEvaluationTest {
             ).items.map { it.id }
         }
 
-        println(String.format("%-25s | %-10s | %-10s | %-10s | %-10s", "Jaccard Similarity", "Profile A", "Profile B", "Profile C", "Profile D"))
+        println(
+            String.format(
+                "%-25s | %-10s | %-10s | %-10s | %-10s",
+                "Jaccard Similarity",
+                "Profile A",
+                "Profile B",
+                "Profile C",
+                "Profile D",
+            ),
+        )
         println("--------------------------+------------+------------+------------+-----------")
 
         for (p1 in profiles) {
             val row = mutableListOf<String>()
             for (p2 in profiles) {
-                val jaccard = computeJaccard(recIdsByProfile.getValue(p1.profileId), recIdsByProfile.getValue(p2.profileId))
+                val jaccard = computeJaccard(
+                    recIdsByProfile.getValue(p1.profileId),
+                    recIdsByProfile.getValue(p2.profileId),
+                )
                 row.add(String.format("%10.4f", jaccard))
             }
             println(String.format("%-25s | %s", p1.name.take(25), row.joinToString(" | ")))
         }
 
         // Validate divergence between orthogonal tastes
-        val jaccardAB = computeJaccard(recIdsByProfile.getValue("profile_a_shounen"), recIdsByProfile.getValue("profile_b_romance"))
-        val jaccardBC = computeJaccard(recIdsByProfile.getValue("profile_b_romance"), recIdsByProfile.getValue("profile_c_psychological"))
-        val jaccardAC = computeJaccard(recIdsByProfile.getValue("profile_a_shounen"), recIdsByProfile.getValue("profile_c_psychological"))
+        val jaccardAB = computeJaccard(
+            recIdsByProfile.getValue("profile_a_shounen"),
+            recIdsByProfile.getValue("profile_b_romance"),
+        )
+        val jaccardBC = computeJaccard(
+            recIdsByProfile.getValue("profile_b_romance"),
+            recIdsByProfile.getValue("profile_c_psychological"),
+        )
+        val jaccardAC = computeJaccard(
+            recIdsByProfile.getValue("profile_a_shounen"),
+            recIdsByProfile.getValue("profile_c_psychological"),
+        )
 
         println("\nKey Orthogonal Divergence Pairs:")
         println(String.format("  Profile A (Action) vs Profile B (Romance):        Jaccard = %.4f", jaccardAB))
@@ -825,7 +1051,10 @@ class RecommendationQualityEvaluationTest {
         println(String.format("Jaccard Stability:   %.4f", jaccardStability))
         println(String.format("Spearman Rank Rho:   %.4f", spearmanRho))
 
-        assertTrue(overlapCount >= 8, "Top-10 list must retain at least 8/10 items after minor history increment (got $overlapCount)")
+        assertTrue(
+            overlapCount >= 8,
+            "Top-10 list must retain at least 8/10 items after minor history increment (got $overlapCount)",
+        )
         assertTrue(jaccardStability >= 0.80, "Jaccard stability must be >= 0.80 (got $jaccardStability)")
         assertTrue(spearmanRho >= 0.85, "Spearman rank correlation must be >= 0.85 (got $spearmanRho)")
     }
@@ -869,10 +1098,25 @@ class RecommendationQualityEvaluationTest {
         val profiles = RecommendationTestProfiles.getAllProfiles()
 
         println("\nPerformance Comparison Table:")
-        println("----------------------------------------------------------------------------------------------------------------------------------------")
-        println(String.format("%-15s | %-20s | %-20s | %-20s | %-20s | %-20s",
-            "Profile", "Personalized P@10", "ColdStart P@10", "Popularity P@10", "Personalized NDCG", "ColdStart NDCG"))
-        println("----------------------------------------------------------------------------------------------------------------------------------------")
+        println(
+            "--------------------------------------------------------------------" +
+                "--------------------------------------------------------------------",
+        )
+        println(
+            String.format(
+                "%-15s | %-20s | %-20s | %-20s | %-20s | %-20s",
+                "Profile",
+                "Personalized P@10",
+                "ColdStart P@10",
+                "Popularity P@10",
+                "Personalized NDCG",
+                "ColdStart NDCG",
+            ),
+        )
+        println(
+            "--------------------------------------------------------------------" +
+                "--------------------------------------------------------------------",
+        )
 
         for (profile in profiles) {
             val personalizedResult = engine.computeRecommendations(
@@ -892,20 +1136,39 @@ class RecommendationQualityEvaluationTest {
             val pNDCG = computeNDCGAtK(personalizedResult.items, profile, candidateCatalog, 10)
             val cNDCG = computeNDCGAtK(coldStartResult.items, profile, candidateCatalog, 10)
 
-            println(String.format("%-15s | %20.4f | %20.4f | %20.4f | %20.4f | %20.4f",
-                profile.profileId, pP10, cP10, popP10, pNDCG, cNDCG))
+            println(
+                String.format(
+                    "%-15s | %20.4f | %20.4f | %20.4f | %20.4f | %20.4f",
+                    profile.profileId,
+                    pP10,
+                    cP10,
+                    popP10,
+                    pNDCG,
+                    cNDCG,
+                ),
+            )
 
             // Jaccard overlap between personalized and baselines
             val persIds = personalizedResult.items.map { it.id }
             val jaccardWithCold = computeJaccard(persIds, coldStartIds)
             val jaccardWithPop = computeJaccard(persIds, popularityIds)
 
-            // For strongly specialized profiles (e.g. Profile B Romance), personalized P@10 must substantially beat cold-start
+            // For strongly specialized profiles (e.g. Profile B Romance), personalized P@10 must substantially beat
+            // cold-start
             if (profile.profileId == "profile_b_romance" || profile.profileId == "profile_c_psychological") {
-                assertTrue(pP10 > cP10, "Personalized P@10 must outperform cold-start baseline for ${profile.profileId}")
-                assertTrue(pNDCG > cNDCG, "Personalized NDCG@10 must outperform cold-start baseline for ${profile.profileId}")
+                assertTrue(
+                    pP10 > cP10,
+                    "Personalized P@10 must outperform cold-start baseline for ${profile.profileId}",
+                )
+                assertTrue(
+                    pNDCG > cNDCG,
+                    "Personalized NDCG@10 must outperform cold-start baseline for ${profile.profileId}",
+                )
             }
         }
-        println("----------------------------------------------------------------------------------------------------------------------------------------")
+        println(
+            "--------------------------------------------------------------------" +
+                "--------------------------------------------------------------------",
+        )
     }
 }

@@ -67,7 +67,9 @@ object SettingsReaderScreen : SearchableSettings {
                         title = stringResource(MR.strings.pref_page_transitions),
                     ),
                     Preference.PreferenceItem.InfoPreference(
-                        title = "Global defaults apply to all manga unless overridden per series inside the reader. Color filter and brightness controls live inside the reader settings sheet.",
+                        title =
+                        "Global defaults apply to all manga unless overridden per series inside the reader. " +
+                            "Color filter and brightness controls live inside the reader settings sheet.",
                     ),
                 ),
             ),

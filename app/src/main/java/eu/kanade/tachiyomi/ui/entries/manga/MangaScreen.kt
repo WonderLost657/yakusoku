@@ -1,9 +1,5 @@
 package eu.kanade.tachiyomi.ui.entries.manga
 
-import uy.kohesive.injekt.api.get
-import eu.kanade.tachiyomi.data.reading.ReadingStore
-import tachiyomi.domain.behavioursense.model.ReadingKind
-
 import android.content.Context
 import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -44,8 +40,8 @@ import eu.kanade.presentation.entries.manga.components.ScanlatorFilterDialog
 import eu.kanade.presentation.util.AssistContentScreen
 import eu.kanade.presentation.util.Screen
 import eu.kanade.presentation.util.isTabletUi
+import eu.kanade.tachiyomi.data.reading.ReadingStore
 import eu.kanade.tachiyomi.metadata.anilist.getAnilistId
-import eu.kanade.tachiyomi.ui.discovery.manga.MangaCatalogRepository
 import eu.kanade.tachiyomi.source.MangaSource
 import eu.kanade.tachiyomi.source.manga.isLocalOrStub
 import eu.kanade.tachiyomi.source.online.HttpSource
@@ -55,6 +51,7 @@ import eu.kanade.tachiyomi.ui.browse.manga.migration.search.MigrateMangaSearchSc
 import eu.kanade.tachiyomi.ui.browse.manga.source.browse.BrowseMangaSourceScreen
 import eu.kanade.tachiyomi.ui.browse.manga.source.globalsearch.GlobalMangaSearchScreen
 import eu.kanade.tachiyomi.ui.category.CategoriesTab
+import eu.kanade.tachiyomi.ui.discovery.manga.MangaCatalogRepository
 import eu.kanade.tachiyomi.ui.entries.manga.track.MangaTrackInfoDialogHomeScreen
 import eu.kanade.tachiyomi.ui.home.HomeScreen
 import eu.kanade.tachiyomi.ui.library.manga.MangaLibraryTab
@@ -67,10 +64,12 @@ import logcat.LogPriority
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.util.lang.withIOContext
 import tachiyomi.core.common.util.system.logcat
+import tachiyomi.domain.behavioursense.model.ReadingKind
 import tachiyomi.domain.entries.manga.model.Manga
 import tachiyomi.domain.items.chapter.model.Chapter
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.screens.LoadingScreen
+import uy.kohesive.injekt.api.get
 
 class MangaScreen(
     private val mangaId: Long,
@@ -113,7 +112,9 @@ class MangaScreen(
         val visit = androidx.compose.runtime.saveable.rememberSaveable { java.util.UUID.randomUUID().toString() }
         LaunchedEffect(visit) {
             kotlinx.coroutines.delay(600)
-            if (navigator.lastItem == this@MangaScreen && lifecycleOwner.lifecycle.currentState == androidx.lifecycle.Lifecycle.State.RESUMED) {
+            if (navigator.lastItem == this@MangaScreen &&
+                lifecycleOwner.lifecycle.currentState == androidx.lifecycle.Lifecycle.State.RESUMED
+            ) {
                 uy.kohesive.injekt.Injekt.get<ReadingStore>().recordWork(successState.manga, ReadingKind.DETAILS, visit)
             }
         }

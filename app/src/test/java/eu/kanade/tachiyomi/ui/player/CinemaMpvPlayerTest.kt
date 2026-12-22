@@ -80,7 +80,9 @@ class CinemaMpvPlayerTest {
     @Test
     fun `M10F-03 accurate seek delta formatting matches stitch hud pattern`() {
         val gestureForward = Pair(120, 10)
-        val forwardDelta = "${if (gestureForward.second >= 0) "+" else "-"}${Utils.prettyTime(abs(gestureForward.second))}"
+        val forwardDelta = "${if (gestureForward.second >= 0) "+" else "-"}${Utils.prettyTime(
+            abs(gestureForward.second),
+        )}"
         val forwardTarget = Utils.prettyTime(gestureForward.first + gestureForward.second)
         assertEquals("+00:10", forwardDelta)
         assertEquals("02:10", forwardTarget)

@@ -39,8 +39,12 @@ class PersonalBaselineEstimator(
             .mapNotNull { ev ->
                 val p = ev.payload as? YtieEventPayload.DetailsVisit ?: return@mapNotNull null
                 // Exclude likely AFK/inactivity dwells (>10 min with zero secondary interaction and no playback)
-                val interacted = p.synopsisExpanded || p.episodeListInteracted || p.relatedSelected ||
-                    p.sourceChanged || p.libraryChanged || p.convertedToPlayback
+                val interacted = p.synopsisExpanded ||
+                    p.episodeListInteracted ||
+                    p.relatedSelected ||
+                    p.sourceChanged ||
+                    p.libraryChanged ||
+                    p.convertedToPlayback
                 if (p.dwellActiveMs <= 0L || (p.dwellActiveMs > INACTIVITY_DWELL_CUTOFF_MS && !interacted)) {
                     null
                 } else {
@@ -93,7 +97,11 @@ class PersonalBaselineEstimator(
             }
 
         val revisitIntervals = allEvents
-            .filter { !it.isImported && it.eventType == YtieEventType.DETAILS_VISIT_START && it.canonicalAnimeKey != null }
+            .filter {
+                !it.isImported &&
+                    it.eventType == YtieEventType.DETAILS_VISIT_START &&
+                    it.canonicalAnimeKey != null
+            }
             .groupBy { it.canonicalAnimeKey!! }
             .values
             .flatMap { visits ->
@@ -122,15 +130,23 @@ class PersonalBaselineEstimator(
         val resumptionRates = allTimelines
             .filter { !it.isImported && it.sessionCount > 0 }
             .map { tl ->
-                if (tl.sessionCount > 1 && !tl.completed) 1.0 else if (tl.sessionCount > 1) 0.5 else 0.0
+                if (tl.sessionCount > 1 && !tl.completed) {
+                    1.0
+                } else if (tl.sessionCount > 1) {
+                    0.5
+                } else {
+                    0.0
+                }
             }
 
         val formatBaselines = buildFormatBaselines(cleanSessions, allTimelines, contentProfiles)
         val sampleAnimeCount = animeFeatures.size
         val sampleSessionCount = cleanSessions.size
         val overallConf = (
-            (sampleAnimeCount.toDouble() / (sampleAnimeCount + COLD_START_PRIOR_WEIGHT)) * 0.5 +
-                (sampleSessionCount.toDouble() / (sampleSessionCount + COLD_START_SESSION_WEIGHT)) * 0.5
+            (sampleAnimeCount.toDouble() / (sampleAnimeCount + COLD_START_PRIOR_WEIGHT)) *
+                0.5 +
+                (sampleSessionCount.toDouble() / (sampleSessionCount + COLD_START_SESSION_WEIGHT)) *
+                0.5
             ).toFloat().coerceIn(0.05f, 0.95f)
 
         return PersonalBehaviouralBaseline(
@@ -142,9 +158,27 @@ class PersonalBaselineEstimator(
             searchRecurrenceSessions = summarize(searchRecurrenceSamples, 1.0, 1.0, 2.0, 3.0),
             searchToPlaybackConversionRate = summarize(conversionSamples, 0.35, 0.15, 0.60, 0.85),
             episodeCompletionRatio = summarize(completionRatios, 0.85, 0.60, 0.95, 1.0),
-            watchSessionDurationMs = summarize(watchSessionDurations, DEFAULT_WATCH_SESSION_MS, 600_000.0, 1_500_000.0, 2_700_000.0),
-            interEpisodeIntervalMs = summarize(interEpisodeIntervals, DEFAULT_INTER_EPISODE_MS, 1_800_000.0, 3 * 86_400_000.0, 7 * 86_400_000.0),
-            revisitIntervalMs = summarize(revisitIntervals, 86_400_000.0, 3_600_000.0, 7 * 86_400_000.0, 21 * 86_400_000.0),
+            watchSessionDurationMs = summarize(
+                watchSessionDurations,
+                DEFAULT_WATCH_SESSION_MS,
+                600_000.0,
+                1_500_000.0,
+                2_700_000.0,
+            ),
+            interEpisodeIntervalMs = summarize(
+                interEpisodeIntervals,
+                DEFAULT_INTER_EPISODE_MS,
+                1_800_000.0,
+                3 * 86_400_000.0,
+                7 * 86_400_000.0,
+            ),
+            revisitIntervalMs = summarize(
+                revisitIntervals,
+                86_400_000.0,
+                3_600_000.0,
+                7 * 86_400_000.0,
+                21 * 86_400_000.0,
+            ),
             forwardSeekCountPerSession = summarize(forwardSeekCounts, 1.0, 0.0, 2.0, 4.0),
             backwardSeekCountPerSession = summarize(backwardSeekCounts, 0.5, 0.0, 1.0, 3.0),
             pauseDurationMs = summarize(pauseDurations, 15_000.0, 4_000.0, 45_000.0, 120_000.0),
@@ -173,8 +207,10 @@ class PersonalBaselineEstimator(
             for (fmt in formats) {
                 val fmtSessions = sessionsByFormat[fmt].orEmpty()
                 val fmtTimelines = timelinesByFormat[fmt].orEmpty()
-                val distinctAnime = (fmtSessions.mapNotNull { it.canonicalAnimeKey } +
-                    fmtTimelines.mapNotNull { it.canonicalAnimeKey }).distinct().size
+                val distinctAnime = (
+                    fmtSessions.mapNotNull { it.canonicalAnimeKey } +
+                        fmtTimelines.mapNotNull { it.canonicalAnimeKey }
+                    ).distinct().size
                 if (distinctAnime < 2) continue
 
                 val defaultDur = when (fmt) {
@@ -198,8 +234,20 @@ class PersonalBaselineEstimator(
                         format = fmt,
                         sampleAnimeCount = distinctAnime,
                         episodeCompletionRatio = summarize(comp, 0.85, 0.60, 0.95, 1.0),
-                        watchSessionDurationMs = summarize(dur, defaultDur, defaultDur * 0.5, defaultDur * 1.25, defaultDur * 2.0),
-                        interEpisodeIntervalMs = summarize(inter, DEFAULT_INTER_EPISODE_MS, 1_800_000.0, 3 * 86_400_000.0, 7 * 86_400_000.0),
+                        watchSessionDurationMs = summarize(
+                            dur,
+                            defaultDur,
+                            defaultDur * 0.5,
+                            defaultDur * 1.25,
+                            defaultDur * 2.0,
+                        ),
+                        interEpisodeIntervalMs = summarize(
+                            inter,
+                            DEFAULT_INTER_EPISODE_MS,
+                            1_800_000.0,
+                            3 * 86_400_000.0,
+                            7 * 86_400_000.0,
+                        ),
                     ),
                 )
             }

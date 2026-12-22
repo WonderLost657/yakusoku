@@ -75,7 +75,9 @@ class SceneAnnotationIngestor(
                     isSpoilerSensitive = input.isSpoilerSensitive || tax.isSpoilerSensitive,
                 )
             }
-            val sceneId = "scene:${YtieContentRef.sha256("$episodeKey|$referenceEditionKey|${input.startPositionMs}|${input.endPositionMs}").take(20)}"
+            val sceneId = "scene:${YtieContentRef.sha256(
+                "$episodeKey|$referenceEditionKey|${input.startPositionMs}|${input.endPositionMs}",
+            ).take(20)}"
             SceneContentAnnotation(
                 sceneId = sceneId,
                 canonicalAnimeKey = canonicalAnimeKey,
@@ -183,8 +185,16 @@ class SceneAnnotationIngestor(
         evidenceRef: String,
         refreshedAtUtcMs: Long,
     ): Triple<SceneType, List<ContentFeatureObservation>, Float> {
-        val isOpEd = styles.any { it.contains("op") || it.contains("opening") || it.contains("ed") || it.contains("ending") || it.contains("lyric") } ||
-            textLower.contains("previously on") || textLower.contains("next episode preview")
+        val isOpEd =
+            styles.any {
+                it.contains("op") ||
+                    it.contains("opening") ||
+                    it.contains("ed") ||
+                    it.contains("ending") ||
+                    it.contains("lyric")
+            } ||
+                textLower.contains("previously on") ||
+                textLower.contains("next episode preview")
         if (isOpEd) {
             return Triple(
                 SceneType.OPENING_ENDING_RECAP,
@@ -222,7 +232,14 @@ class SceneAnnotationIngestor(
 
         val primaryType = hits.first().first
         val features = hits.mapNotNull { (_, fid) ->
-            obs(fid, relevance = 0.62f, confidence = 0.55f, sourceId = sourceId, evidenceRef = evidenceRef, refreshedAtUtcMs = refreshedAtUtcMs)
+            obs(
+                fid,
+                relevance = 0.62f,
+                confidence = 0.55f,
+                sourceId = sourceId,
+                evidenceRef = evidenceRef,
+                refreshedAtUtcMs = refreshedAtUtcMs,
+            )
         }
         return Triple(primaryType, features, 0.55f)
     }
@@ -321,11 +338,15 @@ class SceneAnnotationIngestor(
 
     companion object {
         const val DEFAULT_SCENE_WINDOW_MS = 90_000L
-        private val TIMECODE_REGEX = Regex("""(\d{1,2}:?\d{2}:\d{2}[.,]\d{2,3})\s*-->\s*(\d{1,2}:?\d{2}:\d{2}[.,]\d{2,3})""")
+        private val TIMECODE_REGEX =
+            Regex("""(\d{1,2}:?\d{2}:\d{2}[.,]\d{2,3})\s*-->\s*(\d{1,2}:?\d{2}:\d{2}[.,]\d{2,3})""")
 
-        private val NEGOTIATION_WORDS = listOf("deal", "terms", "condition", "treaty", "offer", "bargain", "compromise", "alliance", "negotiate")
-        private val CONFRONTATION_WORDS = listOf("bluff", "trap", "outsmart", "checkmate", "confess", "liar", "culprit", "see through")
-        private val RECONCILIATION_WORDS = listOf("forgive", "sorry", "thank you", "apologize", "understand now", "missed you")
+        private val NEGOTIATION_WORDS =
+            listOf("deal", "terms", "condition", "treaty", "offer", "bargain", "compromise", "alliance", "negotiate")
+        private val CONFRONTATION_WORDS =
+            listOf("bluff", "trap", "outsmart", "checkmate", "confess", "liar", "culprit", "see through")
+        private val RECONCILIATION_WORDS =
+            listOf("forgive", "sorry", "thank you", "apologize", "understand now", "missed you")
         private val COMEDY_WORDS = listOf("haha", "idiot", "seriously?!", "what the heck", "no way!", "kidding")
         private val ACTION_WORDS = listOf("attack", "dodge", "strike", "blade", "blast", "shield", "defend", "run!")
     }

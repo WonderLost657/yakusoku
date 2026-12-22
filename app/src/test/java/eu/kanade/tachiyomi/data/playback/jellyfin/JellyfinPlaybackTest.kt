@@ -296,7 +296,13 @@ class JellyfinPlaybackTest {
         val episodes = listOf(
             JellyfinItemDto(id = "ep-1", name = "Ep 1", indexNumber = 1, parentIndexNumber = 1),
             JellyfinItemDto(id = "ep-2", name = "Ep 2", indexNumber = 2, parentIndexNumber = 1),
-            JellyfinItemDto(id = "ep-13-5", name = "Ep 13.5 Recap", indexNumber = 13, indexNumberEnd = 14, parentIndexNumber = 1),
+            JellyfinItemDto(
+                id = "ep-13-5",
+                name = "Ep 13.5 Recap",
+                indexNumber = 13,
+                indexNumberEnd = 14,
+                parentIndexNumber = 1,
+            ),
         )
 
         val matched1 = JellyfinIdentityMatcher.matchEpisode(createEpisode(1.0), episodes)

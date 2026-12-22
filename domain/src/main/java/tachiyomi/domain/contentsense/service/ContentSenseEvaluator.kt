@@ -371,8 +371,14 @@ object ContentSenseEvaluator {
             append("Deterministic structured-tag + context-aware rule extraction avoids unsupported inferences ")
             append("(negation trap avoidance ${(detEval.negatedTrapAvoidanceRate * 100).toInt()}%, ")
             append("F1=${"%.3f".format(detEval.f1)}) with 0 B APK bloat and sub-millisecond offline latency, ")
-            append("whereas a small in-app linear head without a large pretrained encoder (F1=${"%.3f".format(linearEval.f1)}) ")
-            append("or adding LiteRT/ONNX native runtimes (~8-25 MB APK increase) is not justified without a verified corpus.")
+            append(
+                "whereas a small in-app linear head without a large pretrained encoder (F1=${"%.3f".format(
+                    linearEval.f1,
+                )}) ",
+            )
+            append(
+                "or adding LiteRT/ONNX native runtimes (~8-25 MB APK increase) is not justified without a verified corpus.",
+            )
         }
 
         return ContentSenseFeasibilityReport(

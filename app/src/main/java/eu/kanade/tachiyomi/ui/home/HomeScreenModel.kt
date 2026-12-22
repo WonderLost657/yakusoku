@@ -16,34 +16,36 @@
 
 package eu.kanade.tachiyomi.ui.home
 
-import eu.kanade.domain.feedback.*
 import android.content.Context
+import android.os.SystemClock
 import androidx.compose.runtime.Immutable
 import cafe.adriel.voyager.core.model.StateScreenModel
 import cafe.adriel.voyager.core.model.screenModelScope
 import cafe.adriel.voyager.navigator.Navigator
 import eu.kanade.domain.entries.anime.interactor.UpdateAnime
 import eu.kanade.domain.entries.anime.model.toDomainAnime
+import eu.kanade.domain.feedback.FeedbackRepository
+import eu.kanade.domain.feedback.FeedbackTarget
+import eu.kanade.domain.feedback.Reaction
+import eu.kanade.domain.feedback.recommendationChanges
+import eu.kanade.domain.recommendation.service.RecommendationPreferences
 import eu.kanade.tachiyomi.animesource.model.SAnime
-import tachiyomi.source.local.entries.anime.LocalAnimeSource
+import eu.kanade.tachiyomi.data.prefetch.PrefetchManager
 import eu.kanade.tachiyomi.metadata.anilist.AnilistMedia
 import eu.kanade.tachiyomi.metadata.anilist.AnilistMetadataService
 import eu.kanade.tachiyomi.metadata.anilist.withAnilistId
-import tachiyomi.domain.entries.anime.model.AnimeUpdate
-import tachiyomi.domain.entries.anime.model.getAnilistId
-import tachiyomi.domain.entries.anime.model.withAnilistId
-import eu.kanade.tachiyomi.data.prefetch.PrefetchManager
 import eu.kanade.tachiyomi.ui.discovery.CandidateCatalogRepository
 import eu.kanade.tachiyomi.ui.entries.anime.AnimeScreen
 import eu.kanade.tachiyomi.ui.player.PlayerActivity
 import eu.kanade.tachiyomi.ui.search.SearchTab
-import kotlinx.coroutines.ensureActive
+import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.drop
@@ -54,21 +56,22 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import logcat.LogPriority
+import tachiyomi.core.common.util.lang.withUIContext
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.entries.anime.interactor.GetLibraryAnime
 import tachiyomi.domain.entries.anime.interactor.NetworkToLocalAnime
 import tachiyomi.domain.entries.anime.model.Anime
+import tachiyomi.domain.entries.anime.model.AnimeUpdate
+import tachiyomi.domain.entries.anime.model.getAnilistId
+import tachiyomi.domain.entries.anime.model.withAnilistId
 import tachiyomi.domain.history.anime.interactor.GetAnimeHistory
+import tachiyomi.domain.history.anime.interactor.GetNextEpisodes
 import tachiyomi.domain.history.anime.model.AnimeHistoryWithRelations
 import tachiyomi.domain.items.episode.interactor.GetEpisode
 import tachiyomi.domain.library.anime.LibraryAnime
 import tachiyomi.domain.source.anime.service.AnimeSourceManager
-import eu.kanade.domain.recommendation.service.RecommendationPreferences
-import android.os.SystemClock
-import tachiyomi.core.common.util.lang.withUIContext
-import tachiyomi.domain.history.anime.interactor.GetNextEpisodes
 import tachiyomi.i18n.MR
-import eu.kanade.tachiyomi.util.system.toast
+import tachiyomi.source.local.entries.anime.LocalAnimeSource
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 
@@ -168,18 +171,24 @@ class HomeScreenModel(
             computeDispatcher = defaultDispatcher,
         )
     }
+
     @Volatile
     private var lastRecommendationAlgoVersion: String? = null
+
     @Volatile
     private var lastRecommendationProfileRevision: Long? = null
+
     @Volatile
     private var lastRecommendationContextName: String? = null
+
     @Volatile
     private var lastRecommendationIsPersonalized: Boolean? = null
     private var currentHistory: List<AnimeHistoryWithRelations> = emptyList()
     private var loadDataJob: Job? = null
+
     @Volatile
     private var lastPlaybackLaunchTime: Long = 0L
+
     @Volatile
     private var lastPlaybackEpisodeId: Long = 0L
 
@@ -197,7 +206,11 @@ class HomeScreenModel(
         loadData()
         observeContinueWatching()
         observeDismissals()
-        feedbackRepository?.let { repo -> modelScope.launch { repo.state.recommendationChanges(repo.deviceId).collectLatest { refreshRecommendations() } } }
+        feedbackRepository?.let { repo ->
+            modelScope.launch {
+                repo.state.recommendationChanges(repo.deviceId).collectLatest { refreshRecommendations() }
+            }
+        }
         tasteRankCoordinator?.let { coordinator ->
             modelScope.launch { coordinator.transferChanges.collectLatest { refreshRecommendations() } }
         }
@@ -260,7 +273,9 @@ class HomeScreenModel(
                     withContext(ioDispatcher) {
                         runCatching {
                             val popularList = onlineSource.getPopularAnime(1).animes
-                            val latestList = runCatching { onlineSource.getLatestUpdates(1).animes }.getOrDefault(emptyList())
+                            val latestList = runCatching {
+                                onlineSource.getLatestUpdates(1).animes
+                            }.getOrDefault(emptyList())
                             AnimeHomeFeed(
                                 featured = popularList.firstOrNull(),
                                 spotlight = popularList.take(6),
@@ -270,15 +285,18 @@ class HomeScreenModel(
                             )
                         }.getOrNull()
                     }
-                } else null
+                } else {
+                    null
+                }
 
-                val hasOnlineContent = onlineFeed != null && (
-                    onlineFeed.spotlight.isNotEmpty() ||
-                        onlineFeed.trending.isNotEmpty() ||
-                        onlineFeed.popular.isNotEmpty() ||
-                        onlineFeed.topAiring.isNotEmpty() ||
-                        onlineFeed.featured != null
-                )
+                val hasOnlineContent = onlineFeed != null &&
+                    (
+                        onlineFeed.spotlight.isNotEmpty() ||
+                            onlineFeed.trending.isNotEmpty() ||
+                            onlineFeed.popular.isNotEmpty() ||
+                            onlineFeed.topAiring.isNotEmpty() ||
+                            onlineFeed.featured != null
+                        )
 
                 if (hasOnlineContent) {
                     val spotlightList = onlineFeed!!.spotlight.map { it.toHomeMediaItem() }
@@ -349,7 +367,8 @@ class HomeScreenModel(
 
                     cachedCandidates = allCatalogCandidates
                     cachedLibrary = libraryList
-                    cachedLocalAnimeMap = if (cachedLocalAnimeMap.isEmpty()) localAnimeMap else (cachedLocalAnimeMap + localAnimeMap)
+                    cachedLocalAnimeMap =
+                        if (cachedLocalAnimeMap.isEmpty()) localAnimeMap else (cachedLocalAnimeMap + localAnimeMap)
                     cachedFallbackPool = popularList
 
                     // Emit parsed Home feed immediately for fast first-frame rendering
@@ -483,7 +502,8 @@ class HomeScreenModel(
                 }
                 if (libraryList.isNotEmpty() || cachedLibrary.isEmpty()) {
                     cachedLibrary = libraryList
-                    cachedLocalAnimeMap = if (cachedLocalAnimeMap.isEmpty()) localAnimeMap else (cachedLocalAnimeMap + localAnimeMap)
+                    cachedLocalAnimeMap =
+                        if (cachedLocalAnimeMap.isEmpty()) localAnimeMap else (cachedLocalAnimeMap + localAnimeMap)
                 }
 
                 // Emit curated catalog immediately
@@ -493,10 +513,22 @@ class HomeScreenModel(
                         isRefreshing = false,
                         spotlight = if (isTotalFailure && it.spotlight.isNotEmpty()) it.spotlight else finalSpotlight,
                         heroItem = if (isTotalFailure && it.heroItem != null) it.heroItem else hero,
-                        libraryShortcuts = if (isTotalFailure && it.libraryShortcuts.isNotEmpty()) it.libraryShortcuts else libraryShortcuts,
+                        libraryShortcuts = if (isTotalFailure &&
+                            it.libraryShortcuts.isNotEmpty()
+                        ) {
+                            it.libraryShortcuts
+                        } else {
+                            libraryShortcuts
+                        },
                         trending = if (isTotalFailure && it.trending.isNotEmpty()) it.trending else trendingList,
                         popular = if (isTotalFailure && it.popular.isNotEmpty()) it.popular else finalPopular,
-                        newReleases = if (isTotalFailure && it.newReleases.isNotEmpty()) it.newReleases else newReleasesList,
+                        newReleases = if (isTotalFailure &&
+                            it.newReleases.isNotEmpty()
+                        ) {
+                            it.newReleases
+                        } else {
+                            newReleasesList
+                        },
                         error = if (isTotalFailure) {
                             "Unable to load anime catalog. Check your connection."
                         } else {
@@ -642,13 +674,21 @@ class HomeScreenModel(
 
         recommendationJob = modelScope.launch {
             val feedbackState = feedbackRepository?.state?.value
-            val dismissedIds = if (feedbackState != null && feedbackState.account != "guest") emptySet() else runCatching {
-                recommendationPreferences.dismissedAnimeIds().get()
-            }.getOrNull() ?: emptySet()
+            val dismissedIds = if (feedbackState != null &&
+                feedbackState.account != "guest"
+            ) {
+                emptySet()
+            } else {
+                runCatching {
+                    recommendationPreferences.dismissedAnimeIds().get()
+                }.getOrNull() ?: emptySet()
+            }
 
             val coordinated = effectiveTasteRankCoordinator.computeRecommendations(
                 candidates = run {
-                    val pooled = runCatching { CandidateCatalogRepository.SHARED_INSTANCE.getCandidates() }.getOrDefault(emptyList())
+                    val pooled = runCatching {
+                        CandidateCatalogRepository.SHARED_INSTANCE.getCandidates()
+                    }.getOrDefault(emptyList())
                     if (pooled.isEmpty()) candidates else (candidates + pooled).distinctBy { it.id }
                 },
                 library = library,
@@ -657,13 +697,18 @@ class HomeScreenModel(
                 fallbackPool = fallbackPool,
                 dismissedAnimeIds = dismissedIds,
                 feedback = feedbackState?.document?.records?.values.orEmpty(),
-                remoteModels = feedbackState?.document?.remoteModels?.filterKeys { it != feedbackRepository?.deviceId }?.values.orEmpty(),
+                remoteModels = feedbackState?.document?.remoteModels?.filterKeys {
+                    it != feedbackRepository?.deviceId
+                }?.values.orEmpty(),
                 limit = 15,
                 context = tachiyomi.domain.tasterank.model.RecommendationContext.PERSONALIZED_DISCOVERY,
             )
             val recommendationResult = coordinated.result
 
-            if (isActive && generation == recommendationGeneration && feedbackState?.account == feedbackRepository?.state?.value?.account) {
+            if (isActive &&
+                generation == recommendationGeneration &&
+                feedbackState?.account == feedbackRepository?.state?.value?.account
+            ) {
                 lastRecommendationAlgoVersion = coordinated.algorithmVersion
                 lastRecommendationProfileRevision = coordinated.profileRevision
                 lastRecommendationContextName = coordinated.context.name
@@ -714,7 +759,9 @@ class HomeScreenModel(
                 }
 
                 val targetEpisodeId = if (episode.seen) {
-                    val nextEpisodes = runCatching { getNextEpisodes?.await(item.animeId, item.episodeId, onlyUnseen = true) }.getOrNull()
+                    val nextEpisodes = runCatching {
+                        getNextEpisodes?.await(item.animeId, item.episodeId, onlyUnseen = true)
+                    }.getOrNull()
                     val next = nextEpisodes?.firstOrNull { it.id != item.episodeId }
                     next?.id ?: item.episodeId
                 } else {
@@ -725,7 +772,9 @@ class HomeScreenModel(
                 context.startActivity(intent)
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
-                logcat(LogPriority.ERROR, e) { "Failed to resume playback for animeId=${item.animeId}, episodeId=${item.episodeId}" }
+                logcat(LogPriority.ERROR, e) {
+                    "Failed to resume playback for animeId=${item.animeId}, episodeId=${item.episodeId}"
+                }
                 try {
                     withUIContext {
                         context.toast(MR.strings.internal_error)
@@ -797,10 +846,14 @@ class HomeScreenModel(
                     val library = runCatching { getLibraryAnime.await() }.getOrDefault(emptyList())
                     val expectedId = item.anilistId ?: item.id.removePrefix("anilist_").toIntOrNull()
                     val matchingLib = library.filter { entry ->
-                        if (expectedId != null) entry.anime.getAnilistId() == expectedId
-                        else tachiyomi.domain.entries.anime.model.franchise.FranchiseIdentity.matchesTitle(
-                            entry.anime.title, listOf(item.title) + item.alternateTitles,
-                        )
+                        if (expectedId != null) {
+                            entry.anime.getAnilistId() == expectedId
+                        } else {
+                            tachiyomi.domain.entries.anime.model.franchise.FranchiseIdentity.matchesTitle(
+                                entry.anime.title,
+                                listOf(item.title) + item.alternateTitles,
+                            )
+                        }
                     }.singleOrNull()
                     localId = matchingLib?.anime?.id
                 }
@@ -822,7 +875,8 @@ class HomeScreenModel(
                 // If item has a direct source URL, resolve directly without title search
                 val sourceUrl = item.toSourceUrlOrNull()
                 val confirmedAnilistId = item.anilistId ?: item.id.removePrefix("anilist_").toIntOrNull()
-                val targetSource = sourceManager.getOnlineSources().firstOrNull() ?: sourceManager.get(LocalAnimeSource.ID)
+                val targetSource =
+                    sourceManager.getOnlineSources().firstOrNull() ?: sourceManager.get(LocalAnimeSource.ID)
                 val targetSourceId = item.sourceId ?: targetSource?.id ?: LocalAnimeSource.ID
                 if (sourceUrl != null) {
                     val sAnime = SAnime.create().apply {
@@ -842,10 +896,14 @@ class HomeScreenModel(
                         try {
                             val success = updateAnime?.await(AnimeUpdate(id = created.id, memo = updated.memo)) ?: false
                             if (!success) {
-                                logcat(LogPriority.WARN) { "Confirmed AniList ID $confirmedAnilistId could not be durably saved to database for anime ${created.id}" }
+                                logcat(LogPriority.WARN) {
+                                    "Confirmed AniList ID $confirmedAnilistId could not be durably saved to database for anime ${created.id}"
+                                }
                             }
                         } catch (e: Exception) {
-                            logcat(LogPriority.ERROR, e) { "Failed to persist confirmed AniList ID $confirmedAnilistId for anime ${created.id}" }
+                            logcat(LogPriority.ERROR, e) {
+                                "Failed to persist confirmed AniList ID $confirmedAnilistId for anime ${created.id}"
+                            }
                         }
                         updated
                     } else {
@@ -861,17 +919,25 @@ class HomeScreenModel(
                     withContext(ioDispatcher) {
                         onlineSource.getSearchAnime(1, item.title, onlineSource.getFilterList())
                     }
-                } else null
+                } else {
+                    null
+                }
 
                 val matchedAnime = if (searchResult != null) {
                     tachiyomi.domain.entries.anime.model.franchise.FranchiseIdentity.matchProvider(
-                        searchResult.animes, confirmedAnilistId, listOf(item.title) + item.alternateTitles,
+                        searchResult.animes,
+                        confirmedAnilistId,
+                        listOf(item.title) + item.alternateTitles,
                     )
-                } else null
+                } else {
+                    null
+                }
                 if (matchedAnime != null && onlineSource != null) {
-                    val created = networkToLocalAnime.await(matchedAnime.toDomainAnime(onlineSource.id).let {
+                    val created = networkToLocalAnime.await(
+                        matchedAnime.toDomainAnime(onlineSource.id).let {
                             if (confirmedAnilistId != null) it.withAnilistId(confirmedAnilistId) else it
-                        })
+                        },
+                    )
                     val currentId = created.getAnilistId()
                     val localAnime = if (confirmedAnilistId != null && currentId != confirmedAnilistId) {
                         require(currentId == null) { "Provider entry has a conflicting confirmed AniList identity" }
@@ -879,10 +945,14 @@ class HomeScreenModel(
                         try {
                             val success = updateAnime?.await(AnimeUpdate(id = created.id, memo = updated.memo)) ?: false
                             if (!success) {
-                                logcat(LogPriority.WARN) { "Confirmed AniList ID $confirmedAnilistId could not be durably saved to database for anime ${created.id}" }
+                                logcat(LogPriority.WARN) {
+                                    "Confirmed AniList ID $confirmedAnilistId could not be durably saved to database for anime ${created.id}"
+                                }
                             }
                         } catch (e: Exception) {
-                            logcat(LogPriority.ERROR, e) { "Failed to persist confirmed AniList ID $confirmedAnilistId for anime ${created.id}" }
+                            logcat(LogPriority.ERROR, e) {
+                                "Failed to persist confirmed AniList ID $confirmedAnilistId for anime ${created.id}"
+                            }
                         }
                         updated
                     } else {
@@ -904,7 +974,6 @@ class HomeScreenModel(
         }
     }
 
-
     private var navigationJob: Job? = null
 
     fun resolveAndOpenAnime(item: HomeMediaItem, navigator: Navigator) {
@@ -922,7 +991,8 @@ class HomeScreenModel(
         navigationJob = modelScope.launch {
             try {
                 val sourceUrl = item.toSourceUrlOrNull() ?: item.id
-                val targetSource = sourceManager.getOnlineSources().firstOrNull() ?: sourceManager.get(LocalAnimeSource.ID)
+                val targetSource =
+                    sourceManager.getOnlineSources().firstOrNull() ?: sourceManager.get(LocalAnimeSource.ID)
                 val targetSourceId = item.sourceId ?: targetSource?.id ?: LocalAnimeSource.ID
 
                 val sAnime = SAnime.create().apply {
@@ -946,7 +1016,9 @@ class HomeScreenModel(
                         try {
                             updateAnime?.await(AnimeUpdate(id = created.id, memo = updated.memo))
                         } catch (e: Exception) {
-                            logcat(LogPriority.ERROR, e) { "Failed to persist confirmed AniList ID $confirmedAnilistId for anime ${created.id}" }
+                            logcat(LogPriority.ERROR, e) {
+                                "Failed to persist confirmed AniList ID $confirmedAnilistId for anime ${created.id}"
+                            }
                         }
                     }
                     updated
@@ -960,6 +1032,7 @@ class HomeScreenModel(
             }
         }
     }
+
     /**
      * Dismisses an anime from recommendations ("Not Interested").
      * Immediately updates in-memory UI state to remove the dismissed title,
@@ -969,7 +1042,10 @@ class HomeScreenModel(
         // 1. Instant in-memory removal from current UI state
         mutableState.update { currentState ->
             val updatedRecommended = currentState.recommended.filterNot { rec ->
-                recommendationEngine.isItemDismissed(rec, setOf(item.id, "title:${recommendationEngine.normalizeTitle(item.title)}")) ||
+                recommendationEngine.isItemDismissed(
+                    rec,
+                    setOf(item.id, "title:${recommendationEngine.normalizeTitle(item.title)}"),
+                ) ||
                     rec.id == item.id ||
                     (rec.localAnimeId != null && item.localAnimeId != null && rec.localAnimeId == item.localAnimeId) ||
                     recommendationEngine.normalizeTitle(rec.title) == recommendationEngine.normalizeTitle(item.title)
@@ -1006,7 +1082,9 @@ class HomeScreenModel(
                     mutableState.update { currentState ->
                         if (currentState.recommended.isEmpty()) return@update currentState
                         val filtered = currentState.recommended.filterNot { item ->
-                            val reaction = FeedbackTarget.anime(item)?.let { feedbackRepository?.state?.value?.document?.records?.get(it.key)?.reaction }
+                            val reaction = FeedbackTarget.anime(item)?.let {
+                                feedbackRepository?.state?.value?.document?.records?.get(it.key)?.reaction
+                            }
                             reaction != Reaction.LIKE && recommendationEngine.isItemDismissed(item, dismissedTokens)
                         }
                         currentState.copy(recommended = filtered)
@@ -1036,11 +1114,17 @@ class HomeScreenModel(
     }
 
     internal fun getCachedCandidatesForTest(): List<HomeMediaItem> = cachedCandidates
-    internal fun setCachedCandidatesForTest(candidates: List<HomeMediaItem>) { cachedCandidates = candidates }
+    internal fun setCachedCandidatesForTest(candidates: List<HomeMediaItem>) {
+        cachedCandidates = candidates
+    }
     internal fun getCachedLibraryForTest(): List<LibraryAnime> = cachedLibrary
-    internal fun setCachedLibraryForTest(library: List<LibraryAnime>) { cachedLibrary = library }
+    internal fun setCachedLibraryForTest(library: List<LibraryAnime>) {
+        cachedLibrary = library
+    }
     internal fun getCachedLocalAnimeMapForTest(): Map<Long, Anime> = cachedLocalAnimeMap
-    internal fun setCachedLocalAnimeMapForTest(map: Map<Long, Anime>) { cachedLocalAnimeMap = map }
+    internal fun setCachedLocalAnimeMapForTest(map: Map<Long, Anime>) {
+        cachedLocalAnimeMap = map
+    }
     internal fun getRecommendationGenerationForTest(): Long = recommendationGeneration
 
     override fun onDispose() {

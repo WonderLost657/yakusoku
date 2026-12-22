@@ -23,7 +23,12 @@ class AnimeWidgetManager(
 
     fun Context.init(scope: LifecycleCoroutineScope) {
         combine(
-            getUpdates.subscribe(seen = false, after = BaseAnimeUpdatesGridGlanceWidget.DateLimit.toEpochMilli()).map { rows -> rows.mapTo(HashSet()) { it.episodeId } },
+            getUpdates.subscribe(
+                seen = false,
+                after = BaseAnimeUpdatesGridGlanceWidget.DateLimit.toEpochMilli(),
+            ).map { rows ->
+                rows.mapTo(HashSet()) { it.episodeId }
+            },
             securityPreferences.useAuthenticator().changes(),
             transform = { a, b -> a to b },
         )

@@ -16,7 +16,6 @@
 
 package eu.kanade.presentation.schedule
 
-import eu.kanade.presentation.theme.cinematicCardAction
 import android.content.Intent
 import android.provider.Settings
 import androidx.compose.foundation.BorderStroke
@@ -40,6 +39,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bookmark
@@ -56,6 +58,7 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -66,8 +69,10 @@ import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -85,6 +90,7 @@ import eu.kanade.presentation.theme.CinematicTextButton
 import eu.kanade.presentation.theme.CinematicTokens
 import eu.kanade.presentation.theme.KineticDialogSurface
 import eu.kanade.presentation.theme.canonicalAnimeTransitionKey
+import eu.kanade.presentation.theme.cinematicCardAction
 import eu.kanade.presentation.theme.cinematicSwitchColors
 import eu.kanade.tachiyomi.ui.schedule.ScheduleDay
 import eu.kanade.tachiyomi.ui.schedule.ScheduleEpisodeItem
@@ -97,12 +103,6 @@ import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.Locale
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.stateDescription
 
 // =============================================================================
 // 1. Day of Week Horizontal Selector
@@ -168,7 +168,8 @@ fun ScheduleDayTabs(
                     )
                     .selectable(selected = isSelected, role = Role.Tab, onClick = { onSelectDate(day.date) })
                     .semantics {
-                        contentDescription = day.date.format(DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.FULL))
+                        contentDescription =
+                            day.date.format(DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.FULL))
                         if (isToday) stateDescription = "Today"
                     }
                     .padding(vertical = 6.dp),
@@ -205,7 +206,10 @@ fun ScheduleDateHeading(
     trailing: (@Composable () -> Unit)? = null,
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = CinematicTokens.ScreenPaddingHorizontal, vertical = 8.dp),
+        modifier = Modifier.fillMaxWidth().padding(
+            horizontal = CinematicTokens.ScreenPaddingHorizontal,
+            vertical = 8.dp,
+        ),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -263,7 +267,8 @@ fun ScheduleEpisodeCard(
 ) {
     val feedbackTarget = remember(item.mediaId, item.genres) {
         eu.kanade.domain.feedback.FeedbackTarget(
-            "anilist:${item.mediaId}", anilistId = item.mediaId,
+            "anilist:${item.mediaId}",
+            anilistId = item.mediaId,
             features = mapOf("genres" to item.genres.map { it.lowercase() }),
         )
     }
@@ -301,7 +306,11 @@ internal fun ScheduleEpisodeContent(
                 )
             }
             CinematicAsyncArtwork(
-                transitionKey = canonicalAnimeTransitionKey(localAnimeId = null, mediaId = item.mediaId.toLong(), fallbackKey = item.id.toString()),
+                transitionKey = canonicalAnimeTransitionKey(
+                    localAnimeId = null,
+                    mediaId = item.mediaId.toLong(),
+                    fallbackKey = item.id.toString(),
+                ),
                 model = item.coverUrl,
                 title = item.title,
                 aspectRatio = 56f / 84f,

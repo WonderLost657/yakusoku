@@ -161,8 +161,15 @@ data object StatsTab : Tab {
                         targetState = selectedIsManga,
                         transitionSpec = {
                             if (motionEnabled) {
-                                fadeIn(tween(CinematicTokens.DurationTabMs, easing = CinematicTokens.EasingDecelerate)) togetherWith
-                                    fadeOut(tween(CinematicTokens.DurationSelectionMs, easing = CinematicTokens.EasingAccelerate))
+                                fadeIn(
+                                    tween(CinematicTokens.DurationTabMs, easing = CinematicTokens.EasingDecelerate),
+                                ) togetherWith
+                                    fadeOut(
+                                        tween(
+                                            CinematicTokens.DurationSelectionMs,
+                                            easing = CinematicTokens.EasingAccelerate,
+                                        ),
+                                    )
                             } else {
                                 EnterTransition.None togetherWith ExitTransition.None
                             }
@@ -213,10 +220,22 @@ internal fun ReadingOverview() {
     ) {
         item {
             Text("Reading activity", style = CinematicTokens.HeadlineMediumStyle, color = CinematicTokens.TextPrimary)
-            Text("Latest 2,048 retained observations. Sessions require navigation between visible pages. A chapter visit does not mean completion.", color = CinematicTokens.TextSecondary)
+            Text(
+                "Latest 2,048 retained observations. Sessions require navigation between visible pages. A chapter visit does not mean completion.",
+                color = CinematicTokens.TextSecondary,
+            )
         }
         item {
-            Text("${active.distinctBy { it.session }.size} sessions · ${active.distinctBy { it.work }.size} titles · ${active.distinctBy { it.work to it.chapter }.size} chapters visited", color = CinematicTokens.TextPrimary)
+            Text(
+                "${active.distinctBy {
+                    it.session
+                }.size} sessions · ${active.distinctBy {
+                    it.work
+                }.size} titles · ${active.distinctBy {
+                    it.work to it.chapter
+                }.size} chapters visited",
+                color = CinematicTokens.TextPrimary,
+            )
         }
         item {
             Text("Recommendations", style = CinematicTokens.HeadlineMediumStyle, color = CinematicTokens.TextPrimary)
@@ -226,10 +245,21 @@ internal fun ReadingOverview() {
             item {
                 val mode = if (context.endsWith(":true")) "combined" else "separate"
                 Text("${context.substringBefore(':')} · $mode", color = CinematicTokens.TextPrimary)
-                Text("${result.selections} selections from ${result.impressions} impressions", color = CinematicTokens.TextSecondary)
+                Text(
+                    "${result.selections} selections from ${result.impressions} impressions",
+                    color = CinematicTokens.TextSecondary,
+                )
                 val actions = followUps[context].orEmpty()
-                Text("Within 24 hours of selection · ${actions[ReadingKind.DETAILS] ?: 0} details visits · ${actions[ReadingKind.LIBRARY_ADD] ?: 0} library adds · ${actions[ReadingKind.ENGAGED] ?: 0} reading starts", color = CinematicTokens.TextSecondary)
-                if (!result.isInterpretable) Text("Insufficient observations for comparison", color = CinematicTokens.TextSecondary)
+                Text(
+                    "Within 24 hours of selection · ${actions[ReadingKind.DETAILS] ?: 0} details visits · ${actions[ReadingKind.LIBRARY_ADD] ?: 0} library adds · ${actions[ReadingKind.ENGAGED] ?: 0} reading starts",
+                    color = CinematicTokens.TextSecondary,
+                )
+                if (!result.isInterpretable) {
+                    Text(
+                        "Insufficient observations for comparison",
+                        color = CinematicTokens.TextSecondary,
+                    )
+                }
             }
         }
     }

@@ -109,7 +109,9 @@ class NoDownloadsRegressionTest {
         compose.onAllNodesWithText("Download", substring = true, ignoreCase = true)
             .fetchSemanticsNodes().let { assertTrue("Expected no download labels in action menus", it.isEmpty()) }
         compose.onAllNodesWithContentDescription("Download", substring = true, ignoreCase = true)
-            .fetchSemanticsNodes().let { assertTrue("Expected no download icons in toolbar/action menus", it.isEmpty()) }
+            .fetchSemanticsNodes().let {
+                assertTrue("Expected no download icons in toolbar/action menus", it.isEmpty())
+            }
     }
 
     @Test
