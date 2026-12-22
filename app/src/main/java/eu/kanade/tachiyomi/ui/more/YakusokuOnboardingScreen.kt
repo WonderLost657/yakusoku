@@ -17,10 +17,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
-import eu.kanade.presentation.more.settings.screen.account.SettingsAccountScreen
+import eu.kanade.presentation.more.settings.screen.account.ProfileTransferScreen
 import eu.kanade.presentation.theme.CinematicTokens as Noir
 import eu.kanade.presentation.util.Screen
 import eu.kanade.tachiyomi.R
+import eu.kanade.tachiyomi.data.profile.LocalProfilePreferences
 import eu.kanade.tachiyomi.data.reading.ReadingStore
 import eu.kanade.tachiyomi.data.ytie.YtiePreferences
 import eu.kanade.tachiyomi.ui.home.HomeScreen
@@ -73,11 +74,13 @@ class YakusokuOnboardingScreen(private val help: Boolean = false) : Screen() {
         val navigator = LocalNavigator.currentOrThrow
         val store = remember { Injekt.get<PreferenceStore>() }
         val prefs = remember { YtiePreferences(store) }
+        val profilePrefs = remember { runCatching { Injekt.get<LocalProfilePreferences>() }.getOrNull() ?: LocalProfilePreferences(store) }
         val step = remember { store.getInt(Preference.appStateKey("intro_page"), 0) }
         val draft = remember { store.getStringSet(Preference.appStateKey("intro_interests"), emptySet()) }
         val scope = rememberCoroutineScope()
         var page by remember { mutableIntStateOf(if (help) 0 else step.get().coerceIn(0, 3)) }
         var selected by remember { mutableStateOf(draft.get()) }
+        var profileNameDraft by remember { mutableStateOf("") }
         var busy by remember { mutableStateOf(false) }
         var failed by remember { mutableStateOf(false) }
         var privacy by remember { mutableStateOf(false) }
@@ -86,7 +89,7 @@ class YakusokuOnboardingScreen(private val help: Boolean = false) : Screen() {
             failed = false
             if (!help) step.set(next)
         }
-        fun finish(account: Boolean) {
+        fun finish(openImport: Boolean, saveName: Boolean = true) {
             if (busy) return
             busy = true
             scope.launch {
@@ -99,6 +102,9 @@ class YakusokuOnboardingScreen(private val help: Boolean = false) : Screen() {
                     busy = false
                     return@launch
                 }
+                if (saveName && profileNameDraft.isNotBlank()) {
+                    profilePrefs.setProfileName(profileNameDraft)
+                }
                 val base = Injekt.get<eu.kanade.domain.base.BasePreferences>()
                 base.accountInvitationSeen().set(true)
                 base.shownOnboardingFlow().set(true)
@@ -106,7 +112,7 @@ class YakusokuOnboardingScreen(private val help: Boolean = false) : Screen() {
                 draft.delete()
                 step.delete()
                 if (navigator.canPop) navigator.popUntilRoot() else navigator.replaceAll(HomeScreen)
-                if (account) navigator.push(SettingsAccountScreen)
+                if (openImport) navigator.push(ProfileTransferScreen(autoStartImport = true))
             }
         }
         BackHandler(page > 0 || busy) { if (!busy) move(page - 1) }
@@ -140,6 +146,20 @@ class YakusokuOnboardingScreen(private val help: Boolean = false) : Screen() {
                         }
                         TextButton(onClick = { privacy = true }) { Text(stringResource(R.string.intro_more)) }
                     }
+                    if (!help && page == 3) {
+                        OutlinedTextField(
+                            value = profileNameDraft,
+                            onValueChange = {
+                                if (it.length <= LocalProfilePreferences.MAX_PROFILE_NAME_LENGTH) {
+                                    profileNameDraft = it
+                                }
+                            },
+                            singleLine = true,
+                            label = { Text(stringResource(R.string.intro_profile_name_label)) },
+                            placeholder = { Text(LocalProfilePreferences.DEFAULT_PROFILE_NAME) },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
                     if (failed) Text(stringResource(R.string.intro_failed), color = Noir.TextPrimary)
                     if (page < 3 || help) {
                         Button(onClick = { if (page == 3) navigator.pop() else move(page + 1) }) {
@@ -155,8 +175,15 @@ class YakusokuOnboardingScreen(private val help: Boolean = false) : Screen() {
                             move(2)
                         }) { Text(stringResource(R.string.intro_skip)) }
                     } else {
-                        Button(onClick = { finish(false) }, enabled = !busy) { Text(stringResource(R.string.intro_guest)) }
-                        OutlinedButton(onClick = { finish(true) }, enabled = !busy) { Text(stringResource(R.string.intro_login)) }
+                        Button(onClick = { finish(openImport = false, saveName = true) }, enabled = !busy) {
+                            Text(stringResource(R.string.intro_guest))
+                        }
+                        OutlinedButton(onClick = { finish(openImport = true, saveName = false) }, enabled = !busy) {
+                            Text(stringResource(R.string.intro_login))
+                        }
+                        TextButton(onClick = { finish(openImport = false, saveName = false) }, enabled = !busy) {
+                            Text(stringResource(R.string.intro_profile_skip))
+                        }
                         if (busy) LinearProgressIndicator()
                     }
                     if (page > 0) TextButton(onClick = { move(page - 1) }, enabled = !busy) { Text(stringResource(R.string.intro_back)) }

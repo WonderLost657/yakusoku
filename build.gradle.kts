@@ -1,7 +1,6 @@
 buildscript {
     dependencies {
         classpath(libs.android.shortcut.gradle)
-        classpath(libs.google.services.gradle)
     }
 }
 

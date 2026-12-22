@@ -1,8 +1,7 @@
 package eu.kanade.tachiyomi.data.library.manga
 
-import eu.kanade.domain.auth.service.AuthManager
 import eu.kanade.tachiyomi.data.library.checkUpdateCancellation
-import eu.kanade.tachiyomi.data.profile.canShowLocalProfile
+import eu.kanade.tachiyomi.data.profile.LocalProfileStore
 import kotlinx.coroutines.flow.first
 
 import android.content.Context
@@ -92,7 +91,7 @@ class MangaLibraryUpdateJob(private val context: Context, workerParams: WorkerPa
     private var mangaToUpdate: List<LibraryManga> = mutableListOf()
 
     override suspend fun doWork(): Result {
-        if (!canShowLocalProfile(Injekt.get(), Injekt.get<AuthManager>().state.value, Injekt.get())) return Result.failure()
+        if (!Injekt.get<LocalProfileStore>().isCurrent()) return Result.failure()
         if (tags.contains(WORK_NAME_AUTO)) {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) {
                 val preferences = Injekt.get<LibraryPreferences>()

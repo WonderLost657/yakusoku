@@ -17,14 +17,13 @@ class FeedbackObservationTest {
         repo.selectAccount(account)
         val observed = mutableListOf<TargetFeedbackState>()
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { repo.state.observeTarget(target.key).collect { observed += it } }
-        repo.markSyncError(account)
         repo.toggle(FeedbackTarget("anilist:43", anilistId = 43), Reaction.LIKE)
         repo.saveSnapshot(account, TasteSnapshot(positiveGenres = mapOf("fantasy" to 1.0)))
         assertEquals(1, observed.size)
         repo.toggle(target, Reaction.LIKE)
         assertEquals(Reaction.LIKE, observed.last().reaction)
         repo.selectAccount(null)
-        assertEquals("guest", observed.last().account); assertEquals(Reaction.NEUTRAL, observed.last().reaction)
+        assertEquals(FeedbackRepository.DEFAULT_ACCOUNT, observed.last().account); assertEquals(Reaction.NEUTRAL, observed.last().reaction)
         assertEquals(3, observed.size)
     }
     @Test fun `recommendations ignore pending acknowledgements and model version-only updates`() = runTest {

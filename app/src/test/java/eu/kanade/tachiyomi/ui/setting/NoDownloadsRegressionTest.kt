@@ -3,7 +3,6 @@ package eu.kanade.tachiyomi.ui.setting
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
-import eu.kanade.domain.auth.model.AuthState
 import eu.kanade.domain.entries.anime.model.downloadedFilter
 import eu.kanade.domain.entries.anime.model.episodesFiltered
 import eu.kanade.domain.entries.anime.model.seasonDownloadedFilter
@@ -48,7 +47,7 @@ class NoDownloadsRegressionTest {
         compose.setContent {
             TachiyomiPreviewTheme {
                 SettingsMenu(
-                    state = AuthState.Guest,
+                    profileName = "Yakusoku Profile",
                     account = {},
                     appearance = {},
                     security = {},

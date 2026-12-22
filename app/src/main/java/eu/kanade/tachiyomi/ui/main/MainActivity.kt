@@ -69,7 +69,6 @@ import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.Navigator
 import cafe.adriel.voyager.navigator.NavigatorDisposeBehavior
 import cafe.adriel.voyager.navigator.currentOrThrow
-import eu.kanade.domain.auth.service.AuthPreferences
 import eu.kanade.domain.base.BasePreferences
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
@@ -173,35 +172,6 @@ class MainActivity : BaseActivity() {
         }
 
         setComposeContent {
-            val profileStore = remember { Injekt.get<eu.kanade.tachiyomi.data.profile.LocalProfileStore>() }
-            val auth = remember { Injekt.get<eu.kanade.domain.auth.service.AuthManager>() }
-            val authPreferences = remember { Injekt.get<AuthPreferences>() }
-            val authState by auth.state.collectAsState()
-            if (!eu.kanade.tachiyomi.data.profile.canShowLocalProfile(profileStore, authState, authPreferences)) {
-                val principal = eu.kanade.tachiyomi.data.profile.localPrincipal(authState, authPreferences)
-                if (principal != null && profileStore.active.ownerKey == null && profileStore.isCurrent()) {
-                    eu.kanade.presentation.more.settings.screen.account.LocalProfileChoice(
-                        hasAccountProfile = profileStore.hasProfile(principal),
-                        onAdopt = { eu.kanade.tachiyomi.data.profile.exitForProfileChange(this, profileStore, principal, true) },
-                        onSeparate = { eu.kanade.tachiyomi.data.profile.exitForProfileChange(this, profileStore, principal) },
-                        onCancel = { lifecycleScope.launch { auth.logout() } },
-                    )
-                } else if (profileStore.active.ownerKey == null && (authState is eu.kanade.domain.auth.model.AuthState.FirebaseAuthenticated || authState is eu.kanade.domain.auth.model.AuthState.Authenticated)) {
-                    eu.kanade.presentation.theme.KineticDialog(
-                        onDismissRequest = {},
-                        title = "Account unavailable",
-                        message = "The account could not be verified on this device. Sign out to continue with guest data.",
-                        confirmText = "Sign out",
-                        onConfirm = { lifecycleScope.launch { auth.logout() } },
-                        dismissText = null,
-                        onDismiss = null,
-                    )
-                } else {
-                    tachiyomi.presentation.core.screens.LoadingScreen()
-                }
-                ready = true
-                return@setComposeContent
-            }
             // Database-dependent content is not composed until the application-owned
             // migration completes. Recreation cancels only this waiter, not migration.
             val migration = eu.kanade.presentation.startup.rememberStartupMigration()

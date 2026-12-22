@@ -11,7 +11,8 @@ import androidx.compose.ui.test.performClick
 import cafe.adriel.voyager.core.screen.Screen
 import cafe.adriel.voyager.navigator.Navigator
 import eu.kanade.domain.base.BasePreferences
-import eu.kanade.presentation.more.settings.screen.account.SettingsAccountScreen
+import eu.kanade.presentation.more.settings.screen.account.ProfileTransferScreen
+import eu.kanade.tachiyomi.data.profile.LocalProfilePreferences
 import eu.kanade.tachiyomi.data.reading.ReadingStore
 import eu.kanade.tachiyomi.data.ytie.YtiePreferences
 import eu.kanade.tachiyomi.ui.home.HomeScreen
@@ -90,7 +91,7 @@ class YakusokuOnboardingGateTest {
                 addFactory<tachiyomi.domain.source.anime.service.AnimeSourceManager> { mockk(relaxed = true) }
                 addFactory<eu.kanade.domain.recommendation.service.RecommendationPreferences> { mockk(relaxed = true) }
                 addFactory<tachiyomi.domain.library.service.LibraryPreferences> { tachiyomi.domain.library.service.LibraryPreferences(store) }
-                addFactory<eu.kanade.domain.auth.service.AuthPreferences> { eu.kanade.domain.auth.service.AuthPreferences(store) }
+                addFactory<LocalProfilePreferences> { LocalProfilePreferences(store) }
             }
         })
     }
@@ -216,9 +217,9 @@ class YakusokuOnboardingGateTest {
         compose.onNodeWithText("Continue").performClick()
         compose.waitForIdle()
 
-        // Step 4: Account / Guest completion
+        // Step 4: Local profile completion
         compose.onNodeWithText("Step 4 of 4").assertIsDisplayed()
-        compose.onNodeWithText("Continue as guest").performClick()
+        compose.onNodeWithText("Continue").performClick()
         compose.waitForIdle()
 
         coVerify(exactly = 1) {
@@ -276,7 +277,7 @@ class YakusokuOnboardingGateTest {
 
         compose.onNodeWithText("Continue").performClick()
         compose.waitForIdle()
-        compose.onNodeWithText("Continue as guest").performClick()
+        compose.onNodeWithText("Continue").performClick()
         compose.waitForIdle()
 
         coVerify(exactly = 0) { readingStore.choose(any(), any(), any()) }
@@ -298,7 +299,7 @@ class YakusokuOnboardingGateTest {
         }
         compose.waitForIdle()
 
-        compose.onNodeWithText("Continue as guest").performClick()
+        compose.onNodeWithText("Continue").performClick()
         compose.waitForIdle()
 
         compose.onNodeWithText("Could not save your preferences. Try again or go back to skip.").assertIsDisplayed()
@@ -306,7 +307,7 @@ class YakusokuOnboardingGateTest {
     }
 
     @Test
-    fun signInPushesAccountScreenOnRootAndSetsInvitationSeen() {
+    fun importProfileShortcutPushesProfileTransferScreenAndSetsInvitationSeen() {
         store.getInt(Preference.appStateKey("intro_page"), 0).set(3)
         lateinit var navigator: Navigator
 
@@ -314,7 +315,6 @@ class YakusokuOnboardingGateTest {
             MaterialTheme {
                 Navigator(listOf<Screen>(StubRootScreen, YakusokuOnboardingScreen())) { nav ->
                     navigator = nav
-                    // Only render the onboarding screen; avoid rendering SettingsAccountScreen dependencies
                     if (nav.lastItem is YakusokuOnboardingScreen) {
                         nav.lastItem.Content()
                     }
@@ -323,13 +323,13 @@ class YakusokuOnboardingGateTest {
         }
         compose.waitForIdle()
 
-        compose.onNodeWithText("Sign in").performClick()
+        compose.onNodeWithText("Import existing profile (.txt)").performClick()
         compose.waitForIdle()
 
         assertTrue(basePreferences.shownOnboardingFlow().get())
         assertEquals(2, basePreferences.onboardingState().get())
         assertTrue(basePreferences.accountInvitationSeen().get())
-        assertEquals(SettingsAccountScreen, navigator.lastItem)
+        assertTrue(navigator.lastItem is ProfileTransferScreen)
         assertEquals(StubRootScreen, navigator.items.first())
     }
 

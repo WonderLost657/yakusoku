@@ -30,8 +30,7 @@ import cafe.adriel.voyager.core.screen.Screen
 import cafe.adriel.voyager.navigator.Navigator
 import data.History
 import data.Mangas
-import eu.kanade.domain.auth.model.AuthState
-import eu.kanade.domain.auth.service.AuthManager
+import eu.kanade.tachiyomi.data.profile.LocalProfilePreferences
 import eu.kanade.domain.base.BasePreferences
 import eu.kanade.domain.download.manga.interactor.DeleteChapterDownload
 import eu.kanade.domain.entries.manga.interactor.UpdateManga
@@ -898,10 +897,7 @@ class MangaPersonalStageM4Test {
         val uiPrefs = UiPreferences(store)
         uiPrefs.mediaMode().set(MediaMode.MANGA)
 
-        val authManager = mockk<AuthManager> {
-            every { state } returns MutableStateFlow(AuthState.Guest)
-        }
-        val feedbackRepo = FeedbackRepository(store)
+        val profilePrefs = LocalProfilePreferences(store)
         val getLibraryAnime = mockk<GetLibraryAnime> {
             every { subscribe() } returns flowOf(emptyList())
         }
@@ -920,8 +916,7 @@ class MangaPersonalStageM4Test {
             )
         }
 
-        runCatching { Injekt.addSingleton(authManager) }
-        runCatching { Injekt.addSingleton(feedbackRepo) }
+        runCatching { Injekt.addSingleton(profilePrefs) }
         runCatching { Injekt.addSingleton(uiPrefs) }
         runCatching { Injekt.addSingleton(getLibraryAnime) }
         runCatching { Injekt.addSingleton(getAnimeHistory) }
@@ -942,7 +937,7 @@ class MangaPersonalStageM4Test {
         compose.waitForIdle()
         // Unified You hub exposes combined Statistics, single History, zero redundant Settings row
         compose.onNodeWithText("You").assertIsDisplayed()
-        compose.onNodeWithText("Manage account").assertIsDisplayed()
+        compose.onNodeWithText("Yakusoku Profile").assertIsDisplayed()
         compose.onNodeWithText("Settings").assertDoesNotExist()
         compose.onNodeWithText("Anime statistics").assertDoesNotExist()
         compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("History"))
@@ -966,10 +961,7 @@ class MangaPersonalStageM4Test {
 
     @Test
     fun settingsMainScreenDoesNotMisrepresentStatisticsAsCombinedReadingActivity() {
-        val manager = mockk<AuthManager> {
-            every { state } returns MutableStateFlow(AuthState.Guest)
-        }
-        Injekt.addSingleton(manager)
+        Injekt.addSingleton(LocalProfilePreferences(InMemoryPreferenceStore()))
         compose.setContent {
             MaterialTheme {
                 Navigator(SettingsMainRoot)

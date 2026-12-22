@@ -18,9 +18,6 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.unit.dp
 import cafe.adriel.voyager.core.screen.Screen
 import cafe.adriel.voyager.navigator.Navigator
-import eu.kanade.domain.auth.model.AuthState
-import eu.kanade.domain.auth.service.AuthManager
-import eu.kanade.domain.feedback.FeedbackRepository
 import eu.kanade.domain.ui.MediaMode
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.presentation.more.settings.screen.SettingsAdvancedScreen
@@ -33,7 +30,8 @@ import eu.kanade.presentation.more.settings.screen.SettingsSearchScreen
 import eu.kanade.presentation.more.settings.screen.SettingsSecurityScreen
 import eu.kanade.presentation.more.settings.screen.SettingsTrackingScreen
 import eu.kanade.presentation.more.settings.screen.about.AboutScreen
-import eu.kanade.presentation.more.settings.screen.account.SettingsAccountScreen
+import eu.kanade.presentation.more.settings.screen.account.ProfileTransferScreen
+import eu.kanade.tachiyomi.data.profile.LocalProfilePreferences
 import eu.kanade.tachiyomi.ui.browse.anime.extension.ExtensionHubScreen
 import eu.kanade.tachiyomi.ui.discovery.DiscoveryTab
 import eu.kanade.tachiyomi.ui.home.HomeScreen
@@ -79,12 +77,8 @@ class YouHubAndHistoryTest {
     private fun registerMoreDependencies(mode: MediaMode = MediaMode.ANIME) {
         val store = InMemoryPreferenceStore()
         val uiPrefs = UiPreferences(store).also { it.mediaMode().set(mode) }
-        val feedbackRepo = FeedbackRepository(store)
-        val authManager = mockk<AuthManager> {
-            every { state } returns MutableStateFlow(AuthState.Guest)
-        }
-        Injekt.addSingleton(authManager)
-        Injekt.addSingleton(feedbackRepo)
+        val profilePrefs = LocalProfilePreferences(store)
+        Injekt.addSingleton(profilePrefs)
         Injekt.addSingleton(uiPrefs)
     }
 
@@ -142,8 +136,11 @@ class YouHubAndHistoryTest {
         compose.onNodeWithText("Watch history").assertDoesNotExist()
         compose.onNodeWithText("Reading history").assertDoesNotExist()
 
+        compose.onNodeWithText("Sign in").assertDoesNotExist()
+        compose.onNodeWithText("Manage account").assertDoesNotExist()
+
         val expectedRows = listOf(
-            "Manage account" to SettingsAccountScreen::class.java,
+            "Yakusoku Profile" to ProfileTransferScreen::class.java,
             "History" to UnifiedHistoryScreen::class.java,
             "Statistics" to StatsTab::class.java,
             "Personalization" to PersonalizationSettingsScreen::class.java,

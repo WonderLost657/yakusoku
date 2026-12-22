@@ -6,10 +6,8 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import eu.kanade.domain.auth.service.AuthPreferences
 import eu.kanade.domain.base.BasePreferences
 import eu.kanade.domain.track.service.TrackPreferences
-import eu.kanade.presentation.components.YakusokuAccountInvitationDialog
 import eu.kanade.presentation.more.onboarding.ExtensionInstallationStep
 import eu.kanade.presentation.more.onboarding.ExtensionStoreSetupStep
 import eu.kanade.presentation.more.onboarding.TrackerSelectionStep
@@ -48,7 +46,6 @@ class Milestone34DTest {
     private lateinit var store: PreferenceStore
     private lateinit var basePreferences: BasePreferences
     private lateinit var trackPreferences: TrackPreferences
-    private lateinit var authPreferences: AuthPreferences
     private lateinit var trackerManager: TrackerManager
     private lateinit var getAnimeExtensionStores: GetAnimeExtensionStores
     private lateinit var addAnimeExtensionStore: AddAnimeExtensionStore
@@ -62,7 +59,6 @@ class Milestone34DTest {
         store = InMemoryPreferenceStore()
         basePreferences = BasePreferences(context, store)
         trackPreferences = TrackPreferences(store)
-        authPreferences = AuthPreferences(store)
         trackerManager = mockk(relaxed = true)
         getAnimeExtensionStores = mockk(relaxed = true)
         addAnimeExtensionStore = mockk(relaxed = true)
@@ -90,7 +86,6 @@ class Milestone34DTest {
                 addFactory<PreferenceStore> { store }
                 addFactory<BasePreferences> { basePreferences }
                 addFactory<TrackPreferences> { trackPreferences }
-                addFactory<AuthPreferences> { authPreferences }
                 addFactory<TrackerManager> { trackerManager }
                 addFactory<GetAnimeExtensionStores> { getAnimeExtensionStores }
                 addFactory<AddAnimeExtensionStore> { addAnimeExtensionStore }
@@ -156,27 +151,5 @@ class Milestone34DTest {
         compose.waitForIdle()
 
         assertTrue(nextCalled)
-    }
-
-    @Test
-    fun accountInvitationDialogRendersAndDismisses() {
-        var dismissed = false
-
-        compose.setContent {
-            MaterialTheme {
-                YakusokuAccountInvitationDialog(
-                    onSignIn = {},
-                    onDismiss = { dismissed = true }
-                )
-            }
-        }
-        compose.waitForIdle()
-
-        compose.onNodeWithText("Take your anime journey anywhere").assertIsDisplayed()
-        compose.onNodeWithText("Sign in").assertIsDisplayed()
-        compose.onNodeWithText("Not now").performClick()
-        compose.waitForIdle()
-
-        assertTrue(dismissed)
     }
 }

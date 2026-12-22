@@ -8,12 +8,9 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import cafe.adriel.voyager.core.screen.Screen
 import cafe.adriel.voyager.navigator.Navigator
-import eu.kanade.domain.auth.model.AuthState
-import eu.kanade.domain.auth.service.AuthManager
 import eu.kanade.presentation.more.settings.screen.*
 import eu.kanade.presentation.more.settings.screen.about.AboutScreen
-import io.mockk.*
-import kotlinx.coroutines.flow.MutableStateFlow
+import eu.kanade.tachiyomi.data.profile.LocalProfilePreferences
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
@@ -21,6 +18,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.ConscryptMode
+import tachiyomi.core.common.preference.InMemoryPreferenceStore
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.addSingleton
 
@@ -31,14 +29,11 @@ class SettingsNavigationTest {
     @get:Rule val compose = createComposeRule()
     private object Root : Screen { @Composable override fun Content() {} }
     private fun check(label: String, expected: Class<*>) {
-        val manager = mockk<AuthManager>()
-        every { manager.state } returns MutableStateFlow(AuthState.Guest)
-        Injekt.addSingleton(manager)
+        Injekt.addSingleton(LocalProfilePreferences(InMemoryPreferenceStore()))
         lateinit var navigator: Navigator
         compose.setContent { MaterialTheme {
             Navigator(Root) { nav ->
                 navigator = nav
-                // Exercise production route callbacks without initializing every destination's services.
                 if (nav.lastItem == Root) SettingsMainScreen.Content(false) else Text("Destination")
             }
         } }
@@ -47,15 +42,13 @@ class SettingsNavigationTest {
     }
 
     @Test fun animeTrackingOpensSettingsTrackingScreenRoute() = check("Anime tracking", SettingsTrackingScreen::class.java)
-    @Test fun accountCardOpensProductionProfileRoute() = check("Guest", SettingsAccountScreen::class.java)
+    @Test fun profileCardOpensProfileTransferRoute() = check("Yakusoku Profile", ProfileTransferScreen::class.java)
     @Test fun extensionsOpensExtensionHubRoute() = check("Extensions", eu.kanade.tachiyomi.ui.browse.anime.extension.ExtensionHubScreen::class.java)
     @Test fun appearanceOpensExistingRoute() = check("Appearance", SettingsAppearanceScreen::class.java)
     @Test fun securityOpensExistingRoute() = check("Security and privacy", SettingsSecurityScreen::class.java)
     @Test fun aboutOpensExistingRoute() = check("About", AboutScreen::class.java)
     @Test fun searchIsAnExistingFunctionalRoute() {
-        val manager = mockk<AuthManager>()
-        every { manager.state } returns MutableStateFlow(AuthState.Guest)
-        Injekt.addSingleton(manager)
+        Injekt.addSingleton(LocalProfilePreferences(InMemoryPreferenceStore()))
         lateinit var navigator: Navigator
         compose.setContent { MaterialTheme { Navigator(Root) { nav ->
             navigator = nav
@@ -65,9 +58,7 @@ class SettingsNavigationTest {
         compose.runOnIdle { assertTrue(navigator.lastItem is SettingsSearchScreen) }
     }
     @Test fun settingsScreenRendersCorrectSectionsAndNoLegacyMenus() {
-        val manager = mockk<AuthManager>()
-        every { manager.state } returns MutableStateFlow(AuthState.Guest)
-        Injekt.addSingleton(manager)
+        Injekt.addSingleton(LocalProfilePreferences(InMemoryPreferenceStore()))
         compose.setContent { MaterialTheme { Navigator(Root) { SettingsMainScreen.Content(false) } } }
         compose.onNodeWithText("Anime tracking").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Connect accounts and choose your active tracker").performScrollTo().assertIsDisplayed()
@@ -86,12 +77,11 @@ class SettingsNavigationTest {
             compose.onNodeWithText(legacy, substring = true, ignoreCase = true).assertDoesNotExist()
         }
     }
-    @Test fun guestAccountStateRendersFallbackAndPrompt() {
-        val manager = mockk<AuthManager>()
-        every { manager.state } returns MutableStateFlow(AuthState.Guest)
-        Injekt.addSingleton(manager)
+    @Test fun localProfileCardRendersWithoutCloudSignInPrompt() {
+        Injekt.addSingleton(LocalProfilePreferences(InMemoryPreferenceStore()))
         compose.setContent { MaterialTheme { Navigator(Root) { SettingsMainScreen.Content(false) } } }
-        compose.onNodeWithText("Guest").assertIsDisplayed()
-        compose.onNodeWithText("Sign in or create an account").assertIsDisplayed()
+        compose.onNodeWithText("Yakusoku Profile").assertIsDisplayed()
+        compose.onNodeWithText("Local profile · Tap to export or import").assertIsDisplayed()
+        compose.onNodeWithText("Sign in or create an account").assertDoesNotExist()
     }
 }

@@ -32,8 +32,6 @@ import eu.kanade.tachiyomi.metadata.anilist.withAnilistId
 import tachiyomi.domain.entries.anime.model.AnimeUpdate
 import tachiyomi.domain.entries.anime.model.getAnilistId
 import tachiyomi.domain.entries.anime.model.withAnilistId
-import eu.kanade.tachiyomi.data.bff.MobileBffRepository
-import eu.kanade.tachiyomi.data.bff.toHomeMediaItem
 import eu.kanade.tachiyomi.data.prefetch.PrefetchManager
 import eu.kanade.tachiyomi.ui.discovery.CandidateCatalogRepository
 import eu.kanade.tachiyomi.ui.entries.anime.AnimeScreen
@@ -147,7 +145,6 @@ class HomeScreenModel(
     scope: CoroutineScope? = null,
     private val feedbackRepository: FeedbackRepository? = runCatching { Injekt.get<FeedbackRepository>() }.getOrNull(),
     private val getNextEpisodes: GetNextEpisodes? = runCatching { Injekt.get<GetNextEpisodes>() }.getOrNull(),
-    private val bffRepository: MobileBffRepository? = runCatching { Injekt.get<MobileBffRepository>() }.getOrNull(),
     private val prefetchManager: PrefetchManager? = runCatching { Injekt.get<PrefetchManager>() }.getOrNull(),
     private val elapsedRealtime: () -> Long = { SystemClock.elapsedRealtime() },
     private val ytieEngine: eu.kanade.tachiyomi.data.ytie.YtieBehaviouralEngine? = runCatching {
@@ -252,26 +249,12 @@ class HomeScreenModel(
                 val libraryDeferred = async(ioDispatcher) {
                     runCatching { getLibraryAnime.await() }.getOrDefault(emptyList())
                 }
-                val feedbackState = feedbackRepository?.state?.value
-                val dismissedIds = if (feedbackState != null && feedbackState.account != "guest") emptySet() else runCatching {
+                val dismissedIds = runCatching {
                     recommendationPreferences.dismissedAnimeIds().get()
                 }.getOrNull() ?: emptySet()
 
-                // 1. Primary: Attempt mobile BFF consolidated home feed
-                val bffHome = withContext(ioDispatcher) {
-                    runCatching { bffRepository?.fetchHome(forceRefresh = refresh) }.getOrNull()
-                }
-                val hasBffContent = bffHome != null && (
-                    bffHome.spotlight.items.isNotEmpty() ||
-                        bffHome.trending.items.isNotEmpty() ||
-                        bffHome.popular.items.isNotEmpty() ||
-                        bffHome.newReleases.items.isNotEmpty()
-                )
-
-                // 2. Secondary fallback: Fetch structured home feed from first online source
-                val onlineSource = if (!hasBffContent) {
-                    sourceManager.getOnlineSources().firstOrNull()
-                } else null
+                // Fetch structured home feed directly from online source
+                val onlineSource = sourceManager.getOnlineSources().firstOrNull()
 
                 val onlineFeed = if (onlineSource != null) {
                     withContext(ioDispatcher) {
@@ -297,35 +280,15 @@ class HomeScreenModel(
                         onlineFeed.featured != null
                 )
 
-                if (hasBffContent || hasOnlineContent) {
-                    val spotlightList = if (hasBffContent) {
-                        bffHome!!.spotlight.items.map { it.toHomeMediaItem() }
-                    } else {
-                        onlineFeed!!.spotlight.map { it.toHomeMediaItem() }
-                    }
-                    val trendingList = if (hasBffContent) {
-                        bffHome!!.trending.items.map { it.toHomeMediaItem() }
-                    } else {
-                        onlineFeed!!.trending.map { it.toHomeMediaItem() }
-                    }
-                    val popularList = if (hasBffContent) {
-                        bffHome!!.popular.items.map { it.toHomeMediaItem() }
-                    } else {
-                        onlineFeed!!.popular.map { it.toHomeMediaItem() }
-                    }
-                    val newReleasesList = if (hasBffContent) {
-                        bffHome!!.newReleases.items.map { it.toHomeMediaItem() }
-                    } else {
-                        onlineFeed!!.topAiring.map { it.toHomeMediaItem() }
-                    }
+                if (hasOnlineContent) {
+                    val spotlightList = onlineFeed!!.spotlight.map { it.toHomeMediaItem() }
+                    val trendingList = onlineFeed.trending.map { it.toHomeMediaItem() }
+                    val popularList = onlineFeed.popular.map { it.toHomeMediaItem() }
+                    val newReleasesList = onlineFeed.topAiring.map { it.toHomeMediaItem() }
 
-                    val hero = if (hasBffContent) {
-                        spotlightList.firstOrNull() ?: popularList.firstOrNull()
-                    } else {
-                        onlineFeed!!.featured?.toHomeMediaItem()
-                            ?: spotlightList.firstOrNull()
-                            ?: popularList.firstOrNull()
-                    }
+                    val hero = onlineFeed.featured?.toHomeMediaItem()
+                        ?: spotlightList.firstOrNull()
+                        ?: popularList.firstOrNull()
 
                     val finalSpotlight = if (spotlightList.isNotEmpty()) {
                         spotlightList.take(6)

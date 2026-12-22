@@ -106,16 +106,18 @@
     kotlinx.serialization.KSerializer serializer(...);
 }
 
-# Keep sync and taste workers instantiated reflectively by WorkManager
--keep class eu.kanade.tachiyomi.data.accountsync.AccountSyncWorker {
-    public <init>(android.content.Context, androidx.work.WorkerParameters);
+# Keep portable profile codec and DTOs intact under R8
+-keep,includedescriptorclasses class eu.kanade.tachiyomi.data.profile.**$$serializer { *; }
+-keepclassmembers class eu.kanade.tachiyomi.data.profile.** {
+    *** Companion;
 }
--keep class eu.kanade.tachiyomi.data.feedback.FeedbackSyncJob {
-    public <init>(android.content.Context, androidx.work.WorkerParameters);
+-keepclasseswithmembers class eu.kanade.tachiyomi.data.profile.** {
+    kotlinx.serialization.KSerializer serializer(...);
 }
--keep class eu.kanade.tachiyomi.data.sync.SyncJob {
-    public <init>(android.content.Context, androidx.work.WorkerParameters);
-}
+-keep class eu.kanade.tachiyomi.data.profile.YakusokuProfileCodec { *; }
+-keep class eu.kanade.tachiyomi.data.profile.ProfileDecryptionException { *; }
+
+# Keep taste worker instantiated reflectively by WorkManager
 -keep class eu.kanade.tachiyomi.data.tastefusion.TasteFusionWorker {
     public <init>(android.content.Context, androidx.work.WorkerParameters);
 }

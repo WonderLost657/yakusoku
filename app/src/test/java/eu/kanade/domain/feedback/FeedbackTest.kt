@@ -1,7 +1,6 @@
 package eu.kanade.domain.feedback
 
 import eu.kanade.domain.recommendation.service.RecommendationPreferences
-import eu.kanade.tachiyomi.data.feedback.*
 import eu.kanade.tachiyomi.data.reading.withMangaFeedback
 import eu.kanade.tachiyomi.metadata.anilist.AnilistMedia
 import eu.kanade.tachiyomi.metadata.anilist.withAnilistId
@@ -29,24 +28,13 @@ class FeedbackTest {
     private fun record(target: FeedbackTarget = target(), reaction: Reaction = Reaction.LIKE, version: Long = 1, device: String = owner) = FeedbackRecord(target.key,target,reaction,version,device)
     private fun repo(store: InMemoryPreferenceStore = InMemoryPreferenceStore()) = FeedbackRepository(store, now = { 10 }).also { it.selectAccount(owner) }
 
-    @Test fun `episode feedback remains durable and syncable without card controls`() = runTest {
+    @Test fun `episode feedback remains durable locally without card controls`() = runTest {
         val store = InMemoryPreferenceStore()
         val original = repo(store)
         val target = episode(1)
         original.toggle(target, Reaction.DISLIKE)
         val restored = repo(store)
         assertEquals(Reaction.DISLIKE, restored.state.value.document.records[target.key]?.reaction)
-        val transport = object : FeedbackTransport {
-            override suspend fun exchange(token: String, deviceId: String, records: List<FeedbackRecord>, snapshot: TasteSnapshot?): FeedbackSyncResponse {
-                assertEquals(target.key, records.single().targetKey)
-                assertEquals(Reaction.DISLIKE, records.single().reaction)
-                return FeedbackSyncResponse(records.map { it.copy(pending = false) })
-            }
-        }
-        assertTrue(FeedbackSyncEngine(restored, transport) { FeedbackSession(owner, "test-token") }.sync())
-        val record = repo(store).state.value.document.records[target.key]!!
-        assertEquals(Reaction.DISLIKE, record.reaction)
-        assertFalse(record.pending)
     }
 
     @Test fun `like toggles to neutral and unlike is mutually exclusive`() {
@@ -58,11 +46,11 @@ class FeedbackTest {
         repo.toggle(t,Reaction.DISLIKE); repo.toggle(t,Reaction.DISLIKE)
         assertEquals(Reaction.NEUTRAL,repo.state.value.document.records[t.key]?.reaction)
     }
-    @Test fun `outbox and tombstones survive repository recreation offline`() {
+    @Test fun `local document and tombstones survive repository recreation offline`() {
         val store = InMemoryPreferenceStore(); val first = repo(store); first.toggle(target(),Reaction.LIKE); first.toggle(target(),Reaction.LIKE)
         val restored = repo(store)
         assertEquals(Reaction.NEUTRAL,restored.state.value.document.records[target().key]?.reaction)
-        assertTrue(restored.state.value.document.records.values.single().pending)
+        assertFalse(restored.state.value.document.records.values.single().pending)
         assertEquals(first.deviceId,restored.deviceId)
     }
     @Test fun `account changes do not copy guest or other user feedback`() {
@@ -72,30 +60,18 @@ class FeedbackTest {
         repo.selectAccount(null); assertTrue(repo.state.value.document.records.isEmpty())
         repo.selectAccount(owner); assertEquals(Reaction.LIKE,repo.state.value.document.records.values.single().reaction)
     }
-    @Test fun `stale responses cannot overwrite edits made during upload`() {
-        val repo = repo(); repo.toggle(target(),Reaction.LIKE); val sent = repo.state.value.document.records.values.toList()
-        repo.toggle(target(),Reaction.DISLIKE)
-        repo.applySync(owner,sent,null,FeedbackSyncResponse(listOf(sent.single().copy(version=1000))))
-        val latest = repo.state.value.document.records.values.single()
-        assertEquals(Reaction.DISLIKE,latest.reaction); assertTrue(latest.pending); assertTrue(latest.version>1000)
-    }
-    @Test fun `response from old account is ignored`() {
-        val repo = repo(); repo.selectAccount(other)
-        repo.applySync(owner,emptyList(),null,FeedbackSyncResponse(listOf(record())))
-        assertTrue(repo.state.value.document.records.isEmpty())
-        repo.selectAccount(owner); assertTrue(repo.state.value.document.records.isEmpty())
-    }
-    @Test fun `cross device restore accepts newer neutral and rejects old like`() {
-        val repo = repo()
-        repo.applySync(owner,emptyList(),null,FeedbackSyncResponse(listOf(record(reaction=Reaction.NEUTRAL, version=20))))
-        repo.applySync(owner,emptyList(),null,FeedbackSyncResponse(listOf(record(version=10))))
-        assertEquals(Reaction.NEUTRAL,repo.state.value.document.records.values.single().reaction)
-    }
-    @Test fun `same revision converges by device identity`() {
-        val repo = repo()
-        repo.applySync(owner,emptyList(),null,FeedbackSyncResponse(listOf(record(device=owner))))
-        repo.applySync(owner,emptyList(),null,FeedbackSyncResponse(listOf(record(reaction=Reaction.DISLIKE,device=other))))
-        assertEquals(Reaction.DISLIKE,repo.state.value.document.records.values.single().reaction)
+    @Test fun `replaceDocument updates state and persists for encrypted profile restore`() {
+        val store = InMemoryPreferenceStore()
+        val repo = FeedbackRepository(store, now = { 10 })
+        val importedDoc = FeedbackDocument(
+            clock = 42L,
+            records = mapOf(target().key to record(target(), Reaction.LIKE, version = 42L)),
+        )
+        repo.replaceDocument(importedDoc)
+        assertEquals(Reaction.LIKE, repo.state.value.document.records[target().key]?.reaction)
+        val reloaded = FeedbackRepository(store, now = { 10 })
+        assertEquals(Reaction.LIKE, reloaded.state.value.document.records[target().key]?.reaction)
+        assertEquals(42L, reloaded.state.value.document.clock)
     }
     @Test fun `anime and episode keys cannot collide across seasons or providers`() {
         assertNotEquals(target().key,episode(1).key)
@@ -110,47 +86,6 @@ class FeedbackTest {
         val restored=a.copy(title="Alternate English title", memo=Json.decodeFromString(encoded))
         assertEquals(target().key,FeedbackTarget.anime(restored)?.key)
         assertEquals("anilist:154274",target().animeKey)
-    }
-    @Test fun `failed sync keeps durable operations and retry acknowledges exactly once`() = runTest {
-        val repo=repo(); repo.toggle(target(),Reaction.LIKE); var calls=0
-        val transport=object:FeedbackTransport {
-            override suspend fun exchange(token:String,deviceId:String,records:List<FeedbackRecord>,snapshot:TasteSnapshot?):FeedbackSyncResponse {
-                calls++; if(calls==1) error("Offline")
-                return FeedbackSyncResponse(records.map { it.copy(pending=false) })
-            }
-        }
-        val engine=FeedbackSyncEngine(repo,transport) { FeedbackSession(owner,"test-token") }
-        assertFalse(engine.sync()); assertTrue(repo.state.value.document.records.values.single().pending)
-        assertTrue(engine.sync()); assertFalse(repo.state.value.document.records.values.single().pending)
-        assertEquals(2,calls)
-    }
-    @Test fun `guest feedback is never uploaded`() = runTest {
-        val repo=repo(); repo.selectAccount(null); repo.toggle(target(),Reaction.LIKE)
-        val transport=object:FeedbackTransport { override suspend fun exchange(token:String,deviceId:String,records:List<FeedbackRecord>,snapshot:TasteSnapshot?):FeedbackSyncResponse = error("Must not upload") }
-        assertTrue(FeedbackSyncEngine(repo,transport) { error("Must not authenticate guest") }.sync())
-    }
-    @Test fun `mismatched authentication cannot upload another accounts outbox`() = runTest {
-        val repo=repo(); repo.toggle(target(),Reaction.LIKE)
-        val transport=object:FeedbackTransport { override suspend fun exchange(token:String,deviceId:String,records:List<FeedbackRecord>,snapshot:TasteSnapshot?):FeedbackSyncResponse = error("Wrong account") }
-        assertTrue(FeedbackSyncEngine(repo,transport) { FeedbackSession(other,"test-token") }.sync())
-        assertTrue(repo.state.value.document.records.values.single().pending)
-    }
-    @Test fun `profile change blocks feedback upload and response application`() = runTest {
-        val repo = repo(); repo.toggle(target(), Reaction.LIKE)
-        var allowed = false
-        var calls = 0
-        val transport = object : FeedbackTransport {
-            override suspend fun exchange(token: String, deviceId: String, records: List<FeedbackRecord>, snapshot: TasteSnapshot?): FeedbackSyncResponse {
-                calls++
-                allowed = false
-                return FeedbackSyncResponse(records.map { it.copy(pending = false) })
-            }
-        }
-        val engine = FeedbackSyncEngine(repo, transport, isAllowed = { allowed }) { FeedbackSession(owner, "test-token") }
-        assertFalse(engine.sync()); assertEquals(0, calls)
-        allowed = true
-        assertFalse(engine.sync()); assertEquals(1, calls)
-        assertTrue(repo.state.value.document.records.values.single().pending)
     }
     @Test fun `recommendations react to like dislike and neutral without excluding entire franchise`() {
         val engine=LocalAnimeRecommendationEngine(); val liked=record()
@@ -180,36 +115,12 @@ class FeedbackTest {
             dismissedAnimeIds=preferences.dismissedAnimeIds().get(),feedback=listOf(record()))
         assertTrue(restored.items.isNotEmpty())
     }
-    @Test fun `supabase serialization round trips scoped keys revisions and tombstones`() {
-        val response=FeedbackSyncResponse(listOf(record(episode(1),Reaction.NEUTRAL)))
-        assertEquals(response,Json.decodeFromString<FeedbackSyncResponse>(Json.encodeToString(response)))
-        assertTrue(Json.encodeToString(response).contains("target_key"))
-    }
-    @Test fun `damaged local document is backed up before remote recovery`() {
+    @Test fun `damaged local document is backed up before recovery`() {
         val store=InMemoryPreferenceStore()
         store.getString("feedback_v1_$owner").set("{broken")
         val restored=repo(store)
         assertTrue(restored.state.value.document.records.isEmpty())
         assertEquals("{broken",store.getString("feedback_recovery_$owner").get())
-    }
-    @Test fun `taste snapshots cannot lose edits made during upload`() {
-        val repo=repo(); repo.saveSnapshot(owner,TasteSnapshot(positiveGenres=mapOf("fantasy" to 1.0)))
-        val sent=repo.state.value.document.snapshot!!
-        repo.saveSnapshot(owner,TasteSnapshot(positiveGenres=mapOf("fantasy" to 2.0)))
-        repo.applySync(owner,emptyList(),sent,FeedbackSyncResponse(models=mapOf(repo.deviceId to sent.copy(version=1000))))
-        val doc=repo.state.value.document
-        assertEquals(2.0,doc.snapshot?.positiveGenres?.get("fantasy"))
-        assertTrue(doc.snapshotPending); assertTrue(doc.snapshot!!.version>1000)
-    }
-    @Test fun `cancellation retains pending reactions for next worker`() = runTest {
-        val repo=repo(); repo.toggle(target(),Reaction.LIKE)
-        val transport=object:FeedbackTransport {
-            override suspend fun exchange(token:String,deviceId:String,records:List<FeedbackRecord>,snapshot:TasteSnapshot?):FeedbackSyncResponse = throw kotlinx.coroutines.CancellationException("Worker replaced")
-        }
-        var cancelled=false
-        try { FeedbackSyncEngine(repo,transport) { FeedbackSession(owner,"test-token") }.sync() }
-        catch (_: kotlinx.coroutines.CancellationException) { cancelled=true }
-        assertTrue(cancelled); assertTrue(repo.state.value.document.records.values.single().pending)
     }
 
     @Test fun `manga feedback target uses manga prefix and never collides with anime`() {

@@ -122,25 +122,22 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
         lifecycle.addObserver(this)
 
         val scope = lifecycle.coroutineScope
-        val feedback = Injekt.get<eu.kanade.domain.feedback.FeedbackRepository>()
-        Injekt.get<eu.kanade.domain.auth.service.AuthManager>().state
-            .onEach { authState ->
-                if (packageName == processName) {
-                    eu.kanade.tachiyomi.data.accountsync.AccountSyncWorker.configure(this)
-                    eu.kanade.tachiyomi.data.accountsync.AccountSyncWorker.enqueue(this)
-                }
-                feedback.selectAccount(eu.kanade.tachiyomi.data.feedback.FeedbackSyncEngine.account(authState))
-            }
-            .launchIn(scope)
-
         if (packageName == processName) {
-            eu.kanade.tachiyomi.data.accountsync.observeAccountSyncMutations(this, scope)
             scope.launch(Dispatchers.IO) {
                 runCatching {
-                    eu.kanade.tachiyomi.data.feedback.FeedbackSyncJob.setup(this@App)
-                    eu.kanade.tachiyomi.data.feedback.FeedbackSyncJob.enqueue(this@App)
+                    val wm = androidx.work.WorkManager.getInstance(this@App)
+                    listOf(
+                        "AccountJournalPeriodic",
+                        "AccountJournalImmediate",
+                        "AccountJournalErase",
+                        "feedback_sync",
+                        "feedback_periodic",
+                        "SyncJobPeriodic",
+                        "SyncJobImmediate",
+                        "SmartNotificationPollWorker",
+                    ).forEach { wm.cancelUniqueWork(it) }
                 }.onFailure {
-                    logcat(LogPriority.ERROR, it) { "Failed to schedule FeedbackSyncJob during startup" }
+                    logcat(LogPriority.WARN, it) { "Failed to cancel legacy cloud sync jobs during startup" }
                 }
             }
         }
@@ -193,7 +190,6 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
         scope.launch(Dispatchers.IO) {
             runCatching {
                 eu.kanade.tachiyomi.data.notification.airing.EpisodeAiringNotificationJob.setupTask(this@App)
-                eu.kanade.tachiyomi.data.notification.smart.SmartNotificationPollWorker.setupPeriodicWork(this@App)
             }.onFailure {
                 logcat(LogPriority.WARN, it) { "Skipping WorkManager notification job scheduling in secondary process" }
             }
@@ -276,11 +272,6 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
             Injekt.get<eu.kanade.tachiyomi.data.ytie.YtieBehaviouralEngine>().onAppStartOrForeground()
         }
         owner.lifecycle.coroutineScope.launch(Dispatchers.IO) {
-            runCatching {
-                eu.kanade.tachiyomi.data.feedback.FeedbackSyncJob.enqueue(this@App)
-            }.onFailure {
-                logcat(LogPriority.ERROR, it) { "Failed to enqueue FeedbackSyncJob on foreground" }
-            }
             runCatching {
                 eu.kanade.tachiyomi.data.contentsense.ContentEnrichmentWorker.enqueue(this@App)
             }

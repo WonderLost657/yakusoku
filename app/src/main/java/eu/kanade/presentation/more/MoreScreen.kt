@@ -54,9 +54,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
-import eu.kanade.domain.auth.model.AuthState
-import eu.kanade.domain.auth.service.AuthManager
-import eu.kanade.domain.feedback.FeedbackRepository
 import eu.kanade.domain.ui.MediaMode
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.presentation.more.settings.screen.SettingsAdvancedScreen
@@ -69,16 +66,16 @@ import eu.kanade.presentation.more.settings.screen.SettingsSearchScreen
 import eu.kanade.presentation.more.settings.screen.SettingsSecurityScreen
 import eu.kanade.presentation.more.settings.screen.SettingsTrackingScreen
 import eu.kanade.presentation.more.settings.screen.about.AboutScreen
-import eu.kanade.presentation.more.settings.screen.account.AccountAvatar
-import eu.kanade.presentation.more.settings.screen.account.SettingsAccountScreen
+import eu.kanade.presentation.more.settings.screen.account.LocalProfileAvatar
+import eu.kanade.presentation.more.settings.screen.account.ProfileTransferScreen
 import eu.kanade.presentation.more.settings.screen.account.SettingsActionRow
 import eu.kanade.presentation.more.settings.screen.account.SettingsGroup
 import eu.kanade.presentation.more.settings.screen.account.SettingsRowDivider
-import eu.kanade.presentation.more.settings.screen.account.rememberAccountAvatar
 import eu.kanade.presentation.theme.CinematicTheme
 import eu.kanade.presentation.theme.CinematicTokens
 import eu.kanade.presentation.theme.LocalFloatingPillPadding
 import eu.kanade.presentation.theme.cinematicCardAction
+import eu.kanade.tachiyomi.data.profile.LocalProfilePreferences
 import eu.kanade.tachiyomi.ui.browse.anime.extension.ExtensionHubScreen
 import eu.kanade.tachiyomi.ui.setting.PlayerSettingsScreen
 import eu.kanade.tachiyomi.ui.stats.StatsTab
@@ -91,29 +88,15 @@ import uy.kohesive.injekt.api.get
 @Composable
 fun MoreScreen() {
     val navigator = LocalNavigator.currentOrThrow
-    val auth = remember { Injekt.get<AuthManager>() }
-    val feedback = remember { Injekt.get<FeedbackRepository>() }
+    val profilePreferences = remember { Injekt.get<LocalProfilePreferences>() }
     val uiPreferences = remember { Injekt.get<UiPreferences>() }
-    val account by auth.state.collectAsState()
-    val feedbackState by feedback.state.collectAsState()
+    val profileNamePref = remember(profilePreferences) { profilePreferences.profileName() }
+    val rawProfileName by profileNamePref.changes().collectAsState(initial = profileNamePref.get())
+    val displayName = rawProfileName.trim().ifBlank { LocalProfilePreferences.DEFAULT_PROFILE_NAME }
     val mediaMode by uiPreferences.mediaMode().changes().collectAsState(initial = uiPreferences.mediaMode().get())
     val colors = CinematicTheme.colors
     val shapes = CinematicTheme.shapes
     val maxWidth = recommendedContentMaxWidth()
-
-    val user = (account as? AuthState.Authenticated)?.user
-        ?: (account as? AuthState.FirebaseAuthenticated)?.user
-        ?: (account as? AuthState.BackendUnavailable)?.user
-    val avatar = rememberAccountAvatar(user, auth)
-    val (displayName, accountSubtitle) = when (val state = account) {
-        is AuthState.Authenticated -> (user?.displayName?.takeIf { it.isNotBlank() } ?: state.user.username) to (state.user.email ?: "Signed in")
-        is AuthState.FirebaseAuthenticated -> (user?.displayName?.takeIf { it.isNotBlank() } ?: state.user.username) to (state.user.email ?: "Signed in")
-        is AuthState.BackendUnavailable -> (user?.displayName?.takeIf { it.isNotBlank() } ?: "Account") to "Sync unavailable"
-        is AuthState.Error -> "Account" to "Account needs attention"
-        AuthState.Loading, AuthState.RestoringSession -> "Connecting" to "Restoring account session"
-        is AuthState.EmailVerificationPending -> "Account" to "Email verification pending"
-        AuthState.Guest -> "Guest" to "Sign in or create an account"
-    }
 
     Box(
         modifier = Modifier
@@ -180,8 +163,8 @@ fun MoreScreen() {
                         modifier = Modifier
                             .fillMaxWidth()
                             .cinematicCardAction(
-                                if (user == null) "Sign in or create an account" else "Manage account",
-                                { navigator.push(SettingsAccountScreen) },
+                                "Local profile, export or import",
+                                { navigator.push(ProfileTransferScreen()) },
                             ),
                     ) {
                         Row(
@@ -189,7 +172,7 @@ fun MoreScreen() {
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(14.dp),
                         ) {
-                            AccountAvatar(user, avatar, 56.dp)
+                            LocalProfileAvatar(56.dp)
                             Column(
                                 modifier = Modifier.weight(1f),
                                 verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -202,20 +185,11 @@ fun MoreScreen() {
                                     overflow = TextOverflow.Ellipsis,
                                 )
                                 Text(
-                                    text = if (feedbackState.syncError && user != null) {
-                                        "Taste profile sync needs attention"
-                                    } else {
-                                        accountSubtitle
-                                    },
+                                    text = "Local profile · Tap to export or import",
                                     style = CinematicTokens.BodySmallStyle,
                                     color = CinematicTokens.TextSecondary,
                                     maxLines = 2,
                                     overflow = TextOverflow.Ellipsis,
-                                )
-                                Text(
-                                    text = "Manage account",
-                                    style = CinematicTokens.LabelMediumStyle,
-                                    color = colors.accentText,
                                 )
                             }
                             Icon(

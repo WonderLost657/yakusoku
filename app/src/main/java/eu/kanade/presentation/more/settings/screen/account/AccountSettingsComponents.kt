@@ -1,65 +1,34 @@
 package eu.kanade.presentation.more.settings.screen.account
 
-import android.graphics.Bitmap
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.filled.PersonOutline
+import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.disabled
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import eu.kanade.domain.auth.model.AuthState
-import eu.kanade.domain.auth.model.AuthUser
-import eu.kanade.domain.auth.service.AuthManager
 import eu.kanade.presentation.theme.CinematicTheme
 import eu.kanade.presentation.theme.CinematicTokens
 import eu.kanade.presentation.theme.cinematicCardAction
-import eu.kanade.presentation.theme.rememberContentReplacementMotion
-import eu.kanade.tachiyomi.data.auth.decodeAvatar
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-
-/** Private avatar loading stays on the existing authenticated account API. Never fetch on recomposition. */
-@Composable
-internal fun rememberAccountAvatar(
-    user: AuthUser?,
-    manager: AuthManager?,
-    allowRemoteAvatar: Boolean = true,
-): Bitmap? {
-    // A fresh state per identity prevents even a frame of another account's image.
-    val avatar = remember(user?.id, user?.avatarUrl, manager, allowRemoteAvatar) { mutableStateOf<Bitmap?>(null) }
-    LaunchedEffect(user?.id, user?.avatarUrl, manager, allowRemoteAvatar) {
-        if (allowRemoteAvatar && user?.avatarUrl != null && manager != null) {
-            manager.loadAvatar(user.id).onSuccess { bytes ->
-                avatar.value = withContext(Dispatchers.Default) { decodeAvatar(bytes) }
-            }
-        }
-    }
-    return avatar.value
-}
 
 @Composable
-internal fun AccountAvatar(user: AuthUser?, bitmap: Bitmap?, size: Dp, modifier: Modifier = Modifier) {
-    val alpha = rememberContentReplacementMotion(Triple(user?.id, user?.avatarUrl, bitmap))
+internal fun LocalProfileAvatar(
+    size: Dp,
+    modifier: Modifier = Modifier,
+) {
     Box(
         modifier
             .size(size)
@@ -68,11 +37,12 @@ internal fun AccountAvatar(user: AuthUser?, bitmap: Bitmap?, size: Dp, modifier:
             .border(BorderStroke(1.dp, CinematicTheme.colors.divider), CircleShape),
         contentAlignment = Alignment.Center,
     ) {
-        if (bitmap != null) {
-            Image(bitmap.asImageBitmap(), "Profile picture", Modifier.fillMaxSize().graphicsLayer { this.alpha = alpha.value }, contentScale = ContentScale.Crop)
-        } else {
-            Icon(Icons.Default.PersonOutline, "Profile picture placeholder", Modifier.size(size * 0.48f), tint = CinematicTheme.colors.accent)
-        }
+        Icon(
+            imageVector = Icons.Default.PersonOutline,
+            contentDescription = "Local profile",
+            modifier = Modifier.size(size * 0.48f),
+            tint = CinematicTheme.colors.accent,
+        )
     }
 }
 

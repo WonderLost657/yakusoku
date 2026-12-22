@@ -401,12 +401,7 @@ internal fun AnimePersonalizationTab(
     var diagnosticsExpanded by rememberSaveable { mutableStateOf(false) }
     var confirmReset by remember { mutableStateOf(false) }
 
-    val isSignedIn = !feedbackState?.account.isNullOrBlank() && feedbackState?.account != "guest"
-    val privacyNote = if (isSignedIn) {
-        "Anime feedback syncs with your signed-in account."
-    } else {
-        "Stored on this device only. Sign in to sync anime feedback."
-    }
+    val privacyNote = "Stored locally on this device · Included in encrypted profile export"
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -2650,7 +2645,7 @@ internal fun ReadingPreferences(
             title = if (action == "reset") "Reset manga taste data?" else "Delete reading activity?",
             icon = Icons.Outlined.DeleteOutline,
             message = when (action) {
-                "reset" -> "Remove all local reading observations, manga choices, corrections, and shared choices. Anime taste data, anime viewing history, anime consent, anime feedback, and sync data remain untouched."
+                "reset" -> "Remove all local reading observations, manga choices, corrections, and shared choices. Anime taste data, anime viewing history, anime consent, and anime feedback remain untouched."
                 "activity" -> "Remove all reading observations. Choices, corrections, library and progress stay."
                 else -> "Remove this edition’s observations. Choices, corrections, library and progress stay."
             },

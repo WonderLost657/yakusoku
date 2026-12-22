@@ -13,17 +13,7 @@ import data.Mangas
 import dataanime.Animehistory
 import dataanime.Animes
 import dataanime.Episodes
-import eu.kanade.domain.auth.service.AuthManager
-import eu.kanade.domain.auth.service.AuthPreferences
 import eu.kanade.domain.track.anime.store.DelayedAnimeTrackingStore
-import eu.kanade.tachiyomi.data.accountsync.registerAccountSync
-import eu.kanade.tachiyomi.data.auth.AuthClient
-import eu.kanade.tachiyomi.data.auth.AuthInterceptor
-import eu.kanade.tachiyomi.data.auth.NetworkAuthClient
-import eu.kanade.tachiyomi.data.auth.SupabaseAuthClient
-import eu.kanade.tachiyomi.data.auth.storage.AndroidKeystoreTokenStorage
-import eu.kanade.tachiyomi.data.auth.storage.TokenStorage
-import eu.kanade.tachiyomi.network.interceptor.UserAgentInterceptor
 import eu.kanade.domain.track.manga.store.DelayedMangaTrackingStore
 import eu.kanade.tachiyomi.BuildConfig
 import eu.kanade.tachiyomi.data.cache.AnimeBackgroundCache
@@ -269,56 +259,9 @@ class AppModule(val app: Application, private val profile: eu.kanade.tachiyomi.d
         addSingletonFactory { TorrentServerApi(get(), get()) }
         addSingletonFactory { TorrentServerUtils(get(), get()) }
 
-        addSingletonFactory<TokenStorage> { AndroidKeystoreTokenStorage(preferenceStore = tachiyomi.core.common.preference.AndroidPreferenceStore(app), json = get()) }
-        addSingletonFactory {
-            AuthInterceptor(
-                tokenStorage = get(),
-                authHostProvider = { get<AuthPreferences>().authApiHost().get() },
-            )
-        }
-        addSingletonFactory<AuthClient> {
-            val networkHelper = get<NetworkHelper>()
-            SupabaseAuthClient(
-                okHttpClient = networkHelper.client.newBuilder().apply {
-                    // Authentication bodies and bearer headers must never reach provider logging interceptors.
-                    interceptors().clear()
-                    networkInterceptors().clear()
-                    addInterceptor(UserAgentInterceptor(networkHelper::defaultUserAgentProvider))
-                    connectTimeout(20, java.util.concurrent.TimeUnit.SECONDS)
-                    readTimeout(20, java.util.concurrent.TimeUnit.SECONDS)
-                    callTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
-                }.build(),
-                authPreferences = get(),
-                json = get(),
-            )
-        }
-        addSingletonFactory {
-            AuthManager(
-                authClient = get(),
-                tokenStorage = get(),
-                authPreferences = get(),
-                syncPreferences = get(),
-                beforeStateChange = { state ->
-                    if (profile.active.ownerKey != null) {
-                        val changed = when (state) {
-                            eu.kanade.domain.auth.model.AuthState.Guest -> true
-                            is eu.kanade.domain.auth.model.AuthState.Authenticated,
-                            is eu.kanade.domain.auth.model.AuthState.FirebaseAuthenticated,
-                            is eu.kanade.domain.auth.model.AuthState.BackendUnavailable,
-                            eu.kanade.domain.auth.model.AuthState.RestoringSession -> !eu.kanade.tachiyomi.data.profile.canShowLocalProfile(profile, state, get())
-                            else -> false
-                        }
-                        if (changed) eu.kanade.tachiyomi.data.profile.exitForProfileChange(app, profile, null)
-                    }
-                },
-            )
-        }
         addSingletonFactory {
             eu.kanade.domain.feedback.FeedbackRepository(
                 get(),
-                scheduleSync = {
-                    eu.kanade.tachiyomi.data.feedback.FeedbackSyncJob.enqueue(app)
-                },
                 onFeedbackToggled = { target, previous, updated ->
                     runCatching {
                         if (target.isManga) {
@@ -344,72 +287,30 @@ class AppModule(val app: Application, private val profile: eu.kanade.tachiyomi.d
             )
         }
         addSingletonFactory {
-            eu.kanade.tachiyomi.data.feedback.SupabaseFeedbackClient(get<NetworkHelper>().client, get())
-        }
-        addSingletonFactory {
-            eu.kanade.tachiyomi.data.feedback.FirestoreFeedbackClient()
-        }
-        addSingletonFactory {
-            eu.kanade.tachiyomi.data.prefetch.PrefetchManager(app)
-        }
-        addSingletonFactory {
-            eu.kanade.tachiyomi.data.bff.MobileBffRepository(client = get<NetworkHelper>().client, authPreferences = get())
-        }
-        addSingletonFactory {
-            eu.kanade.tachiyomi.data.feedback.FeedbackSyncEngine(
-                repository = get(),
-                transport = get<eu.kanade.tachiyomi.data.feedback.SupabaseFeedbackClient>(),
-                firebaseTransport = get<eu.kanade.tachiyomi.data.feedback.FirestoreFeedbackClient>(),
-                session = { eu.kanade.tachiyomi.data.feedback.FeedbackSyncEngine.session(get<AuthManager>()) },
-                isAllowed = { session ->
-                    val state = get<AuthManager>().state.value
-                    val principal = eu.kanade.tachiyomi.data.profile.localPrincipal(state, get())
-                    when (state) {
-                        is eu.kanade.domain.auth.model.AuthState.FirebaseAuthenticated ->
-                            session.provider == "firebase" && state.user.id == session.account &&
-                                principal != null && principal.provider == "firebase" && profile.matches(principal)
-                        is eu.kanade.domain.auth.model.AuthState.Authenticated ->
-                            session.provider == "supabase" && state.user.id == session.account &&
-                                state.tokens.accessToken == session.token &&
-                                principal != null && profile.matches(principal)
-                        else -> false
+            eu.kanade.tachiyomi.data.profile.ProfileTransferManager(
+                animeDb = get(),
+                mangaDb = get(),
+                preferenceStore = get(),
+                profilePreferences = get(),
+                feedbackRepository = get(),
+                ytiePreferences = get(),
+                playerPreferences = get(),
+                onRestored = {
+                    runCatching { get<eu.kanade.tachiyomi.data.tasterank.TasteRankRecommendationCache>().invalidateAll() }
+                    runCatching { get<eu.kanade.tachiyomi.data.reading.ReadingStore>().revision.value++ }
+                    runCatching {
+                        eu.kanade.tachiyomi.data.behavioursense.BehaviourSenseWorker.enqueue(
+                            context = app,
+                            delaySeconds = 1L,
+                            replace = true,
+                        )
                     }
                 },
             )
         }
         addSingletonFactory {
-            eu.kanade.tachiyomi.data.sync.SyncClient(
-                okHttpClient = get<NetworkHelper>().client.newBuilder().apply {
-                    // Authentication bodies and bearer headers must never reach provider logging interceptors.
-                    interceptors().clear()
-                    networkInterceptors().clear()
-                    callTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
-                }.build(),
-                authPreferences = get(),
-                json = get(),
-            )
+            eu.kanade.tachiyomi.data.prefetch.PrefetchManager(app)
         }
-        addSingletonFactory {
-            eu.kanade.tachiyomi.data.sync.SyncManager(
-                syncClient = get(),
-                syncPreferences = get(),
-                authManager = get(),
-                tokenStorage = get(),
-                animeRepository = get(),
-                episodeRepository = get(),
-                uiPreferences = get(),
-                playerPreferences = get(),
-                audioPreferences = get(),
-                isAllowed = { token ->
-                    val state = get<AuthManager>().state.value
-                    val principal = eu.kanade.tachiyomi.data.profile.localPrincipal(state, get())
-                    state is eu.kanade.domain.auth.model.AuthState.Authenticated &&
-                        state.tokens.accessToken == token && principal != null && profile.matches(principal)
-                },
-            )
-        }
-
-        registerAccountSync(app)
 
         addSingletonFactory<eu.kanade.tachiyomi.data.playback.jellyfin.JellyfinTokenStorage> {
             eu.kanade.tachiyomi.data.playback.jellyfin.AndroidKeystoreJellyfinTokenStorage(

@@ -103,13 +103,10 @@ class PreferenceModule(val app: Application, private val profile: eu.kanade.tach
             eu.kanade.domain.recommendation.service.RecommendationPreferences(get())
         }
         addSingletonFactory {
-            eu.kanade.domain.auth.service.AuthPreferences(AndroidPreferenceStore(app))
+            eu.kanade.tachiyomi.data.profile.LocalProfilePreferences(get())
         }
         addSingletonFactory {
             eu.kanade.tachiyomi.data.playback.PlaybackPreferences(get())
-        }
-        addSingletonFactory {
-            eu.kanade.domain.sync.SyncPreferences(get())
         }
         addSingletonFactory {
             eu.kanade.tachiyomi.data.ytie.YtiePreferences(get())

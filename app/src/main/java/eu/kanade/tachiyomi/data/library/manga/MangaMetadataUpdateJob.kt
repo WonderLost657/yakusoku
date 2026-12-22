@@ -1,8 +1,7 @@
 package eu.kanade.tachiyomi.data.library.manga
 
-import eu.kanade.domain.auth.service.AuthManager
 import eu.kanade.tachiyomi.data.library.checkUpdateCancellation
-import eu.kanade.tachiyomi.data.profile.canShowLocalProfile
+import eu.kanade.tachiyomi.data.profile.LocalProfileStore
 import kotlinx.coroutines.flow.first
 
 import android.content.Context
@@ -55,7 +54,7 @@ class MangaMetadataUpdateJob(private val context: Context, workerParams: WorkerP
     private var mangaToUpdate: List<LibraryManga> = mutableListOf()
 
     override suspend fun doWork(): Result {
-        if (!canShowLocalProfile(Injekt.get(), Injekt.get<AuthManager>().state.value, Injekt.get())) return Result.failure()
+        if (!Injekt.get<LocalProfileStore>().isCurrent()) return Result.failure()
         try {
             setForeground(getForegroundInfo())
         } catch (e: IllegalStateException) {

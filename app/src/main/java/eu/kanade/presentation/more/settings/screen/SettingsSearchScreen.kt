@@ -51,6 +51,7 @@ import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import eu.kanade.presentation.components.UpIcon
 import eu.kanade.presentation.more.settings.Preference
+import eu.kanade.presentation.more.settings.screen.account.ProfileTransferScreen
 import eu.kanade.presentation.more.settings.screen.player.PlayerSettingsAdvancedScreen
 import eu.kanade.presentation.more.settings.screen.player.PlayerSettingsAudioScreen
 import eu.kanade.presentation.more.settings.screen.player.PlayerSettingsDecoderScreen
@@ -183,7 +184,7 @@ private fun SearchResult(
     val isLtr = LocalLayoutDirection.current == LayoutDirection.Ltr
     val context = LocalContext.current
 
-    val index = if (isPlayer) getPlayerIndex() else getIndex() + getPlayerIndex()
+    val index = if (isPlayer) getPlayerIndex() else getIndex() + getPlayerIndex() + getLocalProfileIndex()
     val result by produceState<List<SearchResultItem>?>(initialValue = null, searchKey) {
         value = index.asSequence()
             .flatMap { settingsData ->
@@ -316,6 +317,32 @@ private fun getLocalizedBreadcrumb(nodes: List<String>, isLtr: Boolean): String 
         nodes.reversed().joinToString(" < ")
     }
 }
+
+@Composable
+@NonRestartableComposable
+private fun getLocalProfileIndex() = listOf(
+    SettingsData(
+        title = "Local Profile",
+        route = ProfileTransferScreen(),
+        contents = listOf(
+            Preference.PreferenceItem.TextPreference(
+                title = "Export Encrypted Profile (.txt)",
+                subtitle = "Save local profile, library, taste profile, and settings encrypted with AES-256-GCM",
+                onClick = {},
+            ),
+            Preference.PreferenceItem.TextPreference(
+                title = "Import Encrypted Profile (.txt)",
+                subtitle = "Transfer or restore a local profile from an encrypted .txt file",
+                onClick = {},
+            ),
+            Preference.PreferenceItem.TextPreference(
+                title = "Profile name",
+                subtitle = "Edit local profile identifier on this device",
+                onClick = {},
+            ),
+        ),
+    ),
+)
 
 private val playerSettingScreens = listOf(
     PlayerSettingsPlayerScreen,
