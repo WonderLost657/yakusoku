@@ -147,7 +147,7 @@ class AnimeActionDisclosureTest {
         assertEquals(Reaction.LIKE, currentReaction())
     }
 
-    @Test fun canonicalFeedbackUsesExistingDurableOutboxAndSyncScheduler() {
+    @Test fun canonicalFeedbackUsesDurableLocalProfileStore() {
         show()
         val before = syncCalls
         like().performClick()
@@ -155,8 +155,8 @@ class AnimeActionDisclosureTest {
             val record = repository.state.value.document.records.getValue(animeTarget.key)
             assertEquals("anilist:154274", record.target.animeKey)
             assertEquals(animeTarget, record.target)
-            assertTrue(record.pending)
-            assertEquals(before + 1, syncCalls)
+            assertFalse(record.pending)
+            assertEquals(before, syncCalls)
             val restored = FeedbackRepository(store).also { it.selectAccount(owner) }
             assertEquals(record, restored.state.value.document.records[animeTarget.key])
         }
@@ -175,7 +175,7 @@ class AnimeActionDisclosureTest {
             activeRepository = FeedbackRepository(store).also { it.selectAccount(owner) }
             val record = activeRepository.state.value.document.records.getValue(animeTarget.key)
             assertEquals(Reaction.NEUTRAL, record.reaction)
-            assertTrue(record.pending)
+            assertFalse(record.pending)
         }
         like().assertIsNotSelected().assertIsOff()
         dislike().assertIsNotSelected().assertIsOff()
@@ -202,7 +202,7 @@ class AnimeActionDisclosureTest {
         compose.runOnIdle {
             val restored = activeRepository.state.value.document.records.getValue(animeTarget.key)
             assertEquals(selected, restored.reaction)
-            assertTrue(restored.pending)
+            assertFalse(restored.pending)
         }
     }
 

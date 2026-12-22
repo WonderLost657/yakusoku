@@ -84,7 +84,7 @@ class Stage6MangaRecommendationsAndChaptersTest {
     @Test
     fun `consent OFF keeps MangaExploreModel unpersonalized and skips ReadingStore projection`() {
         val prefStore = InMemoryPreferenceStore()
-        val ytiePrefs = YtiePreferences(prefStore)
+        val ytiePrefs = YtiePreferences(prefStore).also { it.reading().set(false) }
         val basePrefs = BasePreferences(ApplicationProvider.getApplicationContext(), prefStore)
         val sourcePrefs = SourcePreferences(prefStore)
         val readingStore = mockk<ReadingStore>(relaxed = true) {

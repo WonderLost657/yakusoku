@@ -94,7 +94,14 @@ android {
         getByName("benchmark").res.srcDirs("src/debug/res")
     }
 
-    testOptions { unitTests.isIncludeAndroidResources = true }
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+            all { test ->
+                test.maxHeapSize = "2g"
+            }
+        }
+    }
 
     splits {
         abi {
@@ -305,7 +312,6 @@ dependencies {
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
     androidTestImplementation("androidx.compose.ui:ui-test-junit4")
     testImplementation("androidx.compose.ui:ui-test-junit4")
-    debugImplementation("androidx.compose.ui:ui-test-manifest")
     testImplementation("org.robolectric:robolectric:4.14.1")
     testRuntimeOnly("org.junit.vintage:junit-vintage-engine:5.11.4")
     testImplementation(libs.bundles.test)

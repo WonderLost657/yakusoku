@@ -37,7 +37,7 @@ fun ReadingCatalogCandidate.toReadingCandidateInput(
     nowUtcMs: Long = 0L,
 ): TasteRankCandidateInput = input(prepare(extractor, deduplicator, nowUtcMs))
 
-private data class ReadingFeatures(
+internal data class ReadingFeatures(
     val raw: List<ContentFeatureObservation>,
     val signals: List<DeduplicatedFeatureSignal>,
     val vector: Map<String, Float>,
@@ -88,7 +88,7 @@ private fun ReadingCatalogCandidate.prepare(
     return ReadingFeatures(rawFeatures, deduped, deduplicator.toL2SparseVector(deduped))
 }
 
-private fun ReadingCatalogCandidate.input(features: ReadingFeatures): TasteRankCandidateInput {
+internal fun ReadingCatalogCandidate.input(features: ReadingFeatures): TasteRankCandidateInput {
     val content = CandidateContentRepresentation(
         candidateId = candidateId,
         canonicalAnimeKey = "anilist_manga:$anilistId",

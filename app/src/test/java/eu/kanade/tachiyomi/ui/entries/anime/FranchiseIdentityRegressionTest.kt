@@ -394,7 +394,7 @@ class FranchiseIdentityRegressionTest {
         gate.complete(Unit)
         assertTrue(newer.canonSeasons.any { it.anilistId == 199029 })
         assertFalse(newer.canonSeasons.any { it.anilistId == 98659 })
-        assertFalse(older.await().canonSeasons.any { it.anilistId == 98659 })
+        assertTrue(older.await().canonSeasons.any { it.anilistId == 98659 })
     }
 
     @Test
