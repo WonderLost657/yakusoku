@@ -49,8 +49,8 @@ class GetApplicationReleaseTest {
         val release = Release(
             "r8528",
             "info",
-            "https://github.com/bhaswatpritamk/yakusoku/releases/tag/r8528",
-            "https://github.com/bhaswatpritamk/yakusoku/releases/download/r8528/yakusoku.apk",
+            "https://github.com/WonderLost657/yakusoku/releases/tag/r8528",
+            "https://github.com/WonderLost657/yakusoku/releases/download/r8528/yakusoku.apk",
         )
         coEvery { releaseService.latest(any()) } returns release
 
@@ -59,7 +59,7 @@ class GetApplicationReleaseTest {
                 isPreview = true,
                 commitCount = 1000,
                 versionName = "0.18.2.1-1000",
-                repository = "bhaswatpritamk/yakusoku",
+                repository = "WonderLost657/yakusoku",
             ),
         )
 
@@ -71,8 +71,8 @@ class GetApplicationReleaseTest {
         val release = Release(
             "v2.0.0",
             "info",
-            "https://github.com/bhaswatpritamk/yakusoku/releases/tag/v2.0.0",
-            "https://github.com/bhaswatpritamk/yakusoku/releases/download/v2.0.0/yakusoku.apk",
+            "https://github.com/WonderLost657/yakusoku/releases/tag/v2.0.0",
+            "https://github.com/WonderLost657/yakusoku/releases/download/v2.0.0/yakusoku.apk",
         )
         coEvery { releaseService.latest(any()) } returns release
 
@@ -81,7 +81,7 @@ class GetApplicationReleaseTest {
                 isPreview = false,
                 commitCount = 0,
                 versionName = "v1.0.0",
-                repository = "bhaswatpritamk/yakusoku",
+                repository = "WonderLost657/yakusoku",
             ),
         )
 
@@ -114,8 +114,8 @@ class GetApplicationReleaseTest {
         val release = Release(
             "v1.0.0",
             "info",
-            "https://github.com/bhaswatpritamk/yakusoku/releases/tag/v1.0.0",
-            "https://github.com/bhaswatpritamk/yakusoku/releases/download/v1.0.0/yakusoku.apk",
+            "https://github.com/WonderLost657/yakusoku/releases/tag/v1.0.0",
+            "https://github.com/WonderLost657/yakusoku/releases/download/v1.0.0/yakusoku.apk",
         )
         coEvery { releaseService.latest(any()) } returns release
 
@@ -124,7 +124,7 @@ class GetApplicationReleaseTest {
                 isPreview = false,
                 commitCount = 0,
                 versionName = "v2.0.0",
-                repository = "bhaswatpritamk/yakusoku",
+                repository = "WonderLost657/yakusoku",
             ),
         )
 
@@ -140,7 +140,7 @@ class GetApplicationReleaseTest {
                 isPreview = false,
                 commitCount = 0,
                 versionName = "0.18.2.1",
-                repository = "bhaswatpritamk/yakusoku",
+                repository = "WonderLost657/yakusoku",
                 forceCheck = true,
             ),
         )
@@ -153,26 +153,26 @@ class GetApplicationReleaseTest {
         val skippedRelease = Release(
             "v1.0.0",
             "info",
-            "https://github.com/bhaswatpritamk/yakusoku/releases/tag/v1.0.0",
+            "https://github.com/WonderLost657/yakusoku/releases/tag/v1.0.0",
         )
         val newerRelease = skippedRelease.copy(version = "v1.1.0")
         getApplicationRelease.skipVersion("v1.0.0")
 
         coEvery { releaseService.latest(any()) } returns skippedRelease
         getApplicationRelease.await(
-            GetApplicationRelease.Arguments(false, 0, "0.18.2.1", "bhaswatpritamk/yakusoku", forceCheck = false),
+            GetApplicationRelease.Arguments(false, 0, "0.18.2.1", "WonderLost657/yakusoku", forceCheck = false),
         ) shouldBe GetApplicationRelease.Result.NoNewUpdate
 
         // Force check still surfaces skipped release for manual checks in About.
         getApplicationRelease.await(
-            GetApplicationRelease.Arguments(false, 0, "0.18.2.1", "bhaswatpritamk/yakusoku", forceCheck = true),
+            GetApplicationRelease.Arguments(false, 0, "0.18.2.1", "WonderLost657/yakusoku", forceCheck = true),
         ) shouldBe GetApplicationRelease.Result.NewUpdate(skippedRelease)
 
         // Reset last check timestamp and publish a newer version.
         storedLastChecked = 0L
         coEvery { releaseService.latest(any()) } returns newerRelease
         getApplicationRelease.await(
-            GetApplicationRelease.Arguments(false, 0, "0.18.2.1", "bhaswatpritamk/yakusoku", forceCheck = false),
+            GetApplicationRelease.Arguments(false, 0, "0.18.2.1", "WonderLost657/yakusoku", forceCheck = false),
         ) shouldBe GetApplicationRelease.Result.NewUpdate(newerRelease)
     }
 
@@ -185,7 +185,7 @@ class GetApplicationReleaseTest {
                 isPreview = false,
                 commitCount = 0,
                 versionName = "0.18.2.1",
-                repository = "bhaswatpritamk/yakusoku",
+                repository = "WonderLost657/yakusoku",
             ),
         )
 

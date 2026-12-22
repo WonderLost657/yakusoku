@@ -4,163 +4,115 @@
 
 # Yakusoku (約束)
 
-### A Cinematic Anime Streaming, Discovery & Franchise Experience for Android
+### Unified Anime & Manga for Android — Local-First, Private by Design
 
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg?style=flat-square)](/LICENSE)
 [![Android: 8.0+](https://img.shields.io/badge/Android-8.0%2B-3DDC84.svg?style=flat-square&logo=android&logoColor=white)](#requirements)
-[![Kotlin](https://img.shields.io/badge/Kotlin-2.x-7F52FF.svg?style=flat-square&logo=kotlin&logoColor=white)](#tech-stack)
-[![FastAPI](https://img.shields.io/badge/FastAPI-Python_3.12%2B-009688.svg?style=flat-square&logo=fastapi&logoColor=white)](#backend--bff-service)
-[![Supabase](https://img.shields.io/badge/Supabase-Auth_%26_PostgreSQL-3ECF8E.svg?style=flat-square&logo=supabase&logoColor=white)](#cloud--database)
+[![Kotlin](https://img.shields.io/badge/Kotlin-2.x-7F52FF.svg?style=flat-square&logo=kotlin&logoColor=white)](#build-from-source)
+[![GitHub](https://img.shields.io/badge/GitHub-WonderLost657%2Fyakusoku-181717.svg?style=flat-square&logo=github&logoColor=white)](https://github.com/WonderLost657/yakusoku)
 
-**Yakusoku** combines high-performance native streaming, deterministic franchise graph ordering, instant season switching, an intelligent recommendation engine, and a fluid, cinematic Material3 design.
+**Yakusoku** is an open-source, local-first anime and manga app for Android. It combines AniList-powered discovery, a unified library for both anime and manga, a fully customizable appearance, and a built-in GitHub Releases updater — with no accounts, no cloud backend, and no telemetry.
 
 </div>
 
 ---
 
-## Highlights
+## Why Yakusoku
 
-- 🎬 **Cinematic UI/UX & Hero Artwork**: Dynamic landscape banners and portrait backdrop compositions (`HeroArtwork`) with calibrated scrims, floating dock navigation, hero spotlight carousels, watermarked ranking rails, tactile feedback, and comprehensive shimmer skeletons across Home, Details, Schedule, Search, and Library.
-- 🔄 **Deterministic Franchise Engine & Instant Season Switching**:
-  - **Topological Graph Ordering**: Directed graph traversal with cycle/contradiction detection and deterministic Kahn's algorithm ordering (`FranchiseGraphOrdering`).
-  - **Instant Tap-Time Preparation**: Parallel franchise graph discovery and metadata matching initiated immediately at card tap time.
-  - **Bounded Prewarming**: Background prewarming queue with bounded concurrency (3 metadata, 2 provider operations) that preheats season mappings in prioritized order (Selected $\rightarrow$ Adjacent $\rightarrow$ Mainline $\rightarrow$ Specials) and yields cleanly on user interaction.
-  - **In-Place Season Switching**: Instant transition between seasons and split-cours (`SeasonSwitchCoordinator`) with automated offset calculation, combined catalog projection, and safe manual fallback.
-- ⚡ **Native Streaming Engine**: Native Kotlin source implementation delivering rapid episode discovery, resilient stream resolution, and rate-limit-conscious pagination.
-- 📊 **AniList & Kitsu Integration**: Automated watch progress synchronization, status updates, airing countdowns, and rich metadata enrichment with high-confidence title/year matching (`AnilistMatchingHelper`).
-- 🧠 **Recommendation Engine & BFF Service**: Asynchronous Python FastAPI backend providing mobile BFF endpoints, taste profiling, NDCG-optimized candidate ranking, and MMR diversity backfill with strict franchise grouping.
-- 🌐 **Shared Core (`yakusoku_core`)**: Cross-language vertical slice providing exact behavioral parity between Android Kotlin domain modules and Python backend crawler services for title normalization, decoration stripping, and graph ordering.
-- 🎥 **Hardware-Accelerated MPV Player**: Integrated player featuring anime-specific skip intro/outro dialogs, gesture controls, subtitle styling, and audio track switching.
-- 💾 **Offline-First & Multi-Device Sync**: SQLDelight local database caching for offline playback and library management, paired with Supabase Auth and Row Level Security (RLS) PostgreSQL sync for bookmarks and watch history.
-- 🛡️ **Hardened Performance & Security**: Coil 3 image caching pipeline (memory + disk cache), OkHttp bounded exponential backoff with jitter, strict Supabase GoTrue JWT claims verification, and zero cleartext traffic in release builds.
+- **100% local-first & private**: Everything lives on your device. There are no cloud accounts, no Firebase, no Supabase, and no telemetry. Your library, progress, taste profiles, and settings are never auto-uploaded anywhere.
+- **Portable encrypted profile transfer**: Export and import your library, watch/read progress, taste profiles, and settings as a portable `.txt` backup, encrypted end-to-end with AES-256-GCM (PBKDF2-SHA256 key derivation with tamper protection) — move between devices without any server in between.
+- **Unified Anime & Manga**: One app for both mediums, sharing a consistent Home, Explore, Search, Library, Updates, History, and Statistics experience.
+- **Built-in updater**: Yakusoku checks GitHub Releases automatically and offers in-app APK updates directly from [`WonderLost657/yakusoku`](https://github.com/WonderLost657/yakusoku).
 
 ---
 
-## Architectural Boundaries
+## Features
 
-Yakusoku enforces clear boundaries between client, services, and backend components:
+### Unified Anime & Manga Experience
 
-| Responsibility | Component | Implementation |
-| :--- | :--- | :--- |
-| **Presentation, UI & Interaction** | Android Client | Jetpack Compose, Material3, Voyager navigation |
-| **Franchise Graph & Season Switching** | Mobile Domain & UI | `TitleBasedFranchiseEngine`, `SeasonSwitchCoordinator`, `SeasonProviderResolver` |
-| **Shared Portable Core** | `yakusoku_core` | Pure Python package (`packages/yakusoku_core/`, `backend/app/yakusoku_core/`) |
-| **Playback & Video Decoding** | Android Client | MPV (hardware accelerated via libmpv) |
-| **Streaming Sources & Catalog Discovery** | Android Client / Backend | Native Kotlin HTTP sources (`AnimeKai`) & Python crawler engine |
-| **Metadata & Airing Schedules** | External APIs | AniList GraphQL API & Kitsu |
-| **Backend-For-Frontend (BFF) & Recommendations** | Backend Service | FastAPI, SQLAlchemy (Asyncio), Redis/PostgreSQL caching |
-| **User Identity & Cloud State Sync** | Cloud Services | Supabase Auth (GoTrue) & PostgreSQL (Row Level Security) |
+- **AniList-powered discovery**: Home, Explore, Search, Library, Updates, History, and Statistics all draw on AniList metadata for rich anime and manga information.
+- **Personalization**: Tell Yakusoku your streaming preference — **Sub**, **Dub**, or **No preference** — and recommendations adapt to how you watch. Taste profiling stays local to your device.
+- **Extension Hub (Add tab)**: Browse, install, and manage extensions from a dedicated Extension Hub. Yakusoku supports full Aniyomi extension compatibility, so existing Aniyomi extensions work out of the box.
+- **Side-by-side install (`app.yakusoku`)**: Yakusoku uses its own application ID (`app.yakusoku`) and can coexist with Aniyomi and other forks on the same device.
+- **Watch and read progress**: Track anime episodes and manga chapters in one library, with history and statistics to keep an eye on your habits.
 
----
+### Live Appearance Customization
 
-## Tech Stack
+- **Accent palettes**: Choose from curated accents — Gold, Crimson, Sakura, Emerald, Cobalt, and Silver — or enable **Material You** dynamic color to follow your system wallpaper.
+- **Surface styles**: Switch between **Obsidian**, **AMOLED Pure Black**, and **Midnight Slate** surfaces to match your display and battery preferences.
+- **Corner curve presets**: Pick **Soft**, **Balanced**, or **Sharp** corner radii to reshape cards, posters, buttons, and containers across the app.
+- **Motion controls**: Choose **Fluid** or **Reduced** motion, layered with your system's reduced-motion setting.
 
-### Android Client
-- **Language**: Kotlin 2.x
-- **UI Framework**: Jetpack Compose, Material3, Voyager navigation
-- **Video Playback**: MPV (hardware accelerated via libmpv)
-- **Local Persistence**: SQLDelight
-- **Image Pipeline**: Coil 3 (memory + disk caching)
-- **Networking**: OkHttp 5, Kotlinx Serialization, custom bounded retry interceptor with jitter
-- **Testing**: JUnit 5, MockK, Robolectric, Kotest assertions (1,000+ unit tests)
+### Built-in GitHub Releases Updater
 
-### Backend & Recommendation Service
-- **Framework**: FastAPI (Python 3.12+)
-- **Database ORM**: SQLAlchemy (Asyncio) + Alembic migrations
-- **Shared Algorithms**: `yakusoku_core` (title normalization, graph ordering, candidate scoring)
-- **Algorithms**: Content-based filtering, taste profiling, NDCG@K ranking, MMR diversity
-- **Security**: Supabase GoTrue JWT claims verification, PostgreSQL-backed distributed rate limiting
-- **Observability**: Health & readiness probes (`/health/live`, `/health/ready`), structured JSON request logging
+- Automatic release checks against [`WonderLost657/yakusoku`](https://github.com/WonderLost657/yakusoku).
+- In-app APK updates with download and install flow, plus release notes rendered in-app.
+- Respects skipped versions and manual/forced update checks.
 
 ---
 
-## Repository Structure
+## Requirements
 
-```
-yakusoku-repo/
-├── app/                  # Android application module (Compose UI, ViewModels, MPV Player)
-├── domain/               # Core domain models, franchise engine, and business logic
-├── source-api/           # Anime source and metadata provider interfaces
-├── backend/              # Python FastAPI backend, crawler, and recommendation engine
-│   ├── app/
-│   │   ├── api/          # BFF and mobile endpoints
-│   │   ├── crawler/      # Provider discovery and entity identity resolution
-│   │   ├── recommendations/ # Taste profiling and ranking engines
-│   │   └── yakusoku_core/   # Shared portable core algorithms
-│   └── tests/            # Pytest test suite (including cross-language parity tests)
-├── packages/
-│   └── yakusoku_core/    # Standalone shared Python core package
-└── supabase/             # Database migrations, RLS policies, and index definitions
-```
+- Android 8.0 (API 26) or newer
+- Internet access for AniList metadata and streaming/reading sources (extension content is fetched from the sources you add)
 
 ---
 
-## Getting Started
+## Build from Source
 
-### Android Client Build
+### Prerequisites
 
-**Requirements**:
-- Android Studio Ladybug / Meerkat or newer
-- JDK 17 or higher
-- Android SDK 35 (min SDK 26 / Android 8.0)
+- **JDK 17** (required)
+- Android SDK with the platform/build tools expected by the project
+
+### Clone and Build
 
 ```bash
-# Clone the repository
-git clone https://github.com/BhaswatPritamKalita215/yakusoku.git
+git clone https://github.com/WonderLost657/yakusoku.git
 cd yakusoku
 
-# Run Android unit and regression tests
-./gradlew testDebugUnitTest
+# Debug APK
+./gradlew :app:assembleDebug
 
-# Assemble debug APK
-./gradlew assembleDebug
+# Preview APK
+./gradlew :app:assemblePreview
 ```
-The output APKs will be located at `app/build/outputs/apk/debug/`.
+
+Outputs are written under `app/build/outputs/apk/`.
+
+> **Zero external keys required:** Yakusoku builds without any API keys and without a `google-services.json` file. There is no Firebase or Supabase configuration to provide — clone, build, and install.
 
 ---
 
-### Backend Service Setup
+## Privacy
 
-**Requirements**:
-- Python 3.12+
-- PostgreSQL or Supabase instance
+Yakusoku is built to keep your data yours:
 
-```bash
-cd backend
-
-# Create and activate virtual environment
-python3 -m venv .venv
-source .venv/bin/activate
-
-# Install dependencies
-pip install -r requirements.txt
-
-# Configure environment variables
-cp .env.example .env
-# Edit .env with your Supabase / PostgreSQL credentials
-
-# Run backend unit tests and cross-language parity suite
-pytest tests/
-
-# Launch development server
-uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
-```
+- No sign-up, no accounts, no cloud sync backend.
+- No Firebase, no Supabase, no analytics or telemetry SDKs.
+- Local SQLDelight database storage for library, history, and progress.
+- Optional encrypted `.txt` profile export/import (AES-256-GCM + PBKDF2-SHA256) for device-to-device migration.
+- The only network calls are the ones required for features you use: AniList metadata, the extension/content sources you configure, and GitHub Releases for update checks.
 
 ---
 
-### Database Migrations
+## Disclaimer
 
-Reversible PostgreSQL migrations for query performance indexes and Supabase Row Level Security (RLS) are located in `supabase/migrations/`:
-
-```bash
-# Apply migrations via Supabase CLI:
-supabase db push
-# or execute SQL migrations in supabase/migrations/
-```
+- Yakusoku does **not** host, store, or distribute any anime, manga, or other copyrighted content.
+- Yakusoku does **not** provide or bundle any content sources; any extensions or sources you install are third-party components that you choose to use.
+- All metadata is provided by third-party services such as AniList. Content accessed through third-party sources is the sole responsibility of the user and must comply with the laws of your jurisdiction.
+- This project is not affiliated with, endorsed by, or sponsored by AniList, Aniyomi, Mihon, or Tachiyomi.
 
 ---
 
-## License
+## Credits & License
+
+Yakusoku is licensed under the **Apache License 2.0** (see [`LICENSE`](/LICENSE)).
+
+It builds on the work of the open-source community and is grateful to:
+
+- **[Aniyomi](https://github.com/aniyomiorg/aniyomi)** — anime support, extensions, and playback architecture
+- **[Mihon](https://github.com/mihonapp/mihon)** (formerly **[Tachiyomi](https://github.com/tachiyomiorg/tachiyomi)**) — manga reader, library, and extension ecosystem
 
 ```text
 Copyright © 2026 Yakusoku Contributors

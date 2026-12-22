@@ -77,7 +77,7 @@ class AppUpdateChecker {
     }
 }
 
-const val GITHUB_REPO = "bhaswatpritamk/yakusoku"
+const val GITHUB_REPO = "WonderLost657/yakusoku"
 const val GITHUB_URL = "https://github.com/$GITHUB_REPO"
 const val RELEASES_URL = "$GITHUB_URL/releases"
 

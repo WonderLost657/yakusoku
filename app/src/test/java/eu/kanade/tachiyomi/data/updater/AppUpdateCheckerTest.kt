@@ -22,11 +22,11 @@ class AppUpdateCheckerTest {
 
     @Test
     fun repositoryTargetIsYakusoku() {
-        assertEquals("bhaswatpritamk/yakusoku", GITHUB_REPO)
+        assertEquals("WonderLost657/yakusoku", GITHUB_REPO)
         assertFalse(GITHUB_REPO.contains("aniyomiorg", ignoreCase = true))
-        assertEquals("https://github.com/bhaswatpritamk/yakusoku", GITHUB_URL)
-        assertTrue(RELEASES_URL.startsWith("https://github.com/bhaswatpritamk/yakusoku/releases"))
-        assertTrue(RELEASE_URL.startsWith("https://github.com/bhaswatpritamk/yakusoku/releases/"))
+        assertEquals("https://github.com/WonderLost657/yakusoku", GITHUB_URL)
+        assertTrue(RELEASES_URL.startsWith("https://github.com/WonderLost657/yakusoku/releases"))
+        assertTrue(RELEASE_URL.startsWith("https://github.com/WonderLost657/yakusoku/releases/"))
     }
 
     @Test
@@ -70,7 +70,7 @@ class AppUpdateCheckerTest {
         val client = OkHttpClient.Builder()
             .addInterceptor { chain ->
                 assertEquals(
-                    "https://api.github.com/repos/bhaswatpritamk/yakusoku/releases/latest",
+                    "https://api.github.com/repos/WonderLost657/yakusoku/releases/latest",
                     chain.request().url.toString(),
                 )
                 Response.Builder()
@@ -105,8 +105,8 @@ class AppUpdateCheckerTest {
         val jsonBody = """
             {
               "tag_name": "v1.0.0",
-              "body": "Initial release by @bhaswatpritamk",
-              "html_url": "https://github.com/bhaswatpritamk/yakusoku/releases/tag/v1.0.0",
+              "body": "Initial release by @WonderLost657",
+              "html_url": "https://github.com/WonderLost657/yakusoku/releases/tag/v1.0.0",
               "published_at": "2026-12-22T10:00:00Z",
               "assets": []
             }
@@ -140,8 +140,8 @@ class AppUpdateCheckerTest {
         assertEquals("v1.0.0", release?.version)
         assertEquals("", release?.downloadLink)
         assertFalse(release?.hasApk == true)
-        assertEquals("https://github.com/bhaswatpritamk/yakusoku/releases/tag/v1.0.0", release?.releaseLink)
+        assertEquals("https://github.com/WonderLost657/yakusoku/releases/tag/v1.0.0", release?.releaseLink)
         assertEquals("2026-12-22T10:00:00Z", release?.publishedAt)
-        assertTrue(release?.info?.contains("[@bhaswatpritamk](https://github.com/bhaswatpritamk)") == true)
+        assertTrue(release?.info?.contains("[@WonderLost657](https://github.com/WonderLost657)") == true)
     }
 }
