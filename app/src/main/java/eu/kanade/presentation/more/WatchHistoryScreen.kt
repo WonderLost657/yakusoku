@@ -217,7 +217,15 @@ object WatchHistoryScreen : Screen {
     override fun Content() = HistoryContent()
 
     @Composable
-    internal fun HistoryContent(initialAnimeKey: String? = null) {
+    internal fun HistoryContent(
+        initialAnimeKey: String? = null,
+        embedded: Boolean = false,
+        externalSearchOpen: Boolean = false,
+        reloadTrigger: Int = 0,
+        exportTrigger: Int = 0,
+        clearAllTrigger: Int = 0,
+        onHasAnyHistoryChange: ((Boolean) -> Unit)? = null,
+    ) {
         val navigator = LocalNavigator.currentOrThrow
         val context = LocalContext.current
         val scope = rememberCoroutineScope()
@@ -328,6 +336,15 @@ object WatchHistoryScreen : Screen {
             ).filter { initialAnimeKey == null || initialAnimeKey == it.key }
         }
         val hasAnyHistory = sessions.isNotEmpty() || legacyHistory.isNotEmpty()
+        LaunchedEffect(hasAnyHistory, onHasAnyHistoryChange) {
+            onHasAnyHistoryChange?.invoke(hasAnyHistory)
+        }
+        LaunchedEffect(embedded, externalSearchOpen) {
+            if (embedded) {
+                searchOpen = externalSearchOpen
+                if (!externalSearchOpen) searchQuery = ""
+            }
+        }
 
         fun toggleAnime(key: String) {
             expandedAnime = if (key in expandedAnime) expandedAnime - key else expandedAnime + key
@@ -439,14 +456,40 @@ object WatchHistoryScreen : Screen {
             }
         }
 
+        LaunchedEffect(embedded, reloadTrigger) {
+            if (embedded && reloadTrigger > 0) {
+                sessions = emptyList()
+                offset = 0
+                hasMore = true
+                loadedOnce = false
+                loadNextPage()
+            }
+        }
+        LaunchedEffect(embedded, exportTrigger) {
+            if (embedded && exportTrigger > 0 && hasAnyHistory) {
+                exportLauncher.launch("yakusoku-watch-history.json")
+            }
+        }
+        LaunchedEffect(embedded, clearAllTrigger) {
+            if (embedded && clearAllTrigger > 0 && hasAnyHistory) {
+                showClearAll = true
+            }
+        }
+
         val maxWidth = recommendedContentMaxWidth()
         val motion = cinematicMotionEnabled()
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(CinematicTokens.Canvas)
-                .windowInsetsPadding(
-                    WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
+                .background(eu.kanade.presentation.theme.CinematicTheme.colors.canvas)
+                .then(
+                    if (embedded) {
+                        Modifier
+                    } else {
+                        Modifier.windowInsetsPadding(
+                            WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
+                        )
+                    },
                 ),
             contentAlignment = Alignment.TopCenter,
         ) {
@@ -455,77 +498,79 @@ object WatchHistoryScreen : Screen {
                     .fillMaxSize()
                     .then(if (maxWidth != Dp.Unspecified) Modifier.widthIn(max = maxWidth) else Modifier),
             ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 56.dp)
-                    .padding(horizontal = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                IconButton(onClick = navigator::pop) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                        contentDescription = "Back",
-                        tint = CinematicTokens.TextPrimary,
-                    )
-                }
-                Text(
-                    text = "Watch history",
-                    style = CinematicTokens.ScreenHeadingStyle.copy(
-                        color = CinematicTokens.TextPrimary,
-                        fontWeight = FontWeight.SemiBold,
-                    ),
-                    modifier = Modifier.weight(1f).padding(start = 4.dp),
-                )
-                IconButton(
-                    onClick = {
-                        sessions = emptyList()
-                        offset = 0
-                        hasMore = true
-                        loadedOnce = false
-                        scope.launch { loadNextPage() }
-                    },
+            if (!embedded) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 56.dp)
+                        .padding(horizontal = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Refresh,
-                        contentDescription = "Reload watch history",
-                        tint = CinematicTokens.TextSecondary,
+                    IconButton(onClick = navigator::pop) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
+                            contentDescription = "Back",
+                            tint = CinematicTokens.TextPrimary,
+                        )
+                    }
+                    Text(
+                        text = "Watch history",
+                        style = CinematicTokens.ScreenHeadingStyle.copy(
+                            color = CinematicTokens.TextPrimary,
+                            fontWeight = FontWeight.SemiBold,
+                        ),
+                        modifier = Modifier.weight(1f).padding(start = 4.dp),
                     )
+                    IconButton(
+                        onClick = {
+                            sessions = emptyList()
+                            offset = 0
+                            hasMore = true
+                            loadedOnce = false
+                            scope.launch { loadNextPage() }
+                        },
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Refresh,
+                            contentDescription = "Reload watch history",
+                            tint = CinematicTokens.TextSecondary,
+                        )
+                    }
+                    IconButton(
+                        onClick = { exportLauncher.launch("yakusoku-watch-history.json") },
+                        enabled = hasAnyHistory,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Download,
+                            contentDescription = "Export watch history",
+                            tint = if (hasAnyHistory) CinematicTokens.TextSecondary else CinematicTokens.Divider,
+                        )
+                    }
+                    IconButton(
+                        onClick = { showClearAll = true },
+                        enabled = hasAnyHistory,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.DeleteOutline,
+                            contentDescription = "Clear watch history",
+                            tint = if (hasAnyHistory) CinematicTokens.TextSecondary else CinematicTokens.Divider,
+                        )
+                    }
+                    IconButton(
+                        onClick = {
+                            searchOpen = !searchOpen
+                            if (!searchOpen) searchQuery = ""
+                        },
+                    ) {
+                        Icon(
+                            imageVector = if (searchOpen) Icons.Outlined.Close else Icons.Outlined.Search,
+                            contentDescription = "Search watch history",
+                            tint = CinematicTokens.TextSecondary,
+                        )
+                    }
                 }
-                IconButton(
-                    onClick = { exportLauncher.launch("yakusoku-watch-history.json") },
-                    enabled = hasAnyHistory,
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Download,
-                        contentDescription = "Export watch history",
-                        tint = if (hasAnyHistory) CinematicTokens.TextSecondary else CinematicTokens.Divider,
-                    )
-                }
-                IconButton(
-                    onClick = { showClearAll = true },
-                    enabled = hasAnyHistory,
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.DeleteOutline,
-                        contentDescription = "Clear watch history",
-                        tint = if (hasAnyHistory) CinematicTokens.TextSecondary else CinematicTokens.Divider,
-                    )
-                }
-                IconButton(
-                    onClick = {
-                        searchOpen = !searchOpen
-                        if (!searchOpen) searchQuery = ""
-                    },
-                ) {
-                    Icon(
-                        imageVector = if (searchOpen) Icons.Outlined.Close else Icons.Outlined.Search,
-                        contentDescription = "Search watch history",
-                        tint = CinematicTokens.TextSecondary,
-                    )
-                }
+                HorizontalDivider(color = eu.kanade.presentation.theme.CinematicTheme.colors.divider)
             }
-            HorizontalDivider(color = CinematicTokens.Divider)
 
             AnimatedVisibility(visible = searchOpen) {
                 Column {

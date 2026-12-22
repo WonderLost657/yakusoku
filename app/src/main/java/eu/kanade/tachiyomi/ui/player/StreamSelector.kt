@@ -41,6 +41,13 @@ enum class StreamLanguage {
     OtherLanguage,
 }
 
+/** High-level audio language preference configured in Personalization. */
+enum class PreferredAudioLanguage {
+    NO_PREFERENCE,
+    SUB,
+    DUB,
+}
+
 /** Quality the user prefers to be highlighted first. */
 enum class StreamQuality(val height: Int?) {
     P1080(1080),
@@ -90,6 +97,7 @@ data class StreamSelectorState(
     val variants: List<StreamVariant>,
     val selectedIndex: Int,
     val recommendedIndex: Int,
+    val preferredAudioLanguage: PreferredAudioLanguage = PreferredAudioLanguage.NO_PREFERENCE,
 )
 
 /** What the selector is currently showing. */
@@ -122,8 +130,55 @@ object StreamSelector {
     )
 
     private val dubPattern = Regex("(?i)\\b(dub|dubbed|dubs|dubbing)\\b")
+    private val engDubPattern = Regex("(?i)\\b(eng(lish)?\\s*dub(bed)?)\\b")
+    private val dualAudioPattern = Regex("(?i)\\b(dual[- ]?audio)\\b")
     private val subPattern = Regex("(?i)\\b(sub|subs|subbed|subtitle|subtitles|hardsub|softsub)\\b")
     private val japanesePattern = Regex("(?i)\\b(japanese|jpn|jap|jp)\\b")
+
+    private fun variantText(variant: StreamVariant): String =
+        "${variant.video.videoTitle} ${variant.hosterName}".lowercase()
+
+    private fun isDualAudio(variant: StreamVariant): Boolean =
+        dualAudioPattern.containsMatchIn(variantText(variant))
+
+    private fun isDubOnly(variant: StreamVariant): Boolean {
+        if (variant.group == StreamGroup.OtherLanguage) return false
+        val text = variantText(variant)
+        if (isDualAudio(variant)) return false
+        return variant.group == StreamGroup.EnglishDub ||
+            engDubPattern.containsMatchIn(text) ||
+            dubPattern.containsMatchIn(text)
+    }
+
+    /**
+     * Lower rank means higher priority for [preferredAudioLanguage].
+     * Non-matching streams are never hidden; they only sort behind matching ones.
+     */
+    fun audioPreferenceRank(
+        variant: StreamVariant,
+        preferredAudioLanguage: PreferredAudioLanguage,
+    ): Int {
+        val text = variantText(variant)
+        val dualAudio = isDualAudio(variant)
+        return when (preferredAudioLanguage) {
+            PreferredAudioLanguage.NO_PREFERENCE -> 0
+            PreferredAudioLanguage.SUB -> when {
+                variant.group == StreamGroup.JapaneseSub -> 0
+                variant.group == StreamGroup.OtherLanguage -> 2
+                isDubOnly(variant) -> 3
+                !dualAudio && (subPattern.containsMatchIn(text) || japanesePattern.containsMatchIn(text)) -> 0
+                // Non-dub / unclassified / dual-audio variants still beat dub-only streams.
+                else -> 1
+            }
+            PreferredAudioLanguage.DUB -> when {
+                variant.group == StreamGroup.EnglishDub -> 0
+                variant.group == StreamGroup.OtherLanguage -> 3
+                dualAudio || engDubPattern.containsMatchIn(text) || dubPattern.containsMatchIn(text) -> 0
+                variant.group == StreamGroup.Unclassified -> 1
+                else -> 2
+            }
+        }
+    }
 
     fun classify(hosterName: String, video: Video): StreamGroup {
         val text = "${video.videoTitle} $hosterName".lowercase()
@@ -155,14 +210,38 @@ object StreamSelector {
         return resolutionPattern.find(video.videoTitle)?.groupValues?.getOrNull(1)?.toIntOrNull()
     }
 
-    fun groupPriority(group: StreamGroup): Int = when (group) {
-        StreamGroup.EnglishDub -> 0
-        StreamGroup.JapaneseSub -> 1
-        StreamGroup.OtherLanguage -> 2
-        StreamGroup.Unclassified -> 3
+    fun groupPriority(
+        group: StreamGroup,
+        preferredAudioLanguage: PreferredAudioLanguage = PreferredAudioLanguage.NO_PREFERENCE,
+    ): Int = when (preferredAudioLanguage) {
+        PreferredAudioLanguage.SUB -> when (group) {
+            StreamGroup.JapaneseSub -> 0
+            StreamGroup.Unclassified -> 1
+            StreamGroup.OtherLanguage -> 2
+            StreamGroup.EnglishDub -> 3
+        }
+        PreferredAudioLanguage.DUB,
+        PreferredAudioLanguage.NO_PREFERENCE,
+        -> when (group) {
+            StreamGroup.EnglishDub -> 0
+            StreamGroup.JapaneseSub -> 1
+            StreamGroup.OtherLanguage -> 2
+            StreamGroup.Unclassified -> 3
+        }
     }
 
-    fun buildVariants(hosters: List<HosterVariants>): List<StreamVariant> {
+    fun buildVariants(
+        hosters: List<HosterVariants>,
+        preferredAudioLanguage: PreferredAudioLanguage = PreferredAudioLanguage.NO_PREFERENCE,
+    ): List<StreamVariant> {
+        val comparator = if (preferredAudioLanguage == PreferredAudioLanguage.NO_PREFERENCE) {
+            compareBy<StreamVariant> { groupPriority(it.group) }
+                .thenByDescending { it.resolutionHeight ?: -1 }
+        } else {
+            compareBy<StreamVariant> { audioPreferenceRank(it, preferredAudioLanguage) }
+                .thenBy { groupPriority(it.group, preferredAudioLanguage) }
+                .thenByDescending { it.resolutionHeight ?: -1 }
+        }
         return hosters
             .flatMap { hoster ->
                 hoster.videos.mapIndexed { videoIndex, video ->
@@ -176,35 +255,38 @@ object StreamSelector {
                     )
                 }
             }
-            .sortedWith(
-                compareBy<StreamVariant> { groupPriority(it.group) }
-                    .thenByDescending { it.resolutionHeight ?: -1 },
-            )
+            .sortedWith(comparator)
     }
 
     /**
      * Returns the index of the variant to highlight by default.
      *
-     * Prefers the user's language bucket, then the requested quality, then the
-     * highest resolution. Falls back to every variant when the preferred
-     * language has none.
+     * When [preferredAudioLanguage] is [PreferredAudioLanguage.SUB] or [PreferredAudioLanguage.DUB],
+     * matching streams are ranked ahead of non-matching streams before applying quality selection.
+     * When [PreferredAudioLanguage.NO_PREFERENCE], existing language/quality selection is unchanged.
      */
     fun pickBest(
         variants: List<StreamVariant>,
         language: StreamLanguage,
         quality: StreamQuality,
+        preferredAudioLanguage: PreferredAudioLanguage = PreferredAudioLanguage.NO_PREFERENCE,
     ): Int {
         if (variants.isEmpty()) return -1
 
-        val preferredGroup = when (language) {
-            StreamLanguage.EnglishDub -> StreamGroup.EnglishDub
-            StreamLanguage.JapaneseSub -> StreamGroup.JapaneseSub
-            StreamLanguage.OtherLanguage -> StreamGroup.OtherLanguage
+        val candidates = if (preferredAudioLanguage == PreferredAudioLanguage.NO_PREFERENCE) {
+            val preferredGroup = when (language) {
+                StreamLanguage.EnglishDub -> StreamGroup.EnglishDub
+                StreamLanguage.JapaneseSub -> StreamGroup.JapaneseSub
+                StreamLanguage.OtherLanguage -> StreamGroup.OtherLanguage
+            }
+            variants.withIndex()
+                .filter { it.value.group == preferredGroup }
+                .ifEmpty { variants.withIndex().toList() }
+        } else {
+            val bestRank = variants.minOf { audioPreferenceRank(it, preferredAudioLanguage) }
+            variants.withIndex()
+                .filter { audioPreferenceRank(it.value, preferredAudioLanguage) == bestRank }
         }
-
-        val candidates = variants.withIndex()
-            .filter { it.value.group == preferredGroup }
-            .ifEmpty { variants.withIndex().toList() }
 
         val targetHeight = quality.height ?: return candidates.first().index
 

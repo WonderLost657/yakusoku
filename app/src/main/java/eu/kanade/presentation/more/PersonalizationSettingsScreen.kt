@@ -125,6 +125,7 @@ import eu.kanade.tachiyomi.data.tastefusion.TasteFusionPipeline
 import eu.kanade.tachiyomi.data.ytie.YtiePreferences
 import eu.kanade.tachiyomi.extension.anime.AnimeExtensionManager
 import eu.kanade.tachiyomi.ui.entries.anime.AdaptiveSourceSelector
+import eu.kanade.tachiyomi.ui.player.PreferredAudioLanguage
 import eu.kanade.tachiyomi.ui.player.StreamLanguage
 import eu.kanade.tachiyomi.ui.player.StreamQuality
 import eu.kanade.tachiyomi.ui.player.settings.AudioPreferences
@@ -355,6 +356,9 @@ internal fun AnimePersonalizationTab(
     feedbackRepository: FeedbackRepository? = remember {
         runCatching { Injekt.get<FeedbackRepository>() }.getOrNull()
     },
+    playerPreferences: PlayerPreferences? = remember {
+        runCatching { Injekt.get<PlayerPreferences>() }.getOrNull()
+    },
     contentPadding: PaddingValues = PaddingValues(
         start = CinematicTokens.OuterMarginPhone,
         end = CinematicTokens.OuterMarginPhone,
@@ -377,6 +381,9 @@ internal fun AnimePersonalizationTab(
     val dismissedPref = remember(recommendationPreferences) { recommendationPreferences?.dismissedAnimeIds() }
     val dismissedCount by (dismissedPref?.changes() ?: kotlinx.coroutines.flow.flowOf(emptySet()))
         .collectAsState(initial = dismissedPref?.get() ?: emptySet())
+    val preferredAudioPref = remember(playerPreferences) { playerPreferences?.preferredAudioLanguage() }
+    val preferredAudio by (preferredAudioPref?.changes() ?: kotlinx.coroutines.flow.flowOf(PreferredAudioLanguage.NO_PREFERENCE))
+        .collectAsState(initial = preferredAudioPref?.get() ?: PreferredAudioLanguage.NO_PREFERENCE)
     val feedbackState by (feedbackRepository?.state ?: kotlinx.coroutines.flow.flowOf(null))
         .collectAsState(initial = feedbackRepository?.state?.value)
 
@@ -437,6 +444,15 @@ internal fun AnimePersonalizationTab(
                         subtitle = "Explain why titles are recommended across Home and Explore.",
                         checked = showReasons,
                         onCheckedChange = { showReasonsPref.set(it) },
+                    )
+                }
+                if (preferredAudioPref != null) {
+                    if (recordingPref != null || showReasonsPref != null) {
+                        CardHairlineDivider()
+                    }
+                    PreferredAudioLanguageSelector(
+                        selected = preferredAudio,
+                        onSelect = { preferredAudioPref.set(it) },
                     )
                 }
             }
@@ -2328,6 +2344,9 @@ internal fun ReadingPreferences(
     },
     feedbackRepository: FeedbackRepository? = remember {
         runCatching { Injekt.get<FeedbackRepository>() }.getOrNull()
+    },
+    playerPreferences: PlayerPreferences? = remember {
+        runCatching { Injekt.get<PlayerPreferences>() }.getOrNull()
     },
     contentPadding: PaddingValues = PaddingValues(
         start = CinematicTokens.OuterMarginPhone,

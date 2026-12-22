@@ -20,7 +20,10 @@ class HeaderOwnershipWiringTest {
         val homeTab = source("tachiyomi/ui/home/HomeTab")
         assertTrue(homeTab.contains("HomeHeader("))
         assertTrue(homeTab.contains("SearchTab("))
-        assertTrue(source("presentation/more/MoreScreen").contains("SettingsScreen("))
+        val more = source("presentation/more/MoreScreen")
+        assertFalse(Regex("\\bSettingsScreen\\(").containsMatchIn(more))
+        assertTrue(more.contains("SettingsSearchScreen("))
+        assertTrue(more.contains("UnifiedHistoryScreen("))
     }
     @Test fun `Library has one toolbar and delegates system insets to Material`() {
         val tab = source("tachiyomi/ui/library/anime/AnimeLibraryTab")

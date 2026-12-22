@@ -157,12 +157,27 @@ object HomeScreen : Screen() {
     internal val FloatingNavPillBottomMargin = 12.dp
     internal val FloatingMediaPillGap = 10.dp
     internal val FloatingMediaPillHeight = 48.dp
-    internal val FloatingBottomChromePadding =
+    internal val FloatingNavOnlyBottomChromePadding =
         FloatingNavPillBottomMargin +
             FloatingNavPillHeight +
-            (FloatingNavPillVerticalPadding * 2) +
+            (FloatingNavPillVerticalPadding * 2)
+    internal val FloatingBottomChromePadding =
+        FloatingNavOnlyBottomChromePadding +
             FloatingMediaPillGap +
             FloatingMediaPillHeight
+
+    internal fun showMediaSelectorFor(tab: VoyagerTab): Boolean = tab !is MoreTab
+
+    internal fun floatingPillPaddingFor(
+        useNavigationRail: Boolean,
+        bottomNavVisible: Boolean,
+        showMediaSelector: Boolean,
+        navBarBottom: androidx.compose.ui.unit.Dp,
+    ): androidx.compose.ui.unit.Dp = if (!useNavigationRail && bottomNavVisible) {
+        (if (showMediaSelector) FloatingBottomChromePadding else FloatingNavOnlyBottomChromePadding) + navBarBottom
+    } else {
+        0.dp
+    }
 
     private val uiPreferences: UiPreferences by injectLazy()
 
@@ -207,11 +222,25 @@ object HomeScreen : Screen() {
             val useNavigationRail = isTabletUi() || isExpandedWidthWindow()
             val motionEnabled = cinematicMotionEnabled()
             val bottomNavVisible by HomeScreen.bottomNavVisible.collectAsState()
+            val showMediaSelector = showMediaSelectorFor(tabNavigator.current)
             val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-            val floatingPillPadding = if (!useNavigationRail && bottomNavVisible) {
-                FloatingBottomChromePadding + navBarBottom
+            val floatingPillPadding = floatingPillPaddingFor(
+                useNavigationRail = useNavigationRail,
+                bottomNavVisible = bottomNavVisible,
+                showMediaSelector = showMediaSelector,
+                navBarBottom = navBarBottom,
+            )
+            val mediaPillEnter = if (motionEnabled) {
+                androidx.compose.animation.expandVertically(CinematicTokens.tabEnterTween()) +
+                    fadeIn(CinematicTokens.tabEnterTween())
             } else {
-                0.dp
+                EnterTransition.None
+            }
+            val mediaPillExit = if (motionEnabled) {
+                androidx.compose.animation.shrinkVertically(CinematicTokens.tabExitTween()) +
+                    fadeOut(CinematicTokens.tabExitTween())
+            } else {
+                ExitTransition.None
             }
             val bottomChromeEnter = if (motionEnabled) {
                 slideInVertically(CinematicTokens.tabEnterTween()) { it } +
@@ -235,7 +264,9 @@ object HomeScreen : Screen() {
                                     contentColor = CinematicTokens.TextPrimary,
                                     tonalElevation = 0.dp,
                                 ) {
-                                    MediaSelector(mode, switchTo, vertical = true, transition = media)
+                                    if (showMediaSelector) {
+                                        MediaSelector(mode, switchTo, vertical = true, transition = media)
+                                    }
                                     tabs.fastForEach {
                                         NavigationRailItem(it, media)
                                     }
@@ -277,7 +308,13 @@ object HomeScreen : Screen() {
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                     verticalArrangement = Arrangement.spacedBy(FloatingMediaPillGap),
                                 ) {
-                                    MediaSelector(mode, switchTo, transition = media)
+                                    AnimatedVisibility(
+                                        visible = showMediaSelector,
+                                        enter = mediaPillEnter,
+                                        exit = mediaPillExit,
+                                    ) {
+                                        MediaSelector(mode, switchTo, transition = media)
+                                    }
                                     YakusokuNavigationBar(
                                         tabs = tabs,
                                         media = media,

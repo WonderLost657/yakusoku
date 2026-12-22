@@ -49,6 +49,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import eu.kanade.presentation.more.stats.data.StatsData
+import eu.kanade.presentation.theme.CinematicTheme
 import eu.kanade.presentation.theme.CinematicTokens
 import eu.kanade.presentation.theme.cinematicMotionEnabled
 import kotlinx.collections.immutable.ImmutableList
@@ -83,11 +84,12 @@ fun StatsMediaSwitcher(
     modifier: Modifier = Modifier,
 ) {
     val motionEnabled = cinematicMotionEnabled()
+    val colors = CinematicTheme.colors
     Surface(
         modifier = modifier.fillMaxWidth(),
-        color = CinematicTokens.Surface,
+        color = colors.surface,
         shape = PillShape,
-        border = BorderStroke(1.dp, CinematicTokens.Divider),
+        border = BorderStroke(1.dp, colors.divider),
     ) {
         Row(
             modifier = Modifier
@@ -123,8 +125,9 @@ private fun SwitcherPill(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val colors = CinematicTheme.colors
     val backgroundColor by animateColorAsState(
-        targetValue = if (isSelected) CinematicTokens.AccentGold else Color.Transparent,
+        targetValue = if (isSelected) colors.accent else Color.Transparent,
         animationSpec = if (motionEnabled) {
             tween(durationMillis = CinematicTokens.DurationTabMs, easing = CinematicTokens.EasingDecelerate)
         } else {
@@ -133,7 +136,7 @@ private fun SwitcherPill(
         label = "statsSwitcherBg",
     )
     val textColor by animateColorAsState(
-        targetValue = if (isSelected) CinematicTokens.OnAccent else CinematicTokens.TextSecondary,
+        targetValue = if (isSelected) colors.onAccent else CinematicTokens.TextSecondary,
         animationSpec = if (motionEnabled) {
             tween(durationMillis = CinematicTokens.DurationSelectionMs, easing = CinematicTokens.EasingDecelerate)
         } else {

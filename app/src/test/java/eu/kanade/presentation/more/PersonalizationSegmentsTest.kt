@@ -25,6 +25,8 @@ import eu.kanade.domain.feedback.Reaction
 import eu.kanade.domain.recommendation.service.RecommendationPreferences
 import eu.kanade.presentation.more.stats.components.StatsMediaSwitcher
 import eu.kanade.tachiyomi.data.ytie.YtiePreferences
+import eu.kanade.tachiyomi.ui.player.PreferredAudioLanguage
+import eu.kanade.tachiyomi.ui.player.settings.PlayerPreferences
 import kotlinx.collections.immutable.persistentListOf
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -262,5 +264,47 @@ class PersonalizationSegmentsTest {
         compose.onNodeWithText("Reset anime taste data").performClick()
         compose.onNodeWithText("Reset anime taste data?").assertIsDisplayed()
         compose.onNodeWithText("Manga taste data", substring = true).assertIsDisplayed()
+    }
+
+    @Test fun preferredAudioLanguagePreferenceDefaultsAndPersists() {
+        val store = InMemoryPreferenceStore()
+        val prefs = PlayerPreferences(store)
+        assertEquals(PreferredAudioLanguage.NO_PREFERENCE, prefs.preferredAudioLanguage().get())
+        prefs.preferredAudioLanguage().set(PreferredAudioLanguage.SUB)
+        assertEquals(PreferredAudioLanguage.SUB, prefs.preferredAudioLanguage().get())
+        prefs.preferredAudioLanguage().set(PreferredAudioLanguage.DUB)
+        assertEquals(PreferredAudioLanguage.DUB, prefs.preferredAudioLanguage().get())
+        prefs.preferredAudioLanguage().set(PreferredAudioLanguage.NO_PREFERENCE)
+        assertEquals(PreferredAudioLanguage.NO_PREFERENCE, prefs.preferredAudioLanguage().get())
+    }
+
+    @Test fun preferredAudioLanguageSelectorMeetsTouchTargetsAndSwitchesInAnimeTab() {
+        val prefStore = InMemoryPreferenceStore()
+        val ytiePrefs = YtiePreferences(prefStore)
+        val recPrefs = RecommendationPreferences(prefStore)
+        val playerPrefs = PlayerPreferences(prefStore)
+
+        compose.setContent {
+            MaterialTheme {
+                AnimePersonalizationTab(
+                    onNavigate = {},
+                    pipeline = null,
+                    recommendationPreferences = recPrefs,
+                    ytiePreferences = ytiePrefs,
+                    feedbackRepository = null,
+                    playerPreferences = playerPrefs,
+                )
+            }
+        }
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("No preference"))
+        compose.onNodeWithText("Preferred audio language").assertIsDisplayed()
+        compose.onNodeWithText("Prioritizes matching streams when opening an anime episode").assertIsDisplayed()
+        compose.onNodeWithText("No preference").assertIsSelected().assertHeightIsAtLeast(48.dp)
+        compose.onNodeWithText("Sub").assertIsNotSelected().assertHeightIsAtLeast(48.dp).performClick()
+        assertEquals(PreferredAudioLanguage.SUB, playerPrefs.preferredAudioLanguage().get())
+        compose.onNodeWithText("Sub").assertIsSelected()
+        compose.onNodeWithText("Dub").assertIsNotSelected().assertHeightIsAtLeast(48.dp).performClick()
+        assertEquals(PreferredAudioLanguage.DUB, playerPrefs.preferredAudioLanguage().get())
+        compose.onNodeWithText("Dub").assertIsSelected()
     }
 }

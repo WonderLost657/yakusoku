@@ -940,27 +940,21 @@ class MangaPersonalStageM4Test {
         }
 
         compose.waitForIdle()
-        // Media-aware manga stats strip (never combined anime+manga)
-        compose.waitUntil(timeoutMillis = 3_000L) {
-            compose.onAllNodesWithText("7").fetchSemanticsNodes().isNotEmpty()
-        }
-        compose.onNodeWithText("Saved manga").assertIsDisplayed()
-        compose.onNodeWithText("Chapters read").assertIsDisplayed()
-        compose.onNodeWithText("7").assertIsDisplayed()
+        // Unified You hub exposes combined Statistics, single History, zero redundant Settings row
+        compose.onNodeWithText("You").assertIsDisplayed()
+        compose.onNodeWithText("Manage account").assertIsDisplayed()
+        compose.onNodeWithText("Settings").assertDoesNotExist()
+        compose.onNodeWithText("Anime statistics").assertDoesNotExist()
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("History"))
+        compose.onNodeWithText("History").assertIsDisplayed()
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Statistics"))
+        compose.onNodeWithText("Statistics").assertIsDisplayed()
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Personalization"))
+        compose.onNodeWithText("Personalization").assertIsDisplayed()
 
-        // Reading destinations + accessible Anime destinations clearly labeled as Anime
-        compose.onNodeWithText("Reading history").assertIsDisplayed()
-        compose.onNodeWithText("Reading preferences").assertIsDisplayed()
-        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Anime statistics"))
-        compose.onNodeWithText("Anime statistics").assertIsDisplayed()
-        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Personalization settings"))
-        compose.onNodeWithText("Personalization settings").assertIsDisplayed()
-        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Watch history"))
-        compose.onNodeWithText("Watch history").assertIsDisplayed()
-
-        // Navigate to Reading preferences and verify global defaults separation + working back arrow
-        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Reading preferences"))
-        compose.onNodeWithText("Reading preferences").performClick()
+        // Navigate to Reading and verify global defaults separation + working back arrow
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Reading"))
+        compose.onNodeWithText("Reading").performClick()
         compose.waitForIdle()
         assertTrue(navigator.lastItem is SettingsReaderScreen)
         compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Global defaults", substring = true))

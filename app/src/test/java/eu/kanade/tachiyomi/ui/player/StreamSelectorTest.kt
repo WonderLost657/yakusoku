@@ -161,4 +161,63 @@ class StreamSelectorTest {
         assertEquals(emptyList<StreamSelectionIdentity>(), StreamSelectionCodec.decode("invalid"))
     }
 
+    @Test
+    fun `preferredAudioLanguage SUB prioritizes sub, jpn, softsub, hardsub and non-dub without hiding dub`() {
+        val hosters = listOf(
+            HosterVariants(0, "Dub Server", listOf(video("Ep 1 1080p English Dub", 1080))),
+            HosterVariants(1, "Softsub Server", listOf(video("Ep 1 720p Softsub", 720))),
+            HosterVariants(2, "JPN Server", listOf(video("Ep 1 1080p JPN", 1080))),
+            HosterVariants(3, "Hardsub Server", listOf(video("Ep 1 480p Hardsub", 480))),
+        )
+        val built = StreamSelector.buildVariants(hosters, PreferredAudioLanguage.SUB)
+        assertEquals(4, built.size)
+        assertEquals(StreamGroup.JapaneseSub, built.first().group)
+        assertEquals(StreamGroup.EnglishDub, built.last().group)
+
+        val best = StreamSelector.pickBest(built, StreamLanguage.EnglishDub, StreamQuality.P1080, PreferredAudioLanguage.SUB)
+        assertEquals("Ep 1 1080p JPN", built[best].video.videoTitle)
+
+        // When no explicit sub tag exists, non-dub unclassified beats dub-only.
+        val fallbackHosters = listOf(
+            HosterVariants(0, "Server A", listOf(video("Ep 1 1080p Dub", 1080))),
+            HosterVariants(1, "Server B", listOf(video("Ep 1 1080p", 1080))),
+        )
+        val fallbackBuilt = StreamSelector.buildVariants(fallbackHosters, PreferredAudioLanguage.SUB)
+        val fallbackBest = StreamSelector.pickBest(fallbackBuilt, StreamLanguage.EnglishDub, StreamQuality.P1080, PreferredAudioLanguage.SUB)
+        assertEquals("Ep 1 1080p", fallbackBuilt[fallbackBest].video.videoTitle)
+    }
+
+    @Test
+    fun `preferredAudioLanguage DUB prioritizes dub, eng dub and dual audio without hiding sub`() {
+        val hosters = listOf(
+            HosterVariants(0, "Sub Server", listOf(video("Ep 1 1080p Sub", 1080))),
+            HosterVariants(1, "Mirror", listOf(video("Ep 1 1080p Dual Audio", 1080))),
+            HosterVariants(2, "Alt", listOf(video("Ep 1 720p Eng Dub", 720))),
+        )
+        val built = StreamSelector.buildVariants(hosters, PreferredAudioLanguage.DUB)
+        assertEquals(3, built.size)
+        assertEquals(StreamGroup.JapaneseSub, built.last().group)
+
+        val best = StreamSelector.pickBest(built, StreamLanguage.JapaneseSub, StreamQuality.P1080, PreferredAudioLanguage.DUB)
+        assertEquals("Ep 1 1080p Dual Audio", built[best].video.videoTitle)
+
+        val best720 = StreamSelector.pickBest(built, StreamLanguage.JapaneseSub, StreamQuality.P720, PreferredAudioLanguage.DUB)
+        assertEquals("Ep 1 720p Eng Dub", built[best720].video.videoTitle)
+    }
+
+    @Test
+    fun `preferredAudioLanguage NO_PREFERENCE preserves existing recommendation behavior`() {
+        val hosters = listOf(
+            HosterVariants(0, "Sub Server", listOf(video("Ep 1 1080p Sub", 1080))),
+            HosterVariants(1, "Dub Server", listOf(video("Ep 1 1080p Dub", 1080))),
+        )
+        val defaultBuilt = StreamSelector.buildVariants(hosters)
+        val noPrefBuilt = StreamSelector.buildVariants(hosters, PreferredAudioLanguage.NO_PREFERENCE)
+        assertEquals(defaultBuilt.map { it.video.videoTitle }, noPrefBuilt.map { it.video.videoTitle })
+
+        val defaultBest = StreamSelector.pickBest(defaultBuilt, StreamLanguage.EnglishDub, StreamQuality.P1080)
+        val noPrefBest = StreamSelector.pickBest(noPrefBuilt, StreamLanguage.EnglishDub, StreamQuality.P1080, PreferredAudioLanguage.NO_PREFERENCE)
+        assertEquals(defaultBest, noPrefBest)
+    }
+
 }

@@ -251,9 +251,21 @@ private fun ColumnScope.ReadyContent(
     onConfirm: () -> Unit,
     onDismissRequest: () -> Unit,
 ) {
-    val indexed = remember(state.variants) {
+    val indexed = remember(state.variants, state.preferredAudioLanguage, state.recommendedIndex) {
+        val recommendedGroup = state.variants.getOrNull(state.recommendedIndex)?.group
         state.variants.withIndex().groupBy { it.value.group }
-            .entries.sortedBy { StreamSelector.groupPriority(it.key) }
+            .entries.sortedWith(
+                compareBy<Map.Entry<StreamGroup, List<IndexedValue<StreamVariant>>>> {
+                    if (
+                        state.preferredAudioLanguage != eu.kanade.tachiyomi.ui.player.PreferredAudioLanguage.NO_PREFERENCE &&
+                        it.key == recommendedGroup
+                    ) {
+                        -1
+                    } else {
+                        StreamSelector.groupPriority(it.key, state.preferredAudioLanguage)
+                    }
+                },
+            )
     }
 
     LazyColumn(

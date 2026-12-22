@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import eu.kanade.domain.auth.model.AuthState
 import eu.kanade.domain.auth.model.AuthUser
 import eu.kanade.domain.auth.service.AuthManager
+import eu.kanade.presentation.theme.CinematicTheme
 import eu.kanade.presentation.theme.CinematicTokens
 import eu.kanade.presentation.theme.cinematicCardAction
 import eu.kanade.presentation.theme.rememberContentReplacementMotion
@@ -63,14 +64,14 @@ internal fun AccountAvatar(user: AuthUser?, bitmap: Bitmap?, size: Dp, modifier:
         modifier
             .size(size)
             .clip(CircleShape)
-            .background(CinematicTokens.ElevatedSurface)
-            .border(BorderStroke(1.dp, CinematicTokens.Divider), CircleShape),
+            .background(CinematicTheme.colors.elevatedSurface)
+            .border(BorderStroke(1.dp, CinematicTheme.colors.divider), CircleShape),
         contentAlignment = Alignment.Center,
     ) {
         if (bitmap != null) {
             Image(bitmap.asImageBitmap(), "Profile picture", Modifier.fillMaxSize().graphicsLayer { this.alpha = alpha.value }, contentScale = ContentScale.Crop)
         } else {
-            Icon(Icons.Default.PersonOutline, "Profile picture placeholder", Modifier.size(size * 0.48f), tint = CinematicTokens.AccentGold)
+            Icon(Icons.Default.PersonOutline, "Profile picture placeholder", Modifier.size(size * 0.48f), tint = CinematicTheme.colors.accent)
         }
     }
 }
@@ -117,9 +118,9 @@ internal fun SettingsActionRow(
 internal fun SettingsGroup(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     Surface(
         modifier.fillMaxWidth(),
-        shape = CinematicTokens.ShapeGroupedSurface,
-        color = CinematicTokens.Surface,
-        border = BorderStroke(1.dp, CinematicTokens.Divider),
+        shape = CinematicTheme.shapes.groupedSurface,
+        color = CinematicTheme.colors.surface,
+        border = BorderStroke(1.dp, CinematicTheme.colors.divider),
         shadowElevation = 0.dp,
     ) {
         Column(content = content)
@@ -128,5 +129,5 @@ internal fun SettingsGroup(modifier: Modifier = Modifier, content: @Composable C
 
 @Composable
 internal fun SettingsRowDivider() {
-    HorizontalDivider(color = CinematicTokens.Divider)
+    HorizontalDivider(color = CinematicTheme.colors.divider)
 }

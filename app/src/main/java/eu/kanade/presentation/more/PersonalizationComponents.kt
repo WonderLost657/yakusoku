@@ -42,8 +42,14 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.semantics.selected
+import androidx.compose.animation.animateColorAsState
+import eu.kanade.presentation.theme.CinematicTheme
+import eu.kanade.tachiyomi.ui.player.PreferredAudioLanguage
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.DeleteOutline
@@ -568,5 +574,107 @@ internal fun DiagnosticsMetricRow(
             ),
             color = CinematicTokens.TextPrimary,
         )
+    }
+}
+
+/**
+ * 3-option Cinematic Noir segmented selector for preferred anime audio language.
+ */
+@Composable
+internal fun PreferredAudioLanguageSelector(
+    selected: PreferredAudioLanguage,
+    onSelect: (PreferredAudioLanguage) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = CinematicTheme.colors
+    val motionEnabled = cinematicMotionEnabled()
+    val options = listOf(
+        PreferredAudioLanguage.SUB to "Sub",
+        PreferredAudioLanguage.DUB to "Dub",
+        PreferredAudioLanguage.NO_PREFERENCE to "No preference",
+    )
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 18.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                text = "Preferred audio language",
+                style = CinematicTokens.AnimeTitleSmallStyle.copy(
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 15.sp,
+                ),
+                color = CinematicTokens.TextPrimary,
+            )
+            Text(
+                text = "Prioritizes matching streams when opening an anime episode",
+                style = CinematicTokens.BodySmallStyle,
+                color = CinematicTokens.TextSecondary,
+            )
+        }
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            color = colors.elevatedGraphite,
+            shape = StatusPillShape,
+            border = BorderStroke(1.dp, colors.divider),
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(4.dp)
+                    .selectableGroup(),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                options.forEach { (option, label) ->
+                    val isSelected = selected == option
+                    val bg by animateColorAsState(
+                        targetValue = if (isSelected) colors.accent else Color.Transparent,
+                        animationSpec = if (motionEnabled) {
+                            tween(CinematicTokens.DurationTabMs, easing = CinematicTokens.EasingDecelerate)
+                        } else {
+                            snap()
+                        },
+                        label = "audioPrefBg",
+                    )
+                    val fg by animateColorAsState(
+                        targetValue = if (isSelected) colors.onAccent else CinematicTokens.TextSecondary,
+                        animationSpec = if (motionEnabled) {
+                            tween(CinematicTokens.DurationSelectionMs, easing = CinematicTokens.EasingDecelerate)
+                        } else {
+                            snap()
+                        },
+                        label = "audioPrefFg",
+                    )
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = CinematicTokens.ControlTouchTarget)
+                            .clip(StatusPillShape)
+                            .background(bg)
+                            .selectable(
+                                selected = isSelected,
+                                role = Role.Tab,
+                                onClick = { onSelect(option) },
+                            )
+                            .semantics { this.selected = isSelected }
+                            .padding(horizontal = 8.dp, vertical = 8.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = label,
+                            style = CinematicTokens.LabelMediumStyle.copy(
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                            ),
+                            color = fg,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
+        }
     }
 }

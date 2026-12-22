@@ -1,6 +1,7 @@
 package eu.kanade.tachiyomi.ui.player.settings
 
 import eu.kanade.tachiyomi.ui.player.PlayerOrientation
+import eu.kanade.tachiyomi.ui.player.PreferredAudioLanguage
 import eu.kanade.tachiyomi.ui.player.StreamLanguage
 import eu.kanade.tachiyomi.ui.player.StreamQuality
 import eu.kanade.tachiyomi.ui.player.VideoAspect
@@ -42,6 +43,10 @@ class PlayerPreferences(
     fun preferredStreamLanguage() = preferenceStore.getEnum(
         "pref_preferred_stream_language",
         StreamLanguage.EnglishDub,
+    )
+    fun preferredAudioLanguage() = preferenceStore.getEnum(
+        "pref_preferred_audio_language",
+        PreferredAudioLanguage.NO_PREFERENCE,
     )
     fun preferredStreamQuality() = preferenceStore.getEnum(
         "pref_preferred_stream_quality",

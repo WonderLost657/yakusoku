@@ -1517,7 +1517,8 @@ class PlayerViewModel @JvmOverloads constructor(
      * the eventual playback reuse the same lists.
      */
     private fun showStreamSelector(source: AnimeSource) {
-        val variants = collectStreamVariants()
+        val preferredAudioLanguage = playerPreferences.preferredAudioLanguage().get()
+        val variants = collectStreamVariants(preferredAudioLanguage)
 
         if (variants.isEmpty()) {
             val failure = _hosterState.value.firstNotNullOfOrNull { it.failure }
@@ -1530,6 +1531,7 @@ class PlayerViewModel @JvmOverloads constructor(
             variants = variants,
             language = playerPreferences.preferredStreamLanguage().get(),
             quality = playerPreferences.preferredStreamQuality().get(),
+            preferredAudioLanguage = preferredAudioLanguage,
         )
 
         _streamSelector.value = StreamSelectorUiState.Ready(
@@ -1537,18 +1539,22 @@ class PlayerViewModel @JvmOverloads constructor(
                 variants = variants,
                 selectedIndex = best,
                 recommendedIndex = best,
+                preferredAudioLanguage = preferredAudioLanguage,
             ),
         )
     }
 
-    private fun collectStreamVariants(): List<StreamVariant> {
+    private fun collectStreamVariants(
+        preferredAudioLanguage: eu.kanade.tachiyomi.ui.player.PreferredAudioLanguage =
+            playerPreferences.preferredAudioLanguage().get(),
+    ): List<StreamVariant> {
         val hosterVariants = _hosterState.value.mapIndexedNotNull { index, state ->
             (state as? HosterState.Ready)?.let {
                 HosterVariants(index, it.name, it.videoList)
             }
         }
 
-        return StreamSelector.buildVariants(hosterVariants)
+        return StreamSelector.buildVariants(hosterVariants, preferredAudioLanguage)
     }
 
     /**
