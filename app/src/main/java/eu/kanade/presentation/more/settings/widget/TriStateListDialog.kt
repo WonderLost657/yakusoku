@@ -28,6 +28,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
+import eu.kanade.presentation.theme.CinematicTheme
 import eu.kanade.presentation.theme.CinematicTokens
 import eu.kanade.presentation.theme.KineticDialog
 import tachiyomi.i18n.MR
@@ -86,7 +87,7 @@ fun <T> TriStateListDialog(
                         val state = selected[index]
                         Row(
                             modifier = Modifier
-                                .clip(CinematicTokens.ShapeSmall)
+                                .clip(CinematicTheme.shapes.small)
                                 .clickable {
                                     selected[index] = when (state) {
                                         State.UNCHECKED -> State.CHECKED
@@ -116,7 +117,7 @@ fun <T> TriStateListDialog(
                                 tint = if (state == State.UNCHECKED) {
                                     CinematicTokens.TextSecondary
                                 } else {
-                                    CinematicTokens.AccentGold
+                                    CinematicTheme.colors.accent
                                 },
                                 contentDescription = null,
                             )
@@ -129,8 +130,8 @@ fun <T> TriStateListDialog(
                     }
                 }
 
-                if (listState.canScrollBackward) HorizontalDivider(color = CinematicTokens.Divider, modifier = Modifier.align(Alignment.TopCenter))
-                if (listState.canScrollForward) HorizontalDivider(color = CinematicTokens.Divider, modifier = Modifier.align(Alignment.BottomCenter))
+                if (listState.canScrollBackward) HorizontalDivider(color = CinematicTheme.colors.divider, modifier = Modifier.align(Alignment.TopCenter))
+                if (listState.canScrollForward) HorizontalDivider(color = CinematicTheme.colors.divider, modifier = Modifier.align(Alignment.BottomCenter))
             }
         },
     )

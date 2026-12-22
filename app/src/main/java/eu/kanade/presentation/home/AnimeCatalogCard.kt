@@ -9,6 +9,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.theme.CinematicAsyncArtwork
+import eu.kanade.presentation.theme.CinematicTheme
 import eu.kanade.presentation.theme.CinematicTokens
 import eu.kanade.presentation.theme.canonicalAnimeTransitionKey
 import eu.kanade.presentation.theme.cinematicCardAction
@@ -32,7 +33,7 @@ fun AnimeCatalogCard(
             model = item.coverUrl,
             title = item.title,
             aspectRatio = CinematicTokens.PosterAspectRatio,
-            shape = CinematicTokens.ShapePoster,
+            shape = CinematicTheme.shapes.poster,
             contentDescription = null,
             modifier = Modifier.fillMaxWidth(),
         )

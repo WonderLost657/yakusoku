@@ -19,6 +19,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import eu.kanade.presentation.theme.CinematicTheme
 import eu.kanade.presentation.theme.CinematicTokens
 import eu.kanade.presentation.theme.YakusokuBrand
 import tachiyomi.i18n.MR
@@ -34,10 +35,13 @@ fun HomeHeader(
     modifier: Modifier = Modifier,
     solidBackground: Boolean = false,
 ) {
+    val canvas = CinematicTheme.colors.canvas
     val backdrop = if (solidBackground) {
-        Modifier.background(CinematicTokens.Canvas)
-    } else {
+        Modifier.background(canvas)
+    } else if (canvas == CinematicTokens.Canvas) {
         Modifier.background(homeHeaderScrimBrush)
+    } else {
+        Modifier.background(Brush.verticalGradient(listOf(canvas.copy(alpha = 0.65f), Color.Transparent)))
     }
     Row(
         modifier = modifier

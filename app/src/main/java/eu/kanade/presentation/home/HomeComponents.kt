@@ -76,6 +76,7 @@ import eu.kanade.presentation.theme.CinematicPrimaryButton
 import eu.kanade.presentation.theme.CinematicRailPlaceholder
 import eu.kanade.presentation.theme.CinematicSectionHeader
 import eu.kanade.presentation.theme.CinematicShimmerBox
+import eu.kanade.presentation.theme.CinematicTheme
 import eu.kanade.presentation.theme.CinematicTokens
 import eu.kanade.presentation.theme.canonicalAnimeTransitionKey
 import eu.kanade.presentation.theme.cinematicMotionEnabled
@@ -234,9 +235,9 @@ fun AnimeSpotlightCarousel(
                         modifier = Modifier
                             .height(3.dp)
                             .width(width)
-                            .clip(CinematicTokens.ShapeXSmall)
+                            .clip(CinematicTheme.shapes.xSmall)
                             .background(
-                                if (isSelected) CinematicTokens.AccentGold else CinematicTokens.Divider,
+                                if (isSelected) CinematicTheme.colors.accent else CinematicTheme.colors.divider,
                             ),
                     )
                 }
@@ -333,7 +334,7 @@ fun AnimeHeroSlide(
                     metaPills.take(4).forEach { pill ->
                         CinematicTag(
                             text = pill,
-                            backgroundColor = CinematicTokens.Surface.copy(alpha = 0.85f),
+                            backgroundColor = CinematicTheme.colors.surface.copy(alpha = 0.85f),
                             textColor = CinematicTokens.TextSecondary,
                         )
                     }
@@ -488,15 +489,15 @@ fun ContinueWatchingCard(
             Modifier
                 .fillMaxWidth()
                 .aspectRatio(16f / 9f)
-                .clip(CinematicTokens.ShapeCard)
-                .background(CinematicTokens.Surface),
+                .clip(CinematicTheme.shapes.card)
+                .background(CinematicTheme.colors.surface),
         ) {
             CinematicAsyncArtwork(
                 transitionKey = CinematicArtworkTransitionKey(item.animeId),
                 model = item.coverData,
                 title = item.animeTitle,
                 aspectRatio = 16f / 9f,
-                shape = CinematicTokens.ShapeCard,
+                shape = CinematicTheme.shapes.card,
                 contentDescription = null,
                 modifier = Modifier.fillMaxSize(),
             )
@@ -602,7 +603,7 @@ fun PickedForYourTasteSection(
                     model = artworkModel?.invoke(spotlight) ?: spotlight.coverUrl,
                     title = spotlight.title,
                     aspectRatio = 3f / 4f,
-                    shape = CinematicTokens.ShapePoster,
+                    shape = CinematicTheme.shapes.poster,
                     contentDescription = spotlight.title,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -646,7 +647,7 @@ fun PickedForYourTasteSection(
                     modifier = Modifier
                         .weight(7f)
                         .fillMaxHeight()
-                        .background(CinematicTokens.Surface),
+                        .background(CinematicTheme.colors.surface),
                 ) {
                     sideItems.forEachIndexed { index, item ->
                         Row(
@@ -671,7 +672,7 @@ fun PickedForYourTasteSection(
                                 model = artworkModel?.invoke(item) ?: item.coverUrl,
                                 title = item.title,
                                 aspectRatio = 3f / 4f,
-                                shape = CinematicTokens.ShapeXSmall,
+                                shape = CinematicTheme.shapes.xSmall,
                                 contentDescription = item.title,
                                 modifier = Modifier
                                     .width(48.dp)
@@ -703,7 +704,7 @@ fun PickedForYourTasteSection(
                                     Text(
                                         text = item.explanation,
                                         style = CinematicTokens.BodySmallStyle,
-                                        color = CinematicTokens.AccentGoldText,
+                                        color = CinematicTheme.colors.accentText,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                         modifier = Modifier.padding(top = 2.dp),
@@ -712,7 +713,7 @@ fun PickedForYourTasteSection(
                             }
                         }
                         if (index < sideItems.lastIndex) {
-                            HorizontalDivider(color = CinematicTokens.Divider, thickness = 1.dp)
+                            HorizontalDivider(color = CinematicTheme.colors.divider, thickness = 1.dp)
                         }
                     }
                 }
@@ -805,7 +806,7 @@ fun NewEpisodesSection(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = CinematicTokens.OuterMarginPhone)
-                .background(CinematicTokens.Surface),
+                .background(CinematicTheme.colors.surface),
         ) {
             val visibleItems = items.take(6)
             visibleItems.forEachIndexed { index, item ->
@@ -822,7 +823,7 @@ fun NewEpisodesSection(
                         model = item.coverUrl,
                         title = item.title,
                         aspectRatio = 1f,
-                        shape = CinematicTokens.ShapePoster,
+                        shape = CinematicTheme.shapes.poster,
                         contentDescription = item.title,
                         modifier = Modifier.size(48.dp),
                     )

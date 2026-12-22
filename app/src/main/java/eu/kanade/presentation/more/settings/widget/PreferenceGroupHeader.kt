@@ -11,6 +11,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import eu.kanade.presentation.theme.CinematicTheme
 import eu.kanade.presentation.theme.CinematicTokens
 
 @Composable
@@ -25,7 +26,7 @@ fun PreferenceGroupHeader(title: String) {
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Medium,
             ),
-            color = CinematicTokens.AccentGold,
+            color = CinematicTheme.colors.accent,
         )
     }
 }

@@ -228,9 +228,10 @@ class MainActivity : BaseActivity() {
                 // Draw edge-to-edge and set system bars color to transparent
                 val lightStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.BLACK)
                 val darkStyle = SystemBarStyle.dark(Color.TRANSPARENT)
+                val isLightSurface = statusBarBackgroundColor.luminance() > 0.5f
                 enableEdgeToEdge(
-                    statusBarStyle = if (statusBarBackgroundColor.luminance() > 0.5) lightStyle else darkStyle,
-                    navigationBarStyle = if (isSystemInDarkTheme) darkStyle else lightStyle,
+                    statusBarStyle = if (isLightSurface) lightStyle else darkStyle,
+                    navigationBarStyle = if (isSystemInDarkTheme || !isLightSurface) darkStyle else lightStyle,
                 )
             }
 

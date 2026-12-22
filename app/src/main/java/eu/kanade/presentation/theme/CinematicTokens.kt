@@ -330,8 +330,8 @@ object CinematicTokens {
 
     @Composable
     fun shimmerBrush(targetValue: Float = 1000f): Brush {
-        val base = ElevatedSurface
-        return Brush.linearGradient(listOf(base, SurfaceContainerHighest, base))
+        val base = CinematicTheme.colors.elevatedSurface
+        return Brush.linearGradient(listOf(base, CinematicTheme.colors.surfaceContainerHighest, base))
     }
 
     // =========================================================================

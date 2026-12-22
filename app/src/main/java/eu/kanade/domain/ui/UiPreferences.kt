@@ -2,6 +2,10 @@ package eu.kanade.domain.ui
 
 import eu.kanade.domain.ui.model.AnimationIntensity
 import eu.kanade.domain.ui.model.AppTheme
+import eu.kanade.domain.ui.model.CinematicAccent
+import eu.kanade.domain.ui.model.CinematicCornerStyle
+import eu.kanade.domain.ui.model.CinematicMotionStyle
+import eu.kanade.domain.ui.model.CinematicSurfaceStyle
 import eu.kanade.domain.ui.model.NavStyle
 import eu.kanade.domain.ui.model.StartScreen
 import eu.kanade.domain.ui.model.TabletUiMode
@@ -42,6 +46,14 @@ class UiPreferences(
     fun navStyle() = preferenceStore.getEnum("bottom_rail_nav_style", NavStyle.MOVE_HISTORY_TO_MORE)
 
     fun animationIntensity() = preferenceStore.getEnum("pref_animation_intensity", AnimationIntensity.FULL)
+
+    fun cinematicAccent() = preferenceStore.getEnum("pref_cinematic_accent", CinematicAccent.CHAMPAGNE_GOLD)
+
+    fun cinematicSurfaceStyle() = preferenceStore.getEnum("pref_cinematic_surface_style", CinematicSurfaceStyle.OBSIDIAN_NOIR)
+
+    fun cinematicCornerStyle() = preferenceStore.getEnum("pref_cinematic_corner_style", CinematicCornerStyle.SOFT)
+
+    fun cinematicMotionStyle() = preferenceStore.getEnum("pref_cinematic_motion_style", CinematicMotionStyle.FLUID)
 
     companion object {
         fun dateFormat(format: String): DateTimeFormatter = when (format) {

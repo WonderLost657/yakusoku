@@ -6,7 +6,9 @@ import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RippleConfiguration
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import eu.kanade.domain.ui.UiPreferences
@@ -35,6 +37,7 @@ import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 
 import androidx.compose.runtime.getValue
+import eu.kanade.domain.ui.model.CinematicAccent
 import eu.kanade.domain.ui.model.ThemeMode
 import tachiyomi.presentation.core.util.collectAsState
 
@@ -46,6 +49,20 @@ fun TachiyomiTheme(
 ) {
     val uiPreferences = Injekt.get<UiPreferences>()
     val themeMode by uiPreferences.themeMode().collectAsState()
+    val accent by uiPreferences.cinematicAccent().collectAsState()
+    val surfaceStyle by uiPreferences.cinematicSurfaceStyle().collectAsState()
+    val cornerStyle by uiPreferences.cinematicCornerStyle().collectAsState()
+    val motionStyle by uiPreferences.cinematicMotionStyle().collectAsState()
+    val dynamicPrimary = if (accent == CinematicAccent.DYNAMIC) resolveDynamicAccentPrimary() else null
+    val appearance = remember(accent, surfaceStyle, cornerStyle, motionStyle, dynamicPrimary) {
+        resolveCinematicAppearance(
+            accent = accent,
+            surfaceStyle = surfaceStyle,
+            cornerStyle = cornerStyle,
+            motionStyle = motionStyle,
+            dynamicPrimary = dynamicPrimary,
+        )
+    }
     val isDark = when (themeMode) {
         ThemeMode.SYSTEM -> isSystemInDarkTheme()
         ThemeMode.DARK -> true
@@ -55,6 +72,7 @@ fun TachiyomiTheme(
         appTheme = appTheme ?: uiPreferences.appTheme().get(),
         isDark = isDark,
         isAmoled = amoled ?: uiPreferences.themeDarkAmoled().get(),
+        appearance = appearance,
         content = content,
     )
 }
@@ -64,21 +82,37 @@ fun TachiyomiPreviewTheme(
     appTheme: AppTheme = AppTheme.DEFAULT,
     isDark: Boolean = false,
     isAmoled: Boolean = false,
+    appearance: CinematicAppearance = CinematicAppearance.Default,
     content: @Composable () -> Unit,
-) = BaseTachiyomiTheme(appTheme, isDark, isAmoled, content)
+) = BaseTachiyomiTheme(appTheme, isDark, isAmoled, appearance, content)
 
 @Composable
 private fun BaseTachiyomiTheme(
     appTheme: AppTheme,
     isDark: Boolean,
     isAmoled: Boolean,
+    appearance: CinematicAppearance = CinematicAppearance.Default,
     content: @Composable () -> Unit,
 ) {
-    MaterialTheme(
-        colorScheme = getThemeColorScheme(appTheme, isDark, isAmoled),
-        typography = CinematicTypography,
-        content = { CinematicMotionProvider(content) },
-    )
+    val baseScheme = getThemeColorScheme(appTheme, isDark, isAmoled)
+    val effectiveScheme = if (appTheme == AppTheme.DEFAULT && !isAmoled) {
+        applyCinematicAppearance(baseScheme, appearance, isDark)
+    } else if (isDark && appearance.isCustomized) {
+        applyCinematicAppearance(baseScheme, appearance, isDark)
+    } else {
+        baseScheme
+    }
+    val reducedMotion = LocalCinematicReducedMotion.current || appearance.isReducedMotion
+    CompositionLocalProvider(
+        LocalCinematicAppearance provides appearance,
+        LocalCinematicReducedMotion provides reducedMotion,
+    ) {
+        MaterialTheme(
+            colorScheme = effectiveScheme,
+            typography = CinematicTypography,
+            content = { CinematicMotionProvider(content) },
+        )
+    }
 }
 
 @Composable

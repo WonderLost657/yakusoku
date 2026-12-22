@@ -4,7 +4,7 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.runtime.Composable
 import dev.icerock.moko.resources.StringResource
 import eu.kanade.presentation.components.AppBar
-import eu.kanade.presentation.theme.CinematicTokens
+import eu.kanade.presentation.theme.CinematicTheme
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.i18n.stringResource
 
@@ -16,7 +16,7 @@ fun PreferenceScaffold(
     itemsProvider: @Composable () -> List<Preference>,
 ) {
     Scaffold(
-        containerColor = CinematicTokens.Canvas,
+        containerColor = CinematicTheme.colors.canvas,
         topBar = {
             AppBar(
                 title = stringResource(titleRes),

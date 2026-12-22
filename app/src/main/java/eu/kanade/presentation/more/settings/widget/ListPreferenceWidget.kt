@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import eu.kanade.presentation.theme.CinematicTextButton
+import eu.kanade.presentation.theme.CinematicTheme
 import eu.kanade.presentation.theme.CinematicTokens
 import eu.kanade.presentation.theme.KineticDialogSurface
 import eu.kanade.presentation.theme.cinematicRadioColors
@@ -95,13 +96,13 @@ fun <T> ListPreferenceWidget(
                         if (state.canScrollBackward) {
                             HorizontalDivider(
                                 modifier = Modifier.align(Alignment.TopCenter),
-                                color = CinematicTokens.Divider,
+                                color = CinematicTheme.colors.divider,
                             )
                         }
                         if (state.canScrollForward) {
                             HorizontalDivider(
                                 modifier = Modifier.align(Alignment.BottomCenter),
-                                color = CinematicTokens.Divider,
+                                color = CinematicTheme.colors.divider,
                             )
                         }
                     }
@@ -110,7 +111,7 @@ fun <T> ListPreferenceWidget(
                         CinematicTextButton(
                             text = stringResource(MR.strings.action_cancel),
                             onClick = { isDialogShown = false },
-                            contentColor = CinematicTokens.AccentGold,
+                            contentColor = CinematicTheme.colors.accent,
                         )
                     }
                 }

@@ -87,6 +87,7 @@ fun CinematicMotionProvider(content: @Composable () -> Unit) {
 @Composable
 fun cinematicMotionEnabled(): Boolean {
     if (LocalCinematicReducedMotion.current) return false
+    if (LocalCinematicAppearance.current.isReducedMotion) return false
     if (LocalAnimationIntensity.current == AnimationIntensity.MINIMAL) return false
     val provided = LocalSystemMotionScale.current
     if (provided != null) return provided > 0f

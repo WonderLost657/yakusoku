@@ -51,6 +51,7 @@ import eu.kanade.presentation.theme.CinematicPrimaryButton
 import eu.kanade.presentation.theme.CinematicRailPlaceholder
 import eu.kanade.presentation.theme.CinematicSectionHeader
 import eu.kanade.presentation.theme.CinematicSecondaryButton
+import eu.kanade.presentation.theme.CinematicTheme
 import eu.kanade.presentation.theme.CinematicTokens
 import eu.kanade.presentation.theme.cinematicPressScale
 import eu.kanade.presentation.util.formatChapterNumber
@@ -268,9 +269,9 @@ fun ContinueReadingCard(
 ) {
     val pressSource = remember { MutableInteractionSource() }
     Surface(
-        shape = CinematicTokens.ShapeGroupedSurface,
-        color = CinematicTokens.Surface,
-        border = BorderStroke(1.dp, CinematicTokens.Divider),
+        shape = CinematicTheme.shapes.groupedSurface,
+        color = CinematicTheme.colors.surface,
+        border = BorderStroke(1.dp, CinematicTheme.colors.divider),
         modifier = modifier
             .width(276.dp)
             .cinematicPressScale(pressSource)
@@ -292,7 +293,7 @@ fun ContinueReadingCard(
                     model = item.coverData,
                     title = item.mangaTitle,
                     aspectRatio = CinematicTokens.PosterAspectRatio,
-                    shape = CinematicTokens.ShapePosterV2,
+                    shape = CinematicTheme.shapes.posterV2,
                     contentDescription = null,
                     modifier = Modifier.width(68.dp),
                 )
@@ -310,7 +311,7 @@ fun ContinueReadingCard(
                     Text(
                         text = formatContinueChapterLabel(item),
                         style = CinematicTokens.BodySmallStyle,
-                        color = CinematicTokens.AccentGoldText,
+                        color = CinematicTheme.colors.accentText,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -409,7 +410,7 @@ fun MangaShowcasePosterCard(
             model = remember(item.manga) { item.manga.asMangaCover() },
             title = item.manga.title,
             aspectRatio = CinematicTokens.PosterAspectRatio,
-            shape = CinematicTokens.ShapePosterV2,
+            shape = CinematicTheme.shapes.posterV2,
             contentDescription = item.manga.title,
             modifier = Modifier.fillMaxWidth(),
         )
@@ -473,7 +474,7 @@ fun MangaLibraryHighlightsRail(
                         model = remember(lib.manga) { lib.manga.asMangaCover() },
                         title = lib.manga.title,
                         aspectRatio = CinematicTokens.PosterAspectRatio,
-                        shape = CinematicTokens.ShapePosterV2,
+                        shape = CinematicTheme.shapes.posterV2,
                         contentDescription = lib.manga.title,
                         modifier = Modifier.fillMaxWidth(),
                     )
@@ -494,7 +495,7 @@ fun MangaLibraryHighlightsRail(
                         Text(
                             text = unreadLabel,
                             style = CinematicTokens.BodySmallStyle.copy(fontFeatureSettings = "tnum"),
-                            color = if (lib.unreadCount > 0) CinematicTokens.AccentGoldText else CinematicTokens.TextSecondary,
+                            color = if (lib.unreadCount > 0) CinematicTheme.colors.accentText else CinematicTokens.TextSecondary,
                             maxLines = 1,
                             modifier = Modifier.padding(top = 2.dp),
                         )
@@ -513,9 +514,9 @@ fun MangaNoOnlineSourceBanner(
     modifier: Modifier = Modifier,
 ) {
     Surface(
-        shape = CinematicTokens.ShapeGroupedSurface,
-        color = CinematicTokens.Surface,
-        border = BorderStroke(1.dp, CinematicTokens.Divider),
+        shape = CinematicTheme.shapes.groupedSurface,
+        color = CinematicTheme.colors.surface,
+        border = BorderStroke(1.dp, CinematicTheme.colors.divider),
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = CinematicTokens.OuterMarginPhone),
@@ -568,9 +569,9 @@ fun MangaHomeCatalogueErrorBanner(
     modifier: Modifier = Modifier,
 ) {
     Surface(
-        shape = CinematicTokens.ShapeGroupedSurface,
-        color = CinematicTokens.Surface,
-        border = BorderStroke(1.dp, CinematicTokens.Divider),
+        shape = CinematicTheme.shapes.groupedSurface,
+        color = CinematicTheme.colors.surface,
+        border = BorderStroke(1.dp, CinematicTheme.colors.divider),
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = CinematicTokens.OuterMarginPhone),

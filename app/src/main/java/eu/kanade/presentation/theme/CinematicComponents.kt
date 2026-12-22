@@ -140,19 +140,20 @@ fun CinematicPrimaryButton(
     modifier: Modifier = Modifier,
     icon: ImageVector? = null,
     enabled: Boolean = true,
-    shape: Shape = CinematicTokens.ShapeMedium,
+    shape: Shape = CinematicTheme.shapes.medium,
     contentPadding: PaddingValues = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
 ) {
     val pressSource = remember { MutableInteractionSource() }
+    val colors = CinematicTheme.colors
     Button(
         interactionSource = pressSource,
         onClick = onClick,
         enabled = enabled,
         shape = shape,
         colors = ButtonDefaults.buttonColors(
-            containerColor = CinematicTokens.AccentGold,
-            contentColor = CinematicTokens.OnAccent,
-            disabledContainerColor = CinematicTokens.SurfaceContainerHighest,
+            containerColor = colors.accent,
+            contentColor = colors.onAccent,
+            disabledContainerColor = colors.surfaceContainerHighest,
             disabledContentColor = CinematicTokens.TextSecondary.copy(alpha = 0.5f),
         ),
         elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp, pressedElevation = 0.dp),
@@ -189,22 +190,23 @@ fun CinematicSecondaryButton(
     modifier: Modifier = Modifier,
     icon: ImageVector? = null,
     enabled: Boolean = true,
-    shape: Shape = CinematicTokens.ShapeMedium,
+    shape: Shape = CinematicTheme.shapes.medium,
     contentPadding: PaddingValues = PaddingValues(horizontal = CinematicTokens.SpacingMedium, vertical = CinematicTokens.SpacingTiny),
 ) {
     val pressSource = remember { MutableInteractionSource() }
+    val colors = CinematicTheme.colors
     Button(
         interactionSource = pressSource,
         onClick = onClick,
         enabled = enabled,
         shape = shape,
         colors = ButtonDefaults.buttonColors(
-            containerColor = CinematicTokens.Surface,
+            containerColor = colors.surface,
             contentColor = CinematicTokens.TextPrimary,
-            disabledContainerColor = CinematicTokens.Surface,
+            disabledContainerColor = colors.surface,
             disabledContentColor = CinematicTokens.TextSecondary.copy(alpha = 0.5f),
         ),
-        border = BorderStroke(1.dp, CinematicTokens.Divider),
+        border = BorderStroke(1.dp, colors.divider),
         contentPadding = contentPadding,
         modifier = modifier.cinematicPressFeedback(pressSource, enabled).sizeIn(minHeight = 48.dp),
     ) {
@@ -241,9 +243,9 @@ fun CinematicIconButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     tint: Color = CinematicTokens.TextPrimary,
-    containerColor: Color = CinematicTokens.ElevatedSurface,
+    containerColor: Color = CinematicTheme.colors.elevatedSurface,
     border: BorderStroke? = null,
-    shape: Shape = CinematicTokens.ShapeMedium,
+    shape: Shape = CinematicTheme.shapes.medium,
     size: Dp = CinematicTokens.CompactIconSurface,
     iconSize: Dp = CinematicTokens.CompactIcon,
 ) {
@@ -300,10 +302,11 @@ fun CinematicOutlinedButton(
     modifier: Modifier = Modifier,
     icon: ImageVector? = null,
     enabled: Boolean = true,
-    shape: Shape = CinematicTokens.ShapeMedium,
+    shape: Shape = CinematicTheme.shapes.medium,
     contentPadding: PaddingValues = PaddingValues(horizontal = CinematicTokens.SpacingMedium, vertical = CinematicTokens.SpacingTiny),
 ) {
     val pressSource = remember { MutableInteractionSource() }
+    val colors = CinematicTheme.colors
     OutlinedButton(
         interactionSource = pressSource,
         onClick = onClick,
@@ -316,7 +319,7 @@ fun CinematicOutlinedButton(
         ),
         border = BorderStroke(
             1.dp,
-            if (enabled) CinematicTokens.SubtleBorder else CinematicTokens.SubtleBorder.copy(alpha = 0.5f),
+            if (enabled) colors.divider else colors.divider.copy(alpha = 0.5f),
         ),
         contentPadding = contentPadding,
         modifier = modifier.cinematicPressFeedback(pressSource, enabled).sizeIn(minHeight = CinematicTokens.ControlTouchTarget),
@@ -352,7 +355,7 @@ fun CinematicTextButton(
     modifier: Modifier = Modifier,
     icon: ImageVector? = null,
     enabled: Boolean = true,
-    contentColor: Color = CinematicTokens.PrimaryCoral,
+    contentColor: Color = CinematicTheme.colors.accent,
     contentPadding: PaddingValues = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
 ) {
     val pressSource = remember { MutableInteractionSource() }
@@ -360,7 +363,7 @@ fun CinematicTextButton(
         interactionSource = pressSource,
         onClick = onClick,
         enabled = enabled,
-        shape = CinematicTokens.ShapeSmall,
+        shape = CinematicTheme.shapes.small,
         colors = ButtonDefaults.textButtonColors(
             contentColor = contentColor,
             disabledContentColor = CinematicTokens.TextMuted,
@@ -399,9 +402,9 @@ fun CinematicTextButton(
 @Composable
 fun CinematicSurface(
     modifier: Modifier = Modifier,
-    shape: Shape = CinematicTokens.ShapeCard,
-    backgroundColor: Color = CinematicTokens.Surface,
-    borderColor: Color = CinematicTokens.SubtleBorder,
+    shape: Shape = CinematicTheme.shapes.card,
+    backgroundColor: Color = CinematicTheme.colors.surface,
+    borderColor: Color = CinematicTheme.colors.divider,
     borderWidth: Dp = 1.dp,
     content: @Composable () -> Unit,
 ) {
@@ -430,12 +433,13 @@ fun CinematicPosterCard(
     modifier: Modifier = Modifier,
     width: Dp = Dp.Unspecified,
     aspectRatio: Float = CinematicTokens.PosterAspectRatio,
-    shape: Shape = CinematicTokens.ShapePoster,
+    shape: Shape = CinematicTheme.shapes.poster,
     onClick: (() -> Unit)? = null,
     topBadge: (@Composable BoxScope.() -> Unit)? = null,
     bottomOverlay: (@Composable BoxScope.() -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit,
 ) {
+    val colors = CinematicTheme.colors
     val interactionSource = remember { MutableInteractionSource() }
     val clickModifier = if (onClick !=
         null
@@ -455,8 +459,8 @@ fun CinematicPosterCard(
             .aspectRatio(aspectRatio)
             .then(if (onClick != null) Modifier.cinematicPressScale(interactionSource) else Modifier)
             .clip(shape)
-            .border(BorderStroke(1.dp, CinematicTokens.SubtleBorder), shape)
-            .background(CinematicTokens.Surface)
+            .border(BorderStroke(1.dp, colors.divider), shape)
+            .background(colors.surface)
             .then(clickModifier),
     ) {
         content()
@@ -466,7 +470,7 @@ fun CinematicPosterCard(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(CinematicTokens.bottomCardScrim()),
+                    .background(colors.bottomCardScrim()),
             )
             Box(
                 modifier = Modifier
@@ -501,19 +505,20 @@ fun CinematicPosterCard(
 fun CinematicEpisodeCard(
     modifier: Modifier = Modifier,
     progressFraction: Float? = null,
-    shape: Shape = CinematicTokens.ShapeCard,
+    shape: Shape = CinematicTheme.shapes.card,
     onClick: (() -> Unit)? = null,
     durationBadge: String? = null,
     centerOverlay: (@Composable BoxScope.() -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit,
 ) {
+    val colors = CinematicTheme.colors
     val clickModifier = if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier
     Box(
         modifier = modifier
             .aspectRatio(16f / 9f)
             .clip(shape)
-            .border(BorderStroke(1.dp, CinematicTokens.SubtleBorder), shape)
-            .background(CinematicTokens.Surface)
+            .border(BorderStroke(1.dp, colors.divider), shape)
+            .background(colors.surface)
             .then(clickModifier),
     ) {
         content()
@@ -537,7 +542,7 @@ fun CinematicEpisodeCard(
             ) {
                 CinematicTag(
                     text = durationBadge,
-                    backgroundColor = CinematicTokens.SurfaceContainerLowest.copy(alpha = 0.9f),
+                    backgroundColor = colors.canvas.copy(alpha = 0.9f),
                     textColor = CinematicTokens.TextPrimary,
                 )
             }
@@ -577,17 +582,18 @@ fun CinematicFilterChip(
     enabled: Boolean = true,
     shape: Shape = CinematicTokens.ShapePill,
 ) {
+    val colors = CinematicTheme.colors
     val pressSource = remember { MutableInteractionSource() }
-    val containerColor = CinematicTokens.Surface
+    val containerColor = colors.surface
     val contentColor = when {
         !enabled -> CinematicTokens.Disabled
-        selected -> CinematicTokens.AccentGoldText
+        selected -> colors.accentText
         else -> CinematicTokens.TextSecondary
     }
     val borderStroke = when {
-        !enabled -> BorderStroke(1.dp, CinematicTokens.Divider.copy(alpha = 0.5f))
-        selected -> BorderStroke(1.dp, CinematicTokens.AccentGold)
-        else -> BorderStroke(1.dp, CinematicTokens.Divider)
+        !enabled -> BorderStroke(1.dp, colors.divider.copy(alpha = 0.5f))
+        selected -> BorderStroke(1.dp, colors.accent)
+        else -> BorderStroke(1.dp, colors.divider)
     }
 
     Box(
@@ -654,9 +660,9 @@ fun CinematicFilterChip(
 fun CinematicTag(
     text: String,
     modifier: Modifier = Modifier,
-    backgroundColor: Color = CinematicTokens.SecondaryContainer,
+    backgroundColor: Color = CinematicTheme.colors.secondaryContainer,
     textColor: Color = CinematicTokens.TextPrimary,
-    shape: Shape = CinematicTokens.ShapeSmall,
+    shape: Shape = CinematicTheme.shapes.small,
 ) {
     Surface(
         modifier = modifier,
@@ -684,13 +690,13 @@ fun CinematicTag(
 fun RatingBadge(
     score: String,
     modifier: Modifier = Modifier,
-    backgroundColor: Color = CinematicTokens.SurfaceContainerLowest.copy(alpha = 0.85f),
-    starColor: Color = CinematicTokens.AccentGold,
-    textColor: Color = CinematicTokens.AccentGold,
+    backgroundColor: Color = CinematicTheme.colors.canvas.copy(alpha = 0.85f),
+    starColor: Color = CinematicTheme.colors.accent,
+    textColor: Color = CinematicTheme.colors.accent,
 ) {
     Surface(
         modifier = modifier,
-        shape = CinematicTokens.ShapeSmall,
+        shape = CinematicTheme.shapes.small,
         color = backgroundColor,
     ) {
         Row(
@@ -727,10 +733,11 @@ fun UnreadCounterBadge(
     modifier: Modifier = Modifier,
 ) {
     if (count <= 0) return
+    val colors = CinematicTheme.colors
     Box(
         modifier = modifier
             .clip(CinematicTokens.ShapePill)
-            .background(CinematicTokens.PrimaryCoral)
+            .background(colors.accent)
             .padding(horizontal = 6.dp, vertical = 2.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -739,7 +746,7 @@ fun UnreadCounterBadge(
             style = CinematicTokens.LabelTagStyle.copy(
                 fontWeight = FontWeight.ExtraBold,
                 fontSize = 9.sp,
-                color = CinematicTokens.OnAccent,
+                color = colors.onAccent,
             ),
         )
     }
@@ -758,8 +765,8 @@ fun UnreadCounterBadge(
 fun CinematicLinearProgressIndicator(
     progress: Float,
     modifier: Modifier = Modifier,
-    color: Color = CinematicTokens.AccentGold,
-    trackColor: Color = CinematicTokens.Divider,
+    color: Color = CinematicTheme.colors.accent,
+    trackColor: Color = CinematicTheme.colors.divider,
 ) {
     Box(
         modifier = modifier
@@ -780,14 +787,14 @@ fun CinematicLinearProgressIndicator(
 @Composable
 fun CinematicCircularProgressIndicator(
     modifier: Modifier = Modifier,
-    color: Color = CinematicTokens.PrimaryCoral,
+    color: Color = CinematicTheme.colors.accent,
     strokeWidth: Dp = 3.dp,
 ) {
     CircularProgressIndicator(
         modifier = modifier,
         color = color,
         strokeWidth = strokeWidth,
-        trackColor = CinematicTokens.SurfaceContainerHighest,
+        trackColor = CinematicTheme.colors.surfaceContainerHighest,
     )
 }
 
@@ -797,7 +804,7 @@ fun CinematicCircularProgressIndicator(
 @Composable
 fun CinematicShimmerBox(
     modifier: Modifier = Modifier,
-    shape: Shape = CinematicTokens.ShapeSmall,
+    shape: Shape = CinematicTheme.shapes.small,
 ) {
     Box(
         modifier = modifier
@@ -832,14 +839,15 @@ fun CinematicBottomSheetDragHandle(
 @Composable
 fun CinematicDialogContainer(
     modifier: Modifier = Modifier,
-    shape: Shape = CinematicTokens.ShapeLarge,
+    shape: Shape = CinematicTheme.shapes.large,
     content: @Composable () -> Unit,
 ) {
+    val colors = CinematicTheme.colors
     Surface(
         modifier = modifier,
         shape = shape,
-        color = CinematicTokens.ElevatedSurface,
-        border = BorderStroke(1.dp, CinematicTokens.SubtleBorder),
+        color = colors.elevatedSurface,
+        border = BorderStroke(1.dp, colors.divider),
     ) {
         content()
     }
@@ -851,9 +859,10 @@ fun CinematicDialogContainer(
 @Composable
 fun KineticDialogSurface(
     modifier: Modifier = Modifier,
-    shape: Shape = CinematicTokens.ShapeDialog,
+    shape: Shape = CinematicTheme.shapes.dialog,
     content: @Composable () -> Unit,
 ) {
+    val colors = CinematicTheme.colors
     val motionEnabled = cinematicMotionEnabled()
     val progress = remember { Animatable(if (motionEnabled) 0f else 1f) }
     LaunchedEffect(motionEnabled) {
@@ -871,8 +880,8 @@ fun KineticDialogSurface(
             scaleY = scale
         },
         shape = shape,
-        color = CinematicTokens.Surface,
-        border = BorderStroke(1.dp, CinematicTokens.Divider),
+        color = colors.surface,
+        border = BorderStroke(1.dp, colors.divider),
     ) {
         content()
     }
@@ -1030,14 +1039,15 @@ fun KineticDialog(
 @Composable
 fun CinematicModalSheetSurface(
     modifier: Modifier = Modifier,
-    shape: Shape = CinematicTokens.ShapeSheetV2,
+    shape: Shape = CinematicTheme.shapes.sheet,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val colors = CinematicTheme.colors
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = shape,
-        color = CinematicTokens.Surface,
-        border = BorderStroke(1.dp, CinematicTokens.Divider),
+        color = colors.surface,
+        border = BorderStroke(1.dp, colors.divider),
     ) {
         Column(
             modifier = Modifier
@@ -1073,20 +1083,21 @@ fun CinematicLandscapeCard(
     showPlayOverlay: Boolean = false,
     imageContent: @Composable BoxScope.() -> Unit,
 ) {
+    val colors = CinematicTheme.colors
     val playOverlay: (@Composable BoxScope.() -> Unit)? = if (showPlayOverlay) {
         {
             Box(
                 modifier = Modifier
                     .size(44.dp)
                     .clip(CircleShape)
-                    .background(CinematicTokens.SurfaceContainerLowest.copy(alpha = 0.75f))
-                    .border(BorderStroke(1.dp, CinematicTokens.SubtleBorder), CircleShape),
+                    .background(colors.canvas.copy(alpha = 0.75f))
+                    .border(BorderStroke(1.dp, colors.divider), CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     imageVector = Icons.Filled.PlayArrow,
                     contentDescription = "Play",
-                    tint = CinematicTokens.PrimaryCoral,
+                    tint = colors.accent,
                     modifier = Modifier.size(24.dp),
                 )
             }
@@ -1108,7 +1119,7 @@ fun CinematicLandscapeCard(
     ) {
         CinematicEpisodeCard(
             modifier = Modifier.fillMaxWidth(),
-            shape = CinematicTokens.ShapeCard,
+            shape = CinematicTheme.shapes.card,
             progressFraction = progressFraction,
             durationBadge = durationBadge,
             centerOverlay = playOverlay,
@@ -1164,16 +1175,17 @@ fun CinematicBadge(
     text: String,
     modifier: Modifier = Modifier,
     variant: CinematicBadgeVariant = CinematicBadgeVariant.Secondary,
-    shape: Shape = CinematicTokens.ShapeSmall,
+    shape: Shape = CinematicTheme.shapes.small,
     leadingIcon: ImageVector? = null,
 ) {
+    val colors = CinematicTheme.colors
     val (backgroundColor, textColor, borderColor) = when (variant) {
-        CinematicBadgeVariant.Primary -> Triple(CinematicTokens.AccentGold, CinematicTokens.OnAccent, null)
-        CinematicBadgeVariant.Secondary -> Triple(CinematicTokens.SecondaryContainer, CinematicTokens.TextPrimary, null)
+        CinematicBadgeVariant.Primary -> Triple(colors.accent, colors.onAccent, null)
+        CinematicBadgeVariant.Secondary -> Triple(colors.secondaryContainer, CinematicTokens.TextPrimary, null)
         CinematicBadgeVariant.Gold -> Triple(
-            CinematicTokens.AccentGold.copy(alpha = 0.2f),
-            CinematicTokens.AccentGold,
-            CinematicTokens.AccentGold.copy(alpha = 0.4f),
+            colors.accent.copy(alpha = 0.2f),
+            colors.accent,
+            colors.accent.copy(alpha = 0.4f),
         )
         CinematicBadgeVariant.Success -> Triple(
             CinematicTokens.Success.copy(alpha = 0.18f),
@@ -1243,9 +1255,10 @@ fun CinematicGenreChip(
     selected: Boolean = false,
     onClick: (() -> Unit)? = null,
 ) {
-    val containerColor = CinematicTokens.Surface
-    val borderColor = if (selected) CinematicTokens.AccentGold else CinematicTokens.Divider
-    val textColor = if (selected) CinematicTokens.AccentGoldText else CinematicTokens.TextSecondary
+    val colors = CinematicTheme.colors
+    val containerColor = colors.surface
+    val borderColor = if (selected) colors.accent else colors.divider
+    val textColor = if (selected) colors.accentText else CinematicTokens.TextSecondary
 
     val baseModifier = modifier
         .then(if (onClick != null) Modifier.heightIn(min = CinematicTokens.ControlTouchTarget) else Modifier)
@@ -1584,43 +1597,52 @@ fun CinematicErrorState(
 }
 
 @Composable
-fun cinematicSwitchColors(): SwitchColors = SwitchDefaults.colors(
-    checkedThumbColor = CinematicTokens.OnAccent,
-    checkedTrackColor = CinematicTokens.AccentGold,
-    checkedBorderColor = CinematicTokens.AccentGold,
-    uncheckedThumbColor = CinematicTokens.TextSecondary,
-    uncheckedTrackColor = CinematicTokens.ElevatedSurface,
-    uncheckedBorderColor = CinematicTokens.Divider,
-    disabledCheckedThumbColor = CinematicTokens.OnAccent.copy(alpha = 0.5f),
-    disabledCheckedTrackColor = CinematicTokens.AccentGold.copy(alpha = 0.4f),
-    disabledUncheckedThumbColor = CinematicTokens.TextMuted,
-    disabledUncheckedTrackColor = CinematicTokens.Surface,
-)
+fun cinematicSwitchColors(): SwitchColors {
+    val colors = CinematicTheme.colors
+    return SwitchDefaults.colors(
+        checkedThumbColor = colors.onAccent,
+        checkedTrackColor = colors.accent,
+        checkedBorderColor = colors.accent,
+        uncheckedThumbColor = CinematicTokens.TextSecondary,
+        uncheckedTrackColor = colors.elevatedSurface,
+        uncheckedBorderColor = colors.divider,
+        disabledCheckedThumbColor = colors.onAccent.copy(alpha = 0.5f),
+        disabledCheckedTrackColor = colors.accent.copy(alpha = 0.4f),
+        disabledUncheckedThumbColor = CinematicTokens.TextMuted,
+        disabledUncheckedTrackColor = colors.surface,
+    )
+}
 
 @Composable
-fun cinematicRadioColors(): RadioButtonColors = RadioButtonDefaults.colors(
-    selectedColor = CinematicTokens.AccentGold,
-    unselectedColor = CinematicTokens.TextSecondary,
-    disabledSelectedColor = CinematicTokens.AccentGold.copy(alpha = 0.5f),
-    disabledUnselectedColor = CinematicTokens.TextMuted,
-)
+fun cinematicRadioColors(): RadioButtonColors {
+    val colors = CinematicTheme.colors
+    return RadioButtonDefaults.colors(
+        selectedColor = colors.accent,
+        unselectedColor = CinematicTokens.TextSecondary,
+        disabledSelectedColor = colors.accent.copy(alpha = 0.5f),
+        disabledUnselectedColor = CinematicTokens.TextMuted,
+    )
+}
 
 @Composable
-fun cinematicOutlinedTextFieldColors(): TextFieldColors = OutlinedTextFieldDefaults.colors(
-    focusedTextColor = CinematicTokens.TextPrimary,
-    unfocusedTextColor = CinematicTokens.TextPrimary,
-    disabledTextColor = CinematicTokens.TextMuted,
-    focusedContainerColor = CinematicTokens.Surface,
-    unfocusedContainerColor = CinematicTokens.Surface,
-    focusedBorderColor = CinematicTokens.AccentGold,
-    unfocusedBorderColor = CinematicTokens.Divider,
-    errorBorderColor = CinematicTokens.Error,
-    focusedLabelColor = CinematicTokens.AccentGold,
-    unfocusedLabelColor = CinematicTokens.TextSecondary,
-    focusedPlaceholderColor = CinematicTokens.TextSecondary,
-    unfocusedPlaceholderColor = CinematicTokens.TextSecondary,
-    cursorColor = CinematicTokens.AccentGold,
-)
+fun cinematicOutlinedTextFieldColors(): TextFieldColors {
+    val colors = CinematicTheme.colors
+    return OutlinedTextFieldDefaults.colors(
+        focusedTextColor = CinematicTokens.TextPrimary,
+        unfocusedTextColor = CinematicTokens.TextPrimary,
+        disabledTextColor = CinematicTokens.TextMuted,
+        focusedContainerColor = colors.surface,
+        unfocusedContainerColor = colors.surface,
+        focusedBorderColor = colors.accent,
+        unfocusedBorderColor = colors.divider,
+        errorBorderColor = CinematicTokens.Error,
+        focusedLabelColor = colors.accent,
+        unfocusedLabelColor = CinematicTokens.TextSecondary,
+        focusedPlaceholderColor = CinematicTokens.TextSecondary,
+        unfocusedPlaceholderColor = CinematicTokens.TextSecondary,
+        cursorColor = colors.accent,
+    )
+}
 
 /** Stable, cache-free placeholder for missing or failed poster and landscape artwork. */
 @Composable
@@ -1799,7 +1821,7 @@ fun CinematicSearchField(
         singleLine = true,
         keyboardOptions = keyboardOptions,
         keyboardActions = keyboardActions,
-        shape = CinematicTokens.ShapeGroupedSurface,
+        shape = CinematicTheme.shapes.groupedSurface,
         label = { Text(label) },
         placeholder = placeholder?.let { value -> { Text(value) } },
         leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
@@ -1870,7 +1892,7 @@ fun CinematicSettingsRow(
             Icon(
                 imageVector = Icons.Outlined.Check,
                 contentDescription = null,
-                tint = CinematicTokens.Selected,
+                tint = CinematicTheme.colors.accent,
                 modifier = Modifier.size(20.dp),
             )
         }

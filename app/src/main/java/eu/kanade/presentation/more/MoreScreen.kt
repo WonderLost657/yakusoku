@@ -59,6 +59,7 @@ import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.presentation.more.settings.screen.SettingsDataScreen
 import eu.kanade.presentation.more.settings.screen.SettingsReaderScreen
 import eu.kanade.presentation.more.settings.screen.account.SettingsAccountScreen
+import eu.kanade.presentation.theme.CinematicTheme
 import eu.kanade.presentation.theme.CinematicTokens
 import eu.kanade.presentation.theme.LocalFloatingPillPadding
 import eu.kanade.presentation.theme.cinematicPressScale
@@ -124,7 +125,7 @@ fun MoreScreen() {
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(CinematicTokens.Canvas)
+            .background(CinematicTheme.colors.canvas)
             .windowInsetsPadding(
                 WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
             ),
@@ -168,8 +169,8 @@ fun MoreScreen() {
                                     .size(48.dp)
                                     .clip(CircleShape),
                                 shape = CircleShape,
-                                color = CinematicTokens.Surface,
-                                border = BorderStroke(1.dp, CinematicTokens.Divider),
+                                color = CinematicTheme.colors.surface,
+                                border = BorderStroke(1.dp, CinematicTheme.colors.divider),
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Text(
@@ -382,7 +383,7 @@ private fun HubSectionLabel(text: String) {
     Text(
         text = text,
         style = CinematicTokens.OverlineStyle,
-        color = CinematicTokens.AccentGold,
+        color = CinematicTheme.colors.accent,
         modifier = Modifier.padding(start = CinematicTokens.OuterMarginPhone, end = CinematicTokens.OuterMarginPhone, top = 20.dp, bottom = 6.dp),
     )
 }

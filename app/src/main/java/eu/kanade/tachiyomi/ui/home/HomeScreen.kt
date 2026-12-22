@@ -231,7 +231,7 @@ object HomeScreen : Screen() {
                         if (useNavigationRail) {
                             Row(Modifier.fillMaxHeight()) {
                                 NavigationRail(
-                                    containerColor = CinematicTokens.Canvas,
+                                    containerColor = eu.kanade.presentation.theme.CinematicTheme.colors.canvas,
                                     contentColor = CinematicTokens.TextPrimary,
                                     tonalElevation = 0.dp,
                                 ) {
@@ -241,7 +241,7 @@ object HomeScreen : Screen() {
                                     }
                                 }
                                 androidx.compose.material3.VerticalDivider(
-                                    color = CinematicTokens.Divider,
+                                    color = eu.kanade.presentation.theme.CinematicTheme.colors.divider,
                                     thickness = 1.dp,
                                 )
                             }
@@ -423,15 +423,16 @@ object HomeScreen : Screen() {
             },
             label = "mediaIndicator",
         ) { if (it == MediaMode.ANIME) 0f else 1f }
+        val themeColors = eu.kanade.presentation.theme.CinematicTheme.colors
         val elevation = if (vertical) 2.dp else 10.dp
-        val floatingPillColor = remember { CinematicTokens.Surface.copy(alpha = 0.92f) }
+        val floatingPillColor = themeColors.surface.copy(alpha = 0.92f)
         val floatingPillBorder = remember { Color.White.copy(alpha = 0.08f) }
         val surfaceColor = if (vertical) {
-            CinematicTokens.SurfaceContainerHigh
+            themeColors.elevatedSurface
         } else {
             floatingPillColor
         }
-        val borderColor = if (vertical) CinematicTokens.Divider else floatingPillBorder
+        val borderColor = if (vertical) themeColors.divider else floatingPillBorder
         val track = Modifier
             .shadow(
                 elevation = elevation,
@@ -448,7 +449,7 @@ object HomeScreen : Screen() {
                 val width = if (vertical) size.width else size.width / 2
                 val height = if (vertical) size.height / 2 else size.height
                 drawRoundRect(
-                    CinematicTokens.AccentGold,
+                    themeColors.accent,
                     Offset(inset + if (vertical) 0f else width * fraction, inset + if (vertical) height * fraction else 0f),
                     Size(width - inset * 2, height - inset * 2),
                     CornerRadius(minOf(width, height) / 2 - inset),
@@ -460,7 +461,7 @@ object HomeScreen : Screen() {
             val color by transition.animateColor(
                 transitionSpec = { if (motion) CinematicTokens.selectionFeedbackTween() else snap() },
                 label = "mediaLabel",
-            ) { if (it == choice) CinematicTokens.OnAccent else CinematicTokens.TextSecondary }
+            ) { if (it == choice) themeColors.onAccent else CinematicTokens.TextSecondary }
             val iconScale by animateFloatAsState(
                 targetValue = if (selected && motion) 1.08f else 1f,
                 animationSpec = if (motion) {
@@ -545,9 +546,10 @@ object HomeScreen : Screen() {
             },
             label = "navPillIndicator",
         )
-        val pillColor = remember { CinematicTokens.Surface.copy(alpha = 0.92f) }
+        val themeColors = eu.kanade.presentation.theme.CinematicTheme.colors
+        val pillColor = themeColors.surface.copy(alpha = 0.92f)
         val pillBorder = remember { Color.White.copy(alpha = 0.08f) }
-        val pillHighlight = remember { CinematicTokens.AccentGold.copy(alpha = 0.16f) }
+        val pillHighlight = themeColors.accent.copy(alpha = 0.16f)
 
         Box(
             modifier = modifier
@@ -599,7 +601,7 @@ object HomeScreen : Screen() {
                     tabs.forEach { tab ->
                         val selected = isSelectedTab(tab, currentTab)
                         val active by animateColorAsState(
-                            targetValue = if (selected) CinematicTokens.AccentGold else CinematicTokens.TextSecondary,
+                            targetValue = if (selected) themeColors.accent else CinematicTokens.TextSecondary,
                             animationSpec = if (motionEnabled) CinematicTokens.selectionFeedbackTween() else snap(),
                             label = "navItemColor",
                         )
@@ -695,9 +697,9 @@ object HomeScreen : Screen() {
                     this.selected = selected
                 },
             colors = NavigationRailItemDefaults.colors(
-                indicatorColor = CinematicTokens.AccentGold.copy(alpha = 0.14f),
-                selectedIconColor = CinematicTokens.AccentGold,
-                selectedTextColor = CinematicTokens.AccentGold,
+                indicatorColor = eu.kanade.presentation.theme.CinematicTheme.colors.accent.copy(alpha = 0.14f),
+                selectedIconColor = eu.kanade.presentation.theme.CinematicTheme.colors.accent,
+                selectedTextColor = eu.kanade.presentation.theme.CinematicTheme.colors.accent,
                 unselectedIconColor = CinematicTokens.TextSecondary,
                 unselectedTextColor = CinematicTokens.TextSecondary,
             ),
