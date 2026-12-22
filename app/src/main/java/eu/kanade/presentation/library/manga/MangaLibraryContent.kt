@@ -27,6 +27,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import mihon.core.designsystem.utils.recommendedContentMaxWidth
 import tachiyomi.domain.category.model.Category
+import tachiyomi.domain.entries.manga.model.Manga
 import tachiyomi.domain.library.manga.LibraryManga
 import tachiyomi.domain.library.model.LibraryDisplayMode
 import tachiyomi.presentation.core.components.material.PullRefresh
@@ -49,6 +50,10 @@ fun MangaLibraryContent(
     onRefresh: (Category?) -> Boolean,
     onGlobalSearchClicked: () -> Unit,
     onClearFilters: (() -> Unit)? = null,
+    onResumeReading: ((LibraryManga) -> Unit)? = onContinueReadingClicked,
+    onMarkMangaRead: ((Manga, Boolean) -> Unit)? = null,
+    onChangeCategory: ((Manga) -> Unit)? = null,
+    onRemoveFromLibrary: ((Manga) -> Unit)? = null,
     getNumberOfMangaForCategory: (Category) -> Int?,
     getDisplayMode: (Int) -> PreferenceMutableState<LibraryDisplayMode>,
     getColumnsForOrientation: (Boolean) -> PreferenceMutableState<Int>,
@@ -120,6 +125,10 @@ fun MangaLibraryContent(
                     searchQuery = searchQuery,
                     onGlobalSearchClicked = onGlobalSearchClicked,
                     onClearFilters = onClearFilters,
+                    onResumeReading = onResumeReading,
+                    onMarkMangaRead = onMarkMangaRead,
+                    onChangeCategory = onChangeCategory,
+                    onRemoveFromLibrary = onRemoveFromLibrary,
                     getDisplayMode = getDisplayMode,
                     getColumnsForOrientation = getColumnsForOrientation,
                     getLibraryForPage = getLibraryForPage,

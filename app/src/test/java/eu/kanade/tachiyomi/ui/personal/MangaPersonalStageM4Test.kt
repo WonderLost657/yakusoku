@@ -47,6 +47,8 @@ import eu.kanade.presentation.history.HistoryDeleteDialog
 import eu.kanade.presentation.history.manga.MangaHistoryScreen
 import eu.kanade.presentation.history.manga.components.formatHistoryChapterIdentity
 import eu.kanade.presentation.library.manga.MangaLibraryContent
+import eu.kanade.presentation.library.components.computeLibraryProgressFraction
+import eu.kanade.presentation.library.manga.MangaLibraryQuickActionMenu
 import eu.kanade.presentation.library.manga.formatMangaLibrarySubtitle
 import eu.kanade.presentation.more.MoreScreen
 import eu.kanade.presentation.more.WatchHistoryScreen
@@ -466,14 +468,73 @@ class MangaPersonalStageM4Test {
             sourceManager = sourceManager,
         )
 
-        val unreadText = formatMangaLibrarySubtitle(ongoingUnread, includeBookmarks = true)!!
-        assertTrue(unreadText.contains("6 unread"))
-        assertTrue(unreadText.contains("1 bookmarked"))
+        val unreadText = formatMangaLibrarySubtitle(ongoingUnread, includeBookmarks = true, compactProgress = true)!!
+        assertEquals("4/10 · 1 bookmarked · en", unreadText)
         assertFalse(unreadText.contains("%"))
-        assertFalse(unreadText.contains("/"))
+        assertFalse(unreadText.contains("unread"))
 
-        assertEquals("Caught up · EN", formatMangaLibrarySubtitle(ongoingCaughtUp))
-        assertEquals("Completed · Local", formatMangaLibrarySubtitle(completedSeries))
+        assertEquals("4 / 10, en", formatMangaLibrarySubtitle(ongoingUnread))
+        assertEquals("10 / 10, en", formatMangaLibrarySubtitle(ongoingCaughtUp))
+        assertEquals("10 / 10", formatMangaLibrarySubtitle(completedSeries))
+
+        val unstartedSeries = MangaLibraryItem(
+            libraryManga = ongoingUnread.libraryManga.copy(totalChapters = 138L, readCount = 0L),
+            unreadCount = 138L,
+            isLocal = false,
+            sourceLanguage = "",
+            showUnreadBadge = true,
+            sourceManager = sourceManager,
+        )
+        assertEquals("0 / 138", formatMangaLibrarySubtitle(unstartedSeries))
+
+        val emptyChapters = MangaLibraryItem(
+            libraryManga = ongoingUnread.libraryManga.copy(totalChapters = 0L, readCount = 0L),
+            unreadCount = 0L,
+            isLocal = false,
+            sourceLanguage = "",
+            showUnreadBadge = true,
+            sourceManager = sourceManager,
+        )
+        assertNull(formatMangaLibrarySubtitle(emptyChapters))
+
+        assertEquals(0f, computeLibraryProgressFraction(0L, 0L), 0.0001f)
+        assertEquals(0f, computeLibraryProgressFraction(0L, 138L), 0.0001f)
+        assertEquals(0.24f, computeLibraryProgressFraction(12L, 50L), 0.0001f)
+        assertEquals(1f, computeLibraryProgressFraction(60L, 50L), 0.0001f)
+        assertEquals(0f, computeLibraryProgressFraction(-2L, 50L), 0.0001f)
+
+        val src = File("src/main/java").takeIf { it.isDirectory } ?: File("app/src/main/java")
+        val mangaTabSrc = src.resolve("eu/kanade/tachiyomi/ui/library/manga/MangaLibraryTab.kt").readText()
+        assertFalse(mangaTabSrc.contains("SavedCatalogueLink"))
+        assertFalse(mangaTabSrc.contains("Saved catalogue titles"))
+
+        var resumed = false
+        var markedRead = false
+        var categoryOpened = false
+        var removed = false
+        compose.setContent {
+            MaterialTheme {
+                MangaLibraryQuickActionMenu(
+                    libraryManga = ongoingUnread.libraryManga,
+                    onResumeReading = { resumed = true },
+                    onMarkMangaRead = { _, read -> markedRead = read },
+                    onChangeCategory = { categoryOpened = true },
+                    onRemoveFromLibrary = { removed = true },
+                )
+            }
+        }
+        compose.onNodeWithContentDescription("Manga actions").performClick()
+        compose.onNodeWithText("Resume reading").assertIsDisplayed().performClick()
+        assertTrue(resumed)
+        compose.onNodeWithContentDescription("Manga actions").performClick()
+        compose.onNodeWithText("Mark as read").assertIsDisplayed().performClick()
+        assertTrue(markedRead)
+        compose.onNodeWithContentDescription("Manga actions").performClick()
+        compose.onNodeWithText("Categories").assertIsDisplayed().performClick()
+        assertTrue(categoryOpened)
+        compose.onNodeWithContentDescription("Manga actions").performClick()
+        compose.onNodeWithText("Remove from library").assertIsDisplayed().performClick()
+        assertTrue(removed)
     }
 
     @Test

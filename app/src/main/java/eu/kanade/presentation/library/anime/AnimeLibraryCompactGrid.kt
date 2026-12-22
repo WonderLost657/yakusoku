@@ -8,6 +8,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import eu.kanade.presentation.library.components.CinematicLibraryGridItem
 import eu.kanade.presentation.library.components.LazyLibraryGrid
+import eu.kanade.presentation.library.components.computeLibraryProgressFraction
 import eu.kanade.presentation.library.components.globalSearchItem
 import eu.kanade.tachiyomi.ui.library.anime.AnimeLibraryItem
 import tachiyomi.domain.entries.anime.model.AnimeCover
@@ -43,11 +44,7 @@ fun AnimeLibraryCompactGrid(
         ) { libraryItem ->
             val anime = libraryItem.libraryAnime.anime
             val progress = libraryItem.libraryAnime
-            val progressFraction = if (progress.totalCount > 0L) {
-                (progress.seenCount.toFloat() / progress.totalCount).coerceIn(0f, 1f)
-            } else {
-                null
-            }
+            val progressFraction = computeLibraryProgressFraction(progress.seenCount, progress.totalCount)
             val subtitle = remember(progress.seenCount, progress.totalCount, libraryItem.sourceLanguage) {
                 buildList {
                     if (progress.totalCount > 0L) {

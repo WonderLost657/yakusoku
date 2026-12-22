@@ -1211,12 +1211,3 @@ internal suspend fun matchCatalogueWorkOutcome(
     if (details.url.isBlank()) details.url = url
     return CatalogueMatchResult.Matched(details, usedBoundUrl = false)
 }
-
-@Composable
-internal fun SavedCatalogueLink() {
-    val navigator = LocalNavigator.currentOrThrow
-    val saved by remember { Injekt.get<SourcePreferences>().savedMangaCatalogue().changes() }.collectAsState(emptySet())
-    if (saved.isNotEmpty()) TextButton(onClick = { navigator.push(SavedCatalogue()) }) {
-        Text("Saved catalogue titles (${saved.size})")
-    }
-}

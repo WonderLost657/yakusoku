@@ -444,6 +444,15 @@ class MangaLibraryScreenModel(
         clearSelection()
     }
 
+    fun markMangaRead(manga: Manga, read: Boolean) {
+        screenModelScope.launchNonCancellable {
+            setReadStatus.await(
+                manga = manga,
+                read = read,
+            )
+        }
+    }
+
     /**
      * Remove the selected manga.
      *
@@ -620,10 +629,11 @@ class MangaLibraryScreenModel(
     }
 
     fun openChangeCategoryDialog() {
-        screenModelScope.launchIO {
-            // Create a copy of selected manga
-            val mangaList = state.value.selection.map { it.manga }
+        openChangeCategoryDialog(state.value.selection.map { it.manga })
+    }
 
+    fun openChangeCategoryDialog(mangaList: List<Manga>) {
+        screenModelScope.launchIO {
             // Hide the default category because it has a different behavior than the ones from db.
             val categories = state.value.categories.filter { it.id != 0L }
 
@@ -645,7 +655,10 @@ class MangaLibraryScreenModel(
     }
 
     fun openDeleteMangaDialog() {
-        val mangaList = state.value.selection.map { it.manga }
+        openDeleteMangaDialog(state.value.selection.map { it.manga })
+    }
+
+    fun openDeleteMangaDialog(mangaList: List<Manga>) {
         mutableState.update { it.copy(dialog = Dialog.DeleteManga(mangaList)) }
     }
 

@@ -28,6 +28,7 @@ import eu.kanade.core.preference.PreferenceMutableState
 import eu.kanade.presentation.library.components.GlobalSearchItem
 import eu.kanade.presentation.theme.CinematicEmptyState
 import eu.kanade.tachiyomi.ui.library.manga.MangaLibraryItem
+import tachiyomi.domain.entries.manga.model.Manga
 import tachiyomi.domain.library.manga.LibraryManga
 import tachiyomi.domain.library.model.LibraryDisplayMode
 import tachiyomi.i18n.MR
@@ -43,6 +44,10 @@ fun MangaLibraryPager(
     searchQuery: String?,
     onGlobalSearchClicked: () -> Unit,
     onClearFilters: (() -> Unit)? = null,
+    onResumeReading: ((LibraryManga) -> Unit)? = null,
+    onMarkMangaRead: ((Manga, Boolean) -> Unit)? = null,
+    onChangeCategory: ((Manga) -> Unit)? = null,
+    onRemoveFromLibrary: ((Manga) -> Unit)? = null,
     getDisplayMode: (Int) -> PreferenceMutableState<LibraryDisplayMode>,
     getColumnsForOrientation: (Boolean) -> PreferenceMutableState<Int>,
     getLibraryForPage: (Int) -> List<MangaLibraryItem>,
@@ -92,6 +97,10 @@ fun MangaLibraryPager(
                         onClick = onClickManga,
                         onLongClick = onLongClickManga,
                         onClickContinueReading = onClickContinueReading,
+                        onResumeReading = onResumeReading,
+                        onMarkMangaRead = onMarkMangaRead,
+                        onChangeCategory = onChangeCategory,
+                        onRemoveFromLibrary = onRemoveFromLibrary,
                         searchQuery = searchQuery,
                         onGlobalSearchClicked = onGlobalSearchClicked,
                     )
@@ -107,6 +116,10 @@ fun MangaLibraryPager(
                         onClick = onClickManga,
                         onLongClick = onLongClickManga,
                         onClickContinueReading = onClickContinueReading,
+                        onResumeReading = onResumeReading,
+                        onMarkMangaRead = onMarkMangaRead,
+                        onChangeCategory = onChangeCategory,
+                        onRemoveFromLibrary = onRemoveFromLibrary,
                         searchQuery = searchQuery,
                         onGlobalSearchClicked = onGlobalSearchClicked,
                     )
@@ -121,6 +134,10 @@ fun MangaLibraryPager(
                         onClick = onClickManga,
                         onLongClick = onLongClickManga,
                         onClickContinueReading = onClickContinueReading,
+                        onResumeReading = onResumeReading,
+                        onMarkMangaRead = onMarkMangaRead,
+                        onChangeCategory = onChangeCategory,
+                        onRemoveFromLibrary = onRemoveFromLibrary,
                         searchQuery = searchQuery,
                         onGlobalSearchClicked = onGlobalSearchClicked,
                     )

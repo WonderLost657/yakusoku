@@ -103,6 +103,24 @@ data object MangaLibraryTab : Tab {
             started
         }
 
+        val openNextUnread: (LibraryManga) -> Unit = { target ->
+            scope.launchIO {
+                val chapter = screenModel.getNextUnreadChapter(target.manga)
+                if (chapter != null) {
+                    context.startActivity(
+                        ReaderActivity.newIntent(
+                            context,
+                            chapter.mangaId,
+                            chapter.id,
+                        ),
+                    )
+                } else {
+                    snackbarHostState.showSnackbar(
+                        context.stringResource(MR.strings.no_next_chapter),
+                    )
+                }
+            }
+        }
         val defaultTitle = stringResource(MR.strings.label_library)
         val displayModeState = remember { screenModel.getDisplayMode() }
         val floatingPillPadding = LocalFloatingPillPadding.current
@@ -115,7 +133,6 @@ data object MangaLibraryTab : Tab {
                     page = screenModel.activeCategoryIndex,
                 )
                 val tabVisible = state.showCategoryTabs && state.categories.size > 1
-                androidx.compose.foundation.layout.Column {
                 LibraryToolbar(
                     hasActiveFilters = state.hasActiveFilters,
                     selectedCount = state.selection.size,
@@ -159,8 +176,6 @@ data object MangaLibraryTab : Tab {
                         }
                     },
                 )
-                eu.kanade.tachiyomi.ui.discovery.manga.SavedCatalogueLink()
-                }
             },
             bottomBar = {
                 LibraryBottomActionMenu(
@@ -198,25 +213,7 @@ data object MangaLibraryTab : Tab {
                         showPageTabs = state.showCategoryTabs || !state.searchQuery.isNullOrEmpty(),
                         onChangeCurrentPage = { screenModel.activeCategoryIndex = it },
                         onMangaClicked = { navigator.push(MangaScreen(it)) },
-                        onContinueReadingClicked = { it: LibraryManga ->
-                            scope.launchIO {
-                                val chapter = screenModel.getNextUnreadChapter(it.manga)
-                                if (chapter != null) {
-                                    context.startActivity(
-                                        ReaderActivity.newIntent(
-                                            context,
-                                            chapter.mangaId,
-                                            chapter.id,
-                                        ),
-                                    )
-                                } else {
-                                    snackbarHostState.showSnackbar(
-                                        context.stringResource(MR.strings.no_next_chapter),
-                                    )
-                                }
-                            }
-                            Unit
-                        }.takeIf { state.showMangaContinueButton },
+                        onContinueReadingClicked = openNextUnread.takeIf { state.showMangaContinueButton },
                         onToggleSelection = screenModel::toggleSelection,
                         onToggleRangeSelection = {
                             screenModel.toggleRangeSelection(it)
@@ -229,6 +226,10 @@ data object MangaLibraryTab : Tab {
                             )
                         },
                         onClearFilters = screenModel::clearFilters,
+                        onResumeReading = openNextUnread,
+                        onMarkMangaRead = screenModel::markMangaRead,
+                        onChangeCategory = { screenModel.openChangeCategoryDialog(listOf(it)) },
+                        onRemoveFromLibrary = { screenModel.openDeleteMangaDialog(listOf(it)) },
                         getNumberOfMangaForCategory = { state.getMangaCountForCategory(it) },
                         getDisplayMode = { screenModel.getDisplayMode() },
                         getColumnsForOrientation = {

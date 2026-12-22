@@ -331,6 +331,11 @@ private fun Modifier.selectedOutline(
     color: Color,
 ) = drawBehind { if (isSelected) drawRect(color = color) }
 
+internal fun computeLibraryProgressFraction(readCount: Long, totalCount: Long): Float {
+    if (totalCount <= 0L) return 0f
+    return (readCount.toFloat() / totalCount.toFloat()).coerceIn(0f, 1f)
+}
+
 /**
  * Cinematic Noir library grid card: clean 2:3 poster (zero overlaid corner badges),
  * thin 3dp accent progress bar directly below, title, and tabular episode/language metadata.
@@ -345,6 +350,7 @@ fun CinematicLibraryGridItem(
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     modifier: Modifier = Modifier,
+    coverAction: (@Composable BoxScope.() -> Unit)? = null,
 ) {
     val pressSource = androidx.compose.runtime.remember { MutableInteractionSource() }
     Column(
@@ -377,6 +383,7 @@ fun CinematicLibraryGridItem(
                     .fillMaxWidth()
                     .alpha(if (isSelected) GRID_SELECTED_COVER_ALPHA else 1f),
                 data = coverData,
+                showFeedback = !isSelected && coverAction == null,
             )
             if (isSelected) {
                 Box(
@@ -395,6 +402,8 @@ fun CinematicLibraryGridItem(
                         modifier = Modifier.size(14.dp),
                     )
                 }
+            } else if (coverAction != null) {
+                coverAction()
             }
         }
         if (progressFraction != null) {
@@ -460,6 +469,7 @@ fun EntryListItem(
     modifier: Modifier = Modifier,
     subtitle: String? = null,
     inSelectionMode: Boolean = false,
+    trailingAction: (@Composable () -> Unit)? = null,
 ) {
     val pressSource = androidx.compose.runtime.remember { MutableInteractionSource() }
     val rowBg = when {
@@ -539,7 +549,9 @@ fun EntryListItem(
             }
             if (!inSelectionMode && !isSelected) {
                 BadgeGroup(content = badge)
-                if (coverData is tachiyomi.domain.entries.anime.model.AnimeCover) {
+                if (trailingAction != null) {
+                    trailingAction()
+                } else if (coverData is tachiyomi.domain.entries.anime.model.AnimeCover) {
                     eu.kanade.presentation.feedback.LocalFeedbackMenu(coverData.animeId)
                 }
                 if (onClickContinueViewing != null) {

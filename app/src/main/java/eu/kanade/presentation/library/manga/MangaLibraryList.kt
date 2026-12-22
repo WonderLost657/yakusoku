@@ -11,6 +11,7 @@ import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.library.components.EntryListItem
 import eu.kanade.presentation.library.components.GlobalSearchItem
 import eu.kanade.tachiyomi.ui.library.manga.MangaLibraryItem
+import tachiyomi.domain.entries.manga.model.Manga
 import tachiyomi.domain.entries.manga.model.MangaCover
 import tachiyomi.domain.library.manga.LibraryManga
 import tachiyomi.presentation.core.components.FastScrollLazyColumn
@@ -26,6 +27,10 @@ internal fun MangaLibraryList(
     onClick: (LibraryManga) -> Unit,
     onLongClick: (LibraryManga) -> Unit,
     onClickContinueReading: ((LibraryManga) -> Unit)?,
+    onResumeReading: ((LibraryManga) -> Unit)? = onClickContinueReading,
+    onMarkMangaRead: ((Manga, Boolean) -> Unit)? = null,
+    onChangeCategory: ((Manga) -> Unit)? = null,
+    onRemoveFromLibrary: ((Manga) -> Unit)? = null,
     searchQuery: String?,
     onGlobalSearchClicked: () -> Unit,
 ) {
@@ -51,10 +56,16 @@ internal fun MangaLibraryList(
             key = { it.libraryManga.id },
             contentType = { "manga_library_list_item" },
         ) { libraryItem ->
-            val manga = libraryItem.libraryManga.manga
+            val progress = libraryItem.libraryManga
+            val manga = progress.manga
             val inSelectionMode = selection.isNotEmpty()
-            val subtitle = remember(libraryItem) {
-                formatMangaLibrarySubtitle(libraryItem, includeBookmarks = true)
+            val subtitle = remember(
+                progress.readCount,
+                progress.totalChapters,
+                progress.bookmarkCount,
+                libraryItem.sourceLanguage,
+            ) {
+                formatMangaLibrarySubtitle(libraryItem, includeBookmarks = true, compactProgress = true)
             }
             val coverData = remember(manga.id, manga.source, manga.favorite, manga.thumbnailUrl, manga.coverLastModified) {
                 MangaCover(
@@ -66,16 +77,25 @@ internal fun MangaLibraryList(
                 )
             }
             EntryListItem(
-                isSelected = libraryItem.libraryManga.id in selectedIds,
+                isSelected = progress.id in selectedIds,
                 inSelectionMode = inSelectionMode,
                 title = manga.title,
                 subtitle = subtitle,
                 coverData = coverData,
                 badge = {},
-                onLongClick = { onLongClick(libraryItem.libraryManga) },
-                onClick = { onClick(libraryItem.libraryManga) },
-                onClickContinueViewing = if (!inSelectionMode && onClickContinueReading != null && libraryItem.libraryManga.unreadCount > 0) {
-                    { onClickContinueReading(libraryItem.libraryManga) }
+                onLongClick = { onLongClick(progress) },
+                onClick = { onClick(progress) },
+                trailingAction = {
+                    MangaLibraryQuickActionMenu(
+                        libraryManga = progress,
+                        onResumeReading = onResumeReading,
+                        onMarkMangaRead = onMarkMangaRead,
+                        onChangeCategory = onChangeCategory,
+                        onRemoveFromLibrary = onRemoveFromLibrary,
+                    )
+                },
+                onClickContinueViewing = if (!inSelectionMode && onClickContinueReading != null && progress.unreadCount > 0) {
+                    { onClickContinueReading(progress) }
                 } else {
                     null
                 },
