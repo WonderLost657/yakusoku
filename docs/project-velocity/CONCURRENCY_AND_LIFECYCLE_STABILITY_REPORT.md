@@ -1,5 +1,0 @@
-# V8C cancellation ownership
-
-#0109 extends to anime and both metadata workers. A standalone CancellationException entered the failed-title list or log, and outer catch returned success. An already stopped transport may instead throw IO. Check both job state and exception before classification, including the inner metadata write. Check manga cancellation after fetch. Keep ordinary source failures, existing semaphore, awaitAll and finally cleanup. No claim that cancellation rolls back committed writes or interrupts native work. UpdateFailureTest checks 100 stopped children against active controls. WorkManager notification delivery needs device coverage.
-
-Preserve Home disposal fences, independent tab state, process profile restart, owner checks on queued writes, exact reuse, account journal and synchronous JNI result validation. Exercise late A completion after guest/B activation and history deletion separately. Verify no old title, profile, progress or notification in B. See [privacy](V8_PERSISTENCE_AND_PRIVACY_REPORT.md) and [media](PLAYER_AND_READER_STABILITY_REPORT.md).

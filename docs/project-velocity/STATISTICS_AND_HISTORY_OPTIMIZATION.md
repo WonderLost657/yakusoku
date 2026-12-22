@@ -1,7 +1,0 @@
-# V5C · retained event coverage and scoped history
-
-ViewingIntelligence.health uses eventWindow. Keep count(*) over all retained events and independent indexed endpoints. Empty tables yield zero and two nulls. No date filter or imported-row exclusion belongs here. No change to seven groups, active vs consumed time, session and episode definitions, completion, rewatch, calendar, estimated and unavailable values, playback outcomes, recommendation attribution or manga totals. Keep SQL median for contained sessions and exact clipped samples for crossing windows.
-
-WatchHistoryScreen passes a key to getPlaybackSessionPageForAnime. With null local ID, the fallback equality cannot be true in SQLite. getCanonicalPage searches the anime/start index and only needs the remaining ID tie sort. Non-null local IDs retain the OR for historical local-only rows. Both order by descending start then ascending playback ID before LIMIT/OFFSET. Global paging, grouping, missing legacy durations, search, export and removal stay unchanged.
-
-The [probe](../../ytie/storage.py) compares ordered wide rows, including equal starts. ViewingMetricsTest covers year/month rollover, half-open clipping, India midnight and New York spring and autumn transitions. WatchHistoryGroupingTest covers loaded episode suppression, search and observed totals. No change to the [reading contract](../manga-expansion/READING_BEHAVIOURAL_CONTRACT.md).

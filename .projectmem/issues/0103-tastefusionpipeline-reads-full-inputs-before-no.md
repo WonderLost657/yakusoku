@@ -1,6 +1,0 @@
-# #0103 TasteFusionPipeline reads full inputs before no-op and fingerprints counts/maxima. Same-count replacement or failed reads may yield stale or incomplete profiles. Needs fault tests.
-
-- 2026-12-17T14:08:01Z `issue`: TasteFusionPipeline reads full inputs before no-op and fingerprints counts/maxima. Same-count replacement or failed reads may yield stale or incomplete profiles. Needs fault tests. [app/src/main/java/eu/kanade/tachiyomi/data/tastefusion/TasteFusionPipeline.kt:112]
-- 2026-12-18T12:37:14Z `attempt`: 951c4f9bc adds SQLDelight generation and exact-instant report reuse. Baseline 133.98 ms unchanged at 200 titles. Added same-count and forced parity checks, verification pending. (partial)
-- 2026-12-18T13:01:10Z `attempt`: Same-count magnitude replacement triggered rebuild, all direct preference maps matched forced reconstruction, failedReadOrSupersededInputsCannotPublish kept the prior profile. 200-title same-instant test passed. (worked)
-- 2026-12-18T13:01:17Z `fix`: TasteFusionPipeline checks exact UTC, profile-driver generation and settings. Same-instant, forced edits and fault tests passed at 3be691df1. This covers direct fusion inputs written via the profile driver.

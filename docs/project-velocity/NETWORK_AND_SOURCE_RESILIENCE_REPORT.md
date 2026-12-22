@@ -1,7 +1,0 @@
-# V8D network and source boundaries
-
-#0131 reproduced with the compiled debug MetadataCacheInterceptor and a local OkHttp Chain proxy. A public GET under /catalog/ throws UnknownHostException. Its only-if-cached lookup throws CancellationException. The caller received UnknownHostException because the second catch covered every Exception. Restrict it to IOException. A failed cache read still preserves the initial transport error. Cancellation escapes. No new request, clock, retry or cache policy.
-
-The regression uses synthetic DNS and timeout failures and counts exactly one network attempt and one cache-only attempt per case. HTTP 429 and 503 return directly without a cache retry. This interceptor does not implement AniList POST retries. Check AnilistQueueTest separately for durable queue, cooldown, account changes and permanent failures. MangaCatalogueTest covers regional paging, Retry-After, stale feed and ambiguity. ExtensionResponseFailureTest separates invalid episode fields, missing subtitle labels, failed hosters, empty video results and transport errors. See [executions](V8_REGRESSION_REPORT.md).
-
-No signer, repository approval, source capability or filtering changes. Metadata never establishes playability. #0104–106 remain distinct UI and pagination work. Device acceptance requires an approved fixture package, disabled and removed source, incompatible update and revoked signer. Check class loading, cached metadata, source errors and recovery after reconnect. No live provider or arbitrary third-party runtime claim.

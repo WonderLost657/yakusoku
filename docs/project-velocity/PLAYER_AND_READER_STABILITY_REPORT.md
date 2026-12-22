@@ -1,9 +1,0 @@
-# V8D media ownership
-
-#0102 PlayerActivity previously abandoned stream pairs in scripts, options, shaders and fonts. PlayerFileCopy closes output then input with nested use, including copy failure and target-open failure. Open the bridge asset only inside the writer lifetime. Font and custom-button jobs now belong to lifecycleScope. The first patch still checked destruction on IO, allowing teardown between check and native write. f216b94bf serializes final checks and commands with main-thread destruction and synchronous player setup. Blocking copies may finish after cancellation. This does not make file replacement atomic or guarantee recovery from arbitrary storage or MPV errors.
-
-#0129 ChapterLoader used to expose a loader before its page list succeeded. Failure left an active HTTP queue or archive attached until overwritten. The initial regression passed on 22c1f37ff but accepted Loading after cancellation. ReaderViewModel.preload skips Loading, so retry could stall (#0130). A simultaneous preload and direct open could also recycle one another's loader.
-
-At f216b94bf a per-chapter mutex serializes load attempts. Only a successful, still active attempt publishes its loader and pages. The final check shares a monitor with unref. Failed attempts release their own loader and publish Error, cancellation restores Wait. Concurrent callers reuse success. No change to chapter identity, progress clamping, page retry or modes. Check cancellation during native decode separately. No claim of interrupting synchronous calls.
-
-Run PlayerFileCopyTest, MangaReaderStageM3Test and UpdateFailureTest with the [host setup](V8_REGRESSION_REPORT.md). The first focused run passed five cases before the retry change. See [device stress](STAGE_V8_HANDOFF.md) for remaining resource and lifecycle checks.
