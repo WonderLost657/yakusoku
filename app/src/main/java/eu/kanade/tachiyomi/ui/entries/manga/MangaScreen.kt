@@ -140,7 +140,6 @@ class MangaScreen(
             chapterSwipeEndAction = screenModel.chapterSwipeEndAction,
             navigateUp = navigator::pop,
             onChapterClicked = { openChapter(context, it) },
-            onDownloadChapter = null,
             onAddToLibraryClicked = {
                 screenModel.toggleFavorite()
                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -161,7 +160,6 @@ class MangaScreen(
             onShareClicked = {
                 shareManga(context, screenModel.activeSourceManga ?: screenModel.manga, screenModel.source)
             }.takeIf { isHttpSource },
-            onDownloadActionClicked = null,
             onEditCategoryClicked = screenModel::showChangeCategoryDialog.takeIf { successState.manga.favorite },
             onEditFetchIntervalClicked = screenModel::showSetMangaFetchIntervalDialog.takeIf {
                 successState.manga.favorite

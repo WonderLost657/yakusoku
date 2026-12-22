@@ -530,7 +530,6 @@ class MangaPersonalStageM4Test {
                     onChangeCategoryClicked = {},
                     onMarkAsViewedClicked = {},
                     onMarkAsUnviewedClicked = {},
-                    onDownloadClicked = null,
                     onDeleteClicked = {},
                     isManga = true,
                 )
@@ -716,7 +715,6 @@ class MangaPersonalStageM4Test {
                     onSelectAll = {},
                     onInvertSelection = {},
                     onUpdateLibrary = { true },
-                    onDownloadChapter = { _, _ -> },
                     onMultiBookmarkClicked = { _, _ -> },
                     onMultiMarkAsReadClicked = { _, _ -> },
                     onMultiDeleteClicked = {},

@@ -95,6 +95,8 @@ object Notifications {
     private val deprecatedChannels = listOf(
         "downloader_channel",
         "downloader_complete_channel",
+        "downloader_progress_channel",
+        "downloader_error_channel",
         "backup_restore_complete_channel",
         "library_channel",
         "library_progress_channel",
@@ -120,9 +122,6 @@ object Notifications {
             listOf(
                 buildNotificationChannelGroup(GROUP_BACKUP_RESTORE) {
                     setName(context.stringResource(MR.strings.label_backup))
-                },
-                buildNotificationChannelGroup(GROUP_DOWNLOADER) {
-                    setName(context.stringResource(MR.strings.download_notifier_downloader_title))
                 },
                 buildNotificationChannelGroup(GROUP_LIBRARY) {
                     setName(context.stringResource(MR.strings.label_library))
@@ -155,16 +154,6 @@ object Notifications {
                     setName(context.stringResource(AYMR.strings.channel_airing_episodes))
                     setGroup(GROUP_LIBRARY)
                     setShowBadge(true)
-                },
-                buildNotificationChannel(CHANNEL_DOWNLOADER_PROGRESS, IMPORTANCE_LOW) {
-                    setName(context.stringResource(MR.strings.channel_progress))
-                    setGroup(GROUP_DOWNLOADER)
-                    setShowBadge(false)
-                },
-                buildNotificationChannel(CHANNEL_DOWNLOADER_ERROR, IMPORTANCE_LOW) {
-                    setName(context.stringResource(MR.strings.channel_errors))
-                    setGroup(GROUP_DOWNLOADER)
-                    setShowBadge(false)
                 },
                 buildNotificationChannel(CHANNEL_BACKUP_RESTORE_PROGRESS, IMPORTANCE_LOW) {
                     setName(context.stringResource(MR.strings.channel_progress))

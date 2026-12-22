@@ -9,7 +9,6 @@ import cafe.adriel.voyager.core.model.screenModelScope
 import eu.kanade.core.preference.asState
 import eu.kanade.core.util.addOrRemove
 import eu.kanade.domain.items.chapter.interactor.SetReadStatus
-import eu.kanade.presentation.entries.manga.components.ChapterDownloadAction
 import eu.kanade.presentation.updates.manga.MangaUpdatesUiModel
 import eu.kanade.tachiyomi.data.download.manga.MangaDownloadCache
 import eu.kanade.tachiyomi.data.download.manga.MangaDownloadManager
@@ -74,11 +73,8 @@ class MangaUpdatesScreenModel(
             // Set date limit for recent chapters
             val limit = ZonedDateTime.now().minusMonths(3).toInstant()
 
-            combine(
-                getUpdates.subscribe(limit).distinctUntilChanged(),
-                downloadCache.changes,
-                downloadManager.queueState,
-            ) { updates, _, _ -> updates }
+            getUpdates.subscribe(limit)
+                .distinctUntilChanged()
                 .catch {
                     logcat(LogPriority.ERROR, it)
                     _events.send(Event.InternalError)
@@ -92,33 +88,15 @@ class MangaUpdatesScreenModel(
                     }
                 }
         }
-
-        screenModelScope.launchIO {
-            merge(downloadManager.statusFlow(), downloadManager.progressFlow())
-                .catch { logcat(LogPriority.ERROR, it) }
-                .collect(this@MangaUpdatesScreenModel::updateDownloadState)
-        }
     }
 
     private fun List<MangaUpdatesWithRelations>.toUpdateItems(): PersistentList<MangaUpdatesItem> {
         return this
             .map { update ->
-                val activeDownload = downloadManager.getQueuedDownloadOrNull(update.chapterId)
-                val downloaded = downloadManager.isChapterDownloaded(
-                    update.chapterName,
-                    update.scanlator,
-                    update.mangaTitle,
-                    update.sourceId,
-                )
-                val downloadState = when {
-                    activeDownload != null -> activeDownload.status
-                    downloaded -> MangaDownload.State.DOWNLOADED
-                    else -> MangaDownload.State.NOT_DOWNLOADED
-                }
                 MangaUpdatesItem(
                     update = update,
-                    downloadStateProvider = { downloadState },
-                    downloadProgressProvider = { activeDownload?.progress ?: 0 },
+                    downloadStateProvider = { MangaDownload.State.NOT_DOWNLOADED },
+                    downloadProgressProvider = { 0 },
                     selected = update.chapterId in selectedChapterIds,
                     sourceName = sourceManager.getOrStub(update.sourceId).getNameForMangaInfo(),
                 )
@@ -132,63 +110,6 @@ class MangaUpdatesScreenModel(
             _events.send(Event.LibraryUpdateTriggered(started))
         }
         return started
-    }
-
-    /**
-     * Update status of chapters.
-     *
-     * @param download download object containing progress.
-     */
-    private fun updateDownloadState(download: MangaDownload) {
-        mutableState.update { state ->
-            val newItems = state.items.mutate { list ->
-                val modifiedIndex = list.indexOfFirst { it.update.chapterId == download.chapter.id }
-                if (modifiedIndex < 0) return@mutate
-
-                val item = list[modifiedIndex]
-                list[modifiedIndex] = item.copy(
-                    downloadStateProvider = { download.status },
-                    downloadProgressProvider = { download.progress },
-                )
-            }
-            state.copy(items = newItems)
-        }
-    }
-
-    fun downloadChapters(items: List<MangaUpdatesItem>, action: ChapterDownloadAction) {
-        if (items.isEmpty()) return
-        screenModelScope.launch {
-            when (action) {
-                ChapterDownloadAction.START -> {
-                    downloadChapters(items)
-                    if (items.any { it.downloadStateProvider() == MangaDownload.State.ERROR }) {
-                        downloadManager.startDownloads()
-                    }
-                }
-                ChapterDownloadAction.START_NOW -> {
-                    val chapterId = items.singleOrNull()?.update?.chapterId ?: return@launch
-                    startDownloadingNow(chapterId)
-                }
-                ChapterDownloadAction.CANCEL -> {
-                    val chapterId = items.singleOrNull()?.update?.chapterId ?: return@launch
-                    cancelDownload(chapterId)
-                }
-                ChapterDownloadAction.DELETE -> {
-                    deleteChapters(items)
-                }
-            }
-            toggleAllSelection(false)
-        }
-    }
-
-    private fun startDownloadingNow(chapterId: Long) {
-        downloadManager.startDownloadNow(chapterId)
-    }
-
-    private fun cancelDownload(chapterId: Long) {
-        val activeDownload = downloadManager.getQueuedDownloadOrNull(chapterId) ?: return
-        downloadManager.cancelQueuedDownloads(listOf(activeDownload))
-        updateDownloadState(activeDownload.apply { status = MangaDownload.State.NOT_DOWNLOADED })
     }
 
     /**
@@ -222,41 +143,7 @@ class MangaUpdatesScreenModel(
         toggleAllSelection(false)
     }
 
-    /**
-     * Downloads the given list of chapters with the manager.
-     * @param updatesItem the list of chapters to download.
-     */
-    private fun downloadChapters(updatesItem: List<MangaUpdatesItem>) {
-        screenModelScope.launchNonCancellable {
-            val groupedUpdates = updatesItem.groupBy { it.update.mangaId }.values
-            for (updates in groupedUpdates) {
-                val mangaId = updates.first().update.mangaId
-                val manga = getManga.await(mangaId) ?: continue
-                // Don't download if source isn't available
-                sourceManager.get(manga.source) ?: continue
-                val chapters = updates.mapNotNull { getChapter.await(it.update.chapterId) }
-                downloadManager.downloadChapters(manga, chapters)
-            }
-        }
-    }
-
-    /**
-     * Delete selected chapters
-     *
-     * @param updatesItem list of chapters
-     */
     fun deleteChapters(updatesItem: List<MangaUpdatesItem>) {
-        screenModelScope.launchNonCancellable {
-            updatesItem
-                .groupBy { it.update.mangaId }
-                .entries
-                .forEach { (mangaId, updates) ->
-                    val manga = getManga.await(mangaId) ?: return@forEach
-                    val source = sourceManager.get(manga.source) ?: return@forEach
-                    val chapters = updates.mapNotNull { getChapter.await(it.update.chapterId) }
-                    downloadManager.deleteChapters(chapters, manga, source)
-                }
-        }
         toggleAllSelection(false)
     }
 

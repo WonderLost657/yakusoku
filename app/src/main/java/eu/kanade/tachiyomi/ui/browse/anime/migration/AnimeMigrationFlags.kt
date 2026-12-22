@@ -6,7 +6,6 @@ import eu.kanade.domain.entries.anime.model.hasCustomCover
 import eu.kanade.tachiyomi.animesource.model.FetchType
 import eu.kanade.tachiyomi.data.cache.AnimeBackgroundCache
 import eu.kanade.tachiyomi.data.cache.AnimeCoverCache
-import eu.kanade.tachiyomi.data.download.anime.AnimeDownloadCache
 import tachiyomi.domain.entries.anime.model.Anime
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
@@ -34,11 +33,9 @@ object AnimeMigrationFlags {
     private const val CATEGORIES = 0b00010
     private const val CUSTOM_BACKGROUND = 0b00100
     private const val CUSTOM_COVER = 0b01000
-    private const val DELETE_DOWNLOADED = 0b10000
 
     private val coverCache: AnimeCoverCache by injectLazy()
     private val backgroundCache: AnimeBackgroundCache by injectLazy()
-    private val downloadCache: AnimeDownloadCache by injectLazy()
 
     fun hasEpisodes(value: Int): Boolean {
         return value and EPISODES != 0
@@ -54,10 +51,6 @@ object AnimeMigrationFlags {
 
     fun hasCustomBackground(value: Int): Boolean {
         return value and CUSTOM_BACKGROUND != 0
-    }
-
-    fun hasDeleteDownloaded(value: Int): Boolean {
-        return value and DELETE_DOWNLOADED != 0
     }
 
     /** Returns information about applicable flags with default selections. */
@@ -82,13 +75,6 @@ object AnimeMigrationFlags {
                     CUSTOM_BACKGROUND,
                     defaultSelectedBitMap,
                     AYMR.strings.custom_background,
-                )
-            }
-            if (downloadCache.getDownloadCount(anime) > 0) {
-                flags += AnimeMigrationFlag.create(
-                    DELETE_DOWNLOADED,
-                    defaultSelectedBitMap,
-                    MR.strings.delete_downloaded,
                 )
             }
         }

@@ -274,7 +274,7 @@ class AnimeActionDisclosureTest {
             TachiyomiPreviewTheme {
                 EntryToolbar(
                     title = "Anime", hasFilters = false, navigateUp = {}, onClickFilter = {},
-                    onClickShare = null, onClickDownload = null, onClickEditCategory = null,
+                    onClickShare = null, onClickEditCategory = null,
                     onClickRefresh = {}, onClickMigrate = null, onClickSettings = null, changeAnimeSkipIntro = null,
                     actionModeCounter = 0, onCancelActionMode = {}, onSelectAll = {}, onInvertSelection = {},
                     titleAlphaProvider = { 1f }, backgroundAlphaProvider = { 1f }, isManga = false,

@@ -46,17 +46,6 @@ class SetSeenStatus(
             return@withNonCancellableContext Result.InternalError(e)
         }
 
-        if (seen && downloadPreferences.removeAfterMarkedAsRead().get()) {
-            episodesToUpdate
-                .groupBy { it.animeId }
-                .forEach { (animeId, episodes) ->
-                    deleteDownload.awaitAll(
-                        anime = animeRepository.getAnimeById(animeId),
-                        episodes = episodes.toTypedArray(),
-                    )
-                }
-        }
-
         Result.Success
     }
 

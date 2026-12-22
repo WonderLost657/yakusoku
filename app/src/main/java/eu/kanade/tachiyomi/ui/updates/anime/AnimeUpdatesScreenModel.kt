@@ -71,10 +71,8 @@ class AnimeUpdatesScreenModel(
             // Set date limit for recent episodes
 
             val limit = ZonedDateTime.now().minusMonths(3).toInstant()
-            combine(
-                getUpdates.subscribe(limit).distinctUntilChanged(),
-                downloadCache.changes,
-            ) { updates, _ -> updates }
+            getUpdates.subscribe(limit)
+                .distinctUntilChanged()
                 .catch {
                     logcat(LogPriority.ERROR, it)
                     _events.send(Event.InternalError)
@@ -94,15 +92,9 @@ class AnimeUpdatesScreenModel(
     private fun List<AnimeUpdatesWithRelations>.toUpdateItems(): PersistentList<AnimeUpdatesItem> {
         return this
             .map { update ->
-                val downloaded = downloadManager.isEpisodeDownloaded(
-                    update.episodeName,
-                    update.scanlator,
-                    update.animeTitle,
-                    update.sourceId,
-                )
                 AnimeUpdatesItem(
                     update = update,
-                    isDownloaded = downloaded,
+                    isDownloaded = false,
                     selected = update.episodeId in selectedEpisodeIds,
                 )
             }
@@ -168,17 +160,6 @@ class AnimeUpdatesScreenModel(
      * @param updatesItem list of episodes
      */
     fun deleteEpisodes(updatesItem: List<AnimeUpdatesItem>) {
-        screenModelScope.launchNonCancellable {
-            updatesItem
-                .groupBy { it.update.animeId }
-                .entries
-                .forEach { (animeId, updates) ->
-                    val anime = getAnime.await(animeId) ?: return@forEach
-                    val source = sourceManager.get(anime.source) ?: return@forEach
-                    val episodes = updates.mapNotNull { getEpisode.await(it.update.episodeId) }
-                    downloadManager.deleteEpisodes(episodes, anime, source)
-                }
-        }
         toggleAllSelection(false)
     }
 

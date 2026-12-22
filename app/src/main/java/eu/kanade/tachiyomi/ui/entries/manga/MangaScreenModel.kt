@@ -31,8 +31,6 @@ import eu.kanade.domain.track.manga.interactor.RefreshMangaTracks
 import eu.kanade.domain.track.manga.interactor.TrackChapter
 import eu.kanade.domain.track.model.AutoTrackState
 import eu.kanade.domain.track.service.TrackPreferences
-import eu.kanade.presentation.entries.DownloadAction
-import eu.kanade.presentation.entries.manga.components.ChapterDownloadAction
 import eu.kanade.presentation.util.formattedMessage
 import eu.kanade.tachiyomi.data.download.manga.MangaDownloadCache
 import eu.kanade.tachiyomi.data.download.manga.MangaDownloadManager
@@ -226,11 +224,8 @@ class MangaScreenModel(
 
     init {
         screenModelScope.launch(ioDispatcher) {
-            combine(
-                getMangaAndChapters.subscribe(mangaId, applyScanlatorFilter = true).distinctUntilChanged(),
-                downloadCache.changes,
-                downloadManager.queueState,
-            ) { mangaAndChapters, _, _ -> mangaAndChapters }
+            getMangaAndChapters.subscribe(mangaId, applyScanlatorFilter = true)
+                .distinctUntilChanged()
                 .flowWithLifecycle(lifecycle)
                 .collectLatest { (manga, chapters) ->
                     updateSuccessState {
@@ -268,8 +263,6 @@ class MangaScreenModel(
                     }
                 }
         }
-
-        observeDownloads()
 
         screenModelScope.launch(ioDispatcher) {
             val manga = getMangaAndChapters.awaitManga(mangaId)
@@ -809,11 +802,8 @@ class MangaScreenModel(
         activeSourceChaptersJob?.cancel()
         if (sourceMangaId == mangaId) return
         activeSourceChaptersJob = screenModelScope.launch(ioDispatcher) {
-            combine(
-                getMangaAndChapters.subscribe(sourceMangaId, applyScanlatorFilter = true).distinctUntilChanged(),
-                downloadCache.changes,
-                downloadManager.queueState,
-            ) { mangaAndChapters, _, _ -> mangaAndChapters }
+            getMangaAndChapters.subscribe(sourceMangaId, applyScanlatorFilter = true)
+                .distinctUntilChanged()
                 .collectLatest { (m2, m2Chapters) ->
                     if (activeSourceMangaId == sourceMangaId && isProfileActive()) {
                         updateSuccessState {
@@ -1180,21 +1170,7 @@ class MangaScreenModel(
     }
 
     fun toggleFavorite() {
-        toggleFavorite(
-            onRemoved = {
-                screenModelScope.launch {
-                    if (!hasDownloads()) return@launch
-                    val result = snackbarHostState.showSnackbar(
-                        message = context.stringResource(MR.strings.delete_downloads_for_manga),
-                        actionLabel = context.stringResource(MR.strings.action_delete),
-                        withDismissAction = true,
-                    )
-                    if (result == SnackbarResult.ActionPerformed) {
-                        deleteDownloads()
-                    }
-                }
-            },
-        )
+        toggleFavorite(onRemoved = {})
     }
 
     /**
@@ -1305,21 +1281,9 @@ class MangaScreenModel(
         }
     }
 
-    /**
-     * Returns true if the manga has any downloads.
-     */
-    private fun hasDownloads(): Boolean {
-        val manga = successState?.manga ?: return false
-        return downloadManager.getDownloadCount(manga) > 0
-    }
+    private fun hasDownloads(): Boolean = false
 
-    /**
-     * Deletes all the downloads for the manga.
-     */
-    private fun deleteDownloads() {
-        val state = successState ?: return
-        downloadManager.deleteManga(state.manga, state.source)
-    }
+    private fun deleteDownloads() = Unit
 
     /**
      * Get user categories.
@@ -1387,74 +1351,16 @@ class MangaScreenModel(
 
     // Chapters list - start
 
-    private fun observeDownloads() {
-        screenModelScope.launchIO {
-            downloadManager.statusFlow()
-                .filter { it.manga.id == successState?.manga?.id }
-                .catch { error -> logcat(LogPriority.ERROR, error) }
-                .flowWithLifecycle(lifecycle)
-                .collect {
-                    withUIContext {
-                        updateDownloadState(it)
-                    }
-                }
-        }
+    private fun observeDownloads() = Unit
 
-        screenModelScope.launchIO {
-            downloadManager.progressFlow()
-                .filter { it.manga.id == successState?.manga?.id }
-                .catch { error -> logcat(LogPriority.ERROR, error) }
-                .flowWithLifecycle(lifecycle)
-                .collect {
-                    withUIContext {
-                        updateDownloadState(it)
-                    }
-                }
-        }
-    }
-
-    private fun updateDownloadState(download: MangaDownload) {
-        updateSuccessState { successState ->
-            val modifiedIndex = successState.chapters.indexOfFirst { it.id == download.chapter.id }
-            if (modifiedIndex < 0) return@updateSuccessState successState
-
-            val newChapters = successState.chapters.toMutableList().apply {
-                val item = removeAt(modifiedIndex)
-                    .copy(downloadState = download.status, downloadProgress = download.progress)
-                add(modifiedIndex, item)
-            }
-            successState.copy(chapters = newChapters)
-        }
-    }
+    private fun updateDownloadState(download: MangaDownload) = Unit
 
     private fun List<Chapter>.toChapterListItems(manga: Manga): List<ChapterList.Item> {
-        val isLocal = manga.isLocal()
         return map { chapter ->
-            val activeDownload = if (isLocal) {
-                null
-            } else {
-                downloadManager.getQueuedDownloadOrNull(chapter.id)
-            }
-            val downloaded = if (isLocal) {
-                true
-            } else {
-                downloadManager.isChapterDownloaded(
-                    chapter.name,
-                    chapter.scanlator,
-                    manga.title,
-                    manga.source,
-                )
-            }
-            val downloadState = when {
-                activeDownload != null -> activeDownload.status
-                downloaded -> MangaDownload.State.DOWNLOADED
-                else -> MangaDownload.State.NOT_DOWNLOADED
-            }
-
             ChapterList.Item(
                 chapter = chapter,
-                downloadState = downloadState,
-                downloadProgress = activeDownload?.progress ?: 0,
+                downloadState = MangaDownload.State.NOT_DOWNLOADED,
+                downloadProgress = 0,
                 selected = chapter.id in selectedChapterIds,
             )
         }
@@ -1481,16 +1387,12 @@ class MangaScreenModel(
                 )
                 if (fetchDetails) updateManga.awaitUpdateFromSource(targetManga, update.manga, manualFetch)
                 if (!fetchChapters) return@withContext
-                val newChapters = syncChaptersWithSource.await(
+                syncChaptersWithSource.await(
                     update.chapters,
                     targetManga,
                     targetSource,
                     manualFetch,
                 )
-
-                if (manualFetch) {
-                    downloadNewChapters(newChapters)
-                }
             }
         } catch (e: CancellationException) {
             throw e
@@ -1541,22 +1443,9 @@ class MangaScreenModel(
             LibraryPreferences.ChapterSwipeAction.ToggleBookmark -> {
                 bookmarkChapters(listOf(chapter), !chapter.bookmark)
             }
-            LibraryPreferences.ChapterSwipeAction.Download -> {
-                val downloadAction: ChapterDownloadAction = when (chapterItem.downloadState) {
-                    MangaDownload.State.ERROR,
-                    MangaDownload.State.NOT_DOWNLOADED,
-                    -> ChapterDownloadAction.START_NOW
-                    MangaDownload.State.QUEUE,
-                    MangaDownload.State.DOWNLOADING,
-                    -> ChapterDownloadAction.CANCEL
-                    MangaDownload.State.DOWNLOADED -> ChapterDownloadAction.DELETE
-                }
-                runChapterDownloadActions(
-                    items = listOf(chapterItem),
-                    action = downloadAction,
-                )
-            }
-            LibraryPreferences.ChapterSwipeAction.Disabled -> throw IllegalStateException()
+            LibraryPreferences.ChapterSwipeAction.Download,
+            LibraryPreferences.ChapterSwipeAction.Disabled,
+            -> Unit
         }
     }
 
@@ -1584,77 +1473,9 @@ class MangaScreenModel(
     private fun startDownload(
         chapters: List<Chapter>,
         startNow: Boolean,
-    ) {
-        val successState = successState ?: return
+    ) = Unit
 
-        screenModelScope.launchNonCancellable {
-            if (startNow) {
-                val chapterId = chapters.singleOrNull()?.id ?: return@launchNonCancellable
-                downloadManager.startDownloadNow(chapterId)
-            } else {
-                downloadChapters(chapters)
-            }
-
-            if (!isFavorited && !successState.hasPromptedToAddBefore) {
-                updateSuccessState { state ->
-                    state.copy(hasPromptedToAddBefore = true)
-                }
-                val result = snackbarHostState.showSnackbar(
-                    message = context.stringResource(AYMR.strings.snack_add_to_manga_library),
-                    actionLabel = context.stringResource(MR.strings.action_add),
-                    withDismissAction = true,
-                )
-                if (result == SnackbarResult.ActionPerformed && !isFavorited) {
-                    toggleFavorite()
-                }
-            }
-        }
-    }
-
-    fun runChapterDownloadActions(
-        items: List<ChapterList.Item>,
-        action: ChapterDownloadAction,
-    ) {
-        when (action) {
-            ChapterDownloadAction.START -> {
-                startDownload(items.map { it.chapter }, false)
-                if (items.any { it.downloadState == MangaDownload.State.ERROR }) {
-                    downloadManager.startDownloads()
-                }
-            }
-            ChapterDownloadAction.START_NOW -> {
-                val chapter = items.singleOrNull()?.chapter ?: return
-                startDownload(listOf(chapter), true)
-            }
-            ChapterDownloadAction.CANCEL -> {
-                val chapterId = items.singleOrNull()?.id ?: return
-                cancelDownload(chapterId)
-            }
-            ChapterDownloadAction.DELETE -> {
-                deleteChapters(items.map { it.chapter })
-            }
-        }
-    }
-
-    fun runDownloadAction(action: DownloadAction) {
-        val chaptersToDownload = when (action) {
-            DownloadAction.NEXT_1_ITEM -> getUnreadChaptersSorted().take(1)
-            DownloadAction.NEXT_5_ITEMS -> getUnreadChaptersSorted().take(5)
-            DownloadAction.NEXT_10_ITEMS -> getUnreadChaptersSorted().take(10)
-            DownloadAction.NEXT_25_ITEMS -> getUnreadChaptersSorted().take(25)
-
-            DownloadAction.UNVIEWED_ITEMS -> getUnreadChapters()
-        }
-        if (chaptersToDownload.isNotEmpty()) {
-            startDownload(chaptersToDownload, false)
-        }
-    }
-
-    private fun cancelDownload(chapterId: Long) {
-        val activeDownload = downloadManager.getQueuedDownloadOrNull(chapterId) ?: return
-        downloadManager.cancelQueuedDownloads(listOf(activeDownload))
-        updateDownloadState(activeDownload.apply { status = MangaDownload.State.NOT_DOWNLOADED })
-    }
+    private fun cancelDownload(chapterId: Long) = Unit
 
     fun markPreviousChapterRead(pointer: Chapter) {
         val manga = successState?.manga ?: return
@@ -1733,15 +1554,7 @@ class MangaScreenModel(
             }
     }
 
-    /**
-     * Downloads the given list of chapters with the manager.
-     * @param chapters the list of chapters to download.
-     */
-    private fun downloadChapters(chapters: List<Chapter>) {
-        val manga = successState?.manga ?: return
-        downloadManager.downloadChapters(manga, chapters)
-        toggleAllSelection(false)
-    }
+    private fun downloadChapters(chapters: List<Chapter>) = Unit
 
     /**
      * Bookmarks the given list of chapters.
@@ -1757,37 +1570,9 @@ class MangaScreenModel(
         toggleAllSelection(false)
     }
 
-    /**
-     * Deletes the given list of chapter.
-     *
-     * @param chapters the list of chapters to delete.
-     */
-    fun deleteChapters(chapters: List<Chapter>) {
-        screenModelScope.launchNonCancellable {
-            try {
-                successState?.let { state ->
-                    downloadManager.deleteChapters(
-                        chapters,
-                        state.manga,
-                        state.source,
-                    )
-                }
-            } catch (e: Throwable) {
-                logcat(LogPriority.ERROR, e)
-            }
-        }
-    }
+    fun deleteChapters(chapters: List<Chapter>) = Unit
 
-    private fun downloadNewChapters(chapters: List<Chapter>) {
-        screenModelScope.launchNonCancellable {
-            val manga = successState?.manga ?: return@launchNonCancellable
-            val chaptersToDownload = filterChaptersForDownload.await(manga, chapters)
-
-            if (chaptersToDownload.isNotEmpty()) {
-                downloadChapters(chaptersToDownload)
-            }
-        }
-    }
+    private fun downloadNewChapters(chapters: List<Chapter>) = Unit
 
     /**
      * Sets the read filter and requests an UI update.
@@ -1806,23 +1591,7 @@ class MangaScreenModel(
         }
     }
 
-    /**
-     * Sets the download filter and requests an UI update.
-     * @param state whether to display only downloaded chapters or all chapters.
-     */
-    fun setDownloadedFilter(state: TriState) {
-        val manga = successState?.manga ?: return
-
-        val flag = when (state) {
-            TriState.DISABLED -> Manga.SHOW_ALL
-            TriState.ENABLED_IS -> Manga.CHAPTER_SHOW_DOWNLOADED
-            TriState.ENABLED_NOT -> Manga.CHAPTER_SHOW_NOT_DOWNLOADED
-        }
-
-        screenModelScope.launchNonCancellable {
-            setMangaChapterFlags.awaitSetDownloadedFilter(manga, flag)
-        }
-    }
+    fun setDownloadedFilter(state: TriState) = Unit
 
     /**
      * Sets the bookmark filter and requests an UI update.

@@ -504,17 +504,7 @@ class ExternalIntents {
             else -> throw NotImplementedError("Unknown sorting method")
         }
 
-        val episodes = getEpisodesByAnimeId.await(anime.id)
-            .sortedWith { e1, e2 -> sortFunction(e1, e2) }
-
-        val currentEpisodePosition = episodes.indexOf(episode)
-        val removeAfterSeenSlots = downloadPreferences.removeAfterReadSlots().get()
-        val episodeToDelete = episodes.getOrNull(currentEpisodePosition - removeAfterSeenSlots)
-
-        // Check if deleting option is enabled and episode exists
-        if (removeAfterSeenSlots != -1 && episodeToDelete != null) {
-            enqueueDeleteSeenEpisodes(episodeToDelete, anime)
-        }
+        // Legacy download deletion after playback has been removed.
     }
 
     /**
@@ -564,22 +554,7 @@ class ExternalIntents {
         }
     }
 
-    /**
-     * Enqueues an [Episode] to be deleted later.
-     *
-     * @param episode the episode being deleted.
-     * @param anime the anime of the episode.
-     */
-    private suspend fun enqueueDeleteSeenEpisodes(episode: Episode, anime: Anime) {
-        if (episode.seen) {
-            withIOContext {
-                downloadManager.enqueueEpisodesToDelete(
-                    listOf(episode),
-                    anime,
-                )
-            }
-        }
-    }
+    private suspend fun enqueueDeleteSeenEpisodes(episode: Episode, anime: Anime) = Unit
 
     companion object {
 

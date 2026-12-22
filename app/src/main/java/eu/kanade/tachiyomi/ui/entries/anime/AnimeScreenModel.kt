@@ -250,10 +250,7 @@ class AnimeScreenModel(
         screenModelScope.launch(ioDispatcher) {
             currentAnimeId
                 .flatMapLatest { id ->
-                    combine(
-                        getAnimeAndEpisodesAndSeasons.subscribe(id).distinctUntilChanged(),
-                        downloadCache.changes,
-                    ) { animeAndEpisodesAndSeasons, _ -> animeAndEpisodesAndSeasons }
+                    getAnimeAndEpisodesAndSeasons.subscribe(id).distinctUntilChanged()
                 }
                 .flowWithLifecycle(lifecycle)
                 .collectLatest { (anime, episodes, seasons) ->
@@ -1047,21 +1044,7 @@ class AnimeScreenModel(
     // Anime info - start
 
     fun toggleFavorite() {
-        toggleFavorite(
-            onRemoved = {
-                screenModelScope.launch {
-                    if (!hasDownloads()) return@launch
-                    val result = snackbarHostState.showSnackbar(
-                        message = context.stringResource(AYMR.strings.delete_downloads_for_anime),
-                        actionLabel = context.stringResource(MR.strings.action_delete),
-                        withDismissAction = true,
-                    )
-                    if (result == SnackbarResult.ActionPerformed) {
-                        deleteDownloads()
-                    }
-                }
-            },
-        )
+        toggleFavorite(onRemoved = {})
     }
 
     /**
@@ -1177,21 +1160,9 @@ class AnimeScreenModel(
         }
     }
 
-    /**
-     * Returns true if the anime has any downloads.
-     */
-    private fun hasDownloads(): Boolean {
-        val anime = successState?.anime ?: return false
-        return downloadManager.getDownloadCount(anime) > 0
-    }
+    private fun hasDownloads(): Boolean = false
 
-    /**
-     * Deletes all the downloads for the anime.
-     */
-    private fun deleteDownloads() {
-        val state = successState ?: return
-        downloadManager.deleteAnime(state.anime, state.source)
-    }
+    private fun deleteDownloads() = Unit
 
     /**
      * Get user categories.
@@ -1261,19 +1232,9 @@ class AnimeScreenModel(
     private fun List<Episode>.toEpisodeListItems(anime: Anime): List<EpisodeList.Item> {
         val isLocal = anime.isLocal()
         return map { episode ->
-            val downloaded = if (isLocal) {
-                true
-            } else {
-                downloadManager.isEpisodeDownloaded(
-                    episode.name,
-                    episode.scanlator,
-                    anime.title,
-                    anime.source,
-                )
-            }
             EpisodeList.Item(
                 episode = episode,
-                isDownloaded = downloaded,
+                isDownloaded = isLocal,
                 selected = episode.id in selectedEpisodeIds,
             )
         }
@@ -1283,7 +1244,7 @@ class AnimeScreenModel(
         return map { seasonAnime ->
             AnimeSeasonItem(
                 seasonAnime = seasonAnime,
-                downloadCount = downloadManager.getDownloadCount(seasonAnime.anime).toLong(),
+                downloadCount = -1L,
                 unseenCount = seasonAnime.unseenCount,
                 isLocal = seasonAnime.anime.isLocal(),
                 sourceLanguage = sourceManager.getOrStub(seasonAnime.anime.source).lang,
@@ -1513,19 +1474,7 @@ class AnimeScreenModel(
      * Sets the download filter and requests an UI update.
      * @param state whether to display only downloaded episodes or all episodes.
      */
-    fun setDownloadedFilter(state: TriState) {
-        val anime = successState?.anime ?: return
-
-        val flag = when (state) {
-            TriState.DISABLED -> Anime.SHOW_ALL
-            TriState.ENABLED_IS -> Anime.EPISODE_SHOW_DOWNLOADED
-            TriState.ENABLED_NOT -> Anime.EPISODE_SHOW_NOT_DOWNLOADED
-        }
-
-        screenModelScope.launchNonCancellable {
-            setAnimeEpisodeFlags.awaitSetDownloadedFilter(anime, flag)
-        }
-    }
+    fun setDownloadedFilter(state: TriState) = Unit
 
     /**
      * Sets the bookmark filter and requests an UI update.
@@ -1628,19 +1577,7 @@ class AnimeScreenModel(
      * Sets the season download filter and requests an UI update.
      * @param state whether to display only downloaded seasons or all seasons.
      */
-    fun setSeasonDownloadedFilter(state: TriState) {
-        val anime = successState?.anime ?: return
-
-        val flag = when (state) {
-            TriState.DISABLED -> Anime.SHOW_ALL
-            TriState.ENABLED_IS -> Anime.SEASON_SHOW_DOWNLOADED
-            TriState.ENABLED_NOT -> Anime.SEASON_SHOW_NOT_DOWNLOADED
-        }
-
-        screenModelScope.launchNonCancellable {
-            setAnimeSeasonFlags.awaitSetDownloadedFilter(anime, flag)
-        }
-    }
+    fun setSeasonDownloadedFilter(state: TriState) = Unit
 
     /**
      * Sets the season seen filter and requests an UI update.
@@ -1772,13 +1709,7 @@ class AnimeScreenModel(
      * Sets the season download overlay and requests an UI update.
      * @param visible the visibility.
      */
-    fun setSeasonDownloadOverlay(visible: Boolean) {
-        val anime = successState?.anime ?: return
-
-        screenModelScope.launchNonCancellable {
-            setAnimeSeasonFlags.awaitSetDownloadedOverlay(anime, visible)
-        }
-    }
+    fun setSeasonDownloadOverlay(visible: Boolean) = Unit
 
     /**
      * Sets the season unseen overlay and requests an UI update.
@@ -2607,7 +2538,7 @@ class AnimeScreenModel(
                         val itemAnime = it.seasonAnime.anime
                         AnimeSeasonItem(
                             seasonAnime = it.seasonAnime,
-                            downloadCount = if (anime.seasonDownloadedOverlay) it.downloadCount else -1L,
+                            downloadCount = -1L,
                             unseenCount = if (anime.seasonUnseenOverlay) it.unseenCount else -1L,
                             isLocal = anime.seasonLocalOverlay && it.isLocal,
                             sourceLanguage = if (anime.seasonLangOverlay) it.sourceLanguage else "",

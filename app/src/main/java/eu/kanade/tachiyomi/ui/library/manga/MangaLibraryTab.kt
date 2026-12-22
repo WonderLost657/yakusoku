@@ -168,7 +168,6 @@ data object MangaLibraryTab : Tab {
                     onChangeCategoryClicked = screenModel::openChangeCategoryDialog,
                     onMarkAsViewedClicked = { screenModel.markReadSelection(true) },
                     onMarkAsUnviewedClicked = { screenModel.markReadSelection(false) },
-                    onDownloadClicked = null,
                     onDeleteClicked = screenModel::openDeleteMangaDialog,
                     isManga = true,
                 )

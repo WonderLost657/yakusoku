@@ -1,7 +1,6 @@
 package eu.kanade.presentation.entries.components
 
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.FilterList
 import androidx.compose.material.icons.outlined.FlipToBack
 import androidx.compose.material.icons.outlined.SelectAll
@@ -9,10 +8,6 @@ import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
@@ -20,8 +15,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.components.AppBarActions
 import eu.kanade.presentation.components.AppBarTitle
-import eu.kanade.presentation.components.EntryDownloadDropdownMenu
-import eu.kanade.presentation.entries.DownloadAction
 import eu.kanade.presentation.theme.CinematicTokens
 import kotlinx.collections.immutable.persistentListOf
 import tachiyomi.i18n.MR
@@ -36,7 +29,6 @@ fun EntryToolbar(
     navigateUp: () -> Unit,
     onClickFilter: (() -> Unit)?,
     onClickShare: (() -> Unit)?,
-    onClickDownload: ((DownloadAction) -> Unit)?,
     onClickEditCategory: (() -> Unit)?,
     onClickRefresh: () -> Unit,
     onClickMigrate: (() -> Unit)?,
@@ -76,15 +68,6 @@ fun EntryToolbar(
         backgroundColor = Color.Transparent,
         navigateUp = navigateUp,
         actions = {
-            var downloadExpanded by remember { mutableStateOf(false) }
-            if (isManga && onClickDownload != null) {
-                EntryDownloadDropdownMenu(
-                    expanded = downloadExpanded,
-                    onDismissRequest = { downloadExpanded = false },
-                    onDownloadClicked = onClickDownload,
-                )
-            }
-
             val filterTint = if (hasFilters) MaterialTheme.colorScheme.active else LocalContentColor.current
             AppBarActions(
                 actions = persistentListOf<AppBar.AppBarAction>().builder().apply {
@@ -104,15 +87,6 @@ fun EntryToolbar(
                             ),
                         )
                         return@apply
-                    }
-                    if (isManga && onClickDownload != null) {
-                        add(
-                            AppBar.Action(
-                                title = stringResource(MR.strings.manga_download),
-                                icon = Icons.Outlined.Download,
-                                onClick = { downloadExpanded = !downloadExpanded },
-                            ),
-                        )
                     }
                     if (onClickShare != null) {
                         add(

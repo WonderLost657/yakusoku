@@ -1909,24 +1909,7 @@ class PlayerViewModel @JvmOverloads constructor(
         updateEpisode.awaitAll(duplicateUnseenEpisodes)
     }
 
-    /**
-     * Determines if deleting option is enabled and nth to last episode actually exists.
-     * If both conditions are satisfied enqueues episode for delete
-     * @param chosenEpisode current episode, which is going to be marked as seen.
-     */
-    private fun deleteEpisodeIfNeeded(chosenEpisode: Episode) {
-        // Determine which episode should be deleted and enqueue
-        val currentEpisodePosition = currentPlaylist.value.indexOf(chosenEpisode)
-        val removeAfterSeenSlots = downloadPreferences.removeAfterReadSlots().get()
-        val episodeToDelete = currentPlaylist.value.getOrNull(
-            currentEpisodePosition - removeAfterSeenSlots,
-        )
-
-        // Check if deleting option is enabled and episode exists
-        if (removeAfterSeenSlots != -1 && episodeToDelete != null) {
-            enqueueDeleteSeenEpisodes(episodeToDelete)
-        }
-    }
+    private fun deleteEpisodeIfNeeded(chosenEpisode: Episode) = Unit
 
     fun saveCurrentEpisodeWatchingProgress() {
         currentEpisode.value?.let { saveWatchingProgress(it) }
@@ -2135,27 +2118,9 @@ class PlayerViewModel @JvmOverloads constructor(
         }
     }
 
-    /**
-     * Enqueues this [episode] to be deleted when [deletePendingEpisodes] is called. The download
-     * manager handles persisting it across process deaths.
-     */
-    private fun enqueueDeleteSeenEpisodes(episode: Episode) {
-        if (!episode.seen) return
-        val anime = currentAnime.value ?: return
-        viewModelScope.launchNonCancellable {
-            downloadManager.enqueueEpisodesToDelete(listOf(episode.toDomainEpisode()!!), anime)
-        }
-    }
+    private fun enqueueDeleteSeenEpisodes(episode: Episode) = Unit
 
-    /**
-     * Deletes all the pending episodes. This operation will run in a background thread and errors
-     * are ignored.
-     */
-    fun deletePendingEpisodes() {
-        viewModelScope.launchNonCancellable {
-            downloadManager.deletePendingEpisodes()
-        }
-    }
+    fun deletePendingEpisodes() = Unit
 
     /**
      * Returns the skipIntroLength used by this anime or the default one.

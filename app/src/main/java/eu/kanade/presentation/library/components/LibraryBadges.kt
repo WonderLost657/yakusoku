@@ -12,17 +12,6 @@ import eu.kanade.presentation.theme.TachiyomiPreviewTheme
 import tachiyomi.presentation.core.components.Badge
 
 @Composable
-internal fun DownloadsBadge(count: Long) {
-    if (count > 0) {
-        Badge(
-            text = "$count",
-            color = CinematicTokens.AccentGold,
-            textColor = Color.Black,
-        )
-    }
-}
-
-@Composable
 internal fun UnviewedBadge(count: Long) {
     if (count > 0) {
         Badge(
@@ -58,7 +47,6 @@ internal fun LanguageBadge(
 private fun BadgePreview() {
     TachiyomiPreviewTheme {
         Column {
-            DownloadsBadge(count = 10)
             UnviewedBadge(count = 10)
             LanguageBadge(isLocal = true, sourceLanguage = "EN")
             LanguageBadge(isLocal = false, sourceLanguage = "EN")

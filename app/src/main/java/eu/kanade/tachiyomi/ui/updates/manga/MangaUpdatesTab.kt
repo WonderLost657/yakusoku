@@ -68,7 +68,6 @@ fun Screen.mangaUpdatesTab(
                 onSelectAll = screenModel::toggleAllSelection,
                 onInvertSelection = screenModel::invertSelection,
                 onUpdateLibrary = screenModel::updateLibrary,
-                onDownloadChapter = screenModel::downloadChapters,
                 onMultiBookmarkClicked = screenModel::bookmarkUpdates,
                 onMultiMarkAsReadClicked = screenModel::markUpdatesRead,
                 onMultiDeleteClicked = screenModel::showConfirmDeleteChapters,

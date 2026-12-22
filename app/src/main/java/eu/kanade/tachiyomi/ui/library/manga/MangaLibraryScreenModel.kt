@@ -18,7 +18,6 @@ import eu.kanade.domain.base.BasePreferences
 import eu.kanade.domain.entries.manga.interactor.UpdateManga
 import eu.kanade.domain.items.chapter.interactor.SetReadStatus
 import eu.kanade.presentation.components.SEARCH_DEBOUNCE_MILLIS
-import eu.kanade.presentation.entries.DownloadAction
 import eu.kanade.presentation.library.components.LibraryToolbarTitle
 import eu.kanade.tachiyomi.data.cache.MangaCoverCache
 import eu.kanade.tachiyomi.data.download.manga.MangaDownloadCache
@@ -108,8 +107,7 @@ class MangaLibraryScreenModel(
                 getLibraryFlow(),
                 getTracksPerManga.subscribe(),
                 getTrackingFilterFlow(),
-                downloadCache.changes,
-            ) { searchQuery, library, tracks, trackingFilter, _ ->
+            ) { searchQuery, library, tracks, trackingFilter ->
                 library
                     .applyFilters(tracks, trackingFilter)
                     .applySort(tracks, trackingFilter.keys)
@@ -316,14 +314,10 @@ class MangaLibraryScreenModel(
 
     private fun getLibraryItemPreferencesFlow(): Flow<ItemPreferences> {
         return combine(
-            libraryPreferences.downloadBadge().changes(),
             libraryPreferences.mangaUnreadBadge().changes(),
             libraryPreferences.mangaLocalBadge().changes(),
             libraryPreferences.mangaLanguageBadge().changes(),
             libraryPreferences.autoUpdateItemRestrictions().changes(),
-
-            preferences.downloadedOnly().changes(),
-            libraryPreferences.filterDownloadedManga().changes(),
             libraryPreferences.filterUnread().changes(),
             libraryPreferences.filterStartedManga().changes(),
             libraryPreferences.filterBookmarkedManga().changes(),
@@ -331,18 +325,18 @@ class MangaLibraryScreenModel(
             libraryPreferences.mangaFilterIntervalCustom().changes(),
         ) {
             ItemPreferences(
-                downloadBadge = it[0] as Boolean,
-                unreadBadge = it[1] as Boolean,
-                localBadge = it[2] as Boolean,
-                languageBadge = it[3] as Boolean,
-                skipOutsideReleasePeriod = LibraryPreferences.ENTRY_OUTSIDE_RELEASE_PERIOD in (it[4] as Set<*>),
-                globalFilterDownloaded = it[5] as Boolean,
-                filterDownloaded = it[6] as TriState,
-                filterUnread = it[7] as TriState,
-                filterStarted = it[8] as TriState,
-                filterBookmarked = it[9] as TriState,
-                filterCompleted = it[10] as TriState,
-                filterIntervalCustom = it[11] as TriState,
+                downloadBadge = false,
+                unreadBadge = it[0] as Boolean,
+                localBadge = it[1] as Boolean,
+                languageBadge = it[2] as Boolean,
+                skipOutsideReleasePeriod = LibraryPreferences.ENTRY_OUTSIDE_RELEASE_PERIOD in (it[3] as Set<*>),
+                globalFilterDownloaded = false,
+                filterDownloaded = TriState.DISABLED,
+                filterUnread = it[4] as TriState,
+                filterStarted = it[5] as TriState,
+                filterBookmarked = it[6] as TriState,
+                filterCompleted = it[7] as TriState,
+                filterIntervalCustom = it[8] as TriState,
             )
         }
     }
@@ -354,18 +348,13 @@ class MangaLibraryScreenModel(
         val libraryMangasFlow = combine(
             getLibraryManga.subscribe(),
             getLibraryItemPreferencesFlow(),
-            downloadCache.changes,
-        ) { libraryMangaList, prefs, _ ->
+        ) { libraryMangaList, prefs ->
             libraryMangaList
                 .map { libraryManga ->
                     // Display mode based on user preference: take it from global library setting or category
                     MangaLibraryItem(
                         libraryManga,
-                        downloadCount = if (prefs.downloadBadge) {
-                            downloadManager.getDownloadCount(libraryManga.manga).toLong()
-                        } else {
-                            0
-                        },
+                        downloadCount = 0,
                         unreadCount = if (prefs.unreadBadge) libraryManga.unreadCount else 0,
                         isLocal = if (prefs.localBadge) libraryManga.manga.isLocal() else false,
                         sourceLanguage = if (prefs.languageBadge) {
@@ -439,45 +428,6 @@ class MangaLibraryScreenModel(
         return mangaCategories.flatten().distinct().subtract(common)
     }
 
-    fun runDownloadActionSelection(action: DownloadAction) {
-        val selection = state.value.selection
-        val mangas = selection.map { it.manga }.toList()
-        when (action) {
-            DownloadAction.NEXT_1_ITEM -> downloadUnreadChapters(mangas, 1)
-            DownloadAction.NEXT_5_ITEMS -> downloadUnreadChapters(mangas, 5)
-            DownloadAction.NEXT_10_ITEMS -> downloadUnreadChapters(mangas, 10)
-            DownloadAction.NEXT_25_ITEMS -> downloadUnreadChapters(mangas, 25)
-            DownloadAction.UNVIEWED_ITEMS -> downloadUnreadChapters(mangas, null)
-        }
-        clearSelection()
-    }
-
-    /**
-     * Queues the amount specified of unread chapters from the list of mangas given.
-     *
-     * @param mangas the list of manga.
-     * @param amount the amount to queue or null to queue all
-     */
-    private fun downloadUnreadChapters(mangas: List<Manga>, amount: Int?) {
-        screenModelScope.launchNonCancellable {
-            mangas.forEach { manga ->
-                val chapters = getNextChapters.await(manga.id)
-                    .fastFilterNot { chapter ->
-                        downloadManager.getQueuedDownloadOrNull(chapter.id) != null ||
-                            downloadManager.isChapterDownloaded(
-                                chapter.name,
-                                chapter.scanlator,
-                                manga.title,
-                                manga.source,
-                            )
-                    }
-                    .let { if (amount != null) it.take(amount) else it }
-
-                downloadManager.downloadChapters(manga, chapters)
-            }
-        }
-    }
-
     /**
      * Marks mangas' chapters read status.
      */
@@ -514,15 +464,6 @@ class MangaLibraryScreenModel(
                     )
                 }
                 updateManga.awaitAll(toDelete)
-            }
-
-            if (deleteChapters) {
-                mangaToDelete.forEach { manga ->
-                    val source = sourceManager.get(manga.source) as? HttpSource
-                    if (source != null) {
-                        downloadManager.deleteManga(manga, source)
-                    }
-                }
             }
         }
     }

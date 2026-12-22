@@ -171,7 +171,6 @@ data object AnimeLibraryTab : Tab {
                     onChangeCategoryClicked = screenModel::openChangeCategoryDialog,
                     onMarkAsViewedClicked = { screenModel.markSeenSelection(true) },
                     onMarkAsUnviewedClicked = { screenModel.markSeenSelection(false) },
-                    onDownloadClicked = null,
                     onDeleteClicked = screenModel::openDeleteAnimeDialog,
                     isManga = false,
                 )

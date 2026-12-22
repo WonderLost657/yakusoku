@@ -3,7 +3,6 @@ package eu.kanade.tachiyomi.ui.browse.manga.migration
 import dev.icerock.moko.resources.StringResource
 import eu.kanade.domain.entries.manga.model.hasCustomCover
 import eu.kanade.tachiyomi.data.cache.MangaCoverCache
-import eu.kanade.tachiyomi.data.download.manga.MangaDownloadCache
 import tachiyomi.domain.entries.manga.model.Manga
 import tachiyomi.i18n.MR
 import uy.kohesive.injekt.injectLazy
@@ -29,10 +28,8 @@ object MangaMigrationFlags {
     private const val CHAPTERS = 0b00001
     private const val CATEGORIES = 0b00010
     private const val CUSTOM_COVER = 0b01000
-    private const val DELETE_DOWNLOADED = 0b10000
 
     private val coverCache: MangaCoverCache by injectLazy()
-    private val downloadCache: MangaDownloadCache by injectLazy()
 
     fun hasChapters(value: Int): Boolean {
         return value and CHAPTERS != 0
@@ -44,10 +41,6 @@ object MangaMigrationFlags {
 
     fun hasCustomCover(value: Int): Boolean {
         return value and CUSTOM_COVER != 0
-    }
-
-    fun hasDeleteDownloaded(value: Int): Boolean {
-        return value and DELETE_DOWNLOADED != 0
     }
 
     /** Returns information about applicable flags with default selections. */
@@ -62,13 +55,6 @@ object MangaMigrationFlags {
                     CUSTOM_COVER,
                     defaultSelectedBitMap,
                     MR.strings.custom_cover,
-                )
-            }
-            if (downloadCache.getDownloadCount(manga) > 0) {
-                flags += MangaMigrationFlag.create(
-                    DELETE_DOWNLOADED,
-                    defaultSelectedBitMap,
-                    MR.strings.delete_downloaded,
                 )
             }
         }

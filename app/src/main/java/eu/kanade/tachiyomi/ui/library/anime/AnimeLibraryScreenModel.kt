@@ -476,15 +476,6 @@ class AnimeLibraryScreenModel(
                 }
                 updateAnime.awaitAll(toDelete)
             }
-
-            if (deleteEpisodes) {
-                animeToDelete.forEach { anime ->
-                    val source = sourceManager.get(anime.source) as? AnimeHttpSource
-                    if (source != null) {
-                        downloadManager.deleteAnime(anime, source)
-                    }
-                }
-            }
         }
     }
 

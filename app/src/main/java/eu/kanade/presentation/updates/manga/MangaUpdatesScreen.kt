@@ -35,7 +35,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastAll
 import androidx.compose.ui.util.fastAny
 import eu.kanade.presentation.entries.components.EntryBottomActionMenu
-import eu.kanade.presentation.entries.manga.components.ChapterDownloadAction
 import eu.kanade.presentation.theme.CinematicEmptyState
 import eu.kanade.presentation.theme.CinematicFilterChip
 import eu.kanade.presentation.theme.CinematicShimmerBox
@@ -64,7 +63,6 @@ fun MangaUpdateScreen(
     onSelectAll: (Boolean) -> Unit,
     onInvertSelection: () -> Unit,
     onUpdateLibrary: () -> Boolean,
-    onDownloadChapter: (List<MangaUpdatesItem>, ChapterDownloadAction) -> Unit,
     onMultiBookmarkClicked: (List<MangaUpdatesItem>, bookmark: Boolean) -> Unit,
     onMultiMarkAsReadClicked: (List<MangaUpdatesItem>, read: Boolean) -> Unit,
     onMultiDeleteClicked: (List<MangaUpdatesItem>) -> Unit,
@@ -278,7 +276,6 @@ private fun MangaUpdatesBottomBar(
         onMarkAsUnviewedClicked = {
             onMultiMarkAsReadClicked(selected, false)
         }.takeIf { selected.fastAny { it.update.read || it.update.lastPageRead > 0L } },
-        onDownloadClicked = null,
         onDeleteClicked = null,
         isManga = true,
     )

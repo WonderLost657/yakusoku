@@ -73,7 +73,6 @@ import eu.kanade.presentation.theme.CinematicTextButton
 import eu.kanade.presentation.theme.CinematicTokens
 import eu.kanade.presentation.util.Screen
 import eu.kanade.presentation.util.isTabletUi
-import eu.kanade.tachiyomi.data.download.manga.model.MangaDownload
 import eu.kanade.tachiyomi.data.reading.ReadingStore
 import eu.kanade.tachiyomi.data.track.TrackerManager
 import eu.kanade.tachiyomi.extension.manga.MangaExtensionManager
@@ -745,7 +744,6 @@ internal fun UnifiedCatalogueDetailsContent(
                 navigateUp = onNavigateUp,
                 onClickFilter = onToggleFilter,
                 onClickShare = onShareClicked,
-                onClickDownload = null,
                 onClickEditCategory = null,
                 onClickRefresh = onRefresh,
                 onClickMigrate = null,
@@ -892,14 +890,10 @@ internal fun UnifiedCatalogueDetailsContent(
                             read = chapter.read,
                             bookmark = chapter.bookmark,
                             selected = false,
-                            downloadIndicatorEnabled = false,
-                            downloadStateProvider = { MangaDownload.State.NOT_DOWNLOADED },
-                            downloadProgressProvider = { 0 },
                             chapterSwipeStartAction = LibraryPreferences.ChapterSwipeAction.Disabled,
                             chapterSwipeEndAction = LibraryPreferences.ChapterSwipeAction.Disabled,
                             onLongClick = {},
                             onClick = { onChapterClicked(chapter) },
-                            onDownloadClick = null,
                             onChapterSwipe = {},
                         )
                     }

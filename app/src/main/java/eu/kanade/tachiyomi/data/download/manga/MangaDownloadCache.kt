@@ -370,7 +370,7 @@ class MangaDownloadCache(
                                 .mapNotNull {
                                     when {
                                         // Ignore incomplete downloads
-                                        it.name?.endsWith(MangaDownloader.TMP_DIR_SUFFIX) == true -> null
+                                        it.name?.endsWith("_tmp") == true -> null
                                         // Folder of images
                                         it.isDirectory -> it.name
                                         // CBZ files

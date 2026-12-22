@@ -782,7 +782,7 @@ object WatchHistoryScreen : Screen {
                 title = "Delete history for ${group.title}?",
                 icon = Icons.Outlined.DeleteOutline,
                 message = "All playback sessions and legacy entries for this anime are removed, and " +
-                    "behavioural evidence is refreshed. Your library, progress, and downloaded files are untouched.",
+                    "behavioural evidence is refreshed. Your library and progress are untouched.",
                 confirmText = "Delete",
                 onConfirm = {
                     deleteGroup(group)

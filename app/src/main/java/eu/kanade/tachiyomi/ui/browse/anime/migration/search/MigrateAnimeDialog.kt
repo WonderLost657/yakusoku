@@ -34,7 +34,6 @@ import cafe.adriel.voyager.core.model.StateScreenModel
 import eu.kanade.domain.entries.anime.interactor.UpdateAnime
 import eu.kanade.domain.entries.anime.model.hasCustomBackground
 import eu.kanade.domain.entries.anime.model.hasCustomCover
-import eu.kanade.presentation.components.IndicatorSize
 import eu.kanade.presentation.theme.CinematicPrimaryButton
 import eu.kanade.presentation.theme.CinematicTextButton
 import eu.kanade.presentation.theme.CinematicTokens
@@ -43,7 +42,6 @@ import eu.kanade.tachiyomi.animesource.AnimeSource
 import eu.kanade.tachiyomi.animesource.model.FetchType
 import eu.kanade.tachiyomi.data.cache.AnimeBackgroundCache
 import eu.kanade.tachiyomi.data.cache.AnimeCoverCache
-import eu.kanade.tachiyomi.data.download.anime.AnimeDownloadManager
 import eu.kanade.tachiyomi.data.track.EnhancedAnimeTracker
 import eu.kanade.tachiyomi.data.track.TrackerManager
 import eu.kanade.tachiyomi.ui.browse.anime.migration.AnimeMigrationFlags
@@ -147,7 +145,7 @@ internal fun MigrateAnimeDialog(
                                 Icon(
                                     imageVector = Icons.Outlined.ErrorOutline,
                                     contentDescription = null,
-                                    modifier = Modifier.size(IndicatorSize),
+                                    modifier = Modifier.size(26.dp),
                                     tint = CinematicTokens.Error,
                                 )
                                 Text(
@@ -224,7 +222,6 @@ internal fun MigrateAnimeDialog(
 
 internal class MigrateAnimeDialogScreenModel(
     private val sourceManager: AnimeSourceManager = Injekt.get(),
-    private val downloadManager: AnimeDownloadManager = Injekt.get(),
     private val updateAnime: UpdateAnime = Injekt.get(),
     private val getEpisodesByAnimeId: GetEpisodesByAnimeId = Injekt.get(),
     private val updateEpisode: UpdateEpisode = Injekt.get(),
@@ -286,7 +283,6 @@ internal class MigrateAnimeDialogScreenModel(
         val migrateCategories = AnimeMigrationFlags.hasCategories(flags)
         val migrateCustomCover = AnimeMigrationFlags.hasCustomCover(flags)
         val migrateCustomBackground = AnimeMigrationFlags.hasCustomBackground(flags)
-        val deleteDownloaded = AnimeMigrationFlags.hasDeleteDownloaded(flags)
 
         updateAnimeFromRemote.awaitEpisodesUpdate(
             source = newSource,
@@ -349,13 +345,6 @@ internal class MigrateAnimeDialogScreenModel(
         }
             .takeIf { it.isNotEmpty() }
             ?.let { insertTrack.awaitAll(it) }
-
-        // Delete downloaded
-        if (deleteDownloaded) {
-            if (oldSource != null) {
-                downloadManager.deleteAnime(oldAnime, oldSource)
-            }
-        }
 
         if (replace) {
             updateAnime.awaitUpdateFavorite(oldAnime.id, favorite = false)
