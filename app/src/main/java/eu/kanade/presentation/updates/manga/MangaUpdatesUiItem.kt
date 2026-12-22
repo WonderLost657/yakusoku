@@ -42,7 +42,7 @@ import eu.kanade.presentation.components.relativeDateText
 import eu.kanade.presentation.theme.CinematicArtworkTransitionKey
 import eu.kanade.presentation.theme.CinematicAsyncArtwork
 import eu.kanade.presentation.theme.CinematicTokens
-import eu.kanade.presentation.theme.cinematicPressFeedback
+import eu.kanade.presentation.theme.cinematicPressScale
 import eu.kanade.presentation.util.animateItemFastScroll
 import eu.kanade.presentation.util.relativeTimeSpanString
 import eu.kanade.tachiyomi.ui.updates.manga.MangaUpdatesItem
@@ -66,7 +66,7 @@ internal fun LazyListScope.mangaUpdatesLastUpdatedItem(
             color = CinematicTokens.TextSecondary,
             modifier = Modifier
                 .animateItem(fadeInSpec = null, fadeOutSpec = null)
-                .padding(horizontal = CinematicTokens.RowHorizontalPadding, vertical = 6.dp),
+                .padding(horizontal = CinematicTokens.OuterMarginPhone, vertical = 6.dp),
         )
     }
 }
@@ -103,8 +103,8 @@ internal fun LazyListScope.mangaUpdatesUiItems(
                         .animateItemFastScroll()
                         .semantics { heading() }
                         .padding(
-                            start = CinematicTokens.RowHorizontalPadding,
-                            end = CinematicTokens.RowHorizontalPadding,
+                            start = CinematicTokens.OuterMarginPhone,
+                            end = CinematicTokens.OuterMarginPhone,
                             top = 14.dp,
                             bottom = 6.dp,
                         ),
@@ -127,7 +127,7 @@ internal fun LazyListScope.mangaUpdatesUiItems(
                     },
                     modifier = Modifier
                         .animateItemFastScroll()
-                        .padding(horizontal = CinematicTokens.RowHorizontalPadding, vertical = 5.dp),
+                        .padding(horizontal = CinematicTokens.OuterMarginPhone, vertical = 5.dp),
                 )
             }
         }
@@ -156,7 +156,7 @@ private fun MangaUpdatesGroupCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = 56.dp)
-                    .cinematicPressFeedback(headerSource, enabled = !selectionMode)
+                    .cinematicPressScale(headerSource, enabled = !selectionMode)
                     .clickable(
                         enabled = !selectionMode,
                         interactionSource = headerSource,
@@ -172,7 +172,7 @@ private fun MangaUpdatesGroupCard(
                     model = group.coverData,
                     title = group.mangaTitle,
                     aspectRatio = CinematicTokens.PosterAspectRatio,
-                    shape = CinematicTokens.ShapePosterV2,
+                    shape = CinematicTokens.ShapePoster,
                     contentDescription = null,
                     modifier = Modifier.width(44.dp),
                 )

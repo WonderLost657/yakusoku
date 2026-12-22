@@ -52,7 +52,7 @@ import eu.kanade.presentation.theme.CinematicRailPlaceholder
 import eu.kanade.presentation.theme.CinematicSectionHeader
 import eu.kanade.presentation.theme.CinematicSecondaryButton
 import eu.kanade.presentation.theme.CinematicTokens
-import eu.kanade.presentation.theme.cinematicPressFeedback
+import eu.kanade.presentation.theme.cinematicPressScale
 import eu.kanade.presentation.util.formatChapterNumber
 import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.ui.home.ContinueReadingItem
@@ -273,7 +273,7 @@ fun ContinueReadingCard(
         border = BorderStroke(1.dp, CinematicTokens.Divider),
         modifier = modifier
             .width(276.dp)
-            .cinematicPressFeedback(pressSource)
+            .cinematicPressScale(pressSource)
             .clickable(
                 interactionSource = pressSource,
                 indication = androidx.compose.foundation.LocalIndication.current,
@@ -396,7 +396,7 @@ fun MangaShowcasePosterCard(
     Column(
         modifier = modifier
             .width(CinematicTokens.PosterWidth)
-            .cinematicPressFeedback(source)
+            .cinematicPressScale(source)
             .clickable(
                 interactionSource = source,
                 indication = androidx.compose.foundation.LocalIndication.current,
@@ -460,7 +460,7 @@ fun MangaLibraryHighlightsRail(
                 Column(
                     modifier = Modifier
                         .width(CinematicTokens.PosterWidth)
-                        .cinematicPressFeedback(source)
+                        .cinematicPressScale(source)
                         .clickable(
                             interactionSource = source,
                             indication = androidx.compose.foundation.LocalIndication.current,

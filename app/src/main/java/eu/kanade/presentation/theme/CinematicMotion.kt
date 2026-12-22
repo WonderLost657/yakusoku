@@ -132,8 +132,8 @@ internal fun rememberCinematicPressScale(
             )
         } else {
             spring(
-                dampingRatio = CinematicTokens.SpringDampingBouncy,
-                stiffness = CinematicTokens.SpringStiffnessResponsive,
+                dampingRatio = Spring.DampingRatioMediumBouncy,
+                stiffness = Spring.StiffnessMediumLow,
             )
         },
         label = "cinematicPress",
@@ -155,6 +155,19 @@ fun Modifier.cinematicPressFeedback(
     } else {
         this
     }
+}
+
+/**
+ * Lightweight reusable GPU-only spring press scale (0.97f default), strictly gated on motion prefs.
+ * Pass the same [MutableInteractionSource] used by clickable/Surface to avoid duplicate listeners.
+ */
+fun Modifier.cinematicPressScale(
+    interactionSource: MutableInteractionSource? = null,
+    enabled: Boolean = true,
+    pressScale: Float = CinematicTokens.PressScaleElastic,
+): Modifier = composed {
+    val source = interactionSource ?: remember { MutableInteractionSource() }
+    cinematicPressFeedback(source = source, enabled = enabled, pressScale = pressScale)
 }
 
 /** One click owner; pointer cancellation, scroll slop, focus and ripple stay with Compose. */

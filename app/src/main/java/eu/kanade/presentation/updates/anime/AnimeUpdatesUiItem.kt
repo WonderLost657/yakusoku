@@ -1,13 +1,18 @@
 package eu.kanade.presentation.updates.anime
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
@@ -17,8 +22,8 @@ import androidx.compose.material.icons.automirrored.filled.Label
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.Circle
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -30,23 +35,22 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.components.relativeDateText
 import eu.kanade.presentation.entries.components.DotSeparatorText
-import eu.kanade.presentation.entries.components.ItemCover
+import eu.kanade.presentation.theme.CinematicArtworkTransitionKey
+import eu.kanade.presentation.theme.CinematicAsyncArtwork
+import eu.kanade.presentation.theme.CinematicTokens
 import eu.kanade.presentation.util.animateItemFastScroll
 import eu.kanade.presentation.util.relativeTimeSpanString
 import eu.kanade.tachiyomi.ui.updates.anime.AnimeUpdatesItem
 import tachiyomi.domain.updates.anime.model.AnimeUpdatesWithRelations
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
-import tachiyomi.presentation.core.components.ListGroupHeader
-import tachiyomi.presentation.core.components.material.DISABLED_ALPHA
-import tachiyomi.presentation.core.components.material.padding
 import tachiyomi.presentation.core.i18n.stringResource
-import tachiyomi.presentation.core.util.selectedBackground
 import java.util.concurrent.TimeUnit
 
 internal fun LazyListScope.animeUpdatesLastUpdatedItem(
@@ -56,14 +60,12 @@ internal fun LazyListScope.animeUpdatesLastUpdatedItem(
         Box(
             modifier = Modifier
                 .animateItem(fadeInSpec = null, fadeOutSpec = null)
-                .padding(
-                    horizontal = MaterialTheme.padding.medium,
-                    vertical = MaterialTheme.padding.small,
-                ),
+                .padding(horizontal = CinematicTokens.OuterMarginPhone, vertical = 6.dp),
         ) {
             Text(
                 text = stringResource(MR.strings.updates_last_update_info, relativeTimeSpanString(lastUpdated)),
-                fontStyle = FontStyle.Italic,
+                style = CinematicTokens.MetadataStyle.copy(fontFeatureSettings = "tnum"),
+                color = CinematicTokens.TextSecondary,
             )
         }
     }
@@ -93,9 +95,19 @@ internal fun LazyListScope.animeUpdatesUiItems(
     ) { item ->
         when (item) {
             is AnimeUpdatesUiModel.Header -> {
-                ListGroupHeader(
-                    modifier = Modifier.animateItemFastScroll(),
-                    text = relativeDateText(item.date),
+                Text(
+                    text = "Aired · ${relativeDateText(item.date)}",
+                    style = CinematicTokens.OverlineStyle,
+                    color = CinematicTokens.AccentGold,
+                    modifier = Modifier
+                        .animateItemFastScroll()
+                        .semantics { heading() }
+                        .padding(
+                            start = CinematicTokens.OuterMarginPhone,
+                            end = CinematicTokens.OuterMarginPhone,
+                            top = 14.dp,
+                            bottom = 6.dp,
+                        ),
                 )
             }
             is AnimeUpdatesUiModel.Item -> {
@@ -145,96 +157,109 @@ private fun AnimeUpdatesUiItem(
     modifier: Modifier = Modifier,
 ) {
     val haptic = LocalHapticFeedback.current
-    val textAlpha = if (update.seen) DISABLED_ALPHA else 1f
+    val rowBg = if (selected) CinematicTokens.ElevatedGraphite else CinematicTokens.Surface
+    val titleColor = if (update.seen) CinematicTokens.Disabled else CinematicTokens.TextPrimary
+    val metaColor = if (update.seen) CinematicTokens.Disabled else CinematicTokens.TextSecondary
 
-    Row(
+    Surface(
         modifier = modifier
-            .selectedBackground(selected)
-            .combinedClickable(
-                onClick = onClick,
-                onLongClick = {
-                    onLongClick()
-                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                },
-            )
-            .height(56.dp)
-            .padding(horizontal = MaterialTheme.padding.medium),
-        verticalAlignment = Alignment.CenterVertically,
+            .fillMaxWidth()
+            .padding(horizontal = CinematicTokens.OuterMarginPhone, vertical = 5.dp),
+        shape = CinematicTokens.ShapeGroupedSurface,
+        color = rowBg,
+        border = BorderStroke(1.dp, CinematicTokens.Divider),
+        shadowElevation = 0.dp,
     ) {
-        ItemCover.Square(
+        Row(
             modifier = Modifier
-                .padding(vertical = 6.dp)
-                .fillMaxHeight(),
-            data = update.coverData,
-            onClick = onClickCover,
-        )
-        Column(
-            modifier = Modifier
-                .padding(horizontal = MaterialTheme.padding.medium)
-                .weight(1f),
-        ) {
-            Text(
-                text = update.animeTitle,
-                maxLines = 1,
-                style = MaterialTheme.typography.bodyMedium,
-                color = LocalContentColor.current.copy(alpha = textAlpha),
-                overflow = TextOverflow.Ellipsis,
-            )
-
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                var textHeight by remember { mutableIntStateOf(0) }
-                if (!update.seen) {
-                    Icon(
-                        imageVector = Icons.Filled.Circle,
-                        contentDescription = stringResource(MR.strings.unread),
-                        modifier = Modifier
-                            .height(8.dp)
-                            .padding(end = 4.dp),
-                        tint = MaterialTheme.colorScheme.primary,
-                    )
-                }
-                if (update.bookmark) {
-                    Icon(
-                        imageVector = Icons.Filled.Bookmark,
-                        contentDescription = stringResource(MR.strings.action_filter_bookmarked),
-                        modifier = Modifier
-                            .sizeIn(
-                                maxHeight = with(LocalDensity.current) { textHeight.toDp() - 2.dp },
-                            ),
-                        tint = MaterialTheme.colorScheme.primary,
-                    )
-                    Spacer(modifier = Modifier.width(2.dp))
-                }
-                if (update.fillermark) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.Label,
-                        contentDescription = stringResource(AYMR.strings.action_filter_fillermarked),
-                        modifier = Modifier
-                            .sizeIn(
-                                maxHeight = with(LocalDensity.current) { textHeight.toDp() - 2.dp },
-                            ),
-                        tint = MaterialTheme.colorScheme.tertiary,
-                    )
-                    Spacer(modifier = Modifier.width(2.dp))
-                }
-                Text(
-                    text = update.episodeName,
-                    maxLines = 1,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = LocalContentColor.current.copy(alpha = textAlpha),
-                    overflow = TextOverflow.Ellipsis,
-                    onTextLayout = { textHeight = it.size.height },
-                    modifier = Modifier
-                        .weight(weight = 1f, fill = false),
+                .fillMaxWidth()
+                .combinedClickable(
+                    onClick = onClick,
+                    onLongClick = {
+                        onLongClick()
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    },
                 )
-                if (watchProgress != null) {
-                    DotSeparatorText()
+                .heightIn(min = 56.dp)
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            CinematicAsyncArtwork(
+                transitionKey = CinematicArtworkTransitionKey(update.animeId),
+                model = update.coverData,
+                title = update.animeTitle,
+                aspectRatio = CinematicTokens.PosterAspectRatio,
+                shape = CinematicTokens.ShapePoster,
+                contentDescription = null,
+                modifier = Modifier.width(44.dp),
+            )
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Text(
+                    text = update.animeTitle,
+                    maxLines = 1,
+                    style = CinematicTokens.AnimeTitleMediumStyle,
+                    color = titleColor,
+                    overflow = TextOverflow.Ellipsis,
+                )
+
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    var textHeight by remember { mutableIntStateOf(0) }
+                    if (!update.seen) {
+                        Icon(
+                            imageVector = Icons.Filled.Circle,
+                            contentDescription = stringResource(MR.strings.unread),
+                            modifier = Modifier
+                                .size(8.dp)
+                                .padding(end = 2.dp),
+                            tint = CinematicTokens.AccentGold,
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                    }
+                    if (update.bookmark) {
+                        Icon(
+                            imageVector = Icons.Filled.Bookmark,
+                            contentDescription = stringResource(MR.strings.action_filter_bookmarked),
+                            modifier = Modifier.sizeIn(
+                                maxHeight = with(LocalDensity.current) { (textHeight.toDp() - 2.dp).coerceAtLeast(12.dp) },
+                            ),
+                            tint = CinematicTokens.AccentGold,
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                    }
+                    if (update.fillermark) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.Label,
+                            contentDescription = stringResource(AYMR.strings.action_filter_fillermarked),
+                            modifier = Modifier.sizeIn(
+                                maxHeight = with(LocalDensity.current) { (textHeight.toDp() - 2.dp).coerceAtLeast(12.dp) },
+                            ),
+                            tint = MaterialTheme.colorScheme.tertiary,
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                    }
                     Text(
-                        text = watchProgress,
+                        text = update.episodeName,
                         maxLines = 1,
-                        color = LocalContentColor.current.copy(alpha = DISABLED_ALPHA),
+                        style = CinematicTokens.MetadataStyle,
+                        color = metaColor,
                         overflow = TextOverflow.Ellipsis,
+                        onTextLayout = { textHeight = it.size.height },
+                        modifier = Modifier.weight(weight = 1f, fill = false),
                     )
+                    if (watchProgress != null) {
+                        DotSeparatorText()
+                        Text(
+                            text = watchProgress,
+                            maxLines = 1,
+                            style = CinematicTokens.MetadataStyle.copy(fontFeatureSettings = "tnum"),
+                            color = CinematicTokens.AccentGoldText,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
             }
         }

@@ -30,6 +30,7 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -50,8 +51,10 @@ import eu.kanade.presentation.util.Tab
 import eu.kanade.tachiyomi.ui.home.HomeScreen
 import mihon.core.designsystem.utils.recommendedContentMaxWidth
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import java.io.File
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
@@ -211,5 +214,70 @@ class AdaptiveNavigationAndLayoutTest {
             }
         }
         compose.runOnIdle { assertEquals(1200.dp, maxWidth) }
+    }
+
+    @Test
+    fun floatingPillPaddingClearsBothNavPillAndMediaSelector() {
+        val expectedMinimum =
+            HomeScreen.FloatingNavPillBottomMargin +
+                HomeScreen.FloatingNavPillHeight +
+                (HomeScreen.FloatingNavPillVerticalPadding * 2) +
+                HomeScreen.FloatingMediaPillGap +
+                HomeScreen.FloatingMediaPillHeight
+        assertEquals(expectedMinimum, HomeScreen.FloatingBottomChromePadding)
+        assertTrue(HomeScreen.FloatingBottomChromePadding >= 134.dp)
+        assertTrue(HomeScreen.FloatingMediaPillGap in 8.dp..10.dp)
+        assertTrue(HomeScreen.FloatingNavPillBottomMargin in 10.dp..12.dp)
+    }
+
+    @Test
+    @Config(qualifiers = "w400dp-h800dp")
+    fun floatingBottomNavInsetsHorizontallyOnPhone() {
+        val tabs = listOf(FakeHomeTab(), FakeExploreTab(), FakeLibraryTab(), FakeScheduleTab(), FakeYouTab())
+        compose.setContent {
+            TachiyomiPreviewTheme(isDark = true) {
+                CompositionLocalProvider(LocalCinematicReducedMotion provides true) {
+                    HomeScreen.YakusokuNavigationBar(
+                        tabs = tabs,
+                        currentTab = tabs.first(),
+                        onSelectTab = {},
+                    )
+                }
+            }
+        }
+        val firstBounds = compose.onNodeWithText("Home").getUnclippedBoundsInRoot()
+        val lastBounds = compose.onNodeWithText("You").getUnclippedBoundsInRoot()
+        assertTrue("Expected horizontal inset >= 16.dp on start", firstBounds.left >= 16.dp)
+        assertTrue("Expected horizontal inset >= 16.dp on end", 400.dp - lastBounds.right >= 16.dp)
+    }
+
+    @Test
+    fun updatesAndScheduleScreensShareOuterMarginAndCinematicTokens() {
+        val src = File("src/main/java").takeIf { it.isDirectory } ?: File("app/src/main/java")
+        val files = listOf(
+            "eu/kanade/tachiyomi/ui/schedule/ScheduleTab.kt",
+            "eu/kanade/tachiyomi/ui/home/MangaTabs.kt",
+            "eu/kanade/presentation/updates/manga/MangaUpdatesScreen.kt",
+            "eu/kanade/presentation/updates/manga/MangaUpdatesUiItem.kt",
+            "eu/kanade/presentation/updates/anime/AnimeUpdatesScreen.kt",
+            "eu/kanade/presentation/updates/anime/AnimeUpdatesUiItem.kt",
+        )
+        files.forEach { path ->
+            val content = src.resolve(path).readText()
+            assertTrue("$path should use CinematicTokens.OuterMarginPhone", content.contains("CinematicTokens.OuterMarginPhone"))
+            assertTrue("$path should not use legacy RowHorizontalPadding", !content.contains("RowHorizontalPadding"))
+        }
+        assertTrue(
+            src.resolve("eu/kanade/presentation/updates/anime/AnimeUpdatesScreen.kt").readText()
+                .contains("LocalFloatingPillPadding"),
+        )
+        assertTrue(
+            src.resolve("eu/kanade/presentation/updates/manga/MangaUpdatesScreen.kt").readText()
+                .contains("LocalFloatingPillPadding"),
+        )
+        assertTrue(
+            src.resolve("eu/kanade/tachiyomi/ui/schedule/ScheduleTab.kt").readText()
+                .contains("LocalFloatingPillPadding"),
+        )
     }
 }

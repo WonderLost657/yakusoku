@@ -43,9 +43,9 @@ internal fun CinematicTabContent(
     transition: Transition<MediaDestination> = updateTransition(MediaDestination(MediaMode.ANIME, tabNavigator.current)),
 ) {
     val direction = if (LocalLayoutDirection.current == LayoutDirection.Ltr) 1 else -1
-    val distance = with(LocalDensity.current) { 20.dp.roundToPx() }
+    val distance = with(LocalDensity.current) { 6.dp.roundToPx() }
     val motion = cinematicMotionEnabled()
-    val translationPx = with(LocalDensity.current) { 4.dp.roundToPx() }
+    val translationPx = with(LocalDensity.current) { 6.dp.roundToPx() }
     val transforms = remember { CinematicContentTransforms() }
     SideEffect { transforms.select(tabNavigator.current.key) }
     transition.AnimatedContent(
@@ -56,8 +56,8 @@ internal fun CinematicTabContent(
             transforms.get(targetState.tab.key, motion to switching) {
                 val transform = if (motion && switching) {
                     val offset = distance * direction * if (targetState.mode == MediaMode.MANGA) 1 else -1
-                    (fadeIn(tween(220, 100, CinematicTokens.EasingDecelerate)) +
-                        slideInHorizontally(tween(220, 100, CinematicTokens.EasingDecelerate)) { offset }) togetherWith
+                    (fadeIn(tween(200, easing = CinematicTokens.EasingDecelerate)) +
+                        slideInHorizontally(tween(200, easing = CinematicTokens.EasingDecelerate)) { offset }) togetherWith
                         fadeOut(tween(140, easing = CinematicTokens.EasingAccelerate))
                 } else if (motion) {
                     (fadeIn(CinematicTokens.tabEnterTween()) +

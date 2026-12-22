@@ -157,11 +157,11 @@ fun ScheduleDayTabs(
                 modifier = Modifier
                     .width(CinematicTokens.DateCellWidth)
                     .heightIn(min = 56.dp)
-                    .clip(CinematicTokens.ShapeSmall)
+                    .clip(CinematicTokens.ShapeMedium)
                     .background(if (isSelected) CinematicTokens.Surface else Color.Transparent)
                     .then(
                         if (isSelected) {
-                            Modifier.border(1.dp, CinematicTokens.AccentGold, CinematicTokens.ShapeSmall)
+                            Modifier.border(1.dp, CinematicTokens.AccentGold, CinematicTokens.ShapeMedium)
                         } else {
                             Modifier
                         },
@@ -305,7 +305,7 @@ internal fun ScheduleEpisodeContent(
                 model = item.coverUrl,
                 title = item.title,
                 aspectRatio = 56f / 84f,
-                shape = CinematicTokens.ShapeSmall,
+                shape = CinematicTokens.ShapePoster,
                 contentDescription = null,
                 modifier = Modifier.size(56.dp, 84.dp),
             )

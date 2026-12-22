@@ -79,7 +79,7 @@ import eu.kanade.presentation.theme.CinematicShimmerBox
 import eu.kanade.presentation.theme.CinematicTokens
 import eu.kanade.presentation.theme.canonicalAnimeTransitionKey
 import eu.kanade.presentation.theme.cinematicMotionEnabled
-import eu.kanade.presentation.theme.cinematicPressFeedback
+import eu.kanade.presentation.theme.cinematicPressScale
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.ui.graphics.vector.ImageVector
 import eu.kanade.presentation.theme.CinematicSecondaryButton
@@ -481,14 +481,14 @@ fun ContinueWatchingCard(
     Column(
         modifier = modifier
             .width(CinematicTokens.ContinueWatchingWidth)
-            .cinematicPressFeedback(pressSource)
+            .cinematicPressScale(pressSource)
             .then(clickModifier),
     ) {
         Box(
             Modifier
                 .fillMaxWidth()
                 .aspectRatio(16f / 9f)
-                .clip(CinematicTokens.ShapePoster)
+                .clip(CinematicTokens.ShapeCard)
                 .background(CinematicTokens.Surface),
         ) {
             CinematicAsyncArtwork(
@@ -496,7 +496,7 @@ fun ContinueWatchingCard(
                 model = item.coverData,
                 title = item.animeTitle,
                 aspectRatio = 16f / 9f,
-                shape = CinematicTokens.ShapePoster,
+                shape = CinematicTokens.ShapeCard,
                 contentDescription = null,
                 modifier = Modifier.fillMaxSize(),
             )

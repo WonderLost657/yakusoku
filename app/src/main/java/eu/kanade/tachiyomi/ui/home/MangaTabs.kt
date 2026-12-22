@@ -3,17 +3,29 @@ package eu.kanade.tachiyomi.ui.home
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -378,10 +390,58 @@ internal data object MangaUpdatesTab : Tab {
 
     @Composable
     override fun Content() {
-        TabbedScreen(
-            MR.strings.label_recent_updates,
-            persistentListOf(mangaUpdatesTab(LocalContext.current, fromMore = false)),
-            useScreenHeadingTitle = true,
-        )
+        val context = LocalContext.current
+        val tab = mangaUpdatesTab(context, fromMore = false)
+        val snackbarHostState = remember { SnackbarHostState() }
+        val maxWidth = recommendedContentMaxWidth()
+
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(CinematicTokens.Canvas)
+                .windowInsetsPadding(
+                    WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
+                ),
+            contentAlignment = Alignment.TopCenter,
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .then(if (maxWidth != Dp.Unspecified) Modifier.widthIn(max = maxWidth) else Modifier),
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(
+                            start = CinematicTokens.OuterMarginPhone,
+                            end = CinematicTokens.OuterMarginPhone,
+                            top = 12.dp,
+                            bottom = 4.dp,
+                        )
+                        .height(48.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        text = stringResource(MR.strings.label_recent_updates),
+                        style = CinematicTokens.ScreenHeadingStyle,
+                        color = CinematicTokens.TextPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        eu.kanade.presentation.components.AppBarActions(tab.actions)
+                    }
+                }
+                HorizontalDivider(color = CinematicTokens.Divider)
+                Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                    tab.content(PaddingValues(0.dp), snackbarHostState)
+                }
+            }
+        }
     }
 }

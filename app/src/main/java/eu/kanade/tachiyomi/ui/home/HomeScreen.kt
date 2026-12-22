@@ -7,8 +7,10 @@ import androidx.compose.animation.core.tween
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import eu.kanade.presentation.theme.MediaDestination
 import androidx.compose.animation.animateColor
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.Transition
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.updateTransition
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.shape.CircleShape
@@ -55,19 +57,23 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -146,6 +152,18 @@ object HomeScreen : Screen() {
     private const val TAB_FADE_DURATION = CinematicTokens.DurationFastMs
     private const val TAB_NAVIGATOR_KEY = "HomeTabs"
 
+    internal val FloatingNavPillHeight = 64.dp
+    internal val FloatingNavPillVerticalPadding = 4.dp
+    internal val FloatingNavPillBottomMargin = 12.dp
+    internal val FloatingMediaPillGap = 10.dp
+    internal val FloatingMediaPillHeight = 48.dp
+    internal val FloatingBottomChromePadding =
+        FloatingNavPillBottomMargin +
+            FloatingNavPillHeight +
+            (FloatingNavPillVerticalPadding * 2) +
+            FloatingMediaPillGap +
+            FloatingMediaPillHeight
+
     private val uiPreferences: UiPreferences by injectLazy()
 
     @Composable
@@ -189,7 +207,12 @@ object HomeScreen : Screen() {
             val useNavigationRail = isTabletUi() || isExpandedWidthWindow()
             val motionEnabled = cinematicMotionEnabled()
             val bottomNavVisible by HomeScreen.bottomNavVisible.collectAsState()
-            val floatingPillPadding = if (!useNavigationRail && bottomNavVisible) 72.dp else 0.dp
+            val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+            val floatingPillPadding = if (!useNavigationRail && bottomNavVisible) {
+                FloatingBottomChromePadding + navBarBottom
+            } else {
+                0.dp
+            }
             val bottomChromeEnter = if (motionEnabled) {
                 slideInVertically(CinematicTokens.tabEnterTween()) { it } +
                     fadeIn(CinematicTokens.tabEnterTween())
@@ -232,36 +255,29 @@ object HomeScreen : Screen() {
                             .padding(contentPadding)
                             .consumeWindowInsets(contentPadding),
                     ) {
-                        Column(Modifier.fillMaxSize()) {
-                            Box(Modifier.weight(1f)) {
-                                CompositionLocalProvider(
-                                    eu.kanade.presentation.theme.LocalFloatingPillPadding provides floatingPillPadding,
-                                ) {
-                                    eu.kanade.presentation.theme.CinematicTabContent(tabNavigator, transition = destination)
-                                }
+                        CompositionLocalProvider(
+                            eu.kanade.presentation.theme.LocalFloatingPillPadding provides floatingPillPadding,
+                        ) {
+                            eu.kanade.presentation.theme.CinematicTabContent(tabNavigator, transition = destination)
+                        }
 
-                                if (!useNavigationRail) {
-                                    androidx.compose.animation.AnimatedVisibility(
-                                        visible = bottomNavVisible,
-                                        enter = bottomChromeEnter,
-                                        exit = bottomChromeExit,
-                                        modifier = Modifier
-                                            .align(Alignment.BottomCenter)
-                                            .padding(bottom = 12.dp)
-                                            .wrapContentSize(),
-                                    ) {
-                                        MediaSelector(mode, switchTo, transition = media)
-                                    }
-                                }
-                            }
-
-                            if (!useNavigationRail) {
-                                AnimatedVisibility(
-                                    visible = bottomNavVisible,
-                                    enter = bottomChromeEnter,
-                                    exit = bottomChromeExit,
+                        if (!useNavigationRail) {
+                            AnimatedVisibility(
+                                visible = bottomNavVisible,
+                                enter = bottomChromeEnter,
+                                exit = bottomChromeExit,
+                                modifier = Modifier
+                                    .align(Alignment.BottomCenter)
+                                    .fillMaxWidth()
+                                    .navigationBarsPadding()
+                                    .padding(bottom = FloatingNavPillBottomMargin),
+                            ) {
+                                Column(
                                     modifier = Modifier.fillMaxWidth(),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(FloatingMediaPillGap),
                                 ) {
+                                    MediaSelector(mode, switchTo, transition = media)
                                     YakusokuNavigationBar(
                                         tabs = tabs,
                                         media = media,
@@ -395,20 +411,36 @@ object HomeScreen : Screen() {
     ) {
         val motion = cinematicMotionEnabled()
         val position by transition.animateFloat(
-            transitionSpec = { if (motion) CinematicTokens.mediumTween() else snap() },
+            transitionSpec = {
+                if (motion) {
+                    spring(
+                        dampingRatio = Spring.DampingRatioMediumBouncy,
+                        stiffness = Spring.StiffnessMediumLow,
+                    )
+                } else {
+                    snap()
+                }
+            },
             label = "mediaIndicator",
         ) { if (it == MediaMode.ANIME) 0f else 1f }
-        val elevation = if (vertical) 2.dp else 8.dp
-        val floatingPillColor = remember { CinematicTokens.SurfaceContainerHigh.copy(alpha = 0.94f) }
+        val elevation = if (vertical) 2.dp else 10.dp
+        val floatingPillColor = remember { CinematicTokens.Surface.copy(alpha = 0.92f) }
+        val floatingPillBorder = remember { Color.White.copy(alpha = 0.08f) }
         val surfaceColor = if (vertical) {
             CinematicTokens.SurfaceContainerHigh
         } else {
             floatingPillColor
         }
+        val borderColor = if (vertical) CinematicTokens.Divider else floatingPillBorder
         val track = Modifier
-            .shadow(elevation, CircleShape)
+            .shadow(
+                elevation = elevation,
+                shape = CircleShape,
+                ambientColor = Color.Black.copy(alpha = 0.45f),
+                spotColor = Color.Black.copy(alpha = 0.45f),
+            )
             .background(surfaceColor, CircleShape)
-            .border(1.dp, CinematicTokens.Divider, CircleShape)
+            .border(1.dp, borderColor, CircleShape)
             .selectableGroup()
             .drawBehind {
                 val fraction = if (!vertical && layoutDirection == LayoutDirection.Rtl) 1f - position else position
@@ -429,13 +461,32 @@ object HomeScreen : Screen() {
                 transitionSpec = { if (motion) CinematicTokens.selectionFeedbackTween() else snap() },
                 label = "mediaLabel",
             ) { if (it == choice) CinematicTokens.OnAccent else CinematicTokens.TextSecondary }
+            val iconScale by animateFloatAsState(
+                targetValue = if (selected && motion) 1.08f else 1f,
+                animationSpec = if (motion) {
+                    spring(
+                        dampingRatio = Spring.DampingRatioMediumBouncy,
+                        stiffness = Spring.StiffnessMediumLow,
+                    )
+                } else {
+                    snap()
+                },
+                label = "mediaIconScale",
+            )
             val target = modifier.sizeIn(minWidth = if (vertical) 72.dp else 108.dp, minHeight = 48.dp)
                 .selectable(selected, role = Role.RadioButton) { if (!selected) onSelect(choice) }
                 .padding(horizontal = if (vertical) 8.dp else 16.dp, vertical = 8.dp)
             val icon = @Composable {
                 Icon(
                     if (anime) Icons.Outlined.VideoLibrary else Icons.AutoMirrored.Outlined.MenuBook,
-                    contentDescription = null, tint = color, modifier = Modifier.size(18.dp),
+                    contentDescription = null,
+                    tint = color,
+                    modifier = Modifier
+                        .size(18.dp)
+                        .graphicsLayer {
+                            scaleX = iconScale
+                            scaleY = iconScale
+                        },
                 )
             }
             val label = @Composable {
@@ -481,14 +532,69 @@ object HomeScreen : Screen() {
         media: Transition<MediaMode>? = null,
     ) {
         val motionEnabled = cinematicMotionEnabled()
-        Surface(
-            modifier = modifier.fillMaxWidth(),
-            color = CinematicTokens.Canvas,
+        val selectedIndex = tabs.indexOfFirst { isSelectedTab(it, currentTab) }.coerceAtLeast(0)
+        val indicatorPosition by animateFloatAsState(
+            targetValue = selectedIndex.toFloat(),
+            animationSpec = if (motionEnabled) {
+                spring(
+                    dampingRatio = Spring.DampingRatioMediumBouncy,
+                    stiffness = Spring.StiffnessMediumLow,
+                )
+            } else {
+                snap()
+            },
+            label = "navPillIndicator",
+        )
+        val pillColor = remember { CinematicTokens.Surface.copy(alpha = 0.92f) }
+        val pillBorder = remember { Color.White.copy(alpha = 0.08f) }
+        val pillHighlight = remember { CinematicTokens.AccentGold.copy(alpha = 0.16f) }
+
+        Box(
+            modifier = modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp),
+            contentAlignment = Alignment.Center,
         ) {
-            Column {
-                androidx.compose.material3.HorizontalDivider(color = CinematicTokens.Divider, thickness = 1.dp)
+            Surface(
+                modifier = Modifier
+                    .widthIn(max = 520.dp)
+                    .fillMaxWidth()
+                    .shadow(
+                        elevation = 12.dp,
+                        shape = CircleShape,
+                        ambientColor = Color.Black.copy(alpha = 0.45f),
+                        spotColor = Color.Black.copy(alpha = 0.45f),
+                    ),
+                shape = CircleShape,
+                color = pillColor,
+                border = BorderStroke(1.dp, pillBorder),
+            ) {
                 Row(
-                    modifier = Modifier.fillMaxWidth().navigationBarsPadding().selectableGroup(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 6.dp, vertical = FloatingNavPillVerticalPadding)
+                        .selectableGroup()
+                        .drawBehind {
+                            if (tabs.isEmpty()) return@drawBehind
+                            val count = tabs.size
+                            val slotWidth = size.width / count
+                            val visualIndex = if (layoutDirection == LayoutDirection.Rtl) {
+                                (count - 1) - indicatorPosition
+                            } else {
+                                indicatorPosition
+                            }
+                            val insetX = 2.dp.toPx()
+                            val insetY = 2.dp.toPx()
+                            val pillWidth = (slotWidth - insetX * 2).coerceAtLeast(0f)
+                            val pillHeight = (size.height - insetY * 2).coerceAtLeast(0f)
+                            drawRoundRect(
+                                color = pillHighlight,
+                                topLeft = Offset(visualIndex * slotWidth + insetX, insetY),
+                                size = Size(pillWidth, pillHeight),
+                                cornerRadius = CornerRadius(pillHeight / 2f, pillHeight / 2f),
+                            )
+                        },
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
                     tabs.forEach { tab ->
                         val selected = isSelectedTab(tab, currentTab)
@@ -497,47 +603,49 @@ object HomeScreen : Screen() {
                             animationSpec = if (motionEnabled) CinematicTokens.selectionFeedbackTween() else snap(),
                             label = "navItemColor",
                         )
-                        val indicatorWidth by animateDpAsState(
-                            targetValue = if (selected) 48.dp else 0.dp,
-                            animationSpec = if (motionEnabled) CinematicTokens.selectionFeedbackTween() else snap(),
-                            label = "navIndicatorWidth",
+                        val iconScale by animateFloatAsState(
+                            targetValue = if (selected && motionEnabled) 1.08f else 1f,
+                            animationSpec = if (motionEnabled) {
+                                spring(
+                                    dampingRatio = Spring.DampingRatioMediumBouncy,
+                                    stiffness = Spring.StiffnessMediumLow,
+                                )
+                            } else {
+                                snap()
+                            },
+                            label = "navIconScale",
                         )
                         Column(
                             modifier = Modifier
                                 .weight(1f)
-                                .heightIn(min = 64.dp)
+                                .heightIn(min = FloatingNavPillHeight)
+                                .clip(CircleShape)
                                 .selectable(selected = selected, role = Role.Tab, onClick = { onSelectTab(tab) })
                                 .semantics {
                                     this.selected = selected
                                     stateDescription = if (selected) "Selected" else "Not selected"
                                 }
-                                .padding(bottom = 8.dp),
+                                .padding(horizontal = 4.dp, vertical = 6.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(CinematicTokens.SpacingTiny),
+                            verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
                         ) {
                             Box(
-                                Modifier
-                                    .width(48.dp)
-                                    .height(2.dp)
-                                    .drawBehind {
-                                        if (selected) {
-                                            val width = indicatorWidth.roundToPx().toFloat().coerceIn(0f, size.width)
-                                            drawRoundRect(
-                                                CinematicTokens.AccentGold,
-                                                Offset((size.width - width) / 2, 0f),
-                                                Size(width, size.height),
-                                                CornerRadius(minOf(width, size.height) / 2),
-                                            )
-                                        }
-                                    },
-                            )
-                            Spacer(Modifier.height(2.dp))
-                            CompositionLocalProvider(LocalContentColor provides active) { MediaArtwork(tab, media) { NavigationIconItem(it) } }
+                                modifier = Modifier.graphicsLayer {
+                                    scaleX = iconScale
+                                    scaleY = iconScale
+                                },
+                            ) {
+                                CompositionLocalProvider(LocalContentColor provides active) {
+                                    MediaArtwork(tab, media) { NavigationIconItem(it) }
+                                }
+                            }
                             MediaArtwork(tab, media) { item ->
                                 Text(
                                     text = item.options.title,
                                     style = CinematicTokens.MetadataStyle.copy(
                                         fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                        fontSize = 11.sp,
+                                        lineHeight = 14.sp,
                                     ),
                                     color = active,
                                     maxLines = 1,

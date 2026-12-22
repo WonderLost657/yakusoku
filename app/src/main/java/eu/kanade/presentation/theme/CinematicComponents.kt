@@ -453,7 +453,7 @@ fun CinematicPosterCard(
         modifier = modifier
             .then(widthModifier)
             .aspectRatio(aspectRatio)
-            .then(if (onClick != null) Modifier.cinematicPressFeedback(interactionSource) else Modifier)
+            .then(if (onClick != null) Modifier.cinematicPressScale(interactionSource) else Modifier)
             .clip(shape)
             .border(BorderStroke(1.dp, CinematicTokens.SubtleBorder), shape)
             .background(CinematicTokens.Surface)
@@ -1095,14 +1095,20 @@ fun CinematicLandscapeCard(
         null
     }
 
+    val pressSource = remember { MutableInteractionSource() }
     Column(
         modifier = modifier
             .width(260.dp)
-            .clickable(onClick = onClick),
+            .cinematicPressScale(pressSource)
+            .clickable(
+                interactionSource = pressSource,
+                indication = androidx.compose.foundation.LocalIndication.current,
+                onClick = onClick,
+            ),
     ) {
         CinematicEpisodeCard(
             modifier = Modifier.fillMaxWidth(),
-            shape = CinematicTokens.ShapeMedium,
+            shape = CinematicTokens.ShapeCard,
             progressFraction = progressFraction,
             durationBadge = durationBadge,
             centerOverlay = playOverlay,

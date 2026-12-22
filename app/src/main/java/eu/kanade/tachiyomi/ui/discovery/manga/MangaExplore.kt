@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.Search
@@ -168,7 +169,7 @@ internal fun MangaExplore(
                     // Read-only search bar matching DiscoveryTab
                     Surface(
                         onClick = { openSearch(false) },
-                        shape = CinematicTokens.ShapeSmall,
+                        shape = CinematicTokens.ShapeCard,
                         color = CinematicTokens.Surface,
                         border = BorderStroke(1.dp, CinematicTokens.Divider),
                         modifier = Modifier
@@ -239,7 +240,7 @@ internal fun MangaExplore(
                                 selected = option == region,
                                 onClick = { region = option },
                                 label = option.displayName,
-                                shape = CinematicTokens.ShapeSmall,
+                                shape = CircleShape,
                             )
                         }
                     }
@@ -264,7 +265,7 @@ internal fun MangaExplore(
                                     selected = option == genre,
                                     onClick = { genre = option },
                                     label = option ?: "All genres",
-                                    shape = CinematicTokens.ShapeSmall,
+                                    shape = CircleShape,
                                 )
                             }
                         }

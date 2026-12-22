@@ -3,6 +3,7 @@ package eu.kanade.presentation.more
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -60,6 +61,7 @@ import eu.kanade.presentation.more.settings.screen.SettingsReaderScreen
 import eu.kanade.presentation.more.settings.screen.account.SettingsAccountScreen
 import eu.kanade.presentation.theme.CinematicTokens
 import eu.kanade.presentation.theme.LocalFloatingPillPadding
+import eu.kanade.presentation.theme.cinematicPressScale
 import eu.kanade.tachiyomi.ui.browse.anime.extension.ExtensionHubScreen
 import eu.kanade.tachiyomi.ui.history.manga.MangaReadingHistoryScreen
 import eu.kanade.tachiyomi.ui.setting.SettingsScreen
@@ -136,15 +138,23 @@ fun MoreScreen() {
             Text(
                 text = "You",
                 style = CinematicTokens.ScreenHeadingStyle.copy(color = CinematicTokens.TextPrimary),
-                modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 12.dp),
+                modifier = Modifier.padding(
+                    horizontal = CinematicTokens.OuterMarginPhone,
+                    vertical = 12.dp,
+                ),
             )
             LazyColumn(contentPadding = PaddingValues(bottom = 24.dp + LocalFloatingPillPadding.current)) {
                 item(key = "profile_summary") {
+                    val profileSource = remember { MutableInteractionSource() }
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable { navigator.push(SettingsAccountScreen) }
-                            .padding(horizontal = 20.dp, vertical = 14.dp),
+                            .cinematicPressScale(profileSource)
+                            .clickable(
+                                interactionSource = profileSource,
+                                indication = androidx.compose.foundation.LocalIndication.current,
+                            ) { navigator.push(SettingsAccountScreen) }
+                            .padding(horizontal = CinematicTokens.OuterMarginPhone, vertical = 14.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
@@ -210,7 +220,7 @@ fun MoreScreen() {
                         Column(
                             modifier = Modifier
                                 .weight(1f)
-                                .padding(horizontal = 20.dp, vertical = 16.dp),
+                                .padding(horizontal = CinematicTokens.OuterMarginPhone, vertical = 16.dp),
                         ) {
                             Text(
                                 text = primaryMetricValue ?: "–",
@@ -232,7 +242,7 @@ fun MoreScreen() {
                         Column(
                             modifier = Modifier
                                 .weight(1f)
-                                .padding(horizontal = 20.dp, vertical = 16.dp),
+                                .padding(horizontal = CinematicTokens.OuterMarginPhone, vertical = 16.dp),
                         ) {
                             Text(
                                 text = secondaryMetricValue ?: "–",
@@ -373,7 +383,7 @@ private fun HubSectionLabel(text: String) {
         text = text,
         style = CinematicTokens.OverlineStyle,
         color = CinematicTokens.AccentGold,
-        modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 6.dp),
+        modifier = Modifier.padding(start = CinematicTokens.OuterMarginPhone, end = CinematicTokens.OuterMarginPhone, top = 20.dp, bottom = 6.dp),
     )
 }
 
@@ -384,12 +394,18 @@ private fun HubRow(
     detail: String? = null,
     onClick: () -> Unit,
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 56.dp)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 20.dp, vertical = 14.dp),
+            .cinematicPressScale(interactionSource)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = androidx.compose.foundation.LocalIndication.current,
+                onClick = onClick,
+            )
+            .padding(horizontal = CinematicTokens.OuterMarginPhone, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {

@@ -20,7 +20,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.FilterAltOff
 import androidx.compose.material.icons.outlined.Update
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -117,6 +119,7 @@ fun MangaUpdateScreen(
                                 onSelectFilter = onFilterChange,
                                 modifier = Modifier.padding(top = mergedPadding.calculateTopPadding()),
                             )
+                            HorizontalDivider(color = CinematicTokens.Divider)
                         }
                         if (uiModels.isEmpty()) {
                             Box(
@@ -201,7 +204,7 @@ private fun MangaUpdatesFilterRow(
         modifier = modifier
             .fillMaxWidth()
             .horizontalScroll(rememberScrollState())
-            .padding(horizontal = CinematicTokens.RowHorizontalPadding, vertical = 8.dp),
+            .padding(horizontal = CinematicTokens.OuterMarginPhone, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -228,7 +231,7 @@ private fun MangaUpdatesLoadingSkeleton(modifier: Modifier = Modifier) {
     Column(
         modifier = modifier
             .fillMaxSize()
-            .padding(horizontal = CinematicTokens.RowHorizontalPadding, vertical = 12.dp),
+            .padding(horizontal = CinematicTokens.OuterMarginPhone, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         repeat(6) {
@@ -241,7 +244,7 @@ private fun MangaUpdatesLoadingSkeleton(modifier: Modifier = Modifier) {
                     modifier = Modifier
                         .width(48.dp)
                         .aspectRatio(CinematicTokens.PosterAspectRatio),
-                    shape = CinematicTokens.ShapePosterV2,
+                    shape = CinematicTokens.ShapePoster,
                 )
                 Column(
                     modifier = Modifier.weight(1f),

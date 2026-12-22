@@ -23,8 +23,10 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -87,6 +89,7 @@ import eu.kanade.presentation.theme.CinematicShimmerBox
 import eu.kanade.presentation.theme.CinematicTokens
 import eu.kanade.presentation.theme.canonicalAnimeTransitionKey
 import eu.kanade.presentation.theme.cinematicMotionEnabled
+import eu.kanade.presentation.theme.cinematicPressScale
 import eu.kanade.tachiyomi.ui.home.HomeMediaItem
 import mihon.core.designsystem.utils.isExpandedWidthWindow
 import java.util.Calendar
@@ -284,7 +287,7 @@ private fun SubFilterChip(
         onClick = onClick,
         label = label,
         modifier = modifier,
-        shape = CinematicTokens.ShapeSmall,
+        shape = CircleShape,
     )
 }
 
@@ -345,23 +348,28 @@ fun ExploreEditorialFeed(
         // 1. Compact 16:9 Inset Editorial Spotlight
         if (spotlightItem != null) {
             item(key = "explore_spotlight", contentType = "explore_spotlight") {
+                val spotlightSource = remember { MutableInteractionSource() }
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .then(sectionInset)
                         .onFirstVisible { onItemDisplayed?.invoke(spotlightItem, positionOf(spotlightItem)) }
-                        .clickable { onItemClick(spotlightItem) },
+                        .cinematicPressScale(spotlightSource)
+                        .clickable(
+                            interactionSource = spotlightSource,
+                            indication = androidx.compose.foundation.LocalIndication.current,
+                        ) { onItemClick(spotlightItem) },
                 ) {
                     CinematicAsyncArtwork(
                         transitionKey = canonicalAnimeTransitionKey(spotlightItem.localAnimeId, spotlightItem.anilistId?.toLong(), spotlightItem.id),
                         model = spotlightItem.bannerUrl ?: spotlightItem.coverUrl,
                         title = spotlightItem.title,
                         aspectRatio = 16f / 9f,
-                        shape = CinematicTokens.ShapePoster,
+                        shape = CinematicTokens.ShapeLandscapeArtwork,
                         contentDescription = spotlightItem.title,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .border(1.dp, CinematicTokens.Divider, CinematicTokens.ShapePoster),
+                            .border(1.dp, CinematicTokens.Divider, CinematicTokens.ShapeLandscapeArtwork),
                     )
                     Text(
                         text = spotlightItem.title,
@@ -419,9 +427,11 @@ fun ExploreEditorialFeed(
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
                             rowGenres.forEachIndexed { genreIndex, genre ->
+                                val genreSource = remember { MutableInteractionSource() }
                                 Surface(
                                     onClick = { onGenreClick(genre) },
-                                    shape = CinematicTokens.ShapeSmall,
+                                    interactionSource = genreSource,
+                                    shape = CinematicTokens.ShapeCard,
                                     color = if ((rowIndex + genreIndex) % 3 == 0) {
                                         CinematicTokens.AccentGold.copy(alpha = 0.08f)
                                     } else if (rowIndex % 2 == 0) {
@@ -430,7 +440,10 @@ fun ExploreEditorialFeed(
                                         CinematicTokens.Surface
                                     },
                                     border = BorderStroke(1.dp, CinematicTokens.Divider),
-                                    modifier = Modifier.weight(1f).heightIn(min = 56.dp),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .heightIn(min = 56.dp)
+                                        .cinematicPressScale(genreSource),
                                 ) {
                                     Row(
                                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),

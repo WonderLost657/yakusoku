@@ -383,20 +383,29 @@ internal fun ScheduleHeader(
         modifier = Modifier
             .fillMaxWidth()
             .padding(
-                start = CinematicTokens.ScreenPaddingHorizontal,
-                end = CinematicTokens.ScreenPaddingHorizontal,
+                start = CinematicTokens.OuterMarginPhone,
+                end = CinematicTokens.OuterMarginPhone,
                 top = 12.dp,
                 bottom = 4.dp,
             ),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text(
-            text = stringResource(AYMR.strings.label_schedule),
-            style = CinematicTokens.ScreenHeadingStyle,
-            color = CinematicTokens.TextPrimary,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(
+                text = stringResource(AYMR.strings.label_schedule),
+                style = CinematicTokens.ScreenHeadingStyle,
+                color = CinematicTokens.TextPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+        }
         Row(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,

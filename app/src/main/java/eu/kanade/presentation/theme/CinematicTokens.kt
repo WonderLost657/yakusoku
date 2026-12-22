@@ -208,17 +208,17 @@ object CinematicTokens {
     val BorderDark = Divider
 
     // =========================================================================
-    // 2. Corner Radii & Geometries (DESIGN.md: 8dp controls/posters, 16dp sheets)
+    // 2. Corner Radii & Geometries (Softer Cinematic Noir curves)
     // =========================================================================
 
-    val RadiusXSmall: Dp = 4.dp
-    val RadiusSmall: Dp = 8.dp
-    val RadiusMedium: Dp = 8.dp
-    val RadiusPoster: Dp = 8.dp
-    val RadiusCard: Dp = 8.dp
-    val RadiusLarge: Dp = 12.dp
-    val RadiusSheetTop: Dp = 16.dp
-    val RadiusPill: Dp = 8.dp
+    val RadiusXSmall: Dp = 6.dp
+    val RadiusSmall: Dp = 10.dp
+    val RadiusMedium: Dp = 12.dp
+    val RadiusPoster: Dp = 12.dp
+    val RadiusCard: Dp = 14.dp
+    val RadiusLarge: Dp = 18.dp
+    val RadiusSheetTop: Dp = 28.dp
+    val RadiusPill: Dp = 999.dp
     val RadiusFull: Dp = 999.dp
 
     val ShapeXSmall = RoundedCornerShape(RadiusXSmall)
@@ -232,11 +232,11 @@ object CinematicTokens {
 
     // v2 roles; legacy shapes above stay stable for existing callers.
     val ShapeButton = RoundedCornerShape(14.dp)
-    val ShapePosterV2 = RoundedCornerShape(10.dp)
-    val ShapeLandscapeArtwork = RoundedCornerShape(14.dp)
-    val ShapeGroupedSurface = RoundedCornerShape(16.dp)
+    val ShapePosterV2 = RoundedCornerShape(12.dp)
+    val ShapeLandscapeArtwork = RoundedCornerShape(16.dp)
+    val ShapeGroupedSurface = RoundedCornerShape(18.dp)
     val ShapeDialog = RoundedCornerShape(20.dp)
-    val ShapeSheetV2 = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
+    val ShapeSheetV2 = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
 
     // =========================================================================
     // 3. Spacing & Insets Scale

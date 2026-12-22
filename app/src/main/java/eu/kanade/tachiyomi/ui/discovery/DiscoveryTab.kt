@@ -146,7 +146,7 @@ data object DiscoveryTab : Tab {
 
                     Surface(
                         onClick = { navigator.push(SearchTab()) },
-                        shape = CinematicTokens.ShapeSmall,
+                        shape = CinematicTokens.ShapeCard,
                         color = CinematicTokens.Surface,
                         border = BorderStroke(1.dp, CinematicTokens.Divider),
                         modifier = Modifier
