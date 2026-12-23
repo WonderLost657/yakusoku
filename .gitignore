@@ -34,6 +34,9 @@ __pycache__/
 #Docs
 .docs/
 
+#Assets
+.screenshots/
+
 .projectmem/
 node_modules/
 .agents/

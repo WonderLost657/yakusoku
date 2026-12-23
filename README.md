@@ -30,6 +30,15 @@
 
 > **Beta notice:** Yakusoku is currently in beta and maintained as a free hobby project with no guarantees of ongoing updates or support. Use the built-in encrypted profile export to back up your data regularly.
 
+## Screenshots
+
+<p align="center">
+  <img src="screenshots/01-home-anime.jpeg" width="200" alt="Anime Home" />
+  <img src="screenshots/02-home-manga.jpeg" width="200" alt="Manga Home" />
+  <img src="screenshots/03-details.jpeg" width="200" alt="Title Details" />
+  <img src="screenshots/04-local-profile.jpeg" width="200" alt="Local Encrypted Profile" />
+</p>
+
 ## Features
 
 - **Unified Anime & Manga Experience:** Switch between Anime and Manga across Home, Explore, Library, Schedule/Updates, and unified History.
