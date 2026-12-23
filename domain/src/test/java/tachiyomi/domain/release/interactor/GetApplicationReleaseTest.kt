@@ -110,6 +110,16 @@ class GetApplicationReleaseTest {
     }
 
     @Test
+    fun `When comparing beta releases against 0_1_0-beta_1 handles cleanly`() {
+        GetApplicationRelease.isNewVersion(false, 0, "0.1.0-beta.1", "v0.1.0-beta.1") shouldBe false
+        GetApplicationRelease.isNewVersion(false, 0, "0.1.0-beta.1", "0.1.0-beta.1") shouldBe false
+        GetApplicationRelease.isNewVersion(false, 0, "0.1.0-beta.1", "v0.1.0-beta.2") shouldBe true
+        GetApplicationRelease.isNewVersion(false, 0, "0.1.0-beta.1", "v0.1.0") shouldBe true
+        GetApplicationRelease.isNewVersion(false, 0, "0.1.0-beta.1", "v0.1.0-alpha.9") shouldBe false
+        GetApplicationRelease.isNewVersion(false, 0, "0.1.0-beta.1", "v0.0.9") shouldBe false
+    }
+
+    @Test
     fun `When has no update expect no new update`() = runTest {
         val release = Release(
             "v1.0.0",
