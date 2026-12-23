@@ -5,21 +5,21 @@
 <h1 align="center">Yakusoku</h1>
 
 <p align="center">
-  A local-first, open-source Android app for discovering, tracking, streaming anime, and reading manga in one place—built on <a href="[https://github.com/aniyomiapp/aniyomi](https://github.com/aniyomiapp/aniyomi)">Aniyomi</a>.
+  A local-first, open-source Android app for discovering, tracking, streaming anime, and reading manga in one place—built on <a href="https://github.com/aniyomiapp/aniyomi">Aniyomi</a>.
 </p>
 
 <p align="center">
-  <a href="[https://github.com/WonderLost657/yakusoku/releases/latest](https://github.com/WonderLost657/yakusoku/releases/latest)">
-    <img src="[https://img.shields.io/github/v/release/WonderLost657/yakusoku?label=beta&color=D4AF6A&style=for-the-badge](https://img.shields.io/github/v/release/WonderLost657/yakusoku?label=beta&color=D4AF6A&style=for-the-badge)" alt="Latest Beta Release" />
+  <a href="https://github.com/WonderLost657/yakusoku/releases/latest">
+    <img src="https://img.shields.io/github/v/release/WonderLost657/yakusoku?label=beta&color=D4AF6A&style=for-the-badge" alt="Latest Beta Release" />
   </a>
   <a href="LICENSE">
-    <img src="[https://img.shields.io/github/license/WonderLost657/yakusoku?color=2A2E37&style=for-the-badge](https://img.shields.io/github/license/WonderLost657/yakusoku?color=2A2E37&style=for-the-badge)" alt="Apache 2.0 License" />
+    <img src="https://img.shields.io/github/license/WonderLost657/yakusoku?color=2A2E37&style=for-the-badge" alt="Apache 2.0 License" />
   </a>
-  <img src="[https://img.shields.io/badge/Android-8.0%2B-3DDC84?style=for-the-badge&logo=android&logoColor=white](https://img.shields.io/badge/Android-8.0%2B-3DDC84?style=for-the-badge&logo=android&logoColor=white)" alt="Android 8.0+" />
+  <img src="https://img.shields.io/badge/Android-8.0%2B-3DDC84?style=for-the-badge&logo=android&logoColor=white" alt="Android 8.0+" />
 </p>
 
 <p align="center">
-  <a href="[https://github.com/WonderLost657/yakusoku/releases/latest](https://github.com/WonderLost657/yakusoku/releases/latest)"><strong>Download Latest Beta APK</strong></a>
+  <a href="https://github.com/WonderLost657/yakusoku/releases/latest"><strong>Download Latest Beta APK</strong></a>
 </p>
 
 ---
@@ -46,11 +46,11 @@
    - Choose **`arm64-v8a`** for most modern Android phones, or **`universal`** if you're unsure.
 2. Install the APK on Android 8.0 (API 26) or newer.
    - Because Yakusoku is distributed outside the Google Play Store, Play Protect may show an *"unknown app"* prompt on first install—tap **Scan app** to verify the signed release APK.
-3. **Obtainium:** You can also track and update Yakusoku automatically via [Obtainium](https://github.com/ImranR98/Obtainium) using `[https://github.com/WonderLost657/yakusoku](https://github.com/WonderLost657/yakusoku)`.
+3. **Obtainium:** You can also track and update Yakusoku automatically via [Obtainium](https://github.com/ImranR98/Obtainium) using `https://github.com/WonderLost657/yakusoku`.
 
 ## Building from Source
 
-Requirements: **JDK 17**, **Android SDK (compileSdk 36)**, and **Android NDK 27.1.12297006**. No Firebase or external API keys are required.
+Requirements: **JDK 17**, **Android SDK (`compileSdk 36`)**, and **Android NDK `27.1.12297006`**. No Firebase or external API keys are required.
 
 ```bash
 # Debug build
@@ -58,3 +58,18 @@ Requirements: **JDK 17**, **Android SDK (compileSdk 36)**, and **Android NDK 27.
 
 # Release build (unsigned unless local signing properties are configured)
 ./gradlew :app:assembleRelease
+```
+
+To sign local release builds, add `YAKUSOKU_KEYSTORE_PATH`, `YAKUSOKU_KEYSTORE_PASSWORD`, `YAKUSOKU_KEY_ALIAS`, and `YAKUSOKU_KEY_PASSWORD` to your local `local.properties` (gitignored).
+
+## Disclaimer
+
+Yakusoku does not host, bundle, or provide any anime, manga, or media content. Users are solely responsible for any third-party extensions or local files they choose to use with the app.
+
+## Credits
+
+Built on the foundation of **[Aniyomi](https://github.com/aniyomiapp/aniyomi)** and its developers, along with **[Mihon](https://github.com/mihonapp/mihon)** and Tachiyomi.
+
+## License
+
+Licensed under the [Apache License 2.0](LICENSE).
