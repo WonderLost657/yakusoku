@@ -5,7 +5,7 @@
 <h1 align="center">Yakusoku</h1>
 
 <p align="center">
-  A local-first, open-source Android app for discovering, tracking, streaming anime, and reading manga in one place—built on <a href="https://github.com/aniyomiapp/aniyomi">Aniyomi</a>.
+  <strong>Yakusoku</strong> is a free, open-source, local-first Android app for anime and manga built on <a href="https://github.com/aniyomiapp/aniyomi">Aniyomi</a>, featuring <strong>YTIE</strong> (a custom on-device taste intelligence engine across Anime and Manga) and password-protected AES-256-GCM encrypted local profiles.
 </p>
 
 <p align="center">
@@ -49,6 +49,19 @@
 - **Extension Compatible:** Supports standard Aniyomi anime and manga extension repositories; no extensions or media are bundled.
 - **No Offline Downloads:** Yakusoku does not include offline media downloads.
 
+## Built on Aniyomi — What Yakusoku Adds
+
+Yakusoku is built with gratitude on the open-source foundation of [Aniyomi](https://github.com/aniyomiapp/aniyomi), [Mihon](https://github.com/mihonapp/mihon), and **Tachiyomi**. The table below outlines what Yakusoku adds alongside stock Aniyomi.
+
+| Area | Yakusoku | Stock Aniyomi |
+| --- | --- | --- |
+| **Recommendations** | Custom **YTIE** on-device Kotlin engine across Anime & Manga (cross-media transfer + reasons) | Catalog & source browsing |
+| **Local Profiles** | AES-256-GCM encrypted `.txt` profile export/import (PBKDF2-SHA256, 310k iterations) + `.tachibk` compatibility | Standard `.tachibk` backups |
+| **Anime & Manga UX** | Unified navigation, stats, and history across both media | Separate traditional layouts |
+| **Appearance** | Live accent & dark surface customization (6 accents × 3 dark surfaces) | Standard Material themes |
+| **Coexistence** | Separate `app.yakusoku` package ID (installs side-by-side) | Standard Aniyomi package ID |
+| **Offline Downloads** | Intentionally removed (online streaming/reading only) | Built-in offline downloader |
+
 ## Installation
 
 1. Download the latest APK from **[GitHub Releases](https://github.com/WonderLost657/yakusoku/releases/latest)**:
@@ -75,6 +88,24 @@ To sign local release builds, add `YAKUSOKU_KEYSTORE_PATH`, `YAKUSOKU_KEYSTORE_P
 ## Disclaimer
 
 Yakusoku does not host, bundle, or provide any anime, manga, or media content, and it does not include offline downloads. Users are solely responsible for any third-party extensions or local files they choose to use with the app.
+
+## FAQ
+
+**How does YTIE personalize recommendations without an account?**
+
+YTIE is a Kotlin-authoritative on-device engine spanning Anime and Manga, learning your taste with cross-media taste transfer and transparent reasons behind recommendations. It has zero cloud tracking, and search-query text is disabled from storage by default.
+
+**Does Yakusoku require an account or send telemetry?**
+
+No. Yakusoku is 100% local-first with zero cloud accounts, Firebase, or analytics; backups are local password-protected AES-256-GCM `.txt` files.
+
+**Can I install Yakusoku alongside Aniyomi or Mihon?**
+
+Yes. Yakusoku uses the separate `app.yakusoku` package ID, so it installs side-by-side without overwriting Aniyomi, Mihon, or other existing apps.
+
+**Does Yakusoku include media, extensions, or offline downloads?**
+
+No. Yakusoku is an open-source beta hobby project with no bundled media or extension repositories, and offline downloads are intentionally removed.
 
 ## Credits
 
