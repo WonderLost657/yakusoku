@@ -45,7 +45,6 @@
 - **100% Local-First Privacy:** No cloud accounts, servers, or telemetry. Export and restore your full library, settings, and taste profile anytime with password-protected AES-256-GCM encrypted `.txt` profile files (PBKDF2-SHA256, 310,000 iterations).
 - **Live Appearance Customization:** Customize accent colors (including Material You Dynamic Color on Android 12+), dark surface themes, corner roundness, and motion preferences live in Settings.
 - **Built-in In-App Updater:** Checks GitHub Releases directly and downloads the matching APK for your device ABI.
-- **Side-by-Side Install:** Uses its own package ID (`app.yakusoku`), so it can be installed alongside Aniyomi without conflicts.
 - **Extension Compatible:** Supports standard Aniyomi anime and manga extension repositories; no extensions or media are bundled.
 - **No Offline Downloads:** Yakusoku does not include offline media downloads.
 
@@ -59,7 +58,6 @@ Yakusoku is built with gratitude on the open-source foundation of [Aniyomi](http
 | **Local Profiles** | AES-256-GCM encrypted `.txt` profile export/import (PBKDF2-SHA256, 310k iterations) + `.tachibk` compatibility | Standard `.tachibk` backups |
 | **Anime & Manga UX** | Unified navigation, stats, and history across both media | Separate traditional layouts |
 | **Appearance** | Live accent & dark surface customization (6 accents × 3 dark surfaces) | Standard Material themes |
-| **Coexistence** | Separate `app.yakusoku` package ID (installs side-by-side) | Standard Aniyomi package ID |
 | **Offline Downloads** | Intentionally removed (online streaming/reading only) | Built-in offline downloader |
 
 ## Installation
