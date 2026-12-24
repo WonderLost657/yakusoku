@@ -9,17 +9,14 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/WonderLost657/yakusoku/releases/latest">
-    <img src="https://img.shields.io/github/v/release/WonderLost657/yakusoku?label=beta&color=D4AF6A&style=for-the-badge" alt="Latest Beta Release" />
-  </a>
-  <a href="LICENSE">
-    <img src="https://img.shields.io/github/license/WonderLost657/yakusoku?color=2A2E37&style=for-the-badge" alt="Apache 2.0 License" />
-  </a>
+  <a href="https://getyakusoku.vercel.app/"><img src="https://img.shields.io/badge/Official%20Website-getyakusoku.vercel.app-D4AF6A?style=for-the-badge&logo=vercel&logoColor=white" alt="Official Website" /></a>
+  <a href="https://github.com/WonderLost657/yakusoku/releases/latest"><img src="https://img.shields.io/github/v/release/WonderLost657/yakusoku?label=beta&color=D4AF6A&style=for-the-badge" alt="Latest Beta Release" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/WonderLost657/yakusoku?color=2A2E37&style=for-the-badge" alt="Apache 2.0 License" /></a>
   <img src="https://img.shields.io/badge/Android-8.0%2B-3DDC84?style=for-the-badge&logo=android&logoColor=white" alt="Android 8.0+" />
 </p>
 
 <p align="center">
-  <a href="https://github.com/WonderLost657/yakusoku/releases/latest"><strong>Download Latest Beta APK</strong></a>
+  <strong><a href="https://getyakusoku.vercel.app/">Official Website</a> · <a href="https://github.com/WonderLost657/yakusoku/releases/latest">Download Latest Beta APK</a></strong>
 </p>
 
 ---
@@ -32,22 +29,25 @@
 
 ## Screenshots
 
-<p align="center">
-  <img src="screenshots/01-home-anime.jpeg" width="200" alt="Anime Home" />
-  <img src="screenshots/02-home-manga.jpeg" width="200" alt="Manga Home" />
-  <img src="screenshots/03-details.jpeg" width="200" alt="Title Details" />
-  <img src="screenshots/04-local-profile.jpeg" width="200" alt="Local Encrypted Profile" />
-</p>
+<table align="center">
+  <tr>
+    <td align="center"><img src="screenshots/01-home-anime.jpeg" width="180" alt="Anime Home" /><br /><sub><strong>Anime Home</strong></sub></td>
+    <td align="center"><img src="screenshots/02-home-manga.jpeg" width="180" alt="Manga Home" /><br /><sub><strong>Manga Home</strong></sub></td>
+    <td align="center"><img src="screenshots/03-details.jpeg" width="180" alt="Title Details" /><br /><sub><strong>Title Details</strong></sub></td>
+    <td align="center"><img src="screenshots/04-local-profile.jpeg" width="180" alt="Local Encrypted Profile" /><br /><sub><strong>Local Encrypted Profile</strong></sub></td>
+  </tr>
+</table>
 
 ## Features
 
 - **Unified Anime & Manga Experience:** Switch between Anime and Manga across Home, Explore, Library, Schedule/Updates, and unified History.
-- **100% Local-First Privacy:** No cloud accounts, servers, or telemetry. Export and restore your full library, settings, and taste profile anytime using password-protected AES-256-GCM encrypted `.txt` profile files.
-- **On-Device Personalization:** Recommendations and taste profiles are computed entirely locally, with per-media controls and reset options.
+- **YTIE — On-Device Taste Intelligence:** Yakusoku's custom Kotlin-authoritative recommendation engine runs entirely on-device across both **Anime and Manga**. It learns your taste, supports cross-media taste transfer between what you watch and read, and surfaces transparent reasons behind personalized recommendations. YTIE has zero cloud tracking, and search-query text is disabled from storage by default.
+- **100% Local-First Privacy:** No cloud accounts, servers, or telemetry. Export and restore your full library, settings, and taste profile anytime with password-protected AES-256-GCM encrypted `.txt` profile files (PBKDF2-SHA256, 310,000 iterations).
 - **Live Appearance Customization:** Customize accent colors (including Material You Dynamic Color on Android 12+), dark surface themes, corner roundness, and motion preferences live in Settings.
-- **Built-in Updater:** Checks GitHub Releases directly and downloads the matching APK for your device architecture.
+- **Built-in In-App Updater:** Checks GitHub Releases directly and downloads the matching APK for your device ABI.
 - **Side-by-Side Install:** Uses its own package ID (`app.yakusoku`), so it can be installed alongside Aniyomi without conflicts.
-- **Extension Compatible:** Supports standard Aniyomi anime and manga extension repositories.
+- **Extension Compatible:** Supports standard Aniyomi anime and manga extension repositories; no extensions or media are bundled.
+- **No Offline Downloads:** Yakusoku does not include offline media downloads.
 
 ## Installation
 
@@ -55,7 +55,8 @@
    - Choose **`arm64-v8a`** for most modern Android phones, or **`universal`** if you're unsure.
 2. Install the APK on Android 8.0 (API 26) or newer.
    - Because Yakusoku is distributed outside the Google Play Store, Play Protect may show an *"unknown app"* prompt on first install—tap **Scan app** to verify the signed release APK.
-3. **Obtainium:** You can also track and update Yakusoku automatically via [Obtainium](https://github.com/ImranR98/Obtainium) using `https://github.com/WonderLost657/yakusoku`.
+
+Optionally, you can also track releases via [Obtainium](https://github.com/ImranR98/Obtainium) using this repository URL.
 
 ## Building from Source
 
@@ -73,11 +74,11 @@ To sign local release builds, add `YAKUSOKU_KEYSTORE_PATH`, `YAKUSOKU_KEYSTORE_P
 
 ## Disclaimer
 
-Yakusoku does not host, bundle, or provide any anime, manga, or media content. Users are solely responsible for any third-party extensions or local files they choose to use with the app.
+Yakusoku does not host, bundle, or provide any anime, manga, or media content, and it does not include offline downloads. Users are solely responsible for any third-party extensions or local files they choose to use with the app.
 
 ## Credits
 
-Built on the foundation of **[Aniyomi](https://github.com/aniyomiapp/aniyomi)** and its developers, along with **[Mihon](https://github.com/mihonapp/mihon)** and Tachiyomi.
+Yakusoku is an independent hobby project built on the open-source foundation of **[Aniyomi](https://github.com/aniyomiapp/aniyomi)**. It also builds on the work of **[Mihon](https://github.com/mihonapp/mihon)** and **Tachiyomi**. Our thanks to the upstream developers and contributors whose work—distributed under the [Apache License 2.0](LICENSE)—made this project possible.
 
 ## License
 
