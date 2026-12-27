@@ -799,6 +799,134 @@ class TasteRankDomainTest {
     }
 
     @Test
+    fun `creator and studio affinity boosts matched studio and triggers explanation`() {
+        val profile = profileWithFeatures(
+            features = listOf(fp("genre.action", TaxonomyDimension.GENRE, 0.80f, 0.85f)),
+            explicit = ExplicitTastePreferences(favoriteAnimeKeys = setOf("anilist:1")),
+        )
+        val fav = candidate(
+            "anilist:1",
+            "Fav Show",
+            features = listOf("genre.action" to 0.9f),
+            studios = listOf("MAPPA"),
+            isFavorite = true,
+            isInLibrary = true,
+            isCompleted = true,
+        )
+        val matchedStudio = candidate(
+            "anilist:2",
+            "MAPPA Discovery",
+            features = listOf("genre.action" to 0.9f),
+            studios = listOf("mappa"),
+            score = 0.80f,
+        )
+        val otherStudio = candidate(
+            "anilist:3",
+            "Other Studio Discovery",
+            features = listOf("genre.action" to 0.9f),
+            studios = listOf("Generic Studio"),
+            score = 0.80f,
+        )
+        val res = engine.rank(listOf(fav, otherStudio, matchedStudio), profile, TasteRankRequest(limit = 5))
+        assertEquals("anilist:2", res.ranked.first().candidate.content.canonicalAnimeKey)
+        assertTrue(res.ranked[0].breakdown.statisticalScore > res.ranked[1].breakdown.statisticalScore)
+        assertTrue(res.ranked[0].breakdown.positiveMatches.any { it.equals("mappa", ignoreCase = true) })
+        assertEquals("studio_affinity", res.ranked[0].explanation.primaryReasonTag)
+        assertEquals("From a creator or studio you've enjoyed.", res.ranked[0].explanation.summary)
+        assertFalse(res.ranked[0].explanation.summary.contains("Cinematic Noir", ignoreCase = true))
+
+        // Generic/blank studio names are ignored
+        assertEquals(null, TasteRankStatisticalScorer.normalizeStudioName("   "))
+        assertEquals(null, TasteRankStatisticalScorer.normalizeStudioName("unknown"))
+        assertEquals(null, TasteRankStatisticalScorer.normalizeStudioName("Studio"))
+    }
+
+    @Test
+    fun `recentShownCounts escalates impression fatigue penalty smoothly`() {
+        val profile = profileWithFeatures(
+            features = listOf(fp("genre.action", TaxonomyDimension.GENRE, 0.85f, 0.90f)),
+        )
+        val c = candidate("anilist:1", "Action One", features = listOf("genre.action" to 0.9f), score = 0.80f)
+        val scorer = TasteRankStatisticalScorer()
+        val s0 = scorer.score(c, profile, TasteRankRequest(), emptyMap(), emptySet()).statisticalScore
+        val s1 = scorer.score(
+            c,
+            profile,
+            TasteRankRequest(),
+            emptyMap(),
+            emptySet(),
+            recentShownCounts = mapOf("anilist:1" to 1),
+        ).statisticalScore
+        val s2 = scorer.score(
+            c,
+            profile,
+            TasteRankRequest(),
+            emptyMap(),
+            emptySet(),
+            recentShownCounts = mapOf("anilist:1" to 2),
+        ).statisticalScore
+        val s4 = scorer.score(
+            c,
+            profile,
+            TasteRankRequest(),
+            emptyMap(),
+            emptySet(),
+            recentShownCounts = mapOf("anilist:1" to 4),
+        ).statisticalScore
+        val s9 = scorer.score(
+            c,
+            profile,
+            TasteRankRequest(),
+            emptyMap(),
+            emptySet(),
+            recentShownCounts = mapOf("anilist:1" to 9),
+        ).statisticalScore
+
+        assertEquals(0.04f, s0 - s1, 1e-4f)
+        assertEquals(0.09f, s0 - s2, 1e-4f)
+        assertEquals(0.18f, s0 - s4, 1e-4f)
+        assertEquals(s4, s9, 1e-4f)
+    }
+
+    @Test
+    fun `mmr reranking damps repeated primary studio for varied top picks`() {
+        val profile = profileWithFeatures(
+            features = listOf(fp("genre.action", TaxonomyDimension.GENRE, 0.85f, 0.90f)),
+        )
+        val m1 = candidate(
+            "anilist:1",
+            "Alpha",
+            features = listOf("genre.action" to 0.9f),
+            studios = listOf("MAPPA"),
+            score = 0.82f,
+        )
+        val m2 = candidate(
+            "anilist:2",
+            "Beta",
+            features = listOf("genre.action" to 0.9f),
+            studios = listOf("MAPPA"),
+            score = 0.81f,
+        )
+        val m3 = candidate(
+            "anilist:3",
+            "Gamma",
+            features = listOf("genre.action" to 0.9f),
+            studios = listOf("MAPPA"),
+            score = 0.80f,
+        )
+        val alt = candidate(
+            "anilist:4",
+            "Delta",
+            features = listOf("genre.action" to 0.9f),
+            studios = listOf("Wit Studio"),
+            score = 0.78f,
+        )
+        val res = engine.rank(listOf(m1, m2, m3, alt), profile, TasteRankRequest(limit = 3))
+        assertEquals("anilist:1", res.ranked[0].candidate.content.canonicalAnimeKey)
+        assertEquals("anilist:4", res.ranked[1].candidate.content.canonicalAnimeKey)
+    }
+
+    @Test
     fun `deep mlp artifact round-trips checksum and rejects tampering`() {
         val dim = TasteRankFeatureSchemaV1.FEATURE_DIM
         val dims = DeepResidualMlpRankerModel.DEFAULT_HIDDEN_DIMS
@@ -1454,6 +1582,7 @@ class TasteRankDomainTest {
         title: String,
         features: List<Pair<String, Float>> = emptyList(),
         genres: List<String> = emptyList(),
+        studios: List<String> = emptyList(),
         score: Float = 0.80f,
         year: Int = 2025,
         format: String = "TV",
@@ -1519,6 +1648,7 @@ class TasteRankDomainTest {
                 format = format,
                 year = year,
                 genres = genres,
+                studios = studios,
                 communityScoreNormalized = score,
                 seasonOrdinal = seasonOrdinal,
                 adaptationTypeHint = adaptation,

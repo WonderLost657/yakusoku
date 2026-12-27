@@ -6,11 +6,13 @@ import tachiyomi.domain.contentsense.service.SemanticFeatureExtractor
 import tachiyomi.domain.contentsense.service.readingCandidate
 import tachiyomi.domain.entries.manga.model.Manga
 import tachiyomi.domain.tastefusion.model.TasteFusionProfile
+import tachiyomi.domain.tasterank.ml.SerializedModelArtifact
 import tachiyomi.domain.tasterank.model.CandidateContentRepresentation
 import tachiyomi.domain.tasterank.model.CandidateLanguageMetadata
 import tachiyomi.domain.tasterank.model.CandidateWatchStatus
 import tachiyomi.domain.tasterank.model.DeduplicatedFeatureSignal
 import tachiyomi.domain.tasterank.model.TasteRankCandidateInput
+import tachiyomi.domain.tasterank.model.TasteRankEngineMode
 import tachiyomi.domain.tasterank.model.TasteRankRequest
 import tachiyomi.domain.tasterank.model.TasteRankResult
 
@@ -105,7 +107,7 @@ internal fun ReadingCatalogCandidate.input(features: ReadingFeatures): TasteRank
         communityScoreNormalized = averageScore?.let { (it / 100f).coerceIn(0f, 1f) },
         languageMetadata = CandidateLanguageMetadata(),
         deduplicatedFeatures = features.signals,
-        franchiseRoot = candidateId,
+        franchiseRoot = normalizeMangaFranchiseRoot(title, candidateId),
         rawObservations = features.raw,
         sparseL2Vector = features.vector,
     )
@@ -118,11 +120,37 @@ internal fun ReadingCatalogCandidate.input(features: ReadingFeatures): TasteRank
     )
 }
 
+internal fun normalizeMangaFranchiseRoot(title: String, fallbackId: String): String {
+    var normalized = title.trim().lowercase()
+    if (normalized.isBlank()) return fallbackId
+    var prev: String
+    do {
+        prev = normalized
+        val candidate = normalized
+            .replace(Regex("""\s*[:\-–—]\s*re\b.*$"""), "")
+            .replace(Regex("""\s+\bpart\s+\d+\b.*$"""), "")
+            .replace(Regex("""\s+\bseason\s+\d+\b.*$"""), "")
+            .replace(Regex("""\s+\bs\d+\b.*$"""), "")
+            .replace(Regex("""\s+\b\d+(st|nd|rd|th)(\s+season)?\b.*$"""), "")
+            .replace(Regex("""\s+\b(ii|iii|iv|v|vi|vii|viii|ix|x)\s*$"""), "")
+            .replace(Regex("""\s+\d+\s*$"""), "")
+            .replace(Regex("""\s*[:\-–—]\s*$"""), "")
+            .trim()
+        if (candidate.isNotBlank()) normalized = candidate
+    } while (normalized != prev)
+    val slug = normalized
+        .replace(Regex("""[^\p{L}\p{N}]+"""), " ")
+        .trim()
+    return slug.ifBlank { fallbackId }
+}
+
 fun TasteRankEngine.rankReadingCatalog(
     candidates: List<ReadingCatalogCandidate>,
     profile: TasteFusionProfile,
     limit: Int = 20,
     nowUtcMs: Long = System.currentTimeMillis(),
+    engineMode: TasteRankEngineMode = TasteRankEngineMode.TASTERANK_STATISTICAL,
+    modelArtifact: SerializedModelArtifact? = null,
 ): TasteRankResult {
     if (candidates.isEmpty() || limit <= 0) {
         return rank(emptyList(), profile, TasteRankRequest(limit = 0))
@@ -147,6 +175,8 @@ fun TasteRankEngine.rankReadingCatalog(
         request = TasteRankRequest(
             limit = limit,
         ),
+        engineMode = engineMode,
+        modelArtifact = modelArtifact,
     )
 }
 

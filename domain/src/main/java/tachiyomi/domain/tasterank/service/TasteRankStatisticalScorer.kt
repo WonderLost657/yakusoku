@@ -55,6 +55,8 @@ class TasteRankStatisticalScorer(
         positiveProfileL2: Map<String, Float>,
         libraryFranchiseRoots: Set<String>,
         recentShownKeys: Set<String> = emptySet(),
+        recentShownCounts: Map<String, Int> = emptyMap(),
+        studioAffinities: Map<String, Float> = emptyMap(),
     ): TasteRankScoreBreakdown {
         val content = candidate.content
         val eligibility = evaluateEligibility(candidate, profile, request, libraryFranchiseRoots)
@@ -273,18 +275,27 @@ class TasteRankStatisticalScorer(
             0.50f
         }
 
-        // 8. Novelty & context bonuses
+        // 8. Novelty, creator/studio affinity & context bonuses
         val knownCov = if (knownCount + unknownCount > 0) knownCount.toFloat() / (knownCount + unknownCount) else 0f
         val noveltyScore = computeNovelty(features, profile, knownCov)
+        val (studioBonus, matchedStudioName) = computeStudioAffinity(content.studios, studioAffinities)
+        if (studioBonus >= STUDIO_MATCH_EXPLANATION_THRESHOLD && matchedStudioName != null) {
+            posMatches.add(matchedStudioName to studioBonus)
+        }
         val contextBonus = computeContextBonus(candidate, profile, request, libraryFranchiseRoots)
-        val repetitionPenalty = if (content.canonicalAnimeKey in recentShownKeys) 0.05f else 0f
+        val shownCount = recentShownCounts[content.canonicalAnimeKey]
+            ?: if (content.canonicalAnimeKey in recentShownKeys) 1 else 0
+        val repetitionPenalty = computeRepetitionPenalty(shownCount)
 
         val hasExplicitSignals = explicit.preferredFeatureIds.isNotEmpty() ||
             explicit.dislikedFeatureIds.isNotEmpty() ||
             explicit.favoriteAnimeKeys.isNotEmpty() ||
             explicit.explicitAnimeRatings.isNotEmpty()
 
-        val isColdStartProfile = profile.isColdStart && profile.featurePreferences.isEmpty() && !hasExplicitSignals
+        val isColdStartProfile = profile.isColdStart &&
+            profile.featurePreferences.isEmpty() &&
+            !hasExplicitSignals &&
+            studioAffinities.isEmpty()
 
         val statisticalScore = if (isColdStartProfile) {
             // Conservative cold-start: community quality + freshness + explicit/seed similarity + language
@@ -297,7 +308,9 @@ class TasteRankStatisticalScorer(
                     langNorm +
                     0.15f *
                     candidate.seedSimilarityScore +
-                    contextBonus
+                    contextBonus +
+                    studioBonus -
+                    repetitionPenalty
                 )
                 .coerceIn(0f, 1f)
         } else {
@@ -326,7 +339,8 @@ class TasteRankStatisticalScorer(
                     langNorm +
                     priorWeight *
                     priorBlend +
-                    contextBonus -
+                    contextBonus +
+                    studioBonus -
                     repetitionPenalty
                 ).coerceIn(0f, 1f)
         }
@@ -658,7 +672,99 @@ class TasteRankStatisticalScorer(
         return if (denom > 1e-8) (dot / denom).coerceIn(0.0, 1.0) else 0.0
     }
 
+    private fun computeStudioAffinity(
+        studios: List<String>,
+        studioAffinities: Map<String, Float>,
+    ): Pair<Float, String?> {
+        if (studios.isEmpty() || studioAffinities.isEmpty()) return 0f to null
+        var sum = 0f
+        var count = 0
+        var bestMatchName: String? = null
+        var bestMatchScore = 0f
+        for (raw in studios) {
+            val key = normalizeStudioName(raw) ?: continue
+            val affinity = studioAffinities[key] ?: continue
+            sum += affinity
+            count++
+            if (affinity > bestMatchScore) {
+                bestMatchScore = affinity
+                bestMatchName = raw.trim()
+            }
+        }
+        if (count == 0) return 0f to null
+        val bounded = (sum / count).coerceIn(MIN_STUDIO_AFFINITY_BONUS, MAX_STUDIO_AFFINITY_BONUS)
+        return bounded to bestMatchName
+    }
+
+    private fun computeRepetitionPenalty(shownCount: Int): Float = when {
+        shownCount <= 0 -> 0f
+        shownCount == 1 -> 0.04f
+        shownCount == 2 -> 0.09f
+        shownCount == 3 -> 0.14f
+        else -> 0.18f
+    }
+
     companion object {
         const val FEATURE_SHRINKAGE_PRIOR: Double = 0.60
+        const val MIN_STUDIO_AFFINITY_BONUS: Float = -0.08f
+        const val MAX_STUDIO_AFFINITY_BONUS: Float = 0.10f
+        const val STUDIO_MATCH_EXPLANATION_THRESHOLD: Float = 0.04f
+
+        private val GENERIC_STUDIO_NAMES = setOf(
+            "unknown",
+            "none",
+            "n/a",
+            "various",
+            "tba",
+            "studio",
+            "anonymous",
+            "other",
+        )
+
+        fun normalizeStudioName(raw: String): String? {
+            val norm = raw.trim().lowercase()
+            if (norm.length < 2 || norm in GENERIC_STUDIO_NAMES) return null
+            return norm
+        }
+
+        fun buildStudioAffinities(
+            candidates: List<TasteRankCandidateInput>,
+            profile: TasteFusionProfile,
+            extra: Map<String, Float> = emptyMap(),
+        ): Map<String, Float> {
+            val totals = HashMap<String, Float>()
+            for ((k, v) in extra) {
+                val norm = normalizeStudioName(k) ?: continue
+                totals[norm] = (totals[norm] ?: 0f) + v
+            }
+            val explicit = profile.explicitPreferences
+            for (cand in candidates) {
+                val studios = cand.content.studios
+                if (studios.isEmpty()) continue
+                val key = cand.content.canonicalAnimeKey
+                val animePref = profile.animePreferences[key]
+                val explicitRating = explicit.explicitAnimeRatings[key] ?: cand.userRatingNormalized?.toDouble()
+                val reaction = explicit.explicitAnimeReactions[key]
+                val isPositive = cand.isFavorite ||
+                    key in explicit.favoriteAnimeKeys ||
+                    reaction == "LIKE" ||
+                    (explicitRating != null && explicitRating >= 0.75) ||
+                    (animePref != null && animePref.affinity >= 0.35f && animePref.confidence >= 0.30f)
+                val isNegative = key in explicit.notInterestedAnimeKeys ||
+                    reaction == "DISLIKE" ||
+                    (explicitRating != null && explicitRating <= 0.40) ||
+                    (animePref != null && animePref.affinity <= -0.35f && animePref.confidence >= 0.30f)
+                val delta = when {
+                    isPositive && !isNegative -> 0.05f
+                    isNegative && !isPositive -> -0.04f
+                    else -> continue
+                }
+                for (studio in studios) {
+                    val norm = normalizeStudioName(studio) ?: continue
+                    totals[norm] = (totals[norm] ?: 0f) + delta
+                }
+            }
+            return totals.mapValues { (_, v) -> v.coerceIn(MIN_STUDIO_AFFINITY_BONUS, MAX_STUDIO_AFFINITY_BONUS) }
+        }
     }
 }

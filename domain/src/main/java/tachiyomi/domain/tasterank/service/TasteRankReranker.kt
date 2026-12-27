@@ -40,6 +40,8 @@ class TasteRankReranker {
         val similarities = DoubleArray(candidatePool.size)
         val selected = mutableListOf<RerankedCandidate>()
         val franchiseCounts = HashMap<String, Int>()
+        val studioCounts = HashMap<String, Int>()
+        val genreCounts = HashMap<String, Int>()
         val deferredForFranchise = mutableListOf<Pair<TasteRankCandidateInput, TasteRankScoreBreakdown>>()
 
         val hasRelevantItems = candidatePool.any { it.second.finalScore >= request.minRelevanceFloor }
@@ -64,13 +66,31 @@ class TasteRankReranker {
                     similarities[index] = maxOf(similarities[index], pairSimilarity(cand, selected.last().candidate))
                 }
                 val maxSim = similarities[index]
+                val studioKey = primaryStudioKey(cand)
+                val studioDamping = if (studioKey != null) {
+                    min((studioCounts[studioKey] ?: 0) * SAME_STUDIO_PENALTY, MAX_SAME_STUDIO_PENALTY)
+                } else {
+                    0.0
+                }
+                val genreKey = primaryGenreKey(cand)
+                val genreDamping = if (genreKey != null) {
+                    min((genreCounts[genreKey] ?: 0) * SAME_GENRE_PENALTY, MAX_SAME_GENRE_PENALTY)
+                } else {
+                    0.0
+                }
                 val noveltyBoost = if (bd.finalScore >= request.minRelevanceFloor) {
                     0.05 * bd.noveltyScore
                 } else {
                     0.0
                 }
 
-                val mmr = lambda * (bd.finalScore + noveltyBoost) - (1.0 - lambda) * maxSim - belowFloorPenalty
+                val mmr = lambda *
+                    (bd.finalScore + noveltyBoost) -
+                    (1.0 - lambda) *
+                    maxSim -
+                    studioDamping -
+                    genreDamping -
+                    belowFloorPenalty
                 if (mmr > bestMmr + 1e-9 ||
                     (
                         kotlin.math.abs(mmr - bestMmr) <= 1e-9 &&
@@ -80,7 +100,7 @@ class TasteRankReranker {
                 ) {
                     bestMmr = mmr
                     bestIdx = i
-                    bestAdj = (noveltyBoost - (1.0 - lambda) * maxSim).toFloat()
+                    bestAdj = (noveltyBoost - (1.0 - lambda) * maxSim - studioDamping - genreDamping).toFloat()
                 }
             }
 
@@ -93,6 +113,8 @@ class TasteRankReranker {
             val (chosenCand, chosenBd) = candidatePool[remaining.removeAt(bestIdx)]
             val root = chosenCand.content.franchiseRoot
             franchiseCounts[root] = (franchiseCounts[root] ?: 0) + 1
+            primaryStudioKey(chosenCand)?.let { studioCounts[it] = (studioCounts[it] ?: 0) + 1 }
+            primaryGenreKey(chosenCand)?.let { genreCounts[it] = (genreCounts[it] ?: 0) + 1 }
             selected.add(
                 RerankedCandidate(
                     candidate = chosenCand,
@@ -141,7 +163,17 @@ class TasteRankReranker {
         return a.content.title < b.content.title
     }
 
+    private fun primaryStudioKey(candidate: TasteRankCandidateInput): String? =
+        candidate.content.studios.firstOrNull()?.trim()?.lowercase()?.takeIf { it.isNotBlank() }
+
+    private fun primaryGenreKey(candidate: TasteRankCandidateInput): String? =
+        candidate.content.genres.firstOrNull()?.trim()?.lowercase()?.takeIf { it.isNotBlank() }
+
     companion object {
         const val MAX_MMR_WINDOW: Int = 120
+        const val SAME_STUDIO_PENALTY: Double = 0.04
+        const val MAX_SAME_STUDIO_PENALTY: Double = 0.12
+        const val SAME_GENRE_PENALTY: Double = 0.02
+        const val MAX_SAME_GENRE_PENALTY: Double = 0.06
     }
 }

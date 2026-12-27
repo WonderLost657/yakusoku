@@ -10,6 +10,7 @@ import tachiyomi.domain.tastefusion.model.ExplicitTastePreferences
 import tachiyomi.domain.tastefusion.model.PreferenceStatus
 import tachiyomi.domain.tastefusion.model.RejectedInferenceWatermark
 import tachiyomi.domain.tastefusion.model.TasteFusionProfile
+import kotlin.math.min
 
 enum class TasteScope { ANIME, MANGA, SHARED, MANGA_REJECTION }
 
@@ -20,6 +21,8 @@ fun transferable(id: String) = ContentTaxonomyRegistry.getById(id)?.let {
             TaxonomyDimension.NARRATIVE_THEME,
             TaxonomyDimension.SETTING,
             TaxonomyDimension.TONE_MOOD,
+            TaxonomyDimension.STORYTELLING,
+            TaxonomyDimension.CHARACTER_TRAIT,
         )
 } == true
 
@@ -51,7 +54,7 @@ fun readingProfile(
 fun TasteFusionProfile.withTransfer(
     source: TasteFusionProfile,
     shared: Map<String, String>,
-    weight: Float = 0.25f,
+    weight: Float = 0.35f,
 ): MediaTaste {
     val direct = explicitPreferences
     fun available(id: String) = transferable(id) && direct.polarityForFeature(id) == null
@@ -61,14 +64,16 @@ fun TasteFusionProfile.withTransfer(
         dislikedFeatureIds = direct.dislikedFeatureIds + common.filterValues { it == "DISLIKED" }.keys,
         hardExcludedFeatureIds = direct.hardExcludedFeatureIds + common.filterValues { it == "HARD_EXCLUDED" }.keys,
     )
-    val prior = source.featurePreferences.filter { (id, pref) ->
+    fun sourceUsable(id: String, pref: tachiyomi.domain.tastefusion.model.FeaturePreference) =
         available(id) &&
             id !in common &&
-            id !in featurePreferences &&
             id !in direct.rejectedInferredFeatures &&
             id !in source.explicitPreferences.hardExcludedFeatureIds &&
             pref.status !in setOf(PreferenceStatus.CONFLICTED, PreferenceStatus.UNKNOWN) &&
             (pref.status == PreferenceStatus.EXPLICIT || pref.confidence >= 0.2f)
+
+    val prior = source.featurePreferences.filter { (id, pref) ->
+        id !in featurePreferences && sourceUsable(id, pref)
     }.mapValues { (_, pref) ->
         pref.copy(
             confidence = pref.confidence * weight,
@@ -79,9 +84,31 @@ fun TasteFusionProfile.withTransfer(
             explicitPolarity = null,
         )
     }
+    val reinforced = featurePreferences.mapValues { (id, targetPref) ->
+        val srcPref = source.featurePreferences[id] ?: return@mapValues targetPref
+        if (!sourceUsable(id, srcPref) ||
+            targetPref.explicitPolarity != null ||
+            targetPref.status in setOf(
+                PreferenceStatus.CONFLICTED,
+                PreferenceStatus.UNKNOWN,
+                PreferenceStatus.EXPLICIT,
+            )
+        ) {
+            return@mapValues targetPref
+        }
+        val sameSign = (targetPref.affinity > 0f && srcPref.affinity > 0f) ||
+            (targetPref.affinity < 0f && srcPref.affinity < 0f)
+        if (!sameSign) return@mapValues targetPref
+        val boostedConf = min(0.98f, targetPref.confidence + 0.12f * srcPref.confidence)
+        val boostedLongConf = min(0.98f, targetPref.longTermConfidence + 0.12f * srcPref.longTermConfidence)
+        targetPref.copy(
+            confidence = boostedConf,
+            longTermConfidence = boostedLongConf,
+        )
+    }
     return MediaTaste(
         copy(
-            featurePreferences = featurePreferences.minus(common.keys) + prior,
+            featurePreferences = reinforced.minus(common.keys) + prior,
             explicitPreferences = explicit,
         ),
         prior.keys,

@@ -30,6 +30,7 @@ data class TasteRankCacheKey(
     val diversityLambda: Float,
     val ytieRecordingEnabled: Boolean,
     val invalidationEpoch: Long,
+    val recentShownCountsHash: Int = 0,
 )
 
 data class CachedTasteRankOutput(

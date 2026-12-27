@@ -65,6 +65,7 @@ import eu.kanade.presentation.theme.LocalFloatingPillPadding
 import eu.kanade.presentation.theme.cinematicMotionEnabled
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.data.reading.ReadingStore
+import eu.kanade.tachiyomi.data.tasterank.TasteRankCoordinator
 import eu.kanade.tachiyomi.metadata.anilist.AnilistMedia
 import eu.kanade.tachiyomi.metadata.anilist.AnilistRateLimitException
 import eu.kanade.tachiyomi.ui.discovery.CinematicCategoryTabsRow
@@ -86,6 +87,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import mihon.core.designsystem.utils.recommendedContentMaxWidth
 import tachiyomi.domain.entries.manga.interactor.GetLibraryManga
+import tachiyomi.domain.tasterank.ml.ArtifactValidationResult
+import tachiyomi.domain.tasterank.ml.ModelArtifactValidator
+import tachiyomi.domain.tasterank.model.TasteRankEngineMode
 import tachiyomi.domain.tasterank.service.TasteRankEngine
 import tachiyomi.domain.tasterank.service.rankReadingCatalog
 import tachiyomi.presentation.core.components.material.PullRefresh
@@ -331,6 +335,9 @@ internal class MangaExploreModel(
     private val sourcePreferencesProvider: () -> SourcePreferences? = {
         runCatching { Injekt.get<SourcePreferences>() }.getOrNull()
     },
+    private val tasteRankCoordinatorProvider: () -> TasteRankCoordinator? = {
+        runCatching { Injekt.get<TasteRankCoordinator>() }.getOrNull()
+    },
 ) : ScreenModel {
     var filter by mutableStateOf<CatalogueFilter?>(null)
         private set
@@ -484,9 +491,20 @@ internal class MangaExploreModel(
                                 work.id.toString() !in ids &&
                                     work.allTitles().none { CanonicalMangaMatcher.normalizeTitle(it) in titles }
                             }
+                            val artifact = tasteRankCoordinatorProvider()?.activeModelArtifact()
+                            val validArtifact = artifact?.takeIf {
+                                ModelArtifactValidator.validate(it, requireProductionGate = true) is
+                                    ArtifactValidationResult.Valid
+                            }
                             val result = TasteRankEngine().rankReadingCatalog(
-                                eligible.map { it.toReadingCatalogCandidate() },
-                                profile,
+                                candidates = eligible.map { it.toReadingCatalogCandidate() },
+                                profile = profile,
+                                engineMode = if (validArtifact != null) {
+                                    TasteRankEngineMode.TASTERANK_LEARNED
+                                } else {
+                                    TasteRankEngineMode.TASTERANK_STATISTICAL
+                                },
+                                modelArtifact = validArtifact,
                             )
                             result.ranked.mapNotNull { row ->
                                 val content = row.candidate.content

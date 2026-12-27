@@ -25,7 +25,10 @@ import tachiyomi.data.handlers.anime.AnimeDatabaseHandler
 import tachiyomi.domain.behavioursense.model.ReadingKind
 import tachiyomi.domain.behavioursense.model.ReadingObservation
 import tachiyomi.domain.behavioursense.model.readingKey
+import tachiyomi.domain.contentsense.model.ContentLevel
 import tachiyomi.domain.contentsense.model.ContentTaxonomyRegistry
+import tachiyomi.domain.contentsense.service.SemanticFeatureExtractor
+import tachiyomi.domain.contentsense.service.workFeatures
 import tachiyomi.domain.entries.manga.model.Manga
 import tachiyomi.domain.tastefusion.model.TasteFusionProfile
 import tachiyomi.domain.tastefusion.repository.TasteFusionRepository
@@ -75,7 +78,76 @@ class ReadingStore(
 
     fun recordWork(manga: Manga, kind: ReadingKind, visit: String = java.util.UUID.randomUUID().toString()) {
         val time = System.currentTimeMillis()
-        record { ReadingObservation(manga.readingKey(), manga.source, visit, kind, time) }
+        record {
+            ReadingObservation(
+                work = manga.readingKey(),
+                source = manga.source,
+                session = visit,
+                kind = kind,
+                time = time,
+                features = manga.workFeatures().map { it.featureId },
+            )
+        }
+    }
+
+    fun recordCatalogueWork(
+        anilistId: Int,
+        title: String,
+        genres: List<String>,
+        tags: List<String> = emptyList(),
+        format: String? = null,
+        kind: ReadingKind,
+        visit: String = java.util.UUID.randomUUID().toString(),
+    ) {
+        if (anilistId <= 0 || !active()) return
+        val time = System.currentTimeMillis()
+        record {
+            val extractor = SemanticFeatureExtractor()
+            val rawFeatures = buildList {
+                if (genres.isNotEmpty()) {
+                    addAll(
+                        extractor.extractFromStructuredGenres(
+                            genres = genres,
+                            sourceId = "anilist_manga_genres",
+                            level = ContentLevel.MANGA,
+                            refreshedAtUtcMs = time,
+                        ),
+                    )
+                }
+                if (tags.isNotEmpty()) {
+                    addAll(
+                        extractor.extractFromStructuredGenres(
+                            genres = tags.take(12),
+                            sourceId = "anilist_manga_tags",
+                            level = ContentLevel.MANGA,
+                            refreshedAtUtcMs = time,
+                        ),
+                    )
+                }
+                if (!format.isNullOrBlank()) {
+                    addAll(
+                        extractor.extractFromStructuredGenres(
+                            genres = listOf(format),
+                            sourceId = "anilist_manga_format",
+                            level = ContentLevel.MANGA,
+                            refreshedAtUtcMs = time,
+                        ),
+                    )
+                }
+            }
+            val features = rawFeatures
+                .filterNot { it.isSpoilerSensitive }
+                .map { it.featureId }
+                .distinct()
+            ReadingObservation(
+                work = "anilist_manga:$anilistId",
+                source = 0L,
+                session = visit,
+                kind = kind,
+                time = time,
+                features = features,
+            )
+        }
     }
 
     fun record(build: () -> ReadingObservation) {
@@ -90,7 +162,7 @@ class ReadingStore(
                     db.await {
                         ytie_readingQueries.recordReading(event.key, event.time, event.work, Json.encodeToString(event))
                     }
-                    if (event.kind == ReadingKind.ENGAGED) changed()
+                    if (event.kind == ReadingKind.ENGAGED || event.kind == ReadingKind.LIBRARY_ADD) changed()
                 }
             }.onFailure { android.util.Log.w("YTIE", "Reading observation unavailable") }
         }

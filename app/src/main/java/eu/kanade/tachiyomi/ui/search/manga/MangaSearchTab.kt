@@ -65,6 +65,7 @@ import eu.kanade.presentation.theme.CinematicTextButton
 import eu.kanade.presentation.theme.CinematicTokens
 import eu.kanade.presentation.theme.cinematicMotionEnabled
 import eu.kanade.presentation.util.Screen
+import eu.kanade.tachiyomi.data.reading.ReadingStore
 import eu.kanade.tachiyomi.metadata.anilist.AnilistRateLimitException
 import eu.kanade.tachiyomi.ui.discovery.manga.CatalogueDetails
 import eu.kanade.tachiyomi.ui.discovery.manga.MangaCatalogRepository
@@ -91,6 +92,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import mihon.core.designsystem.utils.recommendedContentMaxWidth
 import tachiyomi.core.common.preference.PreferenceStore
+import tachiyomi.domain.behavioursense.model.ReadingKind
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 
@@ -179,6 +181,9 @@ internal class MangaSearchScreenModel(
     private val searchRanker: AnimeSearchRanker = AnimeSearchRanker(),
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     scope: CoroutineScope? = null,
+    private val readingStoreProvider: () -> ReadingStore? = {
+        runCatching { Injekt.get<ReadingStore>() }.getOrNull()
+    },
 ) : StateScreenModel<MangaSearchState>(
     MangaSearchState(query = initialQuery, isFilterSheetOpen = openFiltersOnStart),
 ) {
@@ -280,6 +285,14 @@ internal class MangaSearchScreenModel(
 
     fun openDetails(item: HomeMediaItem, navigator: Navigator) {
         val anilistId = item.anilistId ?: item.id.removePrefix("anilist_manga_").toIntOrNull() ?: return
+        readingStoreProvider()?.recordCatalogueWork(
+            anilistId = anilistId,
+            title = item.title,
+            genres = item.genres,
+            tags = emptyList(),
+            format = item.format,
+            kind = ReadingKind.SELECTION,
+        )
         navigator.push(CatalogueDetails(anilistId))
     }
 

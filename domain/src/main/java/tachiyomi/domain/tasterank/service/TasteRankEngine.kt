@@ -47,6 +47,8 @@ class TasteRankEngine(
         learnedRanker: TasteRankLearnedRanker? = null,
         recentShownKeys: Set<String> = emptySet(),
         requireProductionMlGate: Boolean = true,
+        recentShownCounts: Map<String, Int> = emptyMap(),
+        studioAffinities: Map<String, Float> = emptyMap(),
     ): TasteRankResult {
         if (candidates.isEmpty() || request.limit <= 0) {
             return TasteRankResult(
@@ -90,9 +92,14 @@ class TasteRankEngine(
         // 2. Multi-channel retrieval & canonical installment-preserving deduplication
         val retrieved = retriever.retrieve(candidates, profile, request)
 
-        // Build positive profile L2 vector & library franchise roots once per rank call
+        // Build positive profile L2 vector, library franchise roots & studio affinities once per rank call
         val positiveL2 = buildPositiveProfileL2(profile, request)
         val libraryFranchiseRoots = buildLibraryFranchiseRoots(candidates, profile)
+        val resolvedStudioAffinities = TasteRankStatisticalScorer.buildStudioAffinities(
+            candidates = candidates,
+            profile = profile,
+            extra = studioAffinities,
+        )
 
         // 3. Statistical scoring (+ optional bounded ML residual on eligible candidates)
         val scoredEligible =
@@ -108,6 +115,8 @@ class TasteRankEngine(
                 positiveProfileL2 = positiveL2,
                 libraryFranchiseRoots = libraryFranchiseRoots,
                 recentShownKeys = recentShownKeys,
+                recentShownCounts = recentShownCounts,
+                studioAffinities = resolvedStudioAffinities,
             )
             if (bd.eligibility != EligibilityDecision.ELIGIBLE) continue
 

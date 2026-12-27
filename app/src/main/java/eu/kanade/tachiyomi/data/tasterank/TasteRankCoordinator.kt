@@ -141,6 +141,7 @@ class TasteRankCoordinator(
         feedback: Collection<FeedbackRecord> = emptyList(),
         remoteModels: Collection<TasteSnapshot> = emptyList(),
         forceRefresh: Boolean = false,
+        recentShownCounts: Map<String, Int> = emptyMap(),
     ): CoordinatedRecommendationOutput = withContext(computeDispatcher) {
         if (candidates.isEmpty() && fallbackPool.isEmpty()) {
             return@withContext CoordinatedRecommendationOutput(
@@ -263,6 +264,7 @@ class TasteRankCoordinator(
                 diversityLambda = diversityLambda,
                 ytieRecordingEnabled = recordingEnabled,
                 invalidationEpoch = cache.currentEpoch(),
+                recentShownCountsHash = recentShownCounts.hashCode(),
             )
 
             if (!forceRefresh) {
@@ -331,6 +333,7 @@ class TasteRankCoordinator(
                 request = request,
                 engineMode = engineMode,
                 modelArtifact = optionalModelArtifact,
+                recentShownCounts = recentShownCounts,
             )
 
             val itemById = rawPool.associateBy { it.id }

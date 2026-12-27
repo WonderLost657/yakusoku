@@ -46,6 +46,8 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import eu.kanade.domain.base.BasePreferences
@@ -217,8 +219,28 @@ internal class CatalogueDetails(private val id: Int) : Screen() {
         val consent by remember { store.prefs.reading().changes() }.collectAsState(false)
         val trackerManager = remember { Injekt.get<TrackerManager>() }
         val hasLoggedInTrackers = remember(trackerManager) { trackerManager.loggedInTrackers().isNotEmpty() }
+        val lifecycleOwner = LocalLifecycleOwner.current
+        val detailsVisit = rememberSaveable(media.id) { java.util.UUID.randomUUID().toString() }
 
         LaunchedEffect(manager) { manager.start() }
+        LaunchedEffect(media.id, detailsVisit) {
+            kotlinx.coroutines.delay(1_500L)
+            if (navigator.lastItem == this@CatalogueDetails &&
+                lifecycleOwner.lifecycle.currentState == Lifecycle.State.RESUMED
+            ) {
+                store.recordCatalogueWork(
+                    anilistId = media.id,
+                    title = media.preferredTitle,
+                    genres = media.genres,
+                    tags = media.tags
+                        .filter { !it.isMediaSpoiler && !it.isGeneralSpoiler && !it.isAdult }
+                        .map { it.name },
+                    format = media.format,
+                    kind = tachiyomi.domain.behavioursense.model.ReadingKind.DETAILS,
+                    visit = detailsVisit,
+                )
+            }
+        }
 
         val manual = remember(media.id) { prefs.catalogueMangaSource(media.id) }
         var choice by remember(media.id) { mutableLongStateOf(manual.get()) }

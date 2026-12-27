@@ -78,6 +78,10 @@ class TasteRankExplainer {
 
         val pos = breakdown.positiveMatches
         val cond = breakdown.conditionalMatches
+        val matchedStudio = pos.firstOrNull { match ->
+            c.studios.any { it.trim().equals(match.trim(), ignoreCase = true) }
+        }
+        val nonStudioPos = if (matchedStudio != null) pos.filterNot { it == matchedStudio } else pos
 
         val (summary, tag) = when {
             isNextSeason ->
@@ -95,14 +99,20 @@ class TasteRankExplainer {
                 "Combines ${cond.first()}, matching a pattern in your history." to "conditional_combination"
             request.context == RecommendationContext.RECENT_INTERESTS &&
                 breakdown.recentAffinity >= 0.25f &&
-                pos.isNotEmpty() ->
-                "Aligns with your recent interest in ${pos.take(2).joinToString(" and ")}." to "recent_interest"
+                nonStudioPos.isNotEmpty() ->
+                "Aligns with your recent interest in ${nonStudioPos.take(2).joinToString(" and ")}." to
+                    "recent_interest"
             breakdown.characterCompatibility >= 0.25f ->
                 "Aligned with characters or traits you liked." to "character_affinity"
-            pos.size >= 2 ->
-                "Matches your interest in ${pos[0]} and ${pos[1]}." to "multi_feature_match"
-            pos.size == 1 ->
-                "Fits your preference for ${pos[0]}." to "single_feature_match"
+            matchedStudio != null && (matchedStudio == pos.firstOrNull() || nonStudioPos.size <= 1) ->
+                "From a creator or studio you've enjoyed." to "studio_affinity"
+            nonStudioPos.size >= 3 ->
+                "Strong alignment across ${nonStudioPos[0]}, ${nonStudioPos[1]}, and ${nonStudioPos[2]}." to
+                    "multi_feature_match"
+            nonStudioPos.size >= 2 ->
+                "Matches your interest in ${nonStudioPos[0]} and ${nonStudioPos[1]}." to "multi_feature_match"
+            nonStudioPos.size == 1 ->
+                "Fits your preference for ${nonStudioPos[0]}." to "single_feature_match"
             breakdown.semanticSimilarity >= 0.40f ->
                 "Shares narrative profile similarities with anime you enjoyed." to "semantic_similarity"
             breakdown.languageStatus == LanguageAvailabilityStatus.CONFIRMED_COMPATIBLE &&
