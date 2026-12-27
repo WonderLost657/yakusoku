@@ -91,6 +91,8 @@ import eu.kanade.tachiyomi.ui.entries.manga.MangaAdaptiveSourceSelector
 import eu.kanade.tachiyomi.ui.entries.manga.MangaMatchOutcome
 import eu.kanade.tachiyomi.ui.entries.manga.MangaScreen
 import eu.kanade.tachiyomi.ui.entries.manga.MangaSourceSearchQueries
+import eu.kanade.tachiyomi.ui.entries.manga.extractAuthorAndArtist
+import eu.kanade.tachiyomi.ui.entries.manga.toCanonicalIdentity
 import eu.kanade.tachiyomi.ui.entries.manga.track.MangaTrackInfoDialogHomeScreen
 import eu.kanade.tachiyomi.ui.reader.ReaderActivity
 import eu.kanade.tachiyomi.ui.setting.SettingsScreen
@@ -1213,33 +1215,57 @@ internal suspend fun matchCatalogueWorkOutcome(
         }
     }
 
+    val (targetAuthor, targetArtist) = media.extractAuthorAndArtist()
     val target = Manga.create().copy(
         title = media.preferredTitle,
-        author = media.staff.filter { it.role?.contains("Story", true) == true }.joinToString { it.name },
-        artist = media.staff.filter { it.role?.contains("Art", true) == true }.joinToString { it.name },
+        author = targetAuthor,
+        artist = targetArtist,
     )
+    val identity = media.toCanonicalIdentity()
+    val allAliases = media.allTitles()
     val queries = MangaSourceSearchQueries.build(
         primaryTitle = media.preferredTitle,
         englishTitle = media.englishTitle,
         romajiTitle = media.romajiTitle,
         synonyms = media.synonyms,
+        nativeTitle = media.nativeTitle,
     )
-    val outcome = MangaSourceSearchQueries.searchWithCascade(
+    var searchInterrupted = false
+    var outcome = MangaSourceSearchQueries.searchWithCascade(
         source = source,
         queries = queries,
         target = target,
-        verifiedAliases = media.allTitles(),
+        verifiedAliases = allAliases,
+        identity = identity,
+        onInterrupted = { searchInterrupted = true },
     )
+    var hydratedUrls: Set<String> = emptySet()
+    if (MangaSourceSearchQueries.shouldHydrateFallback(outcome, target, identity, searchInterrupted)) {
+        val (rescored, hydrated) = MangaSourceSearchQueries.hydrateTopCandidates(
+            source = source,
+            candidates = MangaSourceSearchQueries.fallbackCandidates(outcome),
+            target = target,
+            verifiedAliases = allAliases,
+            identity = identity,
+        )
+        outcome = rescored
+        hydratedUrls = hydrated
+    }
     if (outcome !is MangaMatchOutcome.Matched) {
         return CatalogueMatchResult.Unmatched(outcome)
     }
     val match = outcome.candidate
     val url = match.url.takeIf { it.isNotBlank() }
         ?: return CatalogueMatchResult.Unmatched(MangaMatchOutcome.NotFound(emptyList()))
-    val details = source.getMangaUpdate(match, emptyList(), fetchDetails = true, fetchChapters = false).manga
-    if (!CanonicalMangaMatcher.verifyDetailsCompatible(target, details, media.allTitles())) {
-        return CatalogueMatchResult.Unmatched(MangaMatchOutcome.NotFound(listOf(match)))
+    val details = if (url in hydratedUrls) {
+        match
+    } else {
+        source.getMangaUpdate(match, emptyList(), fetchDetails = true, fetchChapters = false).manga
     }
     if (details.url.isBlank()) details.url = url
+    if (details.title.isBlank()) details.title = match.title
+    if (!CanonicalMangaMatcher.verifyDetailsCompatible(target, details, allAliases, identity)) {
+        return CatalogueMatchResult.Unmatched(MangaMatchOutcome.NotFound(listOf(match)))
+    }
     return CatalogueMatchResult.Matched(details, usedBoundUrl = false)
 }

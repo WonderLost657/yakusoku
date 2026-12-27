@@ -286,4 +286,237 @@ class CanonicalMangaMatcherTest {
         assertEquals(listOf("q1"), asked)
         assertTrue(outcome is MangaMatchOutcome.NotFound)
     }
+
+    @Test
+    fun `last first comma format matches first last without splitting into single-word creators`() {
+        val target = Manga.create().copy(title = "Berserk", author = "Kentaro Miura")
+        val commaCandidate = candidate("/berserk", "Berserk", author = "Miura, Kentaro")
+        assertTrue(CanonicalMangaMatcher.creatorsCompatible(target, commaCandidate))
+        assertTrue(CanonicalMangaMatcher.verifyDetailsCompatible(target, commaCandidate))
+        assertEquals("/berserk", CanonicalMangaMatcher.matchProvider(target, listOf(commaCandidate))?.url)
+
+        // Must NOT split "Miura, Kentaro" into separate single-word creators.
+        val falseSurnameTarget = Manga.create().copy(title = "Berserk", author = "Miura, Kentaro")
+        assertFalse(
+            CanonicalMangaMatcher.creatorsCompatible(
+                falseSurnameTarget,
+                candidate("/wrong1", "Berserk", author = "Someone Kentaro"),
+            ),
+        )
+        assertFalse(
+            CanonicalMangaMatcher.creatorsCompatible(
+                falseSurnameTarget,
+                candidate("/wrong2", "Berserk", author = "Koji Miura"),
+            ),
+        )
+
+        // Multi-creator lists still split cleanly.
+        val deathNote = Manga.create().copy(title = "Death Note", author = "Tsugumi Ohba, Takeshi Obata")
+        assertTrue(
+            CanonicalMangaMatcher.creatorsCompatible(
+                deathNote,
+                candidate("/dn1", "Death Note", author = "Obata, Takeshi"),
+            ),
+        )
+        assertTrue(
+            CanonicalMangaMatcher.creatorsCompatible(
+                deathNote,
+                candidate("/dn2", "Death Note", author = "Tsugumi Ohba"),
+            ),
+        )
+
+        // Genuinely contradictory creators remain strictly rejected.
+        val onePiece = Manga.create().copy(title = "One Piece", author = "Eiichiro Oda")
+        assertFalse(
+            CanonicalMangaMatcher.creatorsCompatible(
+                onePiece,
+                candidate("/op-bad", "One Piece", author = "Masashi Kishimoto"),
+            ),
+        )
+    }
+
+    @Test
+    fun `creator role suffixes are stripped before comparison`() {
+        val target = Manga.create().copy(title = "Frieren", author = "Kanehito Yamada")
+        val variants = listOf(
+            "Kanehito Yamada (Story)",
+            "Yamada, Kanehito (Original Story)",
+            "Kanehito Yamada (Author)",
+            "Kanehito Yamada [Artist]",
+            "Kanehito Yamada (Story), Tsukasa Abe (Art)",
+        )
+        for (authorStr in variants) {
+            val cand = candidate("/frieren", "Frieren", author = authorStr)
+            assertTrue("Expected compatible for $authorStr", CanonicalMangaMatcher.creatorsCompatible(target, cand))
+            assertTrue(
+                "Expected verifyDetailsCompatible true for $authorStr",
+                CanonicalMangaMatcher.verifyDetailsCompatible(target, cand),
+            )
+        }
+    }
+
+    @Test
+    fun `NFKD diacritics and Japanese romanization variants match safely`() {
+        val tokyoTarget = Manga.create().copy(title = "Tōkyō Ghoul", author = "Sui Ishida")
+        assertEquals(
+            "/tg1",
+            CanonicalMangaMatcher.matchProvider(
+                tokyoTarget,
+                listOf(candidate("/tg1", "Toukyou Ghoul", author = "Sui Ishida")),
+            )?.url,
+        )
+        assertEquals(
+            "/tg2",
+            CanonicalMangaMatcher.matchProvider(
+                tokyoTarget,
+                listOf(candidate("/tg2", "Tokyo Ghoul", author = "Sui Ishida")),
+            )?.url,
+        )
+
+        val creatorTarget = Manga.create().copy(title = "Fire Force", author = "Atsushi Ōkubo")
+        assertTrue(
+            CanonicalMangaMatcher.creatorsCompatible(
+                creatorTarget,
+                candidate("/ff", "Fire Force", author = "Okubo, Atsushi"),
+            ),
+        )
+
+        // Short English words must not falsely fold ("yo" != "you", "or" != "our").
+        val shortTarget = Manga.create().copy(title = "Our")
+        assertNull(CanonicalMangaMatcher.matchProvider(shortTarget, listOf(candidate("/or", "Or"))))
+    }
+
+    @Test
+    fun `corroborated author, canonical title in description, and startYear auto-match`() {
+        val target = Manga.create().copy(
+            title = "Frieren: Beyond Journey's End",
+            author = "Kanehito Yamada",
+            artist = "Tsukasa Abe",
+        )
+        val identity = CanonicalMangaIdentity(
+            englishTitle = "Frieren: Beyond Journey's End",
+            romajiTitle = "Sousou no Frieren",
+            nativeTitle = "葬送のフリーレン",
+            synonyms = listOf("Frieren at the Funeral"),
+            startYear = 2020,
+        )
+        val renamedWithAltAndYear = SManga.create().apply {
+            url = "/series/renamed-elf"
+            title = "The Elf Mage's Journey"
+            author = "Yamada, Kanehito (Story)"
+            description = """
+                Alternative Titles: Sousou no Frieren / 葬送のフリーレン
+                Released: 2020
+                After a ten-year quest to defeat the Demon King...
+            """.trimIndent()
+        }
+        val outcomeWithYear = CanonicalMangaMatcher.matchProviderOutcome(
+            target = target,
+            candidates = listOf(renamedWithAltAndYear),
+            identity = identity,
+        )
+        assertTrue(outcomeWithYear is MangaMatchOutcome.Matched)
+        assertEquals("/series/renamed-elf", (outcomeWithYear as MangaMatchOutcome.Matched).candidate.url)
+        assertTrue(
+            CanonicalMangaMatcher.verifyDetailsCompatible(
+                target = target,
+                details = renamedWithAltAndYear,
+                identity = identity,
+            ),
+        )
+
+        // Extension omitting year still auto-matches on author + canonical title in description.
+        val renamedNoYear = SManga.create().apply {
+            url = "/series/renamed-no-year"
+            title = "The Elf Mage's Journey"
+            author = "Yamada, Kanehito"
+            description = "Native: 葬送のフリーレン\nAn elf mage walks the world."
+        }
+        assertTrue(
+            CanonicalMangaMatcher.matchProviderOutcome(
+                target = target,
+                candidates = listOf(renamedNoYear),
+                identity = identity,
+            ) is MangaMatchOutcome.Matched,
+        )
+
+        // Contradictory edition marker still rejected even when description lists canonical title.
+        val novelRenamed = renamedWithAltAndYear.copy().apply {
+            url = "/series/novel"
+            title = "The Elf Mage's Journey (Light Novel)"
+        }
+        assertNull(
+            CanonicalMangaMatcher.matchProvider(
+                target = target,
+                candidates = listOf(novelRenamed),
+                identity = identity,
+            ),
+        )
+        assertFalse(
+            CanonicalMangaMatcher.verifyDetailsCompatible(
+                target = target,
+                details = novelRenamed,
+                identity = identity,
+            ),
+        )
+    }
+
+    @Test
+    fun `startYear disambiguates same-title series and tolerates 1-year offset`() {
+        val target = Manga.create().copy(title = "Shadow Realm", author = "Akira Sato")
+        val identity = CanonicalMangaIdentity(startYear = 2022)
+        val oldSeries = SManga.create().apply {
+            url = "/old"
+            title = "Shadow Realm (2018)"
+            author = "Akira Sato"
+        }
+        val matchingSeries = SManga.create().apply {
+            url = "/new"
+            title = "Shadow Realm"
+            author = "Akira Sato"
+            description = "Published: 2022"
+        }
+        val disambiguated = CanonicalMangaMatcher.matchProviderOutcome(
+            target = target,
+            candidates = listOf(oldSeries, matchingSeries),
+            identity = identity,
+        )
+        assertTrue(disambiguated is MangaMatchOutcome.Matched)
+        assertEquals("/new", (disambiguated as MangaMatchOutcome.Matched).candidate.url)
+
+        // 1-year JP volume vs magazine serialization offset is tolerated.
+        val offsetOneYear = SManga.create().apply {
+            url = "/offset"
+            title = "Shadow Realm (2023)"
+            author = "Akira Sato"
+        }
+        assertEquals(
+            "/offset",
+            CanonicalMangaMatcher.matchProvider(
+                target = target,
+                candidates = listOf(offsetOneYear),
+                identity = identity,
+            )?.url,
+        )
+    }
+
+    @Test
+    fun `nativeTitle is appended as trailing fallback query when cap not filled`() {
+        val queries = MangaSourceSearchQueries.build(
+            primaryTitle = "Frieren",
+            romajiTitle = "Sousou no Frieren",
+            nativeTitle = "葬送のフリーレン",
+        )
+        assertEquals(listOf("Frieren", "Sousou no Frieren", "葬送のフリーレン"), queries)
+
+        val capped = MangaSourceSearchQueries.build(
+            primaryTitle = "Title One",
+            englishTitle = "Title Two",
+            romajiTitle = "Title Three",
+            synonyms = listOf("Title Four"),
+            nativeTitle = "葬送のフリーレン",
+        )
+        assertEquals(4, capped.size)
+        assertFalse(capped.contains("葬送のフリーレン"))
+    }
 }

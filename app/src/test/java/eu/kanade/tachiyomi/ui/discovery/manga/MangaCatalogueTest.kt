@@ -1,8 +1,10 @@
 package eu.kanade.tachiyomi.ui.discovery.manga
 
+import eu.kanade.tachiyomi.metadata.anilist.AnilistDateDto
 import eu.kanade.tachiyomi.metadata.anilist.AnilistMediaDto
 import eu.kanade.tachiyomi.metadata.anilist.AnilistMetadataService
 import eu.kanade.tachiyomi.metadata.anilist.AnilistRateLimitException
+import eu.kanade.tachiyomi.metadata.anilist.AnilistStaffCredit
 import eu.kanade.tachiyomi.metadata.anilist.AnilistTitleDto
 import eu.kanade.tachiyomi.metadata.anilist.toDomain
 import eu.kanade.tachiyomi.source.CatalogueSource
@@ -90,5 +92,82 @@ class MangaCatalogueTest {
         assertNull(matchCatalogueWork(work, source))
         assertEquals("/one", matchCatalogueWork(work, source)?.url)
         coVerify(exactly = 1) { source.getMangaUpdate(any(), any(), true, false) }
+    }
+
+    @Test fun hydratesSingleUnmatchedCandidateAndMatchesOnAuthorAltTitleAndYear() = runBlocking {
+        val richWork = work.copy(
+            preferredTitle = "Frieren: Beyond Journey's End",
+            englishTitle = "Frieren: Beyond Journey's End",
+            romajiTitle = "Sousou no Frieren",
+            nativeTitle = "葬送のフリーレン",
+            startDate = AnilistDateDto(year = 2020),
+            staff = listOf(
+                AnilistStaffCredit(id = 1, name = "Kanehito Yamada", role = "Original Creator"),
+            ),
+        )
+        val card = SManga.create().apply {
+            url = "/series/elf"
+            title = "Elf Mage Tale"
+        }
+        val hydrated = SManga.create().apply {
+            url = ""
+            title = ""
+            author = "Yamada, Kanehito (Story)"
+            description = "Alternative: Sousou no Frieren / 葬送のフリーレン\nYear: 2020"
+        }
+        val source = mockk<CatalogueSource>()
+        every { source.id } returns 12L
+        every { source.name } returns "ScanSrc"
+        every { source.getFilterList() } returns FilterList()
+        coEvery { source.getSearchManga(1, any(), any()) } returns MangasPage(listOf(card), false)
+        coEvery { source.getMangaUpdate(card, emptyList(), true, false) } returns SMangaUpdate(hydrated, emptyList())
+
+        val result = matchCatalogueWorkOutcome(richWork, source)
+        assertTrue(result is CatalogueMatchResult.Matched)
+        val matched = (result as CatalogueMatchResult.Matched).manga
+        assertEquals("/series/elf", matched.url)
+        assertEquals("Elf Mage Tale", matched.title)
+        coVerify(exactly = 1) { source.getMangaUpdate(card, emptyList(), true, false) }
+    }
+
+    @Test fun hydratedLastFirstAuthorPassesVerifyDetailsCompatible() = runBlocking {
+        val richWork = work.copy(
+            preferredTitle = "Berserk",
+            englishTitle = "Berserk",
+            staff = listOf(
+                AnilistStaffCredit(id = 2, name = "Kentaro Miura", role = "Original Story"),
+            ),
+        )
+        val card = SManga.create().apply {
+            url = "/series/berserk"
+            title = "Berserk"
+        }
+        val hydrated = SManga.create().apply {
+            url = "/series/berserk"
+            title = "Berserk"
+            author = "Miura, Kentaro"
+        }
+        val source = mockk<CatalogueSource>()
+        every { source.id } returns 13L
+        every { source.name } returns "ScanSrc"
+        every { source.getFilterList() } returns FilterList()
+        coEvery { source.getSearchManga(1, any(), any()) } returns MangasPage(listOf(card), false)
+        coEvery { source.getMangaUpdate(card, emptyList(), true, false) } returns SMangaUpdate(hydrated, emptyList())
+
+        val result = matchCatalogueWorkOutcome(richWork, source)
+        assertTrue(result is CatalogueMatchResult.Matched)
+        assertEquals("/series/berserk", (result as CatalogueMatchResult.Matched).manga.url)
+    }
+
+    @Test fun rateLimitedSearchDoesNotHydrateFallbackCandidates() = runBlocking {
+        val source = mockk<CatalogueSource>()
+        every { source.id } returns 14L
+        every { source.name } returns "LimitedSrc"
+        every { source.getFilterList() } returns FilterList()
+        coEvery { source.getSearchManga(1, any(), any()) } throws eu.kanade.tachiyomi.network.HttpException(429)
+
+        val result = matchCatalogueWorkOutcome(work, source)
+        assertTrue(result is CatalogueMatchResult.Unmatched)
+        coVerify(exactly = 0) { source.getMangaUpdate(any(), any(), true, false) }
     }
 }

@@ -980,4 +980,99 @@ class MangaAdaptiveSourceSelectionTest {
             assertEquals(1, reopenedState.chapters.size)
             reopened.onDispose()
         }
+
+    @Test
+    fun `single unmatched search candidate auto-selects after bounded details hydration`() =
+        runTest(testDispatcher) {
+            val srcOrig = fakeMangaHttpSource(811L, "Original Source")
+            val searchCard = SManga.create().apply {
+                url = "/series/elf-mage"
+                title = "Elf Mage Tale"
+            }
+            val hydratedDetails = SManga.create().apply {
+                url = "/series/elf-mage"
+                title = "Elf Mage Tale"
+                author = "Yamada, Kanehito (Story)"
+                description = "Alternative: Frieren: Beyond Journey's End\nReleased: 2020"
+            }
+            val srcAlt = fakeMangaHttpSource(
+                812L,
+                "ScanSrc",
+                searchCandidates = listOf(searchCard),
+                chapters = listOf(
+                    SChapter.create().apply {
+                        url = "/elf/ch1"
+                        name = "Ch. 1"
+                        chapter_number = 1f
+                    },
+                ),
+            )
+            coEvery { srcAlt.getMangaDetails(searchCard) } returns hydratedDetails
+            coEvery { srcAlt.getMangaUpdate(searchCard, emptyList(), true, false) } returns
+                eu.kanade.tachiyomi.source.model.SMangaUpdate(hydratedDetails, emptyList())
+            installedExtensionsFlow.value = listOf(
+                installedExt("ext.orig", "Original Ext", listOf(srcOrig)),
+                installedExt("ext.alt", "Scan Ext", listOf(srcAlt)),
+            )
+
+            val primaryId = seedPrimaryManga(
+                sourceId = 811L,
+                title = "Frieren: Beyond Journey's End",
+                author = "Kanehito Yamada",
+                favorite = true,
+            )
+            val model = createModel(primaryId)
+            awaitSuccess(model, expectedSourceId = 811L)
+
+            model.selectSource(812L)
+            val resolved = awaitSuccess(model, expectedSourceId = 812L)
+            assertEquals(812L, resolved.selectedSourceId)
+            assertEquals("/series/elf-mage", resolved.activeSourceManga.url)
+            assertEquals(1, resolved.chapters.size)
+            assertNull(resolved.manualMatchSourceId)
+            assertNull(resolved.sourceSelectionError)
+            model.onDispose()
+        }
+
+    @Test
+    fun `hydrated details with last first author is not rejected by verifyDetailsCompatible`() =
+        runTest(testDispatcher) {
+            val srcOrig = fakeMangaHttpSource(821L, "Original Source")
+            val searchCard = SManga.create().apply {
+                url = "/series/berserk-comma"
+                title = "Berserk"
+            }
+            val hydratedDetails = SManga.create().apply {
+                url = "/series/berserk-comma"
+                title = "Berserk"
+                author = "Miura, Kentaro"
+            }
+            val srcAlt = fakeMangaHttpSource(
+                822L,
+                "Comma Author Src",
+                searchCandidates = listOf(searchCard),
+            )
+            coEvery { srcAlt.getMangaUpdate(searchCard, emptyList(), true, false) } returns
+                eu.kanade.tachiyomi.source.model.SMangaUpdate(hydratedDetails, emptyList())
+            installedExtensionsFlow.value = listOf(
+                installedExt("ext.orig", "Original Ext", listOf(srcOrig)),
+                installedExt("ext.alt", "Comma Ext", listOf(srcAlt)),
+            )
+
+            val primaryId = seedPrimaryManga(
+                sourceId = 821L,
+                title = "Berserk",
+                author = "Kentaro Miura",
+                favorite = true,
+            )
+            val model = createModel(primaryId)
+            awaitSuccess(model, expectedSourceId = 821L)
+
+            model.selectSource(822L)
+            val resolved = awaitSuccess(model, expectedSourceId = 822L)
+            assertEquals(822L, resolved.selectedSourceId)
+            assertEquals("/series/berserk-comma", resolved.activeSourceManga.url)
+            assertNull(resolved.sourceSelectionError)
+            model.onDispose()
+        }
 }

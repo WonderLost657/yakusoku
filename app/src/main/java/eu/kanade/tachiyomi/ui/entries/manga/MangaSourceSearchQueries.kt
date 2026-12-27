@@ -17,6 +17,7 @@ import tachiyomi.domain.entries.manga.model.Manga
 internal object MangaSourceSearchQueries {
 
     const val MAX_AUTO_QUERIES = 4
+    const val MAX_HYDRATION_CANDIDATES = 3
     const val HIGH_CONFIDENCE_STOP_SCORE = 60
 
     val STOPWORDS = setOf(
@@ -39,13 +40,14 @@ internal object MangaSourceSearchQueries {
     /**
      * Builds a deduplicated, ordered list of search queries capped at [maxQueries].
      * Order: primary title, English title, Romaji title, Latin-script synonyms,
-     * and a distinctive-keyword fallback when the primary title has >= 4 words.
+     * subtitle prefix, distinctive-keyword fallback, and nativeTitle as a trailing fallback.
      */
     fun build(
         primaryTitle: String,
         englishTitle: String? = null,
         romajiTitle: String? = null,
         synonyms: List<String> = emptyList(),
+        nativeTitle: String? = null,
         maxQueries: Int = MAX_AUTO_QUERIES,
     ): List<String> {
         val seenNorms = mutableSetOf<String>()
@@ -68,6 +70,9 @@ internal object MangaSourceSearchQueries {
         }
         if (queries.size < maxQueries) {
             buildKeywordFallback(primaryTitle)?.let(::addIfUnique)
+        }
+        if (queries.size < maxQueries) {
+            addIfUnique(nativeTitle)
         }
 
         return queries.take(maxQueries)
@@ -125,8 +130,10 @@ internal object MangaSourceSearchQueries {
         queries: List<String>,
         target: Manga,
         verifiedAliases: List<String> = emptyList(),
+        identity: CanonicalMangaIdentity? = null,
         timeoutMs: Long? = null,
         shouldAbort: () -> Boolean = { false },
+        onInterrupted: (() -> Unit)? = null,
         executeSearch: (suspend (CatalogueSource, String) -> List<SManga>)? = null,
     ): MangaMatchOutcome {
         val capped = queries.take(MAX_AUTO_QUERIES)
@@ -137,6 +144,7 @@ internal object MangaSourceSearchQueries {
             var resolved: MangaMatchOutcome? = null
             for (query in capped) {
                 if (shouldAbort()) {
+                    onInterrupted?.invoke()
                     resolved = MangaMatchOutcome.NotFound(accumulated.values.toList())
                     break
                 }
@@ -149,6 +157,7 @@ internal object MangaSourceSearchQueries {
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: LinkageError) {
+                    onInterrupted?.invoke()
                     logcat("MangaSourceSearchQueries", LogPriority.ERROR) {
                         "Extension linkage error on ${source.name} (${source.id})\n${e.asLog()}"
                     }
@@ -156,14 +165,17 @@ internal object MangaSourceSearchQueries {
                         target = target,
                         candidates = accumulated.values.toList(),
                         verifiedAliases = verifiedAliases,
+                        identity = identity,
                     )
                     break
                 } catch (e: Exception) {
                     if (isRateLimitOrBlockError(e)) {
+                        onInterrupted?.invoke()
                         resolved = CanonicalMangaMatcher.matchProviderOutcome(
                             target = target,
                             candidates = accumulated.values.toList(),
                             verifiedAliases = verifiedAliases,
+                            identity = identity,
                         )
                         break
                     }
@@ -175,6 +187,7 @@ internal object MangaSourceSearchQueries {
                     }
                 }
                 if (shouldAbort()) {
+                    onInterrupted?.invoke()
                     resolved = MangaMatchOutcome.NotFound(accumulated.values.toList())
                     break
                 }
@@ -183,6 +196,7 @@ internal object MangaSourceSearchQueries {
                         target = target,
                         candidates = accumulated.values.toList(),
                         verifiedAliases = verifiedAliases,
+                        identity = identity,
                     )
                     if (outcome is MangaMatchOutcome.Matched && outcome.score >= HIGH_CONFIDENCE_STOP_SCORE) {
                         resolved = outcome
@@ -194,11 +208,117 @@ internal object MangaSourceSearchQueries {
                 target = target,
                 candidates = accumulated.values.toList(),
                 verifiedAliases = verifiedAliases,
+                identity = identity,
             )
         }
 
         return if (timeoutMs != null) {
-            withTimeoutOrNull(timeoutMs) { block() } ?: MangaMatchOutcome.NotFound(emptyList())
+            withTimeoutOrNull(timeoutMs) { block() } ?: run {
+                onInterrupted?.invoke()
+                MangaMatchOutcome.NotFound(emptyList())
+            }
+        } else {
+            block()
+        }
+    }
+
+    internal fun shouldHydrateFallback(
+        outcome: MangaMatchOutcome,
+        target: Manga,
+        identity: CanonicalMangaIdentity?,
+        searchInterrupted: Boolean,
+    ): Boolean {
+        if (searchInterrupted || outcome is MangaMatchOutcome.Matched) return false
+        val candidates = fallbackCandidates(outcome)
+        if (candidates.size !in 1..MAX_HYDRATION_CANDIDATES) return false
+        if (outcome is MangaMatchOutcome.NotFound) return true
+        return !target.author.isNullOrBlank() || !target.artist.isNullOrBlank() || identity?.startYear != null
+    }
+
+    internal fun fallbackCandidates(outcome: MangaMatchOutcome): List<SManga> = when (outcome) {
+        is MangaMatchOutcome.Ambiguous -> outcome.candidates
+        is MangaMatchOutcome.NotFound -> outcome.candidates
+        is MangaMatchOutcome.Matched -> emptyList()
+    }
+
+    /**
+     * Hydrates up to [maxCandidates] top search candidates via [fetchDetails] and re-scores them.
+     * Rethrows [CancellationException], stops on [LinkageError] or rate-limit/block errors,
+     * and preserves per-candidate fallback data when individual detail fetches fail.
+     */
+    suspend fun hydrateTopCandidates(
+        source: CatalogueSource,
+        candidates: List<SManga>,
+        target: Manga,
+        verifiedAliases: List<String> = emptyList(),
+        identity: CanonicalMangaIdentity? = null,
+        maxCandidates: Int = MAX_HYDRATION_CANDIDATES,
+        timeoutMs: Long? = null,
+        shouldAbort: () -> Boolean = { false },
+        fetchDetails: suspend (CatalogueSource, SManga) -> SManga = { src, candidate ->
+            src.getMangaUpdate(
+                manga = candidate,
+                chapters = emptyList(),
+                fetchDetails = true,
+                fetchChapters = false,
+            ).manga
+        },
+    ): Pair<MangaMatchOutcome, Set<String>> {
+        val bounded = candidates.take(maxCandidates)
+        if (bounded.isEmpty()) return MangaMatchOutcome.NotFound(emptyList()) to emptySet()
+
+        val block: suspend () -> Pair<MangaMatchOutcome, Set<String>> = {
+            val hydratedList = mutableListOf<SManga>()
+            val hydratedUrls = mutableSetOf<String>()
+            var stopHydrating = false
+            for (candidate in bounded) {
+                if (stopHydrating || shouldAbort()) {
+                    hydratedList.add(candidate)
+                    continue
+                }
+                val hydrated = try {
+                    val details = fetchDetails(source, candidate)
+                    if (details.url.isBlank()) details.url = candidate.url
+                    if (details.title.isBlank()) details.title = candidate.title
+                    hydratedUrls.add(details.url)
+                    details
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: LinkageError) {
+                    logcat("MangaSourceSearchQueries", LogPriority.ERROR) {
+                        "Extension linkage error hydrating candidate on ${source.name} (${source.id})\n${e.asLog()}"
+                    }
+                    stopHydrating = true
+                    candidate
+                } catch (e: Exception) {
+                    if (isRateLimitOrBlockError(e)) {
+                        stopHydrating = true
+                    }
+                    logcat("MangaSourceSearchQueries", LogPriority.WARN) {
+                        "Candidate details hydration failed on ${source.name} (${source.id}) for ${candidate.url}\n${e.asLog()}"
+                    }
+                    candidate
+                }
+                hydratedList.add(hydrated)
+            }
+            val outcome = CanonicalMangaMatcher.matchProviderOutcome(
+                target = target,
+                candidates = hydratedList,
+                verifiedAliases = verifiedAliases,
+                identity = identity,
+            )
+            outcome to hydratedUrls
+        }
+
+        return if (timeoutMs != null) {
+            withTimeoutOrNull(timeoutMs) { block() } ?: (
+                CanonicalMangaMatcher.matchProviderOutcome(
+                    target = target,
+                    candidates = bounded,
+                    verifiedAliases = verifiedAliases,
+                    identity = identity,
+                ) to emptySet()
+                )
         } else {
             block()
         }

@@ -41,6 +41,8 @@ import eu.kanade.tachiyomi.data.track.TrackerManager
 import eu.kanade.tachiyomi.extension.manga.MangaExtensionManager
 import eu.kanade.tachiyomi.extension.manga.model.MangaExtension
 import eu.kanade.tachiyomi.extension.manga.util.MangaExtensionLoader
+import eu.kanade.tachiyomi.metadata.anilist.AnilistMedia
+import eu.kanade.tachiyomi.metadata.anilist.getAnilistId
 import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.source.CatalogueSource
 import eu.kanade.tachiyomi.source.MangaSource
@@ -48,6 +50,7 @@ import eu.kanade.tachiyomi.source.manga.isLocalOrStub
 import eu.kanade.tachiyomi.source.model.FilterList
 import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.source.online.HttpSource
+import eu.kanade.tachiyomi.ui.discovery.manga.MangaCatalogRepository
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences
 import eu.kanade.tachiyomi.util.chapter.getNextUnread
 import eu.kanade.tachiyomi.util.removeCovers
@@ -585,6 +588,13 @@ class MangaScreenModel(
         ) as? CandidateResolution.Resolved
         )?.manga
 
+    private fun lookupCachedAnilistMedia(manga: Manga): AnilistMedia? {
+        val anilistId = runCatching { manga.memo.getAnilistId() }.getOrNull() ?: return null
+        return runCatching {
+            MangaCatalogRepository.SHARED_INSTANCE.candidatePool.value.find { it.id == anilistId }
+        }.getOrNull()
+    }
+
     private suspend fun resolveCandidateManga(
         primaryManga: Manga,
         candidateSource: MangaSource,
@@ -593,9 +603,36 @@ class MangaScreenModel(
         searchTimeoutMs: Long?,
         abortOnManualLock: Boolean,
     ): CandidateResolution {
+        val cachedMedia = lookupCachedAnilistMedia(primaryManga)
+        val identity = cachedMedia?.toCanonicalIdentity()
+        val effectiveTarget = if (cachedMedia != null) {
+            val (mediaAuthor, mediaArtist) = cachedMedia.extractAuthorAndArtist()
+            primaryManga.copy(
+                author = listOfNotNull(
+                    primaryManga.author?.takeIf { it.isNotBlank() },
+                    mediaAuthor.takeIf { it.isNotBlank() },
+                ).distinct().joinToString().takeIf { it.isNotBlank() },
+                artist = listOfNotNull(
+                    primaryManga.artist?.takeIf { it.isNotBlank() },
+                    mediaArtist.takeIf { it.isNotBlank() },
+                ).distinct().joinToString().takeIf { it.isNotBlank() },
+            )
+        } else {
+            primaryManga
+        }
+        val allAliases = if (cachedMedia != null) {
+            (verifiedAliases + cachedMedia.allTitles()).filter { it.isNotBlank() }.distinct()
+        } else {
+            verifiedAliases
+        }
+
         val prefs = sourcePreferences
         val cachedUrl = prefs?.mangaProviderUrl(mangaId, candidateSource.id)?.get()?.takeIf { it.isNotBlank() }
         var matchedSManga: SManga? = null
+        var hydratedUrls: Set<String> = emptySet()
+        val shouldAbort: () -> Boolean = {
+            (abortOnManualLock && manualSelectionLocked) || !isCurrentSourceOperation(operation)
+        }
         val resolvedUrl = if (cachedUrl != null) {
             cachedUrl
         } else {
@@ -604,23 +641,55 @@ class MangaScreenModel(
             }
             val queries = MangaSourceSearchQueries.build(
                 primaryTitle = primaryManga.title,
-                synonyms = verifiedAliases,
+                englishTitle = cachedMedia?.englishTitle,
+                romajiTitle = cachedMedia?.romajiTitle,
+                synonyms = (verifiedAliases + cachedMedia?.synonyms.orEmpty()).distinct(),
+                nativeTitle = cachedMedia?.nativeTitle,
             )
-            val outcome = MangaSourceSearchQueries.searchWithCascade(
+            var searchInterrupted = false
+            var outcome = MangaSourceSearchQueries.searchWithCascade(
                 source = candidateSource,
                 queries = queries,
-                target = primaryManga,
-                verifiedAliases = verifiedAliases,
+                target = effectiveTarget,
+                verifiedAliases = allAliases,
+                identity = identity,
                 timeoutMs = searchTimeoutMs,
-                shouldAbort = { (abortOnManualLock && manualSelectionLocked) || !isCurrentSourceOperation(operation) },
+                shouldAbort = shouldAbort,
+                onInterrupted = { searchInterrupted = true },
                 executeSearch = { src, query ->
                     withContext(ioDispatcher) {
                         src.getSearchManga(1, query, src.getFilterList()).mangas
                     }
                 },
             )
-            if ((abortOnManualLock && manualSelectionLocked) || !isCurrentSourceOperation(operation)) {
+            if (shouldAbort()) {
                 return CandidateResolution.Unmatched(MangaMatchOutcome.NotFound(emptyList()))
+            }
+            if (MangaSourceSearchQueries.shouldHydrateFallback(outcome, effectiveTarget, identity, searchInterrupted)) {
+                val (rescored, hydrated) = MangaSourceSearchQueries.hydrateTopCandidates(
+                    source = candidateSource,
+                    candidates = MangaSourceSearchQueries.fallbackCandidates(outcome),
+                    target = effectiveTarget,
+                    verifiedAliases = allAliases,
+                    identity = identity,
+                    timeoutMs = searchTimeoutMs,
+                    shouldAbort = shouldAbort,
+                    fetchDetails = { src, candidate ->
+                        withContext(ioDispatcher) {
+                            src.getMangaUpdate(
+                                manga = candidate,
+                                chapters = emptyList(),
+                                fetchDetails = true,
+                                fetchChapters = false,
+                            ).manga
+                        }
+                    },
+                )
+                if (shouldAbort()) {
+                    return CandidateResolution.Unmatched(MangaMatchOutcome.NotFound(emptyList()))
+                }
+                outcome = rescored
+                hydratedUrls = hydrated
             }
             if (outcome !is MangaMatchOutcome.Matched) {
                 return CandidateResolution.Unmatched(outcome)
@@ -633,9 +702,13 @@ class MangaScreenModel(
             matched.url
         }
 
-        // Verify details compatibility if creator metadata was absent during search (skip for user-bound URLs)
+        // Verify details compatibility if creator metadata was absent during search (skip for user-bound/hydrated URLs)
         val initialMatch = matchedSManga
-        if (initialMatch != null && initialMatch.author.isNullOrBlank() && initialMatch.artist.isNullOrBlank()) {
+        if (initialMatch != null &&
+            resolvedUrl !in hydratedUrls &&
+            initialMatch.author.isNullOrBlank() &&
+            initialMatch.artist.isNullOrBlank()
+        ) {
             val details = try {
                 if (searchTimeoutMs != null) {
                     withTimeoutOrNull(searchTimeoutMs) {
@@ -668,13 +741,13 @@ class MangaScreenModel(
             } catch (_: Exception) {
                 null
             }
-            if (details != null &&
-                !CanonicalMangaMatcher.verifyDetailsCompatible(primaryManga, details, verifiedAliases)
-            ) {
-                return CandidateResolution.Unmatched(MangaMatchOutcome.NotFound(listOf(initialMatch)))
-            }
             if (details != null) {
-                matchedSManga = details.apply { url = resolvedUrl }
+                if (details.url.isBlank()) details.url = resolvedUrl
+                if (details.title.isBlank()) details.title = initialMatch.title
+                if (!CanonicalMangaMatcher.verifyDetailsCompatible(effectiveTarget, details, allAliases, identity)) {
+                    return CandidateResolution.Unmatched(MangaMatchOutcome.NotFound(listOf(initialMatch)))
+                }
+                matchedSManga = details
             }
         }
 
