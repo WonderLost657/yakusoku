@@ -6,20 +6,20 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import eu.kanade.presentation.theme.CinematicTheme
+import eu.kanade.presentation.theme.CinematicTokens
 import eu.kanade.tachiyomi.util.storage.DiskUtil
 import tachiyomi.i18n.MR
-import tachiyomi.presentation.core.components.material.padding
 import tachiyomi.presentation.core.i18n.stringResource
-import tachiyomi.presentation.core.theme.header
-import tachiyomi.presentation.core.util.secondaryItemAlpha
 import java.io.File
 
 @Composable
@@ -31,7 +31,7 @@ fun StorageInfo(
 
     Column(
         modifier = modifier,
-        verticalArrangement = Arrangement.spacedBy(MaterialTheme.padding.small),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         storages.forEach {
             StorageInfo(it)
@@ -44,32 +44,48 @@ private fun StorageInfo(
     file: File,
 ) {
     val context = LocalContext.current
+    val colors = CinematicTheme.colors
 
     val available = remember(file) { DiskUtil.getAvailableStorageSpace(file) }
     val availableText = remember(available) { Formatter.formatFileSize(context, available) }
     val total = remember(file) { DiskUtil.getTotalStorageSpace(file) }
     val totalText = remember(total) { Formatter.formatFileSize(context, total) }
+    val usedFraction = remember(available, total) {
+        if (total > 0L) {
+            (1f - (available / total.toFloat())).coerceIn(0f, 1f)
+        } else {
+            0f
+        }
+    }
 
     Column(
-        verticalArrangement = Arrangement.spacedBy(MaterialTheme.padding.extraSmall),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Text(
             text = file.absolutePath,
-            style = MaterialTheme.typography.header,
+            style = CinematicTokens.LabelMediumStyle.copy(
+                color = colors.textPrimary,
+                fontWeight = FontWeight.SemiBold,
+            ),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
 
         LinearProgressIndicator(
             modifier = Modifier
-                .clip(MaterialTheme.shapes.small)
+                .clip(CinematicTokens.ShapePill)
                 .fillMaxWidth()
-                .height(12.dp),
-            progress = { (1 - (available / total.toFloat())) },
+                .height(8.dp),
+            progress = { usedFraction },
+            color = colors.accent,
+            trackColor = colors.elevatedSurface,
         )
 
         Text(
             text = stringResource(MR.strings.available_disk_space_info, availableText, totalText),
-            modifier = Modifier.secondaryItemAlpha(),
-            style = MaterialTheme.typography.bodySmall,
+            style = CinematicTokens.BodySmallStyle.copy(
+                color = colors.textSecondary,
+            ),
         )
     }
 }

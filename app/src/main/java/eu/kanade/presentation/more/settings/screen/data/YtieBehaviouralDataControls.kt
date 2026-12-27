@@ -3,6 +3,7 @@ package eu.kanade.presentation.more.settings.screen.data
 import android.text.format.Formatter
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -12,13 +13,26 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Analytics
+import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.DeleteSweep
+import androidx.compose.material.icons.outlined.FileDownload
+import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Storage
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -31,25 +45,38 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.presentation.more.settings.Preference
+import eu.kanade.presentation.more.settings.screen.account.SettingsGroup
+import eu.kanade.presentation.more.settings.screen.account.SettingsRowDivider
 import eu.kanade.presentation.theme.CinematicTextButton
+import eu.kanade.presentation.theme.CinematicTheme
 import eu.kanade.presentation.theme.CinematicTokens
 import eu.kanade.presentation.theme.KineticDialog
 import eu.kanade.presentation.theme.KineticDialogSurface
+import eu.kanade.presentation.theme.cinematicCardAction
+import eu.kanade.presentation.theme.cinematicRadioColors
+import eu.kanade.presentation.theme.cinematicSwitchColors
 import eu.kanade.tachiyomi.data.tasterank.TasteRankCoordinator
 import eu.kanade.tachiyomi.data.tasterank.TasteRankModelStore
 import eu.kanade.tachiyomi.data.ytie.YtieBehaviouralEngine
 import eu.kanade.tachiyomi.data.ytie.YtiePreferences
 import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.collections.immutable.persistentListOf
-import kotlinx.collections.immutable.persistentMapOf
+import kotlinx.collections.immutable.toPersistentMap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -67,8 +94,39 @@ private data class YtieAnimeTargetItem(
     val displayTitle: String,
 )
 
+private const val YTIE_EXPORT_FILENAME = "yakusoku_ytie_behavioural_export.json"
+
+internal val YTIE_RETENTION_OPTIONS: List<Pair<Int, String>> = listOf(
+    30 to "30 days",
+    90 to "90 days",
+    180 to "180 days",
+    365 to "365 days",
+    0 to "Keep indefinitely",
+)
+
+internal const val YTIE_PRIVACY_INFO =
+    "Behavioural recording stays local-first on this device. Clearing history or behavioural data never " +
+        "deletes your anime library, watch progress, or backups."
+
+private class YtieBehaviouralState(
+    val ytiePreferences: YtiePreferences,
+    val ytieEngine: YtieBehaviouralEngine,
+    val enabled: Boolean,
+    val retentionDays: Int,
+    val retainSearchQuery: Boolean,
+    val statusLabel: String,
+    val volumeSummary: String,
+    val onToggleEnabled: (Boolean) -> Unit,
+    val onToggleSearchQuery: (Boolean) -> Unit,
+    val onSelectRetention: (Int) -> Unit,
+    val onRefresh: () -> Unit,
+    val onExport: () -> Unit,
+    val onOpenSelectiveDelete: () -> Unit,
+    val onOpenClearAll: () -> Unit,
+)
+
 @Composable
-fun getYtieBehaviouralGroup(): Preference.PreferenceGroup {
+private fun rememberYtieBehaviouralState(): YtieBehaviouralState {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val ytiePreferences = remember { Injekt.get<YtiePreferences>() }
@@ -76,7 +134,13 @@ fun getYtieBehaviouralGroup(): Preference.PreferenceGroup {
     val ytieEngine = remember { Injekt.get<YtieBehaviouralEngine>() }
     val getAnime = remember { Injekt.get<GetAnime>() }
 
-    val enabled by ytiePreferences.enabled().collectPrefAsState()
+    val enabledPref = remember(ytiePreferences) { ytiePreferences.enabled() }
+    val searchQueryPref = remember(ytiePreferences) { ytiePreferences.storeSearchQueryText() }
+    val retentionPref = remember(ytiePreferences) { ytiePreferences.rawEventRetentionDays() }
+
+    val enabled by enabledPref.collectPrefAsState()
+    val retainSearchQuery by searchQueryPref.collectPrefAsState()
+    val retentionDays by retentionPref.collectPrefAsState()
     var refreshSema by remember { mutableIntStateOf(0) }
     val stats by remember(ytieRepository) { ytieRepository.subscribeStorageStats() }.collectAsState(initial = null)
     var showClearAllDialog by remember { mutableStateOf(false) }
@@ -124,6 +188,8 @@ fun getYtieBehaviouralGroup(): Preference.PreferenceGroup {
         }
     }
 
+    val colors = CinematicTheme.colors
+
     if (showClearAllDialog) {
         KineticDialog(
             onDismissRequest = { showClearAllDialog = false },
@@ -166,7 +232,7 @@ fun getYtieBehaviouralGroup(): Preference.PreferenceGroup {
                         text = "Delete anime behavioural data",
                         style = CinematicTokens.HeadlineMediumStyle.copy(
                             fontWeight = FontWeight.Bold,
-                            color = CinematicTokens.TextPrimary,
+                            color = colors.textPrimary,
                         ),
                     )
                     Spacer(modifier = Modifier.height(8.dp))
@@ -174,7 +240,7 @@ fun getYtieBehaviouralGroup(): Preference.PreferenceGroup {
                         Text(
                             text = "No anime behavioural records stored.",
                             style = CinematicTokens.BodyMediumStyle,
-                            color = CinematicTokens.TextSecondary,
+                            color = colors.textSecondary,
                         )
                     } else {
                         LazyColumn(modifier = Modifier.heightIn(max = 320.dp)) {
@@ -207,7 +273,7 @@ fun getYtieBehaviouralGroup(): Preference.PreferenceGroup {
                                         Text(
                                             text = item.displayTitle,
                                             style = CinematicTokens.BodyMediumStyle,
-                                            color = CinematicTokens.TextPrimary,
+                                            color = colors.textPrimary,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
                                         )
@@ -216,16 +282,16 @@ fun getYtieBehaviouralGroup(): Preference.PreferenceGroup {
                                             "${item.aggregate.playbackSessionCount} playback · " +
                                                 "${item.aggregate.detailsVisitCount} visits",
                                             style = CinematicTokens.BodySmallStyle,
-                                            color = CinematicTokens.TextSecondary,
+                                            color = colors.textSecondary,
                                         )
                                     }
                                     Icon(
                                         imageVector = Icons.Outlined.DeleteOutline,
                                         contentDescription = "Delete records for ${item.displayTitle}",
-                                        tint = CinematicTokens.Error,
+                                        tint = colors.error,
                                     )
                                 }
-                                HorizontalDivider(color = CinematicTokens.Divider)
+                                HorizontalDivider(color = colors.divider)
                             }
                         }
                     }
@@ -237,7 +303,7 @@ fun getYtieBehaviouralGroup(): Preference.PreferenceGroup {
                         CinematicTextButton(
                             text = "Close",
                             onClick = { showSelectiveDeleteDialog = false },
-                            contentColor = CinematicTokens.TextSecondary,
+                            contentColor = colors.textSecondary,
                         )
                     }
                 }
@@ -257,67 +323,398 @@ fun getYtieBehaviouralGroup(): Preference.PreferenceGroup {
         "Disabled"
     }
 
+    return YtieBehaviouralState(
+        ytiePreferences = ytiePreferences,
+        ytieEngine = ytieEngine,
+        enabled = enabled,
+        retentionDays = retentionDays,
+        retainSearchQuery = retainSearchQuery,
+        statusLabel = statusLabel,
+        volumeSummary = volumeSummary,
+        onToggleEnabled = { newValue ->
+            enabledPref.set(newValue)
+            ytieEngine.onRecordingToggled(newValue)
+        },
+        onToggleSearchQuery = { newValue ->
+            searchQueryPref.set(newValue)
+        },
+        onSelectRetention = { days ->
+            retentionPref.set(days)
+            scope.launch {
+                ytieEngine.runRetentionPruneNow()
+                refreshSema++
+            }
+        },
+        onRefresh = { refreshSema++ },
+        onExport = { exportLauncher.launch(YTIE_EXPORT_FILENAME) },
+        onOpenSelectiveDelete = { showSelectiveDeleteDialog = true },
+        onOpenClearAll = { showClearAllDialog = true },
+    )
+}
+
+@Composable
+fun YtieBehaviouralSettingsCard() {
+    val state = rememberYtieBehaviouralState()
+    var showRetentionDialog by remember { mutableStateOf(false) }
+
+    if (showRetentionDialog) {
+        YtieRetentionDialog(
+            selectedDays = state.retentionDays,
+            onSelect = { days ->
+                state.onSelectRetention(days)
+                showRetentionDialog = false
+            },
+            onDismiss = { showRetentionDialog = false },
+        )
+    }
+
+    val retentionLabel = YTIE_RETENTION_OPTIONS.firstOrNull { it.first == state.retentionDays }?.second
+        ?: "${state.retentionDays} days"
+
+    SettingsGroup {
+        YtieSwitchRow(
+            title = "Record viewing & navigation signals",
+            subtitle = "Status: ${state.statusLabel}",
+            icon = Icons.Outlined.Analytics,
+            checked = state.enabled,
+            onCheckedChange = state.onToggleEnabled,
+        )
+        SettingsRowDivider()
+        YtieSwitchRow(
+            title = "Retain submitted search query text",
+            subtitle = "Off by default; resolved anime IDs are recorded without storing typed text",
+            icon = Icons.Outlined.Search,
+            checked = state.retainSearchQuery,
+            enabled = state.enabled,
+            onCheckedChange = state.onToggleSearchQuery,
+        )
+        SettingsRowDivider()
+        YtieValueRow(
+            title = "Raw event retention",
+            subtitle = "Automatically prune older local events",
+            icon = Icons.Outlined.History,
+            valueText = retentionLabel,
+            enabled = state.enabled,
+            onClick = { showRetentionDialog = true },
+        )
+        SettingsRowDivider()
+        YtieActionRow(
+            title = "Stored behavioural volume",
+            subtitle = state.volumeSummary,
+            icon = Icons.Outlined.Storage,
+            onClick = state.onRefresh,
+            showChevron = false,
+        )
+        SettingsRowDivider()
+        YtieActionRow(
+            title = "Export behavioural data (JSON)",
+            subtitle = "Save portable local event, timeline, and session history",
+            icon = Icons.Outlined.FileDownload,
+            onClick = state.onExport,
+        )
+        SettingsRowDivider()
+        YtieActionRow(
+            title = "Delete data for an anime",
+            subtitle = "Remove all recorded signals and timelines for one title",
+            icon = Icons.Outlined.DeleteOutline,
+            onClick = state.onOpenSelectiveDelete,
+        )
+        SettingsRowDivider()
+        YtieActionRow(
+            title = "Clear all behavioural history",
+            subtitle = "Erase all YTIE events, sessions, timelines, and aggregates",
+            icon = Icons.Outlined.DeleteSweep,
+            destructive = true,
+            onClick = state.onOpenClearAll,
+        )
+    }
+}
+
+@Composable
+private fun YtieRetentionDialog(
+    selectedDays: Int,
+    onSelect: (Int) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val colors = CinematicTheme.colors
+    KineticDialog(
+        onDismissRequest = onDismiss,
+        title = "Raw event retention",
+        icon = Icons.Outlined.History,
+        confirmText = null,
+        onConfirm = null,
+        dismissText = "Cancel",
+        onDismiss = onDismiss,
+    ) {
+        Column(modifier = Modifier.selectableGroup()) {
+            YTIE_RETENTION_OPTIONS.forEach { (days, label) ->
+                val isSelected = days == selectedDays
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .clip(CinematicTokens.ShapeSmall)
+                        .selectable(
+                            selected = isSelected,
+                            role = Role.RadioButton,
+                            onClick = { onSelect(days) },
+                        )
+                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    RadioButton(
+                        selected = isSelected,
+                        onClick = null,
+                        colors = cinematicRadioColors(),
+                    )
+                    Text(
+                        text = label,
+                        style = CinematicTokens.BodyLargeStyle.copy(
+                            color = colors.textPrimary,
+                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                        ),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun YtieSwitchRow(
+    title: String,
+    subtitle: String,
+    icon: ImageVector,
+    checked: Boolean,
+    enabled: Boolean = true,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    val colors = CinematicTheme.colors
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(
+                if (enabled) {
+                    Modifier.toggleable(
+                        value = checked,
+                        role = Role.Switch,
+                        onValueChange = onCheckedChange,
+                    )
+                } else {
+                    Modifier.semantics { disabled() }
+                },
+            )
+            .alpha(if (enabled) 1f else 0.55f)
+            .heightIn(min = 60.dp)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            modifier = Modifier.size(21.dp),
+            tint = colors.textSecondary,
+        )
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                text = title,
+                style = CinematicTokens.BodyLargeStyle.copy(
+                    fontWeight = FontWeight.Medium,
+                    color = colors.textPrimary,
+                ),
+            )
+            Text(
+                text = subtitle,
+                style = CinematicTokens.BodySmallStyle.copy(color = colors.textSecondary),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Switch(
+            checked = checked,
+            onCheckedChange = null,
+            enabled = enabled,
+            colors = cinematicSwitchColors(),
+        )
+    }
+}
+
+@Composable
+private fun YtieValueRow(
+    title: String,
+    subtitle: String,
+    icon: ImageVector,
+    valueText: String,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+) {
+    val colors = CinematicTheme.colors
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(
+                if (enabled) {
+                    Modifier.cinematicCardAction(label = title, onClick = onClick)
+                } else {
+                    Modifier.semantics { disabled() }
+                },
+            )
+            .alpha(if (enabled) 1f else 0.55f)
+            .heightIn(min = 60.dp)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            modifier = Modifier.size(21.dp),
+            tint = colors.textSecondary,
+        )
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                text = title,
+                style = CinematicTokens.BodyLargeStyle.copy(
+                    fontWeight = FontWeight.Medium,
+                    color = colors.textPrimary,
+                ),
+            )
+            Text(
+                text = subtitle,
+                style = CinematicTokens.BodySmallStyle.copy(color = colors.textSecondary),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Surface(
+            shape = CinematicTokens.ShapePill,
+            color = colors.elevatedSurface,
+            border = BorderStroke(1.dp, colors.divider),
+        ) {
+            Text(
+                text = valueText,
+                style = CinematicTokens.LabelMediumStyle.copy(
+                    color = colors.textPrimary,
+                    fontWeight = FontWeight.Medium,
+                ),
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                maxLines = 1,
+            )
+        }
+    }
+}
+
+@Composable
+private fun YtieActionRow(
+    title: String,
+    subtitle: String,
+    icon: ImageVector,
+    destructive: Boolean = false,
+    showChevron: Boolean = true,
+    onClick: () -> Unit,
+) {
+    val colors = CinematicTheme.colors
+    val iconTint = if (destructive) colors.error else colors.textSecondary
+    val titleColor = if (destructive) colors.error else colors.textPrimary
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .cinematicCardAction(label = title, onClick = onClick)
+            .heightIn(min = 60.dp)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            modifier = Modifier.size(21.dp),
+            tint = iconTint,
+        )
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                text = title,
+                style = CinematicTokens.BodyLargeStyle.copy(
+                    fontWeight = FontWeight.Medium,
+                    color = titleColor,
+                ),
+            )
+            Text(
+                text = subtitle,
+                style = CinematicTokens.BodySmallStyle.copy(
+                    color = colors.textSecondary,
+                    lineHeight = 17.sp,
+                ),
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        if (showChevron) {
+            Icon(
+                imageVector = Icons.Outlined.ChevronRight,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp),
+                tint = if (destructive) colors.error.copy(alpha = 0.8f) else colors.textSecondary,
+            )
+        }
+    }
+}
+
+@Composable
+fun getYtieBehaviouralGroup(): Preference.PreferenceGroup {
+    val state = rememberYtieBehaviouralState()
+
     return Preference.PreferenceGroup(
         title = "Behavioural intelligence data (local-first)",
         preferenceItems = persistentListOf(
             Preference.PreferenceItem.SwitchPreference(
-                preference = ytiePreferences.enabled(),
+                preference = state.ytiePreferences.enabled(),
                 title = "Record viewing & navigation signals",
-                subtitle = "Status: $statusLabel",
+                subtitle = "Status: ${state.statusLabel}",
                 onValueChanged = { newValue ->
-                    ytieEngine.onRecordingToggled(newValue)
+                    state.ytieEngine.onRecordingToggled(newValue)
                     true
                 },
             ),
             Preference.PreferenceItem.SwitchPreference(
-                preference = ytiePreferences.storeSearchQueryText(),
+                preference = state.ytiePreferences.storeSearchQueryText(),
                 title = "Retain submitted search query text",
                 subtitle = "Off by default; resolved anime IDs are recorded without storing typed text",
-                enabled = enabled,
+                enabled = state.enabled,
             ),
             Preference.PreferenceItem.ListPreference(
-                preference = ytiePreferences.rawEventRetentionDays(),
-                entries = persistentMapOf(
-                    30 to "30 days",
-                    90 to "90 days",
-                    180 to "180 days",
-                    365 to "365 days",
-                    0 to "Keep indefinitely",
-                ),
+                preference = state.ytiePreferences.rawEventRetentionDays(),
+                entries = YTIE_RETENTION_OPTIONS.toMap().toPersistentMap(),
                 title = "Raw event retention",
-                enabled = enabled,
+                enabled = state.enabled,
                 onValueChanged = {
-                    scope.launch {
-                        ytieEngine.runRetentionPruneNow()
-                        refreshSema++
-                    }
+                    state.onSelectRetention(it)
                     true
                 },
             ),
             Preference.PreferenceItem.TextPreference(
                 title = "Stored behavioural volume",
-                subtitle = volumeSummary,
-                onClick = { refreshSema++ },
+                subtitle = state.volumeSummary,
+                onClick = state.onRefresh,
             ),
             Preference.PreferenceItem.TextPreference(
                 title = "Export behavioural data (JSON)",
                 subtitle = "Save portable local event, timeline, and session history",
-                onClick = { exportLauncher.launch("yakusoku_ytie_behavioural_export.json") },
+                onClick = state.onExport,
             ),
             Preference.PreferenceItem.TextPreference(
                 title = "Delete data for an anime",
                 subtitle = "Remove all recorded signals and timelines for one title",
-                onClick = { showSelectiveDeleteDialog = true },
+                onClick = state.onOpenSelectiveDelete,
             ),
             Preference.PreferenceItem.TextPreference(
                 title = "Clear all behavioural history",
                 subtitle = "Erase all YTIE events, sessions, timelines, and aggregates",
-                onClick = { showClearAllDialog = true },
+                onClick = state.onOpenClearAll,
             ),
-            Preference.PreferenceItem.InfoPreference(
-                "Behavioural recording stays local-first on this device. Clearing history or behavioural data never " +
-                    "deletes your anime library, watch progress, or backups.",
-            ),
+            Preference.PreferenceItem.InfoPreference(YTIE_PRIVACY_INFO),
         ),
     )
 }
