@@ -17,6 +17,7 @@
 package eu.kanade.tachiyomi.ui.search
 
 import eu.kanade.tachiyomi.ui.home.HomeMediaItem
+import java.text.Normalizer
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
@@ -93,6 +94,9 @@ class AnimeSearchRanker {
         // Minimum query length for fuzzy matching to avoid false positives on short queries
         const val MIN_FUZZY_QUERY_LENGTH = 4
 
+        // Minimum length before applying ou->o / uu->u romanization folding
+        private const val MIN_ROMANIZATION_FOLD_LEN = 3
+
         // Common stopwords / particles in English and Japanese romaji titles
         val STOP_WORDS = setOf(
             "the", "a", "an", "of", "in", "on", "at", "to", "for", "with",
@@ -114,12 +118,55 @@ class AnimeSearchRanker {
         )
     }
 
+    private fun foldLatinDiacritics(text: String): String {
+        if (text.none { it.code in 0x00C0..0x024F || it.code in 0x0300..0x036F || it.code in 0x1E00..0x1EFF }) {
+            return text
+        }
+        val nfkd = Normalizer.normalize(text, Normalizer.Form.NFKD)
+        val stripped = buildString(nfkd.length) {
+            var lastWasLatin = false
+            for (ch in nfkd) {
+                val type = Character.getType(ch)
+                if (type == Character.NON_SPACING_MARK.toInt() ||
+                    type == Character.COMBINING_SPACING_MARK.toInt()
+                ) {
+                    if (!lastWasLatin) append(ch)
+                } else {
+                    lastWasLatin = ch in 'A'..'Z' || ch in 'a'..'z'
+                    append(ch)
+                }
+            }
+        }
+        return Normalizer.normalize(stripped, Normalizer.Form.NFC)
+    }
+
+    private fun foldRomanization(text: String): String {
+        if (!text.contains("ou") && !text.contains("uu")) return text
+        return text.replace("ou", "o").replace("uu", "u")
+    }
+
+    private fun matchesExactRomanized(a: String, b: String): Boolean {
+        if (a.isEmpty() || b.isEmpty()) return false
+        if (a == b) return true
+        return a.length >= MIN_ROMANIZATION_FOLD_LEN &&
+            b.length >= MIN_ROMANIZATION_FOLD_LEN &&
+            foldRomanization(a) == foldRomanization(b)
+    }
+
+    private fun matchesPrefixRomanized(prefix: String, target: String): Boolean {
+        if (prefix.isEmpty() || target.isEmpty()) return false
+        if (target.startsWith(prefix)) return true
+        return prefix.length >= MIN_ROMANIZATION_FOLD_LEN &&
+            target.length >= MIN_ROMANIZATION_FOLD_LEN &&
+            foldRomanization(target).startsWith(foldRomanization(prefix))
+    }
+
     fun normalizeCompact(text: String): String {
-        return text.lowercase().replace(Regex("[^\\p{L}\\p{N}]"), "")
+        return foldLatinDiacritics(text).lowercase().replace(Regex("[^\\p{L}\\p{N}]"), "")
     }
 
     fun tokenize(text: String): List<String> {
-        return text.lowercase()
+        return foldLatinDiacritics(text).lowercase()
             .replace(Regex("[^\\p{L}\\p{N}]+"), " ")
             .trim()
             .split(Regex("\\s+"))
@@ -142,19 +189,19 @@ class AnimeSearchRanker {
         val qualityScore = getQualityScore(item.score)
 
         // 1. Exact Canonical Match
-        if (canonicalCompact == qCompact) {
+        if (matchesExactRomanized(canonicalCompact, qCompact)) {
             return ScoredCandidate(item, MatchTier.EXACT_CANONICAL, item.title, 1.0, formatScore, qualityScore)
         }
 
         // 2. Exact Alternate Match
         for (alt in altTitles) {
-            if (normalizeCompact(alt) == qCompact) {
+            if (matchesExactRomanized(normalizeCompact(alt), qCompact)) {
                 return ScoredCandidate(item, MatchTier.EXACT_ALTERNATE, alt, 1.0, formatScore, qualityScore)
             }
         }
 
         // 3. Canonical Prefix Match
-        if (canonicalCompact.startsWith(qCompact) || isWordPrefix(qTokens, canonicalTokens)) {
+        if (matchesPrefixRomanized(qCompact, canonicalCompact) || isWordPrefix(qTokens, canonicalTokens)) {
             val lengthRatio = qCompact.length.toDouble() / max(canonicalCompact.length, 1).toDouble()
             return ScoredCandidate(item, MatchTier.CANONICAL_PREFIX, item.title, lengthRatio, formatScore, qualityScore)
         }
@@ -163,7 +210,7 @@ class AnimeSearchRanker {
         for (alt in altTitles) {
             val altCompact = normalizeCompact(alt)
             val altTokens = tokenize(alt)
-            if (altCompact.startsWith(qCompact) || isWordPrefix(qTokens, altTokens)) {
+            if (matchesPrefixRomanized(qCompact, altCompact) || isWordPrefix(qTokens, altTokens)) {
                 val lengthRatio = qCompact.length.toDouble() / max(altCompact.length, 1).toDouble()
                 return ScoredCandidate(item, MatchTier.ALTERNATE_PREFIX, alt, lengthRatio, formatScore, qualityScore)
             }
@@ -265,6 +312,26 @@ class AnimeSearchRanker {
                         qualityScore,
                     )
                 }
+
+                var bestAltSim = 0.0
+                var bestAlt = ""
+                for (alt in altTitles) {
+                    val altSim = computeMultiWordFuzzy(substantive, tokenize(alt))
+                    if (altSim >= 0.75 && altSim > bestAltSim) {
+                        bestAltSim = altSim
+                        bestAlt = alt
+                    }
+                }
+                if (bestAltSim >= 0.75) {
+                    return ScoredCandidate(
+                        item,
+                        MatchTier.HIGH_CONFIDENCE_FUZZY,
+                        bestAlt,
+                        bestAltSim * 0.95,
+                        formatScore,
+                        qualityScore,
+                    )
+                }
             }
         }
 
@@ -289,9 +356,9 @@ class AnimeSearchRanker {
         if (queryTokens.isEmpty() || targetTokens.size < queryTokens.size) return false
         for (i in queryTokens.indices) {
             if (i == queryTokens.size - 1) {
-                if (!targetTokens[i].startsWith(queryTokens[i])) return false
+                if (!matchesPrefixRomanized(queryTokens[i], targetTokens[i])) return false
             } else {
-                if (targetTokens[i] != queryTokens[i]) return false
+                if (!matchesExactRomanized(queryTokens[i], targetTokens[i])) return false
             }
         }
         return true
@@ -316,7 +383,7 @@ class AnimeSearchRanker {
             val synonyms = COMMON_SYNONYMS[q].orEmpty()
             // Check direct match first
             var targetIdx = targetTokens.indexOfFirst { t ->
-                t == q || (t.startsWith(q) && q.length >= 3)
+                matchesExactRomanized(t, q) || (matchesPrefixRomanized(q, t) && q.length >= 3)
             }
             val isDirect = targetIdx != -1
 

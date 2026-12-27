@@ -275,4 +275,137 @@ class SearchConcurrencyRegressionTest {
             "Old query results must not overwrite newer query",
         )
     }
+
+    @Test
+    fun `non-blocking enrichment sets isLoading false immediately and caps to top 8 IDs`() = runTest(testDispatcher) {
+        val animeList = (1..12).map { i ->
+            createMockAnime("/anime/$i", "Fast Show $i", (8000 + i).toLong())
+        }
+        val enrichmentGate = CompletableDeferred<Unit>()
+        val requestedIds = mutableListOf<Int>()
+
+        coEvery { mockOnlineSource.getSearchAnime(1, "fast", any()) } returns AnimesPage(animeList, false)
+        coEvery { mockMetadataService.searchAnime("fast", page = 1, perPage = 20) } returns emptyList()
+        coEvery { mockMetadataService.getAnimeById(any()) } coAnswers {
+            val id = firstArg<Int>()
+            requestedIds.add(id)
+            enrichmentGate.await()
+            createMedia(id, "Fast Show ${id - 8000}")
+        }
+
+        val model = SearchScreenModel(
+            initialQuery = "fast",
+            anilistMetadataService = mockMetadataService,
+            sourceManager = mockSourceManager,
+            networkToLocalAnime = mockNetworkToLocalAnime,
+            ioDispatcher = testDispatcher,
+            scope = testScope,
+        )
+
+        // Run initial search without releasing enrichmentGate
+        advanceTimeBy(100)
+        val midState = model.state.value
+        assertFalse(midState.isLoading, "isLoading must turn false immediately once initial results are projected")
+        assertEquals(12, midState.results.size)
+        assertTrue(midState.results.all { it.anilistId == null })
+
+        // Release enrichment and wait for background pass
+        enrichmentGate.complete(Unit)
+        advanceUntilIdle()
+
+        assertTrue(
+            requestedIds.distinct().size <= SearchScreenModel.MAX_ENRICHMENT_IDS,
+            "Enrichment must be capped at ${SearchScreenModel.MAX_ENRICHMENT_IDS} IDs",
+        )
+        assertEquals(8, model.state.value.results.count { it.anilistId != null })
+    }
+
+    @Test
+    fun `extension search timeout does not stall results when AniList succeeds`() = runTest(testDispatcher) {
+        val anilistHit = createMedia(9100, "Responsive Show")
+        coEvery { mockOnlineSource.getSearchAnime(1, "responsive", any()) } coAnswers {
+            delay(SearchScreenModel.SOURCE_SEARCH_TIMEOUT_MS + 5_000L)
+            AnimesPage(emptyList(), false)
+        }
+        coEvery { mockMetadataService.searchAnime("responsive", page = 1, perPage = 20) } returns listOf(anilistHit)
+
+        val model = SearchScreenModel(
+            initialQuery = "responsive",
+            anilistMetadataService = mockMetadataService,
+            sourceManager = mockSourceManager,
+            networkToLocalAnime = mockNetworkToLocalAnime,
+            ioDispatcher = testDispatcher,
+            scope = testScope,
+        )
+
+        advanceTimeBy(SearchScreenModel.SOURCE_SEARCH_TIMEOUT_MS + 100L)
+
+        val state = model.state.value
+        assertFalse(state.isLoading)
+        assertNull(state.error)
+        assertEquals(listOf("Responsive Show"), state.results.map { it.title })
+    }
+
+    @Test
+    fun `both sources timing out surfaces timeout error state`() = runTest(testDispatcher) {
+        coEvery { mockOnlineSource.getSearchAnime(1, "hang", any()) } coAnswers {
+            delay(SearchScreenModel.SOURCE_SEARCH_TIMEOUT_MS + 5_000L)
+            AnimesPage(emptyList(), false)
+        }
+        coEvery { mockMetadataService.searchAnime("hang", page = 1, perPage = 20) } coAnswers {
+            delay(SearchScreenModel.ANILIST_SEARCH_TIMEOUT_MS + 5_000L)
+            emptyList()
+        }
+
+        val model = SearchScreenModel(
+            initialQuery = "hang",
+            anilistMetadataService = mockMetadataService,
+            sourceManager = mockSourceManager,
+            networkToLocalAnime = mockNetworkToLocalAnime,
+            ioDispatcher = testDispatcher,
+            scope = testScope,
+        )
+
+        advanceTimeBy(SearchScreenModel.ANILIST_SEARCH_TIMEOUT_MS + 100L)
+
+        val state = model.state.value
+        assertFalse(state.isLoading)
+        assertTrue(state.results.isEmpty())
+        assertEquals("Search timed out. Check your connection and retry.", state.error)
+    }
+
+    @Test
+    fun `CancellationException from parent scope propagates cleanly`() = runTest(testDispatcher) {
+        coEvery { mockOnlineSource.getSearchAnime(1, "cancel", any()) } coAnswers {
+            delay(1_000)
+            AnimesPage(emptyList(), false)
+        }
+        coEvery { mockMetadataService.searchAnime("cancel", page = 1, perPage = 20) } coAnswers {
+            delay(1_000)
+            emptyList()
+        }
+
+        var caughtCancellation = false
+        val job = launch {
+            try {
+                kotlinx.coroutines.coroutineScope {
+                    SearchScreenModel(
+                        initialQuery = "cancel",
+                        anilistMetadataService = mockMetadataService,
+                        sourceManager = mockSourceManager,
+                        networkToLocalAnime = mockNetworkToLocalAnime,
+                        ioDispatcher = testDispatcher,
+                        scope = this,
+                    )
+                    delay(100)
+                    throw CancellationException("Parent cancelled")
+                }
+            } catch (e: CancellationException) {
+                caughtCancellation = true
+            }
+        }
+        advanceTimeBy(150)
+        job.join()
+        assertTrue(caughtCancellation)
+    }
 }

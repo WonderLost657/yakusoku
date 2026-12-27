@@ -3,6 +3,8 @@ package eu.kanade.tachiyomi.ui.search.manga
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
@@ -41,6 +43,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -72,6 +75,7 @@ import eu.kanade.tachiyomi.ui.home.HomeMediaItem
 import eu.kanade.tachiyomi.ui.home.HomeScreen
 import eu.kanade.tachiyomi.ui.home.MangaSources
 import eu.kanade.tachiyomi.ui.search.ActiveFilterItem
+import eu.kanade.tachiyomi.ui.search.AnimeSearchRanker
 import eu.kanade.tachiyomi.ui.search.FilterCategory
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -83,6 +87,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import mihon.core.designsystem.utils.recommendedContentMaxWidth
 import tachiyomi.core.common.preference.PreferenceStore
@@ -171,6 +176,7 @@ internal class MangaSearchScreenModel(
     initialQuery: String = "",
     openFiltersOnStart: Boolean = false,
     private val repository: MangaCatalogRepository = MangaCatalogRepository.SHARED_INSTANCE,
+    private val searchRanker: AnimeSearchRanker = AnimeSearchRanker(),
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     scope: CoroutineScope? = null,
 ) : StateScreenModel<MangaSearchState>(
@@ -179,6 +185,8 @@ internal class MangaSearchScreenModel(
     private val modelScope = scope ?: screenModelScope
     private var searchJob: Job? = null
     private var searchGeneration = 0L
+    private var lastExecutedQueryKey: String? = null
+    private var lastExecutedFilters: MangaSearchFilterState? = null
 
     init {
         if (initialQuery.isNotBlank()) {
@@ -199,12 +207,28 @@ internal class MangaSearchScreenModel(
         }
 
         searchJob = modelScope.launch {
-            delay(350)
+            delay(MANGA_DEBOUNCE_MS)
             performSearch(newQuery.trim())
         }
     }
 
-    fun search() {
+    fun submitQuery(query: String) {
+        ++searchGeneration
+        val trimmed = query.trim()
+        mutableState.update { it.copy(query = query) }
+        searchJob?.cancel()
+
+        if (trimmed.isBlank() && state.value.filters.isEmpty) {
+            loadSuggestions()
+            return
+        }
+
+        searchJob = modelScope.launch {
+            performSearch(trimmed)
+        }
+    }
+
+    fun search(force: Boolean = false) {
         ++searchGeneration
         val query = state.value.query.trim()
         if (query.isBlank() && state.value.filters.isEmpty) {
@@ -214,7 +238,7 @@ internal class MangaSearchScreenModel(
 
         searchJob?.cancel()
         searchJob = modelScope.launch {
-            performSearch(query)
+            performSearch(query, force = force)
         }
     }
 
@@ -259,35 +283,45 @@ internal class MangaSearchScreenModel(
         navigator.push(CatalogueDetails(anilistId))
     }
 
-    private suspend fun performSearch(query: String) {
+    private suspend fun performSearch(query: String, force: Boolean = false) {
         val currentFilters = state.value.filters
         val generation = searchGeneration
+        val queryKey = query.lowercase()
+        if (!force &&
+            queryKey == lastExecutedQueryKey &&
+            currentFilters == lastExecutedFilters &&
+            state.value.results.isNotEmpty()
+        ) {
+            return
+        }
         mutableState.update { it.copy(isLoading = true, error = null) }
 
         try {
             val works = withContext(ioDispatcher) {
-                if (query.isBlank()) {
-                    val sort = if (currentFilters.sort == MangaSearchFilters.DEFAULT_SORT) {
-                        listOf("TRENDING_DESC", "POPULARITY_DESC")
+                withTimeoutOrNull(MANGA_SEARCH_TIMEOUT_MS) {
+                    if (query.isBlank()) {
+                        val sort = if (currentFilters.sort == MangaSearchFilters.DEFAULT_SORT) {
+                            listOf("TRENDING_DESC", "POPULARITY_DESC")
+                        } else {
+                            currentFilters.apiSortList()
+                        }
+                        repository.browseCatalogue(
+                            region = currentFilters.region,
+                            genre = currentFilters.genre,
+                            status = currentFilters.status,
+                            sort = sort,
+                            page = 1,
+                        )
                     } else {
-                        currentFilters.apiSortList()
+                        repository.searchCatalogue(
+                            query = query,
+                            region = currentFilters.region,
+                            genre = currentFilters.genre,
+                            status = currentFilters.status,
+                            page = 1,
+                            sort = currentFilters.apiSortList(),
+                        )
                     }
-                    repository.browseCatalogue(
-                        region = currentFilters.region,
-                        genre = currentFilters.genre,
-                        status = currentFilters.status,
-                        sort = sort,
-                        page = 1,
-                    )
-                } else {
-                    repository.searchCatalogue(
-                        query = query,
-                        region = currentFilters.region,
-                        genre = currentFilters.genre,
-                        status = currentFilters.status,
-                        page = 1,
-                        sort = currentFilters.apiSortList(),
-                    )
                 }
             }
             kotlinx.coroutines.currentCoroutineContext().ensureActive()
@@ -295,10 +329,31 @@ internal class MangaSearchScreenModel(
                 state.value.query.trim() == query &&
                 state.value.filters == currentFilters
             ) {
+                if (works == null) {
+                    lastExecutedQueryKey = null
+                    lastExecutedFilters = null
+                    mutableState.update {
+                        it.copy(
+                            isLoading = false,
+                            error = TIMEOUT_ERROR_MESSAGE,
+                        )
+                    }
+                    return
+                }
+                val mapped = works.distinctBy { work -> work.id }.map { work -> work.toMangaHomeItem() }
+                val finalResults = if (query.isNotBlank() && currentFilters.sort == MangaSearchFilters.DEFAULT_SORT) {
+                    val ranked = searchRanker.rankAndFilter(query, mapped)
+                    val rankedIds = ranked.mapTo(mutableSetOf()) { it.id }
+                    ranked + mapped.filterNot { it.id in rankedIds }
+                } else {
+                    mapped
+                }
+                lastExecutedQueryKey = queryKey
+                lastExecutedFilters = currentFilters
                 mutableState.update {
                     it.copy(
                         isLoading = false,
-                        results = works.distinctBy { work -> work.id }.map { work -> work.toMangaHomeItem() },
+                        results = finalResults,
                         error = null,
                     )
                 }
@@ -310,6 +365,8 @@ internal class MangaSearchScreenModel(
                 state.value.query.trim() == query &&
                 state.value.filters == currentFilters
             ) {
+                lastExecutedQueryKey = null
+                lastExecutedFilters = null
                 val message = if (e is AnilistRateLimitException) {
                     "AniList is busy. Try again in ${e.retryAfterSeconds ?: 60}s."
                 } else {
@@ -327,18 +384,26 @@ internal class MangaSearchScreenModel(
 
     private fun loadSuggestions() {
         val generation = ++searchGeneration
+        lastExecutedQueryKey = null
+        lastExecutedFilters = null
         searchJob?.cancel()
         searchJob = modelScope.launch {
             mutableState.update { it.copy(isLoading = true, error = null) }
             try {
                 val trending = withContext(ioDispatcher) {
-                    repository.getSectionPage(
-                        category = MangaExploreCategory.TRENDING,
-                        page = 1,
-                    )
+                    withTimeoutOrNull(MANGA_SEARCH_TIMEOUT_MS) {
+                        repository.getSectionPage(
+                            category = MangaExploreCategory.TRENDING,
+                            page = 1,
+                        )
+                    }
                 }
                 kotlinx.coroutines.currentCoroutineContext().ensureActive()
                 if (generation != searchGeneration) return@launch
+                if (trending == null) {
+                    mutableState.update { it.copy(isLoading = false, error = TIMEOUT_ERROR_MESSAGE) }
+                    return@launch
+                }
                 mutableState.update {
                     it.copy(
                         isLoading = false,
@@ -363,6 +428,12 @@ internal class MangaSearchScreenModel(
     override fun onDispose() {
         searchJob?.cancel()
         super.onDispose()
+    }
+
+    companion object {
+        const val MANGA_DEBOUNCE_MS = 220L
+        const val MANGA_SEARCH_TIMEOUT_MS = 8_000L
+        const val TIMEOUT_ERROR_MESSAGE = "Search timed out. Check your connection and retry."
     }
 }
 
@@ -430,6 +501,7 @@ data class MangaSearchTab(
                     },
                     onFilterClick = screenModel::openFilterSheet,
                     isFilterActive = !state.filters.isEmpty,
+                    isSearching = state.isLoading,
                     placeholder = "Search manga, authors, or sources",
                     autoFocus = !openFiltersOnStart,
                     onBackClick = {
@@ -545,8 +617,7 @@ data class MangaSearchTab(
                                         modifier = Modifier
                                             .heightIn(min = 48.dp)
                                             .clickable {
-                                                screenModel.updateQuery(query)
-                                                screenModel.search()
+                                                screenModel.submitQuery(query)
                                             }
                                             .padding(horizontal = 4.dp),
                                         contentAlignment = Alignment.CenterStart,
@@ -583,9 +654,8 @@ data class MangaSearchTab(
                             .fillMaxWidth()
                             .heightIn(min = 48.dp)
                             .clickable {
-                                screenModel.updateQuery(topSuggestion)
                                 rememberQuery(topSuggestion)
-                                screenModel.search()
+                                screenModel.submitQuery(topSuggestion)
                             }
                             .padding(horizontal = CinematicTokens.OuterMarginPhone, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -617,12 +687,21 @@ data class MangaSearchTab(
 
                 Box(modifier = Modifier.fillMaxSize()) {
                     val searchStateKey = when {
-                        state.isLoading -> 0
+                        state.isLoading && displayedItems.isEmpty() -> 0
                         state.error != null -> 1
                         displayedItems.isEmpty() -> 2
                         else -> 3
                     }
                     val motionEnabled = cinematicMotionEnabled()
+                    val refiningAlpha by animateFloatAsState(
+                        targetValue = if (state.isLoading && displayedItems.isNotEmpty()) 0.6f else 1f,
+                        animationSpec = if (motionEnabled) {
+                            CinematicTokens.selectionFeedbackTween()
+                        } else {
+                            snap()
+                        },
+                        label = "manga_search_refining_alpha",
+                    )
                     AnimatedContent(
                         targetState = searchStateKey,
                         transitionSpec = {
@@ -637,11 +716,11 @@ data class MangaSearchTab(
                         modifier = Modifier.fillMaxSize(),
                     ) { key ->
                         when (key) {
-                            0 -> SearchLoadingSkeleton()
+                            0 -> SearchLoadingSkeleton(statusText = "Searching manga…")
                             1 -> SearchErrorState(
                                 message = state.error
                                     ?: "Could not connect to AniList. Check your network or browse sources.",
-                                onRetry = screenModel::search,
+                                onRetry = { screenModel.search(force = true) },
                                 onSwitchSource = { navigator.push(MangaSources()) },
                             )
                             2 -> SearchEmptyState(
@@ -657,6 +736,7 @@ data class MangaSearchTab(
                                     rememberQuery(state.query)
                                     screenModel.openDetails(item, navigator)
                                 },
+                                modifier = Modifier.graphicsLayer { alpha = refiningAlpha },
                                 header = {
                                     Column {
                                         Text(

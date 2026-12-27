@@ -266,7 +266,8 @@ class MangaCatalogRepository(
         val clean = query.trim()
         if (clean.isEmpty()) return emptyList()
         val normGenre = genre?.trim()?.takeIf { it.isNotEmpty() }
-        val key = "search:$sort:$clean:${region.name}:${normGenre.orEmpty()}:${status.orEmpty()}:$page:$perPage"
+        val normQuery = clean.lowercase()
+        val key = "search:$sort:$normQuery:${region.name}:${normGenre.orEmpty()}:${status.orEmpty()}:$page:$perPage"
         return fetchDedupedPage(key, forceRefresh = false) {
             val raw = anilistMetadataService.searchManga(
                 query = clean,

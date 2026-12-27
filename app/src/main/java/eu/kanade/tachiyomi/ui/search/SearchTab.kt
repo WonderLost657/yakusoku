@@ -19,6 +19,7 @@ package eu.kanade.tachiyomi.ui.search
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
@@ -59,6 +60,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -160,6 +162,7 @@ data class SearchTab(
                     },
                     onFilterClick = screenModel::openFilterSheet,
                     isFilterActive = !state.filters.isEmpty,
+                    isSearching = state.isLoading,
                     onBackClick = {
                         if (navigator.canPop) {
                             navigator.pop()
@@ -266,8 +269,7 @@ data class SearchTab(
                                         modifier = Modifier
                                             .heightIn(min = 48.dp)
                                             .clickable {
-                                                screenModel.updateQuery(query)
-                                                screenModel.search()
+                                                screenModel.submitQuery(query)
                                             }
                                             .padding(horizontal = 4.dp),
                                         contentAlignment = Alignment.CenterStart,
@@ -308,9 +310,8 @@ data class SearchTab(
                             .fillMaxWidth()
                             .heightIn(min = 48.dp)
                             .clickable {
-                                screenModel.updateQuery(topSuggestion)
                                 rememberQuery(topSuggestion)
-                                screenModel.search()
+                                screenModel.submitQuery(topSuggestion)
                             }
                             .padding(horizontal = CinematicTokens.OuterMarginPhone, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -342,12 +343,21 @@ data class SearchTab(
 
                 Box(modifier = Modifier.fillMaxSize()) {
                     val searchStateKey = when {
-                        state.isLoading -> 0
+                        state.isLoading && displayedItems.isEmpty() -> 0
                         state.error != null -> 1
                         displayedItems.isEmpty() -> 2
                         else -> 3
                     }
                     val motionEnabled = cinematicMotionEnabled()
+                    val refiningAlpha by animateFloatAsState(
+                        targetValue = if (state.isLoading && displayedItems.isNotEmpty()) 0.6f else 1f,
+                        animationSpec = if (motionEnabled) {
+                            CinematicTokens.selectionFeedbackTween()
+                        } else {
+                            androidx.compose.animation.core.snap()
+                        },
+                        label = "search_refining_alpha",
+                    )
                     AnimatedContent(
                         targetState = searchStateKey,
                         transitionSpec = {
@@ -362,11 +372,11 @@ data class SearchTab(
                         modifier = Modifier.fillMaxSize(),
                     ) { key ->
                         when (key) {
-                            0 -> SearchLoadingSkeleton()
+                            0 -> SearchLoadingSkeleton(statusText = "Searching anime…")
                             1 -> SearchErrorState(
                                 message = state.error
                                     ?: "Could not connect to search source. Check your network or switch sources.",
-                                onRetry = screenModel::search,
+                                onRetry = { screenModel.search(force = true) },
                                 onSwitchSource = { navigator.push(BrowseTab) },
                             )
                             2 -> SearchEmptyState(
@@ -382,6 +392,7 @@ data class SearchTab(
                                     rememberQuery(state.query)
                                     screenModel.resolveAndOpenAnime(it, navigator)
                                 },
+                                modifier = Modifier.graphicsLayer { alpha = refiningAlpha },
                                 header = {
                                     Column {
                                         Text(

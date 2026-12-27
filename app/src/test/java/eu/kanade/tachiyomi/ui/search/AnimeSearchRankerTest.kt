@@ -282,4 +282,53 @@ class AnimeSearchRankerTest {
         assertEquals(2, ranked.size)
         assertEquals(tvSeries.id, ranked[0].id, "TV format must outrank Movie format within prefix matches")
     }
+
+    @Test
+    fun `diacritics and ou-o romanization rank exact match first`() {
+        val tokyoGhoul = createMediaItem(
+            id = "anidb_3001",
+            title = "Tokyo Ghoul",
+            alternateTitles = listOf("Tōkyō Ghoul", "東京喰種"),
+        )
+        val frieren = createMediaItem(
+            id = "anidb_3002",
+            title = "Frieren: Beyond Journey's End",
+            alternateTitles = listOf("Sousou no Frieren", "葬送のフリーレン"),
+        )
+        val noise = createMediaItem("anidb_3003", "Tokyo Revengers")
+
+        for (query in listOf("Tokyo Ghoul", "Toukyou Ghoul", "Tōkyō Ghoul")) {
+            val ranked = ranker.rankAndFilter(query, listOf(noise, tokyoGhoul))
+            assertEquals("anidb_3001", ranked.first().id, "Query '$query' should rank Tokyo Ghoul first")
+        }
+
+        for (query in listOf("Sousou no Frieren", "Sōsō no Frieren", "Soso no Frieren")) {
+            val ranked = ranker.rankAndFilter(query, listOf(noise, frieren))
+            assertEquals("anidb_3002", ranked.first().id, "Query '$query' should rank Frieren first")
+        }
+    }
+
+    @Test
+    fun `latin diacritic folding preserves kana dakuten and handakuten`() {
+        val dakuten = ranker.normalizeCompact("がぎぐげご")
+        val plain = ranker.normalizeCompact("かきくけこ")
+        assertNotEquals(dakuten, plain, "Kana dakuten must not be stripped during diacritic folding")
+        assertEquals("がぎぐげご", dakuten)
+        assertEquals("tokyo", ranker.normalizeCompact("Tōkyō"))
+    }
+
+    @Test
+    fun `multi-word fuzzy matching evaluates alternate titles`() {
+        val frieren = createMediaItem(
+            id = "anidb_4001",
+            title = "Frieren: Beyond Journey's End",
+            alternateTitles = listOf("Sousou no Frieren"),
+        )
+        val unrelated = createMediaItem("anidb_4002", "One Piece")
+
+        // Typos in the romaji alternate title ("sosou" -> "sousou", "freren" -> "frieren")
+        val ranked = ranker.rankAndFilter("sosou no freren", listOf(unrelated, frieren))
+        assertEquals(1, ranked.size)
+        assertEquals("anidb_4001", ranked.single().id)
+    }
 }

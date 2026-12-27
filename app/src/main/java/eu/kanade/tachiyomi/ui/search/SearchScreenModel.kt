@@ -44,6 +44,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -90,14 +91,44 @@ class SearchScreenModel(
     private val ytieEngine: eu.kanade.tachiyomi.data.ytie.YtieBehaviouralEngine? = runCatching {
         Injekt.get<eu.kanade.tachiyomi.data.ytie.YtieBehaviouralEngine>()
     }.getOrNull(),
+    private val clockMs: () -> Long = { System.currentTimeMillis() },
 ) : StateScreenModel<SearchState>(SearchState(query = initialQuery)) {
 
     private val modelScope = scope ?: screenModelScope
     private var searchJob: Job? = null
+    private var enrichmentJob: Job? = null
     private var searchGeneration = 0L
     private var lastExecutedQuery: String? = null
     private var lastExecutedFilters: SearchFilterState? = null
     private val searchSessionId: String? = ytieEngine?.startSearchSession()
+
+    private data class SearchCacheKey(val normalizedQuery: String, val filters: SearchFilterState)
+    private data class CachedSearchResult(val items: List<HomeMediaItem>, val timestampMs: Long)
+    private data class FetchOutcome<T>(val data: T, val failed: Boolean, val timedOut: Boolean = false)
+
+    private val resultCache = object : LinkedHashMap<SearchCacheKey, CachedSearchResult>(
+        CACHE_MAX_ENTRIES,
+        0.75f,
+        true,
+    ) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<SearchCacheKey, CachedSearchResult>?): Boolean {
+            return size > CACHE_MAX_ENTRIES
+        }
+    }
+
+    private fun getCached(key: SearchCacheKey): List<HomeMediaItem>? = synchronized(resultCache) {
+        val entry = resultCache[key] ?: return null
+        if (clockMs() - entry.timestampMs < CACHE_TTL_MS) {
+            entry.items
+        } else {
+            resultCache.remove(key)
+            null
+        }
+    }
+
+    private fun putCached(key: SearchCacheKey, items: List<HomeMediaItem>) = synchronized(resultCache) {
+        resultCache[key] = CachedSearchResult(items, clockMs())
+    }
 
     init {
         if (initialQuery.isNotBlank()) {
@@ -111,6 +142,7 @@ class SearchScreenModel(
         ++searchGeneration
         mutableState.update { it.copy(query = newQuery) }
         searchJob?.cancel()
+        enrichmentJob?.cancel()
         prefetchManager?.cancelAll()
 
         if (newQuery.isBlank() && state.value.filters.isEmpty) {
@@ -119,14 +151,33 @@ class SearchScreenModel(
         }
 
         searchJob = modelScope.launch {
-            delay(350) // Debounce rapid keystrokes
+            delay(DEBOUNCE_MS)
             performSearch(newQuery.trim())
         }
     }
 
-    fun search() {
+    fun submitQuery(query: String) {
+        ++searchGeneration
+        val trimmed = query.trim()
+        mutableState.update { it.copy(query = query) }
+        searchJob?.cancel()
+        enrichmentJob?.cancel()
+        prefetchManager?.cancelAll()
+
+        if (trimmed.isBlank() && state.value.filters.isEmpty) {
+            loadSuggestions()
+            return
+        }
+
+        searchJob = modelScope.launch {
+            performSearch(trimmed)
+        }
+    }
+
+    fun search(force: Boolean = false) {
         ++searchGeneration
         val query = state.value.query.trim()
+        enrichmentJob?.cancel()
         if (query.isBlank() && state.value.filters.isEmpty) {
             loadSuggestions()
             return
@@ -134,7 +185,7 @@ class SearchScreenModel(
 
         searchJob?.cancel()
         searchJob = modelScope.launch {
-            performSearch(query)
+            performSearch(query, force = force)
         }
     }
 
@@ -212,123 +263,244 @@ class SearchScreenModel(
     private suspend fun performSearch(query: String, force: Boolean = false) {
         val currentFilters = state.value.filters
         val generation = searchGeneration
+        val cacheKey = SearchCacheKey(query.lowercase(), currentFilters)
+
         if (!force &&
-            query == lastExecutedQuery &&
+            query.equals(lastExecutedQuery, ignoreCase = true) &&
             currentFilters == lastExecutedFilters &&
             state.value.results.isNotEmpty()
         ) {
             return
         }
+
+        if (!force && query.isNotBlank()) {
+            val cached = getCached(cacheKey)
+            if (cached != null) {
+                lastExecutedQuery = query
+                lastExecutedFilters = currentFilters
+                mutableState.update {
+                    it.copy(
+                        isLoading = false,
+                        results = cached,
+                        error = null,
+                    )
+                }
+                return
+            }
+        }
+
         lastExecutedQuery = query
         lastExecutedFilters = currentFilters
         mutableState.update { it.copy(isLoading = true, error = null) }
 
         try {
             val filterList = currentFilters.toAnimeFilterList()
-            val (sourceResults, anilistResults) = coroutineScope {
+            val (sourceOutcome, anilistOutcome) = coroutineScope {
                 val sourceDeferred = async(ioDispatcher) {
-                    runCatching {
-                        val onlineSource = sourceManager.getOnlineSources().firstOrNull()
-                        if (onlineSource != null) {
-                            onlineSource.getSearchAnime(1, query, filterList).animes
-                        } else {
-                            emptyList()
+                    try {
+                        val result = withTimeoutOrNull(SOURCE_SEARCH_TIMEOUT_MS) {
+                            val onlineSource = sourceManager.getOnlineSources().firstOrNull()
+                            if (onlineSource != null) {
+                                onlineSource.getSearchAnime(1, query, filterList).animes
+                            } else {
+                                emptyList()
+                            }
                         }
-                    }.getOrDefault(emptyList())
+                        if (result == null) {
+                            logcat(LogPriority.WARN) {
+                                "Online source search timed out after ${SOURCE_SEARCH_TIMEOUT_MS}ms"
+                            }
+                            FetchOutcome(emptyList(), failed = true, timedOut = true)
+                        } else {
+                            FetchOutcome(result, failed = false)
+                        }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: LinkageError) {
+                        logcat(LogPriority.WARN, e) { "Extension linkage error during search" }
+                        FetchOutcome(emptyList(), failed = true)
+                    } catch (e: Exception) {
+                        logcat(LogPriority.WARN, e) { "Online source search failed" }
+                        FetchOutcome(emptyList(), failed = true)
+                    }
                 }
 
                 val anilistDeferred = async(ioDispatcher) {
                     if (query.isNotBlank()) {
-                        runCatching {
-                            anilistMetadataService.searchAnime(query = query, page = 1, perPage = 20)
-                        }.getOrDefault(emptyList())
+                        try {
+                            val result = withTimeoutOrNull(ANILIST_SEARCH_TIMEOUT_MS) {
+                                anilistMetadataService.searchAnime(query = query, page = 1, perPage = 20)
+                            }
+                            if (result == null) {
+                                logcat(LogPriority.WARN) {
+                                    "AniList search timed out after ${ANILIST_SEARCH_TIMEOUT_MS}ms"
+                                }
+                                FetchOutcome(emptyList(), failed = true, timedOut = true)
+                            } else {
+                                FetchOutcome(result, failed = false)
+                            }
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: LinkageError) {
+                            logcat(LogPriority.WARN, e) { "AniList linkage error during search" }
+                            FetchOutcome(emptyList(), failed = true)
+                        } catch (e: Exception) {
+                            logcat(LogPriority.WARN, e) { "AniList search failed" }
+                            FetchOutcome(emptyList(), failed = true)
+                        }
                     } else {
-                        emptyList()
+                        FetchOutcome(emptyList(), failed = false)
                     }
                 }
 
                 Pair(sourceDeferred.await(), anilistDeferred.await())
             }
 
-            var groupedResults =
+            val sourceResults = sourceOutcome.data
+            val anilistResults = anilistOutcome.data
+            val groupedResults =
                 withContext(defaultDispatcher) { projectSearchResults(query, sourceResults, anilistResults) }
             if (generation != searchGeneration) return
             kotlinx.coroutines.currentCoroutineContext().ensureActive()
-            mutableState.update { it.copy(results = groupedResults) }
+
+            val isCurrent = generation == searchGeneration &&
+                state.value.query.trim() == query &&
+                state.value.filters == currentFilters
+            if (!isCurrent) return
+
+            val bothFailed = query.isNotBlank() && sourceOutcome.failed && anilistOutcome.failed
+            if (bothFailed && groupedResults.isEmpty()) {
+                lastExecutedQuery = null
+                lastExecutedFilters = null
+                val message = if (sourceOutcome.timedOut && anilistOutcome.timedOut) {
+                    "Search timed out. Check your connection and retry."
+                } else {
+                    "Search unavailable right now. Check your connection or switch sources."
+                }
+                mutableState.update {
+                    it.copy(
+                        isLoading = false,
+                        results = emptyList(),
+                        error = message,
+                    )
+                }
+                return
+            }
+
+            mutableState.update {
+                it.copy(
+                    isLoading = false,
+                    results = groupedResults,
+                    error = null,
+                )
+            }
+            if (groupedResults.isNotEmpty() && !sourceOutcome.failed && !anilistOutcome.failed) {
+                putCached(cacheKey, groupedResults)
+            } else if (sourceOutcome.failed || anilistOutcome.failed) {
+                lastExecutedQuery = null
+            }
+            if (searchSessionId != null) {
+                ytieEngine?.recordSearchSubmitted(
+                    searchSessionId = searchSessionId,
+                    query = query,
+                    filtersSummary = summarizeFilters(currentFilters),
+                    sortMode = currentFilters.sort,
+                    resultCount = groupedResults.size,
+                )
+            }
+            prefetchManager?.prefetchMediaItems(groupedResults, limit = 4)
 
             val expanded = anilistResults.associateBy { it.id }.toMutableMap()
             val missingIds = sourceResults.mapNotNull {
                 it.getSourceAnilistId()
-            }.distinct().filterNot { it in expanded }
+            }.distinct().filterNot { it in expanded }.take(MAX_ENRICHMENT_IDS)
             if (missingIds.isNotEmpty()) {
-                val enrichmentSemaphore = Semaphore(MAX_CONCURRENT_ENRICHMENT_REQUESTS)
-                val inFlightIds = mutableSetOf<Int>()
-
-                val fetchedMedia = coroutineScope {
-                    missingIds.mapNotNull { id ->
-                        if (!inFlightIds.add(id)) return@mapNotNull null
-                        async(ioDispatcher) {
-                            try {
-                                enrichmentSemaphore.withPermit {
-                                    coroutineContext.ensureActive()
-                                    if (generation != searchGeneration) {
-                                        throw CancellationException("Search generation changed")
+                enrichmentJob = modelScope.launch {
+                    val fetchedMedia = try {
+                        withTimeoutOrNull(ENRICHMENT_TOTAL_TIMEOUT_MS) {
+                            val enrichmentSemaphore = Semaphore(MAX_CONCURRENT_ENRICHMENT_REQUESTS)
+                            coroutineScope {
+                                missingIds.map { id ->
+                                    async(ioDispatcher) {
+                                        try {
+                                            enrichmentSemaphore.withPermit {
+                                                coroutineContext.ensureActive()
+                                                if (generation != searchGeneration) {
+                                                    throw CancellationException("Search generation changed")
+                                                }
+                                                anilistMetadataService.getAnimeById(id)
+                                            }
+                                        } catch (e: CancellationException) {
+                                            throw e
+                                        } catch (e: LinkageError) {
+                                            logcat(LogPriority.WARN, e) { "Linkage error enriching AniList ID $id" }
+                                            null
+                                        } catch (e: Exception) {
+                                            logcat(LogPriority.WARN, e) {
+                                                "Recoverable failure enriching AniList ID $id"
+                                            }
+                                            null
+                                        }
                                     }
-                                    anilistMetadataService.getAnimeById(id)
-                                }
-                            } catch (e: CancellationException) {
-                                throw e
-                            } catch (e: Exception) {
-                                logcat(LogPriority.WARN, e) { "Recoverable failure enriching AniList ID $id" }
-                                null
+                                }.awaitAll().filterNotNull()
                             }
-                        }
-                    }.awaitAll().filterNotNull()
-                }
-                for (media in fetchedMedia) {
-                    expanded[media.id] = media
-                }
-            }
-            kotlinx.coroutines.currentCoroutineContext().ensureActive()
-            if (generation != searchGeneration) return
-            if (expanded.size != anilistResults.size) {
-                groupedResults =
-                    withContext(defaultDispatcher) {
+                        }.orEmpty()
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: LinkageError) {
+                        logcat(LogPriority.WARN, e) { "Linkage error during background enrichment" }
+                        emptyList()
+                    } catch (e: Exception) {
+                        logcat(LogPriority.WARN, e) { "Background enrichment failed" }
+                        emptyList()
+                    }
+
+                    if (fetchedMedia.isEmpty()) return@launch
+                    for (media in fetchedMedia) {
+                        expanded[media.id] = media
+                    }
+                    kotlinx.coroutines.currentCoroutineContext().ensureActive()
+                    if (generation != searchGeneration) return@launch
+                    val upgradedResults = withContext(defaultDispatcher) {
                         projectSearchResults(query, sourceResults, expanded.values.toList())
                     }
+                    kotlinx.coroutines.currentCoroutineContext().ensureActive()
+                    if (generation == searchGeneration &&
+                        state.value.query.trim() == query &&
+                        state.value.filters == currentFilters
+                    ) {
+                        mutableState.update { it.copy(results = upgradedResults) }
+                        if (upgradedResults.isNotEmpty() && !sourceOutcome.failed && !anilistOutcome.failed) {
+                            putCached(cacheKey, upgradedResults)
+                        }
+                    }
+                }
             }
-            if (expanded.isEmpty()) lastExecutedQuery = null
-
-            // Guard against stale results overwriting a newer query
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: LinkageError) {
+            logcat(LogPriority.ERROR, e) { "Linkage error searching anime" }
             if (generation == searchGeneration &&
                 state.value.query.trim() == query &&
                 state.value.filters == currentFilters
             ) {
+                lastExecutedQuery = null
+                lastExecutedFilters = null
                 mutableState.update {
                     it.copy(
                         isLoading = false,
-                        results = groupedResults,
-                        error = null,
+                        error = "Search unavailable right now. Check your connection or switch sources.",
                     )
                 }
-                if (searchSessionId != null) {
-                    ytieEngine?.recordSearchSubmitted(
-                        searchSessionId = searchSessionId,
-                        query = query,
-                        filtersSummary = summarizeFilters(currentFilters),
-                        sortMode = currentFilters.sort,
-                        resultCount = groupedResults.size,
-                    )
-                }
-                prefetchManager?.prefetchMediaItems(groupedResults, limit = 4)
             }
         } catch (e: Exception) {
-            if (e is CancellationException) throw e
             logcat(LogPriority.ERROR, e) { "Failed searching anime" }
             if (generation == searchGeneration &&
                 state.value.query.trim() == query &&
                 state.value.filters == currentFilters
             ) {
+                lastExecutedQuery = null
+                lastExecutedFilters = null
                 mutableState.update {
                     it.copy(
                         isLoading = false,
@@ -411,11 +583,13 @@ class SearchScreenModel(
 
         anilistResults.forEach { media ->
             val id = media.id.toString()
-            val alreadySeen = seenAnilistIds.contains(media.id)
+            val norm = searchRanker.normalizeCompact(media.preferredTitle)
+            val alreadySeen = seenAnilistIds.contains(media.id) ||
+                (norm.isNotEmpty() && seenCanonicalTitles.contains(norm))
 
             if (!alreadySeen && seenIds.add(id)) {
-                val norm = searchRanker.normalizeCompact(media.preferredTitle)
-                seenCanonicalTitles.add(norm)
+                if (norm.isNotEmpty()) seenCanonicalTitles.add(norm)
+                seenAnilistIds.add(media.id)
                 combined.add(media.toHomeMediaItem())
             }
         }
@@ -428,48 +602,97 @@ class SearchScreenModel(
         lastExecutedQuery = null
         lastExecutedFilters = null
         searchJob?.cancel()
+        enrichmentJob?.cancel()
         searchJob = modelScope.launch {
             mutableState.update { it.copy(isLoading = true, error = null) }
             try {
-                // Load suggestions primarily from first online source or trending / popular
+                // Fetch popular and latest in parallel under a bounded timeout
                 val onlineSuggestions = withContext(ioDispatcher) {
-                    runCatching {
-                        val onlineSource =
-                            sourceManager.getOnlineSources().firstOrNull() ?: return@runCatching emptyList()
-                        val popular = onlineSource.getPopularAnime(1).animes
-                        val latest = runCatching { onlineSource.getLatestUpdates(1).animes }.getOrDefault(emptyList())
-                        (popular + latest).distinctBy { it.url }.map { sAnime ->
-                            HomeMediaItem(
-                                id = "source_${onlineSource.id}_${sAnime.url.trim()}",
-                                sourceId = onlineSource.id,
-                                title = sAnime.title,
-                                coverUrl = sAnime.thumbnail_url,
-                                bannerUrl = null,
-                                description = sAnime.description,
-                                score = extractScoreFromDescription(sAnime.description),
-                                format = extractTypeFromDescription(sAnime.description) ?: "Anime",
-                                year = extractYearFromDescription(sAnime.description),
-                                status = when (sAnime.status) {
-                                    SAnime.COMPLETED -> "Completed"
-                                    SAnime.ONGOING -> "Ongoing"
-                                    else -> null
-                                },
-                            )
-                        }
-                    }.getOrDefault(emptyList())
+                    try {
+                        withTimeoutOrNull(SUGGESTIONS_TIMEOUT_MS) {
+                            val onlineSource = sourceManager.getOnlineSources().firstOrNull()
+                                ?: return@withTimeoutOrNull emptyList()
+                            coroutineScope {
+                                val popularDeferred = async {
+                                    try {
+                                        onlineSource.getPopularAnime(1).animes
+                                    } catch (e: CancellationException) {
+                                        throw e
+                                    } catch (e: LinkageError) {
+                                        logcat(LogPriority.WARN, e) { "Linkage error loading popular suggestions" }
+                                        emptyList()
+                                    } catch (e: Exception) {
+                                        logcat(LogPriority.WARN, e) { "Failed loading popular suggestions" }
+                                        emptyList()
+                                    }
+                                }
+                                val latestDeferred = async {
+                                    try {
+                                        onlineSource.getLatestUpdates(1).animes
+                                    } catch (e: CancellationException) {
+                                        throw e
+                                    } catch (e: LinkageError) {
+                                        logcat(LogPriority.WARN, e) { "Linkage error loading latest suggestions" }
+                                        emptyList()
+                                    } catch (e: Exception) {
+                                        logcat(LogPriority.WARN, e) { "Failed loading latest suggestions" }
+                                        emptyList()
+                                    }
+                                }
+                                (popularDeferred.await() + latestDeferred.await())
+                                    .distinctBy { it.url }
+                                    .map { sAnime ->
+                                        HomeMediaItem(
+                                            id = "source_${onlineSource.id}_${sAnime.url.trim()}",
+                                            sourceId = onlineSource.id,
+                                            title = sAnime.title,
+                                            coverUrl = sAnime.thumbnail_url,
+                                            bannerUrl = null,
+                                            description = sAnime.description,
+                                            score = extractScoreFromDescription(sAnime.description),
+                                            format = extractTypeFromDescription(sAnime.description) ?: "Anime",
+                                            year = extractYearFromDescription(sAnime.description),
+                                            status = when (sAnime.status) {
+                                                SAnime.COMPLETED -> "Completed"
+                                                SAnime.ONGOING -> "Ongoing"
+                                                else -> null
+                                            },
+                                        )
+                                    }
+                            }
+                        }.orEmpty()
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: LinkageError) {
+                        logcat(LogPriority.WARN, e) { "Linkage error loading source suggestions" }
+                        emptyList()
+                    } catch (e: Exception) {
+                        logcat(LogPriority.WARN, e) { "Failed loading source suggestions" }
+                        emptyList()
+                    }
                 }
 
                 val finalSuggestions = if (onlineSuggestions.isNotEmpty()) {
                     onlineSuggestions
                 } else {
                     withContext(ioDispatcher) {
-                        runCatching {
-                            anilistMetadataService.getCuratedAnime(
-                                sort = listOf("TRENDING_DESC"),
-                                page = 1,
-                                perPage = 20,
-                            ).map { it.toHomeMediaItem() }
-                        }.getOrDefault(emptyList())
+                        try {
+                            withTimeoutOrNull(ANILIST_SEARCH_TIMEOUT_MS) {
+                                anilistMetadataService.getCuratedAnime(
+                                    sort = listOf("TRENDING_DESC"),
+                                    page = 1,
+                                    perPage = 20,
+                                ).map { it.toHomeMediaItem() }
+                            }.orEmpty()
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: LinkageError) {
+                            logcat(LogPriority.WARN, e) { "Linkage error loading AniList trending suggestions" }
+                            emptyList()
+                        } catch (e: Exception) {
+                            logcat(LogPriority.WARN, e) { "Failed loading AniList trending suggestions" }
+                            emptyList()
+                        }
                     }
                 }
 
@@ -481,8 +704,9 @@ class SearchScreenModel(
                         results = finalSuggestions,
                     )
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                if (e is CancellationException) throw e
                 mutableState.update { it.copy(isLoading = false) }
             }
         }
@@ -571,12 +795,21 @@ class SearchScreenModel(
     override fun onDispose() {
         searchSessionId?.let { ytieEngine?.endSearchSession(it) }
         searchJob?.cancel()
+        enrichmentJob?.cancel()
         prefetchManager?.cancelAll()
         super.onDispose()
     }
 
     companion object {
         const val MAX_CONCURRENT_ENRICHMENT_REQUESTS = 4
+        const val MAX_ENRICHMENT_IDS = 8
+        const val DEBOUNCE_MS = 220L
+        const val SOURCE_SEARCH_TIMEOUT_MS = 6_000L
+        const val ANILIST_SEARCH_TIMEOUT_MS = 8_000L
+        const val SUGGESTIONS_TIMEOUT_MS = 4_500L
+        const val ENRICHMENT_TOTAL_TIMEOUT_MS = 5_000L
+        const val CACHE_MAX_ENTRIES = 20
+        const val CACHE_TTL_MS = 3 * 60 * 1000L
     }
 }
 

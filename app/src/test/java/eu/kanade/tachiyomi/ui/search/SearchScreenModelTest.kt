@@ -363,7 +363,7 @@ class SearchScreenModelTest {
         val state = screenModel.state.value
         assertFalse(state.isLoading)
         assertTrue(state.results.isEmpty())
-        assertNull(state.error) // runCatching in search treats individual source failures gracefully
+        assertNotNull(state.error)
     }
 
     @Test
@@ -836,5 +836,117 @@ class SearchScreenModelTest {
             "Unverified provider entries remain separate; the inspected announcement remains visible",
         )
         assertTrue(state.results.all { it.seriesGroup == null })
+    }
+
+    @Test
+    fun `deduplicates AniList items sharing normalized canonical title with source or AniList`() = runTest {
+        val sItem = SAnime.create().apply {
+            title = "Steins;Gate"
+            url = "/anime/sg"
+            status = SAnime.COMPLETED
+        }
+        val anilistPrimary = AnilistMedia(
+            id = 9253,
+            idMal = 9253,
+            preferredTitle = "Steins Gate",
+            romajiTitle = "Steins;Gate",
+            englishTitle = "Steins;Gate",
+            nativeTitle = null,
+            synonyms = emptyList(),
+            description = "Time travel",
+            status = SAnime.COMPLETED,
+            episodes = 24,
+            seasonYear = 2011,
+            coverImageUrl = null,
+            bannerImageUrl = null,
+            genres = emptyList(),
+            format = "TV",
+            averageScore = 90,
+        )
+        val anilistDup = anilistPrimary.copy(id = 99999, preferredTitle = "STEINS:GATE")
+        coEvery { mockOnlineSource.getSearchAnime(1, "Steins Gate", any()) } returns AnimesPage(listOf(sItem), false)
+        coEvery {
+            mockMetadataService.searchAnime(query = "Steins Gate", page = 1, perPage = 20)
+        } returns listOf(anilistPrimary, anilistDup)
+
+        val screenModel = SearchScreenModel(
+            initialQuery = "Steins Gate",
+            anilistMetadataService = mockMetadataService,
+            sourceManager = mockSourceManager,
+            networkToLocalAnime = mockNetworkToLocalAnime,
+            ioDispatcher = testDispatcher,
+            scope = this,
+        )
+        advanceUntilIdle()
+
+        assertEquals(1, screenModel.state.value.results.size)
+        assertEquals("source_/anime/sg", screenModel.state.value.results.single().id)
+    }
+
+    @Test
+    fun `broken extension LinkageError does not crash search when AniList succeeds`() = runTest {
+        coEvery { mockOnlineSource.getSearchAnime(1, "Alchemist", any()) } throws NoClassDefFoundError("broken ext")
+        coEvery {
+            mockMetadataService.searchAnime(query = "Alchemist", page = 1, perPage = 20)
+        } returns sampleAnilistResult
+
+        val screenModel = SearchScreenModel(
+            initialQuery = "Alchemist",
+            anilistMetadataService = mockMetadataService,
+            sourceManager = mockSourceManager,
+            networkToLocalAnime = mockNetworkToLocalAnime,
+            ioDispatcher = testDispatcher,
+            scope = this,
+        )
+        advanceUntilIdle()
+
+        val state = screenModel.state.value
+        assertFalse(state.isLoading)
+        assertNull(state.error)
+        assertEquals(1, state.results.size)
+        assertEquals("Fullmetal Alchemist: Brotherhood", state.results.single().title)
+    }
+
+    @Test
+    fun `submitQuery searches immediately and cache serves repeat case-insensitive query`() = runTest {
+        val hit = AnilistMedia(
+            id = 5114,
+            idMal = 5114,
+            preferredTitle = "Fullmetal Alchemist: Brotherhood",
+            romajiTitle = "Hagane no Renkinjutsushi: Fullmetal Alchemist",
+            englishTitle = "Fullmetal Alchemist: Brotherhood",
+            nativeTitle = null,
+            synonyms = emptyList(),
+            description = null,
+            status = SAnime.COMPLETED,
+            episodes = 64,
+            seasonYear = 2009,
+            coverImageUrl = null,
+            bannerImageUrl = null,
+            genres = emptyList(),
+            format = "TV",
+            averageScore = 91,
+        )
+        coEvery { mockOnlineSource.getSearchAnime(any(), any(), any()) } returns AnimesPage(emptyList(), false)
+        coEvery { mockMetadataService.searchAnime(any(), page = 1, perPage = 20) } returns listOf(hit)
+
+        val screenModel = SearchScreenModel(
+            initialQuery = "",
+            anilistMetadataService = mockMetadataService,
+            sourceManager = mockSourceManager,
+            networkToLocalAnime = mockNetworkToLocalAnime,
+            ioDispatcher = testDispatcher,
+            scope = this,
+        )
+        advanceUntilIdle()
+
+        screenModel.submitQuery("Alchemist")
+        advanceUntilIdle()
+        assertEquals(1, screenModel.state.value.results.size)
+
+        // Repeat with different casing hits in-memory LRU cache without another AniList call
+        screenModel.submitQuery("alchemist")
+        advanceUntilIdle()
+        coVerify(exactly = 1) { mockMetadataService.searchAnime(any(), page = 1, perPage = 20) }
     }
 }

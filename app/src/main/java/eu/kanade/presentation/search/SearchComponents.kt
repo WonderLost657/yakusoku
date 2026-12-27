@@ -19,6 +19,13 @@ package eu.kanade.presentation.search
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
@@ -26,11 +33,13 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -41,6 +50,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -69,6 +79,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
@@ -90,6 +101,8 @@ import eu.kanade.presentation.theme.cinematicMotionEnabled
 import eu.kanade.tachiyomi.ui.home.HomeMediaItem
 import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.presentation.core.i18n.stringResource
+import kotlin.math.PI
+import kotlin.math.sin
 
 // =============================================================================
 // 1. Search Header & Interactive Input Module (Stitch 04-search-active)
@@ -102,6 +115,7 @@ fun SearchInputField(
     onSearch: () -> Unit,
     onFilterClick: () -> Unit = {},
     isFilterActive: Boolean = false,
+    isSearching: Boolean = false,
     modifier: Modifier = Modifier,
     onBackClick: (() -> Unit)? = null,
     placeholder: String = "Search anime, studios, or genres",
@@ -220,7 +234,56 @@ fun SearchInputField(
                 )
             }
         }
-        HorizontalDivider(color = CinematicTokens.Divider, thickness = 1.dp)
+        if (isSearching) {
+            SearchProgressBar(motionEnabled = cinematicMotionEnabled())
+        } else {
+            HorizontalDivider(color = CinematicTokens.Divider, thickness = 1.dp)
+        }
+    }
+}
+
+@Composable
+private fun SearchProgressBar(
+    motionEnabled: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    if (!motionEnabled) {
+        Box(
+            modifier = modifier
+                .fillMaxWidth()
+                .height(2.dp)
+                .background(CinematicTokens.AccentGold.copy(alpha = 0.55f)),
+        )
+        return
+    }
+
+    val infiniteTransition = rememberInfiniteTransition(label = "search_progress_sweep")
+    val progress by infiniteTransition.animateFloat(
+        initialValue = -0.38f,
+        targetValue = 1.0f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1100, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Restart,
+        ),
+        label = "sweep_progress",
+    )
+
+    BoxWithConstraints(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(2.dp)
+            .background(CinematicTokens.Divider),
+    ) {
+        val trackWidthPx = constraints.maxWidth.toFloat()
+        Box(
+            modifier = Modifier
+                .fillMaxWidth(0.38f)
+                .fillMaxHeight()
+                .graphicsLayer {
+                    translationX = trackWidthPx * progress
+                }
+                .background(CinematicTokens.AccentGold),
+        )
     }
 }
 
@@ -362,16 +425,98 @@ fun SearchAnimeCard(item: HomeMediaItem, onClick: () -> Unit, modifier: Modifier
 // =============================================================================
 
 @Composable
-fun SearchLoadingSkeleton(modifier: Modifier = Modifier) {
+fun SearchLoadingSkeleton(
+    modifier: Modifier = Modifier,
+    statusText: String = "Searching…",
+) {
+    SearchWaitingState(statusText = statusText, modifier = modifier)
+}
+
+@Composable
+fun SearchWaitingState(
+    statusText: String = "Searching…",
+    modifier: Modifier = Modifier,
+) {
+    val motionEnabled = cinematicMotionEnabled()
+    val phase = if (motionEnabled) {
+        val transition = rememberInfiniteTransition(label = "search_waiting_wave")
+        transition.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 1400, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart,
+            ),
+            label = "waiting_phase",
+        ).value
+    } else {
+        0f
+    }
+
+    val titleWidths = remember { listOf(0.78f, 0.62f, 0.72f, 0.58f, 0.68f, 0.52f) }
+    val metaWidths = remember { listOf(0.48f, 0.36f, 0.44f, 0.34f, 0.42f, 0.30f) }
+
     Column(
         modifier = modifier
             .fillMaxSize()
-            .padding(horizontal = CinematicTokens.OuterMarginPhone, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+            .padding(top = 12.dp),
     ) {
-        repeat(5) { index ->
+        // Compact animated waiting header
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = CinematicTokens.OuterMarginPhone, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                repeat(3) { dotIndex ->
+                    val wave = if (motionEnabled) {
+                        ((sin((phase * 2.0 * PI) - (dotIndex * 0.85)) + 1.0) / 2.0).toFloat()
+                    } else {
+                        0.65f
+                    }
+                    val dotAlpha = if (motionEnabled) 0.30f + 0.70f * wave else 0.65f
+                    val dotScale = if (motionEnabled) 0.78f + 0.32f * wave else 1f
+                    Box(
+                        modifier = Modifier
+                            .size(6.dp)
+                            .graphicsLayer {
+                                alpha = dotAlpha
+                                scaleX = dotScale
+                                scaleY = dotScale
+                            }
+                            .clip(CircleShape)
+                            .background(CinematicTokens.AccentGold),
+                    )
+                }
+            }
+            Text(
+                text = statusText,
+                style = CinematicTokens.LabelMediumStyle,
+                color = CinematicTokens.TextSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        HorizontalDivider(color = CinematicTokens.Divider, thickness = 1.dp)
+
+        // 6 staggered shimmer result rows matching SearchResultRow geometry
+        repeat(6) { index ->
+            val rowAlpha = if (motionEnabled) {
+                val wave = ((sin((phase * 2.0 * PI) - (index * 0.55)) + 1.0) / 2.0).toFloat()
+                0.48f + 0.48f * wave
+            } else {
+                0.85f
+            }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .graphicsLayer { alpha = rowAlpha }
+                    .padding(horizontal = CinematicTokens.OuterMarginPhone, vertical = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
             ) {
@@ -387,18 +532,19 @@ fun SearchLoadingSkeleton(modifier: Modifier = Modifier) {
                 ) {
                     CinematicShimmerBox(
                         modifier = Modifier
-                            .fillMaxWidth(if (index % 2 == 0) 0.78f else 0.65f)
+                            .fillMaxWidth(titleWidths[index])
                             .height(14.dp),
                         shape = CinematicTokens.ShapeXSmall,
                     )
                     CinematicShimmerBox(
                         modifier = Modifier
-                            .fillMaxWidth(if (index % 2 == 0) 0.48f else 0.36f)
+                            .fillMaxWidth(metaWidths[index])
                             .height(10.dp),
                         shape = CinematicTokens.ShapeXSmall,
                     )
                 }
             }
+            HorizontalDivider(color = CinematicTokens.Divider, thickness = 1.dp)
         }
     }
 }

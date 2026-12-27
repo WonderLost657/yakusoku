@@ -17,7 +17,10 @@ import io.mockk.slot
 import io.mockk.verify
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -221,5 +224,96 @@ class MangaSearchScreenModelTest {
 
         assertFalse(model.state.value.isLoading)
         assertEquals("AniList is busy. Try again in 42s.", model.state.value.error)
+    }
+
+    @Test
+    fun `SEARCH_MATCH re-ranks title matches first without dropping author matches`() = runTest {
+        val authorMatch = sampleMedia(501, "Vagabond")
+        val prefixMatch = sampleMedia(502, "Inoue Chronicles")
+        val exactMatch = sampleMedia(503, "Inoue")
+        coEvery {
+            mockRepository.searchCatalogue(
+                query = "Inoue",
+                region = any(),
+                genre = any(),
+                status = any(),
+                page = 1,
+                sort = listOf(MangaSearchFilters.DEFAULT_SORT),
+            )
+        } returns listOf(authorMatch, prefixMatch, exactMatch)
+
+        val model = MangaSearchScreenModel(
+            initialQuery = "Inoue",
+            repository = mockRepository,
+            ioDispatcher = testDispatcher,
+            scope = this,
+        )
+        advanceUntilIdle()
+
+        val titles = model.state.value.results.map { it.title }
+        assertEquals(listOf("Inoue", "Inoue Chronicles", "Vagabond"), titles)
+    }
+
+    @Test
+    fun `search timeout surfaces clear retry error message`() = runTest {
+        val stdDispatcher = StandardTestDispatcher(testScheduler)
+        coEvery {
+            mockRepository.searchCatalogue(any(), any(), any(), any(), any(), any(), any())
+        } coAnswers {
+            delay(MangaSearchScreenModel.MANGA_SEARCH_TIMEOUT_MS + 2_000L)
+            emptyList()
+        }
+
+        val model = MangaSearchScreenModel(
+            initialQuery = "SlowManga",
+            repository = mockRepository,
+            ioDispatcher = stdDispatcher,
+            scope = this,
+        )
+        advanceTimeBy(MangaSearchScreenModel.MANGA_SEARCH_TIMEOUT_MS + 200L)
+
+        assertFalse(model.state.value.isLoading)
+        assertEquals(MangaSearchScreenModel.TIMEOUT_ERROR_MESSAGE, model.state.value.error)
+    }
+
+    @Test
+    fun `submitQuery searches immediately and skips redundant repeat unless forced`() = runTest {
+        val stdDispatcher = StandardTestDispatcher(testScheduler)
+        val hit = sampleMedia(601, "Monster")
+        coEvery {
+            mockRepository.searchCatalogue(
+                query = any(),
+                region = any(),
+                genre = any(),
+                status = any(),
+                page = 1,
+                sort = any(),
+            )
+        } returns listOf(hit)
+
+        val model = MangaSearchScreenModel(
+            repository = mockRepository,
+            ioDispatcher = stdDispatcher,
+            scope = this,
+        )
+        advanceUntilIdle()
+
+        model.submitQuery("Monster")
+        advanceTimeBy(10)
+        assertEquals(listOf("Monster"), model.state.value.results.map { it.title })
+
+        // Same query (different case) skips redundant call
+        model.submitQuery("monster")
+        advanceTimeBy(10)
+        coVerify(exactly = 1) {
+            mockRepository.searchCatalogue(any(), any(), any(), any(), any(), any(), any())
+        }
+
+        // Forced retry re-executes repository call
+        model.search(force = true)
+        advanceTimeBy(10)
+        coVerify(exactly = 2) {
+            mockRepository.searchCatalogue(any(), any(), any(), any(), any(), any(), any())
+        }
     }
 }
