@@ -63,6 +63,7 @@ fun MangaSourcePicker(
     modifier: Modifier = Modifier,
     fallbackSourceName: String? = null,
     mangaTitle: String? = null,
+    isAutoSelected: Boolean = false,
     isLoading: Boolean = false,
     errorText: String? = null,
     resetLabel: String = "Reset to original source",
@@ -126,7 +127,23 @@ fun MangaSourcePicker(
                         color = CinematicTokens.TextPrimary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
                     )
+                    if (isAutoSelected && selectedSource != null) {
+                        Surface(
+                            modifier = Modifier.padding(start = 6.dp),
+                            shape = RoundedCornerShape(4.dp),
+                            color = CinematicTokens.AccentGold.copy(alpha = 0.14f),
+                            border = BorderStroke(1.dp, CinematicTokens.AccentGold.copy(alpha = 0.35f)),
+                        ) {
+                            Text(
+                                text = "Auto",
+                                style = CinematicTokens.LabelTagStyle,
+                                color = CinematicTokens.AccentGold,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                            )
+                        }
+                    }
                 }
                 Text(
                     text = "Switch",

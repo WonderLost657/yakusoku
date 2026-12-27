@@ -60,6 +60,7 @@ object AdaptiveSourceSelector {
         enabledLanguages: Set<String> = emptySet(),
         showNsfwSource: Boolean = true,
         eligibleOverride: List<AnimeSource>? = null,
+        fallbackLastUsedSourceId: Long? = null,
     ): List<RankedSourceCandidate> {
         val eligible = eligibleOverride ?: eligibleSources(
             installedExtensions = installedExtensions,
@@ -77,6 +78,7 @@ object AdaptiveSourceSelector {
             sourceId = { it.id },
             sourceName = { it.name },
             sourceLang = { it.lang },
+            fallbackLastUsedSourceId = fallbackLastUsedSourceId,
         ).map {
             RankedSourceCandidate(
                 source = it.source,

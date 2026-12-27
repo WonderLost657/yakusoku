@@ -51,6 +51,7 @@ import eu.kanade.tachiyomi.source.model.FilterList
 import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.source.online.HttpSource
 import eu.kanade.tachiyomi.ui.discovery.manga.MangaCatalogRepository
+import eu.kanade.tachiyomi.ui.entries.AdaptiveSourceRanker
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences
 import eu.kanade.tachiyomi.util.chapter.getNextUnread
 import eu.kanade.tachiyomi.util.removeCovers
@@ -346,8 +347,14 @@ class MangaScreenModel(
         if (!isProfileActive()) return false
         val autoSelect = runCatching { sourcePreferences?.autoSelectPreferredMangaSource()?.get() }.getOrNull() ?: false
         if (!autoSelect) return false
-        if (runCatching { basePreferences?.incognitoMode()?.get() == true }.getOrDefault(false)) return false
-        return readingStore != null
+        return !runCatching { basePreferences?.incognitoMode()?.get() == true }.getOrDefault(false)
+    }
+
+    private fun recordManualSourceSelectionIfAllowed(sourceId: Long) {
+        if (sourceId == 0L || sourceId == -1L || sourceId == LocalMangaSource.ID) return
+        if (runCatching { basePreferences?.incognitoMode()?.get() == true }.getOrDefault(false)) return
+        sourcePreferences?.lastUsedMangaSource()?.set(sourceId)
+        sourcePreferences?.recordMangaSourceSelection(sourceId)
     }
 
     @Synchronized
@@ -393,6 +400,7 @@ class MangaScreenModel(
                         success.copy(
                             availableExtensionSources = sources,
                             selectedSourceId = null,
+                            isAutoSelectedSource = false,
                         )
                     }
                     return@collectLatest
@@ -469,13 +477,20 @@ class MangaScreenModel(
         fallbackSourceId: Long?,
     ) {
         adaptiveSourceJob?.cancel()
-        val store = readingStore ?: return
+        val store = readingStore
         val prefs = sourcePreferences ?: return
         val operation = synchronized(this) { ++sourceOperation }
 
         adaptiveSourceJob = screenModelScope.launch(ioDispatcher) {
             try {
-                val usageStats = runCatching { store.successfulSourceUsageStats() }.getOrDefault(emptyList())
+                val sessionStats = store?.let {
+                    runCatching { it.successfulSourceUsageStats() }.getOrDefault(emptyList())
+                }.orEmpty()
+                val manualStats = runCatching { prefs.getMangaSourceSelectionStats() }.getOrDefault(emptyMap())
+                val usageStats = AdaptiveSourceRanker.mergeUsageStats(sessionStats, manualStats)
+                val fallbackLastUsed = runCatching {
+                    prefs.lastUsedMangaSource().get().takeIf { it != -1L }
+                }.getOrNull()
                 coroutineContext.ensureActive()
                 if (manualSelectionLocked || !isCurrentSourceOperation(operation)) return@launch
 
@@ -487,6 +502,7 @@ class MangaScreenModel(
                     disabledSources = disabledSet,
                     enabledLanguages = enabledLanguages,
                     showNsfwSource = showNsfw,
+                    fallbackLastUsedSourceId = fallbackLastUsed,
                 )
 
                 val currentPrimary = runCatching { getMangaAndChapters.awaitManga(mangaId) }.getOrDefault(primaryManga)
@@ -515,14 +531,26 @@ class MangaScreenModel(
                     if (candidate.source.id == currentPrimary.source) {
                         val existingChapters = getMangaAndChapters.awaitChapters(mangaId, applyScanlatorFilter = true)
                         if (existingChapters.isNotEmpty()) {
-                            activatePrimarySource(currentPrimary, candidate.source, existingChapters, operation)
+                            activatePrimarySource(
+                                currentPrimary,
+                                candidate.source,
+                                existingChapters,
+                                operation,
+                                isAutoSelected = true,
+                            )
                             return@launch
                         }
                         val fetched = tryLoadChaptersForManga(currentPrimary, candidate.source)
                         coroutineContext.ensureActive()
                         if (manualSelectionLocked || !isCurrentSourceOperation(operation)) return@launch
                         if (!fetched.isNullOrEmpty()) {
-                            activatePrimarySource(currentPrimary, candidate.source, fetched, operation)
+                            activatePrimarySource(
+                                currentPrimary,
+                                candidate.source,
+                                fetched,
+                                operation,
+                                isAutoSelected = true,
+                            )
                             return@launch
                         }
                         continue
@@ -543,7 +571,13 @@ class MangaScreenModel(
                     if (manualSelectionLocked || !isCurrentSourceOperation(operation)) return@launch
 
                     if (!loadedChapters.isNullOrEmpty()) {
-                        activateAlternateSource(matchedManga, candidate.source, loadedChapters, operation)
+                        activateAlternateSource(
+                            matchedManga,
+                            candidate.source,
+                            loadedChapters,
+                            operation,
+                            isAutoSelected = true,
+                        )
                         return@launch
                     }
                 }
@@ -846,6 +880,7 @@ class MangaScreenModel(
         source: MangaSource,
         chapters: List<Chapter>,
         operation: Long,
+        isAutoSelected: Boolean = false,
     ) {
         if (!isCurrentSourceOperation(operation)) return
         activeSourceChaptersJob?.cancel()
@@ -855,6 +890,7 @@ class MangaScreenModel(
                 activeSourceManga = primaryManga,
                 source = source,
                 selectedSourceId = source.id.takeIf { id -> id != LocalMangaSource.ID },
+                isAutoSelectedSource = isAutoSelected,
                 chapters = chapters.toChapterListItems(primaryManga),
                 isSourceChaptersLoading = false,
                 sourceSelectionError = null,
@@ -872,6 +908,7 @@ class MangaScreenModel(
         source: MangaSource,
         chapters: List<Chapter>,
         operation: Long,
+        isAutoSelected: Boolean = false,
     ) {
         if (!isCurrentSourceOperation(operation)) return
         activeSourceMangaId = sourceManga.id
@@ -881,6 +918,7 @@ class MangaScreenModel(
                 activeSourceManga = sourceManga,
                 source = source,
                 selectedSourceId = source.id,
+                isAutoSelectedSource = isAutoSelected,
                 chapters = chapters.toChapterListItems(sourceManga),
                 isSourceChaptersLoading = false,
                 sourceSelectionError = null,
@@ -963,6 +1001,9 @@ class MangaScreenModel(
                 } else {
                     chapters
                 }
+                if (persistManualSelection && sourceId != null && finalChapters.isNotEmpty()) {
+                    recordManualSourceSelectionIfAllowed(sourceId)
+                }
                 activatePrimarySource(latestPrimary, targetSource, finalChapters, operation)
             }
             return
@@ -983,6 +1024,7 @@ class MangaScreenModel(
         updateSourceOperation(operation) {
             it.copy(
                 selectedSourceId = sourceId,
+                isAutoSelectedSource = false,
                 isSourceChaptersLoading = true,
                 sourceSelectionError = null,
             )
@@ -1032,6 +1074,9 @@ class MangaScreenModel(
                 coroutineContext.ensureActive()
                 val loadedChapters = tryLoadChaptersForManga(matchedManga, selectedSource).orEmpty()
                 coroutineContext.ensureActive()
+                if (persistManualSelection && loadedChapters.isNotEmpty()) {
+                    recordManualSourceSelectionIfAllowed(sourceId)
+                }
                 activateAlternateSource(matchedManga, selectedSource, loadedChapters, operation)
             } catch (e: CancellationException) {
                 updateSourceOperation(operation) { it.copy(isSourceChaptersLoading = false) }
@@ -1159,6 +1204,7 @@ class MangaScreenModel(
         updateSourceOperation(operation) {
             it.copy(
                 selectedSourceId = sourceId,
+                isAutoSelectedSource = false,
                 isSourceChaptersLoading = true,
                 sourceSelectionError = null,
                 manualMatchCandidates = emptyList(),
@@ -1180,6 +1226,9 @@ class MangaScreenModel(
                 coroutineContext.ensureActive()
                 val loadedChapters = tryLoadChaptersForManga(boundManga, selectedSource).orEmpty()
                 coroutineContext.ensureActive()
+                if (loadedChapters.isNotEmpty()) {
+                    recordManualSourceSelectionIfAllowed(sourceId)
+                }
                 activateAlternateSource(boundManga, selectedSource, loadedChapters, operation)
             } catch (e: CancellationException) {
                 updateSourceOperation(operation) { it.copy(isSourceChaptersLoading = false) }
@@ -1947,6 +1996,7 @@ class MangaScreenModel(
             val activeSourceManga: Manga = manga,
             val availableExtensionSources: List<MangaSource> = emptyList(),
             val selectedSourceId: Long? = null,
+            val isAutoSelectedSource: Boolean = false,
             val isSourceChaptersLoading: Boolean = false,
             val sourceSelectionError: String? = null,
             val manualMatchCandidates: List<SManga> = emptyList(),

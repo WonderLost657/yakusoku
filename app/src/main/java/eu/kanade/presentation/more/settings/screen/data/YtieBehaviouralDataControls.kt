@@ -37,6 +37,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.presentation.more.settings.Preference
 import eu.kanade.presentation.theme.CinematicTextButton
 import eu.kanade.presentation.theme.CinematicTokens
@@ -136,6 +137,7 @@ fun getYtieBehaviouralGroup(): Preference.PreferenceGroup {
                 showClearAllDialog = false
                 scope.launch(Dispatchers.IO) {
                     ytieEngine.clearAllData()
+                    runCatching { Injekt.get<SourcePreferences>().clearSourceSelectionStats() }
                     runCatching { Injekt.get<TasteRankModelStore>().clear() }
                     runCatching { Injekt.get<TasteRankCoordinator>().setOptionalModelArtifact(null) }
                     withContext(Dispatchers.Main) {

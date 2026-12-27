@@ -2,6 +2,13 @@ package eu.kanade.domain.source.service
 
 import eu.kanade.domain.source.interactor.SetMigrateSorting
 import eu.kanade.tachiyomi.util.system.LocaleHelper
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.longOrNull
 import tachiyomi.core.common.preference.Preference
 import tachiyomi.core.common.preference.PreferenceStore
 import tachiyomi.core.common.preference.getEnum
@@ -88,6 +95,35 @@ class SourcePreferences(
         -1,
     )
 
+    fun animeSourceSelectionStats() = preferenceStore.getString(
+        Preference.appStateKey("anime_source_selection_stats"),
+        "{}",
+    )
+
+    fun mangaSourceSelectionStats() = preferenceStore.getString(
+        Preference.appStateKey("manga_source_selection_stats"),
+        "{}",
+    )
+
+    fun getAnimeSourceSelectionStats(): Map<Long, Pair<Long, Long>> =
+        decodeSelectionStats(animeSourceSelectionStats().get())
+
+    fun getMangaSourceSelectionStats(): Map<Long, Pair<Long, Long>> =
+        decodeSelectionStats(mangaSourceSelectionStats().get())
+
+    fun recordAnimeSourceSelection(sourceId: Long, nowUtcMs: Long = System.currentTimeMillis()) {
+        incrementSelectionStat(animeSourceSelectionStats(), sourceId, nowUtcMs)
+    }
+
+    fun recordMangaSourceSelection(sourceId: Long, nowUtcMs: Long = System.currentTimeMillis()) {
+        incrementSelectionStat(mangaSourceSelectionStats(), sourceId, nowUtcMs)
+    }
+
+    fun clearSourceSelectionStats() {
+        animeSourceSelectionStats().delete()
+        mangaSourceSelectionStats().delete()
+    }
+
     fun animeExtensionUpdatesCount() = preferenceStore.getInt("animeext_updates_count", 0)
     fun mangaExtensionUpdatesCount() = preferenceStore.getInt("ext_updates_count", 0)
 
@@ -171,4 +207,54 @@ class SourcePreferences(
         RESMUSH_IT,
     }
     // SY <--
+
+    companion object {
+        const val MAX_SOURCE_SELECTION_STATS = 64
+
+        fun decodeSelectionStats(raw: String): Map<Long, Pair<Long, Long>> {
+            if (raw.isBlank() || raw == "{}") return emptyMap()
+            return runCatching {
+                Json.parseToJsonElement(raw).jsonObject.entries.mapNotNull { (key, value) ->
+                    val id = key.toLongOrNull()?.takeIf { it != 0L && it != -1L } ?: return@mapNotNull null
+                    val arr = value.jsonArray
+                    val count = arr.getOrNull(0)?.let { (it as? JsonPrimitive)?.longOrNull } ?: return@mapNotNull null
+                    val lastUsed = arr.getOrNull(1)?.let { (it as? JsonPrimitive)?.longOrNull } ?: 0L
+                    if (count <= 0L) null else id to (count to lastUsed)
+                }.toMap()
+            }.getOrDefault(emptyMap())
+        }
+
+        fun encodeSelectionStats(stats: Map<Long, Pair<Long, Long>>): String {
+            val capped = stats.entries
+                .filter { (id, v) -> id != 0L && id != -1L && v.first > 0L }
+                .sortedWith(
+                    compareByDescending<Map.Entry<Long, Pair<Long, Long>>> { it.value.first }
+                        .thenByDescending { it.value.second }
+                        .thenBy { it.key },
+                )
+                .take(MAX_SOURCE_SELECTION_STATS)
+            val obj = JsonObject(
+                capped.associate { (id, pair) ->
+                    id.toString() to JsonArray(
+                        listOf(JsonPrimitive(pair.first), JsonPrimitive(pair.second)),
+                    )
+                },
+            )
+            return obj.toString()
+        }
+
+        private fun incrementSelectionStat(
+            pref: Preference<String>,
+            sourceId: Long,
+            nowUtcMs: Long,
+        ) {
+            if (sourceId == 0L || sourceId == -1L) return
+            val updated = decodeSelectionStats(pref.get()).toMutableMap()
+            val prev = updated[sourceId]
+            val nextCount = (prev?.first ?: 0L) + 1L
+            val nextTime = maxOf(prev?.second ?: 0L, nowUtcMs)
+            updated[sourceId] = nextCount to nextTime
+            pref.set(encodeSelectionStats(updated))
+        }
+    }
 }

@@ -677,6 +677,7 @@ class MangaAdaptiveSourceSelectionTest {
         val model = createModel(primaryId)
         val state = awaitSuccess(model, expectedSourceId = 202L)
         assertEquals(202L, state.selectedSourceId)
+        assertTrue(state.isAutoSelectedSource)
         assertEquals(202L, state.source.id)
         assertEquals(2, state.chapters.size)
         // Manual override key was NOT written by adaptive selection
@@ -699,6 +700,7 @@ class MangaAdaptiveSourceSelectionTest {
         model.selectSource(101L)
         val restored = awaitSuccess(model, expectedSourceId = 101L)
         assertEquals(101L, restored.selectedSourceId)
+        assertFalse(restored.isAutoSelectedSource)
         assertEquals(1, restored.chapters.size)
         assertTrue(restored.chapters.single().chapter.read)
         assertEquals(12L, restored.chapters.single().chapter.lastPageRead)
@@ -1074,5 +1076,62 @@ class MangaAdaptiveSourceSelectionTest {
             assertEquals("/series/berserk-comma", resolved.activeSourceManga.url)
             assertNull(resolved.sourceSelectionError)
             model.onDispose()
+        }
+
+    @Test
+    fun `cold start fallbackLastUsedSourceId and local selection stats work with incognito suppression`() =
+        runTest(testDispatcher) {
+            val srcA = fakeMangaHttpSource(911L, "Source A", lang = "en")
+            val srcASibling = fakeMangaHttpSource(912L, "Source A Mirror", lang = "en")
+            val srcB = fakeMangaHttpSource(913L, "Source B", lang = "en")
+            val exts = listOf(
+                installedExt("ext.a", "Ext A", listOf(srcA, srcASibling)),
+                installedExt("ext.b", "Ext B", listOf(srcB)),
+            )
+            installedExtensionsFlow.value = exts
+
+            // Cold-start fallback seeds direct source followed by sibling
+            val coldRanked = MangaAdaptiveSourceSelector.rankCandidates(
+                installedExtensions = exts,
+                usageStats = emptyList(),
+                disabledSources = emptySet(),
+                enabledLanguages = setOf("en"),
+                fallbackLastUsedSourceId = srcA.id,
+            )
+            assertEquals(listOf(srcA.id, srcASibling.id), coldRanked.map { it.source.id })
+
+            val primaryId = seedPrimaryManga(sourceId = 911L, favorite = true, withReadChapter = true)
+
+            // Incognito suppresses recording manual selection stats
+            basePreferences.incognitoMode().set(true)
+            val incogModel = createModel(primaryId)
+            awaitSuccess(incogModel, expectedSourceId = 911L)
+            incogModel.selectSource(913L)
+            awaitSuccess(incogModel, expectedSourceId = 913L)
+            assertEquals(-1L, sourcePreferences.lastUsedMangaSource().get())
+            assertTrue(sourcePreferences.getMangaSourceSelectionStats().isEmpty())
+            incogModel.onDispose()
+
+            // Non-incognito manual selection records stats and teaches auto-select for a new unpinned manga
+            basePreferences.incognitoMode().set(false)
+            val manualId = seedPrimaryManga(sourceId = 911L, title = "Berserk", favorite = true, withReadChapter = true)
+            val manualModel = createModel(manualId)
+            awaitSuccess(manualModel, expectedSourceId = 911L)
+            manualModel.selectSource(913L)
+            val manualState = awaitSuccess(manualModel, expectedSourceId = 913L)
+            assertFalse(manualState.isAutoSelectedSource)
+            assertEquals(913L, sourcePreferences.lastUsedMangaSource().get())
+            assertEquals(1L, sourcePreferences.getMangaSourceSelectionStats()[913L]?.first)
+            manualModel.onDispose()
+
+            val secondId = seedPrimaryManga(sourceId = 911L, title = "Berserk", favorite = true, withReadChapter = true)
+            val autoModel = createModel(secondId)
+            val autoState = awaitSuccess(autoModel, expectedSourceId = 913L)
+            assertEquals(913L, autoState.selectedSourceId)
+            assertTrue(autoState.isAutoSelectedSource)
+            autoModel.onDispose()
+
+            sourcePreferences.clearSourceSelectionStats()
+            assertTrue(sourcePreferences.getMangaSourceSelectionStats().isEmpty())
         }
 }

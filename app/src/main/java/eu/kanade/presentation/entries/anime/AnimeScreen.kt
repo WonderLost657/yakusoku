@@ -624,6 +624,7 @@ private fun AnimeScreenSmallImpl(
                             onSourceSelected = onSelectSource,
                             fallbackSourceName = remember { state.source.getNameForAnimeInfo() },
                             animeTitle = state.anime.title,
+                            isAutoSelected = state.isAutoSelectedSource,
                             modifier = Modifier.ignorePadding(offsetGridPaddingPx),
                         )
                     }
@@ -1041,6 +1042,7 @@ fun AnimeScreenLargeImpl(
                                 onSourceSelected = onSelectSource,
                                 fallbackSourceName = remember { state.source.getNameForAnimeInfo() },
                                 animeTitle = state.anime.title,
+                                isAutoSelected = state.isAutoSelectedSource,
                             )
                         }
                     },
@@ -1591,6 +1593,7 @@ fun AnimeSourcePicker(
     modifier: Modifier = Modifier,
     fallbackSourceName: String? = null,
     animeTitle: String? = null,
+    isAutoSelected: Boolean = false,
 ) {
     var sheetOpen by remember { mutableStateOf(false) }
     var pendingSourceId by remember(selectedSourceId, sheetOpen) { mutableStateOf(selectedSourceId) }
@@ -1634,7 +1637,26 @@ fun AnimeSourcePicker(
                     color = eu.kanade.presentation.theme.CinematicTokens.TextPrimary,
                     maxLines = 1,
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
                 )
+                if (isAutoSelected && selectedSource != null) {
+                    Surface(
+                        modifier = Modifier.padding(start = 6.dp),
+                        shape = androidx.compose.foundation.shape.RoundedCornerShape(4.dp),
+                        color = eu.kanade.presentation.theme.CinematicTokens.AccentGold.copy(alpha = 0.14f),
+                        border = BorderStroke(
+                            1.dp,
+                            eu.kanade.presentation.theme.CinematicTokens.AccentGold.copy(alpha = 0.35f),
+                        ),
+                    ) {
+                        Text(
+                            text = "Auto",
+                            style = eu.kanade.presentation.theme.CinematicTokens.LabelTagStyle,
+                            color = eu.kanade.presentation.theme.CinematicTokens.AccentGold,
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                        )
+                    }
+                }
             }
             Text(
                 text = "Switch",

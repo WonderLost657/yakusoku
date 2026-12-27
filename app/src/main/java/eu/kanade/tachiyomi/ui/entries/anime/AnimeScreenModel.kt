@@ -50,6 +50,7 @@ import eu.kanade.tachiyomi.metadata.anilist.AnilistMetadataService
 import eu.kanade.tachiyomi.metadata.anilist.withAnilistId
 import eu.kanade.tachiyomi.source.anime.isLocalOrStub
 import eu.kanade.tachiyomi.source.anime.isSourceForTorrents
+import eu.kanade.tachiyomi.ui.entries.AdaptiveSourceRanker
 import eu.kanade.tachiyomi.ui.entries.anime.track.AnimeTrackItem
 import eu.kanade.tachiyomi.ui.player.settings.GesturePreferences
 import eu.kanade.tachiyomi.ui.player.settings.PlayerPreferences
@@ -372,6 +373,7 @@ class AnimeScreenModel(
                         success.copy(
                             availableExtensionSources = sources,
                             selectedSourceId = manualOverrideId,
+                            isAutoSelectedSource = false,
                         )
                     }
                     val state = successState ?: return@collectLatest
@@ -434,6 +436,7 @@ class AnimeScreenModel(
                         success.copy(
                             availableExtensionSources = sources,
                             selectedSourceId = existingFallbackId,
+                            isAutoSelectedSource = false,
                         )
                     }
                     val state = successState ?: return@collectLatest
@@ -457,9 +460,7 @@ class AnimeScreenModel(
     private fun isAdaptiveAutoSelectEnabled(): Boolean {
         val autoSelect = runCatching { sourcePreferences.autoSelectPreferredAnimeSource().get() }.getOrDefault(false)
         if (!autoSelect) return false
-        if (runCatching { basePreferences?.incognitoMode()?.get() == true }.getOrDefault(false)) return false
-        if (runCatching { ytiePreferences?.enabled()?.get() == false }.getOrDefault(false)) return false
-        return ytieEventRepository != null
+        return !runCatching { basePreferences?.incognitoMode()?.get() == true }.getOrDefault(false)
     }
 
     private var episodeLoadJob: Job? = null
@@ -521,6 +522,7 @@ class AnimeScreenModel(
             updateSuccessState {
                 it.copy(
                     selectedSourceId = null,
+                    isAutoSelectedSource = false,
                     episodes = emptyList(),
                     isEpisodesLoading = false,
                     episodesError = null,
@@ -551,6 +553,7 @@ class AnimeScreenModel(
         updateSuccessState {
             it.copy(
                 selectedSourceId = sourceId,
+                isAutoSelectedSource = false,
                 source = selectedSource,
                 isEpisodesLoading = true,
                 episodesError = null,
@@ -646,9 +649,19 @@ class AnimeScreenModel(
                 }
 
                 coroutineContext.ensureActive()
+                if (persistManualSelection && freshEpisodes.isNotEmpty()) {
+                    val isIncognito = runCatching {
+                        basePreferences?.incognitoMode()?.get() == true
+                    }.getOrDefault(false)
+                    if (!isIncognito && sourceId != 0L && sourceId != -1L && sourceId != LocalAnimeSource.ID) {
+                        sourcePreferences.lastUsedAnimeSource().set(sourceId)
+                        sourcePreferences.recordAnimeSourceSelection(sourceId)
+                    }
+                }
                 updateSourceOperation(operation) {
                     it.copy(
                         source = selectedSource,
+                        isAutoSelectedSource = false,
                         episodes = freshEpisodes,
                         isEpisodesLoading = false,
                         episodesError = if (freshEpisodes.isEmpty()) "No episodes found in this source." else null,
@@ -693,14 +706,26 @@ class AnimeScreenModel(
         fallbackSourceId: Long?,
     ) {
         adaptiveSourceJob?.cancel()
-        val repo = ytieEventRepository ?: return
+        val repo = ytieEventRepository
         val operation = synchronized(this) { ++sourceOperation }
 
         adaptiveSourceJob = screenModelScope.launch(ioDispatcher) {
             try {
-                val usageStats = withContext(ioDispatcher) {
-                    runCatching { repo.getSuccessfulSourceUsageStats() }.getOrDefault(emptyList())
+                val useYtieStats = repo != null &&
+                    runCatching { ytiePreferences?.enabled()?.get() != false }.getOrDefault(false)
+                val sessionStats = if (useYtieStats) {
+                    withContext(ioDispatcher) {
+                        runCatching { repo.getSuccessfulSourceUsageStats() }.getOrDefault(emptyList())
+                    }
+                } else {
+                    emptyList()
                 }
+                val manualStats = runCatching { sourcePreferences.getAnimeSourceSelectionStats() }
+                    .getOrDefault(emptyMap())
+                val usageStats = AdaptiveSourceRanker.mergeUsageStats(sessionStats, manualStats)
+                val fallbackLastUsed = runCatching {
+                    sourcePreferences.lastUsedAnimeSource().get().takeIf { it != -1L }
+                }.getOrNull()
                 coroutineContext.ensureActive()
                 if (manualSelectionLocked || !isCurrentSourceOperation(operation)) return@launch
 
@@ -713,6 +738,7 @@ class AnimeScreenModel(
                     disabledSources = disabledSet,
                     enabledLanguages = enabledLanguages,
                     showNsfwSource = showNsfw,
+                    fallbackLastUsedSourceId = fallbackLastUsed,
                 )
 
                 val currentAnime = runCatching {
@@ -758,6 +784,7 @@ class AnimeScreenModel(
                         updateSourceOperation(operation) {
                             it.copy(
                                 selectedSourceId = candidate.source.id,
+                                isAutoSelectedSource = true,
                                 source = candidate.source,
                                 episodes = loadedEpisodes,
                                 isEpisodesLoading = false,
@@ -871,6 +898,7 @@ class AnimeScreenModel(
             updateSourceOperation(operation) {
                 it.copy(
                     selectedSourceId = null,
+                    isAutoSelectedSource = false,
                     isEpisodesLoading = false,
                     providerCandidates = null,
                     matchingStatus = MatchingStatus.Idle,
@@ -897,6 +925,7 @@ class AnimeScreenModel(
             updateSourceOperation(operation) {
                 it.copy(
                     selectedSourceId = fallbackSourceId,
+                    isAutoSelectedSource = false,
                     source = fallbackSource ?: it.source,
                     isEpisodesLoading = false,
                     providerCandidates = null,
@@ -2453,6 +2482,7 @@ class AnimeScreenModel(
             ),
             val selectedTab: Int = 0,
             val selectedSourceId: Long? = null,
+            val isAutoSelectedSource: Boolean = false,
             val availableExtensionSources: List<AnimeSource> = emptyList(),
             val isEpisodesLoading: Boolean = false,
             val episodesError: String? = null,

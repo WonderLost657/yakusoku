@@ -426,6 +426,7 @@ class AdaptiveSourceSelectionTest {
 
         val state = model.state.value as AnimeScreenModel.State.Success
         assertEquals(srcB.id, state.selectedSourceId)
+        assertTrue(state.isAutoSelectedSource)
         assertEquals(AnimeScreenModel.MatchingStatus.Idle, state.matchingStatus)
         assertEquals(1, state.episodes.size)
         // Only provider URL is cached; explicit manual key must NOT be written
@@ -528,6 +529,7 @@ class AdaptiveSourceSelectionTest {
 
         val state = model.state.value as AnimeScreenModel.State.Success
         assertEquals(202L, state.selectedSourceId)
+        assertFalse(state.isAutoSelectedSource)
         assertEquals("202", storedAnime.memo["yakusoku.selected_source_id"]?.jsonPrimitive?.content)
         // Preserves episode progress & remembered stream
         assertEquals(1, state.episodes.size)
@@ -679,4 +681,105 @@ class AdaptiveSourceSelectionTest {
         assertFalse(sourcePreferences.autoSelectPreferredAnimeSource().get())
         compose.onNodeWithText("Automatically select preferred source").assertIsOff()
     }
+
+    @Test
+    fun `mergeUsageStats weights sessions 2x over manual selections and takes max timestamp`() {
+        val merged = eu.kanade.tachiyomi.ui.entries.AdaptiveSourceRanker.mergeUsageStats(
+            sessionStats = listOf(
+                SourceUsageStat(sourceId = 10L, sessionCount = 2L, lastLoadedUtcMs = 500L),
+                SourceUsageStat(sourceId = 0L, sessionCount = 9L, lastLoadedUtcMs = 999L),
+                SourceUsageStat(sourceId = -1L, sessionCount = 9L, lastLoadedUtcMs = 999L),
+            ),
+            manualStats = mapOf(
+                10L to (3L to 700L),
+                20L to (6L to 400L),
+                -1L to (5L to 999L),
+            ),
+        ).associateBy { it.sourceId }
+
+        assertEquals(setOf(10L, 20L), merged.keys)
+        assertEquals(7L, merged[10L]?.sessionCount)
+        assertEquals(700L, merged[10L]?.lastLoadedUtcMs)
+        assertEquals(6L, merged[20L]?.sessionCount)
+        assertEquals(400L, merged[20L]?.lastLoadedUtcMs)
+    }
+
+    @Test
+    fun `cold start fallbackLastUsedSourceId seeds direct source then language-compatible siblings`() {
+        val srcEn = fakeHttpSource(701L, "Multi (EN)", lang = "en")
+        val srcEnSibling = fakeHttpSource(702L, "Multi Mirror (EN)", lang = "en")
+        val srcEs = fakeHttpSource(703L, "Multi (ES)", lang = "es")
+        val srcOther = fakeHttpSource(704L, "Other", lang = "en")
+        val exts = listOf(
+            installedExt("ext.multi", "Multi Ext", listOf(srcEn, srcEnSibling, srcEs)),
+            installedExt("ext.other", "Other Ext", listOf(srcOther)),
+        )
+
+        val direct = AdaptiveSourceSelector.rankCandidates(
+            installedExtensions = exts,
+            usageStats = emptyList(),
+            disabledSources = emptySet(),
+            enabledLanguages = setOf("en"),
+            fallbackLastUsedSourceId = srcEn.id,
+        )
+        assertEquals(listOf(srcEn.id, srcEnSibling.id), direct.map { it.source.id })
+
+        val siblingFallback = AdaptiveSourceSelector.rankCandidates(
+            installedExtensions = exts,
+            usageStats = emptyList(),
+            disabledSources = setOf(srcEn.id.toString()),
+            enabledLanguages = setOf("all"),
+            fallbackLastUsedSourceId = srcEn.id,
+        )
+        assertEquals(listOf(srcEnSibling.id), siblingFallback.map { it.source.id })
+    }
+
+    @Test
+    fun `manual selection records local stats when not incognito and auto-selects when YTIE disabled`() =
+        runTest(testDispatcher) {
+            val srcA = fakeHttpSource(501L, "Source A")
+            val srcB = fakeHttpSource(502L, "Source B")
+            installedExtensionsFlow.value = listOf(
+                installedExt("ext.a", "Ext A", listOf(srcA)),
+                installedExt("ext.b", "Ext B", listOf(srcB)),
+            )
+            coEvery { mockGetAnime.awaitEpisodes(42L) } returns listOf(sampleEpisode(1L))
+            ytiePreferences.enabled().set(false)
+
+            // Incognito must NOT record selection stats or lastUsedAnimeSource
+            basePreferences.incognitoMode().set(true)
+            val incogModel = createModel()
+            advanceUntilIdle()
+            incogModel.selectSource(501L)
+            advanceUntilIdle()
+            assertEquals(-1L, sourcePreferences.lastUsedAnimeSource().get())
+            assertTrue(sourcePreferences.getAnimeSourceSelectionStats().isEmpty())
+            incogModel.onDispose()
+
+            // Normal manual selection records stats and teaches cold-start auto-select even with YTIE disabled
+            basePreferences.incognitoMode().set(false)
+            storedAnime = storedAnime.copy(memo = JsonObject(emptyMap()))
+            val manualModel = createModel()
+            advanceUntilIdle()
+            manualModel.selectSource(502L)
+            advanceUntilIdle()
+            assertEquals(502L, sourcePreferences.lastUsedAnimeSource().get())
+            assertEquals(1L, sourcePreferences.getAnimeSourceSelectionStats()[502L]?.first)
+            assertFalse((manualModel.state.value as AnimeScreenModel.State.Success).isAutoSelectedSource)
+            manualModel.onDispose()
+
+            // Opening a fresh unpinned title auto-selects 502L with isAutoSelectedSource = true
+            storedAnime = storedAnime.copy(source = LocalAnimeSource.ID, memo = JsonObject(emptyMap()))
+            coEvery { mockGetAnime.awaitEpisodes(42L) } returnsMany listOf(emptyList(), listOf(sampleEpisode(1L)))
+            val autoModel = createModel()
+            advanceUntilIdle()
+            val autoState = autoModel.state.value as AnimeScreenModel.State.Success
+            assertEquals(502L, autoState.selectedSourceId)
+            assertTrue(autoState.isAutoSelectedSource)
+            autoModel.onDispose()
+
+            // Clear removes local stats
+            sourcePreferences.clearSourceSelectionStats()
+            assertTrue(sourcePreferences.getAnimeSourceSelectionStats().isEmpty())
+        }
 }

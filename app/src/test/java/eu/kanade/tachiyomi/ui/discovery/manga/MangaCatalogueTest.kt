@@ -170,4 +170,17 @@ class MangaCatalogueTest {
         assertTrue(result is CatalogueMatchResult.Unmatched)
         coVerify(exactly = 0) { source.getMangaUpdate(any(), any(), true, false) }
     }
+
+    @Test fun selectionStatsCapAt64EntriesAndIgnoreInvalidIds() {
+        val input = (1L..80L).associate { it to (it to it * 10L) } + mapOf(0L to (99L to 1L), -1L to (99L to 1L))
+        val encoded = eu.kanade.domain.source.service.SourcePreferences.encodeSelectionStats(input)
+        val decoded = eu.kanade.domain.source.service.SourcePreferences.decodeSelectionStats(encoded)
+        assertEquals(64, decoded.size)
+        assertTrue(decoded.containsKey(80L))
+        assertTrue(!decoded.containsKey(1L))
+        assertTrue(!decoded.containsKey(0L))
+        assertTrue(!decoded.containsKey(-1L))
+        assertEquals(80L to 800L, decoded[80L])
+        assertTrue(eu.kanade.domain.source.service.SourcePreferences.decodeSelectionStats("not-json").isEmpty())
+    }
 }

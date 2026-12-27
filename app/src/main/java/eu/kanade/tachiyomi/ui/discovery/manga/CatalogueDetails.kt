@@ -88,6 +88,7 @@ import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.source.online.HttpSource
 import eu.kanade.tachiyomi.ui.browse.anime.extension.ExtensionHubScreen
 import eu.kanade.tachiyomi.ui.browse.manga.source.globalsearch.GlobalMangaSearchScreen
+import eu.kanade.tachiyomi.ui.entries.AdaptiveSourceRanker
 import eu.kanade.tachiyomi.ui.entries.manga.CanonicalMangaMatcher
 import eu.kanade.tachiyomi.ui.entries.manga.MangaAdaptiveSourceSelector
 import eu.kanade.tachiyomi.ui.entries.manga.MangaMatchOutcome
@@ -205,6 +206,7 @@ internal class CatalogueDetails(private val id: Int) : Screen() {
 
         val manager = remember { Injekt.get<MangaExtensionManager>() }
         val prefs = remember { Injekt.get<SourcePreferences>() }
+        val basePrefs = remember { Injekt.get<BasePreferences>() }
         val store = remember { Injekt.get<ReadingStore>() }
         val bookmarks = remember { prefs.savedMangaCatalogue() }
         val saved by remember { bookmarks.changes() }.collectAsState(bookmarks.get())
@@ -214,9 +216,14 @@ internal class CatalogueDetails(private val id: Int) : Screen() {
             prefs.disabledMangaSources().changes()
         }.collectAsState(prefs.disabledMangaSources().get())
         val languages by remember { prefs.mangaLanguages().changes() }.collectAsState(prefs.mangaLanguages().get())
-        val automatic by remember { prefs.autoSelectPreferredMangaSource().changes() }.collectAsState(false)
-        val incognito by remember { Injekt.get<BasePreferences>().incognitoMode().changes() }.collectAsState(true)
-        val consent by remember { store.prefs.reading().changes() }.collectAsState(false)
+        val showNsfw by remember { prefs.showNsfwSource().changes() }.collectAsState(prefs.showNsfwSource().get())
+        val automatic by remember {
+            prefs.autoSelectPreferredMangaSource().changes()
+        }.collectAsState(prefs.autoSelectPreferredMangaSource().get())
+        val incognito by remember {
+            basePrefs.incognitoMode().changes()
+        }.collectAsState(basePrefs.incognitoMode().get())
+        val consent by remember { store.prefs.reading().changes() }.collectAsState(store.prefs.reading().get())
         val trackerManager = remember { Injekt.get<TrackerManager>() }
         val hasLoggedInTrackers = remember(trackerManager) { trackerManager.loggedInTrackers().isNotEmpty() }
         val lifecycleOwner = LocalLifecycleOwner.current
@@ -245,8 +252,8 @@ internal class CatalogueDetails(private val id: Int) : Screen() {
         val manual = remember(media.id) { prefs.catalogueMangaSource(media.id) }
         var choice by remember(media.id) { mutableLongStateOf(manual.get()) }
         var manualBinding by remember(media.id) { mutableStateOf<Pair<Long, SManga>?>(null) }
-        val eligible = remember(installed, disabled, languages) {
-            MangaAdaptiveSourceSelector.eligibleSources(installed, disabled, languages, false)
+        val eligible = remember(installed, disabled, languages, showNsfw) {
+            MangaAdaptiveSourceSelector.eligibleSources(installed, disabled, languages, showNsfw)
                 .filterIsInstance<HttpSource>()
         }
         var attempt by remember(media.id) { mutableIntStateOf(0) }
@@ -262,6 +269,7 @@ internal class CatalogueDetails(private val id: Int) : Screen() {
         key(media.id) {
             var matched by remember { mutableStateOf<Pair<CatalogueSource, SManga>?>(null) }
             var matchedIsPersistedBound by remember { mutableStateOf(false) }
+            var isAutoSelectedSource by remember { mutableStateOf(false) }
             var lastSyncedKey by remember { mutableStateOf<Pair<Long, String>?>(null) }
             var lastSyncedRetry by remember { mutableIntStateOf(-1) }
             var localManga by remember { mutableStateOf<Manga?>(null) }
@@ -275,7 +283,7 @@ internal class CatalogueDetails(private val id: Int) : Screen() {
             var manualSearchError by remember { mutableStateOf<String?>(null) }
             var manualSearchJob by remember { mutableStateOf<Job?>(null) }
 
-            LaunchedEffect(media.id, eligibleIds, choice, automatic, incognito, consent, attempt) {
+            LaunchedEffect(media.id, eligibleIds, choice, automatic, incognito, consent, showNsfw, attempt) {
                 if (eligible.isEmpty() || !store.hasCurrentOwner()) {
                     busy = false
                     return@LaunchedEffect
@@ -286,6 +294,7 @@ internal class CatalogueDetails(private val id: Int) : Screen() {
                     if (src != null) {
                         matched = src to activeManual.second
                         matchedIsPersistedBound = false
+                        isAutoSelectedSource = false
                         busy = false
                         return@LaunchedEffect
                     }
@@ -294,17 +303,38 @@ internal class CatalogueDetails(private val id: Int) : Screen() {
                 try {
                     val candidates = when {
                         choice != -1L -> eligible.filter { it.id == choice }
-                        !automatic || incognito || !consent -> return@LaunchedEffect
-                        else -> MangaAdaptiveSourceSelector.rankCandidates(
-                            installed,
-                            store.successfulSourceUsageStats(),
-                            disabled,
-                            languages,
-                            false,
-                            eligible,
-                        ).mapNotNull { it.source as? CatalogueSource }.take(3)
+                        !automatic || incognito -> {
+                            isAutoSelectedSource = false
+                            return@LaunchedEffect
+                        }
+                        else -> {
+                            val sessionStats = if (consent) {
+                                runCatching { store.successfulSourceUsageStats() }.getOrDefault(emptyList())
+                            } else {
+                                emptyList()
+                            }
+                            val manualStats = runCatching { prefs.getMangaSourceSelectionStats() }
+                                .getOrDefault(emptyMap())
+                            val mergedStats = AdaptiveSourceRanker.mergeUsageStats(sessionStats, manualStats)
+                            val fallbackLastUsed = runCatching {
+                                prefs.lastUsedMangaSource().get().takeIf { it != -1L }
+                            }.getOrNull()
+                            MangaAdaptiveSourceSelector.rankCandidates(
+                                installedExtensions = installed,
+                                usageStats = mergedStats,
+                                disabledSources = disabled,
+                                enabledLanguages = languages,
+                                showNsfwSource = showNsfw,
+                                eligibleOverride = eligible,
+                                fallbackLastUsedSourceId = fallbackLastUsed,
+                            ).mapNotNull { it.source as? CatalogueSource }.take(3)
+                        }
                     }
-                    message = if (candidates.isEmpty()) "Selected source unavailable" else "No unambiguous match"
+                    message = when {
+                        candidates.isEmpty() && choice == -1L -> "Choose a reading source"
+                        candidates.isEmpty() -> "Selected source unavailable"
+                        else -> "No unambiguous match"
+                    }
                     for (source in candidates) {
                         try {
                             val savedUrl = prefs.catalogueMangaProviderUrl(media.id, source.id).get().takeIf {
@@ -317,6 +347,7 @@ internal class CatalogueDetails(private val id: Int) : Screen() {
                                 is CatalogueMatchResult.Matched -> {
                                     matched = source to outcome.manga
                                     matchedIsPersistedBound = outcome.usedBoundUrl
+                                    isAutoSelectedSource = choice == -1L
                                     if (!incognito &&
                                         savedUrl != null &&
                                         outcome.manga.url.isNotBlank() &&
@@ -439,6 +470,10 @@ internal class CatalogueDetails(private val id: Int) : Screen() {
                             localManga = result.localManga
                             lastSyncedKey = source.id to result.resolvedRemoteManga.url
                             lastSyncedRetry = chapterRetry
+                            if (choice != -1L && !incognito && source.id != 0L && source.id != -1L) {
+                                prefs.lastUsedMangaSource().set(source.id)
+                                prefs.recordMangaSourceSelection(source.id)
+                            }
                             if (result.resolvedRemoteManga.url != remoteManga.url || result.recoveredFromStaleUrl) {
                                 matchedIsPersistedBound = false
                                 matched = source to result.resolvedRemoteManga
@@ -641,6 +676,7 @@ internal class CatalogueDetails(private val id: Int) : Screen() {
                             mangaTitle = media.preferredTitle,
                             fallbackSourceName = matchedSource?.name ?: "None selected",
                             resetLabel = "Clear manual choice",
+                            isAutoSelected = isAutoSelectedSource,
                             isLoading = busy,
                             errorText = if (!busy && matched == null && manualSourceId != null) message else null,
                             manualCandidates = manualCandidates,
@@ -653,6 +689,7 @@ internal class CatalogueDetails(private val id: Int) : Screen() {
                                     manualBinding = null
                                     matched = null
                                     matchedIsPersistedBound = false
+                                    isAutoSelectedSource = false
                                     localManga = null
                                     chaptersError = null
                                     choice = selectedId ?: -1L
@@ -708,6 +745,7 @@ internal class CatalogueDetails(private val id: Int) : Screen() {
                                 localManga = null
                                 chaptersError = null
                                 choice = srcId
+                                isAutoSelectedSource = false
                                 matchedIsPersistedBound = false
                                 matched = source to candidate
                                 manualCandidates = emptyList()

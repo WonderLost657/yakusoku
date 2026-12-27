@@ -60,6 +60,7 @@ object MangaAdaptiveSourceSelector {
         enabledLanguages: Set<String> = emptySet(),
         showNsfwSource: Boolean = true,
         eligibleOverride: List<MangaSource>? = null,
+        fallbackLastUsedSourceId: Long? = null,
     ): List<RankedMangaSourceCandidate> {
         val eligible = eligibleOverride ?: eligibleSources(
             installedExtensions = installedExtensions,
@@ -77,6 +78,7 @@ object MangaAdaptiveSourceSelector {
             sourceId = { it.id },
             sourceName = { it.name },
             sourceLang = { it.lang },
+            fallbackLastUsedSourceId = fallbackLastUsedSourceId,
         ).map {
             RankedMangaSourceCandidate(
                 source = it.source,

@@ -56,6 +56,39 @@ internal object AdaptiveSourceRanker {
         }
     }
 
+    /**
+     * Combines primary watch/read session stats with local manual-selection stats.
+     * Primary sessions carry 2x weight over manual loads so engaged usage wins while
+     * manual selections still teach the ranker immediately.
+     */
+    fun mergeUsageStats(
+        sessionStats: List<SourceUsageStat>,
+        manualStats: Map<Long, Pair<Long, Long>>,
+    ): List<SourceUsageStat> {
+        val merged = LinkedHashMap<Long, Pair<Long, Long>>()
+        for (stat in sessionStats) {
+            if (stat.sourceId == 0L || stat.sourceId == -1L || stat.sessionCount <= 0L) continue
+            val prev = merged[stat.sourceId]
+            val score = (prev?.first ?: 0L) + stat.sessionCount * 2L
+            val lastLoaded = maxOf(prev?.second ?: 0L, stat.lastLoadedUtcMs)
+            merged[stat.sourceId] = score to lastLoaded
+        }
+        for ((sourceId, pair) in manualStats) {
+            if (sourceId == 0L || sourceId == -1L || pair.first <= 0L) continue
+            val prev = merged[sourceId]
+            val score = (prev?.first ?: 0L) + pair.first
+            val lastLoaded = maxOf(prev?.second ?: 0L, pair.second)
+            merged[sourceId] = score to lastLoaded
+        }
+        return merged.entries.map { (id, pair) ->
+            SourceUsageStat(
+                sourceId = id,
+                sessionCount = pair.first,
+                lastLoadedUtcMs = pair.second,
+            )
+        }
+    }
+
     fun <S> rankCandidates(
         installedExtensions: List<ExtensionEntry<S>>,
         usageStats: List<SourceUsageStat>,
@@ -66,11 +99,18 @@ internal object AdaptiveSourceRanker {
         sourceId: (S) -> Long,
         sourceName: (S) -> String,
         sourceLang: (S) -> String,
+        fallbackLastUsedSourceId: Long? = null,
     ): List<RankedCandidate<S>> {
+        if (eligibleSources.isEmpty()) return emptyList()
         val validStats = usageStats.filter { it.sessionCount > 0L && it.sourceId != 0L && it.sourceId != -1L }
-        if (validStats.isEmpty() || eligibleSources.isEmpty()) return emptyList()
+        val effectiveStats = if (validStats.isNotEmpty()) {
+            validStats
+        } else {
+            val fallbackId = fallbackLastUsedSourceId?.takeIf { it != 0L && it != -1L } ?: return emptyList()
+            listOf(SourceUsageStat(sourceId = fallbackId, sessionCount = 1L, lastLoadedUtcMs = 0L))
+        }
 
-        val statsBySourceId = validStats.associateBy { it.sourceId }
+        val statsBySourceId = effectiveStats.associateBy { it.sourceId }
         val sourceToExt = HashMap<Long, ExtensionEntry<S>>()
         val extUsage = HashMap<String, Pair<Long, Long>>()
         val usedLanguages = HashSet<String>()
