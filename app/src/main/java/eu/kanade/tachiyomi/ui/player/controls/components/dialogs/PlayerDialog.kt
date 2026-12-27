@@ -47,8 +47,8 @@ fun PlayerDialog(
     ) {
         Surface(
             shape = CinematicTokens.ShapeLarge,
-            color = CinematicTokens.ElevatedSurface,
-            border = BorderStroke(1.dp, CinematicTokens.SubtleBorder),
+            color = CinematicTokens.DarkElevatedSurface,
+            border = BorderStroke(1.dp, CinematicTokens.DarkDivider),
             modifier = Modifier.fillMaxWidth(),
             tonalElevation = 6.dp,
         ) {
@@ -57,7 +57,7 @@ fun PlayerDialog(
                     text = title,
                     style = CinematicTokens.SectionHeadingStyle.copy(
                         fontWeight = FontWeight.Bold,
-                        color = CinematicTokens.TextPrimary,
+                        color = CinematicTokens.DarkTextPrimary,
                     ),
                 )
                 Spacer(modifier = Modifier.height(12.dp))
@@ -72,14 +72,14 @@ fun PlayerDialog(
                     ) {
                         TextButton(
                             onClick = onDismissRequest,
-                            colors = ButtonDefaults.textButtonColors(contentColor = CinematicTokens.TextSecondary),
+                            colors = ButtonDefaults.textButtonColors(contentColor = CinematicTokens.DarkTextSecondary),
                         ) {
                             Text(stringResource(MR.strings.action_cancel))
                         }
 
                         TextButton(
                             onClick = onConfirm,
-                            colors = ButtonDefaults.textButtonColors(contentColor = CinematicTokens.PrimaryCoral),
+                            colors = ButtonDefaults.textButtonColors(contentColor = CinematicTokens.DarkAccentGold),
                         ) {
                             Text(
                                 text = stringResource(MR.strings.action_ok),

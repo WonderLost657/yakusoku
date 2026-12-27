@@ -7,6 +7,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -20,6 +21,11 @@ import org.robolectric.annotation.ConscryptMode
 @Config(sdk = [28], application = Application::class, qualifiers = "w362dp-h802dp")
 class StartupThemeRenderTest {
     @get:Rule val compose = createComposeRule()
+
+    @After
+    fun resetCinematicTokens() {
+        CinematicTokens.updateActivePalette(DarkTokenPalette)
+    }
 
     @Test fun firstRootCompositionUsesProductionTypography() {
         Class.forName("eu.kanade.presentation.theme.TachiyomiThemeKt")

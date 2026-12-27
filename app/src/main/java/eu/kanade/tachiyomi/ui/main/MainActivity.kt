@@ -184,19 +184,19 @@ class MainActivity : BaseActivity() {
             var incognito by remember { mutableStateOf(getMangaIncognitoState.await(null)) }
             var incognitoAnime by remember { mutableStateOf(getAnimeIncognitoState.await(null)) }
 
-            val isSystemInDarkTheme = isSystemInDarkTheme()
             val statusBarBackgroundColor = when {
                 incognito || incognitoAnime -> IncognitoModeBannerBackgroundColor
                 else -> MaterialTheme.colorScheme.surface
             }
-            LaunchedEffect(isSystemInDarkTheme, statusBarBackgroundColor) {
+            val isLightSurface = statusBarBackgroundColor.luminance() > 0.5f
+            val isLightNavSurface = MaterialTheme.colorScheme.surface.luminance() > 0.5f
+            LaunchedEffect(isLightSurface, isLightNavSurface) {
                 // Draw edge-to-edge and set system bars color to transparent
                 val lightStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.BLACK)
                 val darkStyle = SystemBarStyle.dark(Color.TRANSPARENT)
-                val isLightSurface = statusBarBackgroundColor.luminance() > 0.5f
                 enableEdgeToEdge(
                     statusBarStyle = if (isLightSurface) lightStyle else darkStyle,
-                    navigationBarStyle = if (isSystemInDarkTheme || !isLightSurface) darkStyle else lightStyle,
+                    navigationBarStyle = if (isLightNavSurface) lightStyle else darkStyle,
                 )
             }
 

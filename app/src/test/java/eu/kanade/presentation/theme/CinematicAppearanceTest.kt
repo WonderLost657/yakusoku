@@ -28,9 +28,11 @@ import eu.kanade.presentation.more.settings.PreferenceScreen
 import eu.kanade.presentation.more.settings.screen.CinematicAppearanceCustomizer
 import eu.kanade.presentation.more.settings.screen.SettingsAppearanceScreen
 import eu.kanade.presentation.theme.colorscheme.TachiyomiColorScheme
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -49,6 +51,12 @@ import kotlin.math.pow
 class CinematicAppearanceTest {
 
     @get:Rule val compose = createComposeRule()
+
+    @Before
+    @After
+    fun resetCinematicTokens() {
+        CinematicTokens.updateActivePalette(DarkTokenPalette)
+    }
 
     @Test
     fun defaultAppearanceMatchesStage11ECinematicTokens() {

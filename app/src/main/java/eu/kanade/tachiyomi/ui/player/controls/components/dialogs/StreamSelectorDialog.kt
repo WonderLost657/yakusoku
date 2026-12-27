@@ -91,7 +91,7 @@ fun StreamSelectorDialog(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(CinematicTokens.Canvas.copy(alpha = 0.80f)),
+                .background(CinematicTokens.DarkCanvas.copy(alpha = 0.80f)),
             contentAlignment = Alignment.Center,
         ) {
             Surface(
@@ -101,7 +101,7 @@ fun StreamSelectorDialog(
                     .fillMaxWidth()
                     .heightIn(max = 580.dp),
                 shape = CinematicTokens.ShapeDialog,
-                color = CinematicTokens.ElevatedGraphite,
+                color = CinematicTokens.DarkElevatedGraphite,
                 shadowElevation = 0.dp,
             ) {
                 Column {
@@ -118,7 +118,7 @@ fun StreamSelectorDialog(
                                 Icon(
                                     imageVector = Icons.Outlined.WarningAmber,
                                     contentDescription = null,
-                                    tint = CinematicTokens.Error,
+                                    tint = CinematicTokens.DarkError,
                                     modifier = Modifier.padding(top = 2.dp).size(22.dp),
                                 )
                                 Text(
@@ -130,7 +130,7 @@ fun StreamSelectorDialog(
                                         },
                                     ),
                                     style = CinematicTokens.SectionHeadingStyle.copy(
-                                        color = CinematicTokens.TextPrimary,
+                                        color = CinematicTokens.DarkTextPrimary,
                                         fontWeight = FontWeight.SemiBold,
                                     ),
                                 )
@@ -139,7 +139,7 @@ fun StreamSelectorDialog(
                             Text(
                                 text = stringResource(AYMR.strings.stream_selector_title),
                                 style = CinematicTokens.SectionHeadingStyle.copy(
-                                    color = CinematicTokens.TextPrimary,
+                                    color = CinematicTokens.DarkTextPrimary,
                                     fontWeight = FontWeight.SemiBold,
                                 ),
                             )
@@ -147,7 +147,7 @@ fun StreamSelectorDialog(
                                 Text(
                                     text = episodeSubtitle,
                                     style = CinematicTokens.BodySmallStyle.copy(
-                                        color = CinematicTokens.TextSecondary,
+                                        color = CinematicTokens.DarkTextSecondary,
                                         fontFeatureSettings = "tnum",
                                     ),
                                     maxLines = 1,
@@ -157,7 +157,7 @@ fun StreamSelectorDialog(
                             }
                         }
                     }
-                    HorizontalDivider(color = CinematicTokens.Divider)
+                    HorizontalDivider(color = CinematicTokens.DarkDivider)
 
                     when (state) {
                         StreamSelectorUiState.Resolving -> ResolvingContent(onDismissRequest)
@@ -193,18 +193,18 @@ private fun ColumnScope.ResolvingContent(onDismissRequest: () -> Unit) {
         CinematicCircularProgressIndicator(
             modifier = Modifier.size(22.dp),
             strokeWidth = 2.dp,
-            color = CinematicTokens.AccentGold,
+            color = CinematicTokens.DarkAccentGold,
         )
         Text(
             text = stringResource(AYMR.strings.stream_selector_resolving),
-            style = CinematicTokens.BodyMediumStyle.copy(color = CinematicTokens.TextPrimary),
+            style = CinematicTokens.BodyMediumStyle.copy(color = CinematicTokens.DarkTextPrimary),
         )
     }
     TextButton(
         onClick = onDismissRequest,
         modifier = Modifier.align(Alignment.End).padding(end = 16.dp).heightIn(min = 48.dp),
     ) {
-        Text(stringResource(AYMR.strings.stream_selector_cancel), color = CinematicTokens.TextSecondary)
+        Text(stringResource(AYMR.strings.stream_selector_cancel), color = CinematicTokens.DarkTextSecondary)
     }
 }
 
@@ -223,7 +223,7 @@ private fun FailedContent(
             text = message?.takeIf { it.isNotBlank() }
                 ?.let { stringResource(AYMR.strings.stream_selector_failure_detail) }
                 ?: stringResource(AYMR.strings.stream_selector_empty),
-            style = CinematicTokens.BodyMediumStyle.copy(color = CinematicTokens.TextSecondary),
+            style = CinematicTokens.BodyMediumStyle.copy(color = CinematicTokens.DarkTextSecondary),
             modifier = Modifier.padding(bottom = 20.dp),
         )
         Row(
@@ -234,7 +234,7 @@ private fun FailedContent(
             TextButton(onClick = onDismissRequest, modifier = Modifier.heightIn(min = 48.dp)) {
                 Text(
                     stringResource(AYMR.strings.stream_selector_cancel),
-                    color = CinematicTokens.TextSecondary,
+                    color = CinematicTokens.DarkTextSecondary,
                 )
             }
             eu.kanade.presentation.theme.CinematicPrimaryButton(
@@ -281,14 +281,14 @@ private fun ColumnScope.ReadyContent(
         indexed.forEachIndexed { groupIdx, (group, entries) ->
             if (groupIdx > 0) {
                 item(key = "div-${group.name}") {
-                    HorizontalDivider(color = CinematicTokens.Divider)
+                    HorizontalDivider(color = CinematicTokens.DarkDivider)
                 }
             }
             item(key = "header-${group.name}") {
                 Text(
                     text = groupLabel(group),
                     style = CinematicTokens.LabelMediumStyle.copy(
-                        color = CinematicTokens.TextSecondary,
+                        color = CinematicTokens.DarkTextSecondary,
                         fontWeight = FontWeight.Medium,
                     ),
                     modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 4.dp),
@@ -309,12 +309,12 @@ private fun ColumnScope.ReadyContent(
         }
     }
 
-    HorizontalDivider(color = CinematicTokens.Divider)
+    HorizontalDivider(color = CinematicTokens.DarkDivider)
     if (rememberSelection) {
         Text(
             text = stringResource(AYMR.strings.stream_selector_remember_on_success),
             style = CinematicTokens.BodySmallStyle,
-            color = CinematicTokens.TextSecondary,
+            color = CinematicTokens.DarkTextSecondary,
             modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp),
         )
     }
@@ -328,7 +328,7 @@ private fun ColumnScope.ReadyContent(
         TextButton(onClick = onDismissRequest, modifier = Modifier.heightIn(min = 48.dp)) {
             Text(
                 stringResource(AYMR.strings.stream_selector_cancel),
-                color = CinematicTokens.TextSecondary,
+                color = CinematicTokens.DarkTextSecondary,
             )
         }
         eu.kanade.presentation.theme.CinematicPrimaryButton(
@@ -351,7 +351,7 @@ private fun VariantRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .background(if (selected) CinematicTokens.Surface else Color.Transparent)
+            .background(if (selected) CinematicTokens.DarkSurface else Color.Transparent)
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
             .heightIn(min = 52.dp)
             .padding(horizontal = 20.dp, vertical = 10.dp),
@@ -362,7 +362,7 @@ private fun VariantRow(
             Text(
                 text = variant.video.videoTitle.ifBlank { groupLabel(variant.group) },
                 style = CinematicTokens.BodyMediumStyle.copy(
-                    color = CinematicTokens.TextPrimary,
+                    color = CinematicTokens.DarkTextPrimary,
                     fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
                     fontFeatureSettings = "tnum",
                 ),
@@ -377,7 +377,7 @@ private fun VariantRow(
             Text(
                 text = "$server · $quality",
                 style = CinematicTokens.BodySmallStyle,
-                color = CinematicTokens.TextSecondary,
+                color = CinematicTokens.DarkTextSecondary,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -385,7 +385,7 @@ private fun VariantRow(
                 Text(
                     text = stringResource(AYMR.strings.stream_selector_recommended),
                     style = CinematicTokens.LabelMediumStyle,
-                    color = CinematicTokens.AccentGold,
+                    color = CinematicTokens.DarkAccentGold,
                 )
             }
         }
@@ -395,7 +395,7 @@ private fun VariantRow(
                 .clip(CircleShape)
                 .border(
                     width = if (selected) 2.dp else 1.dp,
-                    color = if (selected) CinematicTokens.AccentGold else CinematicTokens.Divider,
+                    color = if (selected) CinematicTokens.DarkAccentGold else CinematicTokens.DarkDivider,
                     shape = CircleShape,
                 ),
             contentAlignment = Alignment.Center,
@@ -405,7 +405,7 @@ private fun VariantRow(
                     modifier = Modifier
                         .size(10.dp)
                         .clip(CircleShape)
-                        .background(CinematicTokens.AccentGold),
+                        .background(CinematicTokens.DarkAccentGold),
                 )
             }
         }

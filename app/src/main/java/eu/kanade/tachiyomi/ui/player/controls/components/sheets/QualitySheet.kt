@@ -100,7 +100,7 @@ fun QualitySheet(
                 text = stringResource(AYMR.strings.player_sheets_qualities_title),
                 style = CinematicTokens.SectionHeadingStyle.copy(
                     fontWeight = FontWeight.Bold,
-                    color = CinematicTokens.TextPrimary,
+                    color = CinematicTokens.DarkTextPrimary,
                 ),
                 modifier = Modifier.padding(
                     top = MaterialTheme.padding.medium,
@@ -121,7 +121,7 @@ fun QualitySheet(
                     contentAlignment = Alignment.Center,
                 ) {
                     CircularProgressIndicator(
-                        color = CinematicTokens.AccentGold,
+                        color = CinematicTokens.DarkAccentGold,
                     )
                 }
             }
@@ -438,7 +438,7 @@ private fun VideoText(
         text = video.videoTitle,
         fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
         style = MaterialTheme.typography.bodyMedium,
-        color = if (selected) CinematicTokens.AccentGold else CinematicTokens.TextPrimary,
+        color = if (selected) CinematicTokens.DarkAccentGold else CinematicTokens.DarkTextPrimary,
         maxLines = 6,
         overflow = TextOverflow.Ellipsis,
         modifier = modifier

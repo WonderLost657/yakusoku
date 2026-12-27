@@ -38,8 +38,8 @@ fun PlayerUpdate(
     Surface(
         modifier = modifier.animateContentSize(),
         shape = CinematicTokens.ShapePill,
-        color = CinematicTokens.SurfaceContainerLowest.copy(alpha = 0.88f),
-        border = BorderStroke(1.dp, CinematicTokens.SubtleBorder),
+        color = CinematicTokens.DarkCanvas.copy(alpha = 0.88f),
+        border = BorderStroke(1.dp, CinematicTokens.DarkDivider),
         shadowElevation = 8.dp,
     ) {
         Box(
@@ -61,7 +61,7 @@ fun TextPlayerUpdate(
             text = text,
             style = CinematicTokens.LabelMediumStyle.copy(
                 fontWeight = FontWeight.Bold,
-                color = CinematicTokens.TextPrimary,
+                color = CinematicTokens.DarkTextPrimary,
             ),
         )
     }

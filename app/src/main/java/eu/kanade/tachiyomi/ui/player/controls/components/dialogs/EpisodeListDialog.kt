@@ -147,8 +147,8 @@ private fun EpisodeListItem(
     var isBookmarked by remember { mutableStateOf(episode.bookmark) }
     var isFillermarked by remember { mutableStateOf(episode.fillermark) }
 
-    val bookmarkColor = if (isBookmarked) CinematicTokens.PrimaryCoral else CinematicTokens.TextSecondary
-    val fillermarkColor = if (isFillermarked) CinematicTokens.AccentGold else CinematicTokens.TextSecondary
+    val bookmarkColor = if (isBookmarked) CinematicTokens.DarkAccentGold else CinematicTokens.DarkTextSecondary
+    val fillermarkColor = if (isFillermarked) CinematicTokens.DarkAccentGold else CinematicTokens.DarkTextSecondary
 
     val clickBookmark: (Boolean) -> Unit = { bookmarked ->
         episode.bookmark = bookmarked
@@ -169,7 +169,7 @@ private fun EpisodeListItem(
             .clickable(onClick = { onEpisodeClicked(episode.id) })
             .semantics { selected = isCurrentEpisode },
         shape = RoundedCornerShape(8.dp),
-        color = if (isCurrentEpisode) CinematicTokens.ElevatedGraphite else CinematicTokens.Surface,
+        color = if (isCurrentEpisode) CinematicTokens.DarkElevatedGraphite else CinematicTokens.DarkSurface,
     ) {
         Row(
             modifier = Modifier
@@ -183,7 +183,7 @@ private fun EpisodeListItem(
                     modifier = Modifier
                         .size(8.dp)
                         .clip(CircleShape)
-                        .background(CinematicTokens.AccentGold),
+                        .background(CinematicTokens.DarkAccentGold),
                 )
             }
 
@@ -194,7 +194,7 @@ private fun EpisodeListItem(
                 Text(
                     text = title,
                     style = CinematicTokens.LabelLargeStyle,
-                    color = CinematicTokens.TextPrimary,
+                    color = CinematicTokens.DarkTextPrimary,
                     fontWeight = if (isCurrentEpisode) FontWeight.Bold else FontWeight.Medium,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
@@ -203,7 +203,7 @@ private fun EpisodeListItem(
                     Text(
                         text = subtitle,
                         style = CinematicTokens.BodySmallStyle,
-                        color = CinematicTokens.TextSecondary,
+                        color = CinematicTokens.DarkTextSecondary,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -212,7 +212,7 @@ private fun EpisodeListItem(
                     Text(
                         text = stringResource(AYMR.strings.player_current_episode),
                         style = CinematicTokens.LabelMediumStyle,
-                        color = CinematicTokens.AccentGold,
+                        color = CinematicTokens.DarkAccentGold,
                     )
                 }
 
@@ -220,7 +220,7 @@ private fun EpisodeListItem(
                     Text(
                         text = date,
                         style = CinematicTokens.BodySmallStyle.copy(
-                            color = CinematicTokens.TextSecondary,
+                            color = CinematicTokens.DarkTextSecondary,
                         ),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -239,7 +239,7 @@ private fun EpisodeListItem(
                             )
                         },
                         style = CinematicTokens.BodySmallStyle,
-                        color = CinematicTokens.TextSecondary,
+                        color = CinematicTokens.DarkTextSecondary,
                     )
                 }
             }

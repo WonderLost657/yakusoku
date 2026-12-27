@@ -156,14 +156,18 @@ fun PlayerSheets(
                                 text = stringResource(label),
                                 style = CinematicTokens.LabelLargeStyle.copy(
                                     fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
-                                    color = if (active) CinematicTokens.AccentGold else CinematicTokens.TextSecondary,
+                                    color = if (active) {
+                                        CinematicTokens.DarkAccentGold
+                                    } else {
+                                        CinematicTokens.DarkTextSecondary
+                                    },
                                 ),
                                 maxLines = 1,
                             )
                         }
                         HorizontalDivider(
                             thickness = 2.dp,
-                            color = if (active) CinematicTokens.AccentGold else Color.Transparent,
+                            color = if (active) CinematicTokens.DarkAccentGold else Color.Transparent,
                         )
                     }
                 }

@@ -403,8 +403,8 @@ fun PlayerControls(
                         onClick = { viewModel.unlockControls() },
                         modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp),
                         shape = CinematicTokens.ShapePill,
-                        color = CinematicTokens.Canvas.copy(alpha = 0.86f),
-                        border = BorderStroke(1.dp, CinematicTokens.Divider),
+                        color = CinematicTokens.DarkCanvas.copy(alpha = 0.86f),
+                        border = BorderStroke(1.dp, CinematicTokens.DarkDivider),
                     ) {
                         androidx.compose.foundation.layout.Row(
                             modifier = Modifier
@@ -415,13 +415,13 @@ fun PlayerControls(
                             androidx.compose.material3.Icon(
                                 imageVector = Icons.Filled.Lock,
                                 contentDescription = stringResource(AYMR.strings.player_unlock_controls),
-                                tint = CinematicTokens.AccentGold,
+                                tint = CinematicTokens.DarkAccentGold,
                                 modifier = Modifier.size(18.dp),
                             )
                             androidx.compose.material3.Text(
                                 text = stringResource(AYMR.strings.player_locked),
                                 style = MaterialTheme.typography.labelMedium.copy(
-                                    color = CinematicTokens.TextSecondary,
+                                    color = CinematicTokens.DarkTextSecondary,
                                 ),
                             )
                         }

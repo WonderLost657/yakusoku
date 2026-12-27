@@ -302,7 +302,7 @@ internal fun DoubleTapSeekFeedback(amount: Int, text: String?) {
         androidx.compose.material3.Surface(
             modifier = Modifier.padding(horizontal = 16.dp),
             shape = CinematicTokens.ShapePill,
-            color = CinematicTokens.Canvas.copy(alpha = 0.90f),
+            color = CinematicTokens.DarkCanvas.copy(alpha = 0.90f),
         ) {
             Row(
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
@@ -312,7 +312,7 @@ internal fun DoubleTapSeekFeedback(amount: Int, text: String?) {
                 Icon(
                     imageVector = if (amount > 0) Icons.Filled.FastForward else Icons.Filled.FastRewind,
                     contentDescription = null,
-                    tint = CinematicTokens.TextPrimary,
+                    tint = CinematicTokens.DarkTextPrimary,
                 )
                 Text(
                     text =
@@ -323,7 +323,7 @@ internal fun DoubleTapSeekFeedback(amount: Int, text: String?) {
                             kotlin.math.abs(amount),
                         ),
                     style = CinematicTokens.LabelMediumStyle,
-                    color = CinematicTokens.TextPrimary,
+                    color = CinematicTokens.DarkTextPrimary,
                 )
             }
         }

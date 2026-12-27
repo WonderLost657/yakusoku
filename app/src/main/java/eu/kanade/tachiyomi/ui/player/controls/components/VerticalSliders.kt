@@ -72,7 +72,7 @@ fun VerticalSlider(
     value: Float,
     range: ClosedFloatingPointRange<Float>,
     modifier: Modifier = Modifier,
-    fillColor: Color = CinematicTokens.AccentGold,
+    fillColor: Color = CinematicTokens.DarkAccentGold,
     overflowValue: Float? = null,
     overflowRange: ClosedFloatingPointRange<Float>? = null,
 ) {
@@ -90,7 +90,7 @@ fun VerticalSlider(
     value: Int,
     range: ClosedRange<Int>,
     modifier: Modifier = Modifier,
-    fillColor: Color = CinematicTokens.PrimaryCoral,
+    fillColor: Color = CinematicTokens.DarkAccentGold,
     overflowValue: Int? = null,
     overflowRange: ClosedRange<Int>? = null,
 ) {
@@ -115,7 +115,7 @@ private fun VerticalSliderInternal(
             .width(6.dp)
             .height(112.dp)
             .clip(RoundedCornerShape(3.dp))
-            .background(CinematicTokens.SurfaceContainerHighest.copy(alpha = 0.6f)),
+            .background(CinematicTokens.DarkSurfaceContainerHighest.copy(alpha = 0.6f)),
         contentAlignment = Alignment.BottomCenter,
     ) {
         val targetHeight by animateFloatAsState(percentage, label = "vsliderheight")
@@ -152,8 +152,8 @@ fun BrightnessSlider(
     Surface(
         modifier = modifier.shadow(elevation = 16.dp, shape = RoundedCornerShape(16.dp)),
         shape = RoundedCornerShape(16.dp),
-        color = CinematicTokens.SurfaceContainerLowest.copy(alpha = 0.85f),
-        border = BorderStroke(1.dp, CinematicTokens.SubtleBorder),
+        color = CinematicTokens.DarkCanvas.copy(alpha = 0.85f),
+        border = BorderStroke(1.dp, CinematicTokens.DarkDivider),
     ) {
         Column(
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp),
@@ -169,13 +169,13 @@ fun BrightnessSlider(
                     else -> Icons.Default.BrightnessMedium
                 },
                 contentDescription = null,
-                tint = CinematicTokens.AccentGold,
+                tint = CinematicTokens.DarkAccentGold,
                 modifier = Modifier.size(20.dp),
             )
             VerticalSlider(
                 value = brightness.coerceIn(0f, 1f),
                 range = positiveRange,
-                fillColor = CinematicTokens.AccentGold,
+                fillColor = CinematicTokens.DarkAccentGold,
                 overflowRange = negativeRange,
                 overflowValue = (-brightness).coerceIn(0f..0.75f),
             )
@@ -183,7 +183,7 @@ fun BrightnessSlider(
                 text = "${(brightness * 100).toInt()}%",
                 style = CinematicTokens.LabelTagStyle.copy(
                     fontWeight = FontWeight.Bold,
-                    color = CinematicTokens.TextSecondary,
+                    color = CinematicTokens.DarkTextSecondary,
                 ),
                 textAlign = TextAlign.Center,
             )
@@ -212,8 +212,8 @@ fun VolumeSlider(
     Surface(
         modifier = modifier.shadow(elevation = 16.dp, shape = RoundedCornerShape(16.dp)),
         shape = RoundedCornerShape(16.dp),
-        color = CinematicTokens.SurfaceContainerLowest.copy(alpha = 0.85f),
-        border = BorderStroke(1.dp, CinematicTokens.SubtleBorder),
+        color = CinematicTokens.DarkCanvas.copy(alpha = 0.85f),
+        border = BorderStroke(1.dp, CinematicTokens.DarkDivider),
     ) {
         Column(
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp),
@@ -229,14 +229,14 @@ fun VolumeSlider(
                     else -> Icons.AutoMirrored.Default.VolumeOff
                 },
                 contentDescription = null,
-                tint = CinematicTokens.PrimaryCoral,
+                tint = CinematicTokens.DarkAccentGold,
                 modifier = Modifier.size(20.dp),
             )
             Box {
                 VerticalSlider(
                     value = if (displayAsPercentage) percentage else volume,
                     range = if (displayAsPercentage) 0..100 else range,
-                    fillColor = CinematicTokens.PrimaryCoral,
+                    fillColor = CinematicTokens.DarkAccentGold,
                     overflowValue = boostVolume,
                     overflowRange = boostRange,
                 )
@@ -263,7 +263,7 @@ fun VolumeSlider(
                 text = deviceVolumeString,
                 style = CinematicTokens.LabelTagStyle.copy(
                     fontWeight = FontWeight.Bold,
-                    color = CinematicTokens.TextSecondary,
+                    color = CinematicTokens.DarkTextSecondary,
                 ),
                 textAlign = TextAlign.Center,
             )

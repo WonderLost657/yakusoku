@@ -68,7 +68,7 @@ fun SubtitlesSheet(
                 actions = {
                     TextButton(
                         onClick = onOpenSubtitleSettings,
-                        colors = ButtonDefaults.textButtonColors(contentColor = CinematicTokens.AccentGold),
+                        colors = ButtonDefaults.textButtonColors(contentColor = CinematicTokens.DarkAccentGold),
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -80,7 +80,7 @@ fun SubtitlesSheet(
                     }
                     TextButton(
                         onClick = onOpenSubtitleDelay,
-                        colors = ButtonDefaults.textButtonColors(contentColor = CinematicTokens.AccentGold),
+                        colors = ButtonDefaults.textButtonColors(contentColor = CinematicTokens.DarkAccentGold),
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -115,11 +115,11 @@ fun SubtitlesSheet(
                 Icon(
                     imageVector = Icons.Outlined.Info,
                     contentDescription = null,
-                    tint = CinematicTokens.TextSecondary,
+                    tint = CinematicTokens.DarkTextSecondary,
                 )
                 Text(
                     text = stringResource(AYMR.strings.player_sheets_subtitles_footer_secondary_sid_no_styles),
-                    style = CinematicTokens.LabelMediumStyle.copy(color = CinematicTokens.TextSecondary),
+                    style = CinematicTokens.LabelMediumStyle.copy(color = CinematicTokens.DarkTextSecondary),
                 )
             }
         },
@@ -146,9 +146,9 @@ fun SubtitleTrackRow(
             checked = selected > -1,
             onCheckedChange = null,
             colors = CheckboxDefaults.colors(
-                checkedColor = CinematicTokens.AccentGold,
-                checkmarkColor = CinematicTokens.OnAccent,
-                uncheckedColor = CinematicTokens.TextSecondary,
+                checkedColor = CinematicTokens.DarkAccentGold,
+                checkmarkColor = CinematicTokens.DarkOnAccent,
+                uncheckedColor = CinematicTokens.DarkTextSecondary,
             ),
         )
         Text(
@@ -156,13 +156,13 @@ fun SubtitleTrackRow(
             modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
             style = CinematicTokens.BodyMediumStyle,
             fontWeight = if (selected >= 0) FontWeight.SemiBold else FontWeight.Normal,
-            color = if (selected > -1) CinematicTokens.AccentGold else CinematicTokens.TextPrimary,
+            color = if (selected > -1) CinematicTokens.DarkAccentGold else CinematicTokens.DarkTextPrimary,
         )
         if (selected != -1) {
             Text(
                 text = "#${selected + 1}",
                 style = CinematicTokens.BodySmallStyle.copy(fontFeatureSettings = "tnum"),
-                color = CinematicTokens.AccentGold,
+                color = CinematicTokens.DarkAccentGold,
             )
         }
     }

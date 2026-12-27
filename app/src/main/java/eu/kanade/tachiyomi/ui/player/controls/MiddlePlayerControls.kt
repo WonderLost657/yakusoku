@@ -87,7 +87,7 @@ fun MiddlePlayerControls(
         Surface(
             modifier = modifier,
             shape = CinematicTokens.ShapeCard,
-            color = CinematicTokens.Surface,
+            color = CinematicTokens.DarkSurface,
         ) {
             Column(
                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
@@ -101,14 +101,14 @@ fun MiddlePlayerControls(
                     Icon(
                         imageVector = if (isForward) Icons.Filled.FastForward else Icons.Filled.FastRewind,
                         contentDescription = null,
-                        tint = CinematicTokens.AccentGold,
+                        tint = CinematicTokens.DarkAccentGold,
                         modifier = Modifier.size(20.dp),
                     )
                     Text(
                         text = "${if (isForward) "+" else "-"}${Utils.prettyTime(abs(gestureSeekAmount.second))}",
                         style = CinematicTokens.ScreenHeadingStyle.copy(
                             fontWeight = FontWeight.Bold,
-                            color = CinematicTokens.TextPrimary,
+                            color = CinematicTokens.DarkTextPrimary,
                             fontFeatureSettings = "tnum",
                         ),
                     )
@@ -116,7 +116,7 @@ fun MiddlePlayerControls(
                 Text(
                     text = "${Utils.prettyTime(gestureSeekAmount.first + gestureSeekAmount.second)}",
                     style = CinematicTokens.LabelTagStyle.copy(
-                        color = CinematicTokens.TextSecondary,
+                        color = CinematicTokens.DarkTextSecondary,
                         fontFeatureSettings = "tnum",
                     ),
                     textAlign = TextAlign.Center,
@@ -131,7 +131,7 @@ fun MiddlePlayerControls(
         Surface(
             modifier = modifier,
             shape = CinematicTokens.ShapeCard,
-            color = CinematicTokens.Surface.copy(alpha = 0.94f),
+            color = CinematicTokens.DarkSurface.copy(alpha = 0.94f),
         ) {
             Row(
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
@@ -140,7 +140,7 @@ fun MiddlePlayerControls(
             ) {
                 CinematicCircularProgressIndicator(
                     modifier = Modifier.size(22.dp),
-                    color = CinematicTokens.AccentGold,
+                    color = CinematicTokens.DarkAccentGold,
                     strokeWidth = 2.dp,
                 )
                 Text(
@@ -152,7 +152,7 @@ fun MiddlePlayerControls(
                         },
                     ),
                     style = CinematicTokens.BodyMediumStyle,
-                    color = CinematicTokens.TextPrimary,
+                    color = CinematicTokens.DarkTextPrimary,
                     modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                 )
             }
@@ -178,8 +178,8 @@ fun MiddlePlayerControls(
                 enabled = hasPrevious,
                 size = 48.dp,
                 iconSize = 28.dp,
-                tint = CinematicTokens.TextPrimary,
-                containerColor = CinematicTokens.SurfaceContainerLowest.copy(alpha = 0.7f),
+                tint = CinematicTokens.DarkTextPrimary,
+                containerColor = CinematicTokens.DarkCanvas.copy(alpha = 0.7f),
             )
 
             if (onRewind10 != null) {
@@ -193,8 +193,8 @@ fun MiddlePlayerControls(
                     size = 56.dp,
                     iconSize = 26.dp,
                     shape = CircleShape,
-                    tint = CinematicTokens.TextPrimary,
-                    containerColor = CinematicTokens.SurfaceContainerLowest.copy(alpha = 0.7f),
+                    tint = CinematicTokens.DarkTextPrimary,
+                    containerColor = CinematicTokens.DarkCanvas.copy(alpha = 0.7f),
                 )
             }
 
@@ -214,9 +214,9 @@ fun MiddlePlayerControls(
                 size = 64.dp,
                 iconSize = 34.dp,
                 shape = CircleShape,
-                tint = CinematicTokens.TextPrimary,
-                containerColor = CinematicTokens.Canvas.copy(alpha = 0.72f),
-                border = BorderStroke(1.5.dp, CinematicTokens.AccentGold),
+                tint = CinematicTokens.DarkTextPrimary,
+                containerColor = CinematicTokens.DarkCanvas.copy(alpha = 0.72f),
+                border = BorderStroke(1.5.dp, CinematicTokens.DarkAccentGold),
             )
 
             if (onForward10 != null) {
@@ -230,8 +230,8 @@ fun MiddlePlayerControls(
                     size = 56.dp,
                     iconSize = 26.dp,
                     shape = CircleShape,
-                    tint = CinematicTokens.TextPrimary,
-                    containerColor = CinematicTokens.SurfaceContainerLowest.copy(alpha = 0.7f),
+                    tint = CinematicTokens.DarkTextPrimary,
+                    containerColor = CinematicTokens.DarkCanvas.copy(alpha = 0.7f),
                 )
             }
 
@@ -242,8 +242,8 @@ fun MiddlePlayerControls(
                 enabled = hasNext,
                 size = 48.dp,
                 iconSize = 28.dp,
-                tint = CinematicTokens.TextPrimary,
-                containerColor = CinematicTokens.SurfaceContainerLowest.copy(alpha = 0.7f),
+                tint = CinematicTokens.DarkTextPrimary,
+                containerColor = CinematicTokens.DarkCanvas.copy(alpha = 0.7f),
             )
         }
     }

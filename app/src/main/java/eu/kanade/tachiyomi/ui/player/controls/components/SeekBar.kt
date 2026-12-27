@@ -104,8 +104,8 @@ fun SeekbarWithTimers(
                 segments = markers,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                 colors = SeekerDefaults.seekerColors(
-                    progressColor = CinematicTokens.AccentGold,
-                    thumbColor = CinematicTokens.TextPrimary,
+                    progressColor = CinematicTokens.DarkAccentGold,
+                    thumbColor = CinematicTokens.DarkTextPrimary,
                     trackColor = Color.White.copy(alpha = 0.24f),
                     readAheadColor = Color.White.copy(alpha = 0.45f),
                 ),
@@ -167,7 +167,7 @@ internal fun timelineSegments(chapters: List<Segment>, duration: Float): List<Se
 @Composable
 private fun VideoTimer(value: Float?, isInverted: Boolean, onClick: (() -> Unit)? = null) {
     val style = CinematicTokens.LabelMediumStyle.copy(
-        color = CinematicTokens.TextPrimary,
+        color = CinematicTokens.DarkTextPrimary,
         fontWeight = FontWeight.SemiBold,
         fontFeatureSettings = "tnum",
     )

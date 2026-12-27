@@ -66,7 +66,7 @@ import aniyomi.core.common.torrent.TorrentServerUtils
 import com.hippo.unifile.UniFile
 import eu.kanade.presentation.theme.CinematicTextButton
 import eu.kanade.presentation.theme.KineticDialog
-import eu.kanade.presentation.theme.TachiyomiTheme
+import eu.kanade.presentation.theme.TachiyomiDarkOverlayTheme
 import eu.kanade.tachiyomi.animesource.model.ChapterType
 import eu.kanade.tachiyomi.animesource.model.Hoster
 import eu.kanade.tachiyomi.animesource.model.HttpServer
@@ -284,7 +284,7 @@ class PlayerActivity : BaseActivity() {
             .launchIn(lifecycleScope)
 
         binding.controls.setContent {
-            TachiyomiTheme {
+            TachiyomiDarkOverlayTheme {
                 PlayerControls(
                     viewModel = viewModel,
                     onBackPress = {

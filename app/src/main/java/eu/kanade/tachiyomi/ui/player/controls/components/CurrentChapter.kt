@@ -52,7 +52,7 @@ fun CurrentChapter(
             .clip(CinematicTokens.ShapePill)
             .clickable(onClick = onClick),
         shape = CinematicTokens.ShapePill,
-        color = CinematicTokens.SurfaceContainerLowest.copy(alpha = 0.70f),
+        color = CinematicTokens.DarkCanvas.copy(alpha = 0.70f),
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
@@ -63,12 +63,12 @@ fun CurrentChapter(
                 imageVector = Icons.Default.Bookmarks,
                 contentDescription = stringResource(AYMR.strings.player_sheets_chapters_title),
                 modifier = Modifier.size(16.dp),
-                tint = CinematicTokens.AccentGold,
+                tint = CinematicTokens.DarkAccentGold,
             )
             Text(
                 text = "${Utils.prettyTime(chapter.start.toInt())} · ${chapter.name}",
                 style = CinematicTokens.BodySmallStyle,
-                color = CinematicTokens.TextPrimary,
+                color = CinematicTokens.DarkTextPrimary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )

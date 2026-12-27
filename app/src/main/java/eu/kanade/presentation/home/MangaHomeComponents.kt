@@ -82,13 +82,11 @@ fun MangaShowcaseItem.toHomeMediaItem(explanation: String? = reason): HomeMediaI
     )
 }
 
-private val mangaHeroScrimBrush = Brush.verticalGradient(
-    0.0f to CinematicTokens.Canvas.copy(alpha = 0.55f),
-    0.22f to Color.Transparent,
-    0.48f to Color.Transparent,
-    0.74f to CinematicTokens.Canvas.copy(alpha = 0.88f),
-    1.0f to CinematicTokens.Canvas,
-)
+@Composable
+private fun rememberMangaHeroScrimBrush(): Brush {
+    val canvas = CinematicTheme.colors.canvas
+    return remember(canvas) { CinematicTokens.heroScrim(canvas) }
+}
 private val mangaWhitespaceRegex = Regex("\\s+")
 
 private fun mangaStatusLabel(status: Long): String? = when (status) {
@@ -152,7 +150,7 @@ fun MangaHeroBanner(
         Box(
             Modifier
                 .matchParentSize()
-                .background(mangaHeroScrimBrush),
+                .background(rememberMangaHeroScrimBrush()),
         )
         Column(
             modifier = Modifier

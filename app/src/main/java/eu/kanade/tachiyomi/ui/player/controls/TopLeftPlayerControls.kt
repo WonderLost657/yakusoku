@@ -55,8 +55,8 @@ fun TopLeftPlayerControls(
             onClick = onBackClick,
             size = 48.dp,
             iconSize = 24.dp,
-            tint = CinematicTokens.TextPrimary,
-            containerColor = CinematicTokens.SurfaceContainerLowest.copy(alpha = 0.60f),
+            tint = CinematicTokens.DarkTextPrimary,
+            containerColor = CinematicTokens.DarkCanvas.copy(alpha = 0.60f),
         )
         Column(
             verticalArrangement = Arrangement.spacedBy(2.dp),
@@ -66,7 +66,7 @@ fun TopLeftPlayerControls(
             Text(
                 text = animeTitle.ifBlank { "Yakusoku" },
                 style = CinematicTokens.AnimeTitleMediumStyle,
-                color = CinematicTokens.TextPrimary,
+                color = CinematicTokens.DarkTextPrimary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -78,7 +78,7 @@ fun TopLeftPlayerControls(
                 Text(
                     text = episodeLine,
                     style = CinematicTokens.BodySmallStyle.copy(fontFeatureSettings = "tnum"),
-                    color = CinematicTokens.TextSecondary,
+                    color = CinematicTokens.DarkTextSecondary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )

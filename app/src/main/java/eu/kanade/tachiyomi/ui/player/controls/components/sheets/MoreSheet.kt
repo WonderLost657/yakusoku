@@ -101,10 +101,10 @@ fun MoreSheet(
     val statisticsPage by advancedPreferences.playerStatisticsPage().collectAsState()
 
     val chipColors = FilterChipDefaults.filterChipColors(
-        selectedContainerColor = CinematicTokens.CoralContainer.copy(alpha = 0.5f),
-        selectedLabelColor = CinematicTokens.PrimaryCoral,
-        containerColor = CinematicTokens.SurfaceContainerHighest.copy(alpha = 0.5f),
-        labelColor = CinematicTokens.TextPrimary,
+        selectedContainerColor = CinematicTokens.DarkCoralContainer.copy(alpha = 0.5f),
+        selectedLabelColor = CinematicTokens.DarkAccentGold,
+        containerColor = CinematicTokens.DarkSurfaceContainerHighest.copy(alpha = 0.5f),
+        labelColor = CinematicTokens.DarkTextPrimary,
     )
 
     PlayerSheet(
@@ -127,7 +127,7 @@ fun MoreSheet(
                     text = stringResource(AYMR.strings.player_sheets_more_title),
                     style = CinematicTokens.SectionHeadingStyle.copy(
                         fontWeight = FontWeight.Bold,
-                        color = CinematicTokens.TextPrimary,
+                        color = CinematicTokens.DarkTextPrimary,
                     ),
                 )
                 Row(
@@ -137,7 +137,7 @@ fun MoreSheet(
                     var isSleepTimerDialogShown by remember { mutableStateOf(false) }
                     TextButton(
                         onClick = { isSleepTimerDialogShown = true },
-                        colors = ButtonDefaults.textButtonColors(contentColor = CinematicTokens.PrimaryCoral),
+                        colors = ButtonDefaults.textButtonColors(contentColor = CinematicTokens.DarkAccentGold),
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -166,7 +166,7 @@ fun MoreSheet(
                     }
                     TextButton(
                         onClick = onEnterFiltersPanel,
-                        colors = ButtonDefaults.textButtonColors(contentColor = CinematicTokens.PrimaryCoral),
+                        colors = ButtonDefaults.textButtonColors(contentColor = CinematicTokens.DarkAccentGold),
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,

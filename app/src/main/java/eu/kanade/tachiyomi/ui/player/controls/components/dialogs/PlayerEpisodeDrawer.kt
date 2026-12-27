@@ -106,8 +106,8 @@ internal fun PlayerEpisodeDrawer(title: String, onDismissRequest: () -> Unit, co
                         }
                     },
                 shape = RoundedCornerShape(topStart = 24.dp, bottomStart = 24.dp),
-                color = CinematicTokens.GlassElevated,
-                border = BorderStroke(1.dp, CinematicTokens.glassElevatedBorder()),
+                color = CinematicTokens.DarkSurface,
+                border = BorderStroke(1.dp, CinematicTokens.DarkDivider),
             ) {
                 Column(Modifier.padding(16.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {

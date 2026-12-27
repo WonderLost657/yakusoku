@@ -65,7 +65,7 @@ internal fun TopRightPlayerControls(
             DropdownMenu(
                 expanded = expanded,
                 onDismissRequest = { setExpanded(false) },
-                containerColor = CinematicTokens.ElevatedGraphite,
+                containerColor = CinematicTokens.DarkElevatedGraphite,
                 tonalElevation = 0.dp,
             ) {
                 DropdownMenuItem(
@@ -84,7 +84,7 @@ internal fun TopRightPlayerControls(
                 )
                 actions.forEach { (label, action) ->
                     DropdownMenuItem(
-                        text = { Text(stringResource(label), color = CinematicTokens.TextPrimary) },
+                        text = { Text(stringResource(label), color = CinematicTokens.DarkTextPrimary) },
                         onClick = {
                             setExpanded(false)
                             action()

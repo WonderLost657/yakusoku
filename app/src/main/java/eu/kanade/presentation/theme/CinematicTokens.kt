@@ -22,8 +22,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
@@ -45,115 +50,227 @@ private val ManropeFont = FontFamily(
     Font(R.font.manrope_bold, FontWeight.Bold),
 )
 
+@Immutable
+data class CinematicTokenPalette(
+    val isDark: Boolean,
+    val canvas: Color,
+    val surface: Color,
+    val elevatedGraphite: Color,
+    val elevatedSurface: Color,
+    val divider: Color,
+    val accentGold: Color,
+    val accentGoldText: Color,
+    val ink: Color,
+    val onAccent: Color,
+    val coralContainer: Color,
+    val textPrimary: Color,
+    val textSecondary: Color,
+    val surfaceContainerHighest: Color,
+    val secondaryContainer: Color,
+    val outline: Color,
+    val disabled: Color,
+    val success: Color,
+    val successContainer: Color,
+    val warning: Color,
+    val warningContainer: Color,
+    val error: Color,
+    val errorContainer: Color,
+    val info: Color,
+)
+
+/** Authoritative Stage 11E dark palette (exact hexes byte-for-byte). */
+val DarkTokenPalette = CinematicTokenPalette(
+    isDark = true,
+    canvas = Color(0xFF090B0F),
+    surface = Color(0xFF14171D),
+    elevatedGraphite = Color(0xFF1B1F26),
+    elevatedSurface = Color(0xFF1E2024),
+    divider = Color(0xFF24262B),
+    accentGold = Color(0xFFD4B475),
+    accentGoldText = Color(0xFFF1CF8E),
+    ink = Color(0xFF19150D),
+    onAccent = Color(0xFF19150D),
+    coralContainer = Color(0xFF2B2416),
+    textPrimary = Color(0xFFF4F3EF),
+    textSecondary = Color(0xFFA5A6AD),
+    surfaceContainerHighest = Color(0xFF282A2E),
+    secondaryContainer = Color(0xFF282A2E),
+    outline = Color(0xFF777B84),
+    disabled = Color(0xFF777B84),
+    success = Color(0xFF9CC9A7),
+    successContainer = Color(0xFF203127),
+    warning = Color(0xFFE8BE75),
+    warningContainer = Color(0xFF342A1B),
+    error = Color(0xFFFFB4AB),
+    errorContainer = Color(0xFF3A2022),
+    info = Color(0xFFD6C4A5),
+)
+
+/** Warm editorial light palette with strong WCAG AA+ contrast. */
+val LightTokenPalette = CinematicTokenPalette(
+    isDark = false,
+    canvas = Color(0xFFF7F6F2),
+    surface = Color(0xFFFFFFFF),
+    elevatedGraphite = Color(0xFFEAE7E0),
+    elevatedSurface = Color(0xFFF0EEE8),
+    divider = Color(0xFFDFDCD3),
+    accentGold = Color(0xFF9F7A2A),
+    accentGoldText = Color(0xFF8A671C),
+    ink = Color(0xFFFFFFFF),
+    onAccent = Color(0xFFFFFFFF),
+    coralContainer = Color(0xFFF3EBD8),
+    textPrimary = Color(0xFF16181D),
+    textSecondary = Color(0xFF565B66),
+    surfaceContainerHighest = Color(0xFFE3DFD6),
+    secondaryContainer = Color(0xFFEBE8E0),
+    outline = Color(0xFF747985),
+    disabled = Color(0xFF8C909B),
+    success = Color(0xFF1F6E3D),
+    successContainer = Color(0xFFDDF3E4),
+    warning = Color(0xFF996300),
+    warningContainer = Color(0xFFFAECCF),
+    error = Color(0xFFB3261E),
+    errorContainer = Color(0xFFFCE2E0),
+    info = Color(0xFF5C4B2C),
+)
+
 @Suppress("ktlint:standard:property-naming")
 object CinematicTokens {
 
+    // Immutable dark-only constants for surfaces like the video player and text over artwork.
+    val DarkCanvas: Color = DarkTokenPalette.canvas
+    val DarkSurface: Color = DarkTokenPalette.surface
+    val DarkElevatedGraphite: Color = DarkTokenPalette.elevatedGraphite
+    val DarkElevatedSurface: Color = DarkTokenPalette.elevatedSurface
+    val DarkDivider: Color = DarkTokenPalette.divider
+    val DarkAccentGold: Color = DarkTokenPalette.accentGold
+    val DarkAccentGoldText: Color = DarkTokenPalette.accentGoldText
+    val DarkOnAccent: Color = DarkTokenPalette.onAccent
+    val DarkCoralContainer: Color = DarkTokenPalette.coralContainer
+    val DarkSurfaceContainerHighest: Color = DarkTokenPalette.surfaceContainerHighest
+    val DarkTextPrimary: Color = DarkTokenPalette.textPrimary
+    val DarkTextSecondary: Color = DarkTokenPalette.textSecondary
+    val DarkError: Color = DarkTokenPalette.error
+    val OnArtworkPrimary: Color = Color(0xFFF4F3EF)
+    val OnArtworkSecondary: Color = Color(0xFFD2D4DA)
+
+    // Snapshot-state backing palette so all @Composable callers recompose on theme change.
+    private var activePalette by mutableStateOf(DarkTokenPalette)
+
+    internal fun currentPalette(): CinematicTokenPalette = activePalette
+
+    internal fun updateActivePalette(palette: CinematicTokenPalette) {
+        if (activePalette != palette) {
+            activePalette = palette
+        }
+    }
+
     // =========================================================================
-    // 1. Authoritative Cinematic Noir Color Palette
+    // 1. Authoritative Reactive Color Palette
     // =========================================================================
 
-    /** Deepest obsidian canvas: #090B0F */
-    val Canvas = Color(0xFF090B0F)
+    /** Primary viewport canvas (#090B0F dark / #F7F6F2 light). */
+    val Canvas: Color get() = activePalette.canvas
 
-    /** Primary viewport background: #090B0F */
-    val Background = Canvas
+    /** Primary viewport background matching Canvas. */
+    val Background: Color get() = activePalette.canvas
 
-    /** List containers, sheets, dialogs, search inputs: #14171D */
-    val Surface = Color(0xFF14171D)
+    /** List containers, sheets, dialogs, search inputs. */
+    val Surface: Color get() = activePalette.surface
 
-    /** Approved raised surface: #1B1F26. */
-    val ElevatedGraphite = Color(0xFF1B1F26)
+    /** Approved raised surface. */
+    val ElevatedGraphite: Color get() = activePalette.elevatedGraphite
 
-    /** Container alias matching Surface (#14171D) */
-    val SurfaceContainer = Surface
+    /** Container alias matching Surface. */
+    val SurfaceContainer: Color get() = activePalette.surface
 
-    /** Active input focus, skeleton shimmer bars: #1E2024 */
-    val ElevatedSurface = Color(0xFF1E2024)
+    /** Active input focus, skeleton shimmer bars. */
+    val ElevatedSurface: Color get() = activePalette.elevatedSurface
 
-    /** 1dp structural hairlines, progress tracks, quiet outlines: #24262B */
-    val Divider = Color(0xFF24262B)
+    /** 1dp structural hairlines, progress tracks, quiet outlines. */
+    val Divider: Color get() = activePalette.divider
 
-    /** Champagne Gold primary accent: #D4B475 */
-    val AccentGold = Color(0xFFD4B475)
+    /** Primary accent (Champagne Gold default). */
+    val AccentGold: Color get() = activePalette.accentGold
 
-    /** Champagne Gold text accent on dark surfaces: #F1CF8E */
-    val AccentGoldText = Color(0xFFF1CF8E)
+    /** Readable text accent on active surface. */
+    val AccentGoldText: Color get() = activePalette.accentGoldText
 
-    /** Approved ink on Champagne CTA fills: #19150D */
-    val Ink = Color(0xFF19150D)
-    val OnAccent = Ink
+    /** Approved ink on accent CTA fills. */
+    val Ink: Color get() = activePalette.ink
+    val OnAccent: Color get() = activePalette.onAccent
 
-    /** Primary accent alias mapped to Champagne Gold (#D4B475) */
-    val PrimaryCoral = AccentGold
+    /** Primary accent alias mapped to AccentGold. */
+    val PrimaryCoral: Color get() = activePalette.accentGold
 
-    /** Subtle warm gold-tinted container on dark canvas */
-    val CoralContainer = Color(0xFF2B2416)
+    /** Subtle accent-tinted container on active canvas. */
+    val CoralContainer: Color get() = activePalette.coralContainer
 
-    /** Primary text warm alabaster white: #F4F3EF */
-    val TextPrimary = Color(0xFFF4F3EF)
+    /** Primary foreground text. */
+    val TextPrimary: Color get() = activePalette.textPrimary
 
-    /** Secondary muted slate text: #A5A6AD */
-    val TextSecondary = Color(0xFFA5A6AD)
+    /** Secondary muted text. */
+    val TextSecondary: Color get() = activePalette.textSecondary
 
-    /** Muted text alias (#A5A6AD) */
-    val TextMuted = TextSecondary
+    /** Muted text alias. */
+    val TextMuted: Color get() = activePalette.textSecondary
 
-    /** Quiet hairline border (#24262B) */
-    val SubtleBorder = Divider
+    /** Quiet hairline border. */
+    val SubtleBorder: Color get() = activePalette.divider
 
     // =========================================================================
     // Material3 Surface Ladder & Semantic Roles
     // =========================================================================
 
-    val CanvasDeepDark = Canvas
-    val SurfaceContainerLowest = Canvas
-    val SurfaceContainerLow = Surface
+    val CanvasDeepDark: Color get() = DarkCanvas
+    val SurfaceContainerLowest: Color get() = activePalette.canvas
+    val SurfaceContainerLow: Color get() = activePalette.surface
 
     // Existing surface aliases stay stable. New v2 surfaces are additive.
-    val SurfaceContainerHigh = ElevatedSurface
-    val SurfaceContainerHighest = Color(0xFF282A2E)
-    val SecondaryContainer = Color(0xFF282A2E)
-    val SurfaceContainerHighV2 = ElevatedGraphite
-    val SurfaceContainerHighestV2 = Divider
-    val SecondaryContainerV2 = ElevatedGraphite
+    val SurfaceContainerHigh: Color get() = activePalette.elevatedSurface
+    val SurfaceContainerHighest: Color get() = activePalette.surfaceContainerHighest
+    val SecondaryContainer: Color get() = activePalette.secondaryContainer
+    val SurfaceContainerHighV2: Color get() = activePalette.elevatedGraphite
+    val SurfaceContainerHighestV2: Color get() = activePalette.divider
+    val SecondaryContainerV2: Color get() = activePalette.elevatedGraphite
 
-    val OnPrimaryContainer = OnAccent
-    val OnSecondaryContainer = TextPrimary
-    val OnPrimaryCoral = OnAccent
-    val WarmIvory = TextPrimary
-    val Outline = Color(0xFF777B84)
-    val OutlineVariant = Divider
-    val Focus = AccentGold
-    val Selected = AccentGold
-    val Disabled = Color(0xFF777B84)
-    val Scrim = Canvas.copy(alpha = 0.72f)
-    val ArtworkScrimEnd = Canvas.copy(alpha = 0.86f)
+    val OnPrimaryContainer: Color get() = activePalette.onAccent
+    val OnSecondaryContainer: Color get() = activePalette.textPrimary
+    val OnPrimaryCoral: Color get() = activePalette.onAccent
+    val WarmIvory: Color get() = activePalette.textPrimary
+    val Outline: Color get() = activePalette.outline
+    val OutlineVariant: Color get() = activePalette.divider
+    val Focus: Color get() = activePalette.accentGold
+    val Selected: Color get() = activePalette.accentGold
+    val Disabled: Color get() = activePalette.disabled
+    val Scrim: Color get() = DarkCanvas.copy(alpha = if (activePalette.isDark) 0.72f else 0.50f)
+    val ArtworkScrimEnd: Color get() = DarkCanvas.copy(alpha = 0.86f)
 
     // Semantic status colors
-    val Success = Color(0xFF9CC9A7)
-    val SuccessContainer = Color(0xFF203127)
-    val Warning = Color(0xFFE8BE75)
-    val WarningContainer = Color(0xFF342A1B)
-    val Error = Color(0xFFFFB4AB)
-    val ErrorContainer = Color(0xFF3A2022)
-    val Info = Color(0xFFD6C4A5)
+    val Success: Color get() = activePalette.success
+    val SuccessContainer: Color get() = activePalette.successContainer
+    val Warning: Color get() = activePalette.warning
+    val WarningContainer: Color get() = activePalette.warningContainer
+    val Error: Color get() = activePalette.error
+    val ErrorContainer: Color get() = activePalette.errorContainer
+    val Info: Color get() = activePalette.info
 
-    // Legacy palette aliases kept for source compatibility (mapped strictly to Cinematic Noir)
-    val ObsidianBlack = Canvas
-    val DeepMidnight = Surface
-    val CharcoalSurface = Surface
-    val ElectricViolet = AccentGold
-    val LuminousIndigo = Color(0xFFD6C4A5)
-    val CyanHighlight = AccentGoldText
-    val WarmCoral = Error
-    val SoftWhite = TextPrimary
+    // Legacy palette aliases kept for source compatibility
+    val ObsidianBlack: Color get() = activePalette.canvas
+    val DeepMidnight: Color get() = activePalette.surface
+    val CharcoalSurface: Color get() = activePalette.surface
+    val ElectricViolet: Color get() = activePalette.accentGold
+    val LuminousIndigo: Color get() = activePalette.info
+    val CyanHighlight: Color get() = activePalette.accentGoldText
+    val WarmCoral: Color get() = activePalette.error
+    val SoftWhite: Color get() = activePalette.textPrimary
 
-    val GlassSubtle = Surface
-    val GlassStandard = Surface
-    val GlassElevated = Surface
-    val GlassCinematic = Canvas
-    val GlassSurface = Surface
-    val GlassDockSurface = Canvas
+    val GlassSubtle: Color get() = activePalette.surface
+    val GlassStandard: Color get() = activePalette.surface
+    val GlassElevated: Color get() = activePalette.surface
+    val GlassCinematic: Color get() = activePalette.canvas
+    val GlassSurface: Color get() = activePalette.surface
+    val GlassDockSurface: Color get() = activePalette.canvas
 
     fun specularBorderBrush(
         highlightAlpha: Float = 1f,
@@ -192,22 +309,22 @@ object CinematicTokens {
     }
 
     // Backward-Compatibility Aliases
-    val InkBlack = Canvas
-    val MidnightCharcoal = Surface
-    val DeepSlate = ElevatedSurface
-    val YakusokuCoral = AccentGold
-    val AccentCoral = Error
-    val MutedGray = TextSecondary
-    val SoftBorder = Divider
-    val StarGold = AccentGold
+    val InkBlack: Color get() = activePalette.canvas
+    val MidnightCharcoal: Color get() = activePalette.surface
+    val DeepSlate: Color get() = activePalette.elevatedSurface
+    val YakusokuCoral: Color get() = activePalette.accentGold
+    val AccentCoral: Color get() = activePalette.error
+    val MutedGray: Color get() = activePalette.textSecondary
+    val SoftBorder: Color get() = activePalette.divider
+    val StarGold: Color get() = activePalette.accentGold
 
-    val BackgroundDark = Background
-    val SurfaceDark = Surface
-    val SurfaceVariantDark = SurfaceContainerHighest
-    val PrimaryAccent = AccentGold
-    val TextPrimaryDark = TextPrimary
-    val TextSecondaryDark = TextSecondary
-    val BorderDark = Divider
+    val BackgroundDark: Color get() = activePalette.canvas
+    val SurfaceDark: Color get() = activePalette.surface
+    val SurfaceVariantDark: Color get() = activePalette.surfaceContainerHighest
+    val PrimaryAccent: Color get() = activePalette.accentGold
+    val TextPrimaryDark: Color get() = activePalette.textPrimary
+    val TextSecondaryDark: Color get() = activePalette.textSecondary
+    val BorderDark: Color get() = activePalette.divider
 
     // =========================================================================
     // 2. Corner Radii & Geometries (Softer Cinematic Noir curves)
@@ -303,11 +420,17 @@ object CinematicTokens {
     // =========================================================================
 
     fun heroScrim(backgroundColor: Color = Canvas): Brush {
+        val topScrim = if (backgroundColor.luminance() > 0.5f) {
+            DarkCanvas.copy(alpha = 0.28f)
+        } else {
+            backgroundColor.copy(alpha = 0.65f)
+        }
+        val midFade = if (backgroundColor.luminance() > 0.5f) 0.58f else 0.76f
         return Brush.verticalGradient(
-            0.0f to backgroundColor.copy(alpha = 0.65f),
+            0.0f to topScrim,
             0.24f to Color.Transparent,
             0.48f to Color.Transparent,
-            0.76f to backgroundColor.copy(alpha = 0.88f),
+            midFade to backgroundColor.copy(alpha = 0.90f),
             1.0f to backgroundColor,
         )
     }
@@ -346,7 +469,7 @@ object CinematicTokens {
         fontSize = 34.sp,
         lineHeight = 42.sp,
         letterSpacing = (-0.5).sp,
-        color = TextPrimary,
+        color = Color.Unspecified,
     )
 
     val DisplayHeroMobileStyle = TextStyle(
@@ -355,7 +478,7 @@ object CinematicTokens {
         fontSize = 34.sp,
         lineHeight = 42.sp,
         letterSpacing = (-0.5).sp,
-        color = TextPrimary,
+        color = Color.Unspecified,
     )
 
     val ScreenHeadingStyle = TextStyle(
@@ -496,23 +619,29 @@ object CinematicTokens {
         color = Color.Unspecified,
     )
 
-    val JapaneseTitleStyle = TextStyle(
+    private val japaneseTitleBase = TextStyle(
         fontFamily = ManropeFont,
         fontWeight = FontWeight.Medium,
         fontSize = 15.sp,
         lineHeight = 21.sp,
         letterSpacing = 0.2.sp,
-        color = AccentGold,
+        color = Color.Unspecified,
     )
 
-    val JapaneseSubtitleStyle = TextStyle(
+    val JapaneseTitleStyle: TextStyle
+        get() = japaneseTitleBase.copy(color = AccentGold)
+
+    private val japaneseSubtitleBase = TextStyle(
         fontFamily = ManropeFont,
         fontWeight = FontWeight.Medium,
         fontSize = 13.sp,
         lineHeight = 18.sp,
         letterSpacing = 0.2.sp,
-        color = AccentGold,
+        color = Color.Unspecified,
     )
+
+    val JapaneseSubtitleStyle: TextStyle
+        get() = japaneseSubtitleBase.copy(color = AccentGold)
 
     val BrandWordmarkStyle = TextStyle(
         fontFamily = ManropeFont,
@@ -520,7 +649,7 @@ object CinematicTokens {
         fontSize = 18.sp,
         lineHeight = 24.sp,
         letterSpacing = (-0.25).sp,
-        color = TextPrimary,
+        color = Color.Unspecified,
     )
 
     @Composable

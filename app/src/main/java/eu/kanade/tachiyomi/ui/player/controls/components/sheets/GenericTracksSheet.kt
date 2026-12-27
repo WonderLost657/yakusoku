@@ -100,13 +100,13 @@ fun AddTrackRow(
                 imageVector = Icons.Default.Add,
                 contentDescription = null,
                 modifier = Modifier.size(24.dp),
-                tint = CinematicTokens.PrimaryCoral,
+                tint = CinematicTokens.DarkAccentGold,
             )
             Text(
                 text = title,
                 style = CinematicTokens.LabelMediumStyle.copy(
                     fontWeight = FontWeight.Medium,
-                    color = CinematicTokens.TextPrimary,
+                    color = CinematicTokens.DarkTextPrimary,
                 ),
             )
         }
@@ -158,7 +158,7 @@ fun TrackSheetTitle(
             text = title,
             style = CinematicTokens.SectionHeadingStyle.copy(
                 fontWeight = FontWeight.Bold,
-                color = CinematicTokens.TextPrimary,
+                color = CinematicTokens.DarkTextPrimary,
             ),
         )
         Row(

@@ -9,6 +9,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -70,6 +71,7 @@ import eu.kanade.domain.ui.model.CinematicMotionStyle
 import eu.kanade.domain.ui.model.CinematicSurfaceStyle
 import eu.kanade.domain.ui.model.StartScreen
 import eu.kanade.domain.ui.model.TabletUiMode
+import eu.kanade.domain.ui.model.ThemeMode
 import eu.kanade.domain.ui.model.setAppCompatDelegateThemeMode
 import eu.kanade.presentation.more.settings.Preference
 import eu.kanade.presentation.more.settings.screen.appearance.AppLanguageScreen
@@ -126,14 +128,20 @@ object SettingsAppearanceScreen : SearchableSettings {
         val surfaceStyle by surfacePref.collectAsState()
         val cornerStyle by cornerPref.collectAsState()
         val motionStyle by motionPref.collectAsState()
-        val dynamicPrimary = resolveDynamicAccentPrimary()
-        val appearance = remember(accent, surfaceStyle, cornerStyle, motionStyle, dynamicPrimary) {
+        val isDark = when (themeMode) {
+            ThemeMode.SYSTEM -> isSystemInDarkTheme()
+            ThemeMode.DARK -> true
+            ThemeMode.LIGHT -> false
+        }
+        val dynamicPrimary = resolveDynamicAccentPrimary(isDark)
+        val appearance = remember(accent, surfaceStyle, cornerStyle, motionStyle, dynamicPrimary, isDark) {
             resolveCinematicAppearance(
                 accent = accent,
                 surfaceStyle = surfaceStyle,
                 cornerStyle = cornerStyle,
                 motionStyle = motionStyle,
                 dynamicPrimary = dynamicPrimary,
+                isDark = isDark,
             )
         }
 
@@ -304,6 +312,7 @@ internal fun CinematicAppearanceCustomizer(
                     AccentSwatchItem(
                         accent = option,
                         dynamicPrimary = dynamicPrimary,
+                        isDark = appearance.colors.isDark,
                         selected = appearance.accent == option,
                         onClick = { onSelectAccent(option) },
                     )
@@ -321,6 +330,7 @@ internal fun CinematicAppearanceCustomizer(
                 CinematicSurfaceStyle.entries.forEach { style ->
                     SurfaceStyleCard(
                         style = style,
+                        isDark = appearance.colors.isDark,
                         selected = appearance.surfaceStyle == style,
                         accentColor = appearance.colors.accent,
                         cornerShape = appearance.shapes.medium,
@@ -338,6 +348,7 @@ internal fun CinematicAppearanceCustomizer(
                 labelOf = { it.label },
                 accent = appearance.colors.accent,
                 onAccent = appearance.colors.onAccent,
+                textSecondary = appearance.colors.textSecondary,
                 surface = appearance.colors.surface,
                 divider = appearance.colors.divider,
                 shape = appearance.shapes.pill,
@@ -352,6 +363,7 @@ internal fun CinematicAppearanceCustomizer(
                 labelOf = { it.label },
                 accent = appearance.colors.accent,
                 onAccent = appearance.colors.onAccent,
+                textSecondary = appearance.colors.textSecondary,
                 surface = appearance.colors.surface,
                 divider = appearance.colors.divider,
                 shape = appearance.shapes.pill,
@@ -485,16 +497,19 @@ private fun LiveAppearancePreviewCard(
                         color = accentText,
                     )
                     Text(
-                        text = "${appearance.accent.label} · ${appearance.surfaceStyle.label}",
+                        text = "${appearance.accent.label} · ${surfaceLabel(
+                            appearance.surfaceStyle,
+                            appearance.colors.isDark,
+                        )}",
                         style = CinematicTokens.AnimeTitleSmallStyle.copy(fontWeight = FontWeight.SemiBold),
-                        color = CinematicTokens.TextPrimary,
+                        color = appearance.colors.textPrimary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
                         text = "${appearance.cornerStyle.label} curves · ${appearance.motionStyle.label} motion",
                         style = CinematicTokens.BodySmallStyle,
-                        color = CinematicTokens.TextSecondary,
+                        color = appearance.colors.textSecondary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -556,7 +571,7 @@ private fun LiveAppearancePreviewCard(
                             Icon(
                                 imageVector = icon,
                                 contentDescription = null,
-                                tint = if (active) accent else CinematicTokens.TextSecondary,
+                                tint = if (active) accent else appearance.colors.textSecondary,
                                 modifier = Modifier.size(15.dp),
                             )
                         }
@@ -567,18 +582,31 @@ private fun LiveAppearancePreviewCard(
     }
 }
 
+private fun surfaceLabel(style: CinematicSurfaceStyle, isDark: Boolean): String = if (isDark) {
+    style.label
+} else {
+    when (style) {
+        CinematicSurfaceStyle.OBSIDIAN_NOIR -> "Warm Alabaster"
+        CinematicSurfaceStyle.AMOLED_BLACK -> "Pure Paper"
+        CinematicSurfaceStyle.MIDNIGHT_SLATE -> "Soft Stone"
+    }
+}
+
 @Composable
 private fun AccentSwatchItem(
     accent: CinematicAccent,
     dynamicPrimary: Color?,
+    isDark: Boolean,
     selected: Boolean,
     onClick: () -> Unit,
 ) {
-    val palette = resolveCinematicAccentColors(accent, dynamicPrimary)
+    val palette = resolveCinematicAccentColors(accent, dynamicPrimary, isDark = isDark)
     val ringColor = if (accent == CinematicAccent.CHAMPAGNE_GOLD) {
         palette.accent
-    } else {
+    } else if (isDark) {
         Color.White
+    } else {
+        Color(0xFF16181D)
     }
     Column(
         modifier = Modifier
@@ -615,7 +643,7 @@ private fun AccentSwatchItem(
                 Icon(
                     imageVector = Icons.Outlined.AutoAwesome,
                     contentDescription = null,
-                    tint = if (palette.accent.luminance() > 0.22f) Color(0xFF14171D) else CinematicTokens.TextPrimary,
+                    tint = palette.onAccent,
                     modifier = Modifier.size(18.dp),
                 )
             }
@@ -634,13 +662,16 @@ private fun AccentSwatchItem(
 @Composable
 private fun SurfaceStyleCard(
     style: CinematicSurfaceStyle,
+    isDark: Boolean,
     selected: Boolean,
     accentColor: Color,
     cornerShape: RoundedCornerShape,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val palette = resolveCinematicSurfaceColors(style)
+    val palette = resolveCinematicSurfaceColors(style, isDark = isDark)
+    val labelPrimary = if (isDark) Color(0xFFF4F3EF) else Color(0xFF16181D)
+    val labelSecondary = if (isDark) Color(0xFFA5A6AD) else Color(0xFF565B66)
     Column(
         modifier = modifier
             .heightIn(min = CinematicTokens.ControlTouchTarget)
@@ -674,11 +705,11 @@ private fun SurfaceStyleCard(
             )
         }
         Text(
-            text = style.label,
+            text = surfaceLabel(style, isDark),
             style = CinematicTokens.LabelMediumStyle.copy(
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
             ),
-            color = if (selected) CinematicTokens.TextPrimary else CinematicTokens.TextSecondary,
+            color = if (selected) labelPrimary else labelSecondary,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -692,6 +723,7 @@ private fun <T> SegmentedNoirSelector(
     labelOf: (T) -> String,
     accent: Color,
     onAccent: Color,
+    textSecondary: Color,
     surface: Color,
     divider: Color,
     shape: RoundedCornerShape,
@@ -728,7 +760,7 @@ private fun <T> SegmentedNoirSelector(
                         style = CinematicTokens.LabelMediumStyle.copy(
                             fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
                         ),
-                        color = if (isSelected) onAccent else CinematicTokens.TextSecondary,
+                        color = if (isSelected) onAccent else textSecondary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )

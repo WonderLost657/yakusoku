@@ -85,8 +85,8 @@ val panelCardsColors: @Composable () -> CardColors = {
 
     val colors = CardDefaults.cardColors()
     colors.copy(
-        containerColor = CinematicTokens.ElevatedSurface.copy(playerPreferences.panelOpacity().get() / 100f),
-        disabledContainerColor = CinematicTokens.Surface.copy(
+        containerColor = CinematicTokens.DarkElevatedSurface.copy(playerPreferences.panelOpacity().get() / 100f),
+        disabledContainerColor = CinematicTokens.DarkSurface.copy(
             playerPreferences.panelOpacity().get() / 100f,
         ),
     )

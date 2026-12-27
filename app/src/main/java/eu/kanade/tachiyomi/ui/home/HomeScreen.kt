@@ -442,20 +442,21 @@ object HomeScreen : Screen() {
         ) { if (it == MediaMode.ANIME) 0f else 1f }
         val themeColors = eu.kanade.presentation.theme.CinematicTheme.colors
         val elevation = if (vertical) 2.dp else 10.dp
-        val floatingPillColor = themeColors.surface.copy(alpha = 0.92f)
-        val floatingPillBorder = remember { Color.White.copy(alpha = 0.08f) }
+        val floatingPillColor = themeColors.surface.copy(alpha = if (themeColors.isDark) 0.92f else 0.96f)
+        val floatingPillBorder = if (themeColors.isDark) Color.White.copy(alpha = 0.08f) else themeColors.divider
         val surfaceColor = if (vertical) {
             themeColors.elevatedSurface
         } else {
             floatingPillColor
         }
         val borderColor = if (vertical) themeColors.divider else floatingPillBorder
+        val shadowAlpha = if (themeColors.isDark) 0.45f else 0.14f
         val track = Modifier
             .shadow(
                 elevation = elevation,
                 shape = CircleShape,
-                ambientColor = Color.Black.copy(alpha = 0.45f),
-                spotColor = Color.Black.copy(alpha = 0.45f),
+                ambientColor = Color.Black.copy(alpha = shadowAlpha),
+                spotColor = Color.Black.copy(alpha = shadowAlpha),
             )
             .background(surfaceColor, CircleShape)
             .border(1.dp, borderColor, CircleShape)
@@ -584,9 +585,10 @@ object HomeScreen : Screen() {
             label = "navPillIndicator",
         )
         val themeColors = eu.kanade.presentation.theme.CinematicTheme.colors
-        val pillColor = themeColors.surface.copy(alpha = 0.92f)
-        val pillBorder = remember { Color.White.copy(alpha = 0.08f) }
+        val pillColor = themeColors.surface.copy(alpha = if (themeColors.isDark) 0.92f else 0.96f)
+        val pillBorder = if (themeColors.isDark) Color.White.copy(alpha = 0.08f) else themeColors.divider
         val pillHighlight = themeColors.accent.copy(alpha = 0.16f)
+        val shadowAlpha = if (themeColors.isDark) 0.45f else 0.14f
 
         Box(
             modifier = modifier
@@ -601,8 +603,8 @@ object HomeScreen : Screen() {
                     .shadow(
                         elevation = 12.dp,
                         shape = CircleShape,
-                        ambientColor = Color.Black.copy(alpha = 0.45f),
-                        spotColor = Color.Black.copy(alpha = 0.45f),
+                        ambientColor = Color.Black.copy(alpha = shadowAlpha),
+                        spotColor = Color.Black.copy(alpha = shadowAlpha),
                     ),
                 shape = CircleShape,
                 color = pillColor,

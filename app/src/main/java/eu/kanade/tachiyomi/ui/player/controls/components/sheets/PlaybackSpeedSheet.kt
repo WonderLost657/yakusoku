@@ -86,7 +86,7 @@ fun PlaybackSpeedSheet(
             }
             val currentPreset = speed.toFixed(2)
             val matchingPresets = storedPresets.filter { it.toFloatOrNull() == currentPreset }.toSet()
-            HorizontalDivider(color = CinematicTokens.Divider)
+            HorizontalDivider(color = CinematicTokens.DarkDivider)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -125,10 +125,10 @@ fun PlaybackSpeedSheet(
                 CinematicTextButton(
                     text = stringResource(AYMR.strings.player_reset_speed_presets),
                     onClick = { presetPreference.delete() },
-                    contentColor = CinematicTokens.TextSecondary,
+                    contentColor = CinematicTokens.DarkTextSecondary,
                 )
             }
-            HorizontalDivider(color = CinematicTokens.Divider)
+            HorizontalDivider(color = CinematicTokens.DarkDivider)
             val pitchCorrection by audioPreferences.enablePitchCorrection().collectAsState()
             SwitchPreference(
                 value = pitchCorrection,
@@ -164,7 +164,7 @@ fun PlaybackSpeedSheet(
                         preferences.playerSpeed().delete()
                         onSpeedChange(1f)
                     },
-                    contentColor = CinematicTokens.TextSecondary,
+                    contentColor = CinematicTokens.DarkTextSecondary,
                 )
             }
         }

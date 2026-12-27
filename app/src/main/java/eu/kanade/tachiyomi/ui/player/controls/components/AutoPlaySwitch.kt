@@ -52,14 +52,14 @@ fun AutoPlaySwitch(
     val (thumbIcon, thumbColor, trackColor) = if (isChecked) {
         Triple(
             Icons.Filled.PlayCircle,
-            CinematicTokens.PrimaryCoral,
-            CinematicTokens.CoralContainer.copy(alpha = 0.60f),
+            CinematicTokens.DarkAccentGold,
+            CinematicTokens.DarkCoralContainer.copy(alpha = 0.60f),
         )
     } else {
         Triple(
             Icons.Filled.PauseCircle,
-            CinematicTokens.TextSecondary,
-            CinematicTokens.SurfaceContainerHighest.copy(alpha = 0.60f),
+            CinematicTokens.DarkTextSecondary,
+            CinematicTokens.DarkSurfaceContainerHighest.copy(alpha = 0.60f),
         )
     }
 
