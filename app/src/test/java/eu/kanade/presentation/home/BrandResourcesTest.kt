@@ -9,7 +9,7 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
-import eu.kanade.presentation.more.LogoHeader
+import eu.kanade.presentation.more.settings.screen.about.AboutHeroCard
 import eu.kanade.tachiyomi.R
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -96,7 +96,7 @@ class BrandResourcesTest {
             MaterialTheme {
                 Column {
                     HomeHeader({})
-                    LogoHeader()
+                    AboutHeroCard(versionText = "Test 1.0", onCopyDebugInfo = {})
                 }
             }
         }
