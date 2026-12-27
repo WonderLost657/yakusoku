@@ -1,5 +1,6 @@
 package tachiyomi.core.common.util.lang
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.DelicateCoroutinesApi
@@ -64,3 +65,9 @@ suspend fun <T> withIOContext(block: suspend CoroutineScope.() -> T) = withConte
 
 suspend fun <T> withNonCancellableContext(block: suspend CoroutineScope.() -> T) =
     withContext(NonCancellable, block)
+
+/**
+ * Like [runCatching], but rethrows [CancellationException] so coroutine cancellation propagates.
+ */
+inline fun <T> runSuspendCatching(block: () -> T): Result<T> =
+    runCatching(block).onFailure { if (it is CancellationException) throw it }

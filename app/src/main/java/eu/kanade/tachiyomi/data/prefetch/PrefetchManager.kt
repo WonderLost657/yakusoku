@@ -17,12 +17,15 @@
 package eu.kanade.tachiyomi.data.prefetch
 
 import android.content.Context
+import android.net.ConnectivityManager
 import coil3.ImageLoader
 import coil3.request.ErrorResult
 import coil3.request.ImageRequest
+import coil3.size.Precision
 import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.tachiyomi.metadata.anilist.AnilistMetadataService
 import eu.kanade.tachiyomi.ui.home.HomeMediaItem
+import eu.kanade.tachiyomi.util.system.DeviceUtil
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -31,6 +34,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import logcat.LogPriority
 import tachiyomi.core.common.util.system.logcat
 import uy.kohesive.injekt.Injekt
@@ -75,6 +79,9 @@ class PrefetchManager(
         const val TEMPORARY_ERROR_TTL_MS = 15_000L // 15s backoff for transient network issues
         const val PERMANENT_ERROR_TTL_MS = 600_000L // 10m TTL for 404/410/broken assets
         const val MAX_NEGATIVE_CACHE_ENTRIES = 500
+        const val PREFETCH_IMAGE_WIDTH_PX = 360
+        const val PREFETCH_IMAGE_HEIGHT_PX = 540
+        const val ANILIST_PREFETCH_TIMEOUT_MS = 5_000L
     }
 
     private fun isImageNegativelyCached(url: String): Boolean {
@@ -141,13 +148,24 @@ class PrefetchManager(
         return false
     }
 
+    private fun isSystemDataSaverRestrictingBackground(): Boolean = runCatching {
+        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+        cm?.restrictBackgroundStatus == ConnectivityManager.RESTRICT_BACKGROUND_STATUS_ENABLED
+    }.getOrDefault(false)
+
+    private fun isLowRamDevice(): Boolean = runCatching {
+        DeviceUtil.isLowRamDevice(context)
+    }.getOrDefault(false)
+
     /**
      * Prefetch metadata and poster artwork for top Home spotlight and search candidates.
      */
     fun prefetchMediaItems(items: List<HomeMediaItem>, limit: Int = 4) {
         if (items.isEmpty()) return
 
-        val dataSaverActive = sourcePreferences.dataSaver().get() != SourcePreferences.DataSaver.NONE
+        val skipImages = sourcePreferences.dataSaver().get() != SourcePreferences.DataSaver.NONE ||
+            isLowRamDevice() ||
+            isSystemDataSaverRestrictingBackground()
         val targetItems = items.take(limit)
 
         for (item in targetItems) {
@@ -158,9 +176,11 @@ class PrefetchManager(
                 try {
                     // 1. Speculatively prefetch poster into Coil disk/memory cache if data saver is off
                     val coverUrl = item.coverUrl
-                    if (!dataSaverActive && !coverUrl.isNullOrBlank() && !isImageNegativelyCached(coverUrl)) {
+                    if (!skipImages && !coverUrl.isNullOrBlank() && !isImageNegativelyCached(coverUrl)) {
                         val request = ImageRequest.Builder(context)
                             .data(coverUrl)
+                            .size(PREFETCH_IMAGE_WIDTH_PX, PREFETCH_IMAGE_HEIGHT_PX)
+                            .precision(Precision.INEXACT)
                             .listener(
                                 onError = { _: ImageRequest, result: ErrorResult ->
                                     recordImageFailure(coverUrl, result.throwable)
@@ -177,7 +197,19 @@ class PrefetchManager(
                     val anilistId = item.anilistId
                     if (anilistId != null && anilistId > 0 && !isAnilistIdNegativelyCached(anilistId)) {
                         try {
-                            anilistMetadataService.getAnimeById(anilistId)
+                            val timedOut = withTimeoutOrNull(ANILIST_PREFETCH_TIMEOUT_MS) {
+                                anilistMetadataService.getAnimeById(anilistId)
+                                false
+                            } ?: true
+                            if (timedOut) {
+                                recordAnilistFailure(
+                                    anilistId,
+                                    java.net.SocketTimeoutException("Speculative AniList prefetch timed out"),
+                                )
+                                logcat(LogPriority.DEBUG) {
+                                    "Speculative AniList metadata prefetch timed out for id $anilistId"
+                                }
+                            }
                         } catch (e: CancellationException) {
                             throw e
                         } catch (e: Exception) {
@@ -206,6 +238,15 @@ class PrefetchManager(
     fun cancelAll() {
         prefetchScope.coroutineContext[Job]?.cancelChildren()
         inFlightPrefetches.clear()
+    }
+
+    /**
+     * Cancel in-flight prefetches and clear negative caches under memory pressure.
+     */
+    fun clearMemoryCaches() {
+        cancelAll()
+        failedImageUrls.clear()
+        failedAnilistIds.clear()
     }
 
     internal fun inFlightCount(): Int = inFlightPrefetches.size

@@ -86,6 +86,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import mihon.core.designsystem.utils.recommendedContentMaxWidth
+import tachiyomi.core.common.util.lang.runSuspendCatching
 import tachiyomi.domain.entries.manga.interactor.GetLibraryManga
 import tachiyomi.domain.tasterank.ml.ArtifactValidationResult
 import tachiyomi.domain.tasterank.ml.ModelArtifactValidator
@@ -112,7 +113,7 @@ internal fun MangaExplore(
         mutableStateOf(runCatching { (showReasonsPref?.get() as Any?) as? Boolean }.getOrNull() ?: true)
     }
     LaunchedEffect(showReasonsPref) {
-        runCatching {
+        runSuspendCatching {
             showReasonsPref?.changes()?.collect { value ->
                 ((value as Any?) as? Boolean)?.let { showPersonalizedReasons = it }
             }

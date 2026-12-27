@@ -47,6 +47,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import logcat.LogPriority
+import tachiyomi.core.common.util.lang.runSuspendCatching
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.entries.anime.interactor.GetLibraryAnime
 import tachiyomi.domain.entries.anime.interactor.NetworkToLocalAnime
@@ -343,8 +344,10 @@ class DiscoveryScreenModel(
             }
 
             val allCandidates = candidateCatalogRepository.getCandidates()
-            val libraryList: List<LibraryAnime> = runCatching { getLibraryAnime.await() }.getOrDefault(emptyList())
-            val historyList: List<AnimeHistoryWithRelations> = runCatching {
+            val libraryList: List<LibraryAnime> = runSuspendCatching {
+                getLibraryAnime.await()
+            }.getOrDefault(emptyList())
+            val historyList: List<AnimeHistoryWithRelations> = runSuspendCatching {
                 getAnimeHistory.subscribe("").first()
             }.getOrDefault(emptyList())
             val feedback = feedbackRepository?.state?.value
@@ -498,7 +501,15 @@ class DiscoveryScreenModel(
                 val onlineSource = sourceManager.getOnlineSources().firstOrNull()
                 if (onlineSource != null) {
                     val searchResult = withContext(ioDispatcher) {
-                        runCatching { onlineSource.getSearchAnime(1, studio, onlineSource.getFilterList()) }.getOrNull()
+                        runSuspendCatching {
+                            onlineSource.getSearchAnime(1, studio, onlineSource.getFilterList())
+                        }.onFailure {
+                            if (it is LinkageError) {
+                                logcat(LogPriority.WARN, it) {
+                                    "Online source studio search incompatible for $studio"
+                                }
+                            }
+                        }.getOrNull()
                     }
                     if (searchResult != null) {
                         val mapped = searchResult.animes.map { sAnime ->
@@ -637,7 +648,7 @@ class DiscoveryScreenModel(
             try {
                 var localId = item.localAnimeId
                 if (localId == null) {
-                    val library = runCatching { getLibraryAnime.await() }.getOrDefault(emptyList())
+                    val library = runSuspendCatching { getLibraryAnime.await() }.getOrDefault(emptyList())
                     val matchingLib = library.firstOrNull {
                         it.anime.title.equals(item.title, ignoreCase = true) ||
                             recommendationEngine.normalizeTitle(it.anime.title) ==
@@ -647,7 +658,7 @@ class DiscoveryScreenModel(
                 }
 
                 if (localId != null) {
-                    val history = runCatching { getAnimeHistory.await(localId) }.getOrNull()
+                    val history = runSuspendCatching { getAnimeHistory.await(localId) }.getOrNull()
                     val lastHistory = history?.maxByOrNull { it.seenAt?.time ?: 0L }
                     if (resumePlayback && lastHistory != null) {
                         val intent = PlayerActivity.newIntent(context, localId, lastHistory.episodeId)
@@ -682,6 +693,8 @@ class DiscoveryScreenModel(
                 }
                 currentCoroutineContext().ensureActive()
                 navigator.push(AnimeScreen(localAnime.id))
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 logcat(LogPriority.ERROR, e) { "DiscoveryScreenModel failed to open anime: ${item.title}" }
             }

@@ -56,6 +56,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import logcat.LogPriority
+import tachiyomi.core.common.util.lang.runSuspendCatching
 import tachiyomi.core.common.util.lang.withUIContext
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.entries.anime.interactor.GetLibraryAnime
@@ -250,7 +251,7 @@ class HomeScreenModel(
                     if (!refresh && currentHistory.isNotEmpty()) {
                         currentHistory
                     } else {
-                        runCatching {
+                        runSuspendCatching {
                             withTimeoutOrNull(2000L) {
                                 getAnimeHistory.subscribe("").first()
                             }
@@ -260,7 +261,7 @@ class HomeScreenModel(
 
                 // Fetch local library concurrently for recommendation filtering
                 val libraryDeferred = async(ioDispatcher) {
-                    runCatching { getLibraryAnime.await() }.getOrDefault(emptyList())
+                    runSuspendCatching { getLibraryAnime.await() }.getOrDefault(emptyList())
                 }
                 val dismissedIds = runCatching {
                     recommendationPreferences.dismissedAnimeIds().get()
@@ -271,10 +272,14 @@ class HomeScreenModel(
 
                 val onlineFeed = if (onlineSource != null) {
                     withContext(ioDispatcher) {
-                        runCatching {
+                        runSuspendCatching {
                             val popularList = onlineSource.getPopularAnime(1).animes
-                            val latestList = runCatching {
+                            val latestList = runSuspendCatching {
                                 onlineSource.getLatestUpdates(1).animes
+                            }.onFailure {
+                                if (it is LinkageError) {
+                                    logcat(LogPriority.WARN, it) { "Online source latest updates incompatible" }
+                                }
                             }.getOrDefault(emptyList())
                             AnimeHomeFeed(
                                 featured = popularList.firstOrNull(),
@@ -283,6 +288,10 @@ class HomeScreenModel(
                                 popular = popularList,
                                 topAiring = latestList,
                             )
+                        }.onFailure {
+                            if (it is LinkageError) {
+                                logcat(LogPriority.WARN, it) { "Online source home feed incompatible" }
+                            }
                         }.getOrNull()
                     }
                 } else {
@@ -399,7 +408,7 @@ class HomeScreenModel(
 
                 // 2. Fallback: If AniDB is unreachable, fall back to AniList curated feeds
                 val trendingDeferred = async(ioDispatcher) {
-                    runCatching {
+                    runSuspendCatching {
                         anilistMetadataService.getCuratedAnime(
                             sort = listOf("TRENDING_DESC"),
                             page = 1,
@@ -409,7 +418,7 @@ class HomeScreenModel(
                 }
 
                 val popularDeferred = async(ioDispatcher) {
-                    runCatching {
+                    runSuspendCatching {
                         anilistMetadataService.getCuratedAnime(
                             sort = listOf("POPULARITY_DESC"),
                             page = 1,
@@ -419,7 +428,7 @@ class HomeScreenModel(
                 }
 
                 val newReleasesDeferred = async(ioDispatcher) {
-                    runCatching {
+                    runSuspendCatching {
                         anilistMetadataService.getCuratedAnime(
                             sort = listOf("START_DATE_DESC"),
                             page = 1,
@@ -429,7 +438,7 @@ class HomeScreenModel(
                 }
 
                 val scoreDeferred = async(ioDispatcher) {
-                    runCatching {
+                    runSuspendCatching {
                         anilistMetadataService.getCuratedAnime(
                             sort = listOf("SCORE_DESC"),
                             page = 1,
@@ -582,6 +591,11 @@ class HomeScreenModel(
         try {
             val page = onlineSource.getPopularAnime(1)
             page.animes.map { it.toHomeMediaItem() }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: LinkageError) {
+            logcat(LogPriority.WARN, e) { "Online source popular fallback incompatible" }
+            emptyList()
         } catch (e: Exception) {
             logcat(LogPriority.WARN, e) { "Online source popular fallback failed" }
             emptyList()
@@ -759,7 +773,7 @@ class HomeScreenModel(
                 }
 
                 val targetEpisodeId = if (episode.seen) {
-                    val nextEpisodes = runCatching {
+                    val nextEpisodes = runSuspendCatching {
                         getNextEpisodes?.await(item.animeId, item.episodeId, onlyUnseen = true)
                     }.getOrNull()
                     val next = nextEpisodes?.firstOrNull { it.id != item.episodeId }
@@ -843,7 +857,7 @@ class HomeScreenModel(
                 var localId = item.localAnimeId
 
                 if (localId == null) {
-                    val library = runCatching { getLibraryAnime.await() }.getOrDefault(emptyList())
+                    val library = runSuspendCatching { getLibraryAnime.await() }.getOrDefault(emptyList())
                     val expectedId = item.anilistId ?: item.id.removePrefix("anilist_").toIntOrNull()
                     val matchingLib = library.filter { entry ->
                         if (expectedId != null) {
@@ -859,7 +873,7 @@ class HomeScreenModel(
                 }
 
                 if (localId != null) {
-                    val history = runCatching { getAnimeHistory.await(localId) }.getOrNull()
+                    val history = runSuspendCatching { getAnimeHistory.await(localId) }.getOrNull()
                     val lastHistory = history?.maxByOrNull { it.seenAt?.time ?: 0L }
                     if (lastHistory != null) {
                         val intent = PlayerActivity.newIntent(context, localId, lastHistory.episodeId)
@@ -901,6 +915,7 @@ class HomeScreenModel(
                                 }
                             }
                         } catch (e: Exception) {
+                            if (e is CancellationException) throw e
                             logcat(LogPriority.ERROR, e) {
                                 "Failed to persist confirmed AniList ID $confirmedAnilistId for anime ${created.id}"
                             }
@@ -917,7 +932,15 @@ class HomeScreenModel(
                 val onlineSource = sourceManager.getOnlineSources().firstOrNull()
                 val searchResult = if (onlineSource != null) {
                     withContext(ioDispatcher) {
-                        onlineSource.getSearchAnime(1, item.title, onlineSource.getFilterList())
+                        runSuspendCatching {
+                            onlineSource.getSearchAnime(1, item.title, onlineSource.getFilterList())
+                        }.onFailure {
+                            if (it is LinkageError) {
+                                logcat(LogPriority.WARN, it) {
+                                    "Online source search incompatible for ${item.title}"
+                                }
+                            }
+                        }.getOrNull()
                     }
                 } else {
                     null
@@ -950,6 +973,7 @@ class HomeScreenModel(
                                 }
                             }
                         } catch (e: Exception) {
+                            if (e is CancellationException) throw e
                             logcat(LogPriority.ERROR, e) {
                                 "Failed to persist confirmed AniList ID $confirmedAnilistId for anime ${created.id}"
                             }
@@ -966,6 +990,10 @@ class HomeScreenModel(
                 }
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
+            } catch (e: LinkageError) {
+                logcat(LogPriority.WARN, e) { "Online source incompatible while resolving anime: ${item.title}" }
+                kotlinx.coroutines.currentCoroutineContext().ensureActive()
+                navigator.push(SearchTab(initialQuery = item.title))
             } catch (e: Exception) {
                 logcat(LogPriority.ERROR, e) { "Failed to play/resolve anime: ${item.title}" }
                 kotlinx.coroutines.currentCoroutineContext().ensureActive()
@@ -1016,6 +1044,7 @@ class HomeScreenModel(
                         try {
                             updateAnime?.await(AnimeUpdate(id = created.id, memo = updated.memo))
                         } catch (e: Exception) {
+                            if (e is CancellationException) throw e
                             logcat(LogPriority.ERROR, e) {
                                 "Failed to persist confirmed AniList ID $confirmedAnilistId for anime ${created.id}"
                             }

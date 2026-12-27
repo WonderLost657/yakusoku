@@ -16,10 +16,15 @@
 
 package eu.kanade.tachiyomi.data.prefetch
 
+import android.app.ActivityManager
 import android.content.Context
+import android.net.ConnectivityManager
 import coil3.ImageLoader
 import coil3.request.Disposable
 import coil3.request.ImageRequest
+import coil3.size.Dimension
+import coil3.size.Precision
+import coil3.size.Size
 import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.tachiyomi.metadata.anilist.AnilistMedia
 import eu.kanade.tachiyomi.metadata.anilist.AnilistMetadataService
@@ -31,6 +36,7 @@ import io.mockk.mockk
 import io.mockk.slot
 import io.mockk.verify
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
@@ -47,6 +53,8 @@ class PrefetchManagerTest {
 
     private val testDispatcher = StandardTestDispatcher()
     private val mockContext = mockk<Context>(relaxed = true)
+    private val mockActivityManager = mockk<ActivityManager>(relaxed = true)
+    private val mockConnectivityManager = mockk<ConnectivityManager>(relaxed = true)
     private val mockImageLoader = mockk<ImageLoader>()
     private val mockMetadataService = mockk<AnilistMetadataService>()
     private val mockSourcePreferences = mockk<SourcePreferences>()
@@ -54,6 +62,14 @@ class PrefetchManagerTest {
 
     @BeforeEach
     fun setUp() {
+        every { mockContext.getSystemService(ActivityManager::class.java) } returns mockActivityManager
+        every { mockContext.getSystemService(Context.ACTIVITY_SERVICE) } returns mockActivityManager
+        every { mockContext.getSystemService(Context.CONNECTIVITY_SERVICE) } returns mockConnectivityManager
+        every { mockActivityManager.getMemoryInfo(any()) } answers {
+            firstArg<ActivityManager.MemoryInfo>().totalMem = 4L * 1024 * 1024 * 1024
+        }
+        every { mockConnectivityManager.restrictBackgroundStatus } returns
+            ConnectivityManager.RESTRICT_BACKGROUND_STATUS_DISABLED
         every { mockSourcePreferences.dataSaver() } returns mockDataSaverPreference
         every { mockDataSaverPreference.get() } returns SourcePreferences.DataSaver.NONE
         val mockDisposable = mockk<Disposable>()
@@ -221,5 +237,139 @@ class PrefetchManagerTest {
         manager.prefetchMediaItems(permItem, limit = 4)
         advanceUntilIdle()
         coVerify(exactly = 2) { mockMetadataService.getAnimeById(9001) }
+    }
+
+    @Test
+    fun `Prefetch poster requests are bounded to 360x540 with INEXACT precision`() = runTest(testDispatcher) {
+        val requestSlot = slot<ImageRequest>()
+        every { mockImageLoader.enqueue(capture(requestSlot)) } returns mockk(relaxed = true)
+        coEvery { mockMetadataService.getAnimeById(any()) } returns mockk(relaxed = true)
+
+        val manager = PrefetchManager(
+            context = mockContext,
+            imageLoader = mockImageLoader,
+            anilistMetadataService = mockMetadataService,
+            sourcePreferences = mockSourcePreferences,
+            dispatcher = testDispatcher,
+        )
+
+        manager.prefetchMediaItems(listOf(createItem("id_1", "Anime 1", 1001)), limit = 1)
+        advanceUntilIdle()
+
+        val captured = requestSlot.captured
+        assertEquals(Precision.INEXACT, captured.precision)
+        assertEquals(
+            Size(
+                Dimension(PrefetchManager.PREFETCH_IMAGE_WIDTH_PX),
+                Dimension(PrefetchManager.PREFETCH_IMAGE_HEIGHT_PX),
+            ),
+            captured.sizeResolver.size(),
+        )
+    }
+
+    @Test
+    fun `Low-RAM device skips speculative image prefetching`() = runTest(testDispatcher) {
+        every { mockActivityManager.getMemoryInfo(any()) } answers {
+            firstArg<ActivityManager.MemoryInfo>().totalMem = 2L * 1024 * 1024 * 1024
+        }
+        coEvery { mockMetadataService.getAnimeById(1001) } returns mockk(relaxed = true)
+
+        val manager = PrefetchManager(
+            context = mockContext,
+            imageLoader = mockImageLoader,
+            anilistMetadataService = mockMetadataService,
+            sourcePreferences = mockSourcePreferences,
+            dispatcher = testDispatcher,
+        )
+
+        manager.prefetchMediaItems(listOf(createItem("id_1", "Anime 1", 1001)), limit = 4)
+        advanceUntilIdle()
+
+        verify(exactly = 0) { mockImageLoader.enqueue(any()) }
+        coVerify(exactly = 1) { mockMetadataService.getAnimeById(1001) }
+    }
+
+    @Test
+    fun `System Data Saver skips speculative image prefetching`() = runTest(testDispatcher) {
+        every { mockConnectivityManager.restrictBackgroundStatus } returns
+            ConnectivityManager.RESTRICT_BACKGROUND_STATUS_ENABLED
+        coEvery { mockMetadataService.getAnimeById(1001) } returns mockk(relaxed = true)
+
+        val manager = PrefetchManager(
+            context = mockContext,
+            imageLoader = mockImageLoader,
+            anilistMetadataService = mockMetadataService,
+            sourcePreferences = mockSourcePreferences,
+            dispatcher = testDispatcher,
+        )
+
+        manager.prefetchMediaItems(listOf(createItem("id_1", "Anime 1", 1001)), limit = 4)
+        advanceUntilIdle()
+
+        verify(exactly = 0) { mockImageLoader.enqueue(any()) }
+        coVerify(exactly = 1) { mockMetadataService.getAnimeById(1001) }
+    }
+
+    @Test
+    fun `Hung AniList metadata prefetch times out and records temporary negative cache`() = runTest(testDispatcher) {
+        val fakeTime = 1_000_000L
+        coEvery { mockMetadataService.getAnimeById(7001) } coAnswers {
+            delay(PrefetchManager.ANILIST_PREFETCH_TIMEOUT_MS + 5_000L)
+            mockk(relaxed = true)
+        }
+
+        val manager = PrefetchManager(
+            context = mockContext,
+            imageLoader = mockImageLoader,
+            anilistMetadataService = mockMetadataService,
+            sourcePreferences = mockSourcePreferences,
+            dispatcher = testDispatcher,
+            timeProvider = { fakeTime },
+        )
+
+        manager.prefetchMediaItems(listOf(createItem("slow_1", "Slow Anime", 7001)), limit = 1)
+        advanceUntilIdle()
+
+        assertEquals(0, manager.inFlightCount())
+        val entry = manager.getAnilistNegativeCacheEntry(7001)
+        assertNotNull(entry)
+        assertFalse(entry!!.isPermanent)
+        assertEquals(fakeTime + PrefetchManager.TEMPORARY_ERROR_TTL_MS, entry.expireAtTimestampMs)
+    }
+
+    @Test
+    fun `clearMemoryCaches cancels in-flight jobs and clears negative caches`() = runTest(testDispatcher) {
+        coEvery { mockMetadataService.getAnimeById(9001) } throws java.io.IOException("HTTP 404 Not Found")
+        every { mockImageLoader.enqueue(any()) } answers {
+            val req = firstArg<ImageRequest>()
+            req.listener?.onError(
+                req,
+                mockk(relaxed = true) {
+                    every { throwable } returns java.io.IOException("HTTP 404 Not Found")
+                },
+            )
+            mockk(relaxed = true)
+        }
+
+        val manager = PrefetchManager(
+            context = mockContext,
+            imageLoader = mockImageLoader,
+            anilistMetadataService = mockMetadataService,
+            sourcePreferences = mockSourcePreferences,
+            dispatcher = testDispatcher,
+        )
+
+        manager.prefetchMediaItems(listOf(createItem("id_9001", "Missing Anime", 9001)), limit = 1)
+        advanceUntilIdle()
+
+        assertEquals(1, manager.failedImagesCount())
+        assertEquals(1, manager.failedAnilistIdsCount())
+
+        manager.prefetchMediaItems(listOf(createItem("id_9002", "Another Anime", 9002)), limit = 1)
+        manager.clearMemoryCaches()
+
+        assertEquals(0, manager.inFlightCount())
+        assertEquals(0, manager.failedImagesCount())
+        assertEquals(0, manager.failedAnilistIdsCount())
     }
 }

@@ -4,11 +4,12 @@ import android.annotation.SuppressLint
 import android.app.Application
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
+import android.content.ComponentCallbacks2
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.os.Build
-import android.os.Looper
+import android.os.SystemClock
 import android.webkit.WebView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.DefaultLifecycleObserver
@@ -82,6 +83,12 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
 
     private val disableIncognitoReceiver = DisableIncognitoReceiver()
 
+    @Volatile
+    private var imageLoaderInstance: ImageLoader? = null
+
+    @Volatile
+    private var lastWorkerEnqueueMonoMs: Long = -1L
+
     @SuppressLint("LaunchActivityFromNotification")
     override fun onCreate() {
         super<Application>.onCreate()
@@ -125,6 +132,9 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
         val scope = lifecycle.coroutineScope
         if (packageName == processName) {
             scope.launch(Dispatchers.IO) {
+                val cleanedPref = Injekt.get<PreferenceStore>()
+                    .getBoolean(Preference.appStateKey("legacy_cloud_jobs_cleaned_v1"), false)
+                if (cleanedPref.get()) return@launch
                 runCatching {
                     val wm = androidx.work.WorkManager.getInstance(this@App)
                     listOf(
@@ -137,6 +147,7 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
                         "SyncJobImmediate",
                         "SmartNotificationPollWorker",
                     ).forEach { wm.cancelUniqueWork(it) }
+                    cleanedPref.set(true)
                 }.onFailure {
                     logcat(LogPriority.WARN, it) { "Failed to cancel legacy cloud sync jobs during startup" }
                 }
@@ -172,8 +183,10 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
             }
             .launchIn(scope)
 
-        basePreferences.hardwareBitmapThreshold().let { preference ->
-            if (!preference.isSet()) preference.set(GLUtil.DEVICE_TEXTURE_LIMIT)
+        scope.launch(Dispatchers.Default) {
+            basePreferences.hardwareBitmapThreshold().let { preference ->
+                if (!preference.isSet()) preference.set(GLUtil.DEVICE_TEXTURE_LIMIT)
+            }
         }
 
         basePreferences.hardwareBitmapThreshold().changes()
@@ -222,10 +235,11 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
     }
 
     override fun newImageLoader(context: Context): ImageLoader {
+        val lowRam = DeviceUtil.isLowRamDevice(this@App)
         return ImageLoader.Builder(this).apply {
             memoryCache {
                 MemoryCache.Builder()
-                    .maxSizePercent(this@App, 0.25)
+                    .maxSizePercent(this@App, if (lowRam) 0.15 else 0.22)
                     .build()
             }
             diskCache {
@@ -236,7 +250,7 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
                                 .let { if (it == "legacy") "image_cache" else "image_cache_$it" },
                         ),
                     )
-                    .maxSizeBytes(150L * 1024 * 1024)
+                    .maxSizeBytes(if (lowRam) 96L * 1024 * 1024 else 150L * 1024 * 1024)
                     .build()
             }
 
@@ -260,14 +274,15 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
             }
 
             crossfade((300 * this@App.animatorDurationScale).toInt())
-            allowRgb565(DeviceUtil.isLowRamDevice(this@App))
+            allowRgb565(lowRam)
             if (networkPreferences.verboseLogging().get()) logger(DebugLogger())
 
             // Coil spawns a new thread for every image load by default
-            fetcherCoroutineContext(Dispatchers.IO.limitedParallelism(8))
-            decoderCoroutineContext(Dispatchers.IO.limitedParallelism(3))
+            fetcherCoroutineContext(Dispatchers.IO.limitedParallelism(if (lowRam) 4 else 6))
+            decoderCoroutineContext(Dispatchers.IO.limitedParallelism(if (lowRam) 2 else 3))
         }
             .build()
+            .also { imageLoaderInstance = it }
     }
 
     override fun onStart(owner: LifecycleOwner) {
@@ -275,6 +290,12 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
         runCatching {
             Injekt.get<eu.kanade.tachiyomi.data.ytie.YtieBehaviouralEngine>().onAppStartOrForeground()
         }
+        val now = SystemClock.elapsedRealtime()
+        val lastEnqueue = lastWorkerEnqueueMonoMs
+        if (lastEnqueue >= 0L && now - lastEnqueue < WORKER_ENQUEUE_THROTTLE_MS) {
+            return
+        }
+        lastWorkerEnqueueMonoMs = now
         owner.lifecycle.coroutineScope.launch(Dispatchers.IO) {
             runCatching {
                 eu.kanade.tachiyomi.data.contentsense.ContentEnrichmentWorker.enqueue(this@App)
@@ -297,13 +318,39 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
         }
     }
 
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        when (level) {
+            ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN,
+            ComponentCallbacks2.TRIM_MEMORY_BACKGROUND,
+            -> {
+                runCatching { Injekt.get<eu.kanade.tachiyomi.data.prefetch.PrefetchManager>().cancelAll() }
+                runCatching { imageLoaderInstance?.memoryCache?.let { it.trimToSize(it.maxSize / 2) } }
+            }
+            ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW,
+            ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL,
+            -> clearCachesOnMemoryPressure()
+        }
+    }
+
+    override fun onLowMemory() {
+        super.onLowMemory()
+        clearCachesOnMemoryPressure()
+    }
+
+    private fun clearCachesOnMemoryPressure() {
+        runCatching { imageLoaderInstance?.memoryCache?.clear() }
+        runCatching { Injekt.get<eu.kanade.tachiyomi.data.prefetch.PrefetchManager>().clearMemoryCaches() }
+        runCatching { Injekt.get<eu.kanade.tachiyomi.data.tasterank.TasteRankCoordinator>().invalidateCache() }
+    }
+
     override fun getPackageName(): String {
         try {
             // Override the value passed as X-Requested-With in WebView requests
-            val stackTrace = Looper.getMainLooper().thread.stackTrace
+            val stackTrace = Thread.currentThread().stackTrace
             val isChromiumCall = stackTrace.any { trace ->
-                trace.className.equals("org.chromium.base.BuildInfo", ignoreCase = true) &&
-                    setOf("getAll", "getPackageName", "<init>").any { trace.methodName.equals(it, ignoreCase = true) }
+                trace.className == "org.chromium.base.BuildInfo" &&
+                    trace.methodName in CHROMIUM_BUILD_INFO_METHODS
             }
 
             if (isChromiumCall) return WebViewUtil.spoofedPackageName(applicationContext)
@@ -346,6 +393,11 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
                 registered = false
             }
         }
+    }
+
+    companion object {
+        private const val WORKER_ENQUEUE_THROTTLE_MS = 600_000L
+        private val CHROMIUM_BUILD_INFO_METHODS = setOf("getAll", "getPackageName", "<init>")
     }
 }
 
