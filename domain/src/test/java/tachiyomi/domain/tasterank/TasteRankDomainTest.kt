@@ -32,6 +32,7 @@ import tachiyomi.domain.tastefusion.model.TastePreferenceExplanation
 import tachiyomi.domain.tastefusion.model.TasteProfileStats
 import tachiyomi.domain.tasterank.ml.ArtifactValidationResult
 import tachiyomi.domain.tasterank.ml.CompactMlpRankerModel
+import tachiyomi.domain.tasterank.ml.DeepResidualMlpRankerModel
 import tachiyomi.domain.tasterank.ml.LabelProvenanceKind
 import tachiyomi.domain.tasterank.ml.LabeledRankingExample
 import tachiyomi.domain.tasterank.ml.LinearRankerModel
@@ -738,6 +739,220 @@ class TasteRankDomainTest {
         )
         val out = mlp.predictResidual(FloatArray(TasteRankFeatureSchemaV1.FEATURE_DIM) { 0.5f })
         assertTrue(out in -1f..1f)
+    }
+
+    @Test
+    fun `deep residual mlp forward pass is finite bounded nan-safe and has over 15k params`() {
+        val dim = TasteRankFeatureSchemaV1.FEATURE_DIM
+        val dims = DeepResidualMlpRankerModel.DEFAULT_HIDDEN_DIMS
+        val d1 = dims[0]
+        val d2 = dims[1]
+        val d3 = dims[2]
+        val model = DeepResidualMlpRankerModel(
+            modelId = "test-deep-mlp",
+            inputDim = dim,
+            hiddenDims = dims,
+            w1 = FloatArray(dim * d1) { 0.02f },
+            b1 = FloatArray(d1) { 0f },
+            g1 = FloatArray(d1) { 1f },
+            w2 = FloatArray(d1 * d2) { 0.02f },
+            b2 = FloatArray(d2) { 0f },
+            g2 = FloatArray(d2) { 1f },
+            w3 = FloatArray(d2 * d3) { 0.02f },
+            b3 = FloatArray(d3) { 0f },
+            g3 = FloatArray(d3) { 1f },
+            w4 = FloatArray(d3) { 0.05f },
+            b4 = 0.01f,
+            wSkip = FloatArray(dim) { 0.01f },
+        )
+        assertTrue(model.parameterCount > 15_000, "Expected >15000 params, got ${model.parameterCount}")
+
+        val validInput = FloatArray(dim) { idx -> if (idx % 2 == 0) 0.7f else -0.3f }
+        val out = model.predictResidual(validInput)
+        assertTrue(out.isFinite())
+        assertTrue(out in -1f..1f)
+
+        val nanInput = validInput.copyOf().also { it[5] = Float.NaN }
+        assertEquals(0f, model.predictResidual(nanInput))
+
+        val infInput = validInput.copyOf().also { it[10] = Float.POSITIVE_INFINITY }
+        assertEquals(0f, model.predictResidual(infInput))
+
+        val badWeightModel = DeepResidualMlpRankerModel(
+            modelId = "nan-weight",
+            inputDim = dim,
+            hiddenDims = dims,
+            w1 = FloatArray(dim * d1) { 0.01f }.also { it[0] = Float.NaN },
+            b1 = FloatArray(d1),
+            g1 = FloatArray(d1) { 1f },
+            w2 = FloatArray(d1 * d2) { 0.01f },
+            b2 = FloatArray(d2),
+            g2 = FloatArray(d2) { 1f },
+            w3 = FloatArray(d2 * d3) { 0.01f },
+            b3 = FloatArray(d3),
+            g3 = FloatArray(d3) { 1f },
+            w4 = FloatArray(d3) { 0.01f },
+            b4 = 0f,
+            wSkip = FloatArray(dim) { 0.01f },
+        )
+        assertEquals(0f, badWeightModel.predictResidual(validInput))
+    }
+
+    @Test
+    fun `deep mlp artifact round-trips checksum and rejects tampering`() {
+        val dim = TasteRankFeatureSchemaV1.FEATURE_DIM
+        val dims = DeepResidualMlpRankerModel.DEFAULT_HIDDEN_DIMS
+        val d1 = dims[0]
+        val d2 = dims[1]
+        val d3 = dims[2]
+        val model = DeepResidualMlpRankerModel(
+            modelId = "deep-rt-v1",
+            inputDim = dim,
+            hiddenDims = dims,
+            w1 = FloatArray(dim * d1) { ((it % 7) - 3) * 0.01f },
+            b1 = FloatArray(d1) { 0f },
+            g1 = FloatArray(d1) { 1f },
+            w2 = FloatArray(d1 * d2) { ((it % 5) - 2) * 0.01f },
+            b2 = FloatArray(d2) { 0f },
+            g2 = FloatArray(d2) { 1f },
+            w3 = FloatArray(d2 * d3) { ((it % 3) - 1) * 0.01f },
+            b3 = FloatArray(d3) { 0f },
+            g3 = FloatArray(d3) { 1f },
+            w4 = FloatArray(d3) { 0.03f },
+            b4 = 0.02f,
+            wSkip = FloatArray(dim) { 0.01f },
+        )
+        val wList = DeepResidualMlpRankerModel.packWeights(model)
+        val bList = DeepResidualMlpRankerModel.packBiases(model)
+        val checksum = SerializedModelArtifact.computeChecksum(
+            modelKind = DeepResidualMlpRankerModel.MODEL_KIND,
+            modelId = model.modelId,
+            schemaVersion = model.schemaVersion,
+            schemaHash = model.schemaHash,
+            inputDim = dim,
+            hiddenDim = d1,
+            weights = wList,
+            biases = bList,
+            hiddenDims = dims,
+        )
+        val artifact = SerializedModelArtifact(
+            modelKind = DeepResidualMlpRankerModel.MODEL_KIND,
+            modelId = model.modelId,
+            schemaVersion = model.schemaVersion,
+            schemaHash = model.schemaHash,
+            inputDim = dim,
+            hiddenDim = d1,
+            hiddenDims = dims,
+            weights = wList,
+            biases = bList,
+            checksumSha256 = checksum,
+            genuineLabelCount = ModelArtifactValidator.MIN_GENUINE_SAMPLES_DEEP_MLP,
+            holdoutNdcgGain = 0.04f,
+            holdoutPairwiseGain = 0.05f,
+            isValidatedForProduction = true,
+        )
+
+        val encoded = ModelArtifactValidator.encode(artifact)
+        val decoded = ModelArtifactValidator.decodeAndValidate(encoded, requireProductionGate = true)
+        assertTrue(decoded is ArtifactValidationResult.Valid)
+        val restored = (decoded as ArtifactValidationResult.Valid).model as DeepResidualMlpRankerModel
+        val probe = FloatArray(dim) { (it % 11) / 10f - 0.5f }
+        assertEquals(model.predictResidual(probe), restored.predictResidual(probe), 1e-4f)
+
+        // Tampering checksum, weights, hiddenDims, or insufficient genuine samples rejected
+        assertTrue(
+            ModelArtifactValidator.validate(artifact.copy(checksumSha256 = "bad")) is ArtifactValidationResult.Invalid,
+        )
+        val tamperedWeights = wList.toMutableList().also { it[0] = it[0] + 0.5f }
+        assertTrue(
+            ModelArtifactValidator.validate(
+                artifact.copy(weights = tamperedWeights),
+            ) is ArtifactValidationResult.Invalid,
+        )
+        assertTrue(
+            ModelArtifactValidator.validate(
+                artifact.copy(hiddenDims = listOf(64, 64, 32)),
+            ) is ArtifactValidationResult.Invalid,
+        )
+        assertTrue(
+            ModelArtifactValidator.validate(
+                artifact.copy(genuineLabelCount = ModelArtifactValidator.MIN_GENUINE_SAMPLES_DEEP_MLP - 1),
+                requireProductionGate = true,
+            ) is ArtifactValidationResult.Invalid,
+        )
+    }
+
+    @Test
+    fun `deep residual trainer improves non-linear ranking and enforces provenance gates`() {
+        val trainer = TasteRankOfflineTrainer()
+        // Non-linear XOR-like ranking task: label=1 when (f1 * f2 > 0), label=0 otherwise
+        // Linear models cannot separate XOR; DeepResidualMlpRankerModel learns the interaction cleanly.
+        val examples = (0 until 240).map { idx ->
+            val f = FloatArray(TasteRankFeatureSchemaV1.FEATURE_DIM)
+            val s1 = if ((idx % 4) in setOf(0, 1)) 1f else -1f
+            val s2 = if ((idx % 4) in setOf(0, 2)) 1f else -1f
+            f[0] = 0.5f
+            f[1] = s1 * 0.9f
+            f[2] = s2 * 0.9f
+            val pos = (s1 * s2) > 0f
+            LabeledRankingExample(
+                queryId = "q:${idx / 8}",
+                canonicalAnimeKey = "anilist:$idx",
+                features = f,
+                statisticalScore = 0.5f,
+                relevanceLabel = if (pos) 1f else 0f,
+                timestampUtcMs = 1_700_000_000_000L + idx * 60_000L,
+                provenance = LabelProvenanceKind.HEURISTIC_OR_SYNTHETIC,
+            )
+        }
+
+        // Production mode strictly refuses synthetic labels
+        val prodRefused = trainer.trainChronological(
+            examples = examples,
+            allowTestOnlyTraining = false,
+            preferDeepMlpIfEligible = true,
+        )
+        assertFalse(prodRefused.trained)
+        assertFalse(prodRefused.activatedForProduction)
+
+        // Insufficient genuine sample count (<200) does not activate DEEP_MLP
+        val fewGenuine = examples.take(150).map {
+            it.copy(provenance = LabelProvenanceKind.HIGH_CONFIDENCE_BEHAVIOURAL_OUTCOME)
+        }
+        val audit = trainer.auditLabels(fewGenuine)
+        assertEquals(150, audit.genuineUsableCount)
+        val fewRes = trainer.trainChronological(
+            examples = fewGenuine,
+            allowTestOnlyTraining = false,
+            preferDeepMlpIfEligible = true,
+        )
+        assertNotEquals(DeepResidualMlpRankerModel.MODEL_KIND, fewRes.modelKind)
+
+        // Test-only training on non-linear task selects DEEP_MLP and beats uninformative statistical baseline
+        val testRes = trainer.trainChronological(
+            examples = examples,
+            allowTestOnlyTraining = true,
+            preferDeepMlpIfEligible = true,
+        )
+        assertTrue(testRes.trained)
+        assertFalse(testRes.activatedForProduction)
+        assertEquals(DeepResidualMlpRankerModel.MODEL_KIND, testRes.modelKind)
+        assertTrue(
+            testRes.candidateHoldoutNdcg > testRes.baselineHoldoutNdcg,
+            "Expected NDCG gain, base=${testRes.baselineHoldoutNdcg}, cand=${testRes.candidateHoldoutNdcg}",
+        )
+        assertTrue(
+            testRes.candidateHoldoutPairwiseAcc > testRes.baselineHoldoutPairwiseAcc,
+            "Expected PairAcc gain, base=${testRes.baselineHoldoutPairwiseAcc}, " +
+                "cand=${testRes.candidateHoldoutPairwiseAcc}",
+        )
+        assertNotNull(testRes.artifact)
+        assertTrue(
+            ModelArtifactValidator.validate(
+                testRes.artifact!!,
+                requireProductionGate = false,
+            ) is ArtifactValidationResult.Valid,
+        )
     }
 
     @Test

@@ -52,7 +52,10 @@ import tachiyomi.domain.contentsense.model.MetadataOriginKind
 import tachiyomi.domain.contentsense.model.MetadataProvenance
 import tachiyomi.domain.contentsense.model.TaxonomyDimension
 import tachiyomi.domain.tastefusion.model.ExplicitPreferencePolarity
+import tachiyomi.domain.tastefusion.model.ExplicitTastePreferences
+import tachiyomi.domain.tasterank.ml.DeepResidualMlpRankerModel
 import tachiyomi.domain.tasterank.ml.LinearRankerModel
+import tachiyomi.domain.tasterank.ml.ModelArtifactValidator
 import tachiyomi.domain.tasterank.ml.SerializedModelArtifact
 import tachiyomi.domain.tasterank.ml.TasteRankFeatureSchemaV1
 import tachiyomi.domain.tasterank.model.CandidateLanguageMetadata
@@ -696,6 +699,220 @@ class TasteRankIntegrationAndBenchmarkTest {
             )
             assertTrue(endToEndNs / 1_000_000.0 < 2_000.0)
         }
+    }
+
+    @Test
+    fun modelStore_saveLoadCorruptRecoveryAndClear() {
+        val dir = File(tempDbFile.parentFile, "model_store_${System.nanoTime()}")
+        val store = TasteRankModelStore(dir)
+        assertNull(store.load())
+
+        val artifact = makeValidDeepMlpArtifact(genuineLabels = ModelArtifactValidator.MIN_GENUINE_SAMPLES_DEEP_MLP)
+        // Unvalidated artifact must be rejected on save
+        assertFalse(store.save(artifact.copy(isValidatedForProduction = false)))
+        assertNull(store.load())
+
+        // Valid artifact saves atomically and loads back
+        assertTrue(store.save(artifact))
+        val loaded = store.load()
+        assertNotNull(loaded)
+        assertEquals(DeepResidualMlpRankerModel.MODEL_KIND, loaded!!.modelKind)
+        assertEquals(artifact.checksumSha256, loaded.checksumSha256)
+
+        // Corrupt/tampered file is deleted on load and returns null
+        val file = File(dir, "${TasteRankModelStore.MODEL_DIR_NAME}/${TasteRankModelStore.MODEL_FILE_NAME}")
+        assertTrue(file.exists())
+        file.writeText("{corrupt json")
+        assertNull(store.load())
+        assertFalse(file.exists())
+
+        // Clear removes persisted model
+        assertTrue(store.save(artifact))
+        assertTrue(file.exists())
+        store.clear()
+        assertFalse(file.exists())
+        assertNull(store.load())
+        dir.deleteRecursively()
+    }
+
+    @Test
+    fun deepMlp_respectsHardExclusionsLanguagePoliciesAndBoundedResidual() = runBlocking {
+        seedWatchedAnime(801, "Seed Drama", listOf("genre.drama"))
+        bsPipeline.runIncrementalUpdate()
+        tfPipeline.runIncrementalUpdate()
+        val profile = tfRepo.getProfile()!!.copy(
+            explicitPreferences = ExplicitTastePreferences(hardExcludedFeatureIds = setOf("genre.horror")),
+        )
+        val artifact = makeValidDeepMlpArtifact(
+            genuineLabels = ModelArtifactValidator.MIN_GENUINE_SAMPLES_DEEP_MLP,
+            bias = 5f, // Forces tanh output near +1.0 so residual clamping is tested
+        )
+        val normalizer = CandidateContentNormalizer()
+        val trEngine = TasteRankEngine()
+
+        fun cand(
+            id: String,
+            genres: List<String>,
+            lang: CandidateLanguageMetadata = CandidateLanguageMetadata(),
+        ) = TasteRankCandidateInput(
+            content = normalizer.normalize(
+                RawCandidateMetadata(
+                    candidateId = id,
+                    canonicalAnimeKey = "anilist:$id",
+                    title = "Title $id",
+                    anilistId = id.toInt(),
+                    format = "TV",
+                    year = 2025,
+                    genres = genres,
+                    communityScoreNormalized = 0.70f,
+                    languageMetadata = lang,
+                ),
+            ),
+        )
+
+        val eligibleDub = cand(
+            "901",
+            listOf("Drama"),
+            CandidateLanguageMetadata(confirmedDubAvailable = true, confirmedSubAvailable = true),
+        )
+        val excludedHorror = cand(
+            "902",
+            listOf("Horror"),
+            CandidateLanguageMetadata(confirmedDubAvailable = true, confirmedSubAvailable = true),
+        )
+        val confirmedMismatch = cand(
+            "903",
+            listOf("Drama"),
+            CandidateLanguageMetadata(confirmedDubAvailable = false, confirmedSubAvailable = true),
+        )
+
+        val result = trEngine.rank(
+            candidates = listOf(eligibleDub, excludedHorror, confirmedMismatch),
+            profile = profile,
+            request = TasteRankRequest(
+                languageMode = tachiyomi.domain.tasterank.model.LanguageCompatibilityMode.STRICT_DUB_ONLY,
+                unknownLanguagePolicy = tachiyomi.domain.tasterank.model.UnknownLanguagePolicy
+                    .ALLOW_UNKNOWN_EXCLUDE_CONFIRMED_MISMATCH,
+            ),
+            engineMode = TasteRankEngineMode.TASTERANK_LEARNED,
+            modelArtifact = artifact,
+            requireProductionMlGate = true,
+        )
+        assertTrue(result.mlModelActive)
+        assertEquals(listOf("901"), result.ranked.map { it.candidate.content.candidateId })
+        val bd = result.ranked.single().breakdown
+        assertTrue(
+            bd.learnedResidual in -TasteRankEngine.DEEP_MLP_RESIDUAL_WEIGHT..TasteRankEngine.DEEP_MLP_RESIDUAL_WEIGHT,
+        )
+        assertTrue(bd.learnedResidual > TasteRankEngine.ML_RESIDUAL_WEIGHT)
+    }
+
+    @Test
+    fun benchmark_deepMlp_500CandidatesUnder150ms() = runBlocking {
+        seedWatchedAnime(811, "Bench Drama", listOf("genre.drama", "theme.political_intrigue"))
+        bsPipeline.runIncrementalUpdate()
+        tfPipeline.runIncrementalUpdate()
+        val profile = tfRepo.getProfile()!!
+        val model = makeValidDeepMlpModel()
+        val normalizer = CandidateContentNormalizer()
+        val scorer = TasteRankStatisticalScorer()
+        val req = TasteRankRequest(limit = 20)
+
+        val candidates = (0 until 500).map { i ->
+            TasteRankCandidateInput(
+                content = normalizer.normalize(
+                    RawCandidateMetadata(
+                        candidateId = "$i",
+                        canonicalAnimeKey = "anilist:${30_000 + i}",
+                        title = "DeepBench $i",
+                        anilistId = 30_000 + i,
+                        format = "TV",
+                        year = 2020 + (i % 6),
+                        genres = listOf("Drama", "Mystery"),
+                        communityScoreNormalized = 0.75f,
+                        languageMetadata = CandidateLanguageMetadata(),
+                    ),
+                ),
+            )
+        }
+        val features = candidates.map { cand ->
+            val bd = scorer.score(cand, profile, req, emptyMap(), emptySet())
+            TasteRankFeatureSchemaV1.extract(cand, bd, profile, req)
+        }
+        // Warmup
+        repeat(2) {
+            for (f in features) model.predictResidual(f)
+        }
+        val elapsedMs = measureNanoTime {
+            for (f in features) {
+                val r = model.predictResidual(f)
+                assertTrue(r in -1f..1f)
+            }
+        } /
+            1_000_000.0
+        println("DEEP_MLP_BENCH_500: ${"%.2f".format(elapsedMs)} ms (params=${model.parameterCount})")
+        assertTrue("Expected <150ms for 500 candidates, got ${elapsedMs}ms", elapsedMs < 150.0)
+    }
+
+    private fun makeValidDeepMlpModel(bias: Float = 0.0f): DeepResidualMlpRankerModel {
+        val dim = TasteRankFeatureSchemaV1.FEATURE_DIM
+        val dims = DeepResidualMlpRankerModel.DEFAULT_HIDDEN_DIMS
+        val d1 = dims[0]
+        val d2 = dims[1]
+        val d3 = dims[2]
+        return DeepResidualMlpRankerModel(
+            modelId = "test-deep-mlp-v1",
+            inputDim = dim,
+            hiddenDims = dims,
+            w1 = FloatArray(dim * d1) { 0.005f },
+            b1 = FloatArray(d1),
+            g1 = FloatArray(d1) { 1f },
+            w2 = FloatArray(d1 * d2) { 0.005f },
+            b2 = FloatArray(d2),
+            g2 = FloatArray(d2) { 1f },
+            w3 = FloatArray(d2 * d3) { 0.005f },
+            b3 = FloatArray(d3),
+            g3 = FloatArray(d3) { 1f },
+            w4 = FloatArray(d3) { 0.02f },
+            b4 = bias,
+            wSkip = FloatArray(dim) { 0.005f },
+        )
+    }
+
+    private fun makeValidDeepMlpArtifact(
+        genuineLabels: Int,
+        bias: Float = 0.0f,
+    ): SerializedModelArtifact {
+        val model = makeValidDeepMlpModel(bias)
+        val wList = DeepResidualMlpRankerModel.packWeights(model)
+        val bList = DeepResidualMlpRankerModel.packBiases(model)
+        return SerializedModelArtifact(
+            modelKind = DeepResidualMlpRankerModel.MODEL_KIND,
+            modelId = model.modelId,
+            schemaVersion = model.schemaVersion,
+            schemaHash = model.schemaHash,
+            inputDim = model.inputDim,
+            hiddenDim = model.hiddenDims.first(),
+            hiddenDims = model.hiddenDims,
+            weights = wList,
+            biases = bList,
+            checksumSha256 = SerializedModelArtifact.computeChecksum(
+                modelKind = DeepResidualMlpRankerModel.MODEL_KIND,
+                modelId = model.modelId,
+                schemaVersion = model.schemaVersion,
+                schemaHash = model.schemaHash,
+                inputDim = model.inputDim,
+                hiddenDim = model.hiddenDims.first(),
+                weights = wList,
+                biases = bList,
+                hiddenDims = model.hiddenDims,
+            ),
+            genuineLabelCount = genuineLabels,
+            holdoutNdcgGain = 0.04f,
+            holdoutPairwiseGain = 0.05f,
+            isValidatedForProduction = true,
+            trainedAtUtcMs = fakeUtc.get(),
+        )
     }
 
     private fun recommendationEvent(

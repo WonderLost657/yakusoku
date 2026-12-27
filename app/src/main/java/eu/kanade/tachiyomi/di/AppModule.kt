@@ -367,6 +367,9 @@ class AppModule(
                 onDataCleared = {
                     get<eu.kanade.tachiyomi.data.reading.ReadingStore>().delete()
                     runCatching {
+                        get<eu.kanade.tachiyomi.data.tasterank.TasteRankModelStore>().clear()
+                    }
+                    runCatching {
                         get<eu.kanade.tachiyomi.data.tasterank.TasteRankCoordinator>()
                             .setOptionalModelArtifact(null)
                     }
@@ -453,6 +456,7 @@ class AppModule(
             )
         }
         addSingletonFactory { eu.kanade.tachiyomi.data.tasterank.TasteRankRecommendationCache() }
+        addSingletonFactory { eu.kanade.tachiyomi.data.tasterank.TasteRankModelStore(app) }
         addSingletonFactory {
             eu.kanade.tachiyomi.data.tasterank.TasteRankCoordinator(
                 readingStore = { get() },
@@ -467,6 +471,24 @@ class AppModule(
                 sourcePreferences = get(),
                 feedbackRepository = get(),
                 cache = get(),
+            ).also { coordinator ->
+                runCatching {
+                    get<eu.kanade.tachiyomi.data.tasterank.TasteRankModelStore>().load()
+                }.getOrNull()?.let { artifact ->
+                    coordinator.setOptionalModelArtifact(artifact)
+                }
+            }
+        }
+        addSingletonFactory {
+            eu.kanade.tachiyomi.data.tasterank.TasteRankOnDeviceTrainerService(
+                tasteFusionRepository = get(),
+                contentSenseRepository = get(),
+                behaviourSenseRepository = get(),
+                feedbackRepository = get(),
+                readingStore = { get() },
+                modelStore = get(),
+                tasteRankCoordinator = get(),
+                ytiePreferences = get(),
             )
         }
         addSingletonFactory {

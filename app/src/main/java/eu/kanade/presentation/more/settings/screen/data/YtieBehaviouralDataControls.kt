@@ -42,6 +42,8 @@ import eu.kanade.presentation.theme.CinematicTextButton
 import eu.kanade.presentation.theme.CinematicTokens
 import eu.kanade.presentation.theme.KineticDialog
 import eu.kanade.presentation.theme.KineticDialogSurface
+import eu.kanade.tachiyomi.data.tasterank.TasteRankCoordinator
+import eu.kanade.tachiyomi.data.tasterank.TasteRankModelStore
 import eu.kanade.tachiyomi.data.ytie.YtieBehaviouralEngine
 import eu.kanade.tachiyomi.data.ytie.YtiePreferences
 import eu.kanade.tachiyomi.util.system.toast
@@ -134,6 +136,8 @@ fun getYtieBehaviouralGroup(): Preference.PreferenceGroup {
                 showClearAllDialog = false
                 scope.launch(Dispatchers.IO) {
                     ytieEngine.clearAllData()
+                    runCatching { Injekt.get<TasteRankModelStore>().clear() }
+                    runCatching { Injekt.get<TasteRankCoordinator>().setOptionalModelArtifact(null) }
                     withContext(Dispatchers.Main) {
                         refreshSema++
                         context.toast("Behavioural history cleared")

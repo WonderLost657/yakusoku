@@ -18,6 +18,7 @@ import kotlin.math.exp
 import kotlin.math.ln
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.sqrt
 import kotlin.math.tanh
 
 object TasteRankFeatureSchemaV1 {
@@ -276,15 +277,203 @@ class CompactMlpRankerModel(
     }
 }
 
+class DeepResidualMlpRankerModel(
+    override val modelId: String,
+    val inputDim: Int,
+    val hiddenDims: List<Int>,
+    val w1: FloatArray,
+    val b1: FloatArray,
+    val g1: FloatArray,
+    val w2: FloatArray,
+    val b2: FloatArray,
+    val g2: FloatArray,
+    val w3: FloatArray,
+    val b3: FloatArray,
+    val g3: FloatArray,
+    val w4: FloatArray,
+    val b4: Float,
+    val wSkip: FloatArray,
+    override val schemaVersion: Int = TasteRankFeatureSchemaV1.FEATURE_SCHEMA_VERSION,
+    override val schemaHash: String = TasteRankFeatureSchemaV1.SCHEMA_HASH,
+) : TasteRankLearnedRanker {
+    val parameterCount: Int =
+        w1.size +
+            b1.size +
+            g1.size +
+            w2.size +
+            b2.size +
+            g2.size +
+            w3.size +
+            b3.size +
+            g3.size +
+            w4.size +
+            1 +
+            wSkip.size
+
+    private val d1: Int
+    private val d2: Int
+    private val d3: Int
+    private val hasNonFiniteWeights: Boolean
+
+    init {
+        require(inputDim == TasteRankFeatureSchemaV1.FEATURE_DIM) {
+            "Expected inputDim=${TasteRankFeatureSchemaV1.FEATURE_DIM}, got $inputDim"
+        }
+        require(hiddenDims.size == 3 && hiddenDims.all { it > 0 }) {
+            "DEEP_MLP requires 3 positive hidden dims, got $hiddenDims"
+        }
+        require(hiddenDims[1] == inputDim) {
+            "DEEP_MLP residual layer hiddenDims[1] (${hiddenDims[1]}) must equal inputDim ($inputDim)"
+        }
+        d1 = hiddenDims[0]
+        d2 = hiddenDims[1]
+        d3 = hiddenDims[2]
+        require(w1.size == inputDim * d1 && b1.size == d1 && g1.size == d1)
+        require(w2.size == d1 * d2 && b2.size == d2 && g2.size == d2)
+        require(w3.size == d2 * d3 && b3.size == d3 && g3.size == d3)
+        require(w4.size == d3 && wSkip.size == inputDim)
+        hasNonFiniteWeights =
+            !b4.isFinite() ||
+            w1.any { !it.isFinite() } ||
+            b1.any { !it.isFinite() } ||
+            g1.any { !it.isFinite() } ||
+            w2.any { !it.isFinite() } ||
+            b2.any { !it.isFinite() } ||
+            g2.any { !it.isFinite() } ||
+            w3.any { !it.isFinite() } ||
+            b3.any { !it.isFinite() } ||
+            g3.any { !it.isFinite() } ||
+            w4.any { !it.isFinite() } ||
+            wSkip.any { !it.isFinite() }
+    }
+
+    private class Scratch(d1: Int, d2: Int, d3: Int) {
+        val h1 = DoubleArray(d1)
+        val h2 = DoubleArray(d2)
+        val h3 = DoubleArray(d3)
+    }
+
+    private val scratch = object : ThreadLocal<Scratch>() {
+        override fun initialValue(): Scratch = Scratch(d1, d2, d3)
+    }
+
+    override fun predictResidual(features: FloatArray): Float {
+        if (hasNonFiniteWeights || features.size != inputDim) return 0f
+        for (f in features) {
+            if (!f.isFinite()) return 0f
+        }
+        val buf = scratch.get() ?: Scratch(d1, d2, d3)
+        val h1 = buf.h1
+        val h2 = buf.h2
+        val h3 = buf.h3
+
+        // Layer 1: z1 = W1*x + b1 -> RMSNorm -> SiLU
+        var sumSq1 = 0.0
+        for (j in 0 until d1) {
+            var z = b1[j].toDouble()
+            val off = j * inputDim
+            for (i in 0 until inputDim) {
+                z += w1[off + i].toDouble() * features[i].toDouble()
+            }
+            h1[j] = z
+            sumSq1 += z * z
+        }
+        val invRms1 = 1.0 / sqrt(sumSq1 / d1 + RMS_NORM_EPS)
+        for (j in 0 until d1) {
+            h1[j] = silu(h1[j] * invRms1 * g1[j].toDouble())
+        }
+
+        // Layer 2: z2 = W2*h1 + b2 -> RMSNorm + x (residual skip) -> SiLU
+        var sumSq2 = 0.0
+        for (j in 0 until d2) {
+            var z = b2[j].toDouble()
+            val off = j * d1
+            for (i in 0 until d1) {
+                z += w2[off + i].toDouble() * h1[i]
+            }
+            h2[j] = z
+            sumSq2 += z * z
+        }
+        val invRms2 = 1.0 / sqrt(sumSq2 / d2 + RMS_NORM_EPS)
+        for (j in 0 until d2) {
+            h2[j] = silu(h2[j] * invRms2 * g2[j].toDouble() + features[j].toDouble())
+        }
+
+        // Layer 3: z3 = W3*h2 + b3 -> RMSNorm -> SiLU
+        var sumSq3 = 0.0
+        for (j in 0 until d3) {
+            var z = b3[j].toDouble()
+            val off = j * d2
+            for (i in 0 until d2) {
+                z += w3[off + i].toDouble() * h2[i]
+            }
+            h3[j] = z
+            sumSq3 += z * z
+        }
+        val invRms3 = 1.0 / sqrt(sumSq3 / d3 + RMS_NORM_EPS)
+        for (j in 0 until d3) {
+            h3[j] = silu(h3[j] * invRms3 * g3[j].toDouble())
+        }
+
+        // Output head + direct linear skip from input
+        var out = b4.toDouble()
+        for (j in 0 until d3) {
+            out += w4[j].toDouble() * h3[j]
+        }
+        for (i in 0 until inputDim) {
+            out += wSkip[i].toDouble() * features[i].toDouble()
+        }
+        if (!out.isFinite()) return 0f
+        return tanh(out).toFloat().coerceIn(-1f, 1f)
+    }
+
+    companion object {
+        const val MODEL_KIND: String = "DEEP_MLP"
+        const val RMS_NORM_EPS: Double = 1e-5
+        val DEFAULT_HIDDEN_DIMS: List<Int> = listOf(128, 64, 32)
+
+        internal fun silu(x: Double): Double = x / (1.0 + exp(-x.coerceIn(-40.0, 40.0)))
+
+        internal fun siluDeriv(x: Double): Double {
+            val s = 1.0 / (1.0 + exp(-x.coerceIn(-40.0, 40.0)))
+            return s * (1.0 + x * (1.0 - s))
+        }
+
+        fun expectedWeightCount(inputDim: Int, hiddenDims: List<Int>): Int {
+            val d1 = hiddenDims[0]
+            val d2 = hiddenDims[1]
+            val d3 = hiddenDims[2]
+            return inputDim * d1 + d1 * d2 + d2 * d3 + d3 + inputDim + d1 + d2 + d3
+        }
+
+        fun expectedBiasCount(hiddenDims: List<Int>): Int =
+            hiddenDims[0] + hiddenDims[1] + hiddenDims[2] + 1
+
+        fun packWeights(model: DeepResidualMlpRankerModel): List<Float> =
+            model.w1.toList() +
+                model.w2.toList() +
+                model.w3.toList() +
+                model.w4.toList() +
+                model.wSkip.toList() +
+                model.g1.toList() +
+                model.g2.toList() +
+                model.g3.toList()
+
+        fun packBiases(model: DeepResidualMlpRankerModel): List<Float> =
+            model.b1.toList() + model.b2.toList() + model.b3.toList() + model.b4
+    }
+}
+
 @Serializable
 data class SerializedModelArtifact(
     val magic: String = ARTIFACT_MAGIC,
-    val modelKind: String, // "LINEAR" or "MLP"
+    val modelKind: String, // "LINEAR", "MLP", or "DEEP_MLP"
     val modelId: String,
     val schemaVersion: Int,
     val schemaHash: String,
     val inputDim: Int,
     val hiddenDim: Int = 0,
+    val hiddenDims: List<Int> = emptyList(),
     val weights: List<Float>,
     val biases: List<Float>,
     val checksumSha256: String,
@@ -306,6 +495,7 @@ data class SerializedModelArtifact(
             hiddenDim: Int,
             weights: List<Float>,
             biases: List<Float>,
+            hiddenDims: List<Int> = emptyList(),
         ): String {
             val payload = buildString {
                 append(ARTIFACT_MAGIC).append('|')
@@ -315,6 +505,9 @@ data class SerializedModelArtifact(
                 append(schemaHash).append('|')
                 append(inputDim).append('|')
                 append(hiddenDim).append('|')
+                if (hiddenDims.isNotEmpty()) {
+                    append(hiddenDims.joinToString("x")).append('|')
+                }
                 weights.forEach { append("%.6f".format(it)).append(',') }
                 append('|')
                 biases.forEach { append("%.6f".format(it)).append(',') }
@@ -337,6 +530,7 @@ object ModelArtifactValidator {
     private val json = Json { ignoreUnknownKeys = true }
 
     const val MIN_GENUINE_SAMPLES_LINEAR: Int = 120
+    const val MIN_GENUINE_SAMPLES_DEEP_MLP: Int = 200
     const val MIN_GENUINE_SAMPLES_MLP: Int = 500
 
     fun decodeAndValidate(
@@ -378,13 +572,18 @@ object ModelArtifactValidator {
             hiddenDim = artifact.hiddenDim,
             weights = artifact.weights,
             biases = artifact.biases,
+            hiddenDims = artifact.hiddenDims,
         )
         if (artifact.checksumSha256 != expectedChecksum) {
             return ArtifactValidationResult.Invalid("checksum_mismatch")
         }
 
         if (requireProductionGate) {
-            val minSamples = if (artifact.modelKind == "MLP") MIN_GENUINE_SAMPLES_MLP else MIN_GENUINE_SAMPLES_LINEAR
+            val minSamples = when (artifact.modelKind) {
+                DeepResidualMlpRankerModel.MODEL_KIND -> MIN_GENUINE_SAMPLES_DEEP_MLP
+                "MLP" -> MIN_GENUINE_SAMPLES_MLP
+                else -> MIN_GENUINE_SAMPLES_LINEAR
+            }
             if (!artifact.isValidatedForProduction) {
                 return ArtifactValidationResult.Invalid("not_validated_for_production")
             }
@@ -441,6 +640,62 @@ object ModelArtifactValidator {
                     )
                 }
             }
+            DeepResidualMlpRankerModel.MODEL_KIND -> {
+                val dims = artifact.hiddenDims
+                if (dims.size != 3 || dims.any { it <= 0 } || dims[1] != artifact.inputDim) {
+                    return ArtifactValidationResult.Invalid("invalid_deep_mlp_hidden_dims")
+                }
+                val expectedW = DeepResidualMlpRankerModel.expectedWeightCount(artifact.inputDim, dims)
+                val expectedB = DeepResidualMlpRankerModel.expectedBiasCount(dims)
+                if (artifact.weights.size != expectedW || artifact.biases.size != expectedB) {
+                    ArtifactValidationResult.Invalid("invalid_deep_mlp_dimensions")
+                } else {
+                    val d1 = dims[0]
+                    val d2 = dims[1]
+                    val d3 = dims[2]
+                    val inDim = artifact.inputDim
+                    var wOff = 0
+                    fun takeW(n: Int): FloatArray =
+                        artifact.weights.subList(wOff, wOff + n).toFloatArray().also { wOff += n }
+                    val w1 = takeW(inDim * d1)
+                    val w2 = takeW(d1 * d2)
+                    val w3 = takeW(d2 * d3)
+                    val w4 = takeW(d3)
+                    val wSkip = takeW(inDim)
+                    val g1 = takeW(d1)
+                    val g2 = takeW(d2)
+                    val g3 = takeW(d3)
+                    var bOff = 0
+                    fun takeB(n: Int): FloatArray =
+                        artifact.biases.subList(bOff, bOff + n).toFloatArray().also { bOff += n }
+                    val b1 = takeB(d1)
+                    val b2 = takeB(d2)
+                    val b3 = takeB(d3)
+                    val b4 = artifact.biases[bOff]
+                    ArtifactValidationResult.Valid(
+                        model = DeepResidualMlpRankerModel(
+                            modelId = artifact.modelId,
+                            inputDim = inDim,
+                            hiddenDims = dims,
+                            w1 = w1,
+                            b1 = b1,
+                            g1 = g1,
+                            w2 = w2,
+                            b2 = b2,
+                            g2 = g2,
+                            w3 = w3,
+                            b3 = b3,
+                            g3 = g3,
+                            w4 = w4,
+                            b4 = b4,
+                            wSkip = wSkip,
+                            schemaVersion = artifact.schemaVersion,
+                            schemaHash = artifact.schemaHash,
+                        ),
+                        artifact = artifact,
+                    )
+                }
+            }
             else -> ArtifactValidationResult.Invalid("unknown_model_kind:${artifact.modelKind}")
         }
     }
@@ -453,6 +708,7 @@ enum class LabelProvenanceKind {
     EXPLICIT_CONFIRMED_FEEDBACK,
     EXPLICIT_USER_RATING,
     EXPLICIT_FAVORITE,
+    HIGH_CONFIDENCE_BEHAVIOURAL_OUTCOME,
     NOISY_IMPLICIT_OBSERVATION,
     IMPORTED_EXTERNAL,
     HEURISTIC_OR_SYNTHETIC,
@@ -503,12 +759,14 @@ data class TrainingWorkflowResult(
  */
 class TasteRankOfflineTrainer {
 
+    private fun isGenuineProvenance(provenance: LabelProvenanceKind): Boolean =
+        provenance == LabelProvenanceKind.EXPLICIT_CONFIRMED_FEEDBACK ||
+            provenance == LabelProvenanceKind.EXPLICIT_USER_RATING ||
+            provenance == LabelProvenanceKind.EXPLICIT_FAVORITE ||
+            provenance == LabelProvenanceKind.HIGH_CONFIDENCE_BEHAVIOURAL_OUTCOME
+
     fun auditLabels(examples: List<LabeledRankingExample>): GenuineLabelAuditReport {
-        val genuine = examples.count {
-            it.provenance == LabelProvenanceKind.EXPLICIT_CONFIRMED_FEEDBACK ||
-                it.provenance == LabelProvenanceKind.EXPLICIT_USER_RATING ||
-                it.provenance == LabelProvenanceKind.EXPLICIT_FAVORITE
-        }
+        val genuine = examples.count { isGenuineProvenance(it.provenance) }
         val noisy = examples.count { it.provenance == LabelProvenanceKind.NOISY_IMPLICIT_OBSERVATION }
         val synthetic = examples.count { it.provenance == LabelProvenanceKind.HEURISTIC_OR_SYNTHETIC }
         return GenuineLabelAuditReport(
@@ -522,7 +780,7 @@ class TasteRankOfflineTrainer {
                 "Insufficient genuine labels ($genuine < ${ModelArtifactValidator.MIN_GENUINE_SAMPLES_LINEAR}); " +
                     "deferring learned model training."
             } else {
-                "Genuine labels=$genuine sufficient for chronological linear evaluation."
+                "Genuine labels=$genuine sufficient for chronological evaluation."
             },
         )
     }
@@ -531,25 +789,15 @@ class TasteRankOfflineTrainer {
         examples: List<LabeledRankingExample>,
         allowTestOnlyTraining: Boolean = false,
         preferMlpIfEligible: Boolean = false,
+        preferDeepMlpIfEligible: Boolean = false,
         nowUtcMs: Long = 0L,
     ): TrainingWorkflowResult {
         val eligible = examples.filter { ex ->
             ex.features.size == TasteRankFeatureSchemaV1.FEATURE_DIM &&
-                (
-                    allowTestOnlyTraining ||
-                        (
-                            ex.provenance == LabelProvenanceKind.EXPLICIT_CONFIRMED_FEEDBACK ||
-                                ex.provenance == LabelProvenanceKind.EXPLICIT_USER_RATING ||
-                                ex.provenance == LabelProvenanceKind.EXPLICIT_FAVORITE
-                            )
-                    )
+                (allowTestOnlyTraining || isGenuineProvenance(ex.provenance))
         }.sortedBy { it.timestampUtcMs }
 
-        val genuineCount = examples.count {
-            it.provenance == LabelProvenanceKind.EXPLICIT_CONFIRMED_FEEDBACK ||
-                it.provenance == LabelProvenanceKind.EXPLICIT_USER_RATING ||
-                it.provenance == LabelProvenanceKind.EXPLICIT_FAVORITE
-        }
+        val genuineCount = examples.count { isGenuineProvenance(it.provenance) }
 
         if (!allowTestOnlyTraining && genuineCount < ModelArtifactValidator.MIN_GENUINE_SAMPLES_LINEAR) {
             return TrainingWorkflowResult(
@@ -594,33 +842,91 @@ class TasteRankOfflineTrainer {
         val valSet = eligible.subList(trainEnd, valEnd)
         val testSet = eligible.subList(valEnd, eligible.size)
 
-        val useMlp = preferMlpIfEligible && genuineCount >= ModelArtifactValidator.MIN_GENUINE_SAMPLES_MLP
-        val linear = trainRegularizedLinearPairwise(train, epochs = 40, lr = 0.04, l2 = 0.01)
-        val model: TasteRankLearnedRanker = if (useMlp) {
-            trainCompactMlpPairwise(train, hiddenDim = 32, epochs = 30, lr = 0.02, l2 = 0.005)
-        } else {
-            linear
-        }
+        val useDeepMlp = preferDeepMlpIfEligible &&
+            (allowTestOnlyTraining || genuineCount >= ModelArtifactValidator.MIN_GENUINE_SAMPLES_DEEP_MLP)
+        val useMlp = !useDeepMlp &&
+            preferMlpIfEligible &&
+            genuineCount >= ModelArtifactValidator.MIN_GENUINE_SAMPLES_MLP
 
-        // Evaluate holdout test set using residual blend: stat + 0.15 * mlResidual
+        val linear = trainRegularizedLinearPairwise(train, epochs = 40, lr = 0.04, l2 = 0.01)
+
         val basePairAcc = pairwiseAccuracy(testSet) { it.statisticalScore }
-        val candPairAcc = pairwiseAccuracy(testSet) {
-            (it.statisticalScore + 0.15f * model.predictResidual(it.features)).coerceIn(0f, 1f)
-        }
         val baseNdcg = meanNdcgAtK(testSet, k = 10) { it.statisticalScore }
-        val candNdcg = meanNdcgAtK(testSet, k = 10) {
-            (it.statisticalScore + 0.15f * model.predictResidual(it.features)).coerceIn(0f, 1f)
+
+        val model: TasteRankLearnedRanker
+        val selectedKind: String
+        val selectedWeight: Float
+        val candPairAcc: Float
+        val candNdcg: Float
+
+        if (useDeepMlp) {
+            val deep = trainDeepResidualMlp(
+                train = train,
+                valSet = valSet,
+                hiddenDims = DeepResidualMlpRankerModel.DEFAULT_HIDDEN_DIMS,
+                epochs = 45,
+                lr = 0.008,
+                weightDecay = 1e-3,
+                patience = 6,
+                residualWeight = DEEP_MLP_BLEND_WEIGHT,
+            )
+            val linPair = pairwiseAccuracy(testSet) {
+                (it.statisticalScore + LINEAR_BLEND_WEIGHT * linear.predictResidual(it.features)).coerceIn(0f, 1f)
+            }
+            val linNdcg = meanNdcgAtK(testSet, k = 10) {
+                (it.statisticalScore + LINEAR_BLEND_WEIGHT * linear.predictResidual(it.features)).coerceIn(0f, 1f)
+            }
+            val deepPair = pairwiseAccuracy(testSet) {
+                (it.statisticalScore + DEEP_MLP_BLEND_WEIGHT * deep.predictResidual(it.features)).coerceIn(0f, 1f)
+            }
+            val deepNdcg = meanNdcgAtK(testSet, k = 10) {
+                (it.statisticalScore + DEEP_MLP_BLEND_WEIGHT * deep.predictResidual(it.features)).coerceIn(0f, 1f)
+            }
+            val deepBeatsLinear = deepNdcg > linNdcg + 1e-5f ||
+                (kotlin.math.abs(deepNdcg - linNdcg) <= 1e-5f && deepPair >= linPair)
+            if (deepBeatsLinear) {
+                model = deep
+                selectedKind = DeepResidualMlpRankerModel.MODEL_KIND
+                selectedWeight = DEEP_MLP_BLEND_WEIGHT
+                candPairAcc = deepPair
+                candNdcg = deepNdcg
+            } else {
+                model = linear
+                selectedKind = "LINEAR"
+                selectedWeight = LINEAR_BLEND_WEIGHT
+                candPairAcc = linPair
+                candNdcg = linNdcg
+            }
+        } else if (useMlp) {
+            val mlp = trainCompactMlpPairwise(train, hiddenDim = 32, epochs = 30, lr = 0.02, l2 = 0.005)
+            model = mlp
+            selectedKind = "MLP"
+            selectedWeight = LINEAR_BLEND_WEIGHT
+            candPairAcc = pairwiseAccuracy(testSet) {
+                (it.statisticalScore + selectedWeight * model.predictResidual(it.features)).coerceIn(0f, 1f)
+            }
+            candNdcg = meanNdcgAtK(testSet, k = 10) {
+                (it.statisticalScore + selectedWeight * model.predictResidual(it.features)).coerceIn(0f, 1f)
+            }
+        } else {
+            model = linear
+            selectedKind = "LINEAR"
+            selectedWeight = LINEAR_BLEND_WEIGHT
+            candPairAcc = pairwiseAccuracy(testSet) {
+                (it.statisticalScore + selectedWeight * model.predictResidual(it.features)).coerceIn(0f, 1f)
+            }
+            candNdcg = meanNdcgAtK(testSet, k = 10) {
+                (it.statisticalScore + selectedWeight * model.predictResidual(it.features)).coerceIn(0f, 1f)
+            }
         }
 
         val ndcgGain = candNdcg - baseNdcg
         val pairGain = candPairAcc - basePairAcc
-        val minRequired =
-            if (useMlp) {
-                ModelArtifactValidator.MIN_GENUINE_SAMPLES_MLP
-            } else {
-                ModelArtifactValidator
-                    .MIN_GENUINE_SAMPLES_LINEAR
-            }
+        val minRequired = when (selectedKind) {
+            DeepResidualMlpRankerModel.MODEL_KIND -> ModelArtifactValidator.MIN_GENUINE_SAMPLES_DEEP_MLP
+            "MLP" -> ModelArtifactValidator.MIN_GENUINE_SAMPLES_MLP
+            else -> ModelArtifactValidator.MIN_GENUINE_SAMPLES_LINEAR
+        }
         val productionValid = !allowTestOnlyTraining &&
             genuineCount >= minRequired &&
             ndcgGain > 0.005f &&
@@ -685,12 +991,43 @@ class TasteRankOfflineTrainer {
                     trainedAtUtcMs = nowUtcMs,
                 )
             }
+            is DeepResidualMlpRankerModel -> {
+                val wList = DeepResidualMlpRankerModel.packWeights(model)
+                val bList = DeepResidualMlpRankerModel.packBiases(model)
+                SerializedModelArtifact(
+                    modelKind = DeepResidualMlpRankerModel.MODEL_KIND,
+                    modelId = model.modelId,
+                    schemaVersion = model.schemaVersion,
+                    schemaHash = model.schemaHash,
+                    inputDim = model.inputDim,
+                    hiddenDim = model.hiddenDims.first(),
+                    hiddenDims = model.hiddenDims,
+                    weights = wList,
+                    biases = bList,
+                    checksumSha256 = SerializedModelArtifact.computeChecksum(
+                        DeepResidualMlpRankerModel.MODEL_KIND,
+                        model.modelId,
+                        model.schemaVersion,
+                        model.schemaHash,
+                        model.inputDim,
+                        model.hiddenDims.first(),
+                        wList,
+                        bList,
+                        hiddenDims = model.hiddenDims,
+                    ),
+                    genuineLabelCount = genuineCount,
+                    holdoutNdcgGain = ndcgGain,
+                    holdoutPairwiseGain = pairGain,
+                    isValidatedForProduction = productionValid,
+                    trainedAtUtcMs = nowUtcMs,
+                )
+            }
             else -> null
         }
 
         return TrainingWorkflowResult(
             trained = true,
-            modelKind = if (useMlp) "MLP" else "LINEAR",
+            modelKind = selectedKind,
             genuineSampleCount = genuineCount,
             trainCount = train.size,
             validationCount = valSet.size,
@@ -709,6 +1046,389 @@ class TasteRankOfflineTrainer {
                     "pairGain=$pairGain)."
             },
         )
+    }
+
+    /**
+     * Trains a [DeepResidualMlpRankerModel] using deterministic He/Xavier initialization,
+     * AdamW optimization with cosine learning-rate decay and gradient norm clipping,
+     * hybrid pairwise RankNet + 0.25 * pointwise MSE loss, and validation NDCG@10 early stopping.
+     */
+    fun trainDeepResidualMlp(
+        train: List<LabeledRankingExample>,
+        valSet: List<LabeledRankingExample> = emptyList(),
+        hiddenDims: List<Int> = DeepResidualMlpRankerModel.DEFAULT_HIDDEN_DIMS,
+        epochs: Int = 45,
+        lr: Double = 0.008,
+        weightDecay: Double = 1e-3,
+        beta1: Double = 0.9,
+        beta2: Double = 0.999,
+        adamEps: Double = 1e-8,
+        maxGradNorm: Double = 1.0,
+        mseWeight: Double = 0.25,
+        patience: Int = 6,
+        residualWeight: Float = DEEP_MLP_BLEND_WEIGHT,
+        seed: Long = 1337L,
+    ): DeepResidualMlpRankerModel {
+        val dim = TasteRankFeatureSchemaV1.FEATURE_DIM
+        val d1 = hiddenDims[0]
+        val d2 = hiddenDims[1]
+        val d3 = hiddenDims[2]
+        require(d2 == dim) { "Residual hiddenDims[1] ($d2) must equal feature dim ($dim)" }
+
+        var rng = seed
+        fun nextUniform(): Double {
+            rng = rng * 6364136223846793005L + 1442695040888963407L
+            return ((rng ushr 11).toDouble() / (1L shl 53).toDouble()) * 2.0 - 1.0
+        }
+        fun xavier(size: Int, fanIn: Int, fanOut: Int): DoubleArray {
+            val limit = sqrt(6.0 / (fanIn + fanOut))
+            return DoubleArray(size) { nextUniform() * limit }
+        }
+
+        // Parameter groups: 0=w1, 1=b1, 2=g1, 3=w2, 4=b2, 5=g2, 6=w3, 7=b3, 8=g3, 9=w4, 10=b4, 11=wSkip
+        val w1 = xavier(dim * d1, dim, d1)
+        val b1 = DoubleArray(d1)
+        val g1 = DoubleArray(d1) { 1.0 }
+        val w2 = xavier(d1 * d2, d1, d2)
+        val b2 = DoubleArray(d2)
+        val g2 = DoubleArray(d2) { 1.0 }
+        val w3 = xavier(d2 * d3, d2, d3)
+        val b3 = DoubleArray(d3)
+        val g3 = DoubleArray(d3) { 1.0 }
+        val w4 = DoubleArray(d3) { nextUniform() * 0.05 }
+        val b4 = DoubleArray(1)
+        val wSkip = DoubleArray(dim) { nextUniform() * 0.02 }
+
+        val params = arrayOf(w1, b1, g1, w2, b2, g2, w3, b3, g3, w4, b4, wSkip)
+        val decayMask = booleanArrayOf(true, false, false, true, false, false, true, false, false, true, false, true)
+        val grads = Array(params.size) { DoubleArray(params[it].size) }
+        val m = Array(params.size) { DoubleArray(params[it].size) }
+        val v = Array(params.size) { DoubleArray(params[it].size) }
+
+        val gw1 = grads[0]
+        val gb1 = grads[1]
+        val gg1 = grads[2]
+        val gw2 = grads[3]
+        val gb2 = grads[4]
+        val gg2 = grads[5]
+        val gw3 = grads[6]
+        val gb3 = grads[7]
+        val gg3 = grads[8]
+        val gw4 = grads[9]
+        val gb4 = grads[10]
+        val gwSkip = grads[11]
+
+        // Reusable forward/backward scratch buffers
+        val z1 = DoubleArray(d1)
+        val z1h = DoubleArray(d1)
+        val n1 = DoubleArray(d1)
+        val h1 = DoubleArray(d1)
+        val z2 = DoubleArray(d2)
+        val z2h = DoubleArray(d2)
+        val u2 = DoubleArray(d2)
+        val h2 = DoubleArray(d2)
+        val z3 = DoubleArray(d3)
+        val z3h = DoubleArray(d3)
+        val n3 = DoubleArray(d3)
+        val h3 = DoubleArray(d3)
+
+        val dh3 = DoubleArray(d3)
+        val dn3 = DoubleArray(d3)
+        val dz3 = DoubleArray(d3)
+        val dh2 = DoubleArray(d2)
+        val dn2 = DoubleArray(d2)
+        val dz2 = DoubleArray(d2)
+        val dh1 = DoubleArray(d1)
+        val dn1 = DoubleArray(d1)
+        val dz1 = DoubleArray(d1)
+
+        val alpha = residualWeight.toDouble()
+        val eps = DeepResidualMlpRankerModel.RMS_NORM_EPS
+
+        fun forwardSingle(x: FloatArray): Double {
+            var ss1 = 0.0
+            for (j in 0 until d1) {
+                var s = b1[j]
+                val off = j * dim
+                for (i in 0 until dim) s += w1[off + i] * x[i]
+                z1[j] = s
+                ss1 += s * s
+            }
+            val r1 = sqrt(ss1 / d1 + eps)
+            val ir1 = 1.0 / r1
+            for (j in 0 until d1) {
+                val zh = z1[j] * ir1
+                z1h[j] = zh
+                val nj = zh * g1[j]
+                n1[j] = nj
+                h1[j] = DeepResidualMlpRankerModel.silu(nj)
+            }
+
+            var ss2 = 0.0
+            for (j in 0 until d2) {
+                var s = b2[j]
+                val off = j * d1
+                for (i in 0 until d1) s += w2[off + i] * h1[i]
+                z2[j] = s
+                ss2 += s * s
+            }
+            val r2 = sqrt(ss2 / d2 + eps)
+            val ir2 = 1.0 / r2
+            for (j in 0 until d2) {
+                val zh = z2[j] * ir2
+                z2h[j] = zh
+                val uj = zh * g2[j] + x[j]
+                u2[j] = uj
+                h2[j] = DeepResidualMlpRankerModel.silu(uj)
+            }
+
+            var ss3 = 0.0
+            for (j in 0 until d3) {
+                var s = b3[j]
+                val off = j * d2
+                for (i in 0 until d2) s += w3[off + i] * h2[i]
+                z3[j] = s
+                ss3 += s * s
+            }
+            val r3 = sqrt(ss3 / d3 + eps)
+            val ir3 = 1.0 / r3
+            for (j in 0 until d3) {
+                val zh = z3[j] * ir3
+                z3h[j] = zh
+                val nj = zh * g3[j]
+                n3[j] = nj
+                h3[j] = DeepResidualMlpRankerModel.silu(nj)
+            }
+
+            var out = b4[0]
+            for (j in 0 until d3) out += w4[j] * h3[j]
+            for (i in 0 until dim) out += wSkip[i] * x[i]
+            return tanh(out)
+        }
+
+        fun rmsNormBackward(
+            dn: DoubleArray,
+            zh: DoubleArray,
+            g: DoubleArray,
+            gg: DoubleArray,
+            dz: DoubleArray,
+            sumSq: Double,
+            n: Int,
+        ) {
+            val ir = 1.0 / sqrt(sumSq / n + eps)
+            var c = 0.0
+            for (j in 0 until n) {
+                val dnj = dn[j]
+                gg[j] += dnj * zh[j]
+                c += dnj * g[j] * zh[j]
+            }
+            c /= n
+            for (j in 0 until n) {
+                dz[j] = (dn[j] * g[j] - zh[j] * c) * ir
+            }
+        }
+
+        fun accumulateBackward(x: FloatArray, y: Double, dScore: Double) {
+            val dOut = dScore * alpha * (1.0 - y * y)
+            if (dOut == 0.0 || !dOut.isFinite()) return
+
+            gb4[0] += dOut
+            for (i in 0 until dim) gwSkip[i] += dOut * x[i]
+            for (j in 0 until d3) {
+                gw4[j] += dOut * h3[j]
+                dh3[j] = dOut * w4[j]
+                dn3[j] = dh3[j] * DeepResidualMlpRankerModel.siluDeriv(n3[j])
+            }
+            var ss3 = 0.0
+            for (j in 0 until d3) ss3 += z3[j] * z3[j]
+            rmsNormBackward(dn3, z3h, g3, gg3, dz3, ss3, d3)
+
+            dh2.fill(0.0)
+            for (j in 0 until d3) {
+                val d = dz3[j]
+                gb3[j] += d
+                val off = j * d2
+                for (i in 0 until d2) {
+                    gw3[off + i] += d * h2[i]
+                    dh2[i] += d * w3[off + i]
+                }
+            }
+            for (j in 0 until d2) {
+                dn2[j] = dh2[j] * DeepResidualMlpRankerModel.siluDeriv(u2[j])
+            }
+            var ss2 = 0.0
+            for (j in 0 until d2) ss2 += z2[j] * z2[j]
+            rmsNormBackward(dn2, z2h, g2, gg2, dz2, ss2, d2)
+
+            dh1.fill(0.0)
+            for (j in 0 until d2) {
+                val d = dz2[j]
+                gb2[j] += d
+                val off = j * d1
+                for (i in 0 until d1) {
+                    gw2[off + i] += d * h1[i]
+                    dh1[i] += d * w2[off + i]
+                }
+            }
+            for (j in 0 until d1) {
+                dn1[j] = dh1[j] * DeepResidualMlpRankerModel.siluDeriv(n1[j])
+            }
+            var ss1 = 0.0
+            for (j in 0 until d1) ss1 += z1[j] * z1[j]
+            rmsNormBackward(dn1, z1h, g1, gg1, dz1, ss1, d1)
+
+            for (j in 0 until d1) {
+                val d = dz1[j]
+                gb1[j] += d
+                val off = j * dim
+                for (i in 0 until dim) {
+                    gw1[off + i] += d * x[i]
+                }
+            }
+        }
+
+        fun snapshotModel(): DeepResidualMlpRankerModel = DeepResidualMlpRankerModel(
+            modelId = "tasterank-deep-mlp-${dim}x${hiddenDims.joinToString("x")}x1-v1",
+            inputDim = dim,
+            hiddenDims = hiddenDims,
+            w1 = FloatArray(w1.size) { w1[it].toFloat() },
+            b1 = FloatArray(b1.size) { b1[it].toFloat() },
+            g1 = FloatArray(g1.size) { g1[it].toFloat() },
+            w2 = FloatArray(w2.size) { w2[it].toFloat() },
+            b2 = FloatArray(b2.size) { b2[it].toFloat() },
+            g2 = FloatArray(g2.size) { g2[it].toFloat() },
+            w3 = FloatArray(w3.size) { w3[it].toFloat() },
+            b3 = FloatArray(b3.size) { b3[it].toFloat() },
+            g3 = FloatArray(g3.size) { g3[it].toFloat() },
+            w4 = FloatArray(w4.size) { w4[it].toFloat() },
+            b4 = b4[0].toFloat(),
+            wSkip = FloatArray(wSkip.size) { wSkip[it].toFloat() },
+        )
+
+        var step = 0
+        val byQuery = train.groupBy { it.queryId }.values.toList()
+        var bestModel = snapshotModel()
+        var bestValNdcg = -1f
+        var bestValPair = -1f
+        var epochsWithoutImprove = 0
+
+        for (epoch in 0 until epochs) {
+            val cosFactor = 0.5 * (1.0 + kotlin.math.cos(kotlin.math.PI * epoch / max(1, epochs)))
+            val currentLr = lr * (0.05 + 0.95 * cosFactor)
+
+            for (group in byQuery) {
+                for (g in grads) g.fill(0.0)
+
+                val n = group.size
+                val scores = DoubleArray(n)
+                val dScores = DoubleArray(n)
+                for (i in 0 until n) {
+                    val y = forwardSingle(group[i].features)
+                    scores[i] = group[i].statisticalScore + alpha * y
+                }
+
+                // Pairwise RankNet logistic loss within query group
+                var pairCount = 0
+                for (i in 0 until n) {
+                    for (j in i + 1 until n) {
+                        val diffLabel = group[i].relevanceLabel - group[j].relevanceLabel
+                        if (kotlin.math.abs(diffLabel) < 0.15f) continue
+                        pairCount++
+                    }
+                }
+                if (pairCount > 0) {
+                    val invPairs = 1.0 / pairCount
+                    for (i in 0 until n) {
+                        for (j in i + 1 until n) {
+                            val diffLabel = group[i].relevanceLabel - group[j].relevanceLabel
+                            if (kotlin.math.abs(diffLabel) < 0.15f) continue
+                            val posIdx = if (diffLabel > 0f) i else j
+                            val negIdx = if (diffLabel > 0f) j else i
+                            val diffScore = (scores[posIdx] - scores[negIdx]) * 6.0
+                            val sig = 1.0 / (1.0 + exp(-diffScore.coerceIn(-20.0, 20.0)))
+                            val grad = (sig - 1.0) * 6.0 * invPairs
+                            dScores[posIdx] += grad
+                            dScores[negIdx] -= grad
+                        }
+                    }
+                }
+
+                // Hybrid pointwise MSE calibration term: mseWeight * (pred - label)^2
+                val mseScale = 2.0 * mseWeight / max(1, n)
+                for (i in 0 until n) {
+                    val err = scores[i].coerceIn(0.0, 1.0) - group[i].relevanceLabel
+                    dScores[i] += mseScale * err
+                }
+
+                // Single backward pass per example in query group
+                for (i in 0 until n) {
+                    val y = forwardSingle(group[i].features)
+                    accumulateBackward(group[i].features, y, dScores[i])
+                }
+
+                // Global gradient norm clipping
+                var normSq = 0.0
+                for (g in grads) {
+                    for (gi in g) normSq += gi * gi
+                }
+                val gradNorm = sqrt(normSq)
+                val clipScale = if (gradNorm > maxGradNorm && gradNorm > 1e-12) maxGradNorm / gradNorm else 1.0
+
+                // AdamW update with decoupled weight decay
+                step++
+                val bc1 = 1.0 - Math.pow(beta1, step.toDouble())
+                val bc2 = 1.0 - Math.pow(beta2, step.toDouble())
+                for (pIdx in params.indices) {
+                    val p = params[pIdx]
+                    val g = grads[pIdx]
+                    val mp = m[pIdx]
+                    val vp = v[pIdx]
+                    val useDecay = decayMask[pIdx]
+                    for (k in p.indices) {
+                        val gk = g[k] * clipScale
+                        if (!gk.isFinite()) continue
+                        mp[k] = beta1 * mp[k] + (1.0 - beta1) * gk
+                        vp[k] = beta2 * vp[k] + (1.0 - beta2) * gk * gk
+                        val mHat = mp[k] / bc1
+                        val vHat = vp[k] / bc2
+                        if (useDecay) {
+                            p[k] *= (1.0 - currentLr * weightDecay)
+                        }
+                        p[k] -= currentLr * mHat / (sqrt(vHat) + adamEps)
+                    }
+                }
+            }
+
+            // Validation early stopping on valSet NDCG@10 (tie-broken by pairwise accuracy)
+            if (valSet.isNotEmpty()) {
+                val cand = snapshotModel()
+                val valNdcg = meanNdcgAtK(valSet, k = 10) {
+                    (it.statisticalScore + residualWeight * cand.predictResidual(it.features)).coerceIn(0f, 1f)
+                }
+                val valPair = pairwiseAccuracy(valSet) {
+                    (it.statisticalScore + residualWeight * cand.predictResidual(it.features)).coerceIn(0f, 1f)
+                }
+                val improved = valNdcg > bestValNdcg + 1e-5f ||
+                    (kotlin.math.abs(valNdcg - bestValNdcg) <= 1e-5f && valPair > bestValPair + 1e-5f)
+                if (improved) {
+                    bestValNdcg = valNdcg
+                    bestValPair = valPair
+                    bestModel = cand
+                    epochsWithoutImprove = 0
+                } else {
+                    epochsWithoutImprove++
+                    if (epochsWithoutImprove >= patience) break
+                }
+            } else {
+                bestModel = snapshotModel()
+            }
+        }
+        return bestModel
+    }
+
+    companion object {
+        const val LINEAR_BLEND_WEIGHT: Float = 0.15f
+        const val DEEP_MLP_BLEND_WEIGHT: Float = 0.22f
     }
 
     private fun trainRegularizedLinearPairwise(

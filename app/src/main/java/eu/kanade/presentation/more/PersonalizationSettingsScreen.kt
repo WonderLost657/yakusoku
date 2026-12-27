@@ -122,6 +122,8 @@ import eu.kanade.presentation.theme.cinematicMotionEnabled
 import eu.kanade.presentation.theme.cinematicOutlinedTextFieldColors
 import eu.kanade.tachiyomi.data.reading.ReadingStore
 import eu.kanade.tachiyomi.data.tastefusion.TasteFusionPipeline
+import eu.kanade.tachiyomi.data.tasterank.TasteRankCoordinator
+import eu.kanade.tachiyomi.data.tasterank.TasteRankOnDeviceTrainerService
 import eu.kanade.tachiyomi.data.ytie.YtiePreferences
 import eu.kanade.tachiyomi.extension.anime.AnimeExtensionManager
 import eu.kanade.tachiyomi.ui.entries.anime.AdaptiveSourceSelector
@@ -155,6 +157,8 @@ import tachiyomi.domain.tastefusion.model.TemporalProfileSnapshot
 import tachiyomi.domain.tastefusion.service.MediaTaste
 import tachiyomi.domain.tastefusion.service.TasteScope
 import tachiyomi.domain.tastefusion.service.transferable
+import tachiyomi.domain.tasterank.ml.ModelArtifactValidator
+import tachiyomi.domain.tasterank.ml.SerializedModelArtifact
 import tachiyomi.domain.tasterank.model.TasteRankEngineMode
 import tachiyomi.domain.tasterank.model.UnknownLanguagePolicy
 import tachiyomi.domain.ytie.repository.YtieEventRepository
@@ -391,6 +395,8 @@ internal fun AnimePersonalizationTab(
     val showReasonsPref = remember(recommendationPreferences) { recommendationPreferences?.showPersonalizedReasons() }
     val showReasons by (showReasonsPref?.changes() ?: kotlinx.coroutines.flow.flowOf(true))
         .collectAsState(initial = showReasonsPref?.get() ?: true)
+    val coordinator = remember { runCatching { Injekt.get<TasteRankCoordinator>() }.getOrNull() }
+    val activeArtifact = remember(coordinator) { coordinator?.activeModelArtifact() }
     val engineModePref = remember(recommendationPreferences) { recommendationPreferences?.tasteRankEngineMode() }
     val engineMode by (
         engineModePref?.changes()
@@ -493,7 +499,7 @@ internal fun AnimePersonalizationTab(
                     DiagnosticsMetricRow("Negative signals", summary.negativeFeatureCount.toString())
                     DiagnosticsMetricRow("Conflicted signals", summary.conflictedFeatureCount.toString())
                     DiagnosticsMetricRow("Unknown signals", summary.unknownFeatureCount.toString())
-                    DiagnosticsMetricRow("Active engine", engineModeLabel(engineMode))
+                    DiagnosticsMetricRow("Active engine", engineModeLabel(engineMode, activeArtifact))
                     DiagnosticsMetricRow("Dismissed titles", dismissedCount.size.toString())
                 }
                 CardHairlineDivider()
@@ -969,37 +975,129 @@ internal fun ExplicitPreferencesTab(
                 )
             }
             item(key = "engine_controls") {
+                val coordinator = remember { runCatching { Injekt.get<TasteRankCoordinator>() }.getOrNull() }
+                val trainerService = remember {
+                    runCatching { Injekt.get<TasteRankOnDeviceTrainerService>() }.getOrNull()
+                }
+                var activeArtifact by remember { mutableStateOf(coordinator?.activeModelArtifact()) }
+                var genuineSignals by remember { mutableStateOf<Int?>(null) }
+                var isTraining by remember { mutableStateOf(false) }
+                var trainingStatus by remember { mutableStateOf<String?>(null) }
+                LaunchedEffect(trainerService, activeArtifact) {
+                    if (trainerService != null) {
+                        genuineSignals = runCatching { trainerService.countGenuineSignals() }.getOrNull()
+                    }
+                }
                 Column {
                     SettingLabel("Active engine")
+                    val currentLabel = engineModeLabel(engineMode, activeArtifact)
                     Text(
-                        text = engineModeLabel(engineMode),
+                        text = currentLabel,
                         style = MaterialTheme.typography.bodyMedium.copy(
                             color = CinematicTokens.AccentGoldText,
                             fontWeight = FontWeight.SemiBold,
                         ),
                         modifier = Modifier.padding(horizontal = 20.dp, vertical = 2.dp),
                     )
+                    val aiStatusText = activeArtifact?.let { artifact ->
+                        val paramCount = artifact.weights.size + artifact.biases.size
+                        val modelName = when (artifact.modelKind) {
+                            "DEEP_MLP" -> "TasteRank Deep AI"
+                            "MLP" -> "TasteRank MLP"
+                            else -> "TasteRank Linear AI"
+                        }
+                        "$modelName active locally · $paramCount params · ${artifact.genuineLabelCount} local signals."
+                    } ?: run {
+                        val count = genuineSignals
+                        if (count != null) {
+                            val deepMin = ModelArtifactValidator.MIN_GENUINE_SAMPLES_DEEP_MLP
+                            val linearMin = ModelArtifactValidator.MIN_GENUINE_SAMPLES_LINEAR
+                            "TasteRank AI (collecting signals): $count/$deepMin " +
+                                "for Deep AI ($linearMin for Linear). " +
+                                "100% local on this device."
+                        } else {
+                            "TasteRank AI (collecting signals). Trains locally after 120 signals " +
+                                "(200 for Deep AI, 500 for compact MLP)."
+                        }
+                    }
                     Text(
-                        text = "The statistical engine is the default. The learned engine stays " +
-                            "disabled until at least 120 genuine labels (500 for the MLP).",
+                        text = aiStatusText,
                         style = MaterialTheme.typography.bodySmall.copy(color = CinematicTokens.TextSecondary),
                         modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
                     )
                     SegmentedChoice(
-                        options = listOf(
-                            TasteRankEngineMode.TASTERANK_STATISTICAL to "Statistical",
-                            TasteRankEngineMode.ORIGINAL_LEGACY to "Legacy",
-                            TasteRankEngineMode.SHADOW_EVALUATION to "Shadow",
-                        ),
+                        options = buildList {
+                            add(TasteRankEngineMode.TASTERANK_STATISTICAL to "Statistical")
+                            add(TasteRankEngineMode.ORIGINAL_LEGACY to "Legacy")
+                            add(TasteRankEngineMode.SHADOW_EVALUATION to "Shadow")
+                            if (activeArtifact != null || engineMode == TasteRankEngineMode.TASTERANK_LEARNED) {
+                                add(TasteRankEngineMode.TASTERANK_LEARNED to "Deep AI")
+                            }
+                        },
                         selected = engineMode,
                         onSelect = { recommendationPreferences.tasteRankEngineMode().set(it) },
                     )
-                    if (engineMode == TasteRankEngineMode.TASTERANK_LEARNED) {
+                    if (engineMode == TasteRankEngineMode.TASTERANK_LEARNED && activeArtifact == null) {
                         Text(
-                            text =
-                            "Learned ranking selected, but it is not available yet. Falling back to statistical.",
-                            style = MaterialTheme.typography.bodySmall.copy(color = CinematicTokens.Error),
+                            text = "No validated on-device model yet. Falling back to statistical ranking.",
+                            style = MaterialTheme.typography.bodySmall.copy(color = CinematicTokens.TextSecondary),
                             modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
+                        )
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        CinematicOutlinedButton(
+                            text = if (isTraining) "Training..." else "Train on-device model",
+                            enabled = !isTraining && trainerService != null,
+                            onClick = {
+                                val svc = trainerService ?: return@CinematicOutlinedButton
+                                isTraining = true
+                                trainingStatus = "Training locally on this device..."
+                                scope.launch {
+                                    val result = runCatching { svc.trainNow() }
+                                    isTraining = false
+                                    result.onSuccess { summary ->
+                                        activeArtifact = coordinator?.activeModelArtifact()
+                                        trainingStatus = if (summary.activated) {
+                                            "Activated ${summary.modelKind} (${summary.parameterCount} params, " +
+                                                "NDCG +${"%.3f".format(summary.ndcgGain)}, " +
+                                                "Pair +${"%.3f".format(summary.pairwiseGain)})"
+                                        } else {
+                                            summary.reason
+                                        }
+                                    }.onFailure { err ->
+                                        trainingStatus = "Training failed: ${err.message ?: "unknown error"}"
+                                    }
+                                }
+                            },
+                        )
+                        if (activeArtifact != null && trainerService != null) {
+                            CinematicTextButton(
+                                text = "Reset learned model",
+                                enabled = !isTraining,
+                                onClick = {
+                                    trainerService.resetLearnedModel()
+                                    activeArtifact = null
+                                    if (engineMode == TasteRankEngineMode.TASTERANK_LEARNED) {
+                                        recommendationPreferences.tasteRankEngineMode()
+                                            .set(TasteRankEngineMode.TASTERANK_STATISTICAL)
+                                    }
+                                    trainingStatus = "Learned model cleared."
+                                },
+                                contentColor = CinematicTokens.Error,
+                            )
+                        }
+                    }
+                    trainingStatus?.let { status ->
+                        Text(
+                            text = status,
+                            style = MaterialTheme.typography.bodySmall.copy(color = CinematicTokens.AccentGoldText),
+                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 2.dp),
                         )
                     }
                     val ytiePreferences = remember { Injekt.get<eu.kanade.tachiyomi.data.ytie.YtiePreferences>() }
@@ -2361,11 +2459,19 @@ internal fun statusLabel(status: PreferenceStatus): String = when (status) {
     PreferenceStatus.EXPLICIT -> "Explicit"
 }
 
-private fun engineModeLabel(mode: TasteRankEngineMode): String = when (mode) {
+private fun engineModeLabel(
+    mode: TasteRankEngineMode,
+    activeArtifact: SerializedModelArtifact? = null,
+): String = when (mode) {
     TasteRankEngineMode.ORIGINAL_LEGACY -> "Legacy local engine"
     TasteRankEngineMode.TASTERANK_STATISTICAL -> "TasteRank statistical"
     TasteRankEngineMode.SHADOW_EVALUATION -> "Shadow evaluation (TasteRank vs legacy)"
-    TasteRankEngineMode.TASTERANK_LEARNED -> "TasteRank learned (not available yet)"
+    TasteRankEngineMode.TASTERANK_LEARNED -> when (activeArtifact?.modelKind) {
+        "DEEP_MLP" -> "TasteRank Deep AI"
+        "MLP" -> "TasteRank MLP"
+        "LINEAR" -> "TasteRank Linear AI"
+        else -> "TasteRank AI (collecting signals)"
+    }
 }
 
 private fun percent(value: Float): String = "${(value.coerceIn(0f, 1f) * 100).roundToInt()}%"

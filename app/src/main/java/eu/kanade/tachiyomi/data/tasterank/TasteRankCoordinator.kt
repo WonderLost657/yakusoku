@@ -99,11 +99,21 @@ class TasteRankCoordinator(
         cache.invalidateAll()
     }
 
+    internal fun activeModelArtifact(): SerializedModelArtifact? = optionalModelArtifact
+
     internal fun learnedRankingStatus(): Pair<String, Int?> {
         val artifact = optionalModelArtifact ?: return "No model artifact loaded" to null
         val validity = ModelArtifactValidator.validate(artifact, requireProductionGate = true)
         return when (validity) {
-            is ArtifactValidationResult.Valid -> "Artifact passed production validation" to artifact.genuineLabelCount
+            is ArtifactValidationResult.Valid -> {
+                val paramCount = artifact.weights.size + artifact.biases.size
+                val label = when (artifact.modelKind) {
+                    "DEEP_MLP" -> "TasteRank Deep AI active ($paramCount params)"
+                    "MLP" -> "TasteRank MLP active ($paramCount params)"
+                    else -> "TasteRank Linear active ($paramCount params)"
+                }
+                label to artifact.genuineLabelCount
+            }
             is ArtifactValidationResult.Invalid -> "Artifact did not pass production validation" to null
         }
     }

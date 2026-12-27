@@ -3,6 +3,7 @@ package tachiyomi.domain.tasterank.service
 import tachiyomi.domain.tastefusion.model.PreferenceStatus
 import tachiyomi.domain.tastefusion.model.TasteFusionProfile
 import tachiyomi.domain.tasterank.ml.ArtifactValidationResult
+import tachiyomi.domain.tasterank.ml.DeepResidualMlpRankerModel
 import tachiyomi.domain.tasterank.ml.ModelArtifactValidator
 import tachiyomi.domain.tasterank.ml.SerializedModelArtifact
 import tachiyomi.domain.tasterank.ml.TasteRankFeatureSchemaV1
@@ -113,10 +114,15 @@ class TasteRankEngine(
             if (activeMlModel != null) {
                 val featVec = TasteRankFeatureSchemaV1.extract(cand, bd, profile, request)
                 val rawRes = activeMlModel.predictResidual(featVec)
+                val blendWeight = if (activeMlModel is DeepResidualMlpRankerModel) {
+                    DEEP_MLP_RESIDUAL_WEIGHT
+                } else {
+                    ML_RESIDUAL_WEIGHT
+                }
                 val residual = if (rawRes.isNaN() || rawRes.isInfinite()) {
                     0f
                 } else {
-                    (ML_RESIDUAL_WEIGHT * rawRes).coerceIn(-ML_RESIDUAL_WEIGHT, ML_RESIDUAL_WEIGHT)
+                    (blendWeight * rawRes).coerceIn(-blendWeight, blendWeight)
                 }
                 val finalScore = (bd.statisticalScore + residual).coerceIn(0f, 1f)
                 bd = bd.copy(
@@ -243,5 +249,6 @@ class TasteRankEngine(
 
     companion object {
         const val ML_RESIDUAL_WEIGHT: Float = 0.15f
+        const val DEEP_MLP_RESIDUAL_WEIGHT: Float = 0.22f
     }
 }
